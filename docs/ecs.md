@@ -55,6 +55,31 @@ code générique.
    format compact des [corps partagés](walking-network.md) ; les entités distantes s'affichent
    interpolées (`PoseSmoother`, `MotionTrack`).
 
+## Identifiants
+
+- **Local : indice et génération dans un entier de 32 bits, 20 bits d'indice et 12 de génération**
+  (la répartition de 32 bits d'EnTT, `entity.hpp`). La génération augmente à chaque réutilisation
+  de l'emplacement ; la valeur « tous les bits à 1 » n'est jamais produite et sert de marqueur nul.
+  `world.alive(id)` compare la génération à celle de l'emplacement.
+- **Réseau : un `NetId` attribué par le serveur**, de même format, relié à l'identifiant local par
+  une table propre à chaque côté (pratique d'Unity Netcode for Entities, où le `ghostId` est
+  recyclé et l'unicité demande un second élément, le `spawnTick`). Ici la génération joue ce rôle.
+- **Référence reçue avant son entité** : le client garde le `NetId` en attente et le résout à
+  l'arrivée de l'entité. Un fil Unity signale qu'une telle référence peut rester nulle sans jamais
+  se corriger.
+- **Réutilisation différée (à décider avec des mesures).** Quake refuse de réutiliser un
+  emplacement libéré depuis moins de 0,5 s (`ED_Alloc`, `sv.time - e->freetime > 0.5`, avec une
+  exception pendant les 2 premières secondes) pour qu'un client ne croie pas qu'une entité s'est
+  transformée en une autre. Mirror (file avec délai) et une demande sur le forum Photon vont dans le
+  même sens ; un rapport Launchpad déconseille de recycler un identifiant dont la destruction est
+  encore en transit. Avec une génération, un nouvel occupant a un `NetId` différent : la quarantaine
+  ne protège que du recoupement de la génération (4096 réutilisations du même emplacement).
+  Aucune durée standard n'est documentée ; 0,5 s est le seul chiffre trouvé.
+
+Sources : [EnTT `entity.hpp`](https://raw.githubusercontent.com/skypjack/entt/master/src/entt/entity/entity.hpp),
+[Quake `pr_edict.c`](https://raw.githubusercontent.com/id-Software/Quake/master/WinQuake/pr_edict.c),
+[Unity Netcode, `ghostId`](https://docs.unity3d.com/Packages/com.unity.netcode@1.1/api/Unity.NetCode.GhostInstance.ghostId.html).
+
 ## Ajouter un type d'entité
 
 1. Déclarer ses composants dans un module de `src/` (données seules).
