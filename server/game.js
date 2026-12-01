@@ -549,11 +549,8 @@ export class Game {
     return vehicle;
   }
   base(r, p = null, report = null) {
-    reconcileBase(
-      r.base,
-      this.live(r).map((p) => ({ ...p, state: JSON.stringify(p.state) })),
-      this.now(),
-    );
+    // The pilots as they are: their states are read, never copied through JSON.
+    reconcileBase(r.base, this.live(r), this.now());
     r.base.time = this.now();
     r.base.revision = (r.base.revision || 0) + 1;
     const body = p && r.base.bodies.find((b) => b.entity === p.id);

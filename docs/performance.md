@@ -37,6 +37,10 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 - **Mouvements dans une grande salle.** Chaque mouvement est encodé une fois
   pour toute la salle ; à partir de 40 pilotes, un mouvement sur deux est
   relayé, tous sont appliqués ([mouvements](udp-server.md#mouvements)).
+- **Corps à pied.** `Game.base()` (appelé par les commandes à pied) passe les pilotes tels
+  quels à `reconcileBase` (`src/base.ts`), qui lit leurs états : plus de sérialisation JSON de
+  chaque état à chaque commande (−26 % de temps par `sync` à 50 joueurs et 900 ennemis,
+  `benchmark-room-sync.mjs`).
 - **Rejeu des réponses.** `GameSession` garde le texte JSON immuable de chaque
   réponse ; `encodeReplyText()` le découpe sans le réanalyser.
 

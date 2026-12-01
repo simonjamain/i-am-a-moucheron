@@ -24,7 +24,8 @@ export interface BasePilot {
   name?: string;
   life?: string;
   mode?: string;
-  state?: string | null;
+  /** The pilot's state, as an object (the server) or as JSON (older callers). */
+  state?: string | Readonly<Record<string, unknown>> | null;
   board_paper?: unknown;
   walkSpawn?: WalkSpawn | null;
 }
@@ -104,6 +105,9 @@ export function baseAccess(body: WalkBody | null | undefined, bay: BayPosition):
     Math.hypot(body.x - bay.entryX, body.z - bay.entryZ) < 1.25
   );
 }
+const pilotState = (p: BasePilot): Record<string, any> =>
+  typeof p.state === 'string' ? JSON.parse(p.state) : (p.state ?? {});
+
 export function reconcileBase(a: Partial<Arena>, pilots: BasePilot[], now: number): Arena {
   a.bodies ??= [];
   a.time ??= now;
@@ -121,7 +125,7 @@ export function reconcileBase(a: Partial<Arena>, pilots: BasePilot[], now: numbe
   for (const p of walkers) {
     let b = a.bodies.find((b) => b.entity === p.id);
     if (!b) {
-      b = baseBody({ ...p, walkSpawn: p.state ? JSON.parse(p.state).walkSpawn : null }, now);
+      b = baseBody({ ...p, walkSpawn: pilotState(p).walkSpawn ?? null }, now);
       a.bodies.push(b);
     }
     b.paper = p.board_paper;
@@ -130,7 +134,7 @@ export function reconcileBase(a: Partial<Arena>, pilots: BasePilot[], now: numbe
   // Legacy parked bodies still support old clients. Shared fleet hulls are
   // supplied by the scene, instead of creating one invisible hull per player.
   a.obstacles = pilots.flatMap((p) => {
-    const state = p.state ? JSON.parse(p.state) : {};
+    const state = pilotState(p);
     if (!state.parked) return [];
     const pose = state.parked,
       x = (pose.p[0] - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
