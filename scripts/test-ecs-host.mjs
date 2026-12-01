@@ -1,94 +1,125 @@
-// The server's ECS world for the vehicles nobody drives (server/ecs-host.ts): the Castor's
-// cases of test-parked-host.mjs, which hosted it before, then the same through Game.
+// The server's ECS world for the vehicles nobody drives (server/ecs-host.ts): the ground
+// vehicles' cases of test-parked-host.mjs, which hosted them before, then the same through Game.
 import assert from 'node:assert/strict';
 import { Game, loadServerPhysics } from '../server/game.js';
 import { EcsVehicleHost, ECS_HOSTED } from '../server/ecs-host.ts';
+import { Rig } from '../src/ecs-vehicles.ts';
 import { loadRapier } from '../src/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../src/fleet.ts';
 import { MAP } from '../src/scale.ts';
 
 const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
-const castor = (id, p, extra = {}) => ({
+const TYPES = ['castor', 'tank', 'flaktruck'];
+const vehicle = (type, id, p, extra = {}) => ({
   id,
-  type: 'castor',
+  type,
   state: { p, q: [0, 0, 0, 1], v: [0, 0, 0], omega: [0, 0, 0], hp: 100, ...extra },
 });
+const castor = (id, p, extra) => vehicle('castor', id, p, extra);
+const body = (host, id) => Rig.get(host.entity(id)).rig.bodies[0];
 const run = (host, seconds, from = 0) => {
   let t = from,
     updates = [];
   for (; t < from + seconds * 1000; t += 50) updates = updates.concat(host.step(t));
   return { t, updates };
 };
-assert.deepEqual([...ECS_HOSTED], ['castor']);
+assert.deepEqual([...ECS_HOSTED], TYPES);
 
 // 1. Flat floor and a 7° slope, nose uphill and downhill: brakes on, it settles where it was
 // left, is not destroyed, and is put to sleep.
-for (const [name, sign] of [
-  ['flat', 0],
-  ['nose uphill', 1],
-  ['nose downhill', -1],
-]) {
-  const host = new EcsVehicleHost(RAPIER, null, []);
-  const slope = (7 * Math.PI) / 180;
-  if (sign)
-    host.physics.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(60, 0.5, 400)
-        .setTranslation(0, -0.5 * Math.cos(slope), 0)
-        .setRotation({
-          x: Math.sin((sign * slope) / 2),
-          y: 0,
-          z: 0,
-          w: Math.cos((sign * slope) / 2),
-        })
-        .setFriction(1),
-    );
-  host.sync([castor('g', [0, VEHICLES.castor.gear + 0.002 + (sign ? 0.004 : 0), 0])]);
-  const { updates } = run(host, 16);
-  const last = updates.filter((u) => u.id === 'g').at(-1);
-  assert.ok(last && !last.destroyed, `${name}: not destroyed`);
-  const speed = Math.hypot(last.state.v[0], last.state.v[2]) / MAP.metres(1);
-  assert.ok(speed < 0.2, `${name}: at rest (${speed.toFixed(3)} m/s)`);
-  assert.ok(host.asleep('g'), `${name}: asleep`);
-  assert.ok(Math.abs(last.state.p[2]) < MAP.metres(1), `${name}: did not creep away`);
-  host.dispose();
-}
+for (const type of TYPES)
+  for (const [slopeName, sign] of [
+    ['flat', 0],
+    ['nose uphill', 1],
+    ['nose downhill', -1],
+  ]) {
+    const name = `${type} ${slopeName}`;
+    const host = new EcsVehicleHost(RAPIER, null, []);
+    const slope = (7 * Math.PI) / 180;
+    if (sign)
+      host.physics.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(60, 0.5, 400)
+          .setTranslation(0, -0.5 * Math.cos(slope), 0)
+          .setRotation({
+            x: Math.sin((sign * slope) / 2),
+            y: 0,
+            z: 0,
+            w: Math.cos((sign * slope) / 2),
+          })
+          .setFriction(1),
+      );
+    host.sync([vehicle(type, 'g', [0, VEHICLES[type].gear + 0.002 + (sign ? 0.004 : 0), 0])]);
+    const { updates } = run(host, 16);
+    const last = updates.filter((u) => u.id === 'g').at(-1);
+    assert.ok(last && !last.destroyed, `${name}: not destroyed`);
+    const speed = Math.hypot(last.state.v[0], last.state.v[2]) / MAP.metres(1);
+    assert.ok(speed < 0.2, `${name}: at rest (${speed.toFixed(3)} m/s)`);
+    assert.ok(host.asleep('g'), `${name}: asleep`);
+    assert.ok(Math.abs(last.state.p[2]) < MAP.metres(1), `${name}: did not creep away`);
+    host.dispose();
+  }
 
 // 2. At rest it reports no motion: the solver's residue (upwards, a slight spin) made a bought
-// Castor creep upwards in the clients' display. The report is zero before it even sleeps.
-{
+// Castor or DCA truck creep upwards in the clients' display. The report is zero before it even
+// sleeps.
+for (const type of TYPES) {
   const host = new EcsVehicleHost(RAPIER, null, []);
-  host.sync([castor('g', [0, VEHICLES.castor.gear, 0])]);
+  host.sync([vehicle(type, 'g', [0, VEHICLES[type].gear, 0])]);
   const { updates } = run(host, 6);
   const mine = updates.filter((u) => u.id === 'g');
-  assert.ok(host.asleep('g'), 'fell asleep');
-  assert.deepEqual(mine.at(-1).state.v, [0, 0, 0], 'asleep: no velocity reported');
-  assert.deepEqual(mine.at(-1).state.omega, [0, 0, 0], 'asleep: no spin reported');
+  assert.ok(host.asleep('g'), type + ' fell asleep');
+  assert.deepEqual(mine.at(-1).state.v, [0, 0, 0], type + ' asleep: no velocity reported');
+  assert.deepEqual(mine.at(-1).state.omega, [0, 0, 0], type + ' asleep: no spin reported');
   assert.ok(
     mine.some((u) => Math.hypot(...u.state.v) === 0 && !host.asleep('g')) ||
       mine.filter((u) => Math.hypot(...u.state.v) === 0).length > 1,
-    'rest is reported before it is put to sleep',
+    type + ' reports rest before it is put to sleep',
   );
   // Asleep, it is no longer reported: nothing to send.
-  assert.deepEqual(run(host, 2, 6000).updates, [], 'asleep: no updates');
+  assert.deepEqual(run(host, 2, 6000).updates, [], type + ' asleep: no updates');
+  // The body itself carries no velocity either: waking it later starts from rest.
+  const v = body(host, 'g').linvel(),
+    w = body(host, 'g').angvel();
+  assert.equal(Math.hypot(v.x, v.y, v.z, w.x, w.y, w.z), 0, type + ' body at rest');
   host.dispose();
 }
 
-// 3. A Castor added to a world that has already stepped (bought, or left by its driver, at its
-// resting height) is simulated like the others: enabled, settled, asleep, no velocity.
-for (const settleSeconds of [0.25, 4]) {
+// 3. A vehicle added to a world that has already stepped (bought, or left by its driver, at its
+// resting height) is simulated like the others: enabled (its suspension waits for a step of the
+// world, otherwise Rapier disables the body for good), settled, asleep, no velocity.
+for (const type of TYPES)
+  for (const settleSeconds of [0.25, 4]) {
+    const host = new EcsVehicleHost(RAPIER, null, []);
+    const tankPad = vehiclePad('tank');
+    const first = vehicle('tank', 'first', [tankPad.p[0] - 0.3, tankPad.p[1], tankPad.p[2]], {
+      q: tankPad.q,
+    });
+    host.sync([first]);
+    const { t } = run(host, settleSeconds);
+    const pad = vehiclePad(type);
+    const late = vehicle(type, 'late', [pad.p[0] + 0.3, pad.p[1], pad.p[2]], { q: pad.q });
+    host.sync([first, late]);
+    const { updates } = run(host, 6, t);
+    const label = `${type} added after ${settleSeconds} s of stepping`;
+    assert.ok(body(host, 'late').isEnabled(), label + ': the body is simulated, not disabled');
+    const last = updates.filter((u) => u.id === 'late').at(-1).state;
+    assert.notEqual(last.p[1], late.state.p[1], label + ': its suspension settled it');
+    assert.ok(host.asleep('late'), label + ': it comes to rest and sleeps');
+    assert.deepEqual(last.v, [0, 0, 0], label + ': no velocity once at rest');
+    host.dispose();
+  }
+
+// 3b. A gun shot on a parked tank wakes it; it comes back to rest and sleeps again.
+{
   const host = new EcsVehicleHost(RAPIER, null, []);
-  const pad = vehiclePad('castor');
-  const first = castor('first', [pad.p[0] - 0.3, pad.p[1], pad.p[2]], { q: pad.q });
-  host.sync([first]);
-  const { t } = run(host, settleSeconds);
-  const late = castor('late', [pad.p[0] + 0.3, pad.p[1], pad.p[2]], { q: pad.q });
-  host.sync([first, late]);
-  const { updates } = run(host, 6, t);
-  const label = `added after ${settleSeconds} s of stepping`;
-  const last = updates.filter((u) => u.id === 'late').at(-1).state;
-  assert.notEqual(last.p[1], late.state.p[1], label + ': its suspension settled it');
-  assert.ok(host.asleep('late'), label + ': it comes to rest and sleeps');
-  assert.deepEqual(last.v, [0, 0, 0], label + ': no velocity once at rest');
+  host.sync([vehicle('tank', 't', [0, VEHICLES.tank.gear, 0])]);
+  const { t } = run(host, 6);
+  assert.ok(host.asleep('t'));
+  host.kick('t', [0, 0, -1]);
+  assert.ok(!host.asleep('t'), 'the shot wakes it');
+  assert.ok(run(host, 0.2, t).updates.length > 0, 'it is simulated and reported again');
+  run(host, 8, t + 200);
+  assert.ok(host.asleep('t'), 'asleep again');
   host.dispose();
 }
 

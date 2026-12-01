@@ -72,7 +72,8 @@ la poussée sans figer le vol.
   tirs indépendamment, sans pilote requis. F quitte le poste (`equipmentExitAction`,
   `src/control-focus.ts`) : seul ce siège se libère, l'engin, son équipage et ses stocks
   restent. Une sortie en vol laisse le joueur en chute libre. Un engin sans pilote est
-  simulé par le serveur (`ParkedHost`, `src/parked-host.ts`) jusqu'au repos.
+  simulé par le serveur jusqu'au repos (`server/ecs-host.ts` pour les engins terrestres,
+  `src/parked-host.ts` pour les avions).
 - **Absences.** Un siège silencieux est masqué après `PRESENCE_MS` (12 s) et conservé
   `RESUME_MS` (30 s) pour un joueur qui se reconnecte.
 - **Destruction.** Elle libère tous les occupants, qui passent au purgatoire, y compris

@@ -2291,7 +2291,7 @@ export class Game {
     );
     r.ordnance.at(-1).bonus *= r.balance.damage;
     // A parked tank (nobody drives it) recoils on the server's physics.
-    if (v.type === 'tank' && selected !== 'bomb') r.parkedHost?.kick(v.id, direction);
+    if (v.type === 'tank' && selected !== 'bomb') r.ecsHost?.kick(v.id, direction);
   }
   // Heavy weapons are simulated by their shooter (src/heavy-sim.ts): the room
   // keeps each launch (origin, velocity, time) for the other players' display

@@ -1,8 +1,9 @@
-// Prototype of a driven vehicle in the ECS (docs/ecs.md): the Castor on its Rapier rig, owned by
-// the server while nobody drives it and by its driver otherwise. The same systems run on both
-// sides. Each side has one Rapier world (with its decor) for all its vehicles: it simulates the
-// vehicles it owns and holds the others as kinematic bodies at their received pose, so that its
-// own vehicles meet them. Not wired into the game yet.
+// Ground vehicles in the ECS (docs/ecs.md): the Castor, the tank and the DCA truck on their
+// Rapier rigs, owned by the server while nobody drives them and by their driver otherwise. The
+// same systems run on both sides. Each side has one Rapier world (with its decor) for all its
+// vehicles: it simulates the vehicles it owns and holds the others as kinematic bodies at their
+// received pose, so that its own vehicles meet them. In the game, the server's room world
+// simulates them while nobody drives them (server/ecs-host.ts).
 import { addComponent, createRelation, makeExclusive, removeComponent } from '../vendor/bitecs.js';
 import {
   Refs,
@@ -18,6 +19,8 @@ import {
 } from './ecs.ts';
 import { type Replicated } from './ecs-replication.ts';
 import { CASTOR_PHYSICS, CastorRig, type CastorState } from './castor-physics.ts';
+import { TANK_PHYSICS, TankRig } from './tank-physics.ts';
+import { TRUCK_PHYSICS, TruckRig } from './truck-physics.ts';
 import { VEHICLES } from './fleet.ts';
 import { MAP } from './scale.ts';
 import { PhysicsWorld, toPhysics, toWorld, type Rapier, type Solid } from './physics-world.ts';
@@ -53,8 +56,21 @@ export const Rest = defineComponent('Rest', {
   frozen: Uint8Array,
   moved: Uint8Array,
 });
-/** The Rapier rig and the state object it reads and writes (outside the arrays). */
-export const Rig = new Refs<{ rig: CastorRig; state: CastorState }>();
+/** The rigs of the ground vehicles, by type: the only place a type chooses its physics. */
+type GroundRig = CastorRig | TankRig | TruckRig;
+const RIGS = {
+  castor: (R: Rapier, world: PhysicsWorld): GroundRig => new CastorRig(R, CASTOR_PHYSICS, world),
+  tank: (R: Rapier, world: PhysicsWorld): GroundRig => new TankRig(R, TANK_PHYSICS, world),
+  flaktruck: (R: Rapier, world: PhysicsWorld): GroundRig => new TruckRig(R, TRUCK_PHYSICS, world),
+} as const;
+export type GroundType = keyof typeof RIGS;
+export const GROUND_TYPES = Object.freeze(Object.keys(RIGS) as GroundType[]);
+export const isGroundType = (type: unknown): type is GroundType =>
+  typeof type === 'string' && Object.hasOwn(RIGS, type);
+/** The rig's state: pose and speeds, plus what a type adds (the truck's trailer angles). */
+type RigState = CastorState & Record<string, unknown>;
+/** The Rapier rig, its type and the state object it reads and writes (outside the arrays). */
+export const Rig = new Refs<{ rig: GroundRig; type: GroundType; state: RigState }>();
 /** A player sits in one vehicle at a time. */
 export const SeatedIn = createRelation(makeExclusive);
 
@@ -107,12 +123,16 @@ export interface Pose {
   q?: readonly number[];
   v?: readonly number[];
   omega?: readonly number[];
+  /** Vehicle type; the Castor when not given. */
+  type?: GroundType;
+  /** The game's whole state of the vehicle (fields a rig reads beyond the pose). */
+  state?: Readonly<Record<string, unknown>>;
 }
 
 /** A vehicle entity at its pose; with a rig in the world's Rapier world, if it has one. */
 export function spawnVehicle(
   w: GameWorld,
-  { p, q = [0, 0, 0, 1], v = [0, 0, 0], omega }: Pose,
+  { p, q = [0, 0, 0, 1], v = [0, 0, 0], omega, type = 'castor', state = {} }: Pose,
 ): Entity {
   const e = spawn(w);
   attach(w, e, Transform, { px: p[0], py: p[1], pz: p[2], qx: q[0], qy: q[1], qz: q[2], qw: q[3] });
@@ -129,12 +149,12 @@ export function spawnVehicle(
   attach(w, e, Rest);
   const physics = physicsOf.get(w);
   if (physics) {
-    const rig = new CastorRig(physics.R, CASTOR_PHYSICS, physics.world);
+    const rig = RIGS[type](physics.R, physics.world);
+    const rigState: RigState = { ...state, ...stateOf(e) };
     // At its pose at once: every rig is built at the origin, and two bodies overlapping there
     // during the first step throw each other out (the kinematic one only moves at the step).
-    rig.body.setTranslation({ x: toPhysics(p[0]), y: toPhysics(p[1]), z: toPhysics(p[2]) }, false);
-    rig.body.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }, false);
-    Rig.set(e, { rig, state: stateOf(e) });
+    rig.adopt(rigState as never);
+    Rig.set(e, { rig, type, state: rigState });
     addComponent(w.ecs, e, Rig);
   }
   return e;
@@ -164,7 +184,16 @@ export function setOwner(_w: GameWorld, e: Entity, owner: number): void {
   Rest.frozen.set(e, 0);
   Authority.owner.set(e, owner);
   const rig = Rig.get(e);
-  if (rig) rig.state = stateOf(e);
+  if (rig) rig.state = { ...rig.state, ...stateOf(e) };
+}
+
+/** The recoil of a gun on a tank this side simulates: wakes it. */
+export function kickVehicle(_w: GameWorld, e: Entity, aim: readonly number[]): void {
+  const entry = Rig.get(e);
+  if (!(entry?.rig instanceof TankRig)) return;
+  entry.rig.kick(aim);
+  Rest.frozen.set(e, 0);
+  Rest.calm.set(e, 0);
 }
 
 /** Removes a vehicle and its bodies from the world. */
@@ -202,7 +231,7 @@ export const driveRigs: System<Side> = (w, dt, side) => {
   const { R, solids } = physics;
   for (const e of rigged(w)) {
     const entry = Rig.get(e)!,
-      body = entry.rig.body;
+      body = entry.rig.bodies[0];
     if (Authority.owner.get(e) !== side.me) {
       if (!body.isKinematic()) body.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
       body.setNextKinematicTranslation({
@@ -229,11 +258,11 @@ export const driveRigs: System<Side> = (w, dt, side) => {
       Rest.frozen.set(e, 0);
     }
     entry.rig.step(
-      entry.state,
+      entry.state as never,
       { forward: Drive.forward.get(e), turn: Drive.turn.get(e) },
       solids,
       dt,
-      VEHICLES.castor,
+      VEHICLES[entry.type],
     );
   }
 };
@@ -255,7 +284,7 @@ export const syncPoses: System<Side> = (w, _dt, side) => {
   for (const e of rigged(w)) {
     if (Authority.owner.get(e) !== side.me || Rest.frozen.get(e)) continue;
     Rest.moved.set(e, 1);
-    const body = Rig.get(e)!.rig.body,
+    const body = Rig.get(e)!.rig.bodies[0],
       p = body.translation(),
       q = body.rotation(),
       v = body.linvel(),
@@ -287,10 +316,13 @@ export const CALM_SECONDS = 1;
 export const restRigs: System<Side> = (w, dt, side) => {
   for (const e of rigged(w)) {
     if (Authority.owner.get(e) !== side.me || Rest.frozen.get(e)) continue;
+    // Judged on the state the rig wrote, which already drops what a type knows is no speed
+    // (a parked tank's horizontal residue), as the parked host did.
+    const { v, omega = [0, 0, 0] } = Rig.get(e)!.state;
     const calm =
-      Math.hypot(Motion.vx.get(e), Motion.vz.get(e)) < MAP.metres(0.15) &&
-      Math.abs(Motion.vy.get(e)) < MAP.metres(1.2) &&
-      Math.hypot(Motion.wx.get(e), Motion.wy.get(e), Motion.wz.get(e)) < 0.05;
+      Math.hypot(v[0], v[2]) < MAP.metres(0.15) &&
+      Math.abs(v[1]) < MAP.metres(1.2) &&
+      Math.hypot(omega[0], omega[1], omega[2]) < 0.05;
     if (!calm) {
       Rest.calm.set(e, 0);
       continue;
@@ -308,8 +340,11 @@ export const restRigs: System<Side> = (w, dt, side) => {
   }
 };
 
-/** The state the game keeps for a simulated vehicle (server/game.js `v.state`). */
-export function vehicleState(e: Entity): {
+/**
+ * The state the game keeps for a simulated vehicle (server/game.js `v.state`): what its rig
+ * adds (the truck's trailer angles), then the pose and speeds of the arrays.
+ */
+export function vehicleState(e: Entity): Record<string, unknown> & {
   p: number[];
   q: number[];
   v: number[];
@@ -320,6 +355,7 @@ export function vehicleState(e: Entity): {
 } {
   const entry = Rig.get(e);
   return {
+    ...entry?.state,
     p: [Transform.px.get(e), Transform.py.get(e), Transform.pz.get(e)],
     q: [Transform.qx.get(e), Transform.qy.get(e), Transform.qz.get(e), Transform.qw.get(e)],
     v: [Motion.vx.get(e), Motion.vy.get(e), Motion.vz.get(e)],

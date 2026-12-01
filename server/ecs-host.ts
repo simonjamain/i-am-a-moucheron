@@ -1,13 +1,16 @@
 // The server's ECS world for the vehicles nobody drives (docs/ecs.md): one per room, with its
 // Rapier world and the decor. It replaces src/parked-host.ts type by type; it hosts the
-// Castor today. Same interface as ParkedHost: `sync` the hosted vehicles, `step` to now, and
+// ground vehicles (Castor, tank, DCA truck) today. Same interface as ParkedHost: `sync` the hosted vehicles, `step` to now, and
 // read back the vehicles that moved.
 import { FixedStep, createGameWorld, slotOf, type Entity, type GameWorld } from '../src/ecs.ts';
 import {
+  GROUND_TYPES,
   Rest,
   Rig,
   SERVER,
   despawnVehicle,
+  isGroundType,
+  kickVehicle,
   spawnVehicle,
   usePhysics,
   vehicleSchedule,
@@ -16,8 +19,8 @@ import {
 } from '../src/ecs-vehicles.ts';
 import type { PhysicsWorld, Rapier, Solid } from '../src/physics-world.ts';
 
-/** Vehicle types this host simulates (the others are still src/parked-host.ts's). */
-export const ECS_HOSTED: ReadonlySet<string> = new Set(['castor']);
+/** Vehicle types this host simulates (the aircraft are still src/parked-host.ts's). */
+export const ECS_HOSTED: ReadonlySet<string> = new Set(GROUND_TYPES);
 
 const STEP = 1 / 60;
 const MAX_STEPS = 15; // a stalled server catches up at most a quarter of a second
@@ -33,6 +36,7 @@ export interface HostedVehicle {
     v: number[];
     omega?: number[];
     hp?: number;
+    [field: string]: unknown;
   };
 }
 export interface HostUpdate {
@@ -74,10 +78,14 @@ export class EcsVehicleHost {
   sync(wanted: Iterable<HostedVehicle>): void {
     const ids = new Set<string>();
     for (const vehicle of wanted) {
-      if (!ECS_HOSTED.has(vehicle.type)) continue;
+      if (!isGroundType(vehicle.type)) continue;
       ids.add(vehicle.id);
       if (this.entities.has(vehicle.id)) continue;
-      const e = spawnVehicle(this.w, vehicle.state);
+      const e = spawnVehicle(this.w, {
+        ...vehicle.state,
+        type: vehicle.type,
+        state: vehicle.state,
+      });
       const entry = Rig.get(e);
       if (entry) entry.state.hp = vehicle.state.hp ?? 100;
       this.entities.set(vehicle.id, e);
@@ -87,6 +95,12 @@ export class EcsVehicleHost {
         despawnVehicle(this.w, e);
         this.entities.delete(id);
       }
+  }
+
+  /** The recoil of a gun on a parked tank (fired by its gunner): wakes it. */
+  kick(id: string, aim: readonly number[]): void {
+    const e = this.entities.get(id);
+    if (e !== undefined) kickVehicle(this.w, e, aim);
   }
 
   /** Advances to `now` (ms) in fixed steps; returns the vehicles simulated meanwhile. */
