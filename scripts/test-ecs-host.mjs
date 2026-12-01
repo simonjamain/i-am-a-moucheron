@@ -8,7 +8,7 @@ import { loadRapier } from '../src/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../src/fleet.ts';
 import { MAP } from '../src/scale.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const TYPES = ['castor', 'tank', 'flaktruck'];
 const vehicle = (type, id, p, extra = {}) => ({
   id,

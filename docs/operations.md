@@ -17,18 +17,19 @@ locale : [Docker](docker.md).
 
 ```sh
 npm ci
-npm start           # assemble puis lance le serveur (http://localhost:3000)
+npm run dev         # serveur de jeu + Vite (rechargement à chaud), http://localhost:3000
+npm run build       # client de production dans dist/
+npm start           # serveur de production, sert dist/
 ```
 
-Node 22.18+. L'assembleur (`scripts/assemble.mjs`) produit `server/assets.js` (assets
-servis, URL fondées sur le contenu), `VERSION`, `src/changelog-recent.ts` et l'aperçu
-`/ui-review.html` des vrais composants HUD, banque et lit sur données de démonstration.
-Le serveur garde ses assets assemblés : le redémarrer après modification, puis recharger
-les navigateurs.
+Node 22.18+. `scripts/build-info.ts` (appelé par Vite et `npm test`) écrit `VERSION` et
+`src/changelog-recent.ts` depuis l'historique Git ([nouveautés](changelog.md)).
+Le serveur sert `dist/` depuis la mémoire (`server/client-assets.ts`) : fichiers de
+`/assets/` à empreinte, en cache permanent ; page d'entrée sans cache.
 
 ## Tests
 
-`npm test` assemble puis lance `node --test` sur `scripts/test-*.mjs`, chaque fichier dans
+`npm test` écrit la version puis lance `node --test` sur `scripts/test-*.mjs`, chaque fichier dans
 son propre processus. `node --test scripts/test-ecs.mjs` en lance un seul. Les tests
 couvrent ce qu'on ne voit pas en jouant : ECS, réseau, physique, règles ([AGENTS](../AGENTS.md#tests)).
 Un test qui ouvre un port prend le port 0 ou une plage UDP qui lui est propre.

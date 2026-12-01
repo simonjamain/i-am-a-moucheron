@@ -5,7 +5,7 @@
 // so a lost packet is repaired by the next one. Each side has one Rapier world with its decor:
 // its own vehicles meet the others (kinematic at their received pose) and the decor.
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { MAP } from '../src/scale.ts';
 import { loadRapier } from '../src/physics-world.ts';
 import { VEHICLES } from '../src/fleet.ts';
@@ -31,7 +31,7 @@ import {
   vehicleState,
 } from '../src/ecs-vehicles.ts';
 
-const R = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const R = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const DT = 1 / 60;
 const FIELDS = [...POSE, ...OWNER];
 const schedule = vehicleSchedule();

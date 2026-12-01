@@ -151,11 +151,11 @@ console.log(
 // stops at the first insect (no piercing bonus any more).
 const { readFileSync } = await import('node:fs');
 const { runInNewContext } = await import('node:vm');
-const T = await import('../vendor/three.webgpu.min.js');
+const T = await import('three/webgpu');
 const { loadRapier } = await import('../src/physics-world.ts');
 const { SolidQuery } = await import('../src/solid-query.ts');
 // What the client's solidRayHit does for boxes: Rapier ray queries (src/solid-query.ts).
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const solidQuery = new SolidQuery(RAPIER);
 const boxHitter = (colliders) => (ray, far) => {
   solidQuery.sync(colliders);

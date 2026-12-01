@@ -18,7 +18,7 @@ un modèle de données sur lequel les traiter.
 
 ## Bibliothèque : bitECS, et Flecs comme référence
 
-- **bitECS 0.4.0**, embarqué tel quel dans `vendor/bitecs.js` ([bibliothèques](../vendor/README.md)) :
+- **bitECS 0.4.0**, paquet npm à version fixe :
   entités, composants, requêtes (`And`, `Or`, `Not`), relations (exclusives, à suppression
   automatique, hiérarchies), modèles (`addPrefab`, `IsA`), observateurs (`onAdd`, `onRemove`,
   `onSet`, `onGet`). Le jeu ne l'appelle qu'à travers `src/ecs.ts`, qui fixe nos choix.

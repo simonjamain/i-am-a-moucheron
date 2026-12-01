@@ -2,7 +2,7 @@
 // against the model's vertices, driving, jackknife, walls and falls, run headless
 // against vendor/rapier.compat.mjs. Feel still needs a real drive (docs/physics-engine.md).
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { ACTOR_UNIT, MAP } from '../src/scale.ts';
 import { TRAILER_LIMITS, VEHICLES } from '../src/fleet.ts';
 import { MODEL_DATA } from '../src/meshy-flaktruck-data.ts';
@@ -17,7 +17,7 @@ import {
   TruckRig,
 } from '../src/truck-physics.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const profile = VEHICLES.flaktruck;
 const DT = 1 / 120;
 

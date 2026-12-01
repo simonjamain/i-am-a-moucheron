@@ -92,7 +92,6 @@ nav:
       - Direction artistique: art-direction.md
       - Règles d’interface: ui-guidelines.md
       - Galerie visuelle: galerie.md
-      - Écrans intégrés: ecrans.md
       - Écran de chargement: loading-screen.md
       - Rendu WebGPU: webgpu.md
       - Éclairage et ombres du bureau: office-lighting.md

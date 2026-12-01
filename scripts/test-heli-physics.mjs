@@ -1,14 +1,14 @@
 // The two helicopters as Rapier rigid bodies (src/heli-physics.ts), headless against the
 // vendor Rapier the browser loads. Feel still needs a real flight.
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { MAP } from '../src/scale.ts';
 import { VEHICLES } from '../src/fleet.ts';
 import { loadRapier } from '../src/physics-world.ts';
 import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig, heliSpec } from '../src/heli-physics.ts';
 import { EcsVehicleHost } from '../server/ecs-host.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const m = (v) => MAP.metres(v);
 const altitude = (s) => s.p[1] / m(1);
 const horizontal = (s) => Math.hypot(s.v[0], s.v[2]) / m(1);

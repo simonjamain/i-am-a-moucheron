@@ -3,15 +3,10 @@
 !package.json
 !package-lock.json
 !VERSION
+!vite.config.ts
 !src/
 !src/**
 !server/
 !server/**
 !scripts/
-!scripts/assemble.mjs
-!scripts/build-ui-preview.mjs
 !scripts/build-info.ts
-!vendor/
-!vendor/**
-!docs/
-!docs/ui-review.html

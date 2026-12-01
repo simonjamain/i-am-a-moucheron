@@ -1,13 +1,9 @@
 node_modules/
-vendor/
-server/assets.js
 dist/
 .local/
 src/route-obstacles.js
-docs/ui-review.html
-# Fichiers générés par les scripts d import (ne pas éditer à la main) ou par assemble.mjs
+# Fichiers générés par les scripts d import (ne pas éditer à la main)
 src/character-*data.ts
 src/howitzer-data.ts
 src/meshy-brick-data.ts
-docs/ui-review.html
 src/changelog-recent.ts

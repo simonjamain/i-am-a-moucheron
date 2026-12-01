@@ -4,7 +4,7 @@
 import { loadRapier } from '../src/physics-world.ts';
 import { SolidQuery } from '../src/solid-query.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const queries = new WeakMap();
 export function solidQuery(boxes = [], decor = null) {
   let query = queries.get(boxes);

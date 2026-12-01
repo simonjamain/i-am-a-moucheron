@@ -1,5 +1,5 @@
 import { supportedPlacement } from '../src/equipment.ts';
-import { OFFICE_SOLIDS } from '../server/assets.js';
+import { LAYOUTS, layoutSolids } from '../src/layouts.ts';
 import { ACTOR_UNIT, MAP } from '../src/scale.ts';
 import { OFFICE_LAYOUT } from '../src/layout.ts';
 import assert from 'node:assert/strict';
@@ -174,7 +174,7 @@ try {
   assert.equal(purchased.status, 200);
   const position = supportedPlacement(
     { x: 1.5, y: 0, z: 2.8 },
-    solidQuery(OFFICE_SOLIDS),
+    solidQuery(layoutSolids(LAYOUTS[0])),
     [],
     'spitfire',
   );

@@ -42,9 +42,9 @@ un petit domaine peut tenir dans un seul fichier.
 
 1. **Table rase** (fait) : 214 → 40 tests, `node --test`, CI en deux jobs (`Docker build`
    requis, `Checks`), instructions réécrites (`AGENTS.md`, `CONTRIBUTING.md`).
-2. **Vite** : remplace l'assembleur ; `three`, `bitecs` et Rapier depuis npm au lieu de
-   `vendor/` ; le serveur sert `dist/` en production et passe par Vite en développement ;
-   Dockerfile adapté ; `npm run e2e` reste le test de fumée.
+2. **Vite** (fait) : remplace l'assembleur ; `three`, `bitecs` et Rapier depuis npm,
+   `vendor/` supprimé ; le serveur sert `dist/` en production (`server/client-assets.ts`)
+   et passe par Vite en développement ; l'aperçu `ui-review.html` est abandonné.
 3. **Grand déplacement** : une table ancien → nouveau chemin appliquée par script
    (`git mv` puis réécriture des imports) ; `client.js` et `server/game.js` déplacés tels quels.
 4. **Cadre** : `docs/architecture.md` (arborescence, où mettre quoi, recette d'une entité),
@@ -62,4 +62,4 @@ un petit domaine peut tenir dans un seul fichier.
 ## État
 
 - Branche de travail : voir les PR ouvertes du dépôt.
-- Prochaine action : étape 2.
+- Prochaine action : étape 3.

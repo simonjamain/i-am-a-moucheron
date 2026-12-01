@@ -1,10 +1,10 @@
 // Insect hit volumes for the tests (src/insect-hitboxes.ts): one shared Rapier world, brought
 // in line with the given insects before each query, like the client does once a frame.
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { loadRapier } from '../src/physics-world.ts';
 import { InsectHitboxes } from '../src/insect-hitboxes.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 export const hitboxes = new InsectHitboxes(T, RAPIER);
 /** Same call as the old per-model test: the nearest insect on a ray, or null. */
 export function nearestInsectHit(

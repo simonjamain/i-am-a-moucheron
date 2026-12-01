@@ -1,4 +1,4 @@
-// The game's entity-component-system layer over bitECS (vendor/bitecs.js): entity ids,
+// The game's entity-component-system layer over bitECS (npm `bitecs`): entity ids,
 // components as typed arrays read through `get`/`set`, systems ordered by phase, and the
 // network ids that link a server entity to its copy on a client. See docs/ecs.md.
 import {
@@ -13,7 +13,7 @@ import {
   removeEntity,
   type QueryTerm,
   type World,
-} from '../vendor/bitecs.js';
+} from 'bitecs';
 
 /**
  * An entity id: the slot (index into every component array) and the slot's generation. The

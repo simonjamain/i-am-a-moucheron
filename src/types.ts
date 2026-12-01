@@ -1,5 +1,5 @@
 // Shared structural types for modules migrated to TypeScript (docs/typescript.md).
-// Runtime-free: every export here is a type, erased by Node and the assembler.
+// Runtime-free: every export here is a type, erased by Node and Vite.
 
 /** World coordinates in office metres: x (east), y (up), z (south). */
 export type Vec3 = [number, number, number];

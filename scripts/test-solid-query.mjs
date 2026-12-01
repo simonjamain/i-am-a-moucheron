@@ -1,12 +1,12 @@
 // Ray queries on the game's box solids (src/solid-query.ts, Rapier): same hits as the
 // per-box ray tests they replace (rayCollider / colliderNormal), for plain and turned boxes.
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { loadRapier, toWorld } from '../src/physics-world.ts';
 import { SolidQuery } from '../src/solid-query.ts';
 import { colliderNormal, orientedBox, rayCollider } from '../src/oriented-collider.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const box = (x0, y0, z0, x1, y1, z1) =>
   new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1));
 const rotated = orientedBox(T, box(-30, 0, -22, 30, toWorld(3), -18), {

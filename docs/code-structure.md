@@ -21,20 +21,20 @@ Le serveur n'a ni base de données ni accès disque en jeu (seules les
 
 ## Serveur et réseau
 
-| Module                                               | Rôle                                                                                                                               |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `server/index.js`                                    | HTTP (assets, `/healthz`, `/stats`), négociation WebRTC `/rtc/offer`, secours WebSocket `/ws`, lots de mouvements, tick de 250 ms. |
-| `server/session.ts`                                  | Une connexion : identité, commandes fiables idempotentes, cadence, réponses encodées, mouvements reçus.                            |
-| `server/game.js`                                     | Domaine en RAM : salles, joueurs, vagues, sièges, achats, dégâts, réserves, insectes au sol, tourelles, PNJ.                       |
-| `server/wave-preparation.ts`                         | Budget et tirage de la vague annoncée ([puissance](progression.md)).                                                               |
-| `server/stats.ts`, `server/stats-page.ts`            | [Statistiques](stats.md) d'équipements, `/stats` et `/stats.json`.                                                                 |
-| `src/udp-protocol.ts`, `src/udp-client.ts`           | Canaux, limites, découpage et réassemblage des réponses ; client WebRTC du navigateur.                                             |
-| `src/ws-client.ts`                                   | Secours TCP : même interface que `UdpClient` sur un WebSocket.                                                                     |
-| `src/motion-wire.ts`                                 | Codec binaire des mouvements et lots partagés.                                                                                     |
-| `src/snapshot-wire.ts`                               | Roster compact, deltas de morts/dégâts et patchs `$patch` des réponses fiables.                                                    |
-| `src/network.ts`                                     | `validMotion`, `MotionTrack` (interpolation des pairs) ; `PeerMotion` hors serveur UDP.                                            |
-| `src/server-clock.ts`, `src/ground-motion.ts`        | Horloge serveur lissée ; interpolation des insectes au sol reçus.                                                                  |
-| `scripts/assemble.mjs` → `server/assets.js` (généré) | Assets à URL de contenu, colliders, graphe d'imports ; `dist/` est la sortie autonome.                                             |
+| Module                                        | Rôle                                                                                                                               |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `server/index.js`                             | HTTP (assets, `/healthz`, `/stats`), négociation WebRTC `/rtc/offer`, secours WebSocket `/ws`, lots de mouvements, tick de 250 ms. |
+| `server/session.ts`                           | Une connexion : identité, commandes fiables idempotentes, cadence, réponses encodées, mouvements reçus.                            |
+| `server/game.js`                              | Domaine en RAM : salles, joueurs, vagues, sièges, achats, dégâts, réserves, insectes au sol, tourelles, PNJ.                       |
+| `server/wave-preparation.ts`                  | Budget et tirage de la vague annoncée ([puissance](progression.md)).                                                               |
+| `server/stats.ts`, `server/stats-page.ts`     | [Statistiques](stats.md) d'équipements, `/stats` et `/stats.json`.                                                                 |
+| `src/udp-protocol.ts`, `src/udp-client.ts`    | Canaux, limites, découpage et réassemblage des réponses ; client WebRTC du navigateur.                                             |
+| `src/ws-client.ts`                            | Secours TCP : même interface que `UdpClient` sur un WebSocket.                                                                     |
+| `src/motion-wire.ts`                          | Codec binaire des mouvements et lots partagés.                                                                                     |
+| `src/snapshot-wire.ts`                        | Roster compact, deltas de morts/dégâts et patchs `$patch` des réponses fiables.                                                    |
+| `src/network.ts`                              | `validMotion`, `MotionTrack` (interpolation des pairs) ; `PeerMotion` hors serveur UDP.                                            |
+| `src/server-clock.ts`, `src/ground-motion.ts` | Horloge serveur lissée ; interpolation des insectes au sol reçus.                                                                  |
+| `server/client-assets.ts`                     | Sert le client : `dist/` (build Vite) en production, Vite en middleware en développement.                                          |
 
 ## Client : boucle, rendu, interface
 
@@ -57,7 +57,7 @@ Le serveur n'a ni base de données ni accès disque en jeu (seules les
 | Purgatoire       | `purgatory-scene.ts`, `purgatory-clouds.ts`, `cloud-nodes.ts`, `sky-passage.ts`, `sky-targets.ts` ; [décor](purgatory-scene.md), [ciel](purgatory-sky.md).                                                                                                                                                                                                  |
 | Personnages      | `character-appearances.ts` (validé aussi par le serveur), `character-model.ts`, `walker-air-pose.ts`, `saint-pierre-model.ts`, `vip-guard-model.ts`, `clipboard-model.ts`.                                                                                                                                                                                  |
 | Moteur Rapier    | `physics-world.ts`, `solid-query.ts` (requêtes), `walker-world.ts` (marche), `castor-physics.ts`, `tank-physics.ts`, `truck-physics.ts`, `plane-physics.ts`, `heli-physics.ts` ; [physique Rapier](physics-engine.md).                                                                                                                                      |
-| ECS              | `ecs.ts` (noyau sur bitECS, `vendor/bitecs.js`), `ecs-replication.ts` (deltas contre l'état acquitté), `ecs-vehicles.ts` (engins sur Rapier ; côté serveur, les engins sans pilote par `server/ecs-host.ts`) ; [ECS](ecs.md).                                                                                                                               |
+| ECS              | `ecs.ts` (noyau sur bitECS), `ecs-replication.ts` (deltas contre l'état acquitté), `ecs-vehicles.ts` (engins sur Rapier ; côté serveur, les engins sans pilote par `server/ecs-host.ts`) ; [ECS](ecs.md).                                                                                                                                                   |
 | Vol              | `flight.ts`, `mouse-flight.ts`, `flight-tuning.ts` / `flight-tuning-ui.ts` ([réglages](controls.md#réglages-personnels-des-avions)), `helicopter.ts` (visée du copilote, pas d'avant Rapier), `air-ribbons.ts`, `aircraft-geometry.ts`.                                                                                                                     |
 
 ## Engins et armes
@@ -98,5 +98,5 @@ Les commandes courantes sont celles de `package.json` ; les tests sont les `scri
 démarrée ([Docker](docker.md#contrôle-de-contribution-et-protection-de-main)). Les importeurs d'assets (`scripts/import-*.py`,
 `split-vehicle-parts.mjs`, `rig-*.mjs`, `measure-aircraft.mjs`) génèrent les modules
 `src/*-data.ts` et `src/vehicle-anchors.ts` ([pipeline d'assets](asset-pipeline.md)).
-`scripts/build-ui-preview.mjs` produit `/ui-review.html` ; `scripts/check-docs.mjs`
+`scripts/check-docs.mjs`
 contrôle les liens de la documentation.

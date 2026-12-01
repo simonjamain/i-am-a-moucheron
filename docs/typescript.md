@@ -11,10 +11,9 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
   effacement des types (_type stripping_) : serveur, tests et scripts importent
   `../src/scale.ts` comme un module ordinaire. Node 22 affiche un
   `ExperimentalWarning` à l'effacement ; il est sans effet.
-- **Navigateur** : `scripts/assemble.mjs` lit `src/<nom>.ts` s'il existe (sinon
-  `src/<nom>.js`), efface ses types avec `stripTypeScriptTypes` de `node:module`
-  (positions conservées) et le sert à **l'URL inchangée** `/<nom>.js`. Les imports
-  relatifs `./scale.ts` sont réécrits vers cette URL versionnée.
+- **Navigateur** : Vite (`vite.config.ts`, racine `src/`) compile et regroupe le client
+  dans `dist/` (`npm run build`) ; en développement (`npm run dev`), le serveur de jeu
+  passe par Vite en mode middleware.
 - **Vérification** : `npm run typecheck` (`tsc`, aucune émission). `tsconfig.json`
   ne contrôle que les `.ts` ; les `.js` restants sont lus pour l'inférence
   (`allowJs`) sans être vérifiés (`checkJs: false`).
@@ -35,8 +34,8 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
 3. **Three.js** : les modules reçoivent l'espace de noms injecté `T` ; le typer
    `T: Three` (`src/types.ts`) et les objets avec `import type * as THREE from 'three/webgpu'`
    (types `@types/three` alignés sur la révision embarquée r187 ; `Three` est le build WebGPU,
-   qui contient aussi les classes de base et `T.TSL`). Aucun import
-   d'exécution de `'three'` : le navigateur charge toujours `vendor/`.
+   qui contient aussi les classes de base et `T.TSL`). Import
+   d'exécution : `import * as T from 'three/webgpu'` aux points d'entrée.
 4. **Champs de classe** déclarés (`samples: ClockSample[];`) avant le constructeur.
 5. **Tables exhaustives** : typer `Record<EnemyType, …>` ou `Record<VehicleType, …>`
    pour que `tsc` liste chaque table à compléter lors d'un ajout. Quand le registre
@@ -59,7 +58,7 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
 Les modules de données produits par les importeurs (`src/*-data.ts`, Meshy et
 personnages ; `src/vehicle-anchors.ts`) sont des `.ts` **sans annotation** : `tsc`
 infère leurs types littéraux (≈ 14 Mo, `npm run typecheck` reste sous la seconde
-avec `tsc` 7) et l'assembleur les sert comme les autres modules. Les scripts
+avec `tsc` 7) et Vite les regroupe comme les autres modules. Les scripts
 `scripts/import-*.py`, `split-vehicle-parts.mjs` et `rig-*.mjs` écrivent
 directement ces chemins `.ts`. Ne jamais les éditer à la main ; les régénérer.
 

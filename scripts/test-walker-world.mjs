@@ -2,7 +2,7 @@
 // steps are climbed, walls slide, ledges are walked off, ceilings stop a jump, and the spawn
 // at floor level is lifted onto the surface.
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { ACTOR_UNIT as U } from '../src/scale.ts';
 import { stepWalker } from '../src/sortie.ts';
 import { jumpWalker } from '../src/field-physics.ts';

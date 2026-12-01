@@ -2,14 +2,13 @@ ARG NODE_IMAGE=node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && node -e "import('node-datachannel').then(m => { m.preload(); m.cleanup(); })"
+RUN npm ci
 COPY VERSION ./VERSION
 COPY src ./src
-COPY server ./server
-COPY scripts/assemble.mjs scripts/build-ui-preview.mjs scripts/build-info.ts ./scripts/
-COPY vendor ./vendor
-COPY docs/ui-review.html ./docs/ui-review.html
-RUN node scripts/assemble.mjs
+COPY scripts/build-info.ts ./scripts/
+COPY vite.config.ts ./
+RUN npx vite build && npm prune --omit=dev \
+  && node -e "import('node-datachannel').then(m => { m.preload(); m.cleanup(); })"
 
 FROM ${NODE_IMAGE} AS runtime
 LABEL org.opencontainers.image.title="i am a moucheron" \
@@ -19,9 +18,9 @@ ENV NODE_ENV=production PORT=3000 UDP_PORT_BEGIN=41000 UDP_PORT_END=41099
 COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/src ./src
-COPY --from=build --chown=node:node /app/server ./server
-# ECS core imported by the shared modules (src/ecs.ts) on the server too.
-COPY --from=build --chown=node:node /app/vendor/bitecs.js ./vendor/bitecs.js
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/VERSION ./VERSION
+COPY --chown=node:node server ./server
 USER node
 EXPOSE 3000/tcp 41000-41099/udp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

@@ -1,10 +1,11 @@
 // End-to-end check (npm run e2e and CI job browser-e2e; not part of npm test): two real Chromium pages join
 // the same room on a local UDP server; each must receive the other's motion as
 // shared binary batches, decoded by the game's own module, without page errors.
-//   node scripts/assemble.mjs && node scripts/e2e-browser-motion.mjs [bind-ip]
+//   npm run e2e  (vite build, then this script) [bind-ip]
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createGameServer } from '../server/index.js';
+import { decodeMotionBatch } from '../src/motion-wire.ts';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -93,23 +94,24 @@ try {
     10000,
     'binary motion batches reach the browser',
   );
-  // Decode in the page with the game's own module. The first batches may carry
+  // Decode with the game's own module. The first batches may carry
   // only Alpha's own echo, so wait until Bravo's motion is among them instead
   // of decoding once: a slow runner delivers it later, not never.
   // Without a capture time a batch entry is useless to receivers (see below).
-  const decodePeers = () =>
-    pages[0].evaluate(async () => {
-      const { decodeMotionBatch } = await import('/motion-wire.js');
-      const timed = new Set(),
-        all = new Set();
-      for (const data of motionMessages)
-        for (const entry of decodeMotionBatch(data).entries) {
-          all.add(entry.peer);
-          // Senders attach their capture time; receivers space samples by it.
-          if (Number.isFinite(entry.captured)) timed.add(entry.peer);
-        }
-      return { timed: [...timed], all: [...all], batches: motionMessages.length };
-    });
+  const decodePeers = async () => {
+    const batches = await pages[0].evaluate(() =>
+      motionMessages.map((data) => Array.from(new Uint8Array(data))),
+    );
+    const timed = new Set(),
+      all = new Set();
+    for (const bytes of batches)
+      for (const entry of decodeMotionBatch(new Uint8Array(bytes).buffer).entries) {
+        all.add(entry.peer);
+        // Senders attach their capture time; receivers space samples by it.
+        if (Number.isFinite(entry.captured)) timed.add(entry.peer);
+      }
+    return { timed: [...timed], all: [...all], batches: batches.length };
+  };
   // Batches name a pilot by its motion index in the room (src/motion-wire.ts).
   const bravo = room.pilots.get(ids.find((id) => room.pilots.get(id).name === 'Bravo')).motionIndex;
   try {

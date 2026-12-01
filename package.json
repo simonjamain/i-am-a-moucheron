@@ -3,15 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/assemble.mjs && node server/index.js",
-    "build": "node scripts/assemble.mjs",
-    "test": "node scripts/assemble.mjs && node --test --test-reporter=dot \"scripts/test-*.mjs\"",
+    "dev": "GAME_DEV=1 node server/index.js",
+    "build": "vite build",
+    "test": "node scripts/build-info.ts && node --test --test-reporter=dot \"scripts/test-*.mjs\"",
     "format": "prettier --write src server scripts docs package.json",
     "format:check": "prettier --check src server scripts docs package.json",
-    "start": "node scripts/assemble.mjs && node server/index.js",
+    "start": "node server/index.js",
     "check:docs": "node scripts/check-docs.mjs",
     "bench:parked": "node scripts/benchmark-parked.mjs",
-    "e2e": "node scripts/assemble.mjs && node scripts/e2e-browser-motion.mjs",
+    "e2e": "vite build && node scripts/e2e-browser-motion.mjs",
     "pretypecheck": "node scripts/build-info.ts",
     "typecheck": "tsc -p tsconfig.json",
     "ts:migrate": "node scripts/ts-migrate.mjs",
@@ -20,13 +20,15 @@
   "devDependencies": {
     "@types/node": "22.20.5",
     "@types/three": "0.187.0",
-    "bitecs": "0.4.0",
     "prettier": "3.9.10",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
+    "bitecs": "0.4.0",
     "node-datachannel": "0.33.6",
+    "three": "0.187.0",
     "ws": "8.23.0"
   },
   "engines": {

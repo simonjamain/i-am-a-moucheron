@@ -1,9 +1,8 @@
 // The ECS layer over bitECS (src/ecs.ts, vendor/bitecs.js): ids with a 12-bit generation,
 // component arrays indexed by slot, cleared values on reuse, phases, network ids.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import * as bitecs from '../vendor/bitecs.js';
+import * as bitecs from 'bitecs';
 import {
   GENERATION_BITS,
   NetIds,
@@ -24,10 +23,8 @@ import {
   tag,
 } from '../src/ecs.ts';
 
-// 0. The embedded file is the one the vendor table describes (vendor/README.md).
+// 0. The pinned bitECS version, whose defects the layer works around.
 {
-  const sha = createHash('sha256').update(readFileSync('vendor/bitecs.js')).digest('hex');
-  assert.equal(sha, 'd0c1bc8ebefa6c02875d034ddd502c8ddc3f80ebf01c4d708b9d8dd059cb76c5');
   assert.equal(
     JSON.parse(readFileSync('node_modules/bitecs/package.json', 'utf8')).version,
     '0.4.0',

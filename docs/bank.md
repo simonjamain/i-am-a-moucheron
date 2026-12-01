@@ -55,5 +55,3 @@ dans le même emplacement. Une remise à zéro efface prêts, offres et monnaie.
   vague, solde négatif.
 - `npm test -- hud-bank-ui` : signature, annulation, répétition, attente serveur, erreurs,
   documents périmés ou remis à zéro, soldes négatifs.
-- `/ui-review.html` (généré par `scripts/assemble.mjs`, donc par `npm start`) montre le
-  vrai guichet avec une caisse de démonstration jetable.
