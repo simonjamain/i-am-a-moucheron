@@ -193,7 +193,4 @@ const health = [
 ];
 await writeFile(path.posix.join(OUT, 'sante.md'), health.join('\n'));
 
-console.log(
-  `Site source ready in ${OUT}: ${markdown.length} documents, ${images.length} images, ` +
-    `${copied.size} UI review modules.`,
-);
+console.log(`Site source ready in ${OUT}: ${markdown.length} documents, ${images.length} images.`);
