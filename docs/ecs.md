@@ -81,6 +81,11 @@ un modèle de données sur lequel les traiter.
    [-1, 1] sur 16 bits (quaternions). La sérialisation de bitECS n'est pas utilisée : son mode
    différentiel compare avec l'envoi précédent et non avec l'état acquitté, et coûte 13 octets
    pour un seul flottant modifié (mesuré).
+   Pour le relais partagé des mouvements, que le serveur encode une fois pour toute la salle,
+   des deltas acquittés par destinataire coûteraient un encodage par client et des accusés :
+   le relais envoie plutôt des deltas contre une image clé périodique (`src/motion-relay.ts`,
+   [mouvements](udp-server.md#mouvements)), cumulatifs et sans accusé. `DeltaSender` reste pour
+   une réplication propre à un destinataire.
 
 ## Identifiants
 

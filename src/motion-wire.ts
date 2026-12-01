@@ -24,6 +24,10 @@ export type MotionObject = Record<string, unknown>;
 export interface MotionBatchEntry {
   peer: string | null;
   seq: number;
+  /** The state is whole (a key frame), or only what differs from key frame `keyId`. */
+  key: boolean;
+  /** Key frame this entry is, or is relative to (0..255, per peer). */
+  keyId: number;
   /** Server time (ms) at which the state was accepted. */
   at: number;
   /** Capture time on the sender's clock, when known. */
@@ -33,6 +37,8 @@ export interface MotionBatchEntry {
 export interface DecodedMotionEntry {
   peer: string | null;
   seq: number | null;
+  key: boolean;
+  keyId: number;
   age: number;
   captured: number | null;
   state: MotionObject;
@@ -406,10 +412,11 @@ export function decodeMotionState(bytes: Uint8Array): MotionObject {
 // Batch: 'M', version, server time (float64 ms), entry count, then per entry
 // the peer ID, its motion sequence, the age of the state in the batch (ms,
 // time since the server accepted it), the capture time on the sender's clock
-// (flag + float64) and the encoded state.
+// (flag + float64), the key frame (flag, id) and the encoded state.
 // Version 5: ground bodies no longer carry the removed fist-fight state.
 // Version 6: the player's round counter (`rounds`) joins the schema.
-export const MOTION_BATCH_VERSION = 6;
+// Version 7: key frames and deltas (`motionDelta`, `mergeMotion`).
+export const MOTION_BATCH_VERSION = 7;
 export const MOTION_BATCH_BYTES = 1100;
 const MAGIC = 0x4d;
 export function encodeMotionBatch(
@@ -437,6 +444,8 @@ export function encodeMotionBatch(
       body.u8(1);
       body.f64(entry.captured as number);
     } else body.u8(0);
+    body.u8(entry.key ? 1 : 0);
+    body.u8(entry.keyId & 255);
     body.u16(entry.bytes.length);
     body.raw(entry.bytes);
     const piece = body.done();
@@ -474,9 +483,58 @@ export function decodeMotionBatch(
       seq = readNumber(r),
       age = r.u16(),
       captured = r.u8() ? nanToNull(r.f64()) : null,
+      key = r.u8() === 1,
+      keyId = r.u8(),
       state = decodeMotionState(r.raw(r.u16()));
-    entries.push({ peer, seq, age, captured, state });
+    entries.push({ peer, seq, age, captured, key, keyId, state });
   }
   if (r.offset !== bytes.length) throw RangeError('Lot de mouvements de longueur invalide.');
   return { time, entries };
+}
+
+// ------------------------------------------------------------------- key frames and deltas
+// A peer's motion goes whole once in a while (a key frame), and in between only as the fields
+// that differ from that key frame. A delta is cumulative since its key frame: a lost packet is
+// repaired by the next one, without acknowledgements, and the room's batch is still encoded
+// once for every receiver. Nested objects (`ground.body`) differ field by field. A field the
+// key frame had and the state no longer has is sent as null.
+const same = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((v, i) => same(v, b[i]));
+  if (plain(a) && plain(b)) {
+    const ka = Object.keys(a).filter((k) => a[k] !== undefined),
+      kb = Object.keys(b).filter((k) => b[k] !== undefined);
+    return ka.length === kb.length && ka.every((k) => same(a[k], b[k]));
+  }
+  return false;
+};
+
+/** The fields of `next` that differ from the key frame `key` (null: removed). */
+export function motionDelta(key: MotionObject, next: MotionObject): MotionObject {
+  const delta: MotionObject = {};
+  for (const k of Object.keys(next)) {
+    const v = next[k];
+    if (v === undefined) continue;
+    const before = key[k];
+    if (plain(v) && plain(before)) {
+      const inner = motionDelta(before, v);
+      if (Object.keys(inner).length) delta[k] = inner;
+    } else if (!same(before, v)) delta[k] = v;
+  }
+  for (const k of Object.keys(key))
+    if (key[k] !== undefined && key[k] !== null && (next[k] === undefined || next[k] === null))
+      delta[k] = null;
+  return delta;
+}
+
+/** The state a delta stands for, from its key frame. */
+export function mergeMotion(key: MotionObject, delta: MotionObject): MotionObject {
+  const state: MotionObject = { ...key };
+  for (const k of Object.keys(delta)) {
+    const v = delta[k],
+      before = key[k];
+    state[k] = plain(v) && plain(before) ? mergeMotion(before, v) : v;
+  }
+  return state;
 }

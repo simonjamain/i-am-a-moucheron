@@ -5,6 +5,8 @@ import {
   decodeMotionState,
   encodeMotionBatch,
   encodeMotionState,
+  mergeMotion,
+  motionDelta,
   MOTION_BATCH_BYTES,
 } from '../src/motion-wire.ts';
 
@@ -135,7 +137,15 @@ assert.equal(odd.seat.length, 300);
 // Batches: shared bytes, split below the UDP payload size, ages and order kept.
 const entries = Array.from({ length: 49 }, (_, i) => {
   const state = i % 2 ? fly() : foot();
-  return { peer: uuid(), seq: 1000 + i, at: 5000 - i, bytes: encodeMotionState(state), state };
+  return {
+    peer: uuid(),
+    seq: 1000 + i,
+    at: 5000 - i,
+    key: i % 3 === 0,
+    keyId: i,
+    bytes: encodeMotionState(state),
+    state,
+  };
 });
 const chunks = encodeMotionBatch(5000, entries);
 assert.ok(chunks.length > 1);
@@ -155,6 +165,37 @@ assert.equal(decodeMotionBatch(Buffer.from(chunks[0])).time, 5000, 'Node buffers
 // Malformed packets are rejected, never partially applied.
 for (const bad of [new Uint8Array([0x4d]), new Uint8Array([1, 2, 3]), chunks[0].slice(0, -3)])
   assert.throws(() => decodeMotionBatch(bad), RangeError);
+// Key frames and deltas: a delta holds only what differs from its key frame, nested objects
+// field by field, removed fields as null; merging it back gives the state.
+{
+  const key = foot();
+  assert.deepEqual(motionDelta(key, key), {}, 'unchanged: empty delta');
+  const moved = json(key);
+  moved.p = [1, 2, 3];
+  moved.ground.body.x = 7;
+  moved.ground.body.face = 0.5;
+  const delta = motionDelta(key, moved);
+  assert.deepEqual(Object.keys(delta).sort(), ['ground', 'p']);
+  assert.deepEqual(delta.ground, { body: { x: 7, face: 0.5 } }, 'nested: only changed fields');
+  close(json(mergeMotion(key, delta)), json(moved));
+  // Through the wire: the merged state is the state (float32 precision).
+  close(json(mergeMotion(key, decodeMotionState(encodeMotionState(delta)))), json(moved));
+  // Boarding: the ground body goes, the vehicle comes.
+  const aboard = { ...fly(), ground: null };
+  const boarding = motionDelta(key, aboard);
+  assert.equal(boarding.ground, null, 'a removed field goes as null');
+  const merged = mergeMotion(key, decodeMotionState(encodeMotionState(boarding)));
+  assert.ok(!merged.ground && validMotion(merged), 'the merged state is valid');
+  // A pilot's delta is far smaller than its state: the vehicle id, type, seat, aim do not move.
+  const flying = fly(),
+    next = json(flying);
+  next.p = [next.p[0] + 0.1, next.p[1], next.p[2]];
+  next.q = [0, 0.1, 0, Math.sqrt(1 - 0.01)];
+  next.v = [1, 2, 3];
+  const whole = encodeMotionState(next).length,
+    part = encodeMotionState(motionDelta(flying, next)).length;
+  assert.ok(part * 2 < whole, `pilot delta ${part} B, whole state ${whole} B`);
+}
 const jsonBatch = entries.reduce(
   (n, e) => n + JSON.stringify({ v: 1, peer: e.peer, seq: e.seq, state: e.state }).length,
   0,
