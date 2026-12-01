@@ -37,6 +37,46 @@ import {
   assert.equal(SLOT_BITS + GENERATION_BITS, 32);
 }
 
+// 0b. bitECS 0.4.0's versioning loses live entities once ids are recycled (its sparse table is
+// written with versioned ids and read with bare ones): the layer keeps generations itself and
+// gives bitECS bare slots. If this stops failing, bitECS was fixed upstream.
+const fuzz = (spawnOne, despawnOne, exists) => {
+  let seed = 1;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const live = [],
+    dead = [];
+  for (let step = 0; step < 2000; step++) {
+    if (live.length && rnd() < 0.45) {
+      const [e] = live.splice(Math.floor(rnd() * live.length), 1);
+      despawnOne(e);
+      dead.push(e);
+    } else live.push(spawnOne());
+    if (!live.every(exists)) return `step ${step}: a live entity is lost`;
+    if (dead.some(exists)) return `step ${step}: a dead id is alive`;
+  }
+  return null;
+};
+{
+  const index = bitecs.createEntityIndex(bitecs.withVersioning(12));
+  const world = bitecs.createWorld(index);
+  const failure = fuzz(
+    () => bitecs.addEntity(world),
+    (e) => bitecs.removeEntity(world, e),
+    (e) => bitecs.entityExists(world, e),
+  );
+  assert.ok(failure, 'bitECS versioning still loses entities (the layer works around it)');
+  const w = createGameWorld();
+  assert.equal(
+    fuzz(
+      () => spawn(w),
+      (e) => despawn(w, e),
+      (e) => alive(w, e),
+    ),
+    null,
+    'the layer keeps every live id alive and every dead id dead',
+  );
+}
+
 // 1. A reused slot gets a new generation: the old id is dead, the arrays are read by slot.
 {
   const w = createGameWorld();

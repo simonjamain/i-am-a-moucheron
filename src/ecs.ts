@@ -11,16 +11,20 @@ import {
   query,
   removeComponent,
   removeEntity,
-  withVersioning,
   type QueryTerm,
   type World,
 } from '../vendor/bitecs.js';
 
-/** An entity id: the slot (index into every component array) and the slot's generation. */
+/**
+ * An entity id: the slot (index into every component array) and the slot's generation. The
+ * generation is this layer's: bitECS 0.4.0's own versioning loses live entities once ids are
+ * recycled (its `sparse` table is written with versioned ids and read with bare ones;
+ * scripts/test-ecs.mjs reproduces it), so bitECS only ever sees bare slots.
+ */
 export type Entity = number;
 export const SLOT_BITS = 20;
-/** Explicit: bitECS's `withVersioning()` defaults to 8 bits (256 reuses of a slot). */
 export const GENERATION_BITS = 12;
+const GENERATION_MASK = (1 << GENERATION_BITS) - 1;
 export const SLOT_MASK = (1 << SLOT_BITS) - 1;
 /**
  * Slots of the process: every component array has this length. All worlds of a process (the
@@ -28,7 +32,11 @@ export const SLOT_MASK = (1 << SLOT_BITS) - 1;
  * share a slot of the component arrays, which are one per process.
  */
 export const SLOT_CAPACITY = 1 << 14;
-const INDEX = createEntityIndex(withVersioning(GENERATION_BITS));
+const INDEX = createEntityIndex();
+/** Current generation of each slot, incremented when its entity is despawned. */
+const GENERATIONS = new Uint16Array(SLOT_CAPACITY);
+/** The current id of the entity in a slot (a query yields slots). */
+export const idOf = (slot: number): Entity => ((GENERATIONS[slot] << SLOT_BITS) | slot) >>> 0;
 
 /** Index of an entity in the component arrays. A raw id with a generation is out of range. */
 export const slotOf = (e: Entity): number => e & SLOT_MASK;
@@ -113,23 +121,26 @@ export function createGameWorld(capacity = SLOT_CAPACITY): GameWorld {
 
 export function spawn(w: GameWorld): Entity {
   if (w.size >= w.capacity) throw RangeError(`ECS: world full (${w.capacity} entities)`);
-  const e = addEntity(w.ecs);
-  if (slotOf(e) >= SLOT_CAPACITY) {
-    removeEntity(w.ecs, e);
+  const slot = addEntity(w.ecs);
+  if (slot >= SLOT_CAPACITY) {
+    removeEntity(w.ecs, slot);
     throw RangeError(`ECS: no free slot in the process (${SLOT_CAPACITY})`);
   }
   w.size++;
-  return e;
-}
-
-export function despawn(w: GameWorld, e: Entity): void {
-  if (!entityExists(w.ecs, e)) return;
-  removeEntity(w.ecs, e);
-  w.size--;
+  return idOf(slot);
 }
 
 /** False for an id whose slot was freed or reused since (the generation differs). */
-export const alive = (w: GameWorld, e: Entity): boolean => entityExists(w.ecs, e);
+export const alive = (w: GameWorld, e: Entity): boolean =>
+  entityExists(w.ecs, e & SLOT_MASK) && GENERATIONS[e & SLOT_MASK] === generationOf(e);
+
+export function despawn(w: GameWorld, e: Entity): void {
+  if (!alive(w, e)) return;
+  const slot = e & SLOT_MASK;
+  removeEntity(w.ecs, slot);
+  GENERATIONS[slot] = (GENERATIONS[slot] + 1) & GENERATION_MASK;
+  w.size--;
+}
 
 /** Adds a component with cleared values, then the given ones. */
 export function attach<S extends Schema>(
@@ -140,24 +151,31 @@ export function attach<S extends Schema>(
 ): void {
   component.clear(e);
   for (const key in values) (component[key] as Field).set(e, values[key] as number);
-  addComponent(w.ecs, e, component);
+  addComponent(w.ecs, e & SLOT_MASK, component);
 }
 
 export function tag(w: GameWorld, e: Entity, t: object): void {
-  addComponent(w.ecs, e, t);
+  addComponent(w.ecs, e & SLOT_MASK, t);
 }
 
 /** Removes a component or a tag: queries no longer see it, its values stay unread. */
 export function detach(w: GameWorld, e: Entity, component: object): void {
-  removeComponent(w.ecs, e, component);
+  removeComponent(w.ecs, e & SLOT_MASK, component);
 }
 
 export const has = (w: GameWorld, e: Entity, component: object): boolean =>
-  hasComponent(w.ecs, e, component);
+  hasComponent(w.ecs, e & SLOT_MASK, component);
 
-/** Entities with every term (bitECS `query`). Do not keep the result across changes. */
-export const entities = (w: GameWorld, terms: QueryTerm[]): readonly Entity[] =>
-  query(w.ecs, terms) as unknown as readonly Entity[];
+/**
+ * Slots of the entities with every term (bitECS `query`), without allocation: what systems
+ * iterate. Fields and refs read a slot like an id. Do not keep the result across changes.
+ */
+export const slots = (w: GameWorld, terms: QueryTerm[]): readonly number[] =>
+  query(w.ecs, terms) as unknown as readonly number[];
+
+/** Ids of the entities with every term (a new array). */
+export const entities = (w: GameWorld, terms: QueryTerm[]): Entity[] =>
+  Array.from(slots(w, terms), idOf);
 
 // ------------------------------------------------------------------- systems
 /** Order of a frame (or of a server tick); a system runs in its phase, in order of addition. */
