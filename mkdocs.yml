@@ -105,6 +105,7 @@ nav:
       - Carte du code: code-structure.md
       - Confiance envers les clients: trust-model.md
       - Autorité et corps partagés: walking-network.md
+      - Entités, composants, systèmes (ECS): ecs.md
       - Serveur et transport: udp-server.md
       - Physique Rapier: physics-engine.md
       - Vol des avions sur Rapier: plane-physics.md

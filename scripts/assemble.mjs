@@ -35,6 +35,8 @@ const files = {
   '/three.tsl.min.js': 'vendor/three.tsl.min.js',
   // Physics engine, loaded on demand (see docs/physics-engine.md).
   '/rapier.js': 'vendor/rapier.compat.mjs',
+  // ECS core, imported by the shared modules (see docs/ecs.md).
+  '/vendor/bitecs.js': 'vendor/bitecs.js',
   ...Object.fromEntries(
     [
       'balance',
@@ -244,6 +246,9 @@ const files = {
       'camera-follow',
       'camera-clearance',
       'exit-spot',
+      'ecs',
+      'ecs-replication',
+      'ecs-vehicles',
       'tank-gear',
       'tessellate',
       'track-suspension',
