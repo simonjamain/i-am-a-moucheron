@@ -211,6 +211,8 @@ function roomState(code, now, layout = DEFAULT_LAYOUT_ID) {
     rewardCount: 0,
     bank: newBank(),
     pilots: new Map(),
+    // Last motion index given (see Game.motionIndex).
+    motionSequence: 0,
     vehicles: new Map(),
     requests: new Map(),
     souls: new Map(),
@@ -312,6 +314,13 @@ export class Game {
   live(r) {
     return values(r.pilots).filter((p) => p.seen > this.now() - PRESENCE_MS);
   }
+  // A number from 1 to 65535 that no present pilot of the room has (src/motion-wire.ts).
+  motionIndex(r) {
+    const used = new Set([...r.pilots.values()].map((p) => p.motionIndex));
+    do r.motionSequence = (r.motionSequence % 65535) + 1;
+    while (used.has(r.motionSequence));
+    return r.motionSequence;
+  }
   join(b) {
     const code = String(b.code || 'BUREAU').toUpperCase();
     requireGame(/^[A-Z0-9]{3,10}$/.test(code), 'Code : 3 à 10 lettres ou chiffres.', 400);
@@ -372,6 +381,8 @@ export class Game {
     }
     const p = {
       id: uid(),
+      // The pilot's number in the room's motion batches (2 bytes instead of its id, 16).
+      motionIndex: this.motionIndex(r),
       bedId: r.bedContracts.get(resumeKey),
       room: code,
       name:

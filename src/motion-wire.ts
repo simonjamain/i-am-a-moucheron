@@ -22,7 +22,8 @@ export type Schema = readonly (readonly [string, Codec])[];
 /** Decoded motion object: schema fields plus any JSON "rest" fields. */
 export type MotionObject = Record<string, unknown>;
 export interface MotionBatchEntry {
-  peer: string | null;
+  /** The pilot's motion index in its room (1..65535, `Game.motionIndex`). */
+  peer: number;
   seq: number;
   /** The state is whole (a key frame), or only what differs from key frame `keyId`. */
   key: boolean;
@@ -35,7 +36,7 @@ export interface MotionBatchEntry {
   bytes: Uint8Array;
 }
 export interface DecodedMotionEntry {
-  peer: string | null;
+  peer: number;
   seq: number | null;
   key: boolean;
   keyId: number;
@@ -410,13 +411,17 @@ export function decodeMotionState(bytes: Uint8Array): MotionObject {
 }
 
 // Batch: 'M', version, server time (float64 ms), entry count, then per entry
-// the peer ID, its motion sequence, the age of the state in the batch (ms,
-// time since the server accepted it), the capture time on the sender's clock
-// (flag + float64), the key frame (flag, id) and the encoded state.
+// the peer's motion index (uint16), its motion sequence, the age of the state in the batch
+// (ms, time since the server accepted it), flags (key frame, capture time present), the key
+// frame id, the capture time on the sender's clock (whole ms, uint32, when present), the
+// state's length and the encoded state.
 // Version 5: ground bodies no longer carry the removed fist-fight state.
 // Version 6: the player's round counter (`rounds`) joins the schema.
 // Version 7: key frames and deltas (`motionDelta`, `mergeMotion`).
-export const MOTION_BATCH_VERSION = 7;
+// Version 8: motion index instead of the peer id, flags byte, capture time on 4 bytes.
+export const MOTION_BATCH_VERSION = 8;
+const KEY_FLAG = 1;
+const CAPTURED_FLAG = 2;
 export const MOTION_BATCH_BYTES = 1100;
 const MAGIC = 0x4d;
 export function encodeMotionBatch(
@@ -436,16 +441,17 @@ export function encodeMotionBatch(
   };
   for (const entry of entries) {
     const body = new Writer();
-    writeString(body, entry.peer);
+    body.u16(entry.peer);
     writeNumber(body, entry.seq, true);
     body.u16(Math.max(0, Math.min(65535, Math.round(time - entry.at))));
-    // Capture time on the sender's clock (version 2), when known.
-    if (Number.isFinite(entry.captured)) {
-      body.u8(1);
-      body.f64(entry.captured as number);
-    } else body.u8(0);
-    body.u8(entry.key ? 1 : 0);
+    // Capture time on the sender's clock, when known: whole milliseconds since its page loaded
+    // (performance.now), only ever compared with its other captures.
+    const captured = Number.isFinite(entry.captured)
+      ? Math.round(entry.captured as number) >>> 0
+      : null;
+    body.u8((entry.key ? KEY_FLAG : 0) | (captured === null ? 0 : CAPTURED_FLAG));
     body.u8(entry.keyId & 255);
+    if (captured !== null) body.u32(captured);
     body.u16(entry.bytes.length);
     body.raw(entry.bytes);
     const piece = body.done();
@@ -479,12 +485,13 @@ export function decodeMotionBatch(
     count = r.u8(),
     entries: DecodedMotionEntry[] = [];
   for (let i = 0; i < count; i++) {
-    const peer = readString(r),
+    const peer = r.u16(),
       seq = readNumber(r),
       age = r.u16(),
-      captured = r.u8() ? nanToNull(r.f64()) : null,
-      key = r.u8() === 1,
+      flags = r.u8(),
       keyId = r.u8(),
+      captured = flags & CAPTURED_FLAG ? r.u32() : null,
+      key = (flags & KEY_FLAG) !== 0,
       state = decodeMotionState(r.raw(r.u16()));
     entries.push({ peer, seq, age, captured, key, keyId, state });
   }

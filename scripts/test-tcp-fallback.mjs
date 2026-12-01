@@ -54,7 +54,8 @@ try {
     bj = await b.request('join', { code: 'TCP', name: 'Bravo' });
   a.observe(aj.snapshot, aj.id);
   b.observe(bj.snapshot, bj.id);
-  for (const c of [a, b]) c.reconcile([aj.id, bj.id]);
+  // The room's pilots with their motion indexes (the batches name pilots by index).
+  for (const c of [a, b]) c.reconcile(bj.snapshot.pilots);
   const synced = await b.request('sync', { state: bj.state, mode: 'foot' });
   assert.ok(synced.rosterRevision !== undefined || synced.$patch, 'sync snapshot over TCP');
   a.send({ ...aj.state, p: [1, 2, 3] });
@@ -97,7 +98,7 @@ try {
   await until(() => reply);
   assert.equal(reply.status, 200);
   const udpId = reply.body.id;
-  for (const c of [a, b]) c.reconcile([aj.id, bj.id, udpId]);
+  for (const c of [a, b]) c.reconcile(reply.body.snapshot.pilots);
   motion.sendMessage(
     JSON.stringify({
       v: PROTOCOL,

@@ -110,7 +110,8 @@ try {
         }
       return { timed: [...timed], all: [...all], batches: motionMessages.length };
     });
-  const bravo = ids.find((id) => room.pilots.get(id).name === 'Bravo');
+  // Batches name a pilot by its motion index in the room (src/motion-wire.ts).
+  const bravo = room.pilots.get(ids.find((id) => room.pilots.get(id).name === 'Bravo')).motionIndex;
   try {
     await until(
       async () => (await decodePeers()).timed.includes(bravo),

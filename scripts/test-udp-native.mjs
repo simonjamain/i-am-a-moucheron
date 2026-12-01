@@ -112,7 +112,10 @@ try {
     JSON.stringify({ v: PROTOCOL, seq: 2, incarnation: 0, occupation: 0, mode: 'foot', state }),
   );
   await until(() => b.packets.length > 0);
-  assert.equal(b.packets[0].peer, aj.body.id);
+  // Batches name the sender by its motion index in the room (src/motion-wire.ts).
+  const alpha = app.game.rooms.get('NATIVE').pilots.get(aj.body.id);
+  assert.equal(b.packets[0].peer, alpha.motionIndex);
+  assert.ok(b.packets[0].key, 'the first state of a peer goes whole');
   a.motion.sendMessage(
     JSON.stringify({ v: PROTOCOL, seq: 1, incarnation: 0, occupation: 0, mode: 'foot', state }),
   );
