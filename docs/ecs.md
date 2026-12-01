@@ -1,11 +1,16 @@
 # Entités, composants, systèmes (ECS)
 
-Architecture cible du jeu : tout le jeu passe dans un seul système, une tranche à la fois.
-Aujourd'hui existent le noyau (`src/engine/ecs/ecs.ts` sur bitECS), la réplication par deltas acquittés
-(`src/engine/ecs/ecs-replication.ts`) et les engins sur Rapier (`src/vehicles/ecs-vehicles.ts`). **En partie, le
-serveur simule les engins terrestres sans pilote dans le monde ECS de la salle**
-(`src/vehicles/server/ecs-host.ts`) ;
-le reste (autres engins, client, protocole) est encore l'ancien code.
+Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine à la fois
+([chantier](tasks/refactoring.md)). Existent aujourd'hui :
+
+- le noyau `src/engine/ecs/ecs.ts` (sur bitECS) et la réplication par deltas acquittés
+  `src/engine/ecs/ecs-replication.ts` ;
+- les composants transverses `src/engine/ecs/components.ts` : `Transform`, `Motion`,
+  `Authority` (et `SERVER`), plus leurs descripteurs de réplication `POSE` et `OWNER` ;
+- les engins sur Rapier, `src/vehicles/ecs-vehicles.ts` ; le serveur y simule tous les engins
+  sans pilote (`src/vehicles/server/ecs-host.ts`).
+
+Le reste (engin piloté côté client, créatures, combat, protocole) est encore l'ancien code.
 
 ## Pourquoi
 
@@ -138,14 +143,22 @@ répliquées, l'interpolation des engins distants n'est pas reprise, un engin di
 
 ## Ajouter un type d'entité
 
-1. Déclarer ses composants avec `defineComponent` (données seules) dans un module de `src/`.
-2. Le créer avec `spawn` puis `attach` (valeurs initiales effacées puis posées).
-3. Réutiliser les systèmes existants ; n'en écrire un nouveau que pour un comportement
-   nouveau, dans la phase qui convient.
-4. Ajouter un test sous Node qui crée l'entité et fait tourner les systèmes.
+1. **Où** : `src/<domaine>/<sujet>.ts` pour les composants et systèmes partagés,
+   `src/<domaine>/client/` pour le rendu ([architecture](code-structure.md)).
+2. **Composants** : réutiliser `Transform`, `Motion` et `Authority` de
+   `src/engine/ecs/components.ts` ; déclarer les composants propres au domaine avec
+   `defineComponent` (données numériques seules) ou `Refs` (objet hors tableaux : rig, maillage).
+3. **Créer** : `spawn`, puis `attach` pour chaque composant (valeurs effacées puis posées).
+4. **Systèmes** : une fonction `(monde, dt, contexte)` rangée dans une phase de `Schedule`.
+   Réutiliser ceux qui existent ; un nouveau système ne porte qu'un comportement nouveau. Un
+   type ne se distingue jamais par `if (type === …)` dans un système : par ses composants,
+   ou par une table de données indexée par type (comme `RIGS`).
+5. **Réseau** : déclarer les champs répliqués (`Replicated[]`, comme `POSE`) ; l'entité ne
+   bouge que chez son propriétaire (`Authority.owner`).
+6. **Test** : `<sujet>.test.mjs` à côté du module, qui crée l'entité, fait tourner les systèmes
+   et vérifie ce qu'on ne voit pas en jouant (réplication, autorité, repos).
 
-L'exemple de référence est `src/vehicles/ecs-vehicles.ts` et son test ; copier ce qui marche vaut mieux
-que suivre une règle.
+Exemple de référence : `src/vehicles/ecs-vehicles.ts` et `ecs-vehicles.test.mjs`.
 
 ## Engins sans pilote : `src/vehicles/server/ecs-host.ts`
 

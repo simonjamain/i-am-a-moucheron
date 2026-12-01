@@ -4,6 +4,7 @@
 // leaving hands it back, engine off, with its speed. Replication sends differences from the acknowledged state,
 // so a lost packet is repaired by the next one. Each side has one Rapier world with its decor:
 // its own vehicles meet the others (kinematic at their received pose) and the decor.
+import { Authority, Motion, OWNER, POSE, SERVER, Transform } from '../engine/ecs/components.ts';
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
 import { MAP } from '../common/scale.ts';
@@ -12,14 +13,8 @@ import { VEHICLES } from './fleet.ts';
 import { NetIds, createGameWorld, spawn } from '../engine/ecs/ecs.ts';
 import { DeltaSender, applyDelta } from '../engine/ecs/ecs-replication.ts';
 import {
-  Authority,
-  Motion,
   Rest,
   Drive,
-  OWNER,
-  POSE,
-  SERVER,
-  Transform,
   board,
   leave,
   owned,

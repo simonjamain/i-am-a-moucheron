@@ -1,6 +1,7 @@
 // The server's ECS world for the vehicles nobody drives (docs/ecs.md): one per room, with its
 // Rapier world and the decor, for every type (ground vehicles and aircraft). `sync` the hosted
 // vehicles, `step` to now, and read back the vehicles that moved.
+import { SERVER } from '../../engine/ecs/components.ts';
 import {
   FixedStep,
   createGameWorld,
@@ -16,7 +17,6 @@ import {
   isVehicleType,
   wrecked,
   Rest,
-  SERVER,
   despawnVehicle,
   kickVehicle,
   spawnVehicle,

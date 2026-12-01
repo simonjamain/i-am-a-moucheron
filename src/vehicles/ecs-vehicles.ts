@@ -21,7 +21,7 @@ import {
   type GameWorld,
   type System,
 } from '../engine/ecs/ecs.ts';
-import { type Replicated } from '../engine/ecs/ecs-replication.ts';
+import { Authority, Motion, SERVER, Transform } from '../engine/ecs/components.ts';
 import { CASTOR_PHYSICS, CastorRig, type CastorState } from './castor-physics.ts';
 import { TANK_PHYSICS, TankRig } from './tank-physics.ts';
 import { TRUCK_PHYSICS, TruckRig } from './truck-physics.ts';
@@ -40,27 +40,6 @@ import {
   type Solid,
 } from '../engine/physics/physics-world.ts';
 
-/** Owner id of the server; a player's owner id is the net id of its entity (never 0). */
-export const SERVER = 0;
-
-export const Transform = defineComponent('Transform', {
-  px: Float64Array,
-  py: Float64Array,
-  pz: Float64Array,
-  qx: Float64Array,
-  qy: Float64Array,
-  qz: Float64Array,
-  qw: Float64Array,
-});
-export const Motion = defineComponent('Motion', {
-  vx: Float64Array,
-  vy: Float64Array,
-  vz: Float64Array,
-  wx: Float64Array,
-  wy: Float64Array,
-  wz: Float64Array,
-});
-export const Authority = defineComponent('Authority', { owner: Uint32Array });
 export const Drive = defineComponent('Drive', { forward: Float32Array, turn: Float32Array });
 /**
  * Rest of a simulated vehicle: seconds it has been calm, put to sleep (`frozen`), simulated
@@ -110,17 +89,6 @@ export const bodyOf = (e: Entity): RigidBody | undefined => {
 export const Crash = defineComponent('Crash', { impact: Float32Array });
 /** A player sits in one vehicle at a time. */
 export const SeatedIn = createRelation(makeExclusive);
-
-/** What a side replicates of a vehicle: pose, speeds, owner. */
-export const POSE: readonly Replicated[] = [
-  ...(['px', 'py', 'pz'] as const).map((k) => ({ field: Transform[k], kind: 'f32' as const })),
-  ...(['qx', 'qy', 'qz', 'qw'] as const).map((k) => ({
-    field: Transform[k],
-    kind: 'snorm16' as const,
-  })),
-  ...(['vx', 'vy', 'vz'] as const).map((k) => ({ field: Motion[k], kind: 'f32' as const })),
-];
-export const OWNER: readonly Replicated[] = [{ field: Authority.owner, kind: 'u32' }];
 
 export interface Side {
   /** The owner id this side simulates for: SERVER, or the local player's net id. */
