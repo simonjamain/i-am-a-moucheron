@@ -90,15 +90,16 @@ const tankRest = structuredClone(tank.state);
 call('vehicle-exit', { state: { ...tank.state } });
 assert.ok(tank.hosted, 'the tank is parked by the server');
 for (let i = 0; i < 700; i++) tick();
-assert.ok(room.parkedHost.has(tank.id), 'in the room world');
-assert.ok(room.parkedHost.asleep(tank.id), 'asleep at rest');
+// Ground vehicles are hosted by the room's ECS world (server/ecs-host.ts).
+assert.ok(room.ecsHost.has(tank.id), 'in the room world');
+assert.ok(room.ecsHost.asleep(tank.id), 'asleep at rest');
 assert.ok(tank.state.hp > 0, 'not damaged');
 assert.ok(
   Math.hypot(tank.state.p[0] - tankRest.p[0], tank.state.p[2] - tankRest.p[2]) < MAP.metres(1),
   'the tank stayed where it was left',
 );
-room.parkedHost.kick(tank.id, [0, 0, -1]);
-assert.ok(!room.parkedHost.asleep(tank.id), 'a gun shot wakes it');
+room.ecsHost.kick(tank.id, [0, 0, -1]);
+assert.ok(!room.ecsHost.asleep(tank.id), 'a gun shot wakes it');
 
 // Leaving is always possible, moving or not, on the ground or in the air: the pilot comes out
 // where the aircraft is, carrying its speed; a standing one drops him at the door.
@@ -128,5 +129,8 @@ for (const [name, motion, airborne] of [
   );
   if (airborne) assert.equal(walker().vz, motion.v[2], name + ': carries the speed');
 }
-game.rooms.forEach((r) => r.parkedHost?.dispose());
+game.rooms.forEach((r) => {
+  r.parkedHost?.dispose();
+  r.ecsHost?.dispose();
+});
 console.log('test-plane-server ok');

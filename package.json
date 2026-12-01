@@ -17,7 +17,7 @@
     "bench:udp-replies": "node scripts/benchmark-udp-replies.mjs",
     "bench:tracers": "node scripts/benchmark-tracers.mjs",
     "bench:room-sync": "node scripts/benchmark-room-sync.mjs",
-    "bench:parked-castors": "node scripts/benchmark-parked-castors.mjs",
+    "bench:parked-ground": "node scripts/benchmark-parked-ground.mjs",
     "e2e:resume": "node scripts/assemble.mjs && node scripts/e2e-browser-resume.mjs",
     "e2e:motion": "node scripts/assemble.mjs && node scripts/e2e-browser-motion.mjs",
     "e2e:tcp": "node scripts/assemble.mjs && node scripts/e2e-browser-tcp-fallback.mjs",

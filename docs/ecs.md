@@ -3,7 +3,8 @@
 Architecture cible du jeu : tout le jeu passe dans un seul système, une tranche à la fois.
 Aujourd'hui existent le noyau (`src/ecs.ts` sur bitECS), la réplication par deltas acquittés
 (`src/ecs-replication.ts`) et les engins sur Rapier (`src/ecs-vehicles.ts`). **En partie, le
-serveur simule le Castor sans pilote dans le monde ECS de la salle** (`server/ecs-host.ts`) ;
+serveur simule les engins terrestres sans pilote dans le monde ECS de la salle**
+(`server/ecs-host.ts`) ;
 le reste (autres engins, client, protocole) est encore l'ancien code.
 
 ## Pourquoi
@@ -138,29 +139,32 @@ que suivre une règle.
 
 `EcsVehicleHost` est le monde ECS d'une salle pour les engins que personne ne pilote ; il
 remplace `src/parked-host.ts` type par type et a la même interface (`sync`, `step`, `has`,
-`asleep`). Il héberge le Castor (`ECS_HOSTED`) :
+`asleep`, `kick`). Il héberge les engins terrestres (`ECS_HOSTED`) : Castor, char et camion de
+DCA, chacun sur son rig choisi par une table par type (`RIGS`, `src/ecs-vehicles.ts`) :
 
 - horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
-- règle de repos (`restRigs`) : un engin calme ne rapporte ni vitesse ni rotation (le résidu
+- règle de repos (`restRigs`), jugée sur l'état écrit par le rig (qui ignore déjà le résidu
+  horizontal d'un char garé) : un engin calme ne rapporte ni vitesse ni rotation (le résidu
   du solveur le faisait monter chez les clients) ; calme une seconde, ses corps sont arrêtés
   et endormis ; un engin endormi n'est plus rapporté, et quand tout dort le monde n'avance
   plus et l'appel s'arrête (`worldStepped`) ;
-- décor du plan et solides de la pièce dans son monde Rapier ; destruction sur chute mortelle.
+- décor du plan et solides de la pièce dans son monde Rapier ; destruction sur chute mortelle ;
+- recul d'un char garé qui tire (`kickVehicle`), qui le réveille.
 
-Mesure (`npm run bench:parked-castors`, 30 Castor, 5 essais alternés avec l'ancien hôte sur la
-même machine) : pendant qu'ils se posent, 51 ms contre 55 ms pour 3 s simulées ; endormis,
-1,2 ms contre 0,46 ms pour 10 s, soit environ 0,1 ms par seconde et par salle de plus
-(requête et parcours des systèmes à chaque appel). Les mesures varient du simple au double
-d'un essai à l'autre sur cette machine.
+Mesure (`npm run bench:parked-ground` : 10 Castor, 10 chars et 10 camions, 5 essais alternés
+avec l'ancien hôte sur la même machine, médianes) : pendant qu'ils se posent, 104 ms contre
+120 ms pour 3 s simulées ; endormis, 1,2 ms contre 0,55 ms pour 10 s, soit moins de 0,1 ms par
+seconde et par salle de plus (requête et parcours des systèmes à chaque appel). Les mesures
+varient du simple au double d'un essai à l'autre sur cette machine.
 
 ## Migration
 
 La coexistence avec l'ancien code est transitoire : chaque PR supprime l'ancien code de la
 tranche qu'elle migre. Le modèle est validé d'abord sur ses cas les plus durs :
 
-1. un engin piloté : fait côté serveur pour le Castor sans pilote ; suivent le char et le
-   camion de DCA, puis les avions et hélicoptères (suppression de `parked-host.ts`), puis le
-   client (engin piloté, engins distants interpolés) et le protocole par deltas ;
+1. un engin piloté : fait côté serveur pour les engins terrestres sans pilote ; suivent les
+   avions et hélicoptères (suppression de `parked-host.ts`), puis le client (engin piloté,
+   engins distants interpolés) et le protocole par deltas ;
 2. un type très nombreux (créatures au sol : stockage dense, réplication, interpolation).
 
 Viennent ensuite les tourelles, les projectiles, le reste des engins, puis `server/game.js` et
