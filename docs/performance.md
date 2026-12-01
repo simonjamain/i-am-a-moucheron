@@ -30,7 +30,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   parcouru par chaque véhicule reste balayé exactement à chaque appel. Le cache
   est invalidé par un changement de roster, de révision, de vague, d'ennemis au
   sol ou un recul de l'horloge.
-- **Phase large conservatrice.** `sweptSphereMayTouch()` (`src/swept-broadphase.ts`)
+- **Phase large conservatrice.** `sweptSphereMayTouch()` (`src/engine/physics/swept-broadphase.ts`)
   rejette une sphère qui ne touche pas la boîte du segment parcouru, élargie du
   rayon de la cible ; tout vrai contact passe le calcul exact (`segmentSphere`),
   dans le même ordre.
@@ -38,7 +38,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   pour toute la salle ; à partir de 40 pilotes, un mouvement sur deux est
   relayé, tous sont appliqués ([mouvements](udp-server.md#mouvements)).
 - **Corps à pied.** `Game.base()` (appelé par les commandes à pied) passe les pilotes tels
-  quels à `reconcileBase` (`src/base.ts`), qui lit leurs états : plus de sérialisation JSON de
+  quels à `reconcileBase` (`src/office/base.ts`), qui lit leurs états : plus de sérialisation JSON de
   chaque état à chaque commande (−26 % de temps par `sync` à 50 joueurs et 900 ennemis,
   `benchmark-room-sync.mjs`).
 - **Rejeu des réponses.** `GameSession` garde le texte JSON immuable de chaque
@@ -54,10 +54,10 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   la boîte monde (agrandie de 30 % pour la pose animée) de chaque véhicule et
   pilote ; une boîte que le segment n'atteint pas évite tout test de triangle.
   `Raycaster` et vecteurs de travail sont partagés.
-- **Pré-compilation** : `warmShaders` (`src/client.js`) dessine une fois chaque
+- **Pré-compilation** : `warmShaders` (`src/app/client/client.js`) dessine une fois chaque
   effet (traceurs instanciés, impacts, sang, flash, explosion) avant la fin de
   l'écran de chargement, pour éviter une compilation au premier tir.
-- **Traceurs instanciés** : sur un rendu GPU, `TracerPool` (`src/tracers.ts`)
+- **Traceurs instanciés** : sur un rendu GPU, `TracerPool` (`src/combat/tracers.ts`)
   garde les objets de calcul hors de la scène et recopie, une fois par image,
   les matrices du halo et du cœur dans deux lots par calibre (256 traceurs au
   plus). Le rendu logiciel garde des meshes ordinaires. Le tri des halos avec les
@@ -67,7 +67,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 
 ## Nuées
 
-- `src/waves.ts` calcule la position des moucherons directement depuis
+- `src/waves/waves.ts` calcule la position des moucherons directement depuis
   identifiant, route et temps (`midgeDisplacement`), sans voisinage de groupe ;
   les autres espèces gardent la grille de voisinage.
 - Les espèces sont dessinées en lots instanciés (`midge-batch.ts`,
@@ -76,7 +76,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 
 ## Son des grandes nuées
 
-`swarmAudioGroups()` (`src/game-audio/swarm.ts`) regroupe les insectes vivants
+`swarmAudioGroups()` (`src/sound/client/swarm.ts`) regroupe les insectes vivants
 par cellule spatiale de 40 m de référence et retient au plus **5 sources HRTF**
 selon la proximité et la densité. Le niveau croît de façon logarithmique et
 plafonne ; les clés de cellule stables évitent qu'une mort isolée coupe les
@@ -87,23 +87,23 @@ logique du [gestionnaire de voix](audio.md). Aucun message réseau n'est ajouté
 
 ## Fluidité affichée
 
-- **Horloge des ennemis** : `ServerClock` (`src/server-clock.ts`) garde sur 6 s
+- **Horloge des ennemis** : `ServerClock` (`src/engine/net/server-clock.ts`) garde sur 6 s
   l'échantillon au trajet le plus court et s'en rapproche d'au plus 5 % du temps
   écoulé : l'heure ne recule ni ne saute, sauf resynchronisation au-delà de
   500 ms d'écart.
-- **Joueurs distants** : `MotionTrack` (`src/network.ts`) place chaque
+- **Joueurs distants** : `MotionTrack` (`src/engine/net/network.ts`) place chaque
   échantillon à l'heure de capture de l'émetteur (horloge lissée sur 10 s) ; le
   délai d'affichage s'adapte à l'intervalle et au retard des arrivées, entre 60
   et 350 ms. Contrepartie : les autres joueurs sont affichés un peu plus dans le
   passé, régulièrement.
 - **Engin piloté** : la physique tourne à pas fixe de 1/120 s ;
-  `src/render-interpolation.ts` affiche la pose entre les deux derniers pas
+  `src/engine/net/render-interpolation.ts` affiche la pose entre les deux derniers pas
   (méthode « Fix Your Timestep ») ; physique, tirs et HUD relisent la pose du pas,
   une téléportation n'est pas interpolée.
-- **Caméra de poursuite** : `followMoving` (`src/camera-follow.ts`) résout le
+- **Caméra de poursuite** : `followMoving` (`src/player/camera-follow.ts`) résout le
   suivi pour une cible qui avance : le retard reste `v/k` quelle que soit la
   durée de l'image.
-- **Engins des autres** : `PoseSmoother` (`src/pose-smoother.ts`) affiche la cible plus une
+- **Engins des autres** : `PoseSmoother` (`src/engine/net/pose-smoother.ts`) affiche la cible plus une
   erreur : un saut de source (flux réseau ou état serveur) est absorbé, puis l'erreur décroît
   (τ = 0,2 s) sans recul. La rotation reste suivie par `slerp`.
 
@@ -119,7 +119,7 @@ et 900 ennemis, environ 1,4 ms et 4 Ko par `sync` courant, 90 Ko pour le premier
 
 ### Mesurer la capacité
 
-`scripts/test-motion-capacity.mjs` vérifie, à 2, 39, 40 et 50 pilotes, que tous les
+`src/app/server/motion-capacity.test.mjs` vérifie, à 2, 39, 40 et 50 pilotes, que tous les
 mouvements sont appliqués et qu'un sur deux est relayé à partir de 40. Les anciens bancs
 d'essai à 50 joueurs ont été retirés ; une optimisation apporte son propre scénario de
 mesure avant/après.

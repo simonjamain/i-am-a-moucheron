@@ -65,7 +65,7 @@ DevTools, `tcpdump -ni any udp port PORT` montre si les paquets arrivent.
 Le navigateur utilise WebRTC natif, le serveur `node-datachannel`
 (libdatachannel). La connexion est navigateur–serveur, jamais entre joueurs.
 HTTP (`POST /rtc/offer`) n'échange que l'offre/réponse SDP ; ensuite deux canaux
-SCTP/DTLS sur UDP (`src/udp-protocol.ts`) :
+SCTP/DTLS sur UDP (`src/engine/net/udp-protocol.ts`) :
 
 | Canal         | Livraison                        | Contenu                                                                         |
 | ------------- | -------------------------------- | ------------------------------------------------------------------------------- |
@@ -81,12 +81,12 @@ pas UDP. L'identité vient de la connexion, jamais du champ `id` d'une requête.
 Le navigateur envoie son mouvement toutes les 50 ms (20 Hz) avec son heure de
 capture `at`. Le serveur valide chaque mouvement (`validMotion`, incarnation,
 occupation, siège), l'applique (`Game.sync`) puis l'encode une fois en binaire
-(`encodeMotionState`, `src/motion-wire.ts`) : masque de présence sur un schéma de
+(`encodeMotionState`, `src/engine/net/motion-wire.ts`) : masque de présence sur un schéma de
 champs, flottants 32 bits, quaternion en entiers 16 bits, UUID sur 16 octets,
 complément JSON pour tout champ hors schéma. Toutes les 50 ms
-(`MOTION_FLUSH_MS`, `server/index.js`), le dernier mouvement accepté de chaque
+(`MOTION_FLUSH_MS`, `src/app/server/index.js`), le dernier mouvement accepté de chaque
 joueur part à **tous** les joueurs de la salle dans les mêmes paquets
-(`MotionRelay`, `src/motion-relay.ts` ; `encodeMotionBatch`, version
+(`MotionRelay`, `src/engine/net/motion-relay.ts` ; `encodeMotionBatch`, version
 `MOTION_BATCH_VERSION`), découpés sous 1 100 octets. Chaque entrée nomme le joueur par
 son numéro de mouvement dans la salle (`motionIndex`, 2 octets, donné à l'entrée par
 `Game.motionIndex` et transmis dans `pilots[]` des instantanés, au lieu de son
@@ -99,7 +99,7 @@ salle ; entre deux, seuls les champs qui diffèrent de cette image clé partent
 est cumulatif depuis son image clé : un paquet perdu est réparé par le suivant, sans
 accusé de réception, et le lot reste encodé une fois pour toute la salle. Le navigateur
 garde la dernière image clé de chaque joueur et reconstruit l'état (`mergeMotion`,
-`src/udp-client.ts`) ; un delta dont l'image clé est perdue attend la suivante (une
+`src/engine/net/udp-client.ts`) ; un delta dont l'image clé est perdue attend la suivante (une
 seconde au plus ; les positions du canal fiable servent de secours). Mesure
 (`test-motion-relay.mjs`, 50 joueurs, moitié en vol et moitié à pied) : 172 Kio/s par
 client avec des états entiers et l'ancien en-tête, 68 Kio/s avec images clés, deltas et
@@ -107,7 +107,7 @@ en-tête compact.
 Chacun ignore sa propre entrée. Un destinataire dont la file dépasse 64 Ko saute
 le lot. À partir de 40 pilotes dans la salle, seul un mouvement sur deux est
 relayé (10 Hz vers les autres), mais tous sont appliqués
-(`server/session.ts`). Un mouvement plus ancien que le dernier reçu est ignoré.
+(`src/app/server/session.ts`). Un mouvement plus ancien que le dernier reçu est ignoré.
 Changer le schéma du lot change sa version : une page ouverte sur l'ancienne
 version doit être rechargée.
 
@@ -132,7 +132,7 @@ toutes les 100 ms à pied et 250 ms en engin.
 ### Contenu des réponses `sync`
 
 Pour réduire le volume du canal fiable, chaque connexion garde une base de
-synchronisation (`src/snapshot-wire.ts`) :
+synchronisation (`src/engine/net/snapshot-wire.ts`) :
 
 - **Roster** : la liste des insectes part entière, groupée par nuée, au premier
   état et à chaque changement de vague, d'équilibrage ou de révision ; un ajout
@@ -145,7 +145,7 @@ synchronisation (`src/snapshot-wire.ts`) :
   Les autres réponses (par exemple `aircraft-fire`) partent telles quelles. Une
   réponse rejouée ne modifie jamais la base.
 - **Snapshot partagé** : en production (`SNAPSHOT_SHARE_MS`, 50 ms,
-  `server/game.js`), les `sync` d'une salle réutilisent la partie « salle »
+  `src/app/server/game.js`), les `sync` d'une salle réutilisent la partie « salle »
   construite au plus 50 ms plus tôt ; roster, dégâts reçus et heure restent
   propres à chaque réponse. Toute autre commande ou changement de clé de roster
   la reconstruit.
@@ -179,7 +179,7 @@ Les commandes en cours au moment de la coupure sont perdues.
 ## Secours TCP (WebSocket)
 
 Le navigateur essaie toujours l'UDP d'abord. Si les canaux ne s'ouvrent pas en
-5 s (`UDP_OPEN_MS`, `src/client.js`), il ouvre un WebSocket sur `/ws` (même
+5 s (`UDP_OPEN_MS`, `src/app/client/client.js`), il ouvre un WebSocket sur `/ws` (même
 domaine, même proxy HTTPS) avec le même protocole : trames texte pour les
 commandes et réponses, trames binaires pour les mouvements. Session, reprise,
 limites et lots de mouvements sont les mêmes ; joueurs TCP et UDP partagent la
@@ -189,8 +189,8 @@ suit : le jeu est moins fluide sur un réseau qui perd des paquets.
 
 ## État en mémoire
 
-`server/game.js` garde objets, `Map` et `Set` par salle ; ses opérations sont
-synchrones, sans SQL, disque ni attente réseau. Le tick de `server/index.js`
+`src/app/server/game.js` garde objets, `Map` et `Set` par salle ; ses opérations sont
+synchrones, sans SQL, disque ni attente réseau. Le tick de `src/app/server/index.js`
 avance chaque salle active toutes les 250 ms et ferme une connexion muette
 depuis 15 s. Les salles inactives expirent après 30 minutes. Les engins détruits
 sans occupant sont retirés après 15 s. Les registres d'impacts et de tirs sont

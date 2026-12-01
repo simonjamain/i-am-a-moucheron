@@ -9,8 +9,13 @@
 // le WAN, le navigateur ni le rendu (docs/operations.md#limites-de-validation).
 import assert from 'node:assert/strict';
 import { PeerConnection, cleanup, type DataChannel } from 'node-datachannel';
-import { decodeMotionBatch } from '../src/motion-wire.ts';
-import { ReplyAssembler, PROTOCOL, COMMAND_CHANNEL, MOTION_CHANNEL } from '../src/udp-protocol.ts';
+import { decodeMotionBatch } from '../src/engine/net/motion-wire.ts';
+import {
+  ReplyAssembler,
+  PROTOCOL,
+  COMMAND_CHANNEL,
+  MOTION_CHANNEL,
+} from '../src/engine/net/udp-protocol.ts';
 
 const base = (process.argv[2] || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const ROOM = 'SMOKE';
@@ -117,7 +122,7 @@ try {
     );
   const pump = setInterval(send, 50);
   try {
-    // Batches name a pilot by its motion index in the room (src/motion-wire.ts).
+    // Batches name a pilot by its motion index in the room (src/engine/net/motion-wire.ts).
     const alpha = bj.body.snapshot.pilots.find((p: { id: string }) => p.id === aj.body.id);
     await until(() => b.peers.includes(alpha.motionIndex), 'Alpha motion relayed to Bravo');
   } finally {

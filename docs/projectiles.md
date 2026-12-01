@@ -7,7 +7,7 @@ et [les tourelles automatiques](gatling-turret.md).
 
 ## Catalogue
 
-`PROJECTILES` (`src/projectiles.ts`) décrit ce qu'est un projectile, indépendamment de
+`PROJECTILES` (`src/combat/projectiles.ts`) décrit ce qu'est un projectile, indépendamment de
 l'arme : une arme référence un type et ne garde que ce qui lui appartient (cadence,
 stock, recul). Les distances et vitesses sont en mètres de référence
 ([échelle](scale-fleet-weapons.md#échelle)).
@@ -39,9 +39,9 @@ stock, recul). Les distances et vitesses sont en mètres de référence
 | `ap`        |                             800 |         — |                600 |        12 |      10° | obus perforant du char                     |
 | `antitank`  |                        800 → 90 |         5 |                750 |        12 |       0° | canon anti-matériel                        |
 
-`projectileDamage(id, vitesse)` applique `speedExponent` ; aucun tir ne l'appelle. Les armes lourdes lisent leur type via `HEAVY` (`src/armament.ts`), les
+`projectileDamage(id, vitesse)` applique `speedExponent` ; aucun tir ne l'appelle. Les armes lourdes lisent leur type via `HEAVY` (`src/combat/armament.ts`), les
 balles via `TANK_MG`, `CASTOR_GUN_DAMAGE`, `RAPID_DCA_DAMAGE` et `HELI.gunDamage`.
-`REFERENCE.bullet` (820) et `REFERENCE.shell` (800) sont dans `src/scale.ts` ; la DCA
+`REFERENCE.bullet` (820) et `REFERENCE.shell` (800) sont dans `src/common/scale.ts` ; la DCA
 mobile et le Flak lourd tirent à 70 % de `shell`.
 
 Règles particulières :
@@ -61,7 +61,7 @@ Règles particulières :
 
 ## Balistique
 
-Balles et obus suivent `stepBallisticVelocity` (`src/ballistics.ts`) : gravité et traînée
+Balles et obus suivent `stepBallisticVelocity` (`src/combat/ballistics.ts`) : gravité et traînée
 quadratique `dv/dt = g − k|v|v`, intégrées en demi-pas, avec `BALLISTICS.bullet` 0,0007 et
 `BALLISTICS.shell` 0,00015 (mètres de référence, divisés par `MAP.ratio`). La chute des
 personnages est décrite dans [corps partagés](walking-network.md#saut-chute-et-parachute) ;
@@ -70,9 +70,9 @@ personnages est décrite dans [corps partagés](walking-network.md#saut-chute-et
 
 ## Ricochet
 
-`bounce()` (`src/ricochet.ts`) mesure l'angle entre la trajectoire et la surface (0°
+`bounce()` (`src/combat/ricochet.ts`) mesure l'angle entre la trajectoire et la surface (0°
 rasant, 90° de plein fouet). Le seuil est le **minimum** de `ricochetMaxAngle` du type
-et du matériau touché (`MATERIALS`, `src/materials.ts`). Sous le seuil (seuil > 0), le
+et du matériau touché (`MATERIALS`, `src/engine/render/materials.ts`). Sous le seuil (seuil > 0), le
 projectile ricoche ; au-dessus, il touche normalement.
 
 - Réflexion parfaite, sans aléatoire ; la vitesse est multipliée par
@@ -93,7 +93,7 @@ projectile ricoche ; au-dessus, il touche normalement.
 Un nouveau matériau (papier, bois, verre…) s'ajoute à `MATERIALS` puis s'affecte à des
 objets, sans toucher à la balistique.
 
-Les obus `he` et `ap` ricochent aussi, dans `stepHeavy` (`src/heavy-sim.ts`) : sol,
+Les obus `he` et `ap` ricochent aussi, dans `stepHeavy` (`src/combat/heavy-sim.ts`) : sol,
 boîtes et triangles du décor, coques (normale du centre vers l'impact) et insectes. À
 un ricochet l'obus ne détone pas. Le tireur envoie `heavy-bounce` (`shot`, `p`, `v`,
 `age`, `updated`, `bounces`) ; le serveur remplace le départ enregistré (le rebond le
@@ -105,12 +105,12 @@ Chaque joueur simule **ses propres** tirs : trajectoire, collisions et dégâts 
 calculés dans son navigateur, puis rapportés au serveur, qui les applique une seule
 fois (identifiants de tir idempotents). Voir [confiance envers les clients](trust-model.md).
 
-- **Balles.** Prédites et débitées localement (`src/aircraft-fire.ts`), confirmées par
+- **Balles.** Prédites et débitées localement (`src/combat/aircraft-fire.ts`), confirmées par
   lots : regroupement pendant 50 ms, 32 tirs au plus par lot, huit lots en attente au
   plus, file bornée à 512 tirs ; un lot perdu est renvoyé avec les mêmes identifiants.
   Les touches d'ennemis arrivent par `hit`, les touches de joueurs et de coques par
   `friendly-hit`.
-- **Armes lourdes** (`src/heavy-sim.ts`, partagé par tous les clients) : le tireur crée
+- **Armes lourdes** (`src/combat/heavy-sim.ts`, partagé par tous les clients) : le tireur crée
   le projectile dès l'appui depuis la bouche affichée et envoie `heavy-fire`
   (`antitank-fire` / `heavy-dca-fire` pour les canons fixes) ; le serveur débite le
   stock et enregistre le départ. Le tireur envoie ensuite `heavy-impact` avec les dégâts
@@ -126,7 +126,7 @@ Les autres joueurs ne reçoivent pas les balles : ils les rejouent pour l'affich
 sans jamais blesser.
 
 - **Compteur.** L'état de mouvement du tireur porte `rounds`, le nombre de balles tirées.
-  `RemoteRounds` (`src/remote-rounds.ts`) transforme chaque nouveau numéro en un
+  `RemoteRounds` (`src/combat/remote-rounds.ts`) transforme chaque nouveau numéro en un
   traceur, cadencé par l'intervalle de l'arme, avec ce numéro pour identité. Les salves
   du Spitfire gardent leur propre cadence locale, sans identité.
 - **Décor fixe.** Le traceur distant s'arrête sur le décor ou ricoche selon la même règle
@@ -135,7 +135,7 @@ sans jamais blesser.
   ricochets de ses 600 dernières ms (`[numéro, rebond, position(3), vitesse(3)]`, huit au
   plus), répétés tant qu'ils sont récents ; le spectateur applique chaque entrée une
   fois, à la balle de ce numéro.
-- Format du lot binaire de mouvement : `MOTION_BATCH_VERSION` (`src/motion-wire.ts`).
+- Format du lot binaire de mouvement : `MOTION_BATCH_VERSION` (`src/engine/net/motion-wire.ts`).
 
 Limites : les balles du Spitfire, des tourelles et de la DCA n'ont pas de numéro, donc
 pas de ricochets rejoués sur les surfaces mobiles ; le traceur distant part du canon
@@ -143,12 +143,12 @@ pas de ricochets rejoués sur les surfaces mobiles ; le traceur distant part du 
 
 ## Traceurs
 
-`src/tracers.ts` dessine chaque balle comme un cœur clair non éclairé et un halo
+`src/combat/tracers.ts` dessine chaque balle comme un cœur clair non éclairé et un halo
 additif coloré : traînée de 11 m de référence (7 m pour un obus), largeur projetée
 minimale pour rester lisible de loin. La collision utilise le segment balayé réel, pas
 la taille visuelle. Les traceurs sont instanciés et plafonnés (256), tous de la même
 couleur (`TRACER_COLOR`). Effets de bouche, flammes et fumées des
-roquettes et missiles (`src/missile-exhaust.ts`) : purement visuels, sans message
+roquettes et missiles (`src/combat/missile-exhaust.ts`) : purement visuels, sans message
 réseau.
 
 ## Vérifier

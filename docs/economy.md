@@ -1,7 +1,7 @@
 # Caisse commune, achats et services
 
 La room a une seule caisse en dollars, tenue en RAM par le serveur Node
-(`server/game.js`) : une opération est un tour synchrone de la boucle d’événements, sans
+(`src/app/server/game.js`) : une opération est un tour synchrone de la boucle d’événements, sans
 base de données ni état disque ; un redémarrage ou une remise à zéro efface caisse,
 achats, équipements et colis. Revenus et prix catalogue :
 [progression](progression.md#revenus-et-prix). Le serveur fait confiance aux positions
@@ -15,7 +15,7 @@ l’état `gone` garantit le crédit unique. Sans joueur au purgatoire, le serve
 lui-même la file ([file](purgatory-queue.md)).
 
 Le son des gains suit le compteur `rewardCount` (dollars entiers gagnés), distinct du
-solde dépensable. `RewardQueue` (`src/rewards.ts`) prend une base au chargement, ignore
+solde dépensable. `RewardQueue` (`src/economy/rewards.ts`) prend une base au chargement, ignore
 les compteurs qui reculent et joue une note de machine à sous par dollar, espacées de
 290 ms, sans superposition.
 
@@ -38,7 +38,7 @@ débité une seule fois quel que soit le poste signataire et hors limite de 24.
 
 ## Poser
 
-`supportedPlacement` (`src/equipment.ts`) juge la pose dans le navigateur (aperçu vert ou
+`supportedPlacement` (`src/economy/equipment.ts`) juge la pose dans le navigateur (aperçu vert ou
 rouge) : appui de toute l’emprise, hauteur libre, à portée (`PLACEMENT_REACH`, 9 m de
 référence) d’un marcheur vivant au sol, à l’écart des appareils garés et des autres
 installations. Les solides viennent du plan actif ([plans](office-layouts.md)), interrogés
@@ -54,7 +54,7 @@ réserve une emprise. Rien ne se pose dans le ciel du purgatoire
 
 ## Service payant
 
-`advancePaidService()` (`src/paid-service.ts`) tourne sur le serveur une fois par seconde
+`advancePaidService()` (`src/economy/paid-service.ts`) tourne sur le serveur une fois par seconde
 de temps de room. Sources : la station gratuite « Ravitaillement Alpha »
 (`initialStation`, conservée après remise à zéro), les stations achetées et les Castor
 vivants (terrestre et volant), chacun dans une sphère de **0,50 m réel**
@@ -89,7 +89,7 @@ sert lui-même.
 ## Constructions au tronçon
 
 Les constructions de la roue (à pied, au Castor ou en largage du Castor volant) sont
-débitées à la commande par `groundCommand` (`src/ground-defense-state.ts`) ; les
+débitées à la commande par `groundCommand` (`src/defenses/ground-defense-state.ts`) ; les
 longueurs suivent `lengthPrice` au centime près.
 
 | Construction              | Prix                                               |
@@ -102,7 +102,7 @@ longueurs suivent `lengthPrice` au centime près.
 | Gatling (amélioration)    | 25 $                                               |
 | Réparer / enlever         | 1 $ (remise à neuf complète) / gratuit             |
 
-Mur (`src/brick-rules.ts`) : briques de 24 mm (demi-brique 12 mm), deux rangées
+Mur (`src/defenses/brick-rules.ts`) : briques de 24 mm (demi-brique 12 mm), deux rangées
 décalées. La longueur validée est arrondie vers le bas au pas de 12 mm ; une portion
 incomplète est facturée au prorata ; un trait trop court est refusé sans débit. Mêmes
 règles à pied et au Castor (sections validées une à une par le serveur). Les tronçons
@@ -117,10 +117,10 @@ limites et règles de pose restent appliquées.
 
 ## Vérifier
 
-- `scripts/test-paid-service.mjs` : sources, tarifs, partage équitable, caisse vide.
-- `scripts/test-seat-contracts.mjs` : séquence sonore des gains (`RewardQueue`).
+- `src/economy/paid-service.test.mjs` : sources, tarifs, partage équitable, caisse vide.
+- `src/economy/seat-contracts.test.mjs` : séquence sonore des gains (`RewardQueue`).
 - `scripts/test-fixed-dca-ammo.mjs` : stocks et recharge des DCA fixes.
-- `scripts/test-castor-repair.mjs` : réparation des barricades et tourelles.
+- `src/economy/castor-repair.test.mjs` : réparation des barricades et tourelles.
 - `scripts/test-service-placement.mjs`, `scripts/test-ground-placement.mjs` : pose dans
   une zone de service et sur le décor.
 - `scripts/test-clean-flight.mjs` : prix en direct, bon prépayé, prix ou fonds périmés,

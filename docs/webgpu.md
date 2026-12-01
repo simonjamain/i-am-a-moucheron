@@ -2,7 +2,7 @@
 
 Le jeu s'affiche avec `WebGPURenderer` de Three.js : **WebGPU** quand le navigateur
 l'offre, sinon le **backend WebGL 2 du même renderer** (choisi automatiquement par
-Three.js). Sans l'un ni l'autre, le rendu logiciel 2D de secours (`src/renderer.ts`)
+Three.js). Sans l'un ni l'autre, le rendu logiciel 2D de secours (`src/engine/render/renderer.ts`)
 reste. Il n'y a ni `WebGLRenderer` ni GLSL écrit à la main : tous les
 effets sont des matériaux à nœuds (**TSL**, _Three Shading Language_), qui tournent sur
 les deux backends.
@@ -11,14 +11,14 @@ les deux backends.
 
 Three.js r187 vient du paquet npm `three` (`three/webgpu` : renderer WebGPU, matériaux
 à nœuds et `T.TSL`), regroupé par Vite. Les modules reçoivent toujours l'espace de noms
-`T` ; `Three` (`src/types.ts`) est le type du build WebGPU. Les tests Node importent le
+`T` ; `Three` (`src/common/types.ts`) est le type du build WebGPU. Les tests Node importent le
 même `three/webgpu`.
 
 ## Démarrage
 
-`createRenderer` (`src/renderer.ts`) est asynchrone : `new WebGPURenderer({ canvas,
+`createRenderer` (`src/engine/render/renderer.ts`) est asynchrone : `new WebGPURenderer({ canvas,
 antialias, logarithmicDepthBuffer })` puis `await renderer.init()`. `client.js` l'attend
-(module à `await` de tête) ; l'écran de chargement (`src/boot.ts`) crée son propre
+(module à `await` de tête) ; l'écran de chargement (`src/app/client/boot.ts`) crée son propre
 renderer de la même façon. `isGpuRenderer` distingue le renderer GPU du rendu logiciel
 (`renderer.isWebGPURenderer`).
 
@@ -26,13 +26,13 @@ renderer de la même façon. `isGpuRenderer` distingue le renderer GPU du rendu 
 
 - **Pas de `ShaderMaterial`, de `onBeforeCompile` ni de `ShaderChunk`** : un effet est un
   `NodeMaterial` (`fragmentNode`, `colorNode`, `positionNode`…) construit avec `T.TSL`
-  (`tsl(T)` dans `src/gpu-passes.ts`). Les matériaux Three classiques (`MeshStandard`,
+  (`tsl(T)` dans `src/engine/render/gpu-passes.ts`). Les matériaux Three classiques (`MeshStandard`,
   `MeshBasic`, `Sprite`…) sont convertis automatiquement.
 - **Les points n'ont pas de taille** : une fumée ou une étincelle de taille variable est
-  un lot de quads face caméra (`SpriteNodeMaterial` instancié, `src/engine-smoke.ts`).
+  un lot de quads face caméra (`SpriteNodeMaterial` instancié, `src/vehicles/engine-smoke.ts`).
 - **Un `InstancedBufferGeometry` fixe lui-même le nombre d'instances** (`instanceCount`) ;
   un `InstancedMesh` sur une `BufferGeometry` ordinaire suit `mesh.count`
-  (`src/creature-batch.ts`).
+  (`src/creatures/creature-batch.ts`).
 - **`positionNode` remplace la position après l'instanciation** : une animation par
   texture de sommets lit donc elle-même la matrice de l'instance (attributs `vatM0-3`).
 - **`toneMapped` n'existe plus par matériau** : le tone mapping est global au renderer.
@@ -49,18 +49,18 @@ renderer de la même façon. `isGpuRenderer` distingue le renderer GPU du rendu 
 
 ## Où est quoi
 
-| Sujet                                                                       | Fichier                                                             |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Couche de nuages du bureau (`scene.fogNode`)                                | `src/office-fog.ts`                                                 |
-| Aides communes (passe plein écran, `targetUv`, tone mapping, ombres gelées) | `src/gpu-passes.ts`                                                 |
-| Bruit, fBm, phase de Henyey-Greenstein                                      | `src/cloud-nodes.ts`                                                |
-| Dôme du ciel, nuages du ciel                                                | `src/purgatory-clouds.ts` ([purgatoire](purgatory-scene.md))        |
-| Contour de sélection d'un poste                                             | `src/post-highlight.ts`                                             |
-| Lots de créatures animés par texture                                        | `src/creature-batch.ts`                                             |
-| Rubans d'air, fumée des moteurs, zones de service                           | `src/air-ribbons.ts`, `src/engine-smoke.ts`, `src/service-zones.ts` |
-| Sélecteur de personnage de l'accueil                                        | `src/appearance-picker.ts`                                          |
-| Vignettes de la boutique                                                    | `src/shop-thumbs.ts` (renderer à part)                              |
-| Rapport « Rendu » du bouton Nouveautés                                      | `src/render-info.ts`                                                |
+| Sujet                                                                       | Fichier                                                                                       |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Couche de nuages du bureau (`scene.fogNode`)                                | `src/office/office-fog.ts`                                                                    |
+| Aides communes (passe plein écran, `targetUv`, tone mapping, ombres gelées) | `src/engine/render/gpu-passes.ts`                                                             |
+| Bruit, fBm, phase de Henyey-Greenstein                                      | `src/engine/render/cloud-nodes.ts`                                                            |
+| Dôme du ciel, nuages du ciel                                                | `src/purgatory/purgatory-clouds.ts` ([purgatoire](purgatory-scene.md))                        |
+| Contour de sélection d'un poste                                             | `src/vehicles/post-highlight.ts`                                                              |
+| Lots de créatures animés par texture                                        | `src/creatures/creature-batch.ts`                                                             |
+| Rubans d'air, fumée des moteurs, zones de service                           | `src/vehicles/air-ribbons.ts`, `src/vehicles/engine-smoke.ts`, `src/economy/service-zones.ts` |
+| Sélecteur de personnage de l'accueil                                        | `src/characters/client/appearance-picker.ts`                                                  |
+| Vignettes de la boutique                                                    | `src/economy/client/shop-thumbs.ts` (renderer à part)                                         |
+| Rapport « Rendu » du bouton Nouveautés                                      | `src/engine/render/render-info.ts`                                                            |
 
 ## Vérifier
 

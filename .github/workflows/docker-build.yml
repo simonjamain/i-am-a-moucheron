@@ -15,7 +15,7 @@ jobs:
   docker-build:
     name: Docker build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout repository with full history (the version is the commit count)
         uses: actions/checkout@v4
@@ -32,6 +32,21 @@ jobs:
       - name: Compute VERSION and recent news from Git history (needs full history)
         run: node scripts/build-info.ts --strict
 
+      - name: Install dependencies
+        run: npm ci
+
+      # The only required check: format, types, tests and doc links must pass to merge.
+      - name: Format, types, tests, docs links
+        run: npm run check
+
+      - name: Install Playwright and Chromium (CI only, not a project dependency)
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Two Chromium players share a room over WebRTC UDP
+        run: npm run e2e
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -46,9 +61,6 @@ jobs:
           tags: i-am-a-moucheron:check
           cache-from: type=gha,scope=docker-validation
           cache-to: type=gha,scope=docker-validation,mode=max
-
-      - name: Install the native WebRTC client used by the smoke test
-        run: npm ci
 
       - name: Play a WebRTC/UDP game against the built image (documented layout, then one shared UDP port)
         shell: bash
@@ -75,29 +87,3 @@ jobs:
           }
           play -p 127.0.0.1:41000-41099:41000-41099/udp
           play -e UDP_MUX_PORT=41000 -e UDP_ADVERTISE_PORT=3478 -p 127.0.0.1:3478:41000/udp
-
-  checks:
-    name: Checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout repository with full history (the version is the commit count)
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Format, types, tests, docs links
-        run: npm run check
-      - name: Install Playwright and Chromium (CI only, not a project dependency)
-        run: |
-          npm install --no-save playwright@1.63.0
-          npx playwright install --with-deps chromium
-      - name: Two Chromium players share a room over WebRTC UDP
-        run: npm run e2e

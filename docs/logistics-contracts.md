@@ -3,14 +3,14 @@
 Règles partagées des documents à signer, des réserves de carburant et de munitions,
 du radar et des colis. Le serveur Node les applique en RAM par commandes UDP fiables
 ([serveur UDP](udp-server.md)) ; tout disparaît au redémarrage. Les règles communes sont
-dans `src/logistics.ts`, `src/aircraft-fire.ts`, `src/contracts.ts` et
-`src/delivery.ts`.
+dans `src/economy/logistics.ts`, `src/combat/aircraft-fire.ts`, `src/economy/client/contracts.ts` et
+`src/economy/delivery.ts`.
 
 ## Signer
 
 Les documents papier (dossiers d’accès, bon de commande, coupe-file, formulaires de
 Saint Pierre) suivent les [règles d’interface](ui-guidelines.md#menus--des-documents-qui-sortent-du-monde) ;
-`src/paper-form.ts` gère clauses et tampons.
+`src/economy/client/paper-form.ts` gère clauses et tampons.
 
 - Un trait d’encre valide envoie le document au relâchement du pointeur
   (`pointerup`), jamais sur `pointercancel`, qui efface la signature.
@@ -85,7 +85,7 @@ détection. La scène 3D n’est jamais masquée.
 
 Un bon signé depuis un véhicule devient un colis (`deliveryStart`) qui descend sous
 parachute à 1/3 m/s (`DELIVERY_SPEED`). Sa hauteur dépend de l’instant de largage et de
-sa hauteur initiale : serveur et client utilisent le même calcul (`src/delivery.ts`), le
+sa hauteur initiale : serveur et client utilisent le même calcul (`src/economy/delivery.ts`), le
 client l’évalue entre les snapshots
 jusqu’à la surface de réception publiée par le serveur. Seul le serveur supprime le colis
 et crée l’équipement, une seule fois : la première surface portant toute l’emprise avec

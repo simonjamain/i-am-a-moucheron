@@ -1,10 +1,10 @@
 # Vol des hélicoptères sur Rapier
 
 L'hélicoptère d'attaque et le Castor volant (`HELI_TYPES`) sont des corps rigides Rapier
-(`src/heli-physics.ts`, classe `HeliRig`), sur le même schéma que les avions
+(`src/vehicles/heli-physics.ts`, classe `HeliRig`), sur le même schéma que les avions
 ([plane-physics.md](plane-physics.md)) : unités « mètres de référence », monde partagé du serveur
 pour les engins vides ([engins sans pilote](physics-engine.md#engins-sans-pilote--le-serveur)), train à ressorts par rayons, volumes mesurés sur le modèle.
-Le pas `stepHelicopter` (`src/helicopter.ts`) ne sert que tant que Rapier n'est pas chargé.
+Le pas `stepHelicopter` (`src/vehicles/helicopter.ts`) ne sert que tant que Rapier n'est pas chargé.
 
 ## Pilotage
 
@@ -34,7 +34,7 @@ Le pilotage « instructeur » ([commandes](support-vehicles.md#h2--pilotage)) : 
 
 ## Engin vide
 
-Quand le pilote sort, le serveur reprend l'hélicoptère (`server/ecs-host.ts`) : le rotor ralentit (en
+Quand le pilote sort, le serveur reprend l'hélicoptère (`src/vehicles/server/ecs-host.ts`) : le rotor ralentit (en
 vol, il tombe), les freins sont serrés, et il s'endort au sol une fois le rotor arrêté.
 
 ## Géométrie
@@ -53,5 +53,5 @@ constructions posées par les joueurs ne sont pas dans le monde du serveur.
 
 ## Vérifier
 
-`scripts/test-heli-physics.mjs` (stationnaire, montée, descente, vitesse maximale,
+`src/vehicles/heli-physics.test.mjs` (stationnaire, montée, descente, vitesse maximale,
 visée à la souris, moteur coupé, décollage, atterrissage doux et chute, pente de 7° garée).

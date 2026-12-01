@@ -1,8 +1,8 @@
 # File du purgatoire
 
 Règles de la file d’âmes devant Saint Pierre, du guichet et de la file VIP. Code :
-`src/purgatory-queue.ts` (`PURGATORY_RULES`, `advancePurgatory`), sur le moteur de marche
-commun `src/walk-arena.ts` ; serveur : `arena`, `sign`, `vipPass` dans `server/game.js`.
+`src/purgatory/purgatory-queue.ts` (`PURGATORY_RULES`, `advancePurgatory`), sur le moteur de marche
+commun `src/office/walk-arena.ts` ; serveur : `arena`, `sign`, `vipPass` dans `src/app/server/game.js`.
 Le décor est décrit dans [décor du purgatoire](purgatory-scene.md), le ciel autour, la mort
 et les tirs dans [ciel du purgatoire](purgatory-sky.md).
 
@@ -50,7 +50,7 @@ est sorti. La file des insectes reste gratuite.
 - À sa droite, une file bordée de cordons (`VIP_LANE`) mène au second guichet
   (`VIP_DESK`), fermée par un cordon doré ; un vigile (`VIP_GUARD`) se tient à côté.
 - Viser le vigile à portée (`nearVipGuard`) l’entoure du bleu signal ; un clic ouvre le
-  coupe-file (`src/vip-pass-ui.ts`, signature seule). Il coûte **le numéro de la vague
+  coupe-file (`src/purgatory/client/vip-pass-ui.ts`, signature seule). Il coûte **le numéro de la vague
   en dollars** (`vipPrice`), prélevé une fois sur la caisse commune ; le serveur
   (`vip-pass`) refuse si la caisse ne peut pas payer, un second paiement est sans effet.
 - Une âme qui a payé (`vip`) traverse le cordon doré, seul obstacle réservé aux

@@ -6,7 +6,7 @@
 //   BASELINE.commit. Les PR sont fusionnées en squash : une PR = un commit = un numéro.
 // - Nouveautés = fragments `changelog.d/*.md` ; la version d'un fragment est celle du
 //   commit qui l'a ajouté. Aucun numéro n'est écrit à la main, donc aucun conflit.
-// Écrit `VERSION` et `src/changelog-recent.ts`, deux fichiers générés (ignorés par Git).
+// Écrit `VERSION` et `src/app/client/changelog-recent.ts`, deux fichiers générés (ignorés par Git).
 // Hors dépôt Git (build Docker), vérifie seulement que ces fichiers existent.
 // Voir docs/changelog.md.
 import { execFileSync } from 'node:child_process';
@@ -137,7 +137,7 @@ export function writeBuildInfo(options: BuildOptions = {}): BuildInfo {
       return false;
     }
   })();
-  const files = [join(cwd, 'VERSION'), join(cwd, 'src/changelog-recent.ts')];
+  const files = [join(cwd, 'VERSION'), join(cwd, 'src/app/client/changelog-recent.ts')];
   if (!inGit) {
     // Contexte Docker : les fichiers ont été générés avant la construction.
     const missing = files.filter((f) => !existsSync(f));

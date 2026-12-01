@@ -7,33 +7,33 @@ montée en difficulté dans [progression](progression.md) et
 
 ## Composition d'une vague
 
-Le roster est tiré par `prepareRoster()` (`server/wave-preparation.ts`) en meutes
+Le roster est tiré par `prepareRoster()` (`src/waves/server/wave-preparation.ts`) en meutes
 (`PACKS`) : règles de tirage, tailles, colosse et calendrier dans
 [progression](progression.md#composition). Les volants attendent 2 s à leur entrée, les
 terrestres 0,4 s, et les membres d'une meute sortent l'un après l'autre (`memberGap`).
-Le réglage de population de la salle (`scaleRoster`, `src/balance.ts`) agrandit ou
+Le réglage de population de la salle (`scaleRoster`, `src/common/balance.ts`) agrandit ou
 réduit l'effectif en le répartissant sur toute la composition.
 
-`wavePlan()` (`src/waves.ts`) est un générateur déterministe de repli, utilisé quand
+`wavePlan()` (`src/waves/waves.ts`) est un générateur déterministe de repli, utilisé quand
 aucun roster n'a encore été reçu ; il multiplie chaque moucheron source par
 `MIDGE_SWARM_MULTIPLIER` (5). `debugSwarmRoster()` construit des nuées exactes pour les
 tests.
 
 ## Trajets
 
-Les trajets (`src/routes.ts`) partent des aérations périphériques
+Les trajets (`src/waves/routes.ts`) partent des aérations périphériques
 (voir [lisibilité](enemy-bestiary.md#lisibilité-et-retours-visuels)) et sont
 paramétrés par longueur d'arc, partagés par le client et le serveur, y compris
 l'échéance d'arrivée à la poubelle. Les volants font des détours en altitude avant la
 descente finale. La route nominale des terrestres suit une grille A\* simplifiée par
-visibilité (`src/route-navigation.ts`), générée depuis les colliders du bureau, avec une
+visibilité (`src/waves/route-navigation.ts`), générée depuis les colliders du bureau, avec une
 marge de 25 mm (18 mm pour les volants) ; les aérations ne bloquent pas leur propre
 sortie. En jeu, le serveur guide chaque terrestre sur un champ de flux qui tient compte
 des barricades : voir [navigation terrestre](gameplay.md#navigation-terrestre).
 
 ## Mouvement des volants
 
-`swarmFrame()` (`src/waves.ts`) calcule les positions directement depuis le temps de
+`swarmFrame()` (`src/waves/waves.ts`) calcule les positions directement depuis le temps de
 jeu absolu, sans historique d'images : tous les clients, y compris ceux qui arrivent
 en retard, voient la même nuée sans serveur temps réel dédié.
 
@@ -50,7 +50,7 @@ en retard, voient la même nuée sans serveur temps réel dédié.
   spatiale et sommés dans l'ordre des identifiants (résultat identique sur tous les
   clients). La correction est plafonnée et s'éteint aux extrémités du trajet.
 - **Terrestres** : le serveur simule leur position (`groundAgents`, foule de
-  `src/ground-crowd.ts`) ; `swarmFrame()` reprend cette pose autoritaire. Sans pose, le repli place les membres d'une meute en files côte à côte
+  `src/creatures/ground-crowd.ts`) ; `swarmFrame()` reprend cette pose autoritaire. Sans pose, le repli place les membres d'une meute en files côte à côte
   (`GROUND_LANES`). Affichage côté client :
   [bestiaire](enemy-bestiary.md#mouvement-des-terrestres-côté-client).
 
@@ -63,9 +63,9 @@ sont transmis normalement. Les volants n'envoient aucune position : chaque clien
 recalcule.
 
 Tous les moucherons vivants sont dessinés en un seul appel par `MidgeBatch`
-(`src/midge-batch.ts`) ; chaque ennemi garde un objet léger hors scène (identifiant,
+(`src/creatures/midge-batch.ts`) ; chaque ennemi garde un objet léger hors scène (identifiant,
 position, PV, effets). Les tirs légers testent la sphère du moucheron par intersection
-rayon–sphère dans Rapier (`InsectHitboxes`, `src/insect-hitboxes.ts`) ; les armes lourdes utilisent le
+rayon–sphère dans Rapier (`InsectHitboxes`, `src/creatures/insect-hitboxes.ts`) ; les armes lourdes utilisent le
 même rayon après une boîte englobante balayée. Mesures de charge :
 [performances](performance.md).
 

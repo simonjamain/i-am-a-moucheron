@@ -35,7 +35,7 @@ et désordre au sol (boules de papier autour de la corbeille). Les cinq autres p
 reprennent leurs volumes de jeu avec les mêmes meubles, en version plus sobre.
 
 - **Liste finie, placée à la main.** Chaque objet d'un plan est écrit dans
-  `src/layouts.ts` ; il n'y a aucun tirage aléatoire (le test le vérifie).
+  `src/office/layouts.ts` ; il n'y a aucun tirage aléatoire (le test le vérifie).
 - **Proportions du pack conservées.** Une seule échelle uniforme : un module de mur
   du pack mesure exactement 1,2 m, la pièce fait donc 7 × 6 modules (8,4 × 7,2 m).
   Les volumes de jeu s'adaptent aux meubles, jamais l'inverse (bureau 1,51 × 0,76 m,
@@ -46,7 +46,7 @@ reprennent leurs volumes de jeu avec les mêmes meubles, en version plus sobre.
   choisit les modules), une porte de bureau fermée dans un module à elle (`door`),
   loin des entrées. Le haut des murs se fond dans les nuages : `OFFICE_CLOUD_TOP`
   vaut la hauteur des murs (2,7 m) et le voile commence à 2,2125 m
-  (`OFFICE_FOG_START`, `src/office-fog.ts`).
+  (`OFFICE_FOG_START`, `src/office/office-fog.ts`).
 - **Entrées collées au mur.** Chaque bouche d'aération est la grille du pack, posée
   à fleur de la face du mur et centrée sur son entrée ; chaque trou de souris est une
   arche sombre sur la plinthe, au pied du mur.
@@ -57,14 +57,14 @@ reprennent leurs volumes de jeu avec les mêmes meubles, en version plus sobre.
 
 ## Données et code
 
-`src/layouts.ts` est la seule source : données pures (pas de Three.js), importées par
+`src/office/layouts.ts` est la seule source : données pures (pas de Three.js), importées par
 le client, le serveur Node et les Web Workers. Chaque entrée de `LAYOUTS` décrit :
 
 - `props` : les modèles placés à la main, avec `put(modèle, x, z, orientation,
 { y, kind, label })`, `onProp`/`besideProp` (relatif à un bureau : écran, clavier,
   chaise…), `onWall` (objet mural), `hanging` (lampes) et les assemblages `station`,
   `island`, `partition` (murs intérieurs). Un modèle regarde +X dans son repère ; `FACE`
-  (`src/office-props.ts`) donne l'orientation vers `east`, `north`, `west` ou `south`.
+  (`src/office/office-props.ts`) donne l'orientation vers `east`, `north`, `west` ou `south`.
   `kind` et `label` font figurer le meuble sur la vignette ;
 - `door` (mur et position de la porte) et `windows` (modules vitrés du fond) ;
 - `furniture` (facultatif) : volumes colorés alignés sur les axes, pour ébaucher un
@@ -79,7 +79,7 @@ le client, le serveur Node et les Web Workers. Chaque entrée de `LAYOUTS` décr
 Le plan construit (`OfficeLayout`) expose `groundGoal`, `groundFinish`, `portals`,
 `airRoutes`, `base` (repère de départ, station Alpha), `props` complet (coque,
 bouches, corbeille et objets) et `shellSolids` (murs et plinthes). Les **boîtes de
-collision** des modèles viennent de `src/office-props.ts` : boîtes mesurées pour les
+collision** des modèles viennent de `src/office/office-props.ts` : boîtes mesurées pour les
 meubles sous lesquels on passe (bureau : plateau, caisson, panneau ; table basse ;
 comptoir), boîte englobante pour les autres, aucune pour les petits objets (moins de
 15 cm de côté) et les objets plats au mur. Elles suivent l'orientation du modèle ; les
@@ -99,7 +99,7 @@ ou au choix dans l'accueil (`applyLayout`). Le snapshot porte `layout` (id).
 
 ## Ajouter ou modifier un plan
 
-1. Ajouter l'entrée dans `LAYOUTS` (`src/layouts.ts`) ; orienter les meubles solides
+1. Ajouter l'entrée dans `LAYOUTS` (`src/office/layouts.ts`) ; orienter les meubles solides
    par quarts de tour (la navigation au sol utilise des boîtes alignées). Un petit
    objet peut prendre n'importe quel angle.
 2. Garder les entrées sur les murs, loin de la corbeille, jamais dans un meuble ;

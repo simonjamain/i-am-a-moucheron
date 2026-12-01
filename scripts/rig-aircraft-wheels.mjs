@@ -61,7 +61,7 @@ export function splitWheels(data) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const tris = (d) => d.parts.reduce((n, p) => n + decode(p.indices, Uint16Array).length / 3, 0);
   for (const [type, [file, name]] of Object.entries(MODELS)) {
-    const path = 'src/' + file;
+    const path = 'src/vehicles/client/' + file;
     const module = await import(pathToFileURL(path).href);
     const result = splitWheels(module[name]);
     if (!result) {

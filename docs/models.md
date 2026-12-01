@@ -14,19 +14,19 @@ est la livrée : aucune couleur par joueur ni pastille n'est ajoutée, et les d�
 voient par la fumée, jamais par un changement de forme. Règles de jeu, postes et
 armement : [flotte et armes](scale-fleet-weapons.md).
 
-| Id (`src/fleet.ts`)   | Source inscrite (SHA-256)                           | Triangles | Import                                                  | Module, rig                                             |
-| --------------------- | --------------------------------------------------- | --------: | ------------------------------------------------------- | ------------------------------------------------------- |
-| `fighter`             | `613c3ebe-chasseur_biplan.glb` (`4ca14796…228a`)    |     2 702 | `import-meshy-vehicle.py biplane`                       | `meshy-biplane-data.ts`, `biplane-model.ts`             |
-| `bomber`              | `c4732118-bombardier_biplan.glb` (`62a9205e…8023`)  |     1 762 | `import-meshy-vehicle.py biplanebomber`                 | `meshy-biplane-bomber-data.ts`, `biplane-model.ts`      |
-| `lightfighter` (M1)   | `scout2.glb` (`d4115c13…7387`)                      |     2 357 | ancienne entrée `fighter` de l'importeur (voir limites) | `meshy-m1-data.ts`, `m1-model.ts`                       |
-| `medbomber` (B3)      | `bomber.glb` (`a50363b8…4307`)                      |     5 797 | `import-meshy-vehicle.py bomber`                        | `meshy-b3-data.ts`, `b3-model.ts`                       |
-| `interceptor` (Stuka) | `sparrow.glb` (`6290811f…9ade`)                     |     3 261 | `import-meshy-vehicle.py interceptor`                   | `meshy-stuka-data.ts`, `meshy-rig.ts`                   |
-| `spitfire`            | `spitfire.glb` (`b18e5558…26c4`)                    |     3 002 | `import-meshy-vehicle.py spitfire`                      | `meshy-spitfire-data.ts`, `meshy-rig.ts`                |
-| `tank` (T3)           | `tank.glb` (`fb105cc1…86e9`)                        |     3 833 | `import-meshy-vehicle.py tank`                          | `meshy-tank-data.ts`, `meshy-rig.ts`                    |
-| `flaktruck` (D2)      | `flak.glb` (`3861d4bf…18ed`)                        |     4 689 | `import-meshy-vehicle.py flaktruck`                     | `meshy-flaktruck-data.ts`, `meshy-rig.ts`               |
-| `helicopter` (H2)     | `heli.glb` (`488832fc…6a9a`)                        |     5 102 | `import-meshy-vehicle.py helicopter`                    | `meshy-h2-data.ts`, `h2-model.ts`                       |
-| `castor` (G1)         | `Meshy_AI_Tactical_Rescue_Rover…` (`b211b423…c466`) |     3 700 | `import-meshy-castor.py`                                | `meshy-castor-data.ts`, `castor-model.ts`               |
-| `flyingcastor`        | `Meshy_AI_Rescue_Rotorcraft…` (`dfcd21c0…e691`)     |     2 767 | `import-meshy-flying-castor.py`                         | `meshy-flying-castor-data.ts`, `flying-castor-model.ts` |
+| Id (`src/vehicles/fleet.ts`) | Source inscrite (SHA-256)                           | Triangles | Import                                                  | Module, rig                                             |
+| ---------------------------- | --------------------------------------------------- | --------: | ------------------------------------------------------- | ------------------------------------------------------- |
+| `fighter`                    | `613c3ebe-chasseur_biplan.glb` (`4ca14796…228a`)    |     2 702 | `import-meshy-vehicle.py biplane`                       | `meshy-biplane-data.ts`, `biplane-model.ts`             |
+| `bomber`                     | `c4732118-bombardier_biplan.glb` (`62a9205e…8023`)  |     1 762 | `import-meshy-vehicle.py biplanebomber`                 | `meshy-biplane-bomber-data.ts`, `biplane-model.ts`      |
+| `lightfighter` (M1)          | `scout2.glb` (`d4115c13…7387`)                      |     2 357 | ancienne entrée `fighter` de l'importeur (voir limites) | `meshy-m1-data.ts`, `m1-model.ts`                       |
+| `medbomber` (B3)             | `bomber.glb` (`a50363b8…4307`)                      |     5 797 | `import-meshy-vehicle.py bomber`                        | `meshy-b3-data.ts`, `b3-model.ts`                       |
+| `interceptor` (Stuka)        | `sparrow.glb` (`6290811f…9ade`)                     |     3 261 | `import-meshy-vehicle.py interceptor`                   | `meshy-stuka-data.ts`, `meshy-rig.ts`                   |
+| `spitfire`                   | `spitfire.glb` (`b18e5558…26c4`)                    |     3 002 | `import-meshy-vehicle.py spitfire`                      | `meshy-spitfire-data.ts`, `meshy-rig.ts`                |
+| `tank` (T3)                  | `tank.glb` (`fb105cc1…86e9`)                        |     3 833 | `import-meshy-vehicle.py tank`                          | `meshy-tank-data.ts`, `meshy-rig.ts`                    |
+| `flaktruck` (D2)             | `flak.glb` (`3861d4bf…18ed`)                        |     4 689 | `import-meshy-vehicle.py flaktruck`                     | `meshy-flaktruck-data.ts`, `meshy-rig.ts`               |
+| `helicopter` (H2)            | `heli.glb` (`488832fc…6a9a`)                        |     5 102 | `import-meshy-vehicle.py helicopter`                    | `meshy-h2-data.ts`, `h2-model.ts`                       |
+| `castor` (G1)                | `Meshy_AI_Tactical_Rescue_Rover…` (`b211b423…c466`) |     3 700 | `import-meshy-castor.py`                                | `meshy-castor-data.ts`, `castor-model.ts`               |
+| `flyingcastor`               | `Meshy_AI_Rescue_Rotorcraft…` (`dfcd21c0…e691`)     |     2 767 | `import-meshy-flying-castor.py`                         | `meshy-flying-castor-data.ts`, `flying-castor-model.ts` |
 
 Les images de conception de la flotte d'origine restent dans
 [`vehicle-references/`](vehicle-references/) :
@@ -44,11 +44,11 @@ roues au niveau −`gear`. La texture devient un JPEG de 1 024 px. L'empreinte n
 épinglée : elle est seulement inscrite dans l'en-tête du module. `--debug`
 exporte îlots et groupes pour un rendu de contrôle surligné.
 
-`src/meshy-rig.ts` construit la hiérarchie (`data.rig`) : chaque nœud est un pivot dans
+`src/engine/render/meshy-rig.ts` construit la hiérarchie (`data.rig`) : chaque nœud est un pivot dans
 le repère de son parent, avec sa rotation de repos. Les canons sont stockés alignés sur
 −Z (ce qu'attend `aimGun`) et leurs bouches (`data.anchors`) sont sur l'axe passant par
-le pivot d'élévation. `src/meshy-texture.ts` partage buffers, matériaux et atlas entre
-exemplaires. L'importeur écrit aussi `src/vehicle-anchors.ts`, partagé client/serveur,
+le pivot d'élévation. `src/engine/render/meshy-texture.ts` partage buffers, matériaux et atlas entre
+exemplaires. L'importeur écrit aussi `src/vehicles/vehicle-anchors.ts`, partagé client/serveur,
 pour que la physique parte des pièces dessinées : canon du T3 (`tankBarrelOrigin`),
 attelage et canons du D2 (`mobileBarrelOrigin`, `trailerGunPivot`), enveloppes du
 tracteur et de la remorque (`sweptVehicle`), armes du H2 (`heliWeaponOrigin`).
@@ -84,7 +84,7 @@ moyeux du T3 dans leurs roues.
 soude les îlots, reconnaît les six pneus et les cinq pièces de la tourelle de toit (l'import échoue sinon), tourne le
 modèle de −X vers −Z, l'échelonne à 6,1 unités de long avec le contact des roues à −0,8,
 et enregistre `body`, `wheel0`…`wheel5` (moyeu, axe X, rayon mesuré `wheelRadius` 0,568 ; la cinématique
-utilise `CASTOR_WHEEL_RADIUS` = 0,57 de `src/castor-wheels.ts`), `turret` (lacet) et
+utilise `CASTOR_WHEEL_RADIUS` = 0,57 de `src/vehicles/castor-wheels.ts`), `turret` (lacet) et
 `gun` (élévation), bouche au bout du canon. Texture → JPEG 1 024 px.
 `scripts/attach-castor-rims.py` rattache ensuite au pneu voisin les six enjoliveurs
 extérieurs (53 triangles). Le mât caméra et l'antenne restent dans la coque.
@@ -95,7 +95,7 @@ extérieurs (53 triangles). Le mât caméra et l'antenne restent dans la coque.
 comme rotors les îlots au-dessus des pylônes (Y source ≥ 0,165) proches de l'axe avant
 (X ≈ −0,25, 5 îlots) ou arrière (X ≈ +0,28, 8 îlots), sinon échoue ; tourne −X vers −Z,
 échelonne à 9 unités de long, patins à −1, et enregistre `body`, `rotorFront`,
-`rotorRear` autour de leur axe vertical. `src/flying-castor-model.ts` fait tourner les
+`rotorRear` autour de leur axe vertical. `src/vehicles/client/flying-castor-model.ts` fait tourner les
 deux rotors en sens opposés ; la fumée de dégâts sort sous chaque moyeu.
 
 ### Vérifier
@@ -127,7 +127,7 @@ exports Meshy horodatés ne suivent pas l'ordre de génération : socle `…1027
 | Bloc canon    | `01a1b58b-8f11-7588-92a6-80bdb540bbe5` |     3 684 | `b29849fb…a743` |
 | Capteur/radar | `01a1b58b-9c0b-74a9-bb5c-269a36d9169c` |     2 413 | `5f5882e8…467c` |
 
-Assemblage (`src/sentry-model.ts`) : socle immobile ; tête et radar sur un groupe de
+Assemblage (`src/defenses/client/sentry-model.ts`) : socle immobile ; tête et radar sur un groupe de
 lacet (360°) ; canon sur un groupe d'élévation de −10° à +90°
 (`SENTRY_MIN_ELEVATION`, `SENTRY_MAX_ELEVATION`). Chaque module a son propre axe avant
 (tête +X, canon −X, radar +Z), aligné sur −Z par une transformation propre. Le radar est
@@ -150,13 +150,13 @@ Modèle « Sentinel Sentry » découpé par `scripts/import-meshy-gatling.py` : 
 - `PYTHONPATH=scripts python3 scripts/import-howitzer.py <GLB>` affecte chaque coque
   entière à une pièce (règles par boîte englobante, comptes verrouillés) : affût fixe
   1 315 triangles, roue gauche 356, roue droite 372, berceau élevable (culasse, recul,
-  tourillons, bouclier) 558, tube reculant 321. Texture JPEG 1K, `src/howitzer-data.ts`.
+  tourillons, bouclier) 558, tube reculant 321. Texture JPEG 1K, `src/defenses/client/howitzer-data.ts`.
 - Pivots : milieu de l'essieu (pointage horizontal, roues de rayon 0,082 qui tournent en
   sens inverse sans glisser), tourillons en (0,157 ; 0,045), bouche au centre du frein
   de bouche. Roues de 1,10 m de référence, canon d'environ 6,4 × 2 m.
-- `src/howitzer-model.ts` : pointage 45°/s, élévation 30°/s entre −5° et +40° (au-delà
+- `src/defenses/client/howitzer-model.ts` : pointage 45°/s, élévation 30°/s entre −5° et +40° (au-delà
   la culasse traverserait les flèches), recul du tube de 30 % en 0,06 s, retour en 0,6 s.
-  `src/howitzer-geometry.ts` (sans three.js) reprend les pivots pour que l'obus parte de
+  `src/defenses/howitzer-geometry.ts` (sans three.js) reprend les pivots pour que l'obus parte de
   la vraie bouche (écart < 2 cm). Contrôles : `test-howitzer.mjs`,
   `test-antitank-shell.mjs`.
 
@@ -166,7 +166,7 @@ Modèle « Sentinel Sentry » découpé par `scripts/import-meshy-gatling.py` : 
 l'empreinte, tourne les tubes vers −Z, sépare par coques l'embase, le bloc orientable et
 les tubes, et réaligne les tubes à l'horizontale au repos. Texture JPEG 1 024 px au plus,
 pivots et bouches en mètres de référence ; modules `src/fixed-dca-<type>-data.ts`,
-assemblage `src/fixed-dca-model.ts`.
+assemblage `src/defenses/client/fixed-dca-model.ts`.
 
 | Type       | Source                                            | SHA-256         | Embase / bloc / tubes |
 | ---------- | ------------------------------------------------- | --------------- | --------------------: |
@@ -182,9 +182,9 @@ suivent les tubes ; la culasse du Flak lourd fait partie du groupe inclinable.
 `python3 scripts/import-stations.py refuel|radar SOURCE.glb` importe
 `Meshy_AI_Repair_Bay_Refuel_Sta…` (`c38cb36c…b652`, 1 255 triangles, 4 m de large) et
 `Meshy_AI_Signal_Sentinel…` (`a8533b34…0e13`, 674 triangles, 4 m de haut) dans
-`src/meshy-refuel-data.ts` et `src/meshy-radar-data.ts`. Le radar détache son antenne
+`src/economy/client/meshy-refuel-data.ts` et `src/economy/client/meshy-radar-data.ts`. Le radar détache son antenne
 et sa fourche (sept îlots, compte vérifié) au-dessus du roulement vertical. Assemblage :
-`src/station-model.ts` ; contrôle : `test-station-visuals.mjs`.
+`src/economy/client/station-model.ts` ; contrôle : `test-station-visuals.mjs`.
 
 ### Brique du mur Castor
 
@@ -193,7 +193,7 @@ Brique LEGO 2×4 générée par Meshy (image-to-3D, tâche
 texture** : le jeu colore chaque instance. GLB `42c02791…65c7`, 844 triangles. Tenons
 vers +Y, longueur X, profondeur Z ; en jeu, pas `BRICK_PITCH` 24 mm, rangée `BRICK_ROW`
 6 mm, profondeur `BRICK_DEPTH` 12 mm. `PYTHONPATH=scripts python3
-scripts/import-meshy-brick.py <GLB>` écrit `src/meshy-brick-data.ts` ; contrôle :
+scripts/import-meshy-brick.py <GLB>` écrit `src/defenses/client/meshy-brick-data.ts` ; contrôle :
 `test-brick-model.mjs`.
 
 ### Lit de réapparition
@@ -201,10 +201,10 @@ scripts/import-meshy-brick.py <GLB>` écrit `src/meshy-brick-data.ts` ; contrôl
 `Meshy_AI_Drawer_Bed_1113100645_texture.glb` (`3ddaba9b…4e49`), 310 triangles, statique
 (tiroir déjà ouvert). L'outil Docker n'en retirait que six triangles en grossissant le
 fichier : l'original est importé. `python3 scripts/import-bed.py SOURCE.glb` écrit
-`src/meshy-bed-data.ts` (positions quantifiées à 0,0005, texture JPEG 1K). En jeu
-`makeBed` (`src/bed-model.ts`) : 12 × 3,381 × 5,55 mm, géométrie partagée entre lits
+`src/economy/client/meshy-bed-data.ts` (positions quantifiées à 0,0005, texture JPEG 1K). En jeu
+`makeBed` (`src/economy/client/bed-model.ts`) : 12 × 3,381 × 5,55 mm, géométrie partagée entre lits
 posés, aperçus de pose et vignettes d'achat ; réapparition à 2,6 m de référence du
-centre, côté +X du lit et tournée avec lui (`bedSpawn`, `src/beds.ts`).
+centre, côté +X du lit et tournée avec lui (`bedSpawn`, `src/economy/beds.ts`).
 Contrôle : `test-bed-model.mjs`.
 
 ![Lit texturé](drawer-bed-290.png)
@@ -212,7 +212,7 @@ Contrôle : `test-bed-model.mjs`.
 ## Personnages joueurs
 
 Huit modèles Meshy + Mixamo fournis, riggés et animés par l'utilisateur. Ordre du
-sélecteur dans `src/character-appearances.ts` (le premier est le défaut et le repli) ;
+sélecteur dans `src/characters/character-appearances.ts` (le premier est le défaut et le repli) ;
 les noms ne sont lus que par les lecteurs d'écran.
 
 | Id          | Nom          | Original (`assets/originals/character/`) | SHA-256         | Os  | Triangles |
@@ -227,19 +227,19 @@ les noms ne sont lus que par les lecteurs d'écran.
 | `operator`  | Opératrice   | `headset-engineer.glb`                   | `99385d02…602b` | 42  |     1 670 |
 
 - Import : `PYTHONPATH=scripts python3 scripts/import-character.py <id> <GLB>` écrit
-  `src/character-data.ts` (défaut) ou `src/character-<id>-data.ts` : positions/UV
+  `src/characters/client/character-data.ts` (défaut) ou `src/character-<id>-data.ts` : positions/UV
   float32, poids sur 8 bits, rotations int16, translation des hanches seule, texture de
   base JPEG 1 024 px. Clips gardés : `Idle_12`, `Walking`, `Running` pour le défaut ;
   `Walking`, `Running` pour les autres, plus tout clip de chute présent.
 - Chargement : seul le défaut est dans le graphe initial ; les autres sont des `import()`
   dynamiques, chargés quand le sélecteur les montre ou qu'un joueur les porte, le défaut
   étant affiché puis remplacé sur place (`setAppearance`).
-- Rendu (`src/character-model.ts`) : géométrie, matériau et clips partagés par apparence,
+- Rendu (`src/characters/client/character-model.ts`) : géométrie, matériau et clips partagés par apparence,
   os et mixeur par joueur, hauteur commune `CHARACTER_HEIGHT` 1,7 m. Allure (`GAIT`) :
   repos sous 0,35 m/s, course dès 3 m/s, lecture liée à la vitesse. Sans clip de repos,
   une pose de liaison sert de repos, bras baissés. Les poses absentes (assis, chute,
   parachute) orientent les os en espace monde ; `turnToward()` lisse l'orientation.
-- Le sélecteur de l'accueil (`src/appearance-picker.ts`) dessine dans le canevas du jeu
+- Le sélecteur de l'accueil (`src/characters/client/appearance-picker.ts`) dessine dans le canevas du jeu
   (viewport et ciseaux sur son rectangle) et recompose l'ombre latérale et le panneau
   (`SIDE_SHADE`, `PANEL_TINT`) : un second contexte WebGL ou une relecture de pixels
   ralentissaient toute la partie.
@@ -248,10 +248,10 @@ les noms ne sont lus que par les lecteurs d'écran.
 ## Créatures
 
 Modèles Meshy fournis par l'utilisateur, déjà riggés (SmartRig), **sans clip** sauf le
-rat. Chaîne commune : `src/rigged-creature.ts` (décodage, rig, cuisson, `defineCreature`),
-`src/creature-batch.ts` (texture d'animation de sommets, un `InstancedMesh` par espèce,
-matériau de profondeur pour les ombres), puis `src/midge-batch.ts`,
-`src/walker-batch.ts` (`WALKERS`) ou `src/flyer-batch.ts` (`FLYERS`). Les cadavres, les
+rat. Chaîne commune : `src/engine/render/rigged-creature.ts` (décodage, rig, cuisson, `defineCreature`),
+`src/creatures/creature-batch.ts` (texture d'animation de sommets, un `InstancedMesh` par espèce,
+matériau de profondeur pour les ombres), puis `src/creatures/midge-batch.ts`,
+`src/creatures/walker-batch.ts` (`WALKERS`) ou `src/creatures/flyer-batch.ts` (`FLYERS`). Les cadavres, les
 âmes du purgatoire et le rendu sans WebGL utilisent un `SkinnedMesh` réel du même rig
 (`graphics.insect`). Aucun niveau de détail : toutes les créatures vivantes utilisent leur
 modèle Meshy. Les textures 2K deviennent des JPEG de 512 px. Tête vers +Z, Y vers le haut,
@@ -273,8 +273,8 @@ Les scripts s'appellent avec `PYTHONPATH=scripts python3 scripts/<script> [espè
 et écrivent `src/<espèce>-data.ts` ; la pose est dans `src/<espèce>-model.ts`. Les zones
 de tir sont des ellipsoïdes du corps sans pattes ni ailes (sphère pour le scarabée),
 partagées entre proxys instanciés et rigs ; les tirs les testent sous forme de capsules
-(sphères pour le moucheron), dans Rapier (`src/insect-hitboxes.ts`). Le facteur d'espèce
-de `src/scale.ts` fixe ensuite la taille au bureau.
+(sphères pour le moucheron), dans Rapier (`src/creatures/insect-hitboxes.ts`). Le facteur d'espèce
+de `src/common/scale.ts` fixe ensuite la taille au bureau.
 
 ### Corrections de rig à l'import
 
@@ -328,21 +328,21 @@ Contrôles : `test-midge-model.mjs`, `test-midge-batch.mjs`, `test-walker-models
 ## Purgatoire
 
 - **Saint Pierre** : Meshy « The Keeper of Wisdom » (`580e63d0…19d0`, 1 495 triangles,
-  39 os, 1,7 m), `import-creature.py saint-pierre` → `src/saint-pierre-data.ts`. Pose
-  procédurale (`src/saint-pierre-model.ts`) : bassin `Bone_000`, colonne `Bone_003`,
+  39 os, 1,7 m), `import-creature.py saint-pierre` → `src/purgatory/client/saint-pierre-data.ts`. Pose
+  procédurale (`src/purgatory/client/saint-pierre-model.ts`) : bassin `Bone_000`, colonne `Bone_003`,
   poitrine `Bone_002`, cou `Bone_020`, tête `Bone_019`, bras `Bone_025`→`Bone_021` (+X)
   et `Bone_030`→`Bone_026`, jambes `Bone_013`/`012` et `Bone_018`/`017` ; barbe et clé
   suivent leurs parents.
 - **Vigile de la file VIP** : Meshy « Guardian in Black » (`b12c8906…afb0`, 1 479
   triangles, 48 os, 1,7 m auréole comprise), `import-creature.py vip-guard` →
-  `src/vip-guard-data.ts`. Attente procédurale (`src/vip-guard-model.ts`) : colonne
+  `src/purgatory/client/vip-guard-data.ts`. Attente procédurale (`src/purgatory/client/vip-guard-model.ts`) : colonne
   `Bone_005`, poitrine `Bone_004`, cou `Bone_029`, tête `Bone_028`, épaules
   `Bone_021`/`026` ; ailes immobiles.
 - **Porte-bloc du guichet** (pas un modèle Meshy, fourni par le propriétaire) :
   `Clipboard.glb` (`502a61ce…234e`, 104 triangles, trois matériaux unis sans texture),
   `python3 -I scripts/import-clipboard.py assets/originals/clipboard/Clipboard.glb` →
-  `src/clipboard-data.ts` ; posé à plat, pince vers −Z, 21 × 2,3 × 32 cm ;
-  `createClipboard` (`src/clipboard-model.ts`).
+  `src/characters/client/clipboard-data.ts` ; posé à plat, pince vers −Z, 21 × 2,3 × 32 cm ;
+  `createClipboard` (`src/characters/client/clipboard-model.ts`).
 
 Intégration et contrôles : [décor du purgatoire](purgatory-scene.md),
 `test-purgatory-scene.mjs`.
@@ -355,14 +355,14 @@ Ce n'est pas un modèle Meshy : la règle de validation Meshy ne s'applique pas,
 discipline de provenance oui.
 
 - **Licence** : usage dans le jeu et modifications permises ; revente et redistribution
-  des fichiers interdites. D'où [`src/office-pack-LICENSE.md`](../src/office-pack-LICENSE.md)
+  des fichiers interdites. D'où [`src/office/client/office-pack-LICENSE.md`](../src/office/client/office-pack-LICENSE.md)
   à côté du module généré : modèles réservés à ce jeu, aucune licence du dépôt ne s'y
   applique. Les fichiers d'origine (FBX, GLB complet) restent **hors de Git**.
 - **Import** : `python3 scripts/import-office-pack.py
 assets/originals/office-pack/Cartoon_Office_Pack_Extra_All.glb` (SHA-256 épinglé
   `5de660c5…3aab`, GLB converti du FBX, 179 objets, atlas unique de 1 024 px) écrit
-  `src/office-pack-data.ts` (positions int16 à 0,5 mm, UV, atlas PNG d'origine) et
-  `src/office-pack-catalog.ts` (bornes et triangles par modèle, pour le serveur et les
+  `src/office/office-pack-data.ts` (positions int16 à 0,5 mm, UV, atlas PNG d'origine) et
+  `src/office/office-pack-catalog.ts` (bornes et triangles par modèle, pour le serveur et les
   plans).
 - **Repère et échelle** : Y vers le haut, mètres, origine de chaque objet conservée
   (centre au sol pour un meuble, face arrière pour un objet mural, tourné vers +X) ; un

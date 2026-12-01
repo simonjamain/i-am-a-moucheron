@@ -1,7 +1,7 @@
 # Écran de chargement
 
 L'HTML affiche immédiatement « CHARGEMENT » (fond vert/noir) avant les modules du
-jeu ; les polices externes ne le bloquent pas. Une petite entrée (`src/boot.ts`) charge en
+jeu ; les polices externes ne le bloquent pas. Une petite entrée (`src/app/client/boot.ts`) charge en
 priorité Three et le moucheron Meshy animé, qui virevolte autour du texte.
 
 - La sélection salon/personnage reste masquée jusqu'à l'initialisation du client,

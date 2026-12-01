@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { PLAYER_CHANGELOG } from '../src/changelog.ts';
+import { PLAYER_CHANGELOG } from '../src/app/client/changelog.ts';
 
 const OUT = '.site/src';
 const REPO_URL = 'https://github.com/simonjamain/i-am-a-moucheron';
@@ -193,7 +193,4 @@ const health = [
 ];
 await writeFile(path.posix.join(OUT, 'sante.md'), health.join('\n'));
 
-console.log(
-  `Site source ready in ${OUT}: ${markdown.length} documents, ${images.length} images, ` +
-    `${copied.size} UI review modules.`,
-);
+console.log(`Site source ready in ${OUT}: ${markdown.length} documents, ${images.length} images.`);

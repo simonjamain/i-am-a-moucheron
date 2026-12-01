@@ -7,7 +7,7 @@ la room** (qui remet la partie à zéro) ; chacun est local au navigateur et mé
 - **Volumes** : volumes de tir des insectes ([Rapier](insects-rapier.md)), boîtes et triangles de collision du décor
   ([collisions](collisions.md)), portées des défenses. Le mode debug de la room ne les
   affiche pas : le bouton est seul à décider.
-- **Physique** : les corps rigides Rapier des engins, vus par `src/physics-debug.ts`
+- **Physique** : les corps rigides Rapier des engins, vus par `src/engine/physics/physics-debug.ts`
   (`PhysicsOverlay`, lignes dessinées au-dessus de la scène, sans test de profondeur).
 
 ## Légende de la vue physique

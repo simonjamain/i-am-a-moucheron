@@ -20,10 +20,9 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/src ./src
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/VERSION ./VERSION
-COPY --chown=node:node server ./server
 USER node
 EXPOSE 3000/tcp 41000-41099/udp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/healthz').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1));"
 ENTRYPOINT ["node"]
-CMD ["server/index.js"]
+CMD ["src/app/server/index.js"]

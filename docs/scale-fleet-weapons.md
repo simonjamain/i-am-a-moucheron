@@ -10,7 +10,7 @@ vie et postes, armement et DCA fixes. Détails :
 
 ## Échelle
 
-`src/scale.ts` est la seule déclaration du rapport miniature. `MAPS.office` vaut 3/1000
+`src/common/scale.ts` est la seule déclaration du rapport miniature. `MAPS.office` vaut 3/1000
 (`MAP`) ; `mapScale(n, 1000)` en crée d'autres. Le bureau et son mobilier sont modélisés
 en mètres SI ; les dimensions, vitesses, forces et portées des acteurs sont écrites en
 **mètres de référence** et multipliées par `MAP.ratio` (`MAP.metres()`,
@@ -23,15 +23,15 @@ Les mêmes conversions servent au vol, à la marche, aux parachutes, aux bouches
 aux projectiles, fusées et souffles, aux marges de collision, aux caméras et à
 l'atténuation du son. `REFERENCE` regroupe les vitesses de référence (marche 6 m/s,
 balle 820 m/s, obus 800 m/s, gravité 9,81). Le HUD affiche les valeurs réelles du bureau
-(`formatSpeed`, `formatDistance`, `src/units.ts`) : la fusée du Flak léger (100–1 200 m de
+(`formatSpeed`, `formatDistance`, `src/common/units.ts`) : la fusée du Flak léger (100–1 200 m de
 référence) s'affiche de 30 cm à 3,60 m. Le rendu utilise un tampon de profondeur
-logarithmique (`src/renderer.ts`) pour des acteurs millimétriques dans une pièce
+logarithmique (`src/engine/render/renderer.ts`) pour des acteurs millimétriques dans une pièce
 métrique.
 
 ## Véhicules
 
-Profils dans `VEHICLES` (`src/fleet.ts`), prix dans `SHOP` (`src/equipment.ts`), colonnes
-de l'atelier dans `src/shop-catalog.ts`. Vitesses maximales en m/s de référence ; PV de
+Profils dans `VEHICLES` (`src/vehicles/fleet.ts`), prix dans `SHOP` (`src/economy/equipment.ts`), colonnes
+de l'atelier dans `src/economy/shop-catalog.ts`. Vitesses maximales en m/s de référence ; PV de
 coque 100 sauf mention.
 
 | Clé            | Nom                  | Prix | Postes                                              | Vitesse max | Armement                             |
@@ -50,7 +50,7 @@ coque 100 sauf mention.
 
 Le chasseur léger (`LIGHT_FIGHTER`) reste la référence dont dérivent Stuka, Spitfire et
 hélicoptères. Le char est 20 % plus grand que son dessin (`VEHICLE_SCALE`). Carburant :
-cinq minutes à plein gaz (`FUEL_SECONDS`, `src/logistics.ts`) ; une panne sèche supprime
+cinq minutes à plein gaz (`FUEL_SECONDS`, `src/economy/logistics.ts`) ; une panne sèche supprime
 la poussée sans figer le vol.
 
 ## Cycle de vie et postes
@@ -58,40 +58,40 @@ la poussée sans figer le vol.
 - **Réserves gratuites.** Chasseur biplan, bombardier biplan et char sont des
   `starter` : chaque type garde un exemplaire prêt sur son emplacement (`PAD_OFFSET`).
   Dès que le prêt est utilisé ou détruit, un successeur apparaît, au plus un toutes les
-  10 s par type (`STARTER_GAP_MS`, `server/game.js`) ; les coques utilisées restent.
+  10 s par type (`STARTER_GAP_MS`, `src/app/server/game.js`) ; les coques utilisées restent.
 - **Achats.** Les autres exemplaires (`purchase`) se paient avec un bon signé et se
   posent à l'emplacement choisi ; ils ne sont pas remplacés gratuitement, mais on peut
   en racheter.
 - **Monter.** On vise le poste lui-même (verrière, trappe, tourelle), de n'importe quel
   côté ; un clic ouvre son dossier à signer
   ([règles d'interface](ui-guidelines.md#monter-dans-un-engin--viser-le-poste),
-  `src/seat-posts.ts`). Le serveur vérifie la proximité et l'exclusivité du siège à la
+  `src/vehicles/seat-posts.ts`). Le serveur vérifie la proximité et l'exclusivité du siège à la
   signature ; les contrats propres à chaque poste sont décrits dans
   [logistique](logistics-contracts.md).
 - **Postes.** Le pilote seul publie la pose de la coque ; les tireurs publient visée et
   tirs indépendamment, sans pilote requis. F quitte le poste (`equipmentExitAction`,
-  `src/control-focus.ts`) : seul ce siège se libère, l'engin, son équipage et ses stocks
+  `src/common/control-focus.ts`) : seul ce siège se libère, l'engin, son équipage et ses stocks
   restent. Une sortie en vol laisse le joueur en chute libre. Un engin sans pilote est
-  simulé par le serveur jusqu'au repos (`server/ecs-host.ts`).
+  simulé par le serveur jusqu'au repos (`src/vehicles/server/ecs-host.ts`).
 - **Absences.** Un siège silencieux est masqué après `PRESENCE_MS` (12 s) et conservé
   `RESUME_MS` (30 s) pour un joueur qui se reconnecte.
 - **Destruction.** Elle libère tous les occupants, qui passent au purgatoire, y compris
   quand le dernier mouvement signale la destruction sans commande de mort. Le serveur
   publie un seul événement de crash (pose, vitesse, horodatage) ; chaque client montre
-  chute, son d'impact, fumée et débris (`src/crash-effects.ts` : douze carcasses au
+  chute, son d'impact, fumée et débris (`src/vehicles/crash-effects.ts` : douze carcasses au
   plus, dix débris chacune, chute bornée à 16 s, disparition 4 s après l'impact). Une
   connexion tardive reconstruit la phase atteinte sans rejouer les sons. Ces effets ne
   sont pas des surfaces de collision.
 - **Plaques des occupants.** Aucune couleur d’identité par joueur ou par appareil : les
-  modèles gardent leurs couleurs (`paintVehicle`, `src/vehicle-livery.ts`). Les noms des
+  modèles gardent leurs couleurs (`paintVehicle`, `src/vehicles/client/vehicle-livery.ts`). Les noms des
   occupants sont des plaques fixées aux deux flancs de la carrosserie, près de chaque
   poste ; elles suivent l’appareil et ne font pas face à la caméra. Un changement
   d’équipage remplace leurs textures ; un équipage identique les réutilise.
 
 ## Armement
 
-Stocks pleins par `fullAmmo()` (`src/logistics.ts`), cadences dans `src/fleet.ts`,
-`src/armament.ts` et `src/client.js`, dégâts par type dans [projectiles](projectiles.md).
+Stocks pleins par `fullAmmo()` (`src/economy/logistics.ts`), cadences dans `src/vehicles/fleet.ts`,
+`src/combat/armament.ts` et `src/app/client/client.js`, dégâts par type dans [projectiles](projectiles.md).
 Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 
 | Engin / poste                 | Arme (type)                          |   Stock | Cadence |
@@ -115,8 +115,8 @@ Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 - Char : HE et AP partagent le délai du canon ; une réserve vide bascule sur l'autre si
   elle contient un obus entier (`availableShell`). Les trois réserves de MG sont
   indépendantes. Élévation du canon jusqu'à 30° (`TANK_GUN_MAX_PITCH`).
-- Les bouches de tir sont des nœuds des modèles (`src/vehicle-anchors.ts`,
-  `src/muzzle.ts`) : tirs locaux et distants partent de la bouche affichée ; le Spitfire
+- Les bouches de tir sont des nœuds des modèles (`src/vehicles/vehicle-anchors.ts`,
+  `src/combat/muzzle.ts`) : tirs locaux et distants partent de la bouche affichée ; le Spitfire
   garde ses six origines de salve.
 - Les niveaux fractionnaires de munitions sont conservés ; tirer exige une munition
   entière. Recharge : [logistique](logistics-contracts.md).
@@ -127,7 +127,7 @@ Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 Les trois postes s'achètent dans **Installations**, se posent à pied et se servent après
 signature de leur dossier (`equipment-select`, `equipment-sign`). Une station ou un
 Castor à portée les recharge automatiquement, contre paiement. Profils dans `FIXED_DCA`
-(`src/fixed-dca.ts`).
+(`src/defenses/fixed-dca.ts`).
 
 | Poste             | Prix                                   | Stock        | Tir                                                                                                   |
 | ----------------- | -------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
@@ -138,8 +138,8 @@ Castor à portée les recharge automatiquement, contre paiement. Profils dans `F
 - Azimut libre, élévation de +5° à +90° (`FLAK.minPitch`, `flakPitchAllowed`). Deux
   articulations séparées (lacet, tourillon) ; boucliers et plateaux suivent l'azimut.
 - **Flak léger** : distance de fusée de 100 à 1 200 m de référence (`fuseRange`,
-  `src/combat.ts`). Maj/Ctrl maintenus la balaient en continu (`FUSE_RATE`,
-  `src/equipment-controls.ts`) ; molette, crochets et boutons la changent par pas de
+  `src/combat/combat.ts`). Maj/Ctrl maintenus la balaient en continu (`FUSE_RATE`,
+  `src/combat/equipment-controls.ts`) ; molette, crochets et boutons la changent par pas de
   25 m. Un contact direct inflige 200 ; un contact avec le décor avant la distance de
   sécurité est inerte (`shellImpact`). L'éclat est occulté par le mobilier et blesse
   alliés et coques.
@@ -148,7 +148,7 @@ Castor à portée les recharge automatiquement, contre paiement. Profils dans `F
 - La collision des DCA fixes suit leur embase, à son échelle et son orientation.
 
 Le canon anti-matériel construit depuis le Castor (`FORTIFICATIONS`,
-`src/ground-fortifications.ts`) est décrit dans [le gameplay](gameplay.md).
+`src/defenses/ground-fortifications.ts`) est décrit dans [le gameplay](gameplay.md).
 
 ## Vérifier
 
