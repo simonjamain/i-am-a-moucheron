@@ -28,7 +28,10 @@ import {
   LAYOUTS,
 } from '../src/layouts.ts';
 import { loadRapier } from '../src/physics-world.ts';
-import { ParkedHost, isHosted } from '../src/parked-host.ts';
+import { ParkedHost, isHosted as parkedType } from '../src/parked-host.ts';
+import { EcsVehicleHost, ECS_HOSTED } from './ecs-host.ts';
+// The server simulates these types while nobody drives them: ECS host or parked host.
+const isHosted = (type) => ECS_HOSTED.has(type) || parkedType(type);
 import { exitSpot } from '../src/exit-spot.ts';
 import { DecorCollision } from '../src/office-collision.ts';
 import { MODEL_DATA } from '../src/office-pack-data.ts';
@@ -429,6 +432,7 @@ export class Game {
     for (const [code, r] of this.rooms)
       if (!this.live(r).length && this.now() - r.touched > this.roomTTL) {
         r.parkedHost?.dispose();
+        r.ecsHost?.dispose();
         this.rooms.delete(code);
       }
   }
@@ -924,6 +928,8 @@ export class Game {
     const revision = r.balanceRevision;
     r.parkedHost?.dispose();
     r.parkedHost = null;
+    r.ecsHost?.dispose();
+    r.ecsHost = null;
     Object.assign(r, roomState(r.code, this.now(), r.layout));
     r.balance = balance;
     r.balanceOwnerToken = owner;
@@ -2294,28 +2300,42 @@ export class Game {
   // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
   // a pilot are simulated; the others keep their state without any computation.
   advanceParked(r, now) {
-    const wanted = [];
+    // Hosted by the room's ECS world (server/ecs-host.ts) or, for the types not migrated yet,
+    // by its parked host (src/parked-host.ts).
+    const parked = [],
+      ecs = [];
     for (const v of r.vehicles.values()) {
       if (!v.hosted) continue;
       if (v.seats.has('pilot') || v.state.hp <= 0) {
         v.hosted = false;
         continue;
       }
-      wanted.push({ id: v.id, type: v.type, state: v.state, profile: VEHICLES[v.type] });
+      (ECS_HOSTED.has(v.type) ? ecs : parked).push({
+        id: v.id,
+        type: v.type,
+        state: v.state,
+        profile: VEHICLES[v.type],
+      });
     }
-    if (!wanted.length) {
-      r.parkedHost?.sync([]);
-      return;
-    }
+    if (!parked.length) r.parkedHost?.sync([]);
+    if (!ecs.length) r.ecsHost?.sync([]);
+    if (!parked.length && !ecs.length) return;
     const R = physicsEngine();
     if (!R) return; // still loading: the aircraft stays where it was left
     // Vacant aircraft also rest on Saint Pierre's cloud (docs/purgatory-sky.md).
-    r.parkedHost ??= new ParkedHost(R, decorFor(r.layout), [
-      ...(this.fixedSolids ?? layoutSolids()),
-      ...purgatorySolids(),
-    ]);
-    r.parkedHost.sync(wanted);
-    for (const u of r.parkedHost.step(now)) {
+    const solids = () => [...(this.fixedSolids ?? layoutSolids()), ...purgatorySolids()];
+    const updates = [];
+    if (parked.length) {
+      r.parkedHost ??= new ParkedHost(R, decorFor(r.layout), solids());
+      r.parkedHost.sync(parked);
+      updates.push(...r.parkedHost.step(now));
+    }
+    if (ecs.length) {
+      r.ecsHost ??= new EcsVehicleHost(R, decorFor(r.layout), solids());
+      r.ecsHost.sync(ecs);
+      updates.push(...r.ecsHost.step(now));
+    }
+    for (const u of updates) {
       const v = r.vehicles.get(u.id);
       if (!v) continue;
       v.state = { ...v.state, ...u.state, ...(u.destroyed ? { hp: 0 } : {}) };

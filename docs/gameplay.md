@@ -55,8 +55,8 @@ pas en jeu.
    place est prise (objet du décor, bord du bureau), sur l’emplacement libre le plus
    proche hors de la coque (`exitSpot`, `src/exit-spot.ts`). En mouvement ou en vol, à
    la position de l’engin avec sa vitesse, en chute libre. Un engin quitté par son
-   pilote passe au serveur, gaz coupés et freins serrés, jusqu’au repos (`ParkedHost`,
-   `src/parked-host.ts`) : aucun pilote automatique.
+   pilote passe au serveur, gaz coupés et freins serrés, jusqu’au repos (`src/parked-host.ts`,
+   et `server/ecs-host.ts` pour le Castor) : aucun pilote automatique.
 5. **Acheter et poser** depuis l’atelier (P) ; emprunter au banquier (N).
 6. **Mourir** : passage au purgatoire, file de Saint Pierre, trois papiers, puis
    retour au départ ou au lit choisi.

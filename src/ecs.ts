@@ -22,8 +22,13 @@ export const SLOT_BITS = 20;
 /** Explicit: bitECS's `withVersioning()` defaults to 8 bits (256 reuses of a slot). */
 export const GENERATION_BITS = 12;
 export const SLOT_MASK = (1 << SLOT_BITS) - 1;
-/** Slots a world may use when none is given: every component array has this length. */
-export const DEFAULT_CAPACITY = 1 << 14;
+/**
+ * Slots of the process: every component array has this length. All worlds of a process (the
+ * server's rooms, the worlds of a test) share one entity index, so that no two entities ever
+ * share a slot of the component arrays, which are one per process.
+ */
+export const SLOT_CAPACITY = 1 << 14;
+const INDEX = createEntityIndex(withVersioning(GENERATION_BITS));
 
 /** Index of an entity in the component arrays. A raw id with a generation is out of range. */
 export const slotOf = (e: Entity): number => e & SLOT_MASK;
@@ -69,25 +74,19 @@ export class Refs<T> {
 export type Schema = Readonly<Record<string, ArrayType>>;
 export type Component<S extends Schema = Schema> = { readonly [K in keyof S]: Field } & {
   readonly name: string;
-  readonly capacity: number;
   /** Clears the entity's values: a reused slot keeps those of its former occupant. */
   clear(e: Entity): void;
 };
 
 /** A component: one dense array per field. The object itself is the bitECS component. */
-export function defineComponent<S extends Schema>(
-  name: string,
-  schema: S,
-  capacity = DEFAULT_CAPACITY,
-): Component<S> {
+export function defineComponent<S extends Schema>(name: string, schema: S): Component<S> {
   const fields = Object.fromEntries(
-    Object.entries(schema).map(([key, Type]) => [key, new Field(Type, capacity)]),
+    Object.entries(schema).map(([key, Type]) => [key, new Field(Type, SLOT_CAPACITY)]),
   ) as { [K in keyof S]: Field };
   const list = Object.values(fields) as Field[];
   return Object.freeze({
     ...fields,
     name,
-    capacity,
     clear(e: Entity): void {
       const slot = e & SLOT_MASK;
       for (const field of list) field.array[slot] = 0;
@@ -102,26 +101,31 @@ export function defineTag(name: string): Readonly<{ name: string }> {
 
 export interface GameWorld {
   readonly ecs: World;
-  /** Highest slot + 1 this world may use; every component it holds is at least this long. */
+  /** Entities this world may hold at once (a room's budget). */
   readonly capacity: number;
+  /** Entities it holds. */
+  size: number;
 }
 
-export function createGameWorld(capacity = DEFAULT_CAPACITY): GameWorld {
-  if (capacity > SLOT_MASK + 1) throw RangeError('ECS: capacity above the slot range');
-  return { ecs: createWorld(createEntityIndex(withVersioning(GENERATION_BITS))), capacity };
+export function createGameWorld(capacity = SLOT_CAPACITY): GameWorld {
+  return { ecs: createWorld(INDEX), capacity, size: 0 };
 }
 
 export function spawn(w: GameWorld): Entity {
+  if (w.size >= w.capacity) throw RangeError(`ECS: world full (${w.capacity} entities)`);
   const e = addEntity(w.ecs);
-  if (slotOf(e) >= w.capacity) {
+  if (slotOf(e) >= SLOT_CAPACITY) {
     removeEntity(w.ecs, e);
-    throw RangeError(`ECS: no free slot (capacity ${w.capacity})`);
+    throw RangeError(`ECS: no free slot in the process (${SLOT_CAPACITY})`);
   }
+  w.size++;
   return e;
 }
 
 export function despawn(w: GameWorld, e: Entity): void {
+  if (!entityExists(w.ecs, e)) return;
   removeEntity(w.ecs, e);
+  w.size--;
 }
 
 /** False for an id whose slot was freed or reused since (the generation differs). */
@@ -134,10 +138,6 @@ export function attach<S extends Schema>(
   component: Component<S>,
   values: Partial<Record<keyof S, number>> = {},
 ): void {
-  if (component.capacity < w.capacity)
-    throw RangeError(
-      `ECS: ${component.name} holds ${component.capacity} slots, world ${w.capacity}`,
-    );
   component.clear(e);
   for (const key in values) (component[key] as Field).set(e, values[key] as number);
   addComponent(w.ecs, e, component);
@@ -226,5 +226,33 @@ export class NetIds {
   }
   get pending(): number {
     return this.waiting.size;
+  }
+}
+
+// ------------------------------------------------------------------- fixed step
+/**
+ * Fixed-step clock: how many steps of `step` seconds are owed at `now` (ms). A stalled caller
+ * catches up `maxSteps` at most; the rest is dropped, not owed.
+ */
+export class FixedStep {
+  readonly step: number;
+  readonly maxSteps: number;
+  private last: number | null = null;
+  private pending = 0;
+  constructor(step: number, maxSteps: number) {
+    this.step = step;
+    this.maxSteps = maxSteps;
+  }
+  due(now: number): number {
+    if (this.last === null) this.last = now;
+    this.pending = Math.min(
+      this.pending + Math.max(0, now - this.last) / 1000,
+      this.maxSteps * this.step,
+    );
+    this.last = now;
+    // The epsilon absorbs float error on whole multiples of the step.
+    const n = Math.floor(this.pending / this.step + 1e-9);
+    this.pending = Math.max(0, this.pending - n * this.step);
+    return n;
   }
 }
