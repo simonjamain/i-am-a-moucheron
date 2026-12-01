@@ -26,10 +26,17 @@ un modèle de données sur lequel les traiter.
   (bitECS : « No formal concept of systems, only queries »), détection de changements, outils
   d'inspection. Chaque emprunt se vérifie dans sa documentation au moment du besoin.
 - **Écarts vérifiés dans le code de bitECS 0.4.0**, couverts par `scripts/test-ecs.mjs` :
-  - `withVersioning()` sans argument donne **8 bits** de génération, pas les 12 que sa
-    documentation annonce : `src/ecs.ts` passe 12 explicitement ;
-  - un identifiant versionné n'indexe pas un tableau typé (l'écriture `hp[e]` est perdue sans
-    erreur) : on indexe par l'emplacement, `e & SLOT_MASK` ;
+  - son versionnage (`withVersioning`) **perd des entités vivantes** dès que des identifiants
+    sont recyclés : sa table `sparse` est écrite avec l'identifiant versionné et lue avec
+    l'identifiant nu (code de 0.4.0 et de sa branche `main`). Sur le serveur, l'ajout suivant
+    levait « Cannot add component » dans `Game.advance`. `src/ecs.ts` n'utilise donc pas ce
+    versionnage : bitECS ne voit que des emplacements nus, et la génération (12 bits) est tenue
+    par notre couche ;
+  - `withVersioning()` sans argument donne d'ailleurs 8 bits de génération, pas les 12 que sa
+    documentation annonce ;
+  - un identifiant avec sa génération n'indexe pas un tableau typé (l'écriture `hp[e]` est
+    perdue sans erreur) : on indexe par l'emplacement, `e & SLOT_MASK` ; les requêtes rendent
+    des emplacements (`slots`, sans allocation) ou des identifiants (`entities`) ;
   - un emplacement réutilisé garde les valeurs de son ancien occupant : `attach` les efface ;
   - retirer un composant ne déplace aucune donnée, seule l'appartenance aux requêtes change.
 

@@ -12,6 +12,9 @@ import {
   defineComponent,
   despawn,
   entities,
+  slotOf,
+  slots,
+  tag,
   spawn,
   type Entity,
   type GameWorld,
@@ -155,7 +158,7 @@ export function spawnVehicle(
     // during the first step throw each other out (the kinematic one only moves at the step).
     rig.adopt(rigState as never);
     Rig.set(e, { rig, type, state: rigState });
-    addComponent(w.ecs, e, Rig);
+    tag(w, e, Rig);
   }
   return e;
 }
@@ -206,19 +209,21 @@ export function despawnVehicle(w: GameWorld, e: Entity): void {
 }
 
 export function board(w: GameWorld, player: Entity, vehicle: Entity, owner: number): void {
-  addComponent(w.ecs, player, SeatedIn(vehicle));
+  // bitECS knows entities by their slot (src/ecs.ts).
+  addComponent(w.ecs, slotOf(player), SeatedIn(slotOf(vehicle)));
   setOwner(w, vehicle, owner);
 }
 
 export function leave(w: GameWorld, player: Entity, vehicle: Entity): void {
-  removeComponent(w.ecs, player, SeatedIn(vehicle));
+  removeComponent(w.ecs, slotOf(player), SeatedIn(slotOf(vehicle)));
   setOwner(w, vehicle, SERVER);
 }
 
-/** Vehicles with a rig, split by who simulates them. */
-const rigged = (w: GameWorld): readonly Entity[] => entities(w, [Rig, Authority, Transform]);
+/** Vehicles with a rig, as slots (no allocation: what the systems iterate). */
+const rigged = (w: GameWorld): readonly number[] => slots(w, [Rig, Authority, Transform]);
+/** Ids of the vehicles a side simulates. */
 export const owned = (w: GameWorld, me: number): Entity[] =>
-  rigged(w).filter((e) => Authority.owner.get(e) === me);
+  entities(w, [Rig, Authority, Transform]).filter((e) => Authority.owner.get(e) === me);
 
 // ------------------------------------------------------------------- systems
 /**

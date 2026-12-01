@@ -138,6 +138,28 @@ for (const type of TYPES)
   host.dispose();
 }
 
+// 4b. Vehicles taken and left in random order (drivers boarding and leaving): the host never
+// loses one. bitECS's own versioning lost entities once ids were recycled, and the next spawn
+// threw "Cannot add component" out of Game.advance (src/ecs.ts keeps generations itself).
+{
+  const host = new EcsVehicleHost(RAPIER, null, []);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const all = Array.from({ length: 8 }, (_, i) =>
+    castor('v' + i, [i * MAP.metres(15), VEHICLES.castor.gear, 0]),
+  );
+  const hosted = new Set();
+  for (let t = 0; t < 200; t++) {
+    const v = all[Math.floor(rnd() * all.length)];
+    if (hosted.has(v.id)) hosted.delete(v.id);
+    else hosted.add(v.id);
+    host.sync(all.filter((x) => hosted.has(x.id)));
+    host.step(t * 50);
+    for (const x of all) assert.equal(host.has(x.id), hosted.has(x.id), `step ${t}: ${x.id}`);
+  }
+  host.dispose();
+}
+
 // 5. Through Game: a bought Castor is born hosted by the room's ECS world, settles and sleeps
 // where it was placed; a driver taking it removes it from the world.
 {
