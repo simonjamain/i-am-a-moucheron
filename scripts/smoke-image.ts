@@ -117,7 +117,9 @@ try {
     );
   const pump = setInterval(send, 50);
   try {
-    await until(() => b.peers.includes(aj.body.id), 'Alpha motion relayed to Bravo');
+    // Batches name a pilot by its motion index in the room (src/motion-wire.ts).
+    const alpha = bj.body.snapshot.pilots.find((p: { id: string }) => p.id === aj.body.id);
+    await until(() => b.peers.includes(alpha.motionIndex), 'Alpha motion relayed to Bravo');
   } finally {
     clearInterval(pump);
   }
