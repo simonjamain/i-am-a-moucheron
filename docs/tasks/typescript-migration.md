@@ -51,5 +51,5 @@
 2. `client.js` (7 200 lignes) : extraire des modules par système avant de migrer.
 3. `scripts/*.mjs` en dernier : ils importent déjà les `.ts`.
 
-À chaque lot : `npm run typecheck`, `npm test`, `npm run test:udp` et `npm run e2e` pour
+À chaque lot : `npm run typecheck`, `npm run check` et `npm run e2e` pour
 le protocole ; contrôle d'équivalence décrit dans [TypeScript](../typescript.md#pièges-connus).

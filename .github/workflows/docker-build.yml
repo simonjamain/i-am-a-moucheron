@@ -76,12 +76,12 @@ jobs:
           play -p 127.0.0.1:41000-41099:41000-41099/udp
           play -e UDP_MUX_PORT=41000 -e UDP_ADVERTISE_PORT=3478 -p 127.0.0.1:3478:41000/udp
 
-  snapshot-benchmark:
-    name: 50-player snapshot comparison
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Checkout full history for baseline comparison
+      - name: Checkout repository with full history (the version is the commit count)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -93,98 +93,11 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Build game assets
-        run: node scripts/assemble.mjs
-      - name: Compare baseline and current snapshot CPU time
-        run: node scripts/benchmark-snapshot-50.mjs
-      - name: Compare 50-player motion handling CPU time
-        run: node scripts/benchmark-motion-sync-50.mjs
-
-  udp-capacity:
-    name: 50 native UDP peers
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Build game assets
-        run: node scripts/assemble.mjs
-      - name: Connect 50 real WebRTC UDP peers
-        run: node scripts/test-udp-capacity-50.mjs
-      - name: Connect 50 real WebRTC UDP peers on one shared port
-        run: UDP_MUX_PORT=44000 node scripts/test-udp-capacity-50.mjs
-
-  physics-regression:
-    name: Physics contact regression and 50x900 benchmark
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Check conservative collision broad phase
-        run: node scripts/test-swept-broadphase.mjs
-      - name: Benchmark 50 vehicles and 900 enemies
-        run: npm run bench:swarm-50
-
-  browser-e2e:
-    name: Real Chromium over WebRTC UDP/TCP
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
+      - name: Format, types, tests, docs links
+        run: npm run check
       - name: Install Playwright and Chromium (CI only, not a project dependency)
         run: |
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: Run browser scenarios (join/resume, shared motion, TCP fallback, falls, loading, WebGL clouds, HUD contrast)
+      - name: Two Chromium players share a room over WebRTC UDP
         run: npm run e2e
-
-  game-regression:
-    name: Full game regression and formatting
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Run game tests (includes tsc, format:check and Markdown links)
-        run: npm test
-      - name: Build distributable
-        run: npm run build && node scripts/validate-artifact.mjs

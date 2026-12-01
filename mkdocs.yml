@@ -128,3 +128,4 @@ nav:
       - Tâches en cours:
           - tasks/README.md
           - tasks/typescript-migration.md
+          - tasks/refactoring.md
