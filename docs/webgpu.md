@@ -11,7 +11,11 @@ les deux backends.
 
 Three.js r187 vient du paquet npm `three` (`three/webgpu` : renderer WebGPU, matériaux
 à nœuds et `T.TSL`), regroupé par Vite. Les modules reçoivent toujours l'espace de noms
+<<<<<<< HEAD
 `T` ; `Three` (`src/common/types.ts`) est le type du build WebGPU. Les tests Node importent le
+=======
+`T` ; `Three` (`src/types.ts`) est le type du build WebGPU. Les tests Node importent le
+>>>>>>> origin/main
 même `three/webgpu`.
 
 ## Démarrage

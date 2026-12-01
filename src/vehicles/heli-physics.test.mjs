@@ -2,11 +2,19 @@
 // vendor Rapier the browser loads. Feel still needs a real flight.
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
+<<<<<<< HEAD:src/vehicles/heli-physics.test.mjs
 import { MAP } from '../common/scale.ts';
 import { VEHICLES } from './fleet.ts';
 import { loadRapier } from '../engine/physics/physics-world.ts';
 import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig, heliSpec } from './heli-physics.ts';
 import { EcsVehicleHost } from './server/ecs-host.ts';
+=======
+import { MAP } from '../src/scale.ts';
+import { VEHICLES } from '../src/fleet.ts';
+import { loadRapier } from '../src/physics-world.ts';
+import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig, heliSpec } from '../src/heli-physics.ts';
+import { EcsVehicleHost } from '../server/ecs-host.ts';
+>>>>>>> origin/main:scripts/test-heli-physics.mjs
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const m = (v) => MAP.metres(v);

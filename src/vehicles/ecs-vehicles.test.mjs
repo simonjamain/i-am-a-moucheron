@@ -6,11 +6,19 @@
 // its own vehicles meet the others (kinematic at their received pose) and the decor.
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
+<<<<<<< HEAD:src/vehicles/ecs-vehicles.test.mjs
 import { MAP } from '../common/scale.ts';
 import { loadRapier } from '../engine/physics/physics-world.ts';
 import { VEHICLES } from './fleet.ts';
 import { NetIds, createGameWorld, spawn } from '../engine/ecs/ecs.ts';
 import { DeltaSender, applyDelta } from '../engine/ecs/ecs-replication.ts';
+=======
+import { MAP } from '../src/scale.ts';
+import { loadRapier } from '../src/physics-world.ts';
+import { VEHICLES } from '../src/fleet.ts';
+import { NetIds, createGameWorld, spawn } from '../src/ecs.ts';
+import { DeltaSender, applyDelta } from '../src/ecs-replication.ts';
+>>>>>>> origin/main:scripts/test-ecs-vehicle.mjs
 import {
   Authority,
   Motion,

@@ -23,7 +23,11 @@ façons de faire la même chose ne l'est pas : chaque PR supprime l'ancien code 
   commentaires en anglais. Textes montrés au joueur : en français pour l'instant, regroupés
   par domaine plutôt que dispersés dans le code, pour pouvoir les traduire plus tard.
 - Fichiers générés, jamais édités à la main : `VERSION`, `dist/`,
+<<<<<<< HEAD
   `src/app/client/changelog-recent.ts`, `src/*-data.ts`, `src/vehicles/vehicle-anchors.ts`.
+=======
+  `src/changelog-recent.ts`, `src/*-data.ts`, `src/vehicle-anchors.ts`.
+>>>>>>> origin/main
 
 ## Tests
 

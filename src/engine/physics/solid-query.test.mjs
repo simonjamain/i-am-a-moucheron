@@ -2,9 +2,15 @@
 // per-box ray tests they replace (rayCollider / colliderNormal), for plain and turned boxes.
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
+<<<<<<< HEAD:src/engine/physics/solid-query.test.mjs
 import { loadRapier, toWorld } from './physics-world.ts';
 import { SolidQuery } from './solid-query.ts';
 import { colliderNormal, orientedBox, rayCollider } from './oriented-collider.ts';
+=======
+import { loadRapier, toWorld } from '../src/physics-world.ts';
+import { SolidQuery } from '../src/solid-query.ts';
+import { colliderNormal, orientedBox, rayCollider } from '../src/oriented-collider.ts';
+>>>>>>> origin/main:scripts/test-solid-query.mjs
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const box = (x0, y0, z0, x1, y1, z1) =>

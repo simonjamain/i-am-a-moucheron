@@ -4,8 +4,13 @@
 //   npm run e2e  (vite build, then this script) [bind-ip]
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+<<<<<<< HEAD
 import { createGameServer } from '../src/app/server/index.js';
 import { decodeMotionBatch } from '../src/engine/net/motion-wire.ts';
+=======
+import { createGameServer } from '../server/index.js';
+import { decodeMotionBatch } from '../src/motion-wire.ts';
+>>>>>>> origin/main
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -112,7 +117,11 @@ try {
       }
     return { timed: [...timed], all: [...all], batches: batches.length };
   };
+<<<<<<< HEAD
   // Batches name a pilot by its motion index in the room (src/engine/net/motion-wire.ts).
+=======
+  // Batches name a pilot by its motion index in the room (src/motion-wire.ts).
+>>>>>>> origin/main
   const bravo = room.pilots.get(ids.find((id) => room.pilots.get(id).name === 'Bravo')).motionIndex;
   try {
     await until(

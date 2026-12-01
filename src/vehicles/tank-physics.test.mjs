@@ -3,6 +3,7 @@
 // Feel still needs a real drive, see docs/physics-engine.md.
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
+<<<<<<< HEAD:src/vehicles/tank-physics.test.mjs
 import { ACTOR_UNIT, MAP } from '../common/scale.ts';
 import { VEHICLES, vehicleScale, vehicleUnit } from './fleet.ts';
 import { MODEL_DATA } from './meshy-tank-data.ts';
@@ -13,6 +14,12 @@ import {
   toPhysics,
   toWorld,
 } from '../engine/physics/physics-world.ts';
+=======
+import { ACTOR_UNIT, MAP } from '../src/scale.ts';
+import { VEHICLES, vehicleScale, vehicleUnit } from '../src/fleet.ts';
+import { MODEL_DATA } from '../src/meshy-tank-data.ts';
+import { GRAVITY, MODEL_UNIT, loadRapier, toPhysics, toWorld } from '../src/physics-world.ts';
+>>>>>>> origin/main:scripts/test-tank-physics.mjs
 import {
   GROUND_CLEARANCE,
   TANK_PHYSICS,

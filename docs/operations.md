@@ -23,14 +23,24 @@ npm start           # serveur de production, sert dist/
 ```
 
 Node 22.18+. `scripts/build-info.ts` (appelé par Vite et `npm test`) écrit `VERSION` et
+<<<<<<< HEAD
 `src/app/client/changelog-recent.ts` depuis l'historique Git ([nouveautés](changelog.md)).
 Le serveur sert `dist/` depuis la mémoire (`src/app/server/client-assets.ts`) : fichiers de
+=======
+`src/changelog-recent.ts` depuis l'historique Git ([nouveautés](changelog.md)).
+Le serveur sert `dist/` depuis la mémoire (`server/client-assets.ts`) : fichiers de
+>>>>>>> origin/main
 `/assets/` à empreinte, en cache permanent ; page d'entrée sans cache.
 
 ## Tests
 
+<<<<<<< HEAD
 `npm test` construit le client puis lance `node --test` sur `src/**/*.test.mjs`, chaque fichier dans
 son propre processus. `node --test src/engine/ecs/ecs.test.mjs` en lance un seul. Les tests
+=======
+`npm test` écrit la version puis lance `node --test` sur `scripts/test-*.mjs`, chaque fichier dans
+son propre processus. `node --test scripts/test-ecs.mjs` en lance un seul. Les tests
+>>>>>>> origin/main
 couvrent ce qu'on ne voit pas en jouant : ECS, réseau, physique, règles ([AGENTS](../AGENTS.md#tests)).
 Un test qui ouvre un port prend le port 0 ou une plage UDP qui lui est propre.
 

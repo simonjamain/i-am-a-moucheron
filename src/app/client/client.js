@@ -1,3 +1,4 @@
+<<<<<<< HEAD:src/app/client/client.js
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
 import { MIDGE } from '../../creatures/client/midge-model.ts';
 import { WALKERS } from '../../creatures/walker-batch.ts';
@@ -80,12 +81,78 @@ import { BloodEffects } from '../../creatures/blood-effects.ts';
 import { CONTRACTS, ContractBook, contractKey } from '../../economy/client/contracts.ts';
 import { stamp } from '../../economy/client/paper-form.ts';
 import { RewardQueue } from '../../economy/rewards.ts';
+=======
+import { prepareCreatureVat } from './creature-batch.ts';
+import { MIDGE } from './midge-model.ts';
+import { WALKERS } from './walker-batch.ts';
+import { FLYERS, FlyerBatch } from './flyer-batch.ts';
+import { SolidQuery } from './solid-query.ts';
+import { WalkerWorld } from './walker-world.ts';
+import { makeServiceStation, animateRadar, makeInstallationCollider } from './station-model.ts';
+import { ReloadHUD, seatReloads, heavyReadyAt, heavyLane, reloadProgress } from './reload-hud.ts';
+import { makeBed } from './bed-model.ts';
+import { installOfficeFog, applyOfficeFog, OFFICE_HAZE } from './office-fog.ts';
+import { makeFortificationStation } from './fortification-model.ts';
+import { hullGunDirection } from './hull-gun.ts';
+import { placementFacing } from './placement-aim.ts';
+import { placementAim, reachClampedPlacement } from './placement-aim.ts';
+import { WaveCouncilUI } from './wave-council-ui.ts';
+import { WaveForecastScene, speciesSymbols } from './wave-forecast-scene.ts';
+import { GroundDefenseUI } from './ground-defense-ui.ts';
+import { GroundMotionTrack } from './ground-motion.ts';
+import { LabUI } from './lab-ui.ts';
+import { DebugTools } from './debug-tools.ts';
+import { SENTRY, upgradeInReach } from './ground-sentry.ts';
+import { mountChangelog } from './changelog.ts';
+import { deliveryHeightAt } from './delivery.ts';
+import { reserveAlerts, missileStatus, ArrivalSignals } from './reserve-feedback.ts';
+import { controlHints, cursorStats, cursorAmmoText } from './live-hud.ts';
+import { GunSalvos } from './salvos.ts';
+import { nextPilotMuzzle, nearestWeaponMuzzle } from './muzzle.ts';
+import { advanceAutomaticFire } from './salvos.ts';
+import { ammoCapacity } from './logistics.ts';
+import { FIXED_DCA, RAPID_DCA_DAMAGE, heavyDcaMuzzle, isFixedDca } from './fixed-dca.ts';
+import { makeFixedDca, positionHeavyFlakSight } from './fixed-dca-model.ts';
+import { FORTIFICATIONS, isFortification } from './ground-fortifications.ts';
+import { HOWITZER } from './howitzer-model.ts';
+import { TracerPool, TRACER_COLOR } from './tracers.ts';
+import { PurchaseUI } from './purchase-ui.ts';
+import { purchaseCount } from './equipment.ts';
+import { HELI, stepHeliAim, stepHelicopter } from './helicopter.ts';
+import { HeliRig, HELI_TYPES } from './heli-physics.ts';
+import { RenderInterpolation } from './render-interpolation.ts';
+import { PoseSmoother } from './pose-smoother.ts';
+import { clampProximity, MOBILE_FUSE } from './mobile-flak.ts';
+import { ballisticMarks } from './tank-reticle.ts';
+import { InteractionTiming } from './interaction-timing.ts';
+import { BedUI } from './bed-ui.ts';
+import { VipPassUI } from './vip-pass-ui.ts';
+import { UpgradeUI } from './upgrade-ui.ts';
+import { bedAccess } from './beds.ts';
+import { tankSight } from './tank-view.ts';
+import { applyGunRecoil, recoilAmount } from './tank-recoil.ts';
+import { followMoving } from './camera-follow.ts';
+import { clearEye } from './camera-clearance.ts';
+import { exitSpot } from './exit-spot.ts';
+import { shoulderCamera, GROUND_VIEW_DISTANCE, GROUND_VIEW_PITCH } from './personal-aim.ts';
+import { BankUI } from './bank-ui.ts';
+import { ContextHUD, equipmentHUD } from './hud.ts';
+import { paintVehicle, updateInscriptions } from './vehicle-livery.ts';
+import { AircraftFire } from './aircraft-fire.ts';
+import { inRadarCoverage } from './logistics.ts';
+import { InsectStatus, insectScale } from './insect-status.ts';
+import { BloodEffects } from './blood-effects.ts';
+import { CONTRACTS, ContractBook, contractKey } from './contracts.ts';
+import { stamp } from './paper-form.ts';
+import { RewardQueue } from './rewards.ts';
+>>>>>>> origin/main:src/client.js
 import {
   SHOP,
   shopPrice,
   supportedPlacement,
   PLACEMENT_REACH,
   PLACEMENT_PREVIEW_FRACTION,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../economy/equipment.ts';
 import { stepBallisticVelocity, toggleParachute } from '../../combat/ballistics.ts';
 import { jumpWalker } from '../../engine/physics/field-physics.ts';
@@ -94,6 +161,16 @@ import { inSky, outOfFlight, passageWhiteness, skyPassage } from '../../office/s
 import { SkyTargets } from '../../combat/sky-targets.ts';
 import { makeTracer, updateTracer } from '../../combat/tracers.ts';
 import { wavePlan, swarmFrame, entryStatus, ENEMY_TYPES } from '../../waves/waves.ts';
+=======
+} from './equipment.ts';
+import { stepBallisticVelocity, toggleParachute } from './ballistics.ts';
+import { jumpWalker } from './field-physics.ts';
+import { PURGATORY_FRAME, arenaWorld } from './arena-frame.ts';
+import { inSky, outOfFlight, passageWhiteness, skyPassage } from './sky-passage.ts';
+import { SkyTargets } from './sky-targets.ts';
+import { makeTracer, updateTracer } from './tracers.ts';
+import { wavePlan, swarmFrame, entryStatus, ENEMY_TYPES } from './waves.ts';
+>>>>>>> origin/main:src/client.js
 import {
   MAP,
   ACTOR_UNIT,
@@ -103,7 +180,11 @@ import {
   WALK_WORLDS,
   humanoidScale,
   walkSpeed,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../common/scale.ts';
+=======
+} from './scale.ts';
+>>>>>>> origin/main:src/client.js
 import {
   VEHICLES,
   SEAT_NAMES,
@@ -115,8 +196,13 @@ import {
   isPassengerSeat,
   vehicleMaxHP,
   vehicleUnit,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../vehicles/fleet.ts';
 import { headingOf, airdropSurface, AIR_VIEW_HEIGHT, zoomAirView } from '../../economy/airdrop.ts';
+=======
+} from './fleet.ts';
+import { headingOf, airdropSurface, AIR_VIEW_HEIGHT, zoomAirView } from './airdrop.ts';
+>>>>>>> origin/main:src/client.js
 import {
   spreadDirection,
   fuseRange,
@@ -124,8 +210,13 @@ import {
   shellImpact,
   diveIntensity,
   CombatEffects,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../combat/combat.ts';
 import { OFFICE_LAYOUT, ROOM_SCALE } from '../../office/layout.ts';
+=======
+} from './combat.ts';
+import { OFFICE_LAYOUT, ROOM_SCALE } from './layout.ts';
+>>>>>>> origin/main:src/client.js
 import {
   LAYOUTS,
   DEFAULT_LAYOUT_ID,
@@ -133,7 +224,11 @@ import {
   setActiveLayout,
   isLayoutId,
   layoutThumbnail,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../office/layouts.ts';
+=======
+} from './layouts.ts';
+>>>>>>> origin/main:src/client.js
 import {
   aimGun,
   gunnerView,
@@ -143,9 +238,15 @@ import {
   resolveLanding,
   stepWalker,
   GEAR_HEIGHT,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../office/sortie.ts';
 import { nearestSolidHit, solidTarget, HitEffects } from '../../creatures/insect-hits.ts';
 import { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
+=======
+} from './sortie.ts';
+import { nearestSolidHit, solidTarget, HitEffects } from './insect-hits.ts';
+import { InsectHitboxes } from './insect-hitboxes.ts';
+>>>>>>> origin/main:src/client.js
 import {
   ControlFocus,
   airplaneSteering,
@@ -154,6 +255,7 @@ import {
   flightInput,
   lookDelta,
   lookScale,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../common/control-focus.ts';
 import { createRenderer } from '../../engine/render/renderer.ts';
 import { SEAT_POSTS, aimPost, pickPost, freeSeat } from '../../vehicles/seat-posts.ts';
@@ -175,6 +277,20 @@ import { createFpsCounter } from '../../engine/render/fps-counter.ts';
 import { MidgeBatch } from '../../creatures/midge-batch.ts';
 import { WalkerBatch } from '../../creatures/walker-batch.ts';
 import { createOffice } from '../../office/office.ts';
+=======
+} from './control-focus.ts';
+import { createRenderer } from './renderer.ts';
+import { SEAT_POSTS, aimPost, pickPost, freeSeat } from './seat-posts.ts';
+import { PostHighlight, SelectionOutline, SIGNAL_COLOR, TAKEN_COLOR } from './post-highlight.ts';
+import { renderInfo } from './render-info.ts';
+import { createGraphics } from './graphics.ts';
+import { availableAppearance, turnToward, loadCharacter } from './character-model.ts';
+import { createAppearancePicker } from './appearance-picker.ts';
+import { createFpsCounter } from './fps-counter.ts';
+import { MidgeBatch } from './midge-batch.ts';
+import { WalkerBatch } from './walker-batch.ts';
+import { createOffice } from './office.ts';
+>>>>>>> origin/main:src/client.js
 import {
   aircraftBay,
   baseBody,
@@ -183,10 +299,17 @@ import {
   advanceBase,
   aircraftPose,
   footstepsAudible,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../office/base.ts';
 import { GameSound } from '../../sound/client/game-sound.ts';
 import { swarmAudioGroups } from '../../sound/client/swarm.ts';
 import { bodyMotion, mergeOwnedArena } from '../../office/walk-arena.ts';
+=======
+} from './base.ts';
+import { GameSound } from './game-audio/game-sound.ts';
+import { swarmAudioGroups } from './game-audio/swarm.ts';
+import { bodyMotion, mergeOwnedArena } from './walk-arena.ts';
+>>>>>>> origin/main:src/client.js
 import {
   advancePurgatory,
   expandQueue,
@@ -198,13 +321,19 @@ import {
   nearVipGuard,
   saintWindowX,
   QUEUE_SPACING,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../purgatory/purgatory-queue.ts';
 import { createPurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
+=======
+} from './purgatory-queue.ts';
+import { createPurgatoryScene } from './purgatory-scene.ts';
+>>>>>>> origin/main:src/client.js
 import {
   flightClickAction,
   rotateMouseAim,
   mouseFlightControls,
   mouseCameraRotation,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../vehicles/mouse-flight.ts';
 import { PeerMotion, MotionTrack } from '../../engine/net/network.ts';
 import { UdpClient } from '../../engine/net/udp-client.ts';
@@ -225,6 +354,23 @@ import {
   rangeReadout,
 } from '../../combat/equipment-controls.ts';
 import { formatDistance, formatSpeed } from '../../common/units.ts';
+=======
+} from './mouse-flight.ts';
+import { PeerMotion, MotionTrack } from './network.ts';
+import { UdpClient } from './udp-client.ts';
+import { WsClient } from './ws-client.ts';
+import { ServerClock } from './server-clock.ts';
+import { stepHeavy, heavyImpact } from './heavy-sim.ts';
+import { PROJECTILES } from './projectiles.ts';
+import { bounce } from './ricochet.ts';
+import { RemoteRounds } from './remote-rounds.ts';
+import { vehicleMaterial, insectMaterial } from './materials.ts';
+import { createOrdnance, integrateOrdnance } from './ordnance.ts';
+import { howitzerMuzzle } from './howitzer-geometry.ts';
+import { RECONNECT_AFTER_MS, RECONNECT_WINDOW_MS } from './udp-protocol.ts';
+import { HoldZoom, advanceFuse, contextKey, rangeReadout } from './equipment-controls.ts';
+import { formatDistance, formatSpeed } from './units.ts';
+>>>>>>> origin/main:src/client.js
 import {
   CASTOR_GUN_DAMAGE,
   HEAVY,
@@ -232,6 +378,7 @@ import {
   TANK_MG,
   availableShell,
   heavyInterval,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../combat/armament.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { CastorRig } from '../../vehicles/castor-physics.ts';
@@ -246,25 +393,49 @@ import { parkedCompression, poseWheels } from '../../vehicles/aircraft-wheels.ts
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
 import { updateSuspension } from '../../vehicles/track-suspension.ts';
 import { TRACK_HALF } from '../../vehicles/tank-gear.ts';
+=======
+} from './armament.ts';
+import { loadRapier } from './physics-world.ts';
+import { CastorRig } from './castor-physics.ts';
+import { TankRig } from './tank-physics.ts';
+import { PlaneRig, PLANE_CRASH_IMPACT, PLANE_TYPES, planeSpec } from './plane-physics.ts';
+import { parkedCompression, poseWheels } from './aircraft-wheels.ts';
+import { PhysicsOverlay } from './physics-debug.ts';
+import { updateSuspension } from './track-suspension.ts';
+import { TRACK_HALF } from './tank-gear.ts';
+>>>>>>> origin/main:src/client.js
 import {
   PIVOT_MODEL_Z as TRUCK_STEER_PIVOT,
   WHEELBASE_MODEL as TRUCK_WHEELBASE,
   TRAILER_WHEEL_MODEL_RADIUS as TRAILER_WHEEL_RADIUS,
   TruckRig,
   WHEEL_MODEL_RADIUS as TRUCK_WHEEL_RADIUS,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../vehicles/truck-physics.ts';
+=======
+} from './truck-physics.ts';
+>>>>>>> origin/main:src/client.js
 import {
   animateCastorWheels,
   animateDrivenWheels,
   animateRollingWheels,
   animateTrackedWheels,
   trackGroundMotion,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../vehicles/castor-wheels.ts';
 import { ServiceZones, serviceZoneList } from '../../economy/service-zones.ts';
 import { EngineSmoke, damageRatio } from '../../vehicles/engine-smoke.ts';
 import { AirRibbons } from '../../vehicles/air-ribbons.ts';
 import { shopColumns } from '../../economy/shop-catalog.ts';
 import { ShopThumbnails } from '../../economy/client/shop-thumbs.ts';
+=======
+} from './castor-wheels.ts';
+import { ServiceZones, serviceZoneList } from './service-zones.ts';
+import { EngineSmoke, damageRatio } from './engine-smoke.ts';
+import { AirRibbons } from './air-ribbons.ts';
+import { shopColumns } from './shop-catalog.ts';
+import { ShopThumbnails } from './shop-thumbs.ts';
+>>>>>>> origin/main:src/client.js
 import {
   moveTopCursor,
   resetTopCursor,
@@ -273,6 +444,7 @@ import {
   TOP_VIEW_HEIGHT,
   zoomTopView,
   topViewRay,
+<<<<<<< HEAD:src/app/client/client.js
 } from '../../vehicles/castor-top-view.ts';
 import { CrashEffects } from '../../vehicles/crash-effects.ts';
 import { MissileExhaust } from '../../combat/missile-exhaust.ts';
@@ -280,6 +452,15 @@ import * as T from 'three/webgpu';
 import { stepFlight, ROLLING_FRICTION, LIFTOFF_SPEED } from '../../vehicles/flight.ts';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
+=======
+} from './castor-top-view.ts';
+import { CrashEffects } from './crash-effects.ts';
+import { MissileExhaust } from './missile-exhaust.ts';
+import * as T from 'three/webgpu';
+import { stepFlight, ROLLING_FRICTION, LIFTOFF_SPEED } from './flight.ts';
+import { loadFlightTuning } from './flight-tuning.ts';
+import { FlightTuningUI } from './flight-tuning-ui.ts';
+>>>>>>> origin/main:src/client.js
 const $ = (id) => document.getElementById(id),
   canvas = $('view'),
   scene = new T.Scene();

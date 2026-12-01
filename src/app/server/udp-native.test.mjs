@@ -1,7 +1,14 @@
+<<<<<<< HEAD:src/app/server/udp-native.test.mjs
 import { supportedPlacement } from '../../economy/equipment.ts';
 import { LAYOUTS, layoutSolids } from '../../office/layouts.ts';
 import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
+=======
+import { supportedPlacement } from '../src/equipment.ts';
+import { LAYOUTS, layoutSolids } from '../src/layouts.ts';
+import { ACTOR_UNIT, MAP } from '../src/scale.ts';
+import { OFFICE_LAYOUT } from '../src/layout.ts';
+>>>>>>> origin/main:scripts/test-udp-native.mjs
 import assert from 'node:assert/strict';
 import { PeerConnection, cleanup } from 'node-datachannel';
 import { createGameServer } from './index.js';

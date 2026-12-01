@@ -2,6 +2,7 @@
 // headless against the vendor Rapier the browser loads. Feel still needs a real flight.
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
+<<<<<<< HEAD:src/vehicles/plane-physics.test.mjs
 import { mouseFlightControls } from './mouse-flight.ts';
 import { MAP } from '../common/scale.ts';
 import { VEHICLES } from './fleet.ts';
@@ -12,6 +13,18 @@ import { B3_DATA } from './client/meshy-b3-data.ts';
 import { MODEL_DATA as STUKA } from './client/meshy-stuka-data.ts';
 import { MODEL_DATA as SPITFIRE } from './client/meshy-spitfire-data.ts';
 import { loadRapier, toPhysics } from '../engine/physics/physics-world.ts';
+=======
+import { mouseFlightControls } from '../src/mouse-flight.ts';
+import { MAP } from '../src/scale.ts';
+import { VEHICLES } from '../src/fleet.ts';
+import { BIPLANE_DATA } from '../src/meshy-biplane-data.ts';
+import { BIPLANE_BOMBER_DATA } from '../src/meshy-biplane-bomber-data.ts';
+import { M1_DATA } from '../src/meshy-m1-data.ts';
+import { B3_DATA } from '../src/meshy-b3-data.ts';
+import { MODEL_DATA as STUKA } from '../src/meshy-stuka-data.ts';
+import { MODEL_DATA as SPITFIRE } from '../src/meshy-spitfire-data.ts';
+import { loadRapier, toPhysics } from '../src/physics-world.ts';
+>>>>>>> origin/main:scripts/test-plane-physics.mjs
 import {
   PLANE_TYPES,
   planeSpec,

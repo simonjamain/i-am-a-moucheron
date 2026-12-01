@@ -3,10 +3,17 @@
 // against vendor/rapier.compat.mjs. Feel still needs a real drive (docs/physics-engine.md).
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
+<<<<<<< HEAD:src/vehicles/truck-physics.test.mjs
 import { ACTOR_UNIT, MAP } from '../common/scale.ts';
 import { TRAILER_LIMITS, VEHICLES } from './fleet.ts';
 import { MODEL_DATA } from './meshy-flaktruck-data.ts';
 import { MODEL_UNIT, loadRapier, toPhysics, toWorld } from '../engine/physics/physics-world.ts';
+=======
+import { ACTOR_UNIT, MAP } from '../src/scale.ts';
+import { TRAILER_LIMITS, VEHICLES } from '../src/fleet.ts';
+import { MODEL_DATA } from '../src/meshy-flaktruck-data.ts';
+import { MODEL_UNIT, loadRapier, toPhysics, toWorld } from '../src/physics-world.ts';
+>>>>>>> origin/main:scripts/test-truck-physics.mjs
 import {
   HITCH_LIMITS,
   TRACTOR_WHEELS,
