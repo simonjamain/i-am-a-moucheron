@@ -20,6 +20,8 @@ COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/src ./src
 COPY --from=build --chown=node:node /app/server ./server
+# ECS core imported by the shared modules (src/ecs.ts) on the server too.
+COPY --from=build --chown=node:node /app/vendor/bitecs.js ./vendor/bitecs.js
 USER node
 EXPOSE 3000/tcp 41000-41099/udp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

@@ -1,0 +1,230 @@
+// The game's entity-component-system layer over bitECS (vendor/bitecs.js): entity ids,
+// components as typed arrays read through `get`/`set`, systems ordered by phase, and the
+// network ids that link a server entity to its copy on a client. See docs/ecs.md.
+import {
+  addComponent,
+  addEntity,
+  createEntityIndex,
+  createWorld,
+  entityExists,
+  hasComponent,
+  query,
+  removeComponent,
+  removeEntity,
+  withVersioning,
+  type QueryTerm,
+  type World,
+} from '../vendor/bitecs.js';
+
+/** An entity id: the slot (index into every component array) and the slot's generation. */
+export type Entity = number;
+export const SLOT_BITS = 20;
+/** Explicit: bitECS's `withVersioning()` defaults to 8 bits (256 reuses of a slot). */
+export const GENERATION_BITS = 12;
+export const SLOT_MASK = (1 << SLOT_BITS) - 1;
+/** Slots a world may use when none is given: every component array has this length. */
+export const DEFAULT_CAPACITY = 1 << 14;
+
+/** Index of an entity in the component arrays. A raw id with a generation is out of range. */
+export const slotOf = (e: Entity): number => e & SLOT_MASK;
+export const generationOf = (e: Entity): number => e >>> SLOT_BITS;
+
+export type NumberArray =
+  | Float64Array
+  | Float32Array
+  | Int32Array
+  | Uint32Array
+  | Int16Array
+  | Uint16Array
+  | Int8Array
+  | Uint8Array;
+export type ArrayType = new (length: number) => NumberArray;
+
+/** One numeric field of a component: a dense array indexed by slot. */
+export class Field {
+  /** Hot loops read the array directly, at `slotOf(e)`. */
+  readonly array: NumberArray;
+  constructor(Type: ArrayType, capacity: number) {
+    this.array = new Type(capacity);
+  }
+  get(e: Entity): number {
+    return this.array[e & SLOT_MASK];
+  }
+  set(e: Entity, value: number): void {
+    this.array[e & SLOT_MASK] = value;
+  }
+}
+
+/** A reference outside the arrays (a Rapier rig, a mesh): kept by slot, never serialized. */
+export class Refs<T> {
+  readonly array: (T | undefined)[] = [];
+  get(e: Entity): T | undefined {
+    return this.array[e & SLOT_MASK];
+  }
+  set(e: Entity, value: T | undefined): void {
+    this.array[e & SLOT_MASK] = value;
+  }
+}
+
+export type Schema = Readonly<Record<string, ArrayType>>;
+export type Component<S extends Schema = Schema> = { readonly [K in keyof S]: Field } & {
+  readonly name: string;
+  readonly capacity: number;
+  /** Clears the entity's values: a reused slot keeps those of its former occupant. */
+  clear(e: Entity): void;
+};
+
+/** A component: one dense array per field. The object itself is the bitECS component. */
+export function defineComponent<S extends Schema>(
+  name: string,
+  schema: S,
+  capacity = DEFAULT_CAPACITY,
+): Component<S> {
+  const fields = Object.fromEntries(
+    Object.entries(schema).map(([key, Type]) => [key, new Field(Type, capacity)]),
+  ) as { [K in keyof S]: Field };
+  const list = Object.values(fields) as Field[];
+  return Object.freeze({
+    ...fields,
+    name,
+    capacity,
+    clear(e: Entity): void {
+      const slot = e & SLOT_MASK;
+      for (const field of list) field.array[slot] = 0;
+    },
+  });
+}
+
+/** A tag: a component without data, for queries only (bitECS compares references). */
+export function defineTag(name: string): Readonly<{ name: string }> {
+  return Object.freeze({ name });
+}
+
+export interface GameWorld {
+  readonly ecs: World;
+  /** Highest slot + 1 this world may use; every component it holds is at least this long. */
+  readonly capacity: number;
+}
+
+export function createGameWorld(capacity = DEFAULT_CAPACITY): GameWorld {
+  if (capacity > SLOT_MASK + 1) throw RangeError('ECS: capacity above the slot range');
+  return { ecs: createWorld(createEntityIndex(withVersioning(GENERATION_BITS))), capacity };
+}
+
+export function spawn(w: GameWorld): Entity {
+  const e = addEntity(w.ecs);
+  if (slotOf(e) >= w.capacity) {
+    removeEntity(w.ecs, e);
+    throw RangeError(`ECS: no free slot (capacity ${w.capacity})`);
+  }
+  return e;
+}
+
+export function despawn(w: GameWorld, e: Entity): void {
+  removeEntity(w.ecs, e);
+}
+
+/** False for an id whose slot was freed or reused since (the generation differs). */
+export const alive = (w: GameWorld, e: Entity): boolean => entityExists(w.ecs, e);
+
+/** Adds a component with cleared values, then the given ones. */
+export function attach<S extends Schema>(
+  w: GameWorld,
+  e: Entity,
+  component: Component<S>,
+  values: Partial<Record<keyof S, number>> = {},
+): void {
+  if (component.capacity < w.capacity)
+    throw RangeError(
+      `ECS: ${component.name} holds ${component.capacity} slots, world ${w.capacity}`,
+    );
+  component.clear(e);
+  for (const key in values) (component[key] as Field).set(e, values[key] as number);
+  addComponent(w.ecs, e, component);
+}
+
+export function tag(w: GameWorld, e: Entity, t: object): void {
+  addComponent(w.ecs, e, t);
+}
+
+/** Removes a component or a tag: queries no longer see it, its values stay unread. */
+export function detach(w: GameWorld, e: Entity, component: object): void {
+  removeComponent(w.ecs, e, component);
+}
+
+export const has = (w: GameWorld, e: Entity, component: object): boolean =>
+  hasComponent(w.ecs, e, component);
+
+/** Entities with every term (bitECS `query`). Do not keep the result across changes. */
+export const entities = (w: GameWorld, terms: QueryTerm[]): readonly Entity[] =>
+  query(w.ecs, terms) as unknown as readonly Entity[];
+
+// ------------------------------------------------------------------- systems
+/** Order of a frame (or of a server tick); a system runs in its phase, in order of addition. */
+export const PHASES = [
+  'input',
+  'simulate',
+  'physics',
+  'sync',
+  'rules',
+  'replicate',
+  'render',
+] as const;
+export type Phase = (typeof PHASES)[number];
+/** A system is a function; one with state of its own closes over it. */
+export type System<C> = (w: GameWorld, dt: number, context: C) => void;
+
+export class Schedule<C> {
+  private readonly phases = new Map<Phase, System<C>[]>(PHASES.map((p) => [p, []]));
+  add(phase: Phase, system: System<C>): this {
+    this.phases.get(phase)!.push(system);
+    return this;
+  }
+  run(w: GameWorld, dt: number, context: C): void {
+    for (const systems of this.phases.values())
+      for (const system of systems) system(w, dt, context);
+  }
+}
+
+// ------------------------------------------------------------------- network ids
+/**
+ * Server entity ids (`NetId`, same format) and their copies on this side. A reference that
+ * arrives before its entity waits here and is resolved when the entity is bound.
+ */
+export class NetIds {
+  private readonly toLocal = new Map<number, Entity>();
+  private readonly toNet = new Map<Entity, number>();
+  private readonly waiting = new Map<number, ((e: Entity) => void)[]>();
+
+  bind(net: number, e: Entity): void {
+    this.toLocal.set(net, e);
+    this.toNet.set(e, net);
+    const callbacks = this.waiting.get(net);
+    if (!callbacks) return;
+    this.waiting.delete(net);
+    for (const callback of callbacks) callback(e);
+  }
+  unbind(net: number): void {
+    const e = this.toLocal.get(net);
+    if (e !== undefined) this.toNet.delete(e);
+    this.toLocal.delete(net);
+    this.waiting.delete(net);
+  }
+  local(net: number): Entity | undefined {
+    return this.toLocal.get(net);
+  }
+  net(e: Entity): number | undefined {
+    return this.toNet.get(e);
+  }
+  /** Calls back now if the entity is known, otherwise once it is bound. */
+  resolve(net: number, callback: (e: Entity) => void): void {
+    const e = this.toLocal.get(net);
+    if (e !== undefined) return callback(e);
+    const list = this.waiting.get(net);
+    if (list) list.push(callback);
+    else this.waiting.set(net, [callback]);
+  }
+  get pending(): number {
+    return this.waiting.size;
+  }
+}

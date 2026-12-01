@@ -156,6 +156,8 @@ export const SUITE = [
   'test-plane-physics',
   'test-physics-debug',
   'test-parked-host',
+  'test-ecs',
+  'test-ecs-vehicle',
   'test-plane-server',
   'test-pose-smoother',
   'test-projectiles',
