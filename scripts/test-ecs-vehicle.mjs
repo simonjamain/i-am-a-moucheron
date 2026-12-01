@@ -2,8 +2,10 @@
 // server, a driver and a spectator. The server simulates the Castor while nobody drives it;
 // boarding hands the authority to the driver, who simulates it and sends its pose back;
 // leaving hands it back at rest. Replication sends differences from the acknowledged state,
-// so a lost packet is repaired by the next one.
+// so a lost packet is repaired by the next one. Each side has one Rapier world with its decor:
+// its own vehicles meet the others (kinematic at their received pose) and the decor.
 import assert from 'node:assert/strict';
+import * as T from '../vendor/three.webgpu.min.js';
 import { MAP } from '../src/scale.ts';
 import { loadRapier } from '../src/physics-world.ts';
 import { VEHICLES } from '../src/fleet.ts';
@@ -19,8 +21,10 @@ import {
   board,
   leave,
   owned,
+  physicsWorld,
   setOwner,
   spawnVehicle,
+  usePhysics,
   vehicleSchedule,
 } from '../src/ecs-vehicles.ts';
 
@@ -40,9 +44,10 @@ const close = (a, b, label) =>
 // A client: its world, its net ids, and a constructor for entities it learns about.
 const client = (withRapier) => {
   const w = createGameWorld();
+  if (withRapier) usePhysics(w, R);
   const ids = new NetIds();
   const local = (net) => {
-    const e = spawnVehicle(w, [0, 0, 0], withRapier ? R : undefined);
+    const e = spawnVehicle(w, [0, 0, 0]);
     ids.bind(net, e);
     return e;
   };
@@ -51,8 +56,9 @@ const client = (withRapier) => {
 
 // The server: a player entity (its id is the driver's owner id) and a Castor on the floor.
 const S = createGameWorld();
+usePhysics(S, R);
 const player = spawn(S);
-const vehicle = spawnVehicle(S, [0, VEHICLES.castor.gear + 0.002, 0], R);
+const vehicle = spawnVehicle(S, [0, VEHICLES.castor.gear + 0.002, 0]);
 const server = { me: SERVER };
 assert.notEqual(player, SERVER);
 
@@ -140,4 +146,44 @@ assert.ok(
   view.bytes.byteLength <= 6 + 6 + 3 * 4 + 4 * 2 + 3 * 4 + 4,
   `${view.bytes.byteLength} bytes`,
 );
+
+// 8. One Rapier world per side, for every vehicle and the decor. Ahead of the driven Castor
+// (it drives towards -z) stand another vehicle, then a wall: the driver's Castor stops against
+// what it meets instead of crossing it, and the other vehicle, owned by the server, stays put.
+{
+  const length = MAP.metres(VEHICLES.castor.length),
+    floor = VEHICLES.castor.gear + 0.002;
+  const drive = (obstacles, makeOther) => {
+    const w = createGameWorld();
+    usePhysics(w, R, obstacles);
+    const me = { me: 7 };
+    const mine = spawnVehicle(w, [0, floor, 0]);
+    setOwner(w, mine, me.me);
+    const other = makeOther ? spawnVehicle(w, [0, floor, -3 * length]) : null;
+    Drive.forward.set(mine, 1);
+    let ahead = 0;
+    for (let t = 0; t < 4; t += DT) {
+      schedule.run(w, DT, me);
+      ahead = Math.min(ahead, Transform.pz.get(mine));
+    }
+    return { w, mine, other, ahead };
+  };
+  const met = drive([], true);
+  assert.equal(physicsWorld(met.w).world.bodies.len(), 2, 'both vehicles share the world');
+  assert.ok(met.ahead < -length, `it drove towards the other (${metres(met.ahead)} m)`);
+  assert.ok(
+    met.ahead > -3 * length + 0.5 * length,
+    `it stops against the other vehicle (front at ${metres(met.ahead)} m)`,
+  );
+  assert.equal(Transform.pz.get(met.other), -3 * length, 'the other vehicle is not pushed');
+  const wall = new T.Box3(
+    new T.Vector3(-10 * length, 0, -3 * length - MAP.metres(0.5)),
+    new T.Vector3(10 * length, MAP.metres(3), -3 * length),
+  );
+  const blocked = drive([wall], false);
+  assert.ok(
+    blocked.ahead > -3 * length - 0.2 * length && blocked.ahead < -length,
+    `it stops at the wall (front at ${metres(blocked.ahead)} m)`,
+  );
+}
 console.log('test-ecs-vehicle ok');

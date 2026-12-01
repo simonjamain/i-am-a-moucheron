@@ -1,6 +1,8 @@
 // Prototype of a driven vehicle in the ECS (docs/ecs.md): the Castor on its Rapier rig, owned by
 // the server while nobody drives it and by its driver otherwise. The same systems run on both
-// sides; each simulates only the vehicles it owns. Not wired into the game yet.
+// sides. Each side has one Rapier world (with its decor) for all its vehicles: it simulates the
+// vehicles it owns and holds the others as kinematic bodies at their received pose, so that its
+// own vehicles meet them. Not wired into the game yet.
 import { addComponent, createRelation, makeExclusive, removeComponent } from '../vendor/bitecs.js';
 import {
   Refs,
@@ -14,9 +16,9 @@ import {
   type System,
 } from './ecs.ts';
 import { type Replicated } from './ecs-replication.ts';
-import { CastorRig, type CastorState } from './castor-physics.ts';
+import { CASTOR_PHYSICS, CastorRig, type CastorState } from './castor-physics.ts';
 import { VEHICLES } from './fleet.ts';
-import type { Rapier } from './physics-world.ts';
+import { PhysicsWorld, toPhysics, toWorld, type Rapier, type Solid } from './physics-world.ts';
 
 /** Owner id of the server; a player's owner id is the net id of its entity (never 0). */
 export const SERVER = 0;
@@ -61,20 +63,45 @@ export interface Side {
   me: number;
 }
 
-/** A vehicle entity with its pose; a rig only on a side that has Rapier. */
-export function spawnVehicle(w: GameWorld, p: readonly number[], R?: Rapier): Entity {
+// ------------------------------------------------------------------- the side's Rapier world
+interface Physics {
+  readonly R: Rapier;
+  readonly world: PhysicsWorld;
+  /** The decor's boxes (layout solids), handed to every rig step. */
+  readonly solids: readonly Solid[];
+}
+const physicsOf = new WeakMap<GameWorld, Physics>();
+
+/**
+ * Gives the ECS world its single Rapier world, with the decor. Rigs only apply their forces;
+ * the `physics` phase steps the world once for all of them (`PhysicsWorld.deferred`).
+ */
+export function usePhysics(w: GameWorld, R: Rapier, solids: readonly Solid[] = []): PhysicsWorld {
+  const world = new PhysicsWorld(R);
+  world.deferred = true;
+  world.sync(solids);
+  physicsOf.set(w, { R, world, solids });
+  return world;
+}
+export const physicsWorld = (w: GameWorld): PhysicsWorld | undefined => physicsOf.get(w)?.world;
+
+/** A vehicle entity with its pose; with a rig in the world's Rapier world, if it has one. */
+export function spawnVehicle(w: GameWorld, p: readonly number[]): Entity {
   const e = spawn(w);
   attach(w, e, Transform, { px: p[0], py: p[1], pz: p[2], qw: 1 });
   attach(w, e, Motion);
   attach(w, e, Authority, { owner: SERVER });
   attach(w, e, Drive);
-  if (R) giveRig(w, e, R);
+  const physics = physicsOf.get(w);
+  if (physics) {
+    const rig = new CastorRig(physics.R, CASTOR_PHYSICS, physics.world);
+    // At its pose at once: every rig is built at the origin, and two bodies overlapping there
+    // during the first step throw each other out (the kinematic one only moves at the step).
+    rig.body.setTranslation({ x: toPhysics(p[0]), y: toPhysics(p[1]), z: toPhysics(p[2]) }, false);
+    Rig.set(e, { rig, state: stateOf(e) });
+    addComponent(w.ecs, e, Rig);
+  }
   return e;
-}
-
-export function giveRig(w: GameWorld, e: Entity, R: Rapier): void {
-  Rig.set(e, { rig: new CastorRig(R), state: stateOf(e) });
-  addComponent(w.ecs, e, Rig);
 }
 
 function stateOf(e: Entity): CastorState {
@@ -91,7 +118,7 @@ function stateOf(e: Entity): CastorState {
  * The single transfer of authority: the new owner starts from the vehicle's replicated pose.
  * Handed back to the server, the vehicle is at rest (no residual speed, docs/ecs.md).
  */
-export function setOwner(w: GameWorld, e: Entity, owner: number): void {
+export function setOwner(_w: GameWorld, e: Entity, owner: number): void {
   if (owner === SERVER) {
     for (const f of [Motion.vx, Motion.vy, Motion.vz, Motion.wx, Motion.wy, Motion.wz]) f.set(e, 0);
     Drive.forward.set(e, 0);
@@ -112,44 +139,84 @@ export function leave(w: GameWorld, player: Entity, vehicle: Entity): void {
   setOwner(w, vehicle, SERVER);
 }
 
-/** Vehicles this side owns and can simulate. */
-export function owned(w: GameWorld, me: number): Entity[] {
-  return entities(w, [Rig, Authority, Transform]).filter((e) => Authority.owner.get(e) === me);
-}
+/** Vehicles with a rig, split by who simulates them. */
+const rigged = (w: GameWorld): readonly Entity[] => entities(w, [Rig, Authority, Transform]);
+export const owned = (w: GameWorld, me: number): Entity[] =>
+  rigged(w).filter((e) => Authority.owner.get(e) === me);
 
-/** Physics: the rigs of the owned vehicles advance one step. */
-export const stepRigs: System<Side> = (w, dt, side) => {
-  for (const e of owned(w, side.me)) {
-    const { rig, state } = Rig.get(e)!;
-    rig.step(
-      state,
+// ------------------------------------------------------------------- systems
+/**
+ * Simulate: the vehicles this side does not own are kinematic bodies moved to their received
+ * pose; its own are dynamic again and their rigs apply engine, brakes and steering.
+ */
+export const driveRigs: System<Side> = (w, dt, side) => {
+  const physics = physicsOf.get(w);
+  if (!physics) return;
+  const { R, solids } = physics;
+  for (const e of rigged(w)) {
+    const entry = Rig.get(e)!,
+      body = entry.rig.body;
+    if (Authority.owner.get(e) !== side.me) {
+      if (!body.isKinematic()) body.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
+      body.setNextKinematicTranslation({
+        x: toPhysics(Transform.px.get(e)),
+        y: toPhysics(Transform.py.get(e)),
+        z: toPhysics(Transform.pz.get(e)),
+      });
+      body.setNextKinematicRotation({
+        x: Transform.qx.get(e),
+        y: Transform.qy.get(e),
+        z: Transform.qz.get(e),
+        w: Transform.qw.get(e),
+      });
+      continue;
+    }
+    if (body.isKinematic()) {
+      // Taken over: the rig starts again from the pose it was given (setOwner).
+      body.setBodyType(R.RigidBodyType.Dynamic, true);
+      entry.rig.pose = null;
+    }
+    entry.rig.step(
+      entry.state,
       { forward: Drive.forward.get(e), turn: Drive.turn.get(e) },
-      [],
+      solids,
       dt,
       VEHICLES.castor,
     );
   }
 };
 
-/** Sync: the single copy, from the rig to the arrays the other systems read. */
+/** Physics: the side's Rapier world advances once, for every vehicle. */
+export const stepWorld: System<Side> = (w, dt) => {
+  const world = physicsOf.get(w)?.world;
+  if (!world) return;
+  world.step(dt);
+  world.flush();
+};
+
+/** Sync: the single copy, from the bodies this side simulates to the arrays. */
 export const syncPoses: System<Side> = (w, _dt, side) => {
   for (const e of owned(w, side.me)) {
-    const { p, q, v, omega } = Rig.get(e)!.state;
-    Transform.px.set(e, p[0]);
-    Transform.py.set(e, p[1]);
-    Transform.pz.set(e, p[2]);
-    Transform.qx.set(e, q[0]);
-    Transform.qy.set(e, q[1]);
-    Transform.qz.set(e, q[2]);
-    Transform.qw.set(e, q[3]);
-    Motion.vx.set(e, v[0]);
-    Motion.vy.set(e, v[1]);
-    Motion.vz.set(e, v[2]);
-    Motion.wx.set(e, omega?.[0] ?? 0);
-    Motion.wy.set(e, omega?.[1] ?? 0);
-    Motion.wz.set(e, omega?.[2] ?? 0);
+    const body = Rig.get(e)!.rig.body,
+      p = body.translation(),
+      q = body.rotation(),
+      v = body.linvel(),
+      a = body.angvel();
+    Transform.px.set(e, toWorld(p.x));
+    Transform.py.set(e, toWorld(p.y));
+    Transform.pz.set(e, toWorld(p.z));
+    Transform.qx.set(e, q.x);
+    Transform.qy.set(e, q.y);
+    Transform.qz.set(e, q.z);
+    Transform.qw.set(e, q.w);
+    Motion.vx.set(e, toWorld(v.x));
+    Motion.vy.set(e, toWorld(v.y));
+    Motion.vz.set(e, toWorld(v.z));
+    Motion.wx.set(e, a.x);
+    Motion.wy.set(e, a.y);
+    Motion.wz.set(e, a.z);
   }
 };
 
 export const vehicleSchedule = (): Schedule<Side> =>
-  new Schedule<Side>().add('physics', stepRigs).add('sync', syncPoses);
+  new Schedule<Side>().add('simulate', driveRigs).add('physics', stepWorld).add('sync', syncPoses);

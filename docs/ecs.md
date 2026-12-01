@@ -46,9 +46,11 @@ un modèle de données sur lequel les traiter.
    `Schedule` : `input`, `simulate`, `physics`, `sync`, `rules`, `replicate`, `render`. Un
    système qui a un état à lui le garde dans une fermeture. C'est la forme de Bevy et de
    Flecs ; il n'y a pas d'héritage de comportement.
-5. **Rapier reste maître des corps dynamiques.** Le rig et l'état qu'il lit et écrit sont des
-   `Refs` ; un système `sync` recopie en un passage la pose des corps simulés vers `Transform`
-   et `Motion`, seul sens de copie. Les entités sans corps écrivent `Transform` directement.
+5. **Rapier reste maître des corps dynamiques, dans un seul monde par côté.** Un monde Rapier
+   par monde ECS (`usePhysics`, avec le décor) ; le rig est une `Refs`. Les rigs appliquent
+   leurs forces (`simulate`), le monde avance une fois (`physics`, mode différé de
+   `PhysicsWorld`), puis `sync` recopie en un passage la pose des corps simulés vers
+   `Transform` et `Motion`, seul sens de copie. Les entités sans corps écrivent `Transform` directement.
 6. **Autorité par composant.** `Authority.owner` vaut `SERVER` (0) ou l'identifiant réseau du
    joueur. Seul le propriétaire simule l'entité et réplique sa pose ; les autres la reçoivent.
    La propriété ne change qu'à la montée à bord et à la descente d'un engin.
@@ -102,12 +104,19 @@ d'un Castor sur son rig Rapier :
 4. le conducteur le simule depuis la pose répliquée, le serveur ne le touche plus ;
 5. le conducteur renvoie sa pose au serveur ;
 6. à la descente, l'engin revient au serveur au repos, où il a été laissé ;
-7. le spectateur, sans Rapier, reçoit la dernière pose : 44 octets au plus pour un engin.
+7. le spectateur, sans Rapier, reçoit la dernière pose : 44 octets au plus pour un engin ;
+8. chaque côté a un seul monde Rapier, avec son décor, pour tous ses engins : ceux qu'il ne
+   simule pas y sont des corps cinématiques placés à leur pose reçue. Le Castor piloté s'arrête
+   contre un autre engin (qui ne bouge pas) et contre un mur du décor.
 
-Limites connues, à lever en le branchant sur la partie : un monde Rapier par rig (le monde
-partagé de la salle reste dans `parked-host.ts`), `encode` alloue un petit tableau par entité
-envoyée, ni la disparition d'une entité ni les relations (`SeatedIn`) ne sont répliquées,
-l'interpolation des engins distants n'est pas reprise, rien n'est mesuré en partie.
+Un rig se construit à l'origine : `spawnVehicle` place aussitôt son corps à sa pose, sinon deux
+engins créés dans le même monde se chevauchent pendant le premier pas et se projettent (le test
+l'a montré : un Castor lancé à 19 m de haut puis retourné).
+
+Limites connues, à lever en le branchant sur la partie : `encode` alloue un petit tableau par
+entité envoyée, ni la disparition d'une entité ni les relations (`SeatedIn`) ne sont
+répliquées, l'interpolation des engins distants n'est pas reprise, un engin distant est placé
+à sa dernière pose reçue sans extrapolation, rien n'est mesuré en partie.
 
 ## Ajouter un type d'entité
 
