@@ -1604,7 +1604,9 @@ function accept(s, force = false) {
     soulArena = acceptGround(s.arena, soulArena, true);
     soulArenaRevision = s.arena.revision;
   }
-  peerMotion?.reconcile(s.pilots.map((p) => p.id));
+  // The UDP client also takes the motion indexes: its batches name pilots by them
+  // (src/motion-wire.ts). The browser mesh (PeerMotion) only takes ids.
+  peerMotion?.reconcile(globalThis.MOUCHERON_UDP ? s.pilots : s.pilots.map((p) => p.id));
   const active = new Set(s.pilots.map((p) => p.id));
   for (const key of motionTracks.keys()) if (!active.has(key)) motionTracks.delete(key);
   for (const p of s.pilots)

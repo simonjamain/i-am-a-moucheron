@@ -16,7 +16,8 @@ export const KEY_FRAME_MS = 1000;
 const IDLE_ROOM_MS = 60_000;
 
 export interface RelayedMotion {
-  peer: string | null;
+  /** The pilot's motion index in its room. */
+  peer: number;
   seq: number;
   captured?: number | null;
   /** Server time the state was accepted (ms). */
@@ -30,8 +31,8 @@ interface KeyFrame {
 }
 
 export class MotionRelay {
-  private readonly pending = new Map<string, Map<string | null, RelayedMotion>>();
-  private readonly keys = new Map<string, Map<string | null, KeyFrame>>();
+  private readonly pending = new Map<string, Map<number, RelayedMotion>>();
+  private readonly keys = new Map<string, Map<number, KeyFrame>>();
   private readonly active = new Map<string, number>();
 
   /** The latest accepted state of a player replaces the one waiting for the next flush. */

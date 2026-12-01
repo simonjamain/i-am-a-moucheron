@@ -121,7 +121,7 @@ const receiver = () => {
 // 1. Key frames every KEY_FRAME_MS, deltas in between, rebuilt exactly (float32 precision).
 {
   const relay = new MotionRelay(),
-    peer = uuid(),
+    peer = 7,
     vehicle = uuid(),
     rx = receiver(),
     kinds = [];
@@ -144,7 +144,7 @@ const receiver = () => {
 // leaves its deltas waiting, never applied on the wrong base.
 {
   const relay = new MotionRelay(),
-    peer = uuid(),
+    peer = 7,
     vehicle = uuid(),
     rx = receiver();
   let lastApplied = null;
@@ -165,7 +165,7 @@ const receiver = () => {
 // 3. A player joins: every peer goes whole at the next flush, whatever its key frame's age.
 {
   const relay = new MotionRelay(),
-    peer = uuid(),
+    peer = 7,
     vehicle = uuid();
   relay.push('R', { peer, seq: 0, at: 0, state: pilot(0, vehicle) });
   relay.flush(0);
@@ -184,7 +184,7 @@ const receiver = () => {
 // key frames and deltas versus every state whole (the former batches).
 {
   const players = Array.from({ length: 50 }, (_, i) => ({
-    peer: uuid(),
+    peer: i + 1,
     vehicle: uuid(),
     epoch: uuid(),
     flying: i % 2 === 0,

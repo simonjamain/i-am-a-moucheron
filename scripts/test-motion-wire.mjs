@@ -138,8 +138,9 @@ assert.equal(odd.seat.length, 300);
 const entries = Array.from({ length: 49 }, (_, i) => {
   const state = i % 2 ? fly() : foot();
   return {
-    peer: uuid(),
+    peer: 1 + i * 1337,
     seq: 1000 + i,
+    captured: i % 2 ? 123456.7 + i : undefined,
     at: 5000 - i,
     key: i % 3 === 0,
     keyId: i,
@@ -156,7 +157,12 @@ assert.ok(
 const received = chunks.flatMap((c) => decodeMotionBatch(c.buffer.slice(0)).entries);
 assert.equal(received.length, 49);
 received.forEach((e, i) => {
-  assert.equal(e.peer, entries[i].peer);
+  assert.equal(e.peer, entries[i].peer, 'motion index on 2 bytes');
+  assert.equal(
+    e.captured,
+    entries[i].captured === undefined ? null : Math.round(entries[i].captured),
+    'capture time in whole ms',
+  );
   assert.equal(e.seq, entries[i].seq);
   assert.equal(e.age, i);
   close(e.state, json(entries[i].state));

@@ -87,8 +87,11 @@ complément JSON pour tout champ hors schéma. Toutes les 50 ms
 (`MOTION_FLUSH_MS`, `server/index.js`), le dernier mouvement accepté de chaque
 joueur part à **tous** les joueurs de la salle dans les mêmes paquets
 (`MotionRelay`, `src/motion-relay.ts` ; `encodeMotionBatch`, version
-`MOTION_BATCH_VERSION`), découpés sous 1 100 octets ; chaque entrée porte son âge dans
-le lot et l'heure de capture.
+`MOTION_BATCH_VERSION`), découpés sous 1 100 octets. Chaque entrée nomme le joueur par
+son numéro de mouvement dans la salle (`motionIndex`, 2 octets, donné à l'entrée par
+`Game.motionIndex` et transmis dans `pilots[]` des instantanés, au lieu de son
+identifiant de 16 octets) et porte son âge dans le lot et l'heure de capture en
+millisecondes entières (4 octets).
 
 **Images clés et deltas.** L'état d'un joueur part entier (image clé, numérotée de 0 à 255) au plus toutes les secondes (`KEY_FRAME_MS`) et dès qu'un joueur entre dans la
 salle ; entre deux, seuls les champs qui diffèrent de cette image clé partent
@@ -99,7 +102,8 @@ garde la dernière image clé de chaque joueur et reconstruit l'état (`mergeMot
 `src/udp-client.ts`) ; un delta dont l'image clé est perdue attend la suivante (une
 seconde au plus ; les positions du canal fiable servent de secours). Mesure
 (`test-motion-relay.mjs`, 50 joueurs, moitié en vol et moitié à pied) : 172 Kio/s par
-client avec des états entiers, 83 Kio/s avec images clés et deltas.
+client avec des états entiers et l'ancien en-tête, 68 Kio/s avec images clés, deltas et
+en-tête compact.
 Chacun ignore sa propre entrée. Un destinataire dont la file dépasse 64 Ko saute
 le lot. À partir de 40 pilotes dans la salle, seul un mouvement sur deux est
 relayé (10 Hz vers les autres), mais tous sont appliqués

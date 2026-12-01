@@ -22,7 +22,8 @@ export interface SessionRosterMeta {
 }
 /** Accepted motion handed to the room relay. */
 export interface SessionRelayEntry {
-  peer: string;
+  /** The pilot's motion index in its room (src/motion-wire.ts), not its id. */
+  peer: number;
   seq: number;
   captured: number | undefined;
   state: MotionState;
@@ -42,6 +43,7 @@ export interface SessionRoom {
 /** Pilot state fields this session reads or touches. */
 export interface SessionPilot {
   id: string;
+  motionIndex: number;
   incarnation: unknown;
   occupation: unknown;
   mode: unknown;
@@ -303,7 +305,7 @@ export class GameSession {
       // Process every accepted state but halve only the lossy relay rate at 40+ pilots.
       if (r.pilots.size < 40 || m.seq % 2 === 0)
         this.relay(this.player, {
-          peer: p.id,
+          peer: p.motionIndex,
           seq: m.seq,
           captured: Number.isFinite(m.at) ? m.at : undefined,
           state: { ...m.state, fire: p.state.fire },

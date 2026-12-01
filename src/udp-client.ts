@@ -41,7 +41,8 @@ interface PendingCommand {
 }
 /** Batch entry before validation: checked field by field in receiveBatch(). */
 interface UncheckedBatchEntry {
-  peer: string;
+  /** Motion index of the pilot in the room (snapshot `pilots[].motionIndex`). */
+  peer: number;
   seq: number;
   age: number;
   state: MotionObject;
@@ -68,8 +69,10 @@ export class UdpClient {
   seq: number;
   motionSeq: number;
   remoteSeq: Map<string, number>;
-  /** Each peer's last key frame: its deltas are relative to it (src/motion-relay.ts). */
-  keyFrames: Map<string, { id: number; state: MotionObject }>;
+  /** Each peer's last key frame, by motion index: its deltas are relative to it. */
+  keyFrames: Map<number, { id: number; state: MotionObject }>;
+  /** Pilot id of each motion index of the room (from the snapshots). */
+  peerIds: Map<number, string>;
   members: Set<string>;
   freshAt: Map<string, number>;
   protocol: string;
@@ -109,6 +112,7 @@ export class UdpClient {
     this.motionSeq = 0;
     this.remoteSeq = new Map();
     this.keyFrames = new Map();
+    this.peerIds = new Map();
     this.members = new Set();
     this.freshAt = new Map();
     this.protocol = '';
@@ -314,14 +318,16 @@ export class UdpClient {
       return;
     }
     const now = performance.now();
-    for (const entry of batch.entries as UncheckedBatchEntry[]) {
-      const { peer, seq, age, captured } = entry;
-      if (peer === this.self) continue;
+    for (const entry of batch.entries as unknown as UncheckedBatchEntry[]) {
+      const { seq, age, captured } = entry,
+        index = entry.peer,
+        peer = this.peerIds.get(index);
+      if (peer !== undefined && peer === this.self) continue;
       // A key frame is kept even if late, or from a player not listed yet (the key frames sent
       // when this player joined arrive before the room's list): the deltas are relative to it.
-      if (entry.key) this.keyFrames.set(peer, { id: entry.keyId, state: entry.state });
-      if (!this.members.has(peer)) continue;
-      const key = this.keyFrames.get(peer);
+      if (entry.key) this.keyFrames.set(index, { id: entry.keyId, state: entry.state });
+      if (peer === undefined || !this.members.has(peer)) continue;
+      const key = this.keyFrames.get(index);
       // A delta whose key frame was lost waits for the next key frame (at most a second).
       if (!entry.key && key?.id !== entry.keyId) continue;
       const state = entry.key ? entry.state : mergeMotion(key!.state, entry.state);
@@ -366,13 +372,21 @@ export class UdpClient {
       this.fail(e as Error);
     }
   }
-  reconcile(ids: Iterable<string>): void {
-    this.members = new Set(ids);
+  /** The room's pilots (snapshot `pilots`): ids, and their motion index in the batches. */
+  reconcile(pilots: Iterable<string | { id: string; motionIndex?: number }>): void {
+    const list = [...pilots].map((p) => (typeof p === 'string' ? { id: p } : p));
+    this.members = new Set(list.map((p) => p.id));
+    for (const p of list)
+      if (Number.isInteger(p.motionIndex)) this.peerIds.set(p.motionIndex as number, p.id);
+    for (const [index, id] of this.peerIds)
+      if (!this.members.has(id)) {
+        this.peerIds.delete(index);
+        this.keyFrames.delete(index);
+      }
     for (const id of this.freshAt.keys())
       if (!this.members.has(id)) {
         this.freshAt.delete(id);
         this.remoteSeq.delete(id);
-        this.keyFrames.delete(id);
       }
   }
   fresh(id: string): boolean {
