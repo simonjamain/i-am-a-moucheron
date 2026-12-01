@@ -99,6 +99,7 @@ export const SUITE = [
   'test-resume',
   'test-ground-view',
   'test-motion-wire',
+  'test-motion-relay',
   'test-server-clock',
   'test-motion-smoothing',
   'test-heavy-impact',

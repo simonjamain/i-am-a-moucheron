@@ -86,8 +86,20 @@ champs, flottants 32 bits, quaternion en entiers 16 bits, UUID sur 16 octets,
 complément JSON pour tout champ hors schéma. Toutes les 50 ms
 (`MOTION_FLUSH_MS`, `server/index.js`), le dernier mouvement accepté de chaque
 joueur part à **tous** les joueurs de la salle dans les mêmes paquets
-(`encodeMotionBatch`, version `MOTION_BATCH_VERSION`), découpés sous
-1 100 octets ; chaque entrée porte son âge dans le lot et l'heure de capture.
+(`MotionRelay`, `src/motion-relay.ts` ; `encodeMotionBatch`, version
+`MOTION_BATCH_VERSION`), découpés sous 1 100 octets ; chaque entrée porte son âge dans
+le lot et l'heure de capture.
+
+**Images clés et deltas.** L'état d'un joueur part entier (image clé, numérotée de 0 à 255) au plus toutes les secondes (`KEY_FRAME_MS`) et dès qu'un joueur entre dans la
+salle ; entre deux, seuls les champs qui diffèrent de cette image clé partent
+(`motionDelta` ; objets imbriqués champ par champ, champ retiré envoyé `null`). Un delta
+est cumulatif depuis son image clé : un paquet perdu est réparé par le suivant, sans
+accusé de réception, et le lot reste encodé une fois pour toute la salle. Le navigateur
+garde la dernière image clé de chaque joueur et reconstruit l'état (`mergeMotion`,
+`src/udp-client.ts`) ; un delta dont l'image clé est perdue attend la suivante (une
+seconde au plus ; les positions du canal fiable servent de secours). Mesure
+(`test-motion-relay.mjs`, 50 joueurs, moitié en vol et moitié à pied) : 172 Kio/s par
+client avec des états entiers, 83 Kio/s avec images clés et deltas.
 Chacun ignore sa propre entrée. Un destinataire dont la file dépasse 64 Ko saute
 le lot. À partir de 40 pilotes dans la salle, seul un mouvement sur deux est
 relayé (10 Hz vers les autres), mais tous sont appliqués
@@ -194,7 +206,7 @@ npm test
 TCP, absence de repli HTTP), `test-udp-native.mjs` (deux vrais pairs natifs :
 paire UDP, réplication, confirmations idempotentes, reprise),
 `test-udp-mux.mjs` et `test-tcp-fallback.mjs` (WebSocket réel, salle mixte,
-reprise, refus d'origine). Codecs : `test-motion-wire.mjs`,
+reprise, refus d'origine). Codecs : `test-motion-wire.mjs`, `test-motion-relay.mjs`,
 `test-snapshot-wire.mjs`, `test-snapshot-patch.mjs`, `test-roster-sync.mjs`,
 `test-shared-snapshot.mjs`, `test-ground-view.mjs`, `test-udp-reply-encoding.mjs`,
 `test-fire-reply.mjs` ; reprise du domaine : `test-resume.mjs`. Scénarios

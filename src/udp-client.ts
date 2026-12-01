@@ -9,7 +9,7 @@ import {
   DISCONNECT_GRACE_MS,
 } from './udp-protocol.ts';
 import { validMotion } from './network.ts';
-import { decodeMotionBatch } from './motion-wire.ts';
+import { decodeMotionBatch, mergeMotion, type MotionObject } from './motion-wire.ts';
 import type { Reply } from './udp-protocol.ts';
 import type { MotionState } from './network.ts';
 
@@ -44,8 +44,10 @@ interface UncheckedBatchEntry {
   peer: string;
   seq: number;
   age: number;
-  state: unknown;
+  state: MotionObject;
   captured: number | null;
+  key: boolean;
+  keyId: number;
 }
 /** Snapshot fields read by observe(). */
 export interface UdpObservedSnapshot {
@@ -66,6 +68,8 @@ export class UdpClient {
   seq: number;
   motionSeq: number;
   remoteSeq: Map<string, number>;
+  /** Each peer's last key frame: its deltas are relative to it (src/motion-relay.ts). */
+  keyFrames: Map<string, { id: number; state: MotionObject }>;
   members: Set<string>;
   freshAt: Map<string, number>;
   protocol: string;
@@ -104,6 +108,7 @@ export class UdpClient {
     this.seq = 0;
     this.motionSeq = 0;
     this.remoteSeq = new Map();
+    this.keyFrames = new Map();
     this.members = new Set();
     this.freshAt = new Map();
     this.protocol = '';
@@ -309,10 +314,18 @@ export class UdpClient {
       return;
     }
     const now = performance.now();
-    for (const { peer, seq, age, state, captured } of batch.entries as UncheckedBatchEntry[]) {
+    for (const entry of batch.entries as UncheckedBatchEntry[]) {
+      const { peer, seq, age, captured } = entry;
+      if (peer === this.self) continue;
+      // A key frame is kept even if late, or from a player not listed yet (the key frames sent
+      // when this player joined arrive before the room's list): the deltas are relative to it.
+      if (entry.key) this.keyFrames.set(peer, { id: entry.keyId, state: entry.state });
+      if (!this.members.has(peer)) continue;
+      const key = this.keyFrames.get(peer);
+      // A delta whose key frame was lost waits for the next key frame (at most a second).
+      if (!entry.key && key?.id !== entry.keyId) continue;
+      const state = entry.key ? entry.state : mergeMotion(key!.state, entry.state);
       if (
-        peer === this.self ||
-        !this.members.has(peer) ||
         !Number.isSafeInteger(seq) ||
         seq < 0 ||
         seq <= (this.remoteSeq.get(peer) ?? -1) ||
@@ -359,6 +372,7 @@ export class UdpClient {
       if (!this.members.has(id)) {
         this.freshAt.delete(id);
         this.remoteSeq.delete(id);
+        this.keyFrames.delete(id);
       }
   }
   fresh(id: string): boolean {

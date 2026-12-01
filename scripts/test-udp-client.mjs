@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { UdpClient } from '../src/udp-client.ts';
-import { encodeMotionBatch, encodeMotionState } from '../src/motion-wire.ts';
+import { encodeMotionBatch, encodeMotionState, motionDelta } from '../src/motion-wire.ts';
 import {
   encodeReply,
   ReplyAssembler,
@@ -199,9 +199,9 @@ assert.doesNotMatch(
   };
   const before = performance.now();
   send([
-    { peer: me, seq: 5, at: 10000, bytes },
-    { peer: other, seq: 7, at: 9900, bytes },
-    { peer: stranger, seq: 1, at: 10000, bytes },
+    { peer: me, seq: 5, at: 10000, key: true, keyId: 0, bytes },
+    { peer: other, seq: 7, at: 9900, key: true, keyId: 0, bytes },
+    { peer: stranger, seq: 1, at: 10000, key: true, keyId: 0, bytes },
   ]);
   assert.deepEqual(
     seen.map((e) => e.peer),
@@ -215,8 +215,18 @@ assert.doesNotMatch(
     seen[0].time >= before - 100 - 1e-6 && seen[0].time <= after - 100 + 1e-6,
     'the batch age is removed from the receive time',
   );
-  send([{ peer: other, seq: 6, at: 10000, bytes }]);
+  send([{ peer: other, seq: 6, at: 10000, key: true, keyId: 0, bytes }]);
   assert.equal(seen.length, 1, 'older sequences are ignored');
+  // Deltas are applied on their key frame; one whose key frame was lost waits for the next.
+  const moved = { ...state, p: [state.p[0] + 1, state.p[1], state.p[2]] };
+  const delta = encodeMotionState(motionDelta(state, moved));
+  send([{ peer: other, seq: 8, at: 10000, key: false, keyId: 0, bytes: delta }]);
+  assert.equal(seen.length, 2, 'a delta on the known key frame is applied');
+  send([{ peer: other, seq: 9, at: 10000, key: false, keyId: 1, bytes: delta }]);
+  assert.equal(seen.length, 2, 'a delta on an unknown key frame waits for the next key frame');
+  send([{ peer: other, seq: 10, at: 10000, key: true, keyId: 1, bytes }]);
+  send([{ peer: other, seq: 11, at: 10000, key: false, keyId: 1, bytes: delta }]);
+  assert.equal(seen.length, 4, 'the next key frame and its deltas apply again');
   batchClient.motion.onmessage({ data: new Uint8Array([0x4d, 1, 2]).buffer });
   assert.equal(batchClient.closed, false, 'a malformed batch is dropped, not fatal');
   batchClient.stop();
