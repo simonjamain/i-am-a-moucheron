@@ -1,7 +1,7 @@
 // The biplane as a Rapier rigid body flown with forces (src/plane-physics.ts),
 // headless against the vendor Rapier the browser loads. Feel still needs a real flight.
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { mouseFlightControls } from '../src/mouse-flight.ts';
 import { MAP } from '../src/scale.ts';
 import { VEHICLES } from '../src/fleet.ts';
@@ -24,7 +24,7 @@ import {
   controlAuthority,
 } from '../src/plane-physics.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const profile = VEHICLES.fighter;
 const m = (v) => MAP.metres(v); // reference metres -> world
 const quat = (pitch = 0, yaw = 0) => {

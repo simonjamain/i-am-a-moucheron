@@ -5,7 +5,7 @@
 // vehicles: it simulates the vehicles it owns and holds the others as kinematic bodies at their
 // received pose, so that its own vehicles meet them. In the game, the server's room world
 // simulates them while nobody drives them (server/ecs-host.ts).
-import { addComponent, createRelation, makeExclusive, removeComponent } from '../vendor/bitecs.js';
+import { addComponent, createRelation, makeExclusive, removeComponent } from 'bitecs';
 import {
   Refs,
   Schedule,

@@ -41,8 +41,8 @@ jobs:
         run: |
           npm ci
           pip install -r requirements-docs.txt
-      - name: Assemble game assets (live UI review)
-        run: node scripts/assemble.mjs
+      - name: Version and recent news from Git
+        run: node scripts/build-info.ts
       - name: Prepare site source
         run: node scripts/build-site.mjs
       - name: Build site (strict)

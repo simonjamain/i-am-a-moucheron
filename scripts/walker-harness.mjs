@@ -4,7 +4,7 @@
 import { loadRapier } from '../src/physics-world.ts';
 import { WalkerWorld } from '../src/walker-world.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const worlds = new WeakMap(),
   bare = new WalkerWorld(RAPIER); // the floor alone: every test that passes no solids shares it
 export function walkerWorld(colliders = [], decor = undefined) {

@@ -44,8 +44,8 @@ véhicules) ne coûte aucune génération, mais suit les points 3 et 4.
 ## Importer un modèle dans le jeu
 
 Le navigateur ne lit jamais de GLB : un script Python hors ligne
-(`scripts/import-*.py`) convertit l'original en module `src/*-data.ts` embarqué par
-l'assembleur. Conventions communes :
+(`scripts/import-*.py`) convertit l'original en module `src/*-data.ts` regroupé par
+Vite. Conventions communes :
 
 - **Originaux hors Git**, dans `assets/originals/<modèle>/` (ignoré). La plupart des
   importeurs épinglent le SHA-256 de la source approuvée et refusent tout autre fichier

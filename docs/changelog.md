@@ -10,8 +10,7 @@ parallèle ne peuvent plus se mettre en conflit sur le numéro ou sur le changel
   depuis le commit de référence `BASELINE` de `scripts/build-info.ts`.
 - Les PR sont fusionnées en squash : une PR fusionnée = un commit = un numéro.
 - `VERSION` n'est **plus versionné** : `node scripts/build-info.ts` l'écrit (ignoré par
-  Git). L'assembleur le fait aussi, donc `npm test`, `npm start` et les builds le
-  régénèrent seuls. Ne jamais l'éditer ni le committer.
+  Git). Vite et `npm test` l'appellent, donc les builds et les tests le régénèrent seuls. Ne jamais l'éditer ni le committer.
 - Sur une branche, le numéro compte aussi les commits non fusionnés : il sert de repère
   de développement, le numéro définitif est celui du commit de fusion.
 - Il faut l'historique complet (`git fetch --unshallow`, `fetch-depth: 0` en CI). Dans un

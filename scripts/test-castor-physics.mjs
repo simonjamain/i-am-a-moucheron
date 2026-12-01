@@ -2,7 +2,7 @@
 // room's solids, run headless against the same vendor/rapier.compat.mjs the
 // browser loads (?rapier). Feel still needs a real drive, see docs/physics-engine.md.
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { MAP, ACTOR_UNIT } from '../src/scale.ts';
 import { VEHICLES } from '../src/fleet.ts';
 import { colliderContainsXZ, orientedBox, rayCollider } from '../src/oriented-collider.ts';
@@ -26,7 +26,7 @@ import {
   wheelSteering,
 } from '../src/castor-physics.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const profile = VEHICLES.castor;
 const DT = 1 / 120;
 

@@ -7,7 +7,6 @@ import {
   CHANNEL_OPTIONS,
   MAX_MESH_PLAYERS,
 } from '../src/network.ts';
-import { ASSETS } from '../server/assets.js';
 const motion = (x = 0) => ({
   p: [x, 16, 0],
   q: [0, 0, 0, 1],
@@ -189,7 +188,6 @@ const unsupported = new PeerMotion({
 });
 unsupported.reconcile(['a', 'b']);
 assert.equal(unsupported.peers.size, 0);
-assert.match(ASSETS['/network.js'] ?? '', /maxRetransmits:\s*0/);
 console.log(
   'PASS: jitter interpolation, quaternion rotation, bounded prediction, teleports, soul motion, unordered/zero-retry RTC, duplicate/stale rejection, backpressure, fallback, mesh cap, signaling.',
 );

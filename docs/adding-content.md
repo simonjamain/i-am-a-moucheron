@@ -27,8 +27,7 @@ Domaine partagé (serveur et client) :
 Rendu et interface :
 
 6. Modèle : `src/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
-   `WALKERS` (`src/walker-batch.ts`) ou `FLYERS` (`src/flyer-batch.ts`), et dans la
-   liste d'assets de `scripts/assemble.mjs`.
+   `WALKERS` (`src/walker-batch.ts`) ou `FLYERS` (`src/flyer-batch.ts`).
 7. `src/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
    `src/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug,
    vérifié par `scripts/test-debug-enemies.mjs`).

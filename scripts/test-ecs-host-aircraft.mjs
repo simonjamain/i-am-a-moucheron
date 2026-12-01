@@ -8,7 +8,7 @@ import { AIR_TYPES } from '../src/ecs-vehicles.ts';
 import { PLANE_TYPES } from '../src/plane-physics.ts';
 import { VEHICLES, vehiclePad } from '../src/fleet.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const m = (v) => MAP.metres(v);
 const profile = VEHICLES.fighter;
 const plane = (id, x, y, extra = {}, type = 'fighter') => ({

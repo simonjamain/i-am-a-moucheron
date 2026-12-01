@@ -6,7 +6,7 @@ import { loadRapier } from '../src/physics-world.ts';
 import { VEHICLES } from '../src/fleet.ts';
 import { MAP } from '../src/scale.ts';
 
-const R = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const R = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const TYPES = ['castor', 'tank', 'flaktruck', 'fighter', 'helicopter'];
 const N = 30,
   gap = MAP.metres(15);

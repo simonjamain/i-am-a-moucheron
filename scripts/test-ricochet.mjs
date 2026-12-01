@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { loadRapier } from '../src/physics-world.ts';
 import { SolidQuery } from '../src/solid-query.ts';
 import { nearestSolidHit } from '../src/insect-hits.ts';
@@ -13,7 +13,7 @@ import { MATERIALS, vehicleMaterial, insectMaterial } from '../src/materials.ts'
 import { PROJECTILES } from '../src/projectiles.ts';
 
 // What the client's solidRayHit does for boxes: Rapier ray queries (src/solid-query.ts).
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const solidQuery = new SolidQuery(RAPIER);
 const boxHitter = (colliders) => (ray, far) => {
   solidQuery.sync(colliders);

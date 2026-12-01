@@ -33,9 +33,7 @@ const docsFiles = await walk('docs');
 const siteOf = new Map();
 for (const [repo, site] of Object.entries(ROOT_PAGES)) siteOf.set(repo, site);
 for (const file of docsFiles) {
-  // The raw preview imports the game server modules; it is rebuilt under ui-review/.
-  if (file === 'docs/ui-review.html') siteOf.set(file, 'ui-review/index.html');
-  else siteOf.set(file, file.slice('docs/'.length));
+  siteOf.set(file, file.slice('docs/'.length));
 }
 const markdown = [...siteOf.keys()].filter((file) => file.endsWith('.md'));
 
@@ -94,7 +92,7 @@ for (const [repo, site] of siteOf) {
     const text = await readFile(repo, 'utf8');
     titles.set(repo, firstHeading(text) || repo);
     await writeFile(target, rewrite(repo, text));
-  } else if (repo !== 'docs/ui-review.html') await copyFile(repo, target);
+  } else await copyFile(repo, target);
 }
 
 // Player changelog, from the same data as the in-game « Nouveautés » panel.
@@ -146,44 +144,6 @@ const gallery = [
   }),
 ];
 await writeFile(path.posix.join(OUT, 'galerie.md'), gallery.join('\n'));
-
-// Live UI review: the real HUD/bank components with their browser modules, made
-// relative so the page works under the GitHub Pages project path.
-const { ASSETS } = await import('../server/assets.js');
-// The server serves modules at `/<name>.js` and, once versioned, `/assets/<build>/<name>.js`.
-const MODULE_URL = /(['"])\/(?:assets\/\w+\/)?([\w.-]+\.m?js)\1/g;
-const relativeImports = (text) => text.replace(MODULE_URL, '$1./$2$1');
-const reviewDir = path.posix.join(OUT, 'ui-review');
-await mkdir(reviewDir, { recursive: true });
-const pending = [...ASSETS['/ui-review.html'].matchAll(MODULE_URL)].map((m) => m[2]);
-const copied = new Set();
-while (pending.length) {
-  const name = pending.pop();
-  if (copied.has(name) || typeof ASSETS['/' + name] !== 'string') continue;
-  copied.add(name);
-  const source = ASSETS['/' + name];
-  for (const match of source.matchAll(MODULE_URL)) pending.push(match[2]);
-  await writeFile(path.posix.join(reviewDir, name), relativeImports(source));
-}
-await writeFile(
-  path.posix.join(reviewDir, 'index.html'),
-  relativeImports(ASSETS['/ui-review.html']),
-);
-const screens = [
-  '# Écrans intégrés',
-  '',
-  'Les vrais composants du HUD, de la banque et du bon de commande, rendus avec le code',
-  'du jeu sur des données de démonstration : ni partie multijoueur ni GPU nécessaires.',
-  'Les boutons du haut changent de contexte ; les signatures agissent sur une caisse',
-  'temporaire, réinitialisée au rechargement. Source : `scripts/build-ui-preview.mjs`.',
-  '',
-  '[Ouvrir en plein écran](../ui-review/){ .md-button }',
-  '',
-  '<iframe src="../ui-review/" title="Écrans intégrés" loading="lazy"',
-  '  style="width:100%;aspect-ratio:16/10;border:1px solid var(--md-default-fg-color--lightest);border-radius:6px"></iframe>',
-  '',
-];
-await writeFile(path.posix.join(OUT, 'ecrans.md'), screens.join('\n'));
 
 // Documentation health: freshness, links and dated "lot" documents.
 const nav = await readFile('mkdocs.yml', 'utf8');

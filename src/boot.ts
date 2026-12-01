@@ -23,12 +23,9 @@ let visibleSince = performance.now();
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 try {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  // Browser URLs served by scripts/assemble.mjs: tsc has no module behind them.
   const [T, { createMidgeRig }] = (await Promise.all([
-    // @ts-expect-error browser-only URL (vendor/three.webgpu.min.js)
-    import('/three.js'),
-    // @ts-expect-error browser-only URL (src/midge-model.ts)
-    import('/midge-model.js'),
+    import('three/webgpu'),
+    import('./midge-model.ts'),
   ])) as [Three, { createMidgeRig(T: Three): LoadingFly }];
   let pending = 0;
   const failed: string[] = [];
@@ -120,8 +117,7 @@ try {
   } catch {
     // A missing GPU backend must not block loading: the game has a software fallback.
   }
-  // @ts-expect-error browser-only URL (src/client.js)
-  const module = (await import('/client.js')) as { homeReady: Promise<unknown> };
+  const module = (await import('./client.js')) as { homeReady: Promise<unknown> };
   await module.homeReady;
   const deadline = performance.now() + 30000;
   while (pending > 0 && performance.now() < deadline) await new Promise((r) => setTimeout(r, 30));

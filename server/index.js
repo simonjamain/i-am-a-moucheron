@@ -2,12 +2,22 @@ import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { PeerConnection } from 'node-datachannel';
 import { WebSocketServer } from 'ws';
-import { ASSETS, BUILD_VERSION, GAME_VERSION } from './assets.js';
+import { readFileSync } from 'node:fs';
+import { clientAssets } from './client-assets.ts';
 import { Game, SNAPSHOT_SHARE_MS, loadServerPhysics } from './game.js';
 import { GameSession } from './session.ts';
 import { StatsLedger } from './stats.ts';
 import { STATS_PAGE } from './stats-page.ts';
 import { MotionRelay } from '../src/motion-relay.ts';
+
+// Game version: the commit count written by scripts/build-info.ts (docs/changelog.md).
+const GAME_VERSION = (() => {
+  try {
+    return Number(readFileSync(new URL('../VERSION', import.meta.url), 'utf8')) || 0;
+  } catch {
+    return 0;
+  }
+})();
 
 // Shared motion batches: flush period and per-receiver congestion limit.
 export const MOTION_FLUSH_MS = 50;
@@ -45,7 +55,10 @@ export function createGameServer({
   maxConnections = 128,
   offerTimeout = 20000,
   disconnectGrace = DISCONNECT_GRACE_MS,
+  // Vite in middleware mode instead of the built dist/ (npm run dev).
+  dev = process.env.GAME_DEV === '1',
 } = {}) {
+  const serveClient = clientAssets(dev);
   if (muxPort && (!Number.isInteger(muxPort) || muxPort < 1 || muxPort > 65535))
     throw Error('UDP_MUX_PORT invalide.');
   if (
@@ -328,25 +341,7 @@ export function createGameServer({
       }
       if (req.method !== 'GET' && req.method !== 'HEAD')
         return json(res, 405, { error: 'GET requis.' });
-      const versioned = path.match(/^\/assets\/([a-f0-9]{12})(\/(?:[a-z0-9-]+\/)?[^/]+\.js)$/);
-      if (path.startsWith('/assets/') && (!versioned || versioned[1] !== BUILD_VERSION))
-        return json(res, 410, { error: 'Rechargez la page.' });
-      const asset = versioned ? versioned[2] : path;
-      if (!Object.hasOwn(ASSETS, asset)) return json(res, 404, { error: 'Introuvable.' });
-      // Content-addressed modules; only the entry page opts into UDP.
-      const data =
-        asset === '/'
-          ? ASSETS[asset].replace('<head>', '<head><script>globalThis.MOUCHERON_UDP=true;</script>')
-          : ASSETS[asset];
-      res.writeHead(200, {
-        'content-type':
-          asset === '/' || asset.endsWith('.html')
-            ? 'text/html; charset=utf-8'
-            : 'application/javascript; charset=utf-8',
-        'cache-control': versioned ? 'public,max-age=31536000,immutable' : 'no-cache',
-        'x-game-version': BUILD_VERSION,
-      });
-      res.end(req.method === 'HEAD' ? undefined : data);
+      return serveClient(req, res, path);
     } catch {
       if (!res.headersSent) json(res, 400, { error: 'Requête invalide.' });
       else res.end();

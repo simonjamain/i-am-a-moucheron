@@ -20,9 +20,8 @@ le mouvement des ennemis.
 
 ## Chargement
 
-`vendor/rapier.compat.mjs` (Rapier 0.21.0, WASM en base64, 4,3 Mo, environ
-1,7 Mo compressé ; provenance dans [vendor/README.md](../vendor/README.md)) est
-servi sur `/rapier.js` et chargé par `loadRapier` pendant l'écran de chargement
+Rapier 0.21.0 (`@dimforge/rapier3d-compat`, WASM en base64, 4,3 Mo, environ
+1,7 Mo compressé) est un morceau séparé du build Vite, chargé parservi sur `/rapier.js` et chargé par `loadRapier` pendant l'écran de chargement
 (`homeReady` l'attend) ; un échec est une erreur de démarrage. Le serveur Node ne
 compresse pas les ressources : sur une connexion lente, ces 4,3 Mo allongent le
 premier chargement (URL versionnée, téléchargée une fois). Le serveur charge

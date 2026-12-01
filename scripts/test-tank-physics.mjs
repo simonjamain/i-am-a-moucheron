@@ -2,7 +2,7 @@
 // driving, walls, steps and falls, run headless against vendor/rapier.compat.mjs.
 // Feel still needs a real drive, see docs/physics-engine.md.
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.webgpu.min.js';
+import * as T from 'three/webgpu';
 import { ACTOR_UNIT, MAP } from '../src/scale.ts';
 import { VEHICLES, vehicleScale, vehicleUnit } from '../src/fleet.ts';
 import { MODEL_DATA } from '../src/meshy-tank-data.ts';
@@ -18,7 +18,7 @@ import {
   TankRig,
 } from '../src/tank-physics.ts';
 
-const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const profile = VEHICLES.tank;
 const DT = 1 / 120;
 

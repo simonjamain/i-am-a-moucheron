@@ -49,7 +49,7 @@ export const rotate = (
 
 let loading: Promise<Rapier> | null = null;
 // Rapier is a 4 MB script (WebAssembly inlined): load it only when a rig needs
-// it. The caller passes the import itself, `() => import('/rapier.js')`, so that
+// it. The caller passes the import itself, `() => import('@dimforge/rapier3d-compat')`, so that
 // the build can version the URL; Node tests import the vendor file.
 export function loadRapier(
   importer: () => Promise<{ default?: Rapier } & Partial<Rapier>>,

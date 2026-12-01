@@ -16,8 +16,8 @@ est la référence : en cas d'écart, le code fait foi.
 
 ## Stack et démarrage
 
-ESM natif sans bundler, en migration vers TypeScript à types effacés
-([fonctionnement](docs/typescript.md)) ; Three.js r187 (WebGPU) embarqué dans `vendor/` ;
+TypeScript à types effacés ([fonctionnement](docs/typescript.md)), client regroupé par Vite ;
+Three.js r187 (WebGPU) ;
 physique Rapier ; modèles procéduraux et Meshy embarqués ; décor du Cartoon Office Pack de
 BloxBits (acheté, réservé à ce jeu : [licence](src/office-pack-LICENSE.md)) ; sons Web
 Audio. Le serveur Node garde tout **en RAM**, sans base de données : un redémarrage efface

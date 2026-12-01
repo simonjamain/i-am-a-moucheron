@@ -59,7 +59,7 @@ export const CHARACTER_CLIPS = Object.freeze({ idle: 'Idle_12', walk: 'Walking',
 export const LANDING_DURATION = 0.38;
 export const GAIT = Object.freeze({ walk: 0.35, run: 3, walkClip: 1.4, runClip: 5 });
 
-// Literal specifiers so scripts/assemble.mjs can version and check them.
+// Literal specifiers so Vite can split them into chunks.
 const LOADERS: Partial<Record<AppearanceId, () => Promise<{ CHARACTER_DATA: CharacterData }>>> = {
   frontier: () => import('./character-frontier-data.ts'),
   'sky-pilot': () => import('./character-sky-pilot-data.ts'),
