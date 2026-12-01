@@ -144,10 +144,11 @@ que suivre une règle.
 
 ## Engins sans pilote : `server/ecs-host.ts`
 
-`EcsVehicleHost` est le monde ECS d'une salle pour les engins que personne ne pilote ; il
-remplace `src/parked-host.ts` type par type et a la même interface (`sync`, `step`, `has`,
-`asleep`, `kick`). Il héberge les engins terrestres (`ECS_HOSTED`) : Castor, char et camion de
-DCA, chacun sur son rig choisi par une table par type (`RIGS`, `src/ecs-vehicles.ts`) :
+`EcsVehicleHost` est le monde ECS d'une salle pour les engins que personne ne pilote (`sync`,
+`step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les types (`ECS_HOSTED`) : les engins
+terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une table par type
+(`RIGS`, `src/ecs-vehicles.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un
+seul monde Rapier :
 
 - horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
 - règle de repos (`restRigs`), jugée sur l'état écrit par le rig (qui ignore déjà le résidu
@@ -155,23 +156,28 @@ DCA, chacun sur son rig choisi par une table par type (`RIGS`, `src/ecs-vehicles
   du solveur le faisait monter chez les clients) ; calme une seconde, ses corps sont arrêtés
   et endormis ; un engin endormi n'est plus rapporté, et quand tout dort le monde n'avance
   plus et l'appel s'arrête (`worldStepped`) ;
+- aéronefs : leur rig n'applique que ses forces (moteur coupé, freins serrés), Rapier les
+  endort ; endormis, ils sont rapportés une dernière fois ; détruits au-delà de leur choc
+  limite depuis le dernier rapport, et un hélicoptère en sortant de la pièce (`wrecked`) ;
 - décor du plan et solides de la pièce dans son monde Rapier ; destruction sur chute mortelle ;
-- recul d'un char garé qui tire (`kickVehicle`), qui le réveille.
+- recul d'un char garé qui tire (`kickVehicle`), qui le réveille ;
+- les poses sont copiées une fois par appel, après les pas (`vehicleSteps`, puis `syncPoses`) :
+  les lire dans Rapier à chaque pas coûtait 15 % de plus avec des aéronefs actifs.
 
-Mesure (`npm run bench:parked-ground` : 10 Castor, 10 chars et 10 camions, 5 essais alternés
-avec l'ancien hôte sur la même machine, médianes) : pendant qu'ils se posent, 104 ms contre
-120 ms pour 3 s simulées ; endormis, 1,2 ms contre 0,55 ms pour 10 s, soit moins de 0,1 ms par
-seconde et par salle de plus (requête et parcours des systèmes à chaque appel). Les mesures
-varient du simple au double d'un essai à l'autre sur cette machine.
+Mesure (`npm run bench:parked` : 6 engins de chaque type parmi Castor, char, camion, biplan
+et hélicoptère, 5 essais alternés avec l'ancien hôte `parked-host.ts` sur la même machine,
+médianes) : 107 ms contre 113 ms pour les 3 premières secondes simulées, 133 ms contre 128 ms
+pour les 10 suivantes (24 engins sur 30 endormis dans les deux cas). L'écart est sous le bruit :
+les mesures varient du simple au double d'un essai à l'autre sur cette machine.
 
 ## Migration
 
 La coexistence avec l'ancien code est transitoire : chaque PR supprime l'ancien code de la
 tranche qu'elle migre. Le modèle est validé d'abord sur ses cas les plus durs :
 
-1. un engin piloté : fait côté serveur pour les engins terrestres sans pilote ; suivent les
-   avions et hélicoptères (suppression de `parked-host.ts`), puis le client (engin piloté,
-   engins distants interpolés) et le protocole par deltas ;
+1. un engin piloté : fait côté serveur pour tous les engins sans pilote (`parked-host.ts`
+   supprimé) ; suivent le client (engin piloté, engins distants interpolés) et le protocole
+   par deltas ;
 2. un type très nombreux (créatures au sol : stockage dense, réplication, interpolation).
 
 Viennent ensuite les tourelles, les projectiles, le reste des engins, puis `server/game.js` et

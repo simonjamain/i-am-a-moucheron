@@ -98,7 +98,7 @@ export class PhysicsWorld {
   floor: RapierCollider;
   /** Gravity of the world (m/s²). */
   gravity: number;
-  /** Shared worlds (src/parked-host.ts): rigs ask for a step, the host steps once. */
+  /** Shared worlds (src/ecs-vehicles.ts): rigs ask for a step, the world steps once. */
   deferred = false;
   private requested = 0;
   /** The decor whose triangles stand for the props' boxes, and their copies here. */

@@ -1,26 +1,31 @@
 // The server's ECS world for the vehicles nobody drives (docs/ecs.md): one per room, with its
-// Rapier world and the decor. It replaces src/parked-host.ts type by type; it hosts the
-// ground vehicles (Castor, tank, DCA truck) today. Same interface as ParkedHost: `sync` the hosted vehicles, `step` to now, and
-// read back the vehicles that moved.
+// Rapier world and the decor, for every type (ground vehicles and aircraft). `sync` the hosted
+// vehicles, `step` to now, and read back the vehicles that moved.
 import { FixedStep, createGameWorld, slotOf, type Entity, type GameWorld } from '../src/ecs.ts';
 import {
+  AIR_TYPES,
   GROUND_TYPES,
+  asleepOf,
+  bodyOf,
+  isVehicleType,
+  wrecked,
   Rest,
-  Rig,
   SERVER,
   despawnVehicle,
-  isGroundType,
   kickVehicle,
   spawnVehicle,
   usePhysics,
-  vehicleSchedule,
+  syncPoses,
+  vehicleSteps,
   vehicleState,
   worldStepped,
 } from '../src/ecs-vehicles.ts';
 import type { PhysicsWorld, Rapier, Solid } from '../src/physics-world.ts';
+import type { RigidBody } from '@dimforge/rapier3d-compat';
 
-/** Vehicle types this host simulates (the aircraft are still src/parked-host.ts's). */
-export const ECS_HOSTED: ReadonlySet<string> = new Set(GROUND_TYPES);
+/** Vehicle types the server simulates while nobody drives them: all of them. */
+export const ECS_HOSTED: ReadonlySet<string> = new Set([...GROUND_TYPES, ...AIR_TYPES]);
+export const isHosted = (type: string): boolean => ECS_HOSTED.has(type);
 
 const STEP = 1 / 60;
 const MAX_STEPS = 15; // a stalled server catches up at most a quarter of a second
@@ -49,7 +54,7 @@ export class EcsVehicleHost {
   readonly w: GameWorld;
   readonly physics: PhysicsWorld;
   private readonly clock = new FixedStep(STEP, MAX_STEPS);
-  private readonly schedule = vehicleSchedule();
+  private readonly schedule = vehicleSteps();
   private readonly side = { me: SERVER };
   private readonly entities = new Map<string, Entity>();
 
@@ -70,15 +75,19 @@ export class EcsVehicleHost {
   /** Every body of the vehicle is asleep. */
   asleep(id: string): boolean {
     const e = this.entities.get(id);
-    const entry = e === undefined ? undefined : Rig.get(e);
-    return !!entry && entry.rig.bodies.every((b) => b.isSleeping());
+    return e !== undefined && asleepOf(e);
+  }
+  /** The vehicle's main rigid body (tests and the debug view). */
+  body(id: string): RigidBody | undefined {
+    const e = this.entities.get(id);
+    return e === undefined ? undefined : bodyOf(e);
   }
 
   /** The vehicles to simulate now: new ones enter where they stand, the others leave. */
   sync(wanted: Iterable<HostedVehicle>): void {
     const ids = new Set<string>();
     for (const vehicle of wanted) {
-      if (!isGroundType(vehicle.type)) continue;
+      if (!isVehicleType(vehicle.type)) continue;
       ids.add(vehicle.id);
       if (this.entities.has(vehicle.id)) continue;
       const e = spawnVehicle(this.w, {
@@ -86,8 +95,6 @@ export class EcsVehicleHost {
         type: vehicle.type,
         state: vehicle.state,
       });
-      const entry = Rig.get(e);
-      if (entry) entry.state.hp = vehicle.state.hp ?? 100;
       this.entities.set(vehicle.id, e);
     }
     for (const [id, e] of this.entities)
@@ -106,18 +113,19 @@ export class EcsVehicleHost {
   /** Advances to `now` (ms) in fixed steps; returns the vehicles simulated meanwhile. */
   step(now: number): HostUpdate[] {
     const steps = this.clock.due(now);
-    // Like the parked host: once a step finds every vehicle asleep, the rest of the call is
-    // skipped (nothing moves until a command wakes one).
+    // Once a step finds every vehicle asleep, the rest of the call is skipped (nothing moves
+    // until a command wakes one).
     for (let i = 0; i < steps; i++) {
       this.schedule.run(this.w, STEP, this.side);
       if (!worldStepped(this.w)) break;
     }
+    // The poses are read once per call, not at every step (Rapier calls are the cost).
+    syncPoses(this.w, STEP, this.side);
     const updates: HostUpdate[] = [];
     for (const [id, e] of this.entities) {
       if (!Rest.moved.array[slotOf(e)]) continue;
       Rest.moved.set(e, 0);
-      const state = vehicleState(e);
-      updates.push({ id, state, destroyed: state.hp <= 0 });
+      updates.push({ id, state: vehicleState(e), destroyed: wrecked(e) });
     }
     return updates;
   }

@@ -120,7 +120,7 @@ export const PURGATORY_COUNTER = Object.freeze({
  * The purgatory's solids in the world (office metres): the cloud, whose top keeps a
  * walker's feet at the cloud's height (src/sortie.ts stands bodies 0.05 actor unit
  * above a support), and the counter. Shared by the client (walkers, aircraft, shots,
- * camera) and the server (vacant aircraft, src/parked-host.ts).
+ * camera) and the server (vacant aircraft, server/ecs-host.ts).
  */
 export function purgatorySolids(): Collider[] {
   const F = PURGATORY_FRAME,

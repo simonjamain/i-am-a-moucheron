@@ -1,4 +1,4 @@
-// The server parks the aircraft a pilot leaves (src/parked-host.ts through Game): brakes on,
+// The server parks the aircraft a pilot leaves (server/ecs-host.ts through Game): brakes on,
 // physics on the decor, asleep when at rest; a pilot sitting down takes it back.
 import assert from 'node:assert/strict';
 import { Game } from '../server/game.js';
@@ -43,13 +43,13 @@ assert.equal(biplane.state.gas, 0, 'engine off');
 
 // The engine loads on first use: step the room until the physics runs and the aircraft sleeps.
 let host = null;
-for (let i = 0; i < 400 && !(host = room.parkedHost)?.has?.(biplane.id); i++) {
+for (let i = 0; i < 400 && !(host = room.ecsHost)?.has?.(biplane.id); i++) {
   tick();
   await new Promise((r) => setTimeout(r, 5));
 }
-assert.ok(room.parkedHost?.has(biplane.id), 'the room has its plane world');
+assert.ok(room.ecsHost?.has(biplane.id), 'the room has its plane world');
 for (let i = 0; i < 400; i++) tick();
-const body = room.parkedHost.body(biplane.id);
+const body = room.ecsHost.body(biplane.id);
 assert.ok(body.isSleeping(), 'at rest, the engine put it to sleep');
 assert.ok(biplane.state.hp > 0, 'not damaged');
 assert.ok(
@@ -65,7 +65,7 @@ for (const form of [1, 2])
   call('vehicle-sign', { vehicle: biplane.id, seat: 'pilot', signature: true, form, ground: g2 });
 assert.equal(biplane.seats.get('pilot'), player.id);
 tick();
-assert.ok(!biplane.hosted && !room.parkedHost.has(biplane.id), 'taken back by a pilot');
+assert.ok(!biplane.hosted && !room.ecsHost.has(biplane.id), 'taken back by a pilot');
 
 // A ground vehicle (a tank here) is parked the same way: the server simulates it, puts it to
 // sleep once it is at rest, and a shot fired from its gun kicks it awake.
@@ -129,8 +129,5 @@ for (const [name, motion, airborne] of [
   );
   if (airborne) assert.equal(walker().vz, motion.v[2], name + ': carries the speed');
 }
-game.rooms.forEach((r) => {
-  r.parkedHost?.dispose();
-  r.ecsHost?.dispose();
-});
+game.rooms.forEach((r) => r.ecsHost?.dispose());
 console.log('test-plane-server ok');

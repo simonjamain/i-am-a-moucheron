@@ -1,9 +1,10 @@
-// Server-side physics of the parked vehicles (src/parked-host.ts): the biplan comes to
+// Server-side physics of the parked aircraft (server/ecs-host.ts): the biplan comes to
 // rest where the pilot left it, on a slope too, then the engine puts it to sleep.
 import assert from 'node:assert/strict';
 import { MAP } from '../src/scale.ts';
 import { loadRapier } from '../src/physics-world.ts';
-import { ParkedHost, HOSTED_PLANES, isHosted } from '../src/parked-host.ts';
+import { EcsVehicleHost, isHosted } from '../server/ecs-host.ts';
+import { AIR_TYPES } from '../src/ecs-vehicles.ts';
 import { PLANE_TYPES } from '../src/plane-physics.ts';
 import { VEHICLES, vehiclePad } from '../src/fleet.ts';
 
@@ -30,11 +31,11 @@ const run = (host, seconds, from = 0) => {
   for (; t < from + seconds * 1000; t += 50) updates = updates.concat(host.step(t));
   return { t, updates };
 };
-assert.ok(HOSTED_PLANES.has('fighter'));
+assert.ok(AIR_TYPES.has('fighter'));
 
 // 1. On the floor: parked, it stays where it is and falls asleep.
 {
-  const host = new ParkedHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([plane('a', 0, 1.8)]);
   const { updates } = run(host, 8);
   const last = updates.filter((u) => u.id === 'a').at(-1);
@@ -54,7 +55,7 @@ for (const type of PLANE_TYPES)
     ['nose uphill', 1],
     ['nose downhill', -1],
   ]) {
-    const host = new ParkedHost(RAPIER, null, []);
+    const host = new EcsVehicleHost(RAPIER, null, []);
     const slope = (7 * Math.PI) / 180;
     // The surface rises towards -z (the nose) for a positive angle about x.
     host.physics.world.createCollider(
@@ -80,7 +81,7 @@ for (const type of PLANE_TYPES)
 
 // 3. A sleeper costs nothing, and is woken only by being removed or hit; many planes.
 {
-  const host = new ParkedHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(RAPIER, null, []);
   const planes = Array.from({ length: 30 }, (_, i) => plane('p' + i, (i - 15) * m(12), 1.8));
   host.sync(planes);
   run(host, 8);
@@ -101,7 +102,7 @@ for (const type of PLANE_TYPES)
 {
   const pitch = -1.1,
     q = [Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)];
-  const host = new ParkedHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([
     plane('dive', 0, 40, { q, v: [0, -m(35), -m(20)], landed: false }),
     plane('glide', m(30), 60, { v: [0, 0, -m(40)], landed: false }),
@@ -116,16 +117,20 @@ for (const type of PLANE_TYPES)
     'the glider stays finite',
   );
 }
-// 5. The ground vehicles are hosted by the room's ECS world (server/ecs-host.ts,
-// test-ecs-host.mjs): this host only takes aircraft.
+// 5. Every type is hosted by the room's ECS world: aircraft and ground vehicles share its
+// Rapier world (a parked tank and a parked biplan meet).
 {
-  for (const type of ['castor', 'tank', 'flaktruck']) assert.ok(!isHosted(type), type);
-  assert.ok(isHosted('spitfire') && isHosted('helicopter') && isHosted('flyingcastor'));
-  const host = new ParkedHost(RAPIER, null, []);
+  for (const type of ['castor', 'tank', 'flaktruck', 'spitfire', 'helicopter', 'flyingcastor'])
+    assert.ok(isHosted(type), type);
+  const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([
-    { ...plane('t', 0, 1.8, {}, 'tank'), profile: VEHICLES.tank },
+    { ...plane('t', -m(40), 1.8, {}, 'tank'), profile: VEHICLES.tank },
     plane('p', m(40), 1.8),
   ]);
-  assert.ok(!host.has('t') && host.has('p'));
+  assert.ok(host.has('t') && host.has('p'));
+  run(host, 8);
+  assert.ok(host.asleep('t') && host.asleep('p'), 'both come to rest in the same world');
+  assert.equal(host.physics.world.bodies.len(), 2, 'one world for both');
+  host.dispose();
 }
-console.log('test-parked-host ok');
+console.log('test-ecs-host-aircraft ok');

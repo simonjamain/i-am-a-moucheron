@@ -155,7 +155,7 @@ export const SUITE = [
   'test-tank-recoil',
   'test-plane-physics',
   'test-physics-debug',
-  'test-parked-host',
+  'test-ecs-host-aircraft',
   'test-ecs',
   'test-ecs-vehicle',
   'test-ecs-host',

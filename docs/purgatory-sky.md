@@ -50,7 +50,7 @@ comme au bureau.
   de la base.
 - **Un marcheur qui tombe du nuage** (le bord n’a pas de mur pour les vivants) retombe
   de même au-dessus de la base, en chute libre : Espace ouvre le parachute.
-- Les appareils garés vides, simulés par le serveur (`src/parked-host.ts`), suivent les
+- Les appareils garés vides, simulés par le serveur (`server/ecs-host.ts`), suivent les
   mêmes règles.
 
 ## Ce que l’on voit
