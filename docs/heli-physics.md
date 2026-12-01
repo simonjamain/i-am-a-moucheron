@@ -34,7 +34,7 @@ Le pilotage « instructeur » ([commandes](support-vehicles.md#h2--pilotage)) : 
 
 ## Engin vide
 
-Quand le pilote sort, le serveur reprend l'hélicoptère (`ParkedHost`) : le rotor ralentit (en
+Quand le pilote sort, le serveur reprend l'hélicoptère (`server/ecs-host.ts`) : le rotor ralentit (en
 vol, il tombe), les freins sont serrés, et il s'endort au sol une fois le rotor arrêté.
 
 ## Géométrie

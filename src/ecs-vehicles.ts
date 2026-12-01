@@ -1,5 +1,6 @@
-// Ground vehicles in the ECS (docs/ecs.md): the Castor, the tank and the DCA truck on their
-// Rapier rigs, owned by the server while nobody drives them and by their driver otherwise. The
+// Vehicles in the ECS (docs/ecs.md): the ground vehicles (Castor, tank, DCA truck) and the
+// aircraft on their Rapier rigs, owned by the server while nobody drives them and by their
+// driver otherwise. The
 // same systems run on both sides. Each side has one Rapier world (with its decor) for all its
 // vehicles: it simulates the vehicles it owns and holds the others as kinematic bodies at their
 // received pose, so that its own vehicles meet them. In the game, the server's room world
@@ -24,6 +25,11 @@ import { type Replicated } from './ecs-replication.ts';
 import { CASTOR_PHYSICS, CastorRig, type CastorState } from './castor-physics.ts';
 import { TANK_PHYSICS, TankRig } from './tank-physics.ts';
 import { TRUCK_PHYSICS, TruckRig } from './truck-physics.ts';
+import { PLANE_CRASH_IMPACT, PLANE_TYPES, PlaneRig } from './plane-physics.ts';
+import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig } from './heli-physics.ts';
+import { OFFICE_LAYOUT } from './layout.ts';
+import { outOfFlight } from './sky-passage.ts';
+import type { RigidBody } from '@dimforge/rapier3d-compat';
 import { VEHICLES } from './fleet.ts';
 import { MAP } from './scale.ts';
 import { PhysicsWorld, toPhysics, toWorld, type Rapier, type Solid } from './physics-world.ts';
@@ -70,10 +76,32 @@ export type GroundType = keyof typeof RIGS;
 export const GROUND_TYPES = Object.freeze(Object.keys(RIGS) as GroundType[]);
 export const isGroundType = (type: unknown): type is GroundType =>
   typeof type === 'string' && Object.hasOwn(RIGS, type);
+/** Aircraft: their rigs only apply forces, and the engine puts them to sleep itself. */
+type AirRig = PlaneRig | HeliRig;
+export const AIR_TYPES: ReadonlySet<string> = new Set([...PLANE_TYPES, ...HELI_TYPES]);
+/** Every type the ECS simulates. */
+export const isVehicleType = (type: unknown): type is string =>
+  isGroundType(type) || AIR_TYPES.has(type as string);
+const makeRig = (type: string, R: Rapier, world: PhysicsWorld): GroundRig | AirRig =>
+  isGroundType(type)
+    ? RIGS[type](R, world)
+    : HELI_TYPES.has(type)
+      ? new HeliRig(R, type, world, true)
+      : new PlaneRig(R, type, world, true);
+const isAir = (rig: GroundRig | AirRig): rig is AirRig =>
+  rig instanceof PlaneRig || rig instanceof HeliRig;
+const bodiesOf = (rig: GroundRig | AirRig): RigidBody[] => (isAir(rig) ? [rig.body] : rig.bodies);
 /** The rig's state: pose and speeds, plus what a type adds (the truck's trailer angles). */
 type RigState = CastorState & Record<string, unknown>;
 /** The Rapier rig, its type and the state object it reads and writes (outside the arrays). */
-export const Rig = new Refs<{ rig: GroundRig; type: GroundType; state: RigState }>();
+export const Rig = new Refs<{ rig: GroundRig | AirRig; type: string; state: RigState }>();
+/** The main body of a vehicle (tests, debug view). */
+export const bodyOf = (e: Entity): RigidBody | undefined => {
+  const entry = Rig.get(e);
+  return entry && bodiesOf(entry.rig)[0];
+};
+/** Strongest contact impulse an aircraft took since its last report (crash rule). */
+export const Crash = defineComponent('Crash', { impact: Float32Array });
 /** A player sits in one vehicle at a time. */
 export const SeatedIn = createRelation(makeExclusive);
 
@@ -127,7 +155,7 @@ export interface Pose {
   v?: readonly number[];
   omega?: readonly number[];
   /** Vehicle type; the Castor when not given. */
-  type?: GroundType;
+  type?: string;
   /** The game's whole state of the vehicle (fields a rig reads beyond the pose). */
   state?: Readonly<Record<string, unknown>>;
 }
@@ -150,26 +178,27 @@ export function spawnVehicle(
   attach(w, e, Authority, { owner: SERVER });
   attach(w, e, Drive);
   attach(w, e, Rest);
+  attach(w, e, Crash);
   const physics = physicsOf.get(w);
   if (physics) {
-    const rig = RIGS[type](physics.R, physics.world);
-    const rigState: RigState = { ...state, ...stateOf(e) };
+    const rig = makeRig(type, physics.R, physics.world);
+    const rigState: RigState = { hp: 100, ...state, ...poseOf(e) };
     // At its pose at once: every rig is built at the origin, and two bodies overlapping there
     // during the first step throw each other out (the kinematic one only moves at the step).
-    rig.adopt(rigState as never);
+    rig.adopt((isAir(rig) ? { ...rigState, gas: 0 } : rigState) as never);
     Rig.set(e, { rig, type, state: rigState });
     tag(w, e, Rig);
   }
   return e;
 }
 
-function stateOf(e: Entity): CastorState {
+/** The pose and speeds of the arrays, in the rig's state form (hit points stay the game's). */
+function poseOf(e: Entity): Omit<CastorState, 'hp'> {
   return {
     p: [Transform.px.get(e), Transform.py.get(e), Transform.pz.get(e)],
     q: [Transform.qx.get(e), Transform.qy.get(e), Transform.qz.get(e), Transform.qw.get(e)],
     v: [Motion.vx.get(e), Motion.vy.get(e), Motion.vz.get(e)],
     omega: [Motion.wx.get(e), Motion.wy.get(e), Motion.wz.get(e)],
-    hp: 100,
   };
 }
 
@@ -187,7 +216,7 @@ export function setOwner(_w: GameWorld, e: Entity, owner: number): void {
   Rest.frozen.set(e, 0);
   Authority.owner.set(e, owner);
   const rig = Rig.get(e);
-  if (rig) rig.state = { ...rig.state, ...stateOf(e) };
+  if (rig) rig.state = { ...rig.state, ...poseOf(e) };
 }
 
 /** The recoil of a gun on a tank this side simulates: wakes it. */
@@ -203,7 +232,7 @@ export function kickVehicle(_w: GameWorld, e: Entity, aim: readonly number[]): v
 export function despawnVehicle(w: GameWorld, e: Entity): void {
   const entry = Rig.get(e);
   const world = physicsOf.get(w)?.world;
-  if (entry && world) for (const body of entry.rig.bodies) world.world.removeRigidBody(body);
+  if (entry && world) for (const body of bodiesOf(entry.rig)) world.world.removeRigidBody(body);
   Rig.set(e, undefined);
   despawn(w, e);
 }
@@ -230,13 +259,22 @@ export const owned = (w: GameWorld, me: number): Entity[] =>
  * Simulate: the vehicles this side does not own are kinematic bodies moved to their received
  * pose; its own are dynamic again and their rigs apply engine, brakes and steering.
  */
+const IDLE = Object.freeze({ pitch: 0, roll: 0, yaw: 0 });
+const isAsleep = (rig: GroundRig | AirRig): boolean =>
+  isAir(rig) ? rig.asleep : rig.bodies.every((b) => b.isSleeping());
+/** Every body of the vehicle sleeps (a helicopter's rotor has stopped too). */
+export const asleepOf = (e: Entity): boolean => {
+  const entry = Rig.get(e);
+  return !!entry && isAsleep(entry.rig);
+};
+
 export const driveRigs: System<Side> = (w, dt, side) => {
   const physics = physicsOf.get(w);
   if (!physics) return;
   const { R, solids } = physics;
   for (const e of rigged(w)) {
     const entry = Rig.get(e)!,
-      body = entry.rig.bodies[0];
+      body = bodiesOf(entry.rig)[0];
     if (Authority.owner.get(e) !== side.me) {
       if (!body.isKinematic()) body.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
       body.setNextKinematicTranslation({
@@ -252,22 +290,36 @@ export const driveRigs: System<Side> = (w, dt, side) => {
       });
       continue;
     }
+    const rig = entry.rig,
+      profile = VEHICLES[entry.type as keyof typeof VEHICLES];
     if (body.isKinematic()) {
       // Taken over: the rig starts again from the pose it was given (setOwner).
       body.setBodyType(R.RigidBodyType.Dynamic, true);
-      entry.rig.pose = null;
+      if (isAir(rig)) rig.adopt({ ...entry.state, gas: 0 } as never);
+      else rig.pose = null;
     }
     if (Rest.frozen.get(e)) {
       // Put to sleep: only something that wakes it (a collision) brings it back.
-      if (entry.rig.bodies.every((b) => b.isSleeping())) continue;
+      if (isAsleep(rig)) continue;
       Rest.frozen.set(e, 0);
     }
-    entry.rig.step(
+    if (isAir(rig)) {
+      // An aircraft applies its forces and asks for the step; asleep, nothing is applied. Nobody
+      // aboard (the server's): engine off, brakes on. A pilot's controls come with the client.
+      if (rig.asleep) continue;
+      entry.state.gas = 0;
+      rig.forces(entry.state as never, IDLE, dt, profile, Authority.owner.get(e) === SERVER);
+      physics.world.step(dt);
+      Rest.moved.set(e, 1);
+      continue;
+    }
+    Rest.moved.set(e, 1);
+    rig.step(
       entry.state as never,
       { forward: Drive.forward.get(e), turn: Drive.turn.get(e) },
       solids,
       dt,
-      VEHICLES[entry.type],
+      profile,
     );
   }
 };
@@ -284,12 +336,17 @@ const stepped = new WeakMap<GameWorld, boolean>();
 /** The last `physics` phase stepped the world: false when everything it simulates sleeps. */
 export const worldStepped = (w: GameWorld): boolean => stepped.get(w) ?? false;
 
-/** Sync: the single copy, from the bodies this side simulates to the arrays. */
+/**
+ * Sync: the single copy, from the bodies of the vehicles this side simulated (`Rest.moved`) to
+ * the arrays. A ground vehicle at rest copies no motion (the solver's residue is no speed). The
+ * server runs it once per call, after its steps (server/ecs-host.ts); a client once per frame.
+ */
 export const syncPoses: System<Side> = (w, _dt, side) => {
   for (const e of rigged(w)) {
-    if (Authority.owner.get(e) !== side.me || Rest.frozen.get(e)) continue;
-    Rest.moved.set(e, 1);
-    const body = Rig.get(e)!.rig.bodies[0],
+    if (Authority.owner.get(e) !== side.me || !Rest.moved.get(e)) continue;
+    const entry = Rig.get(e)!,
+      still = !isAir(entry.rig) && (Rest.calm.get(e) > 0 || Rest.frozen.get(e) === 1);
+    const body = bodiesOf(entry.rig)[0],
       p = body.translation(),
       q = body.rotation(),
       v = body.linvel(),
@@ -301,12 +358,12 @@ export const syncPoses: System<Side> = (w, _dt, side) => {
     Transform.qy.set(e, q.y);
     Transform.qz.set(e, q.z);
     Transform.qw.set(e, q.w);
-    Motion.vx.set(e, toWorld(v.x));
-    Motion.vy.set(e, toWorld(v.y));
-    Motion.vz.set(e, toWorld(v.z));
-    Motion.wx.set(e, a.x);
-    Motion.wy.set(e, a.y);
-    Motion.wz.set(e, a.z);
+    Motion.vx.set(e, still ? 0 : toWorld(v.x));
+    Motion.vy.set(e, still ? 0 : toWorld(v.y));
+    Motion.vz.set(e, still ? 0 : toWorld(v.z));
+    Motion.wx.set(e, still ? 0 : a.x);
+    Motion.wy.set(e, still ? 0 : a.y);
+    Motion.wz.set(e, still ? 0 : a.z);
   }
 };
 
@@ -314,13 +371,24 @@ export const syncPoses: System<Side> = (w, _dt, side) => {
 export const CALM_SECONDS = 1;
 
 /**
- * Rest: a vehicle at rest reports no motion (the solver leaves a small upward residue that
- * clients would carry on, making it creep upwards in the display); calm for a second, its
+ * Rest: a calm vehicle reports no motion (`syncPoses`: the solver leaves a small upward residue
+ * that clients would carry on, making it creep upwards in the display); calm for a second, its
  * bodies are stopped and put to sleep, and it costs nothing until something wakes it.
  */
 export const restRigs: System<Side> = (w, dt, side) => {
   for (const e of rigged(w)) {
     if (Authority.owner.get(e) !== side.me || Rest.frozen.get(e)) continue;
+    const rig = Rig.get(e)!.rig;
+    if (isAir(rig)) {
+      // The engine puts an aircraft to sleep; it keeps the strongest impact for the crash rule.
+      // Asleep, it is reported once more, then left out until woken.
+      Crash.impact.set(e, Math.max(Crash.impact.get(e), rig.impact()));
+      if (rig.asleep) {
+        Rest.frozen.set(e, 1);
+        Rest.moved.set(e, 1);
+      }
+      continue;
+    }
     // Judged on the state the rig wrote, which already drops what a type knows is no speed
     // (a parked tank's horizontal residue), as the parked host did.
     const { v, omega = [0, 0, 0] } = Rig.get(e)!.state;
@@ -332,10 +400,9 @@ export const restRigs: System<Side> = (w, dt, side) => {
       Rest.calm.set(e, 0);
       continue;
     }
-    for (const f of [Motion.vx, Motion.vy, Motion.vz, Motion.wx, Motion.wy, Motion.wz]) f.set(e, 0);
     Rest.calm.set(e, Rest.calm.get(e) + dt);
     if (Rest.calm.get(e) < CALM_SECONDS) continue;
-    for (const body of Rig.get(e)!.rig.bodies) {
+    for (const body of rig.bodies) {
       body.setLinvel({ x: 0, y: 0, z: 0 }, false);
       body.setAngvel({ x: 0, y: 0, z: 0 }, false);
       body.sleep();
@@ -347,7 +414,8 @@ export const restRigs: System<Side> = (w, dt, side) => {
 
 /**
  * The state the game keeps for a simulated vehicle (server/game.js `v.state`): what its rig
- * adds (the truck's trailer angles), then the pose and speeds of the arrays.
+ * adds (the truck's trailer angles, the helicopter's rotor), then the pose and speeds of the
+ * arrays.
  */
 export function vehicleState(e: Entity): Record<string, unknown> & {
   p: number[];
@@ -359,21 +427,45 @@ export function vehicleState(e: Entity): Record<string, unknown> & {
   hp: number;
 } {
   const entry = Rig.get(e);
+  const air = entry && isAir(entry.rig) ? entry.rig : null;
   return {
     ...entry?.state,
+    ...(air instanceof HeliRig ? { rotorPower: air.rotorPower } : {}),
     p: [Transform.px.get(e), Transform.py.get(e), Transform.pz.get(e)],
     q: [Transform.qx.get(e), Transform.qy.get(e), Transform.qz.get(e), Transform.qw.get(e)],
     v: [Motion.vx.get(e), Motion.vy.get(e), Motion.vz.get(e)],
     omega: [Motion.wx.get(e), Motion.wy.get(e), Motion.wz.get(e)],
-    landed: !!entry?.state.landed,
+    landed: air ? air.compression[0] > 0 || air.compression[1] > 0 : !!entry?.state.landed,
     gas: 0,
     hp: entry?.state.hp ?? 100,
   };
 }
 
-export const vehicleSchedule = (): Schedule<Side> =>
-  new Schedule<Side>()
-    .add('simulate', driveRigs)
-    .add('physics', stepWorld)
-    .add('sync', syncPoses)
-    .add('sync', restRigs);
+/**
+ * The vehicle is destroyed: a ground vehicle by its rig (a deadly fall); an aircraft by an
+ * impact above its threshold since its last report, or a helicopter by leaving the room.
+ * Reading it starts the next report's impact from zero.
+ */
+export function wrecked(e: Entity): boolean {
+  const entry = Rig.get(e);
+  if (!entry) return false;
+  if (!isAir(entry.rig)) return (entry.state.hp ?? 100) <= 0;
+  const impact = Crash.impact.get(e);
+  Crash.impact.set(e, 0);
+  const heli = entry.rig instanceof HeliRig;
+  return (
+    impact > (heli ? HELI_CRASH_IMPACT : PLANE_CRASH_IMPACT) ||
+    (heli &&
+      outOfFlight(
+        { x: Transform.px.get(e), y: Transform.py.get(e), z: Transform.pz.get(e) },
+        OFFICE_LAYOUT.bounds,
+      ))
+  );
+}
+
+/** The fixed steps without the copy to the arrays (the server copies once per call). */
+export const vehicleSteps = (): Schedule<Side> =>
+  new Schedule<Side>().add('simulate', driveRigs).add('physics', stepWorld).add('sync', restRigs);
+
+/** Steps and copy (a client, once per frame; the tests). */
+export const vehicleSchedule = (): Schedule<Side> => vehicleSteps().add('sync', syncPoses);

@@ -26,8 +26,8 @@ assert.ok(
 const home = new Map(starters().map((v) => [v.id, [...v.state.p]]));
 
 // The engine loads asynchronously: step until every starter is asleep.
-// Aircraft in the parked host, the tank in the room's ECS world (server/ecs-host.ts).
-const hostOf = (v) => (v.type === 'tank' ? room.ecsHost : room.parkedHost);
+// Every starter in the room's ECS world (server/ecs-host.ts).
+const hostOf = () => room.ecsHost;
 const asleep = () => starters().every((v) => hostOf(v)?.has(v.id) && hostOf(v).asleep(v.id));
 for (let i = 0; i < 600 && !asleep(); i++) {
   tick();

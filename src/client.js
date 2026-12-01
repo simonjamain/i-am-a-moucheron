@@ -6103,7 +6103,7 @@ function noteTankShot(vehicleId, shot, aim, atMs) {
   kickSeen.add(shot);
   if (kickSeen.size > 400) kickSeen.delete(kickSeen.values().next().value);
   gunKicks.set(vehicleId, atMs);
-  // A tank nobody drives is the server's (src/parked-host.ts): it applies the recoil itself.
+  // A tank nobody drives is the server's (server/ecs-host.ts): it applies the recoil itself.
   if (myVehicle?.id === vehicleId && crewSeat === 'pilot') drivenRigs.get('tank')?.kick?.(aim);
 }
 function trackTankShots() {

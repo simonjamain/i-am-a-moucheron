@@ -55,7 +55,7 @@ de la pièce, `FALL_KILL_SPEED`), indépendante de la gravité.
 | `src/castor-physics.ts` | `CastorRig` : châssis, six roues à rayon et ressort (positions et rayon tirés du modèle), conduite. Réglages : `CASTOR_PHYSICS`.                                                                          |
 | `src/tank-physics.ts`   | `TankRig` : coque sur douze ressorts (un par galet), chenilles. Réglages : `TANK_PHYSICS`.                                                                                                                |
 | `src/truck-physics.ts`  | `TruckRig` : tracteur 6x4 et remorque sur une rotule, roues à ressort. Réglages : `TRUCK_PHYSICS`.                                                                                                        |
-| `src/parked-host.ts`    | `ParkedHost` : monde du serveur pour les avions sans pilote.                                                                                                                                              |
+| `server/ecs-host.ts`    | `EcsVehicleHost` : monde ECS du serveur pour les engins sans pilote ([ECS](ecs.md)).                                                                                                                      |
 
 Chaque rig lit et écrit le contrat d'état commun (`p`, `q`, `v`, `omega`) ;
 `physics()` dans `client.js` le fait avancer pour l'engin piloté. Le quaternion
@@ -167,16 +167,12 @@ Castor en sort, le serveur marque l'engin `hosted` (`vehicle-exit`,
 `server/game.js`) et le simule avec le même rig que le client, moteur coupé et
 freins serrés. Aucun client ne simule d'engin vide.
 
-- Un `ParkedHost` par salle pour les avions et hélicoptères : un seul monde Rapier (gravité
-  9,81 ; les avions ont la leur par `setGravityScale`), le décor du plan copié une fois
-  (construit une fois par processus, environ 150 ms), tous les appareils garés dedans ; les rigs
-  demandent leur pas et l'hôte le fait une fois (`PhysicsWorld.deferred` /
-  `flush`). Rien n'est simulé pour un engin jamais utilisé.
-- **Migration vers l'[ECS](ecs.md)** : les engins terrestres sans pilote (Castor, char, camion
-  de DCA) sont simulés par le monde ECS de la salle (`EcsVehicleHost`, `server/ecs-host.ts`),
-  avec les mêmes règles (pas fixe de 1/60 s, sommeil, décor, destruction) ; les avions restent
-  dans `ParkedHost` le temps de leur migration. Les deux mondes sont distincts : un engin
-  terrestre garé et un avion garé ne se heurtent pas encore.
+- Un monde [ECS](ecs.md) par salle (`EcsVehicleHost`, `server/ecs-host.ts`) avec un seul
+  monde Rapier (gravité 9,81 ; les avions ont la leur par `setGravityScale`), le décor du plan
+  copié une fois (construit une fois par processus, environ 150 ms), tous les engins garés
+  dedans, terrestres et avions ; les rigs demandent leur pas et le monde avance une fois
+  (`PhysicsWorld.deferred` / `flush`), à pas fixe de 1/60 s. Rien n'est simulé pour un engin
+  jamais utilisé.
 - **Sommeil** : un avion est endormi par Rapier ; un engin terrestre après une
   seconde de repos, réveillé si quelque chose le heurte. Au repos, il rapporte `v`
   et `omega` nuls (sinon le résidu du solveur ferait monter l'engin chez les
@@ -202,7 +198,7 @@ freins serrés. Aucun client ne simule d'engin vide.
 pivot, attelage, murs, marches, chutes), `test-track-suspension.mjs`,
 `test-tank-recoil.mjs` (rayons de l'œil vers le tube à six élévations),
 `test-tank-wheels.mjs`, `test-truck-wheels.mjs`, `test-castor-wheels.mjs`,
-`test-parked-host.mjs`, `test-ecs-host.mjs`, `test-start-pad.mjs`, `test-aircraft-wheels.mjs`. Coût
+`test-ecs-host.mjs`, `test-ecs-host-aircraft.mjs`, `test-start-pad.mjs`, `test-aircraft-wheels.mjs`. Coût
 mesuré sous Node : environ 0,03 ms par pas de 1/120 s pour un Castor.
 
 Les réglages restent à valider au ressenti, à plusieurs et en réseau dégradé.

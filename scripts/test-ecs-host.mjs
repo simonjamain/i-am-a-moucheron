@@ -1,5 +1,5 @@
 // The server's ECS world for the vehicles nobody drives (server/ecs-host.ts): the ground
-// vehicles' cases of test-parked-host.mjs, which hosted them before, then the same through Game.
+// vehicles (the aircraft: test-ecs-host-aircraft.mjs), then the same through Game.
 import assert from 'node:assert/strict';
 import { Game, loadServerPhysics } from '../server/game.js';
 import { EcsVehicleHost, ECS_HOSTED } from '../server/ecs-host.ts';
@@ -23,7 +23,7 @@ const run = (host, seconds, from = 0) => {
   for (; t < from + seconds * 1000; t += 50) updates = updates.concat(host.step(t));
   return { t, updates };
 };
-assert.deepEqual([...ECS_HOSTED], TYPES);
+for (const type of TYPES) assert.ok(ECS_HOSTED.has(type), type);
 
 // 1. Flat floor and a 7° slope, nose uphill and downhill: brakes on, it settles where it was
 // left, is not destroyed, and is put to sleep.
@@ -177,7 +177,6 @@ for (const type of TYPES)
     game.advance(room);
   }
   assert.ok(room.ecsHost?.has(v.id), "in the room's ECS world");
-  assert.ok(!room.parkedHost?.has(v.id), 'not in the parked host');
   assert.ok(room.ecsHost.asleep(v.id), 'asleep at rest');
   assert.ok(v.state.hp > 0, 'not damaged');
   assert.deepEqual(v.state.v, [0, 0, 0], 'no motion reported');

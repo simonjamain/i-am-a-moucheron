@@ -6,7 +6,7 @@ import { MAP } from '../src/scale.ts';
 import { VEHICLES } from '../src/fleet.ts';
 import { loadRapier } from '../src/physics-world.ts';
 import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig, heliSpec } from '../src/heli-physics.ts';
-import { ParkedHost } from '../src/parked-host.ts';
+import { EcsVehicleHost } from '../server/ecs-host.ts';
 
 const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
 const m = (v) => MAP.metres(v);
@@ -118,7 +118,7 @@ for (const type of HELI_TYPES) {
     ['nose uphill', 1],
     ['nose downhill', -1],
   ]) {
-    const host = new ParkedHost(RAPIER, null, []);
+    const host = new EcsVehicleHost(RAPIER, null, []);
     const slope = (7 * Math.PI) / 180;
     host.physics.world.createCollider(
       RAPIER.ColliderDesc.cuboid(40, 0.5, 40)

@@ -35,7 +35,7 @@ extra.live = () => {
 };
 extra.sync(motionRoom, flightPilot, { mode: 'flight', state: flightVehicle.state });
 extra.live = originalLive;
-// Every vehicle left by its pilot is simulated by the server (src/parked-host.ts), the
+// Every vehicle left by its pilot is simulated by the server (server/ecs-host.ts), the
 // helicopters included: no client's report for a vacant hull is accepted, host or not.
 const emptyVehicle = extra.createVehicle(motionRoom, 'helicopter', 'purchase');
 const elected = [...motionRoom.pilots.values()].sort((x, y) => x.id.localeCompare(y.id))[0];
