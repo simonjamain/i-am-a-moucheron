@@ -7,6 +7,9 @@ dist_root="$project_root/dist"
 rm -rf "$dist_root"
 mkdir -p "$dist_root"
 cp -R "$project_root/server" "$project_root/src" "$dist_root/"
+# The ECS core the server imports through src/ecs.ts (docs/ecs.md), with its licence.
+mkdir -p "$dist_root/vendor"
+cp "$project_root/vendor/bitecs.js" "$project_root/vendor/bitecs-LICENSE.txt" "$dist_root/vendor/"
 cp "$project_root/package.json" "$project_root/package-lock.json" \
   "$project_root/VERSION" "$dist_root/"
 # The package is already assembled: no development tool or source checkout required.
