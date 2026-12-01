@@ -2,14 +2,14 @@
 
 Les avions à voilure fixe (`PLANE_TYPES` : biplan `fighter`, bombardier biplan
 `bomber`, `lightfighter`, `medbomber`, `interceptor`, `spitfire`) sont des corps
-rigides Rapier pilotés par des forces (`src/plane-physics.ts`, classe `PlaneRig`).
+rigides Rapier pilotés par des forces (`src/vehicles/plane-physics.ts`, classe `PlaneRig`).
 Unités, chargement et engins sans pilote : [physique Rapier](physics-engine.md) ;
 hélicoptères : [vol des hélicoptères](heli-physics.md).
 
 ## Un modèle par avion
 
 `scripts/measure-aircraft.mjs` mesure chaque modèle et écrit
-`src/aircraft-geometry.ts` (unités de modèle) : moyeux des roues, point d'appui de
+`src/vehicles/aircraft-geometry.ts` (unités de modèle) : moyeux des roues, point d'appui de
 la queue, boîtes autour des îlots du maillage (fuselage, ailes, empennage,
 dérive), centre de masse. Le biplan garde ses valeurs réglées à la main et
 validées en vol ; pour les autres, une boîte est relevée au-dessus de la droite
@@ -25,7 +25,7 @@ en tire :
 
 Les roues principales sont des pièces du modèle (`wheelL` / `wheelR`, moyeux
 compris, `scripts/rig-biplane-wheels.mjs`, `scripts/rig-aircraft-wheels.mjs`), fixes en
-direction : `poseWheels` (`src/aircraft-wheels.ts`) les monte selon la compression des
+direction : `poseWheels` (`src/vehicles/aircraft-wheels.ts`) les monte selon la compression des
 ressorts et les fait tourner avec la vitesse au sol ; les avions des autres
 joueurs montrent les ressorts affaissés au sol et détendus en vol
 (`parkedCompression`).
@@ -37,7 +37,7 @@ modèle suit les jeux de vol arcade
 [vazgriz/FlightSim](https://github.com/vazgriz/FlightSim) (portance et traînée
 induite selon l'angle d'attaque, direction par vitesse angulaire visée) et
 [brihernandez/MouseFlight](https://github.com/brihernandez/MouseFlight) (visée à
-la souris par « instructeur », `src/mouse-flight.ts`).
+la souris par « instructeur », `src/vehicles/mouse-flight.ts`).
 
 - **Échelle.** Les formules sont écrites en mètres de référence (le biplan décroche
   à 17 m/s et plafonne vers 52 m/s) puis converties par `K` (mètres physiques par
@@ -85,7 +85,7 @@ s'entend : [rubans d'air](air-ribbons.md).
 
 ## Vérifier
 
-`scripts/test-plane-physics.mjs` : courbe de portance, croisière en palier,
+`src/vehicles/plane-physics.test.mjs` : courbe de portance, croisière en palier,
 décollage, décrochage, atterrissage sur une pente de 7°, piqué contre le sol,
 visée à la souris (virages jusqu'à 170°) sans décrocher.
 `scripts/test-aircraft-wheels.mjs` : roues et compression.

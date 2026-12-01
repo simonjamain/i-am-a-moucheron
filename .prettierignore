@@ -1,9 +1,9 @@
 node_modules/
 dist/
 .local/
-src/route-obstacles.js
+
 # Fichiers générés par les scripts d import (ne pas éditer à la main)
-src/character-*data.ts
-src/howitzer-data.ts
-src/meshy-brick-data.ts
-src/changelog-recent.ts
+src/characters/client/character-*data.ts
+src/defenses/client/howitzer-data.ts
+src/defenses/client/meshy-brick-data.ts
+src/app/client/changelog-recent.ts

@@ -1,16 +1,16 @@
 # Entités, composants, systèmes (ECS)
 
 Architecture cible du jeu : tout le jeu passe dans un seul système, une tranche à la fois.
-Aujourd'hui existent le noyau (`src/ecs.ts` sur bitECS), la réplication par deltas acquittés
-(`src/ecs-replication.ts`) et les engins sur Rapier (`src/ecs-vehicles.ts`). **En partie, le
+Aujourd'hui existent le noyau (`src/engine/ecs/ecs.ts` sur bitECS), la réplication par deltas acquittés
+(`src/engine/ecs/ecs-replication.ts`) et les engins sur Rapier (`src/vehicles/ecs-vehicles.ts`). **En partie, le
 serveur simule les engins terrestres sans pilote dans le monde ECS de la salle**
-(`server/ecs-host.ts`) ;
+(`src/vehicles/server/ecs-host.ts`) ;
 le reste (autres engins, client, protocole) est encore l'ancien code.
 
 ## Pourquoi
 
 Le code actuel varie les comportements par branches (`kind === 'gatling'`) dans des fichiers de
-plusieurs milliers de lignes (`server/game.js`, `src/client.js`), ce qui le rend ingérable. Une
+plusieurs milliers de lignes (`src/app/server/game.js`, `src/app/client/client.js`), ce qui le rend ingérable. Une
 entité est ici **ce que ses composants disent qu'elle est** : un nouveau type s'ajoute par
 déclaration, sans toucher au code générique. La performance passe en premier, la lisibilité
 juste derrière ; l'ECS ne règle pas à lui seul les goulots du rendu ni du réseau, mais il donne
@@ -21,15 +21,15 @@ un modèle de données sur lequel les traiter.
 - **bitECS 0.4.0**, paquet npm à version fixe :
   entités, composants, requêtes (`And`, `Or`, `Not`), relations (exclusives, à suppression
   automatique, hiérarchies), modèles (`addPrefab`, `IsA`), observateurs (`onAdd`, `onRemove`,
-  `onSet`, `onGet`). Le jeu ne l'appelle qu'à travers `src/ecs.ts`, qui fixe nos choix.
+  `onSet`, `onGet`). Le jeu ne l'appelle qu'à travers `src/engine/ecs/ecs.ts`, qui fixe nos choix.
 - **Flecs** sert de référence de concepts pour ce que bitECS ne couvre pas : ordre des systèmes
   (bitECS : « No formal concept of systems, only queries »), détection de changements, outils
   d'inspection. Chaque emprunt se vérifie dans sa documentation au moment du besoin.
-- **Écarts vérifiés dans le code de bitECS 0.4.0**, couverts par `scripts/test-ecs.mjs` :
+- **Écarts vérifiés dans le code de bitECS 0.4.0**, couverts par `src/engine/ecs/ecs.test.mjs` :
   - son versionnage (`withVersioning`) **perd des entités vivantes** dès que des identifiants
     sont recyclés : sa table `sparse` est écrite avec l'identifiant versionné et lue avec
     l'identifiant nu (code de 0.4.0 et de sa branche `main`). Sur le serveur, l'ajout suivant
-    levait « Cannot add component » dans `Game.advance`. `src/ecs.ts` n'utilise donc pas ce
+    levait « Cannot add component » dans `Game.advance`. `src/engine/ecs/ecs.ts` n'utilise donc pas ce
     versionnage : bitECS ne voit que des emplacements nus, et la génération (12 bits) est tenue
     par notre couche ;
   - `withVersioning()` sans argument donne d'ailleurs 8 bits de génération, pas les 12 que sa
@@ -83,7 +83,7 @@ un modèle de données sur lequel les traiter.
    pour un seul flottant modifié (mesuré).
    Pour le relais partagé des mouvements, que le serveur encode une fois pour toute la salle,
    des deltas acquittés par destinataire coûteraient un encodage par client et des accusés :
-   le relais envoie plutôt des deltas contre une image clé périodique (`src/motion-relay.ts`,
+   le relais envoie plutôt des deltas contre une image clé périodique (`src/engine/net/motion-relay.ts`,
    [mouvements](udp-server.md#mouvements)), cumulatifs et sans accusé. `DeltaSender` reste pour
    une réplication propre à un destinataire.
 
@@ -113,7 +113,7 @@ Sources : [EnTT `entity.hpp`](https://raw.githubusercontent.com/skypjack/entt/ma
 
 ## Prototype : l'engin piloté
 
-`scripts/test-ecs-vehicle.mjs` fait jouer un serveur, un conducteur et un spectateur autour
+`src/vehicles/ecs-vehicles.test.mjs` fait jouer un serveur, un conducteur et un spectateur autour
 d'un Castor sur son rig Rapier :
 
 1. sans conducteur, le serveur le simule et il se pose sur place ;
@@ -144,15 +144,15 @@ répliquées, l'interpolation des engins distants n'est pas reprise, un engin di
    nouveau, dans la phase qui convient.
 4. Ajouter un test sous Node qui crée l'entité et fait tourner les systèmes.
 
-L'exemple de référence est `src/ecs-vehicles.ts` et son test ; copier ce qui marche vaut mieux
+L'exemple de référence est `src/vehicles/ecs-vehicles.ts` et son test ; copier ce qui marche vaut mieux
 que suivre une règle.
 
-## Engins sans pilote : `server/ecs-host.ts`
+## Engins sans pilote : `src/vehicles/server/ecs-host.ts`
 
 `EcsVehicleHost` est le monde ECS d'une salle pour les engins que personne ne pilote (`sync`,
 `step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les types (`ECS_HOSTED`) : les engins
 terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une table par type
-(`RIGS`, `src/ecs-vehicles.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un
+(`RIGS`, `src/vehicles/ecs-vehicles.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un
 seul monde Rapier :
 
 - horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
@@ -185,8 +185,8 @@ tranche qu'elle migre. Le modèle est validé d'abord sur ses cas les plus durs 
    par deltas ;
 2. un type très nombreux (créatures au sol : stockage dense, réplication, interpolation).
 
-Viennent ensuite les tourelles, les projectiles, le reste des engins, puis `server/game.js` et
-`src/client.js` par domaine. Chaque tranche se mesure avant et après
+Viennent ensuite les tourelles, les projectiles, le reste des engins, puis `src/app/server/game.js` et
+`src/app/client/client.js` par domaine. Chaque tranche se mesure avant et après
 ([performance](performance.md)) ; les traces d'une session de jeu servent de référence.
 
 ## Points ouverts

@@ -25,7 +25,7 @@ voulu, tant que l’information vitale reste accessible quand on en a besoin.
 
 Seul le **viseur** est permanent. Tout le reste doit justifier sa présence à l’écran.
 
-Exception demandée : le **compteur d’images par seconde**, en haut à droite, outil de diagnostic. Il est dessiné dans le canvas du jeu (`src/fps-counter.ts`), pas dans le HTML, discret (texte papier sur fond sombre translucide).
+Exception demandée : le **compteur d’images par seconde**, en haut à droite, outil de diagnostic. Il est dessiné dans le canvas du jeu (`src/engine/render/fps-counter.ts`), pas dans le HTML, discret (texte papier sur fond sombre translucide).
 
 ### Pistes par information
 
@@ -67,13 +67,13 @@ remplir, signatures, tampons, cachets « APPROUVÉ ».
 
 Tous les documents du jeu sont en papier :
 
-| Document                                             | Case à cocher (jamais d’office)                  |
-| ---------------------------------------------------- | ------------------------------------------------ |
-| Bon de commande de l’atelier                         | un motif, `purchaseMotives()`                    |
-| Prospectus de la banque, après le choix de l’offre   | la reconnaissance de dette, `loanConsent(waves)` |
-| Coupe-file VIP du purgatoire (vigile)                | aucune (signature seule, paiement)               |
-| Ordre de refonte d’une tourelle auto                 | une variante, `UpgradeUI` (`src/upgrade-ui.ts`)  |
-| Dossiers de prise de poste et de retour, lit, autres | aucune (signature seule)                         |
+| Document                                             | Case à cocher (jamais d’office)                                 |
+| ---------------------------------------------------- | --------------------------------------------------------------- |
+| Bon de commande de l’atelier                         | un motif, `purchaseMotives()`                                   |
+| Prospectus de la banque, après le choix de l’offre   | la reconnaissance de dette, `loanConsent(waves)`                |
+| Coupe-file VIP du purgatoire (vigile)                | aucune (signature seule, paiement)                              |
+| Ordre de refonte d’une tourelle auto                 | une variante, `UpgradeUI` (`src/defenses/client/upgrade-ui.ts`) |
+| Dossiers de prise de poste et de retour, lit, autres | aucune (signature seule)                                        |
 
 Seul le **bon de commande** demande un motif. Chaque commande tire trois motifs au hasard
 dans `PURCHASE_MOTIVE_POOL`, puis propose toujours « Convenance personnelle
@@ -84,11 +84,11 @@ pas de motif (elle ne juge pas, elle prélève) : une seule case reconnaît que 
 sur l’équipe pendant ses vagues. L’**ordre de refonte** d’une tourelle propose une case par variante de son arbre ; signé sans assez d’argent dans la caisse, il reçoit le tampon « REFUSÉ » et rien n’est envoyé. Les autres documents se signent tels quels. Une signature
 acceptée reçoit le tampon « APPROUVÉ » sur la feuille, qui s’efface pendant que la partie
 reprend.
-Composant partagé : `src/paper-form.ts` (cases, coche au crayon, tampons). `BedUI`
-(`src/bed-ui.ts`, contrat du lit) sert de base au bon de commande (`src/purchase-ui.ts`),
-au coupe-file VIP (`src/vip-pass-ui.ts`) et à l'ordre de refonte (`src/upgrade-ui.ts`) ;
+Composant partagé : `src/economy/client/paper-form.ts` (cases, coche au crayon, tampons). `BedUI`
+(`src/economy/client/bed-ui.ts`, contrat du lit) sert de base au bon de commande (`src/economy/client/purchase-ui.ts`),
+au coupe-file VIP (`src/purgatory/client/vip-pass-ui.ts`) et à l'ordre de refonte (`src/defenses/client/upgrade-ui.ts`) ;
 le dossier est rendu par `renderPaper`
-(`src/client.js`) et le prospectus bancaire par `src/bank-ui.ts` (coupons cochés au crayon,
+(`src/app/client/client.js`) et le prospectus bancaire par `src/economy/client/bank-ui.ts` (coupons cochés au crayon,
 tampons « SIGNÉ » et « PAYÉ » sur le contrat et ses échéances). Le banquier s’ouvre à
 distance (touche N, « ligne directe ») ; un guichet visable dans le bureau viendra avec les
 autres objets. Jetons (`--paper`, `--ink`, `--pencil`, `--stamp-ink`, `--typewriter`) et
@@ -115,10 +115,10 @@ rond au sol : seul un objet réel est interactif, et l’engin s’aborde par to
 - Les **installations** suivent le même principe : DCA fixes, canon anti-matériel et lits
   s’utilisent en les visant ; l’objet entier prend le contour.
 
-En jeu sur **tous les engins** : postes et zones de visée dans `src/seat-posts.ts` (un poste
+En jeu sur **tous les engins** : postes et zones de visée dans `src/vehicles/seat-posts.ts` (un poste
 par siège, posé sur la vraie pièce : verrière, trappe du conducteur, tourelle ; la cabine du
 Castor volant donne la première des trois places passagers libre), contour dans
-`src/post-highlight.ts`. Le rayon retient d’abord la pièce réellement touchée (la
+`src/vehicles/post-highlight.ts`. Le rayon retient d’abord la pièce réellement touchée (la
 mitrailleuse sur le toit plutôt que la tourelle qui l’entoure) ; les sphères de visée
 ajoutent de la marge autour des petites pièces, sauf si l’engin les cache. Le contour est
 tracé à l’écran, par-dessus l’image, autour de la silhouette du poste : aucun volume n’est ajouté au modèle. Ce tracé

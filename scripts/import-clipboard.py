@@ -3,7 +3,7 @@ Usage: python3 -I scripts/import-clipboard.py assets/originals/clipboard/Clipboa
 
 The source GLB (THREE.GLTFExporter, 104 triangles, three plain materials, no
 texture) stays out of Git in assets/originals/ (ignored). This writes
-src/clipboard-data.ts: positions and normals in metres, triangles grouped by
+src/characters/client/clipboard-data.ts: positions and normals in metres, triangles grouped by
 material colour.
 
 Frame: Y up, the board lying flat, its bottom at y = 0 and centred in x and z;
@@ -20,7 +20,7 @@ import numpy as np
 
 SOURCE_SHA256 = '502a61ce32aa1bb1de2e1c82ab8b0eddc5d7165f24e6f48973579cffd37d234e'
 CLIPBOARD_LENGTH = 0.32  # metres, clip included
-OUT = Path(__file__).resolve().parent.parent / 'src' / 'clipboard-data.ts'
+OUT = Path(__file__).resolve().parent.parent / 'src' / 'characters' / 'client' / 'clipboard-data.ts'
 
 
 def accessor(gltf, binary, index):

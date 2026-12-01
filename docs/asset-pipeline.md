@@ -64,10 +64,10 @@ Vite. Conventions communes :
   (entiers 16 bits), selon l'importeur.
 - **Repère** : Y vers le haut ; l'avant d'un véhicule ou d'une arme (souvent −X ou +Z
   chez Meshy) est tourné vers −Z du jeu sans miroir, contact au sol à −`gear` pour les
-  véhicules, échelle fixée par l'envergure ou la longueur du profil de `src/fleet.ts`.
+  véhicules, échelle fixée par l'envergure ou la longueur du profil de `src/vehicles/fleet.ts`.
 - **Squelettes** : les créatures gardent le rig Meshy (os et matrices de liaison) ;
   l'import peut corriger des poids ou ajouter des os d'ailes, sans toucher géométrie,
-  UV ni texture. L'animation est procédurale (`src/rigged-creature.ts`) sauf clip
+  UV ni texture. L'animation est procédurale (`src/engine/render/rigged-creature.ts`) sauf clip
   fourni.
 - **Retouches de rig** : des scripts `scripts/rig-*.mjs`, `split-vehicle-parts.mjs` et
   `attach-castor-rims.py` réorganisent ensuite les pièces d'un module existant (roues,

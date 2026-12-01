@@ -18,48 +18,35 @@ casser temporairement est permis, garder deux façons de faire ne l'est pas.
 - **Textes joueur** en français, regroupés par domaine (`<domaine>/client/messages.ts`) au
   fil du refactoring, pour une traduction ultérieure.
 
-## Arborescence cible
+## Arborescence
 
-```
-src/
-  engine/          ecs/, physics/, net/ : rien de spécifique au jeu
-  common/          composants partagés par au moins deux domaines (Transform, Health…)
-  <domain>/        vehicles, creatures, combat, economy, waves, characters, office, purgatory…
-    *.ts           modèle partagé : composants, systèmes, règles
-    client/        rendu, entrées, HUD du domaine
-    server/        part serveur du domaine
-  app/
-    client/        point d'entrée navigateur, ordre des systèmes côté client
-    server/        point d'entrée Node, salles, ordre des systèmes côté serveur
-tests/ ou à côté du module : *.test.ts, lancés par node --test
-```
-
-Règles : un domaine n'importe pas un autre domaine (il passe par `common/` ou `engine/`) ;
-l'ordre des systèmes de chaque côté est déclaré dans un seul fichier de `app/` ;
-un petit domaine peut tenir dans un seul fichier.
+Voir [architecture](../code-structure.md).
 
 ## Étapes
 
 1. **Table rase** (fait) : 214 → 40 tests, `node --test`, CI en deux jobs (`Docker build`
    requis, `Checks`), instructions réécrites (`AGENTS.md`, `CONTRIBUTING.md`).
 2. **Vite** (fait) : remplace l'assembleur ; `three`, `bitecs` et Rapier depuis npm,
-   `vendor/` supprimé ; le serveur sert `dist/` en production (`server/client-assets.ts`)
+   `vendor/` supprimé ; le serveur sert `dist/` en production (`src/app/server/client-assets.ts`)
    et passe par Vite en développement ; l'aperçu `ui-review.html` est abandonné.
-3. **Grand déplacement** : une table ancien → nouveau chemin appliquée par script
-   (`git mv` puis réécriture des imports) ; `client.js` et `server/game.js` déplacés tels quels.
-4. **Cadre** : `docs/architecture.md` (arborescence, où mettre quoi, recette d'une entité),
-   exemple de référence `vehicles/` nettoyé (composants transverses vers `common/`).
-5. **Découpage par domaine** de `client.js` et `server/game.js`, en passant chaque domaine à
+3. **Grand déplacement** (fait) : 306 fichiers rangés par domaine par script (`git mv` puis
+   réécriture des chemins) ; `server/` absorbé dans `src/app/server/` et les `*/server/` ;
+   tests à côté de leur module. Arborescence et règles : [architecture](../code-structure.md).
+   Le classement client/partagé est automatique (DOM, rendu, utilisé par le serveur) :
+   à corriger au fil du découpage.
+4. **Cadre** : recette d'une entité dans [ECS](../ecs.md), exemple de référence `vehicles/`
+   nettoyé (composants transverses `Transform`, `Motion`, `Authority` vers `engine/ecs/`).
+5. **Découpage par domaine** de `client.js` et `src/app/server/game.js`, en passant chaque domaine à
    l'ECS ; d'abord l'engin piloté côté client et l'interpolation des engins distants.
 
 ## Dette connue
 
 - Les pages de `docs/` citent encore environ 90 scripts de test supprimés à l'étape 1 (texte,
-  pas des liens) : à reprendre page par page à l'étape 3, quand les chemins changent de toute façon.
-- `scripts/test-*.mjs` importent `../src/…` et `../server/…` : à déplacer à côté de leur
-  module à l'étape 3.
+  pas des liens) : à reprendre page par page au fil du découpage par domaine.
+- Défauts révélés par le typage, non corrigés (`PurchaseUI.open`…) : historique Git de
+  l'ancienne note `docs/tasks/typescript-migration.md`.
 
 ## État
 
 - Branche de travail : voir les PR ouvertes du dépôt.
-- Prochaine action : étape 3.
+- Prochaine action : étape 4.

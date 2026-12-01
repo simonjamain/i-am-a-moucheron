@@ -11,8 +11,8 @@ outputs/
 /assets/optimized/
 .site/
 VERSION
-server/assets.js
-src/changelog-recent.ts
+
+src/app/client/changelog-recent.ts
 # Captures des scénarios navigateur (e2e-loading)
 /work/
 

@@ -1,7 +1,7 @@
-// Measures the aircraft models for the physics (src/plane-physics.ts): where the main
+// Measures the aircraft models for the physics (src/vehicles/plane-physics.ts): where the main
 // wheels are, where the tail rests on the ground, and a box around each part of the
 // airframe, all in model units (x to the right, y up, the nose towards -z). Writes
-// src/aircraft-geometry.ts. The biplane fighter keeps its hand-fitted values (checked by
+// src/vehicles/aircraft-geometry.ts. The biplane fighter keeps its hand-fitted values (checked by
 // the user in flight); the others are measured on the mesh islands.
 //
 //   node scripts/measure-aircraft.mjs [--dry-run]
@@ -152,7 +152,7 @@ export function measure(data) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = { fighter: FIGHTER };
   for (const [type, [file, name]] of Object.entries(MODELS)) {
-    const module = await import(pathToFileURL('src/' + file).href);
+    const module = await import(pathToFileURL('src/vehicles/client/' + file).href);
     out[type] = measure(module[name]);
     const parts = BOX_SPLITS[type];
     if (parts) out[type].boxes = out[type].boxes.flatMap((b) => parts[b.name] ?? [b]);
@@ -166,5 +166,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     'export const AIRCRAFT_GEOMETRY: Readonly<Record<string, AircraftGeometry>> = ' +
     JSON.stringify(out, null, 2) +
     ';\n';
-  if (process.argv[2] !== '--dry-run') writeFileSync('src/aircraft-geometry.ts', text);
+  if (process.argv[2] !== '--dry-run') writeFileSync('src/vehicles/aircraft-geometry.ts', text);
 }

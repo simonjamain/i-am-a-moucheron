@@ -6,15 +6,15 @@ Node applique les règles partagées en RAM ([confiance](trust-model.md)).
 
 ## Dégâts
 
-- PV des espèces : [bestiaire](enemy-bestiary.md) (`ENEMY_TYPES`, `src/waves.ts`). Un
+- PV des espèces : [bestiaire](enemy-bestiary.md) (`ENEMY_TYPES`, `src/waves/waves.ts`). Un
   joueur a 100 PV ; les PV d’un véhicule (`vehicleMaxHP`, 100 par défaut) sont
   indépendants des PV personnels et détruire le véhicule tue ses occupants.
-- Dégâts par projectile : `PROJECTILES` (`src/projectiles.ts`) ; la famille `mg`
+- Dégâts par projectile : `PROJECTILES` (`src/combat/projectiles.ts`) ; la famille `mg`
   (chasseurs, hélicoptère, MG supérieure du char) inflige 75, valeur par défaut d’un
   impact déclaré sans montant. Personne n’a d’arme à pied : le serveur ignore un impact
   (`hit`, `friendly-hit`) déclaré par un joueur à pied, sauf les balles de la DCA haute
   cadence tenue depuis son poste.
-- Obus de flak (`src/combat.ts`) : au contact direct, 200 dégâts à sa seule cible puis il
+- Obus de flak (`src/combat/combat.ts`) : au contact direct, 200 dégâts à sa seule cible puis il
   disparaît (`shellImpact`) ; sinon sa fusée programmée explose, 80 dégâts au centre,
   décroissance linéaire jusqu’à 20 au bord inclus, zéro au-delà (`blastDamage`). Les
   obstacles masquent le souffle ; un projectile supprimé ne déclenche aucun second
@@ -50,9 +50,9 @@ quitte son poste. Un joueur n’a qu’une demande en cours.
 
 - `scripts/test-backlog.mjs` : PV des espèces, échelle des dégâts, classification des
   obus (contact, distance de sécurité, obstacle).
-- `scripts/test-ram-game.mjs`, `scripts/test-b3-crew.mjs` : échanges de poste côté
+- `src/app/server/ram-game.test.mjs`, `scripts/test-b3-crew.mjs` : échanges de poste côté
   serveur.
-- `scripts/test-seat-contracts.mjs` : variantes de documents (et séquence sonore des
+- `src/economy/seat-contracts.test.mjs` : variantes de documents (et séquence sonore des
   gains, voir [économie](economy.md#revenus)).
 - `scripts/test-purgatory-sky.mjs` : tirs dans le ciel du purgatoire.
 

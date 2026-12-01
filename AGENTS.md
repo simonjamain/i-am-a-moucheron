@@ -13,7 +13,7 @@ façons de faire la même chose ne l'est pas : chaque PR supprime l'ancien code 
 - **ECS** : tout le jeu passe dans un seul modèle entités-composants-systèmes ([ECS](docs/ecs.md)).
   Un comportement varie par composition de composants, jamais par `if (kind === …)`.
 - **Domaine d'abord** : le code d'une fonctionnalité vit dans son dossier de domaine, avec ses
-  parties partagées, client et serveur ; la cible est décrite dans la note du chantier.
+  parties partagées, client et serveur ; règles dans [architecture](docs/code-structure.md).
 - **Confiance envers les joueurs** : aucun code anti-triche ([confiance](docs/trust-model.md)).
   Le serveur garde les règles partagées et la robustesse des entrées, rien de plus.
 
@@ -23,13 +23,13 @@ façons de faire la même chose ne l'est pas : chaque PR supprime l'ancien code 
   commentaires en anglais. Textes montrés au joueur : en français pour l'instant, regroupés
   par domaine plutôt que dispersés dans le code, pour pouvoir les traduire plus tard.
 - Fichiers générés, jamais édités à la main : `VERSION`, `dist/`,
-  `src/changelog-recent.ts`, `src/*-data.ts`, `src/vehicle-anchors.ts`.
+  `src/app/client/changelog-recent.ts`, `src/*-data.ts`, `src/vehicles/vehicle-anchors.ts`.
 
 ## Tests
 
 - On teste un comportement qu'on ne voit pas en jouant : réseau, autorité, physique, règles.
 - On ne teste pas le texte du code source, ni des valeurs de réglage, ni un rendu.
-- `npm test` lance `node --test` ; un nouveau test se nomme `scripts/test-*.mjs`, rien à
+- `npm test` lance `node --test` ; un nouveau test se nomme `<module>.test.mjs`, à côté du module, rien à
   enregistrer ailleurs. `npm run check` ajoute format, types et liens de doc ; `npm run e2e`
   fait jouer deux Chromium dans une salle.
 

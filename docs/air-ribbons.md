@@ -4,7 +4,7 @@ L'approche du décrochage s'annonce dans le monde, pas sur l'écran : le texte
 « DÉCROCHAGE » du HUD (`stallWarning`) n'apparaît qu'une fois l'avion décroché
 (`PlaneRig.stall` sous 0,8). À l'approche du décrochage, des **rubans d'air** blancs quittent les
 ailes de l'avion, et un **frottement d'air** de plus en plus présent se fait entendre.
-Tout le monde les voit et les entend sur tous les avions (`src/air-ribbons.ts`,
+Tout le monde les voit et les entend sur tous les avions (`src/vehicles/air-ribbons.ts`,
 boucle `airflow`).
 
 ## État de l'air

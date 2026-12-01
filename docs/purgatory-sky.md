@@ -9,11 +9,11 @@ on en redescend. Décor : [décor du purgatoire](purgatory-scene.md) ; file et g
 
 Code :
 
-- `src/sky-passage.ts` : plancher du ciel, passage, blanc de la traversée, solides du nuage ;
-- `src/sky-targets.ts` : cibles des tirs ;
-- `src/purgatory-scene.ts` : lieu, brume du ciel ;
-- `src/purgatory-queue.ts` : `STAFF_HP`, `isStaff`, guichets fermés ;
-- `server/game.js` : `purgatoryHit`, `soulBoard`, état `staff` ;
+- `src/office/sky-passage.ts` : plancher du ciel, passage, blanc de la traversée, solides du nuage ;
+- `src/combat/sky-targets.ts` : cibles des tirs ;
+- `src/purgatory/client/purgatory-scene.ts` : lieu, brume du ciel ;
+- `src/purgatory/purgatory-queue.ts` : `STAFF_HP`, `isStaff`, guichets fermés ;
+- `src/app/server/game.js` : `purgatoryHit`, `soulBoard`, état `staff` ;
 - `client.js` : `setSkyView`, `flightPassage`, `purgatoryTargets`, `soulBoardingPosts`.
 
 ## La mort, un passage
@@ -50,7 +50,7 @@ comme au bureau.
   de la base.
 - **Un marcheur qui tombe du nuage** (le bord n’a pas de mur pour les vivants) retombe
   de même au-dessus de la base, en chute libre : Espace ouvre le parachute.
-- Les appareils garés vides, simulés par le serveur (`server/ecs-host.ts`), suivent les
+- Les appareils garés vides, simulés par le serveur (`src/vehicles/server/ecs-host.ts`), suivent les
   mêmes règles.
 
 ## Ce que l’on voit
@@ -86,7 +86,7 @@ comme au bureau.
 
 Les tirs des vivants (balles, obus de DCA, bombes, roquettes, missiles) touchent dans le
 ciel les âmes d’insectes de la file, Saint Pierre et le vigile (`purgatoryTargets`,
-sphères dans un monde Rapier (`SkyTargets`, `src/sky-targets.ts`) ; balles : `SkyTargets.nearest`, explosions : `SkyTargets.blast`, dégâts de souffle usuels).
+sphères dans un monde Rapier (`SkyTargets`, `src/combat/sky-targets.ts`) ; balles : `SkyTargets.nearest`, explosions : `SkyTargets.blast`, dégâts de souffle usuels).
 Le tireur rapporte ses coups (`purgatory-hit`), comptés une fois par tir et par cible.
 
 - **Une âme d’insecte touchée est libérée aussitôt**, comme servie au guichet : elle

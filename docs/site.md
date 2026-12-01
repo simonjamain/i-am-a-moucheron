@@ -29,7 +29,7 @@ rechargé à chaud de `.site/src`, à régénérer après modification des sourc
   sous les noms `projet.md`, `contribuer.md` et `agents.md` ;
 - réécrit les liens entre documents pour cette disposition ; un lien vers un fichier
   de code (`src/…`, `scripts/…`) ouvre ce fichier sur GitHub ;
-- génère **Nouveautés** depuis `src/changelog.ts` (le même historique qu'en jeu, fragments récents compris),
+- génère **Nouveautés** depuis `src/app/client/changelog.ts` (le même historique qu'en jeu, fragments récents compris),
   la **Galerie visuelle** (toutes les images de `docs/` et les pages qui les utilisent),
   la **Santé de la documentation** (fraîcheur, renvois, pages hors menu ou au titre daté).
 

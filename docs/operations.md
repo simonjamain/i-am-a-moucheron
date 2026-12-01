@@ -23,14 +23,14 @@ npm start           # serveur de production, sert dist/
 ```
 
 Node 22.18+. `scripts/build-info.ts` (appelé par Vite et `npm test`) écrit `VERSION` et
-`src/changelog-recent.ts` depuis l'historique Git ([nouveautés](changelog.md)).
-Le serveur sert `dist/` depuis la mémoire (`server/client-assets.ts`) : fichiers de
+`src/app/client/changelog-recent.ts` depuis l'historique Git ([nouveautés](changelog.md)).
+Le serveur sert `dist/` depuis la mémoire (`src/app/server/client-assets.ts`) : fichiers de
 `/assets/` à empreinte, en cache permanent ; page d'entrée sans cache.
 
 ## Tests
 
-`npm test` écrit la version puis lance `node --test` sur `scripts/test-*.mjs`, chaque fichier dans
-son propre processus. `node --test scripts/test-ecs.mjs` en lance un seul. Les tests
+`npm test` construit le client puis lance `node --test` sur `src/**/*.test.mjs`, chaque fichier dans
+son propre processus. `node --test src/engine/ecs/ecs.test.mjs` en lance un seul. Les tests
 couvrent ce qu'on ne voit pas en jouant : ECS, réseau, physique, règles ([AGENTS](../AGENTS.md#tests)).
 Un test qui ouvre un port prend le port 0 ou une plage UDP qui lui est propre.
 
@@ -76,5 +76,5 @@ pas une partie UDP sur son réseau ; le chargement du client, les panneaux et la
 Three.js restent testables, et les images comparatives des modèles sont des projections
 CPU. Pointer Lock, confort du pilotage, tactile, écoute, charge maximale et WAN se
 vérifient sur le VPS. La capacité configurée (128 connexions, `maxConnections` de
-`server/index.js`) ne prouve pas les performances à cette charge ; la cible de jeu reste
+`src/app/server/index.js`) ne prouve pas les performances à cette charge ; la cible de jeu reste
 un groupe de 5 à 10 joueurs ([performances](performance.md)).

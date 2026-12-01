@@ -85,6 +85,6 @@ comptées.
 
 ## Code
 
-`server/stats.ts` (registre, rapport, persistance), `server/stats-page.ts` (page),
-`server/game.js` (`statSeat`, `creditEnemy`, `sampleStats` et les points d'attribution),
-`src/paid-service.ts` (`spentBy`). Test : `scripts/test-stats.mjs`.
+`src/app/server/stats.ts` (registre, rapport, persistance), `src/app/server/stats-page.ts` (page),
+`src/app/server/game.js` (`statSeat`, `creditEnemy`, `sampleStats` et les points d'attribution),
+`src/economy/paid-service.ts` (`spentBy`). Test : `scripts/test-stats.mjs`.

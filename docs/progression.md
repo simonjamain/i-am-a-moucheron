@@ -1,6 +1,6 @@
 # Vagues, puissance et magasin
 
-Le directeur de vagues (`server/wave-preparation.ts`) compose chaque vague à partir
+Le directeur de vagues (`src/waves/server/wave-preparation.ts`) compose chaque vague à partir
 d’un budget de **puissance** ; les âmes libérées rapportent cette même puissance en
 dollars, que l’équipe dépense au magasin. PV et dégâts des espèces : voir le
 [bestiaire](enemy-bestiary.md) ; garanties d’achat et services payants : voir
@@ -10,8 +10,8 @@ dollars, que l’équipe dépense au magasin. PV et dégâts des espèces : voir
 
 La **puissance** mesure ennemis, vagues, récompenses et dégâts à la poubelle : un
 joueur de puissance 1 élimine un ennemi de puissance 1 pendant une vague. Elle est
-**calculée** par `computeEnemyPower` (`src/enemy-power.ts`), jamais saisie, et exposée
-par `ENEMY_POWER` / `ENEMY_TYPES[type].power` (`src/waves.ts`).
+**calculée** par `computeEnemyPower` (`src/creatures/enemy-power.ts`), jamais saisie, et exposée
+par `ENEMY_POWER` / `ENEMY_TYPES[type].power` (`src/waves/waves.ts`).
 
 ```
 puissance = PV/PV_réf × vitesse/vitesse_réf × √(taille_réf/taille)
@@ -38,10 +38,10 @@ sur la progression ou l’économie, pas sur l’étalon.
 préparée. Pour un joueur, les vagues 1, 2, 5, 10 et 15 valent environ 32, 48, 162,
 1 230 et 9 340 de puissance.
 
-Les règles d’une room sont fixes : `DEFAULT_BALANCE` (`src/balance.ts`) donne les
+Les règles d’une room sont fixes : `DEFAULT_BALANCE` (`src/common/balance.ts`) donne les
 multiplicateurs (dégâts, vitesses, prix, récompenses, pauses, caisse initiale…) de
 toutes les rooms ; aucune commande ne les modifie. Les tests composent un roster exact
-avec `debugSwarmRoster` (`src/waves.ts`).
+avec `debugSwarmRoster` (`src/waves/waves.ts`).
 
 ## Composition
 
@@ -85,8 +85,8 @@ de leur espèce ([revenus](economy.md#revenus)). L’âme d’une araignée pond
 puissance descendance comprise, puis chaque âme de bébé paie la sienne ; l’âme d’un
 colosse paie la puissance de base de son espèce. La monnaie appartient à la salle.
 
-Les prix viennent de `SHOP` et `shopPrice` (`src/equipment.ts`), partagés par
-l’affichage et le serveur ; la colonne du magasin est dans `src/shop-catalog.ts`.
+Les prix viennent de `SHOP` et `shopPrice` (`src/economy/equipment.ts`), partagés par
+l’affichage et le serveur ; la colonne du magasin est dans `src/economy/shop-catalog.ts`.
 
 | Achat                            | Prix                                   |
 | -------------------------------- | -------------------------------------- |
@@ -117,9 +117,9 @@ pas d’amélioration achetable. Les constructions du Castor ont leur propre tar
 
 - `scripts/test-enemy-power.mjs` : formule, étalon, descendance, budget, récompenses,
   dégâts à la poubelle.
-- `scripts/test-wave-preparation.mjs` : prévision, budget, paquets, lancement anticipé
+- `src/waves/server/wave-preparation.test.mjs` : prévision, budget, paquets, lancement anticipé
   par tout joueur ou à l’échéance, remise à zéro.
-- `scripts/test-progression.mjs` : ancien tirage `wavePlan` (`src/waves.ts`), encore
+- `scripts/test-progression.mjs` : ancien tirage `wavePlan` (`src/waves/waves.ts`), encore
   utilisé par `Game.plan` comme repli quand aucune vague n’a été préparée.
 - `scripts/test-shop-catalog.mjs` : catalogue du magasin.
 

@@ -14,12 +14,12 @@ physique : [vol des hélicoptères](heli-physics.md) et
 
 Les deux s'achètent avec un bon signé et se posent sur un support libre ; ils n'ont pas
 de réserve gratuite et leur destruction est définitive. Le carburant du H2 ne s'use
-qu'en vol, quelle que soit la poussée demandée (`burnFuel`, `src/logistics.ts`).
+qu'en vol, quelle que soit la poussée demandée (`burnFuel`, `src/economy/logistics.ts`).
 
 ## H2 : pilotage
 
 Le pilote commande une assiette et une vitesse verticale ; le modèle est un pilotage
-assisté de jeu sur un corps Rapier (`src/heli-physics.ts`), pas une simulation de rotor.
+assisté de jeu sur un corps Rapier (`src/vehicles/heli-physics.ts`), pas une simulation de rotor.
 
 | Touches              | Commande                           |
 | -------------------- | ---------------------------------- |
@@ -38,7 +38,7 @@ assisté de jeu sur un corps Rapier (`src/heli-physics.ts`), pas une simulation 
   axe pendant l'appui ; la souris garde l'axe non forcé. Les touches opposées se
   neutralisent, les alias ne se cumulent pas.
 - Au relâchement de Maj/Ctrl, le collectif revient au neutre : l'assistance tient le
-  stationnaire et freine progressivement. `heliCollective` (`src/client.js`) garde
+  stationnaire et freine progressivement. `heliCollective` (`src/app/client/client.js`) garde
   l'état du pilote local entre les réponses réseau et part dans le mouvement.
 - Menu, perte de focus ou pointeur non capturé neutralisent toutes les commandes.
 - Sans carburant ou sans pilote, il ne reste que la gravité ; un choc à plus de 8 m/s
@@ -69,21 +69,21 @@ assisté de jeu sur un corps Rapier (`src/heli-physics.ts`), pas une simulation 
   avec la coque. Sortie, transfert, mort ou déconnexion du copilote rompt le guidage et
   la détonation ; revenir au poste ne le récupère pas.
 - Le pilote n'a aucune arme du copilote. Les éclairs de bouche suivent les ancres
-  physiques des lanceurs et du canon (`src/vehicle-anchors.ts`).
+  physiques des lanceurs et du canon (`src/vehicles/vehicle-anchors.ts`).
 
 ## DCA mobile D2
 
 Le conducteur conduit sans arme ; le tireur sert un canon unique, utilisable en
 roulant. Tracteur 6×4 et remorque sont deux corps Rapier attelés
-(`src/truck-physics.ts`) ; le jeu accepte un angle de remorque borné par
-`TRAILER_LIMITS` (`src/fleet.ts`). Azimut libre, élévation de +5° à +90° par rapport au
+(`src/vehicles/truck-physics.ts`) ; le jeu accepte un angle de remorque borné par
+`TRAILER_LIMITS` (`src/vehicles/fleet.ts`). Azimut libre, élévation de +5° à +90° par rapport au
 châssis (`flakPitchAllowed`).
 
 **Obus** (`proximity`) : 100 obus, 560 m/s de référence plus la vitesse du camion,
 un départ toutes les 0,8 s, durée de vie 9 s. Souffle de 30 m de référence, 80 au centre
 et 20 au bord, occulté par le décor, alliés compris.
 
-**Fusée** (`MOBILE_FUSE`, `src/mobile-flak.ts`) : la molette du tireur règle la
+**Fusée** (`MOBILE_FUSE`, `src/vehicles/mobile-flak.ts`) : la molette du tireur règle la
 distance de détection, de 0,5 à 20 m de référence par pas de 0,5 (5 m au départ),
 affichée en distance réelle du bureau (1,5 mm à 6 cm). Le réglage est copié au départ de
 chaque obus ; la molette ne change ni les gaz ni le zoom.

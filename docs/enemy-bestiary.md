@@ -8,8 +8,8 @@ espèce : [ajouter du contenu](adding-content.md).
 
 ## Espèces
 
-Les statistiques sont saisies dans `SPECIES` (`src/waves.ts`) ; `ENEMY_TYPES` y ajoute
-la puissance calculée (`src/enemy-power.ts`). La puissance est la seule mesure d'un
+Les statistiques sont saisies dans `SPECIES` (`src/waves/waves.ts`) ; `ENEMY_TYPES` y ajoute
+la puissance calculée (`src/creatures/enemy-power.ts`). La puissance est la seule mesure d'un
 ennemi : coût dans le budget de vague, dollars rapportés par son âme au purgatoire,
 dégâts infligés à la poubelle s'il l'atteint.
 
@@ -35,10 +35,10 @@ dégâts infligés à la poubelle s'il l'atteint.
   seulement la liste et l'ordre de tirage, et les déblocages du générateur de repli
   `wavePlan()`.
 - **Attaques au sol.** Cafard, pondeuse et rat endommagent la barricade la plus proche
-  quand elle bloque leur route (`GROUND_ATTACK_DAMAGE`, `src/ground-creatures.ts`) ; les
+  quand elle bloque leur route (`GROUND_ATTACK_DAMAGE`, `src/creatures/ground-creatures.ts`) ; les
   défenses au sol sont décrites dans [le gameplay](gameplay.md).
 - **Réglages de salle.** PV et vitesse sont multipliés par `balance.enemyHP` et
-  `balance.enemySpeed` (`src/balance.ts`).
+  `balance.enemySpeed` (`src/common/balance.ts`).
 
 ## Araignée pondeuse et bébés
 
@@ -53,16 +53,16 @@ naissance peut être partielle.
 ## Modèles, tailles et volumes de tir
 
 Chaque espèce a un modèle Meshy riggé, dessiné en un `InstancedMesh` par espèce
-(`MidgeBatch`, `FlyerBatch`, `WalkerBatch` : `src/midge-batch.ts`, `src/flyer-batch.ts`,
-`src/walker-batch.ts`), sans niveau de détail.
+(`MidgeBatch`, `FlyerBatch`, `WalkerBatch` : `src/creatures/midge-batch.ts`, `src/creatures/flyer-batch.ts`,
+`src/creatures/walker-batch.ts`), sans niveau de détail.
 Modèles, provenance, import, animations et zones de tir (`ANT_HIT`, `BEETLE_HIT`…) :
 [catalogue des modèles](models.md#créatures). La zone de tir part d'un ellipsoïde du corps
 sans pattes ni ailes, testé comme la sphère ou la capsule qui le contient (`capsuleOf`,
-`src/insect-hitboxes.ts`) ; le moucheron (`MIDGE_SPHERE_RADIUS`) et le scarabée ont une
+`src/creatures/insect-hitboxes.ts`) ; le moucheron (`MIDGE_SPHERE_RADIUS`) et le scarabée ont une
 sphère. La phase de marche des terrestres avance avec la distance parcourue : les
 pieds restent plantés quelle que soit la vitesse reçue du serveur.
 
-**Tailles.** `ENEMY_SIZE_FACTORS` (`src/scale.ts`, lu par `enemySizeFactor()`) agrandit
+**Tailles.** `ENEMY_SIZE_FACTORS` (`src/common/scale.ts`, lu par `enemySizeFactor()`) agrandit
 d'un même rapport le modèle, sa zone de tir et le rayon de collision des armes lourdes,
 identiques pour tous les joueurs ; PV, puissance et vitesse n'en dépendent pas. Ce sont
 des choix de lisibilité, pas des proportions biologiques. Au repos, ailes et pattes
@@ -78,7 +78,7 @@ côté client et serveur.
 ## Lisibilité et retours visuels
 
 - **Apparitions.** Les points d'entrée (aérations décoratives) sont sur la périphérie,
-  à plus de 3 m de la poubelle. `portalExit()` (`src/routes.ts`) décale le premier
+  à plus de 3 m de la poubelle. `portalExit()` (`src/waves/routes.ts`) décale le premier
   point vivant de `VISIBLE_SPAWN_INSET` (4 cm) vers l'intérieur : un insecte n'attend
   jamais dans le panneau plein d'une aération. Le décor garde son occultation normale ;
   aucun marqueur ne traverse les meubles.
@@ -86,7 +86,7 @@ côté client et serveur.
   espèce : un identifiant réutilisé par une autre espèce libère l'ancienne géométrie.
 - **Connexion tardive.** Un ennemi déjà en route n'est pas replacé au mur ; le client
   annonce une découverte tardive de la vague.
-- **Blessures** (`src/insect-status.ts`). Un insecte blessé (0 < PV < max), âmes du
+- **Blessures** (`src/creatures/insect-status.ts`). Un insecte blessé (0 < PV < max), âmes du
   purgatoire comprises, porte une barre de PV sans texte et des volutes de fumée ; des
   flammes s'ajoutent à 30 % de PV ou moins. Ces objets sont hors des surfaces de tir.
 - **Chute.** Une mort aérienne visible joue un son de chute de 4 s qui suit le corps
@@ -96,7 +96,7 @@ côté client et serveur.
 
 Le serveur simule les terrestres (`groundAgents` du snapshot : position, cap, arrivée).
 Le client les affiche avec 300 ms de retard (`GROUND_VISUAL_DELAY_MS`,
-`src/ground-motion.ts`) en interpolant un historique borné de poses horodatées, sans
+`src/creatures/ground-motion.ts`) en interpolant un historique borné de poses horodatées, sans
 extrapolation : sans nouvelle réponse, la dernière pose est conservée et aucune
 barricade n'est traversée par anticipation. L'historique repart à zéro au changement de
 vague, de monde ou de phase.

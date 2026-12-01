@@ -4,7 +4,7 @@ Le bouton **Debug : OFF / Debug : ON** (en haut à droite) est un **interrupteur
 disponible dans chaque room : un clic l’active pour **toute la room**, le clic suivant le
 désactive, sans menu ni confirmation. L’état est visible sur le bouton (« Debug : ON »,
 fond clair, `aria-pressed`) pour tous les membres ; les autres rooms restent normales. Le
-code garde le nom `lab` (commande serveur `lab`, `src/lab-ui.ts`).
+code garde le nom `lab` (commande serveur `lab`, `src/app/client/lab-ui.ts`).
 
 ## Effets du mode actif
 
@@ -19,11 +19,11 @@ code garde le nom `lab` (commande serveur `lab`, `src/lab-ui.ts`).
 - **Pas de statistiques** : rien n’est mesuré ([statistiques](stats.md)).
 - **Volumes de collision** : chaque boîte de collision de la pièce (murs, sol, meubles,
   ventilateurs, constructions posées) est dessinée en fil de fer cyan sur des faces
-  teintées à 12 % d’opacité (`showColliders`, `src/debug-tools.ts`) ; les triangles de
+  teintées à 12 % d’opacité (`showColliders`, `src/app/client/debug-tools.ts`) ; les triangles de
   collision des objets du décor s’y ajoutent en fil de fer jaune
   ([collisions en triangles](collisions.md)). L’affichage se refait quand elles changent.
 - Toujours visibles : la **hitbox** de chaque ennemi en fil de fer rose (la capsule ou
-  la sphère que les tirs testent, `src/insect-hitboxes.ts`, tolérance comprise) ; la
+  la sphère que les tirs testent, `src/creatures/insect-hitboxes.ts`, tolérance comprise) ; la
   **portée des tourelles automatiques**, bulle orange de 42 cm de rayon centrée 2,5 cm
   au-dessus du support, avec un cercle à sa base ; le **rayon d’attraction du sucre**,
   cercle jaune au sol.
@@ -51,7 +51,7 @@ serveur ramène dans la pièce un point visé à moins de 10 cm du sol ou des bo
 praticables (`DEBUG_SLACK`). **Retirer les mannequins** les enlève tous, sans âme envoyée
 au purgatoire. Aucune limite de nombre (utile pour tester la charge). Tant qu’un
 mannequin est debout, la vague ne se termine pas. Les ennemis posés sont partagés par la
-room et ajoutés au roster de la vague comme une ponte (`src/debug-enemies.ts`).
+room et ajoutés au roster de la vague comme une ponte (`src/app/client/debug-enemies.ts`).
 
 ## Commande et sortie
 

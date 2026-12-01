@@ -19,7 +19,7 @@ est la référence : en cas d'écart, le code fait foi.
 TypeScript à types effacés ([fonctionnement](docs/typescript.md)), client regroupé par Vite ;
 Three.js r187 (WebGPU) ;
 physique Rapier ; modèles procéduraux et Meshy embarqués ; décor du Cartoon Office Pack de
-BloxBits (acheté, réservé à ce jeu : [licence](src/office-pack-LICENSE.md)) ; sons Web
+BloxBits (acheté, réservé à ce jeu : [licence](src/office/client/office-pack-LICENSE.md)) ; sons Web
 Audio. Le serveur Node garde tout **en RAM**, sans base de données : un redémarrage efface
 les parties. Les joueurs se connectent en étoile par WebRTC sur UDP (mouvements sans
 retransmission, commandes importantes fiables) ; un réseau sans UDP joue en TCP sur un
@@ -69,4 +69,4 @@ physique ([Rapier](docs/physics-engine.md), [avions](docs/plane-physics.md),
 
 **Contribution** — [exploitation et vérifications](docs/operations.md) · [Docker](docs/docker.md) ·
 [version et nouveautés](docs/changelog.md) · [site](docs/site.md) ·
-[notes de reprise](docs/tasks/README.md) (en cours : [migration TypeScript](docs/tasks/typescript-migration.md))
+[notes de reprise](docs/tasks/README.md) (en cours : [refactoring](docs/tasks/refactoring.md))

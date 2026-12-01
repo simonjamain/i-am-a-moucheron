@@ -3,18 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "GAME_DEV=1 node server/index.js",
+    "dev": "GAME_DEV=1 node src/app/server/index.js",
     "build": "vite build",
-    "test": "vite build --logLevel error && node --test --test-reporter=dot \"scripts/test-*.mjs\"",
-    "format": "prettier --write src server scripts docs package.json",
-    "format:check": "prettier --check src server scripts docs package.json",
-    "start": "node server/index.js",
+    "test": "vite build --logLevel error && node --test --test-reporter=dot \"src/**/*.test.mjs\"",
+    "format": "prettier --write src scripts docs package.json",
+    "format:check": "prettier --check src scripts docs package.json",
+    "start": "node src/app/server/index.js",
     "check:docs": "node scripts/check-docs.mjs",
-    "bench:parked": "node scripts/benchmark-parked.mjs",
     "e2e": "vite build && node scripts/e2e-browser-motion.mjs",
     "pretypecheck": "node scripts/build-info.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "ts:migrate": "node scripts/ts-migrate.mjs",
     "check": "npm run format:check && npm run typecheck && npm test && npm run check:docs"
   },
   "devDependencies": {

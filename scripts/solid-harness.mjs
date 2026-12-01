@@ -1,8 +1,8 @@
-// The solid queries a heavy-weapon world gives src/heavy-sim.ts (world.solidSegment,
-// world.solidNearest), answered by Rapier over the given boxes (src/solid-query.ts), like the
+// The solid queries a heavy-weapon world gives src/combat/heavy-sim.ts (world.solidSegment,
+// world.solidNearest), answered by Rapier over the given boxes (src/engine/physics/solid-query.ts), like the
 // browser does. Synchronised when the view is made: take a new one after the boxes change.
-import { loadRapier } from '../src/physics-world.ts';
-import { SolidQuery } from '../src/solid-query.ts';
+import { loadRapier } from '../src/engine/physics/physics-world.ts';
+import { SolidQuery } from '../src/engine/physics/solid-query.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const queries = new WeakMap();

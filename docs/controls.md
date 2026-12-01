@@ -5,10 +5,10 @@ manette, aucune commande affichée à l’écran. La souris est toujours captur�
 Pointer Lock, quel que soit le pointeur principal du navigateur. Les règles de jeu
 derrière chaque commande sont dans [gameplay](gameplay.md).
 
-Sources : `src/client.js` (gestionnaires clavier et souris), `src/control-focus.ts`
+Sources : `src/app/client/client.js` (gestionnaires clavier et souris), `src/common/control-focus.ts`
 (capture, `gameKey`, `flightInput`, `airplaneSteering`, `lookScale`,
-`equipmentExitAction`), `src/equipment-controls.ts` (fusée de la DCA fixe, zoom
-maintenu), `src/live-hud.ts` (aide contextuelle).
+`equipmentExitAction`), `src/combat/equipment-controls.ts` (fusée de la DCA fixe, zoom
+maintenu), `src/app/client/live-hud.ts` (aide contextuelle).
 
 ## Un verbe par entrée
 
@@ -77,7 +77,7 @@ de référence (30 cm à 3,60 m du bureau) en environ 3 s ; relâcher arrête au
 et les deux touches ensemble s’annulent (`advanceFuse`, `FUSE_RATE`).
 
 Lunette du canonnier du char : graduations `TANK_MARKS` de 15 cm à 9 m du bureau,
-calculées par `ballisticMarks` (`src/tank-reticle.ts`) avec la même intégration
+calculées par `ballisticMarks` (`src/combat/tank-reticle.ts`) avec la même intégration
 que le serveur pour l’obus choisi ; C les masque.
 
 ## Souris, zoom et caméras
@@ -90,10 +90,10 @@ souris déplace l’image du même nombre de pixels, zoomé ou non.
 
 À pied, la caméra pivote à `SHOULDER_HEIGHT` au-dessus des pieds, regard limité à
 ±1,52 rad ; la molette règle la distance (`GROUND_VIEW_DISTANCE`, au plus près par
-défaut ; `src/personal-aim.ts`). Les caméras de poursuite (à pied, véhicules,
+défaut ; `src/player/personal-aim.ts`). Les caméras de poursuite (à pied, véhicules,
 passagers du Castor volant) ne finissent jamais derrière un solide : un rayon du
 point suivi vers l’œil voulu ramène l’œil avant le premier obstacle, puis il
-s’éloigne en douceur quand la voie est libre (`src/camera-clearance.ts`). Les vues
+s’éloigne en douceur quand la voie est libre (`src/player/camera-clearance.ts`). Les vues
 de tireur et les vues verticales ne sont pas concernées.
 
 ## Prise du pointeur
@@ -109,11 +109,11 @@ maintenues ; la physique continue avec gouvernes neutres et gaz courants. Une
 demande de capture encore en attente est annulée si des papiers s’ouvrent. Fermer
 des papiers avec Échap ne recapture pas ; une fermeture explicite ou la signature
 finale d’un dossier recapture, les signatures intermédiaires laissent le curseur
-libre. `ControlFocus` (`src/control-focus.ts`) porte ce cycle.
+libre. `ControlFocus` (`src/common/control-focus.ts`) porte ce cycle.
 
 ## Aide contextuelle
 
-`controlHintItems()` (`src/live-hud.ts`) est la source unique de l’aide affichée en
+`controlHintItems()` (`src/app/client/live-hud.ts`) est la source unique de l’aide affichée en
 bas à gauche (`#commandHelp`). `client.js` lui transmet véhicule et siège, poste
 fixe occupé, état à pied, en chute, en observation ou dans le ciel, disponibilité
 de la construction, roue ouverte et outil actif. Chaque contexte ne liste que les
@@ -123,19 +123,19 @@ parachute ni saut.
 ## Réglages personnels des avions
 
 Le bouton **Pilotage**, à côté de **Debug**, ouvre les réglages propres au joueur
-(`src/flight-tuning-ui.ts`) : sensibilité de la souris, réactivité en tangage,
+(`src/vehicles/client/flight-tuning-ui.ts`) : sensibilité de la souris, réactivité en tangage,
 roulis et lacet de l’instructeur, inclinaison automatique en virage, freinage de
 rotation, **rattrapage final du viseur** (1,4 × par défaut ; 1 × le désactive) et
 inversion verticale de la souris en avion. **Enregistrer et appliquer** les applique
 et les garde dans le `localStorage` (`moucheron-flight-tuning:v1`,
-`src/flight-tuning.ts`), par profil de navigateur ; un échec de stockage est
+`src/vehicles/flight-tuning.ts`), par profil de navigateur ; un échec de stockage est
 signalé et les valeurs restent actives pour la session. **Valeurs par défaut**
 prépare la réinitialisation, à confirmer par l’enregistrement.
 
 Ces réglages ne touchent ni les commandes clavier, ni le H2, les véhicules
 terrestres, les tourelles, les autres joueurs ou les règles de la room. Le panneau
 libère le pointeur ; Échap le ferme sans recapture, le bouton fermer recapture. La
-partie continue pendant son ouverture. L’instructeur est dans `src/mouse-flight.ts`.
+partie continue pendant son ouverture. L’instructeur est dans `src/vehicles/mouse-flight.ts`.
 
 ## Vérifier
 

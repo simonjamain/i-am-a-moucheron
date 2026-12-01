@@ -7,7 +7,7 @@ atterrissage sur une chaise, pose sur une photocopieuse).
 
 ## Monde du décor
 
-`DecorCollision` (`src/office-collision.ts`) crée un monde Rapier par plan, avec
+`DecorCollision` (`src/office/office-collision.ts`) crée un monde Rapier par plan, avec
 un collider fixe en triangles (`trimesh`) par objet posé, à sa position et sa
 rotation ; Rapier garde sa propre structure d'accélération. Le monde est à
 l'échelle humaine (`toPhysics`, [physique Rapier](physics-engine.md)) ; les
@@ -24,7 +24,7 @@ requêtes prennent et rendent des mètres du jeu :
 
 Le client construit ce monde dès que Rapier est chargé, puis à chaque changement
 de plan (`office.buildDecor`, `office.decor`). Le serveur en construit un par plan
-et par processus pour les engins sans pilote (`decorFor`, `server/game.js`).
+et par processus pour les engins sans pilote (`decorFor`, `src/app/server/game.js`).
 Les boîtes des objets du pack (marquées `decor` par `layoutPieces`) sont ignorées
 dès que le monde du décor existe.
 
@@ -37,26 +37,26 @@ dès que le monde du décor existe.
 
 ## Ce qui utilise les triangles
 
-- **Requêtes sur les solides** : `SolidQuery` (`src/solid-query.ts`) est le point d'entrée
+- **Requêtes sur les solides** : `SolidQuery` (`src/engine/physics/solid-query.ts`) est le point d'entrée
   unique des rayons, segments et distances au plus proche. Il interroge dans un monde
   Rapier les boîtes (coque, sol, constructions, purgatoire) et, une fois le monde du
   décor construit, les triangles des meubles (leurs boîtes sont alors ignorées). Le client
   le resynchronise une fois par image et quand la liste change de taille ; `hit` (rayon),
   `segment` (pas d'un projectile), `nearest` (distance au plus proche) et `surfaceBelow`
   (dessus de ce qui se trouve sous un point) en sont les réponses, comparées à l'ancien
-  test boîte par boîte dans `scripts/test-solid-query.mjs`. Un rayon coûte environ 5 µs :
+  test boîte par boîte dans `src/engine/physics/solid-query.test.mjs`. Un rayon coûte environ 5 µs :
   l'intérêt est de n'avoir qu'un seul moteur, non un gain de vitesse.
 - **Rayons du client** : impacts des tirs, exposition aux explosions, recul de la caméra,
   visée de l'hélicoptère, visée de la pose (`placementAim`).
 - **Projectiles lourds** : obus, roquettes et missiles avancent par sous-pas de 1/120 s ;
-  `stepHeavy` (`src/heavy-sim.ts`) demande au monde le premier solide rencontré sur chaque
+  `stepHeavy` (`src/combat/heavy-sim.ts`) demande au monde le premier solide rencontré sur chaque
   sous-pas (`world.solidSegment`, normale comprise pour le ricochet). Une fusée de
   proximité armée lit la distance au solide le plus proche (`world.solidNearest`) et explose
   quand cette distance, entrée dans le rayon de proximité, recommence à croître ; le point
   d'explosion est alors le passage le plus proche de la course (recherche par
   échantillonnage). L'obstruction d'un souffle est le même segment. Ennemis, joueurs,
   véhicules et postes restent des sphères ou des coques.
-- **Pose d'équipement** : `supportedPlacement` (`src/equipment.ts`) interroge `SolidQuery`.
+- **Pose d'équipement** : `supportedPlacement` (`src/economy/equipment.ts`) interroge `SolidQuery`.
   `supports` cherche, par rayons vers le bas, une surface plane et horizontale sous le
   centre et les quatre coins de l'emprise (normales au-delà de 0,95, écart de hauteur
   d'au plus 2 mm), boîtes puis triangles du décor, la plus haute d'abord ; `clear`
@@ -73,7 +73,7 @@ dès que le monde du décor existe.
   d'avant le chargement de Rapier (`stepFlight` avec `resolveLanding`, `stepHelicopter`)
   aussi ; en jeu, avions et hélicoptères volent dans leur monde Rapier (dernier point).
 - **Marche** (`stepWalker`) : le **contrôleur de personnage de Rapier** déplace une
-  capsule dans `WalkerWorld` (`src/walker-world.ts` : sol, boîtes de la coque et des
+  capsule dans `WalkerWorld` (`src/engine/physics/walker-world.ts` : sol, boîtes de la coque et des
   constructions, triangles du décor). Il glisse le long des murs, monte les marches
   de 0,15 unité d'acteur et reste collé au sol en descendant ; il garde un mince jeu
   de contact (0,005 unité d'acteur) devant un mur. Gravité, saut et parachute restent
@@ -90,7 +90,7 @@ dès que le monde du décor existe.
 ## Affichage
 
 Le bouton « Volumes » de l'en-tête dessine les triangles de collision en fil de
-fer jaune (`MESH_COLLIDER_COLOR`, `src/debug-tools.ts`), en plus des boîtes cyan
+fer jaune (`MESH_COLLIDER_COLOR`, `src/app/client/debug-tools.ts`), en plus des boîtes cyan
 ([affichage de la physique](physics-debug.md)).
 
 ## Vérifier

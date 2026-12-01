@@ -17,7 +17,7 @@ parallèle ne peuvent plus se mettre en conflit sur le numéro ou sur le changel
   clone superficiel, le script avertit et retombe sur 437 ; avec `--strict` (workflows
   Docker) il échoue plutôt que de publier un mauvais numéro.
 - Docker n'a pas accès à `.git` : les workflows lancent `node scripts/build-info.ts --strict`
-  avant `docker build`, et le `Dockerfile` copie `VERSION` et `src/changelog-recent.ts`.
+  avant `docker build`, et le `Dockerfile` copie `VERSION` et `src/app/client/changelog-recent.ts`.
   En local : lancer la même commande avant `docker build`.
 
 ## Nouveautés pour les joueurs
@@ -33,9 +33,9 @@ Pour chaque changement visible en jeu, ajouter **un nouveau fichier** dans
 - ne pas écrire de numéro de version : il est calculé.
 
 À la génération, la version d'un fragment est celle du commit qui l'a ajouté ; les
-fragments d'un même commit se regroupent sous un seul numéro. `src/changelog-recent.ts`
-(généré, ignoré par Git) les expose à `src/changelog.ts`, qui les place avant
-l'historique figé de `src/changelog-history.ts` (versions jusqu’à 437, à ne plus modifier).
+fragments d'un même commit se regroupent sous un seul numéro. `src/app/client/changelog-recent.ts`
+(généré, ignoré par Git) les expose à `src/app/client/changelog.ts`, qui les place avant
+l'historique figé de `src/app/client/changelog-history.ts` (versions jusqu’à 437, à ne plus modifier).
 Le bouton **Nouveautés** et le [site de documentation](site.md) affichent le même résultat.
 `npm test` (`test-changelog`, `test-build-info`) vérifie le format des fragments, le calcul
 des versions et le rendu.

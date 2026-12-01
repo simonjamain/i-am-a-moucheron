@@ -3,7 +3,7 @@
 Le code passe progressivement de JavaScript à TypeScript, module par module, sans
 bundler ni étape de compilation. Objectif final : plus aucun `.js` écrit à la main
 dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis dans
-[la note de migration](tasks/typescript-migration.md).
+[la note du chantier](tasks/refactoring.md).
 
 ## Principe : types effacés, pas de compilation
 
@@ -32,7 +32,7 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
    (`verbatimModuleSyntax`). Les URL absolues du navigateur dans `client.js`
    (`'/scale.js'`) restent en `.js`.
 3. **Three.js** : les modules reçoivent l'espace de noms injecté `T` ; le typer
-   `T: Three` (`src/types.ts`) et les objets avec `import type * as THREE from 'three/webgpu'`
+   `T: Three` (`src/common/types.ts`) et les objets avec `import type * as THREE from 'three/webgpu'`
    (types `@types/three` alignés sur la révision embarquée r187 ; `Three` est le build WebGPU,
    qui contient aussi les classes de base et `T.TSL`). Import
    d'exécution : `import * as T from 'three/webgpu'` aux points d'entrée.
@@ -42,8 +42,8 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
    est lui-même en TypeScript, dériver le type de ses clés
    (`export type VehicleType = keyof typeof VEHICLES`, objet vérifié par
    `satisfies Record<string, VehicleProfile>`) plutôt que de recopier une union
-   dans `src/types.ts` (fait pour `EnemyType`, dérivé de `SPECIES` dans `waves.ts`
-   et seulement réexporté par `src/types.ts`). Voir
+   dans `src/common/types.ts` (fait pour `EnemyType`, dérivé de `SPECIES` dans `waves.ts`
+   et seulement réexporté par `src/common/types.ts`). Voir
    [ajouter du contenu](adding-content.md).
 6. **Type d'une fabrique** : exporter `ReturnType<typeof fabrique>` depuis son module
    (`export type Graphics = ReturnType<typeof createGraphics>` dans `graphics.ts`) et le
@@ -56,7 +56,7 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
 ## Données générées
 
 Les modules de données produits par les importeurs (`src/*-data.ts`, Meshy et
-personnages ; `src/vehicle-anchors.ts`) sont des `.ts` **sans annotation** : `tsc`
+personnages ; `src/vehicles/vehicle-anchors.ts`) sont des `.ts` **sans annotation** : `tsc`
 infère leurs types littéraux (≈ 14 Mo, `npm run typecheck` reste sous la seconde
 avec `tsc` 7) et Vite les regroupe comme les autres modules. Les scripts
 `scripts/import-*.py`, `split-vehicle-parts.mjs` et `rig-*.mjs` écrivent
@@ -64,28 +64,18 @@ directement ces chemins `.ts`. Ne jamais les éditer à la main ; les régénér
 
 ## Migrer un module
 
-```sh
-npm run ts:migrate -- src/<a>.js src/<b>.js         # --dry-run pour prévisualiser
-npm run typecheck                                           # ajouter les types jusqu'au vert
-npm test
-```
-
-`scripts/ts-migrate.mjs` renomme avec `git mv` et réécrit les références : imports
-relatifs de `src/`, `server/`, `scripts/`, chemins lus par les tests
-(`'src/scale.js'`) et mentions Markdown. Il ne touche ni
-aux URL du navigateur ni aux noms construits dynamiquement : relire le diff.
-Migrer de préférence des feuilles du graphe d'imports (modules sans import local
-non migré ; `npm run ts:migrate -- --leaves` les liste, plus petites d'abord), par lots
-cohérents, puis remonter vers `client.js` et `server/game.js`.
+Renommer le fichier en `.ts` avec `git mv`, corriger les imports qui le citent, puis
+ajouter les types jusqu'à ce que `npm run typecheck` passe. Restent en `.js` :
+`src/app/client/client.js`, `src/app/server/game.js` et `src/app/server/index.js`, qui
+seront découpés par domaine plutôt que migrés d'un bloc.
 
 ## Pièges connus
 
 - Un test qui lit le texte d'un module et l'exécute (`new AsyncFunction(source)`)
   doit d'abord effacer les types avec `stripTypeScriptTypes` (exemples :
   `scripts/test-loading-exit.mjs`, `scripts/test-dense-swarms.mjs` pour `swarmFrame`).
-- Le script réécrit aussi les chemins des commentaires et les exemples de la doc : les relire.
 - Pour un gros lot, répartir les fichiers entre agents, chacun limité à ses
-  fichiers, sans modifier `src/types.ts` en parallèle. Contrôle de
+  fichiers, sans modifier `src/common/types.ts` en parallèle. Contrôle de
   non-régression : effacer les types, passer Prettier et comparer à l'ancien `.js`
   (`git show <base>:src/<m>.js`). Seuls des champs de classe déclarés ou des alias
   doivent apparaître.

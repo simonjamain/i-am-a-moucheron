@@ -6,7 +6,5 @@
 !vite.config.ts
 !src/
 !src/**
-!server/
-!server/**
 !scripts/
 !scripts/build-info.ts
