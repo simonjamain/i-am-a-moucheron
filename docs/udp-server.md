@@ -201,23 +201,14 @@ remise à zéro.
 ## Vérifier
 
 ```sh
-npm run test:udp
 npm test
 ```
 
-`test:udp` regroupe `test-ram-game.mjs` (domaine en mémoire),
-`test-motion-capacity.mjs`, `test-udp-client.mjs` (contrat navigateur, refus
-TCP, absence de repli HTTP), `test-udp-native.mjs` (deux vrais pairs natifs :
-paire UDP, réplication, confirmations idempotentes, reprise),
-`test-udp-mux.mjs` et `test-tcp-fallback.mjs` (WebSocket réel, salle mixte,
-reprise, refus d'origine). Codecs : `test-motion-wire.mjs`, `test-motion-relay.mjs`,
+Les tests réseau sont `test-ram-game.mjs` (domaine en mémoire), `test-motion-capacity.mjs`,
+`test-udp-client.mjs`, `test-udp-native.mjs` (deux vrais pairs natifs), `test-udp-mux.mjs`,
+`test-tcp-fallback.mjs` et les codecs (`test-motion-wire.mjs`, `test-motion-relay.mjs`,
 `test-snapshot-wire.mjs`, `test-snapshot-patch.mjs`, `test-roster-sync.mjs`,
-`test-shared-snapshot.mjs`, `test-ground-view.mjs`, `test-udp-reply-encoding.mjs`,
-`test-fire-reply.mjs` ; reprise du domaine : `test-resume.mjs`. Scénarios
-Chromium (`npm run e2e`, aussi en CI) : `e2e:resume`, `e2e:motion`, `e2e:tcp` ;
-dans un conteneur dont l'interface n'est pas `127.0.0.1`, passer son adresse
-(`node scripts/e2e-browser-resume.mjs 192.0.2.2`). Capacité :
-[performances](performance.md#mesurer-la-capacité).
+`test-shared-snapshot.mjs`, `test-udp-reply-encoding.mjs`).
 
 Ces essais locaux ne mesurent ni la latence Internet, ni les NAT mobiles, ni la
 charge maximale de la VM : après installation, jouer à deux navigateurs sur des

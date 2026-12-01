@@ -107,13 +107,7 @@ ou au choix dans l'accueil (`applyLayout`). Le snapshot porte `layout` (id).
    goulet trop serré empile les fourmis : `test-ground-spread`).
 3. Pour un modèle du pack pas encore importé, l'ajouter à `MODELS` dans
    `scripts/import-office-pack.py` et relancer l'import (source hors Git).
-4. `node scripts/test-layouts.mjs` vérifie routes au sol et en l'air, absence de
-   traversée de meuble, hauteur sous les nuages, colliders et arrivée physique de
-   fourmis depuis chaque trou. `node scripts/test-office-pack.mjs` vérifie les murs,
-   les bouches et trous collés, la porte, l'absence de chevauchement entre objets
-   solides, les objets posés sur les bureaux et l'absence de modèle importé inutilisé.
-   `node scripts/e2e-layouts.mjs` (navigateur réel, hors `npm test`) vérifie le
-   sélecteur et la règle « la room garde son plan ».
+4. Vérifier en jeu routes, colliders et arrivée des fourmis depuis chaque trou.
 
 ## Limites connues
 

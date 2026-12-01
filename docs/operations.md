@@ -26,90 +26,42 @@ servis, URL fondées sur le contenu), `VERSION`, `src/changelog-recent.ts` et l'
 Le serveur garde ses assets assemblés : le redémarrer après modification, puis recharger
 les navigateurs.
 
-## Suite de tests
+## Tests
 
-`npm test` lance `scripts/run-tests.mjs` : il assemble, puis exécute chaque script de la
-liste `SUITE` de `scripts/suite.mjs` dans son propre processus, en parallèle (un par CPU),
-et résume les échecs et les cinq scripts les plus lents.
+`npm test` assemble puis lance `node --test` sur `scripts/test-*.mjs`, chaque fichier dans
+son propre processus. `node --test scripts/test-ecs.mjs` en lance un seul. Les tests
+couvrent ce qu'on ne voit pas en jouant : ECS, réseau, physique, règles ([AGENTS](../AGENTS.md#tests)).
+Un test qui ouvre un port prend le port 0 ou une plage UDP qui lui est propre.
 
-| Option                   | Effet                                                  |
-| ------------------------ | ------------------------------------------------------ |
-| `npm test -- <fragment>` | seulement les scripts dont le nom contient le fragment |
-| `--bail`                 | ne démarre plus de script après le premier échec       |
-| `--list`                 | affiche la liste                                       |
-| `--jobs=1`               | exécution séquentielle                                 |
-| `npm run test:udp`       | raccourci filtré sur le protocole (RAM, UDP, mux, TCP) |
-
-La suite inclut `tsc` (`test-typescript.mjs`), la cohérence des tables par espèce et par
-véhicule (`test-registries.mjs`), la mise en forme (`test-format.mjs`, soit
-`npm run format:check`) et les liens Markdown locaux (`test-docs-links.mjs`, soit
-`npm run check:docs`). Les scripts sont indépendants : serveur sur le port 0 ou plage UDP
-fixe propre à chacun, fichiers temporaires en `mkdtemp` ; un nouveau test qui ouvre un
-port fixe en choisit un libre. `test-suite-wiring.mjs` échoue si un `scripts/test-*.mjs`
-manque à la suite (seul `test-udp-capacity-50.mjs`, lourd, a sa commande
-`npm run test:capacity`) ou si un `scripts/e2e-*.mjs` n'est ni dans `E2E` ni dans
-`E2E_MANUAL`. Les tests aléatoires utilisent des graines fixes
-(`WAVE_SEEDS=2000 npm test -- wave-preparation` pour élargir).
-
-Données générées exclues de Prettier : voir `.prettierignore`.
-
-## Scénarios navigateur
-
-`npm run e2e` (`run-tests.mjs --e2e`) exécute un à un les scénarios Chromium de la liste
-`E2E` de `scripts/suite.mjs` ; `npm run e2e -- <fragment>` filtre. Ils exigent Playwright et Chromium,
-installés à la volée par la CI, pas par le projet. `e2e-layouts` (`npm run e2e:layouts`,
-plus de deux minutes) reste manuel : il expire sur le runner CI.
-
-Ils ouvrent des pages de 320×240 et attendent par sondage plutôt qu'au chronomètre : le
-WebGL logiciel dessine sur le CPU et deux grandes pages se privaient mutuellement au point
-de dépasser les 15 s après lesquelles le serveur coupe un pilote muet. Garder ces deux
-règles pour un nouveau scénario. Ils prouvent la poignée de main WebRTC et les flux en
-loopback, pas le rendu GPU, le WAN ni le confort.
+`npm run e2e` fait rejoindre une même salle à deux pages Chromium sur un serveur UDP local
+(`scripts/e2e-browser-motion.mjs`) ; il exige Playwright, installé à la volée par la CI.
+Il prouve la poignée de main WebRTC et le relais des mouvements en loopback, pas le rendu
+GPU, le WAN ni le confort.
 
 ## Contrôles avant une PR
 
 ```sh
-npm test                               # suite complète
-npm run build && node scripts/validate-artifact.mjs
-npm run e2e                            # si Chromium/Playwright est disponible
+npm run check      # format, types, tests, liens de doc
+npm run e2e        # si Playwright est disponible
 node scripts/build-info.ts && docker build -t i-am-a-moucheron:local .
 ```
 
-`npm run e2e` tourne là où `node -e "require('playwright')"` réussit (environ 3 min en
-série). Pour jouer contre l'image construite comme le fait la CI, la démarrer avec
-`-e UDP_ADVERTISE_ADDRESS=127.0.0.1 -p 127.0.0.1:3000:3000/tcp
--p 127.0.0.1:41000-41099:41000-41099/udp`, puis lancer
-`node scripts/smoke-image.ts http://127.0.0.1:3000`.
-
-`npm run build` produit dans `dist/` un runtime Node autonome (`npm ci --omit=dev &&
-npm start`) ; le validateur vérifie la syntaxe ESM du serveur, les imports locaux et les
-assets, pas l'installation des dépendances natives. Le build Docker est exigé même pour
-une contribution documentaire ([Docker](docker.md)).
-
-| Étape        | Commande                 | Prouve                                                      | Ne prouve pas           |
-| ------------ | ------------------------ | ----------------------------------------------------------- | ----------------------- |
-| Itération    | `npm test -- <fragment>` | règles, physique, protocole du système touché               | le reste de la suite    |
-| Avant PR     | commandes ci-dessus      | domaine Node, pairs UDP natifs en loopback, types, artefact | WebGL, navigateur, WAN  |
-| CI de PR     | workflows ci-dessous     | idem, partie UDP contre l'image, Chromium réel en loopback  | rendu GPU, confort, WAN |
-| Après fusion | essai humain sur le VPS  | partie réelle                                               | —                       |
+La CI (`docker-build.yml`) fait la même chose en deux jobs : `Docker build` (requis : image
+construite puis partie WebRTC/UDP jouée contre elle par `scripts/smoke-image.ts`) et `Checks`.
 
 ## Intégration continue
 
-| Workflow / job                                                                                              | Rôle                                                                                        |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `Docker build validation` › `Docker build`                                                                  | construit l'image et y joue (`smoke-image.ts`) : plage UDP publiée, puis port UDP unique    |
-| › `Full game regression and formatting`                                                                     | `npm test`, `npm run build`, `validate-artifact.mjs`                                        |
-| › `Real Chromium over WebRTC UDP/TCP`                                                                       | `npm run e2e`                                                                               |
-| › `50-player snapshot comparison`, `50 native UDP peers`, `Physics contact regression and 50x900 benchmark` | mesures de capacité ([performances](performance.md)), pas des tests de règles               |
-| `Docs site`                                                                                                 | site de documentation en mode strict ; publication depuis `main` ([site](site.md))          |
-| `Meshy asset tooling validation`                                                                            | outil GLB ([pipeline d'assets](asset-pipeline.md))                                          |
-| `Conflict alert`                                                                                            | à chaque push sur `main`, label `conflit` et commentaire sur les PR devenues conflictuelles |
-| `Build and publish Docker image`                                                                            | publication GHCR sur `main` ([déploiement](#déploiement))                                   |
+| Workflow / job                             | Rôle                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `Docker build validation` › `Docker build` | construit l'image et y joue (`smoke-image.ts`) : plage UDP publiée, puis port UDP unique    |
+| › `Checks`                                 | `npm run check`, puis `npm run e2e`                                                         |
+| `Docs site`                                | site de documentation en mode strict ; publication depuis `main` ([site](site.md))          |
+| `Meshy asset tooling validation`           | outil GLB ([pipeline d'assets](asset-pipeline.md))                                          |
+| `Conflict alert`                           | à chaque push sur `main`, label `conflit` et commentaire sur les PR devenues conflictuelles |
+| `Build and publish Docker image`           | publication GHCR sur `main` ([déploiement](#déploiement))                                   |
 
 Les contrôles requis pour fusionner sont configurés dans la protection de `main`, hors du
 dépôt ([Docker](docker.md#contrôle-de-contribution-et-protection-de-main)).
-`test-suite-wiring.mjs` vérifie que les jobs de PR lancent toujours `smoke-image.ts`,
-`npm test`, `validate-artifact.mjs` et `npm run e2e`.
 
 ## Limites de validation
 

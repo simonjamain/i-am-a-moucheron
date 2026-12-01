@@ -112,37 +112,17 @@ logique du [gestionnaire de voix](audio.md). Aucun message réseau n'est ajouté
 Les temps sont des temps CPU dépendant de la machine ; ils ne mesurent ni FPS,
 ni GPU, ni WAN.
 
-| Commande                                   | Mesure                                                                                                                                                                                              |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run bench:room-sync`                  | Réponse `sync` complète (commande, simulation, snapshot, encodage, découpage) pour N joueurs et E ennemis, horloge simulée à 4 `sync`/s. Arguments : `node scripts/benchmark-room-sync.mjs 50 900`. |
-| `npm run bench:collisions`                 | Volumes de tir des insectes : replacement par image et rayon pour 100, 900 et 3 000.                                                                                                                |
-| `npm run bench:swarm-50`                   | 50 segments de véhicules contre 900 sphères, avec et sans phase large (CI).                                                                                                                         |
-| `npm run bench:udp-replies`                | Encodage des réponses de vagues réelles, premier envoi et rejeu.                                                                                                                                    |
-| `npm run bench:tracers`                    | Objets de rendu, triangles et préparation des matrices des traceurs.                                                                                                                                |
-| `node scripts/benchmark-motion-rounds.mjs` | Taille d'un mouvement binaire avec compteur de tirs et ricochets.                                                                                                                                   |
+| Commande | Mesure |
+| -------- | ------ |
 
-Ordre de grandeur (`bench:room-sync`, conteneur de développement) : à 50 joueurs
 et 900 ennemis, environ 1,4 ms et 4 Ko par `sync` courant, 90 Ko pour le premier.
 
 ### Mesurer la capacité
 
-- `npm run test:capacity` (`scripts/test-udp-capacity-50.mjs`) démarre un serveur
-  local et connecte 50 pairs WebRTC/UDP natifs dans une salle : présence des 50
-  pilotes, deux canaux ouverts, relais des mouvements et mémoire du processus.
-  `UDP_MUX_PORT=44000 npm run test:capacity` refait l'essai sur un port unique.
-  La CI exécute les deux.
-- `scripts/test-motion-capacity.mjs` (dans `test:udp`) vérifie, à 2, 39, 40 et
-  50 pilotes, que tous les mouvements sont appliqués et qu'un sur deux est
-  relayé à partir de 40.
-- `scripts/benchmark-snapshot-50.mjs` et `scripts/benchmark-motion-sync-50.mjs`
-  comparent, à 50 joueurs, la construction des snapshots (avec `advance()`
-  neutralisé) et `Game.sync()` à une version de référence chargée depuis Git
-  (`scripts/baseline-game.mjs`, clone complet requis) ; la CI les exécute.
-
-Ces mesures locales (`127.0.0.1`, pairs `node-datachannel`) ne prouvent ni les
-FPS WebGL, ni le trafic WAN, ni la fluidité avec 50 navigateurs réels : une
-validation de capacité demande une partie instrumentée (CPU, mémoire, délai des
-commandes, débit, pertes, FPS client).
+`scripts/test-motion-capacity.mjs` vérifie, à 2, 39, 40 et 50 pilotes, que tous les
+mouvements sont appliqués et qu'un sur deux est relayé à partir de 40. Les anciens bancs
+d'essai à 50 joueurs ont été retirés ; une optimisation apporte son propre scénario de
+mesure avant/après.
 
 ### Tests de non-régression
 
