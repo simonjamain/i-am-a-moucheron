@@ -34,10 +34,38 @@ Voir [architecture](../code-structure.md).
    tests à côté de leur module. Arborescence et règles : [architecture](../code-structure.md).
    Le classement client/partagé est automatique (DOM, rendu, utilisé par le serveur) :
    à corriger au fil du découpage.
-4. **Cadre** : recette d'une entité dans [ECS](../ecs.md), exemple de référence `vehicles/`
+4. **Cadre** (fait) : recette d'une entité dans [ECS](../ecs.md), exemple de référence `vehicles/`
    nettoyé (composants transverses `Transform`, `Motion`, `Authority` vers `engine/ecs/`).
-5. **Découpage par domaine** de `client.js` et `src/app/server/game.js`, en passant chaque domaine à
-   l'ECS ; d'abord l'engin piloté côté client et l'interpolation des engins distants.
+5. **Découpage par domaine** de `client.js` et `src/app/server/game.js` (détail ci-dessous).
+
+## Étape 5 : état des lieux et méthode
+
+Mesures au départ : `client.js` fait 7 248 lignes, avec 59 `let` de module, 183 fonctions,
+218 accès DOM `$()` et 139 branches `kind ===` / `type ===`. `game.js` fait 2 832 lignes,
+75 méthodes et 32 branches. Le reste du code TypeScript compte 218 branches. Plus gros
+morceaux de `client.js` : `accept` (application d'un snapshot, 358 lignes), `updateVehicles`
+(305), `updateOthers` (275), `physics` (270), le clavier (218), `frame` (189),
+`updateContextHUD` (184).
+
+Le vrai verrou, ce sont les 59 variables de module partagées par toutes les fonctions : on ne
+peut rien extraire sans les emporter avec soi. Méthode proposée, une PR par domaine :
+
+1. **L'état passe dans le monde ECS du client.** Ce qui décrit une entité (mon engin, les
+   autres joueurs, les stations, les ennemis) devient des entités et des composants ; ce qui
+   reste propre au joueur local (siège, vues, visée) va dans un seul objet `LocalPlayer`
+   passé aux systèmes, et non plus dans des `let` de module.
+2. **Chaque domaine sort de `client.js` dans `src/<domaine>/client/`** sous forme de systèmes
+   (`(monde, dt, contexte)`) déclarés dans `src/app/client/schedule.ts` ; `frame` se réduit
+   à faire tourner ce schedule.
+3. **Ordre** : engins (piloté puis distants : `updateVehicles`, `physics`, `updateOthers`),
+   puis combat (`stepProjectileSlice`, `bullet`, `explosion`, armes lourdes), créatures
+   (`enemies`, chutes), purgatoire, économie (papier, livraisons) ; HUD et clavier en
+   dernier, une fois l'état sorti.
+4. **Côté serveur**, même chose pour `game.js` : chaque domaine devient des systèmes dans le
+   monde de la salle, sur le modèle de `vehicles/server/ecs-host.ts`.
+
+À valider avant de commencer : un engin piloté côté client se vérifie en jouant (sensations,
+transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 ## Dette connue
 
@@ -49,4 +77,4 @@ Voir [architecture](../code-structure.md).
 ## État
 
 - Branche de travail : voir les PR ouvertes du dépôt.
-- Prochaine action : étape 4.
+- Prochaine action : étape 5, engins côté client, après validation de la méthode.
