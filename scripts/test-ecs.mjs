@@ -39,8 +39,8 @@ import {
 
 // 1. A reused slot gets a new generation: the old id is dead, the arrays are read by slot.
 {
-  const w = createGameWorld(64);
-  const Health = defineComponent('Health', { hp: Float32Array }, 64);
+  const w = createGameWorld();
+  const Health = defineComponent('Health', { hp: Float32Array });
   const a = spawn(w);
   attach(w, a, Health, { hp: 100 });
   despawn(w, a);
@@ -61,8 +61,8 @@ import {
 
 // 2. Queries see components and tags; detach only changes the membership.
 {
-  const w = createGameWorld(64);
-  const Pos = defineComponent('Pos', { x: Float64Array, y: Float64Array }, 64);
+  const w = createGameWorld();
+  const Pos = defineComponent('Pos', { x: Float64Array, y: Float64Array });
   const Asleep = defineTag('Asleep');
   const [a, b] = [spawn(w), spawn(w)];
   attach(w, a, Pos, { x: 1, y: 2 });
@@ -75,15 +75,31 @@ import {
   assert.deepEqual([...entities(w, [Pos])], [b]);
 }
 
-// 3. Capacity: a world refuses a slot beyond it and a component shorter than it.
+// 3. A world holds at most its budget of entities; despawning frees room.
 {
-  const w = createGameWorld(4);
+  const w = createGameWorld(3);
   const ids = [spawn(w), spawn(w), spawn(w)];
-  assert.throws(() => spawn(w), /no free slot/);
+  assert.throws(() => spawn(w), /world full/);
   despawn(w, ids[0]);
+  despawn(w, ids[0]);
+  assert.equal(w.size, 2, 'a stale id is not despawned twice');
   spawn(w);
-  const big = createGameWorld(128);
-  assert.throws(() => attach(big, spawn(big), defineComponent('Small', { v: Uint8Array }, 8)));
+}
+
+// 3b. Several worlds in one process (the server's rooms, a test's server and clients) never
+// share a slot: the component arrays are one per process. Each world queries its own entities.
+{
+  const Value = defineComponent('Value', { v: Float64Array });
+  const [room1, room2] = [createGameWorld(), createGameWorld()];
+  const a = spawn(room1),
+    b = spawn(room2);
+  assert.notEqual(slotOf(a), slotOf(b), 'distinct slots across worlds');
+  attach(room1, a, Value, { v: 1 });
+  attach(room2, b, Value, { v: 2 });
+  assert.equal(Value.v.get(a), 1);
+  assert.equal(Value.v.get(b), 2);
+  assert.deepEqual([...entities(room1, [Value])], [a]);
+  assert.deepEqual([...entities(room2, [Value])], [b]);
 }
 
 // 4. Phases run in their order whatever the order of addition; same phase: order of addition.

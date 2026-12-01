@@ -1,0 +1,140 @@
+// The server's ECS world for the vehicles nobody drives (server/ecs-host.ts): the Castor's
+// cases of test-parked-host.mjs, which hosted it before, then the same through Game.
+import assert from 'node:assert/strict';
+import { Game, loadServerPhysics } from '../server/game.js';
+import { EcsVehicleHost, ECS_HOSTED } from '../server/ecs-host.ts';
+import { loadRapier } from '../src/physics-world.ts';
+import { VEHICLES, vehiclePad } from '../src/fleet.ts';
+import { MAP } from '../src/scale.ts';
+
+const RAPIER = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
+const castor = (id, p, extra = {}) => ({
+  id,
+  type: 'castor',
+  state: { p, q: [0, 0, 0, 1], v: [0, 0, 0], omega: [0, 0, 0], hp: 100, ...extra },
+});
+const run = (host, seconds, from = 0) => {
+  let t = from,
+    updates = [];
+  for (; t < from + seconds * 1000; t += 50) updates = updates.concat(host.step(t));
+  return { t, updates };
+};
+assert.deepEqual([...ECS_HOSTED], ['castor']);
+
+// 1. Flat floor and a 7° slope, nose uphill and downhill: brakes on, it settles where it was
+// left, is not destroyed, and is put to sleep.
+for (const [name, sign] of [
+  ['flat', 0],
+  ['nose uphill', 1],
+  ['nose downhill', -1],
+]) {
+  const host = new EcsVehicleHost(RAPIER, null, []);
+  const slope = (7 * Math.PI) / 180;
+  if (sign)
+    host.physics.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(60, 0.5, 400)
+        .setTranslation(0, -0.5 * Math.cos(slope), 0)
+        .setRotation({
+          x: Math.sin((sign * slope) / 2),
+          y: 0,
+          z: 0,
+          w: Math.cos((sign * slope) / 2),
+        })
+        .setFriction(1),
+    );
+  host.sync([castor('g', [0, VEHICLES.castor.gear + 0.002 + (sign ? 0.004 : 0), 0])]);
+  const { updates } = run(host, 16);
+  const last = updates.filter((u) => u.id === 'g').at(-1);
+  assert.ok(last && !last.destroyed, `${name}: not destroyed`);
+  const speed = Math.hypot(last.state.v[0], last.state.v[2]) / MAP.metres(1);
+  assert.ok(speed < 0.2, `${name}: at rest (${speed.toFixed(3)} m/s)`);
+  assert.ok(host.asleep('g'), `${name}: asleep`);
+  assert.ok(Math.abs(last.state.p[2]) < MAP.metres(1), `${name}: did not creep away`);
+  host.dispose();
+}
+
+// 2. At rest it reports no motion: the solver's residue (upwards, a slight spin) made a bought
+// Castor creep upwards in the clients' display. The report is zero before it even sleeps.
+{
+  const host = new EcsVehicleHost(RAPIER, null, []);
+  host.sync([castor('g', [0, VEHICLES.castor.gear, 0])]);
+  const { updates } = run(host, 6);
+  const mine = updates.filter((u) => u.id === 'g');
+  assert.ok(host.asleep('g'), 'fell asleep');
+  assert.deepEqual(mine.at(-1).state.v, [0, 0, 0], 'asleep: no velocity reported');
+  assert.deepEqual(mine.at(-1).state.omega, [0, 0, 0], 'asleep: no spin reported');
+  assert.ok(
+    mine.some((u) => Math.hypot(...u.state.v) === 0 && !host.asleep('g')) ||
+      mine.filter((u) => Math.hypot(...u.state.v) === 0).length > 1,
+    'rest is reported before it is put to sleep',
+  );
+  // Asleep, it is no longer reported: nothing to send.
+  assert.deepEqual(run(host, 2, 6000).updates, [], 'asleep: no updates');
+  host.dispose();
+}
+
+// 3. A Castor added to a world that has already stepped (bought, or left by its driver, at its
+// resting height) is simulated like the others: enabled, settled, asleep, no velocity.
+for (const settleSeconds of [0.25, 4]) {
+  const host = new EcsVehicleHost(RAPIER, null, []);
+  const pad = vehiclePad('castor');
+  const first = castor('first', [pad.p[0] - 0.3, pad.p[1], pad.p[2]], { q: pad.q });
+  host.sync([first]);
+  const { t } = run(host, settleSeconds);
+  const late = castor('late', [pad.p[0] + 0.3, pad.p[1], pad.p[2]], { q: pad.q });
+  host.sync([first, late]);
+  const { updates } = run(host, 6, t);
+  const label = `added after ${settleSeconds} s of stepping`;
+  const last = updates.filter((u) => u.id === 'late').at(-1).state;
+  assert.notEqual(last.p[1], late.state.p[1], label + ': its suspension settled it');
+  assert.ok(host.asleep('late'), label + ': it comes to rest and sleeps');
+  assert.deepEqual(last.v, [0, 0, 0], label + ': no velocity once at rest');
+  host.dispose();
+}
+
+// 4. Taken by a driver (sync without it), its bodies leave the world; its slot is freed.
+{
+  const host = new EcsVehicleHost(RAPIER, null, []);
+  host.sync([
+    castor('a', [0, VEHICLES.castor.gear, 0]),
+    castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0]),
+  ]);
+  run(host, 1);
+  assert.equal(host.physics.world.bodies.len(), 2);
+  host.sync([castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0])]);
+  assert.ok(!host.has('a') && host.size === 1 && host.w.size === 1);
+  assert.equal(host.physics.world.bodies.len(), 1, 'its body left the world');
+  host.dispose();
+}
+
+// 5. Through Game: a bought Castor is born hosted by the room's ECS world, settles and sleeps
+// where it was placed; a driver taking it removes it from the world.
+{
+  await loadServerPhysics();
+  let now = 100000;
+  const game = new Game({ now: () => now });
+  const player = game.join({ code: 'ECSH', name: 'Pilote' });
+  const room = game.rooms.get('ECSH');
+  const v = game.createVehicle(room, 'castor');
+  assert.ok(v.hosted, 'born hosted');
+  const born = structuredClone(v.state);
+  for (let i = 0; i < 400; i++) {
+    now += 50;
+    room.pilots.get(player.id).seen = now;
+    game.advance(room);
+  }
+  assert.ok(room.ecsHost?.has(v.id), "in the room's ECS world");
+  assert.ok(!room.parkedHost?.has(v.id), 'not in the parked host');
+  assert.ok(room.ecsHost.asleep(v.id), 'asleep at rest');
+  assert.ok(v.state.hp > 0, 'not damaged');
+  assert.deepEqual(v.state.v, [0, 0, 0], 'no motion reported');
+  assert.ok(
+    Math.hypot(v.state.p[0] - born.p[0], v.state.p[2] - born.p[2]) < MAP.metres(1),
+    'it stayed where it was placed',
+  );
+  v.seats.set('pilot', player.id);
+  now += 50;
+  game.advance(room);
+  assert.ok(!v.hosted && !room.ecsHost.has(v.id), 'driven: no longer hosted');
+}
+console.log('test-ecs-host ok');

@@ -2,8 +2,9 @@
 
 Architecture cible du jeu : tout le jeu passe dans un seul système, une tranche à la fois.
 Aujourd'hui existent le noyau (`src/ecs.ts` sur bitECS), la réplication par deltas acquittés
-(`src/ecs-replication.ts`) et un prototype d'engin piloté (`src/ecs-vehicles.ts`), testés sous
-Node et chargés par le navigateur, **pas encore branchés sur la partie**.
+(`src/ecs-replication.ts`) et les engins sur Rapier (`src/ecs-vehicles.ts`). **En partie, le
+serveur simule le Castor sans pilote dans le monde ECS de la salle** (`server/ecs-host.ts`) ;
+le reste (autres engins, client, protocole) est encore l'ancien code.
 
 ## Pourquoi
 
@@ -33,9 +34,12 @@ un modèle de données sur lequel les traiter.
 
 ## Décisions
 
-1. **Tableaux typés indexés par emplacement.** Chaque champ numérique d'un composant est un
-   tableau typé (`Float64Array`, `Uint32Array`…) de la capacité du monde. Pas d'allocation par
-   entité ni par image ; pas de table d'indices entre l'identifiant et la donnée.
+1. **Tableaux typés indexés par emplacement, un index d'entités par processus.** Chaque champ
+   numérique d'un composant est un tableau typé (`Float64Array`, `Uint32Array`…) de
+   `SLOT_CAPACITY` emplacements, un par processus. Tous les mondes du processus (les salles du
+   serveur, les mondes d'un test) partagent un seul index d'entités : deux entités n'ont jamais
+   le même emplacement, chaque monde ne voit dans ses requêtes que les siennes, et chacun a son
+   budget d'entités (`createGameWorld(capacity)`). Pas d'allocation par entité ni par image.
 2. **Le composant est son propre stockage, lu par `get`/`set`.** `Health.hp.get(e)` et
    `Health.hp.set(e, 40)` masquent l'emplacement ; les boucles chaudes lisent
    `Health.hp.array[slotOf(e)]`. Un objet hors tableaux (rig Rapier, maillage) passe par
@@ -55,8 +59,9 @@ un modèle de données sur lequel les traiter.
    joueur. Seul le propriétaire simule l'entité et réplique sa pose ; les autres la reçoivent.
    La propriété ne change qu'à la montée à bord et à la descente d'un engin.
 7. **Transfert d'autorité explicite et complet** (`setOwner`) : le nouveau propriétaire part
-   de la pose répliquée ; rendu au serveur, l'engin est au repos (vitesses et commandes à
-   zéro). Sans cette remise à zéro, le prototype voit le Castor rouler 56 m après la descente.
+   de la pose et de la vitesse répliquées ; rendu au serveur, l'engin a le moteur coupé et les
+   freins serrés, et garde sa vitesse (règle du jeu : on peut quitter un engin en mouvement).
+   Seul le résidu du solveur au repos est remis à zéro, par la règle de repos (`restRigs`).
 8. **Client et serveur partagent le modèle.** Composants et systèmes de règle partagée vivent
    dans `src/` ; le rendu et les entrées restent côté client, la salle et l'argent côté
    serveur. Aucun anti-triche ([confiance](trust-model.md)) : le serveur applique la pose que
@@ -129,21 +134,33 @@ répliquées, l'interpolation des engins distants n'est pas reprise, un engin di
 L'exemple de référence est `src/ecs-vehicles.ts` et son test ; copier ce qui marche vaut mieux
 que suivre une règle.
 
-## Engins sans pilote (`parked-host.ts`)
+## Engins sans pilote : `server/ecs-host.ts`
 
-La physique du serveur est celle du client : les mêmes rigs, pilotés sans interface. Le module
-mélange six responsabilités : monde Rapier, registre des engins simulés, fabrique de rigs par
-type, horloge à pas fixe, sommeil (calme, vitesse résiduelle, mise en veille), règle de
-destruction et rapport d'état. En ECS, le registre devient la requête des engins dont
-`Authority.owner` vaut `SERVER` ; monde, horloge et sommeil sont communs aux deux côtés ; la
-fabrique devient une table de définitions par type.
+`EcsVehicleHost` est le monde ECS d'une salle pour les engins que personne ne pilote ; il
+remplace `src/parked-host.ts` type par type et a la même interface (`sync`, `step`, `has`,
+`asleep`). Il héberge le Castor (`ECS_HOSTED`) :
+
+- horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
+- règle de repos (`restRigs`) : un engin calme ne rapporte ni vitesse ni rotation (le résidu
+  du solveur le faisait monter chez les clients) ; calme une seconde, ses corps sont arrêtés
+  et endormis ; un engin endormi n'est plus rapporté, et quand tout dort le monde n'avance
+  plus et l'appel s'arrête (`worldStepped`) ;
+- décor du plan et solides de la pièce dans son monde Rapier ; destruction sur chute mortelle.
+
+Mesure (`npm run bench:parked-castors`, 30 Castor, 5 essais alternés avec l'ancien hôte sur la
+même machine) : pendant qu'ils se posent, 51 ms contre 55 ms pour 3 s simulées ; endormis,
+1,2 ms contre 0,46 ms pour 10 s, soit environ 0,1 ms par seconde et par salle de plus
+(requête et parcours des systèmes à chaque appel). Les mesures varient du simple au double
+d'un essai à l'autre sur cette machine.
 
 ## Migration
 
 La coexistence avec l'ancien code est transitoire : chaque PR supprime l'ancien code de la
 tranche qu'elle migre. Le modèle est validé d'abord sur ses cas les plus durs :
 
-1. un engin piloté (prototype ci-dessus, à brancher sur la partie) ;
+1. un engin piloté : fait côté serveur pour le Castor sans pilote ; suivent le char et le
+   camion de DCA, puis les avions et hélicoptères (suppression de `parked-host.ts`), puis le
+   client (engin piloté, engins distants interpolés) et le protocole par deltas ;
 2. un type très nombreux (créatures au sol : stockage dense, réplication, interpolation).
 
 Viennent ensuite les tourelles, les projectiles, le reste des engins, puis `server/game.js` et

@@ -6,12 +6,11 @@ import type { VehicleProfile } from './fleet.ts';
 import { PLANE_CRASH_IMPACT, PLANE_TYPES, PlaneRig, type PlaneState } from './plane-physics.ts';
 import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig } from './heli-physics.ts';
 import { TankRig } from './tank-physics.ts';
-import { CastorRig } from './castor-physics.ts';
 import { TruckRig } from './truck-physics.ts';
 import { PhysicsWorld, toWorld, type Rapier, type Solid } from './physics-world.ts';
 
-/** Ground vehicles the server simulates while nobody is aboard. */
-const GROUND_RIGS = { tank: TankRig, castor: CastorRig, flaktruck: TruckRig } as const;
+/** Ground vehicles this host simulates while nobody is aboard (the Castor: server/ecs-host.ts). */
+const GROUND_RIGS = { tank: TankRig, flaktruck: TruckRig } as const;
 export const HOSTED_GROUND: ReadonlySet<string> = new Set(Object.keys(GROUND_RIGS));
 /** Aircraft the server simulates while nobody is aboard. */
 export const HOSTED_PLANES: ReadonlySet<string> = new Set([...PLANE_TYPES, ...HELI_TYPES]);
@@ -30,7 +29,7 @@ export interface HostedVehicle {
   state: PlaneState & Record<string, unknown>;
   profile?: Partial<VehicleProfile> | null;
 }
-type GroundRig = TankRig | CastorRig | TruckRig;
+type GroundRig = TankRig | TruckRig;
 interface Entry extends HostedVehicle {
   plane?: PlaneRig | HeliRig;
   ground?: GroundRig;

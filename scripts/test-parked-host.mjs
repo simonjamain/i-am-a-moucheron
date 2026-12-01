@@ -160,7 +160,7 @@ for (const type of PLANE_TYPES)
       state: { ...pad, p: [pad.p[0] + dx, pad.p[1], pad.p[2]], v: [0, 0, 0], omega: [0, 0, 0] },
     };
   };
-  for (const type of ['castor', 'flaktruck', 'tank'])
+  for (const type of ['flaktruck', 'tank'])
     for (const settleSeconds of [0.25, 4]) {
       const host = new ParkedHost(RAPIER, null, []);
       const first = bornAt('first', 'tank', -0.3);
@@ -181,7 +181,9 @@ for (const type of PLANE_TYPES)
 // (a few millimetres above the floor), brakes on, is not destroyed, and is put to sleep; on a
 // 7° slope too, uphill or downhill, never creeping away.
 {
-  assert.deepEqual([...HOSTED_GROUND].sort(), ['castor', 'flaktruck', 'tank']);
+  // The Castor is hosted by the room's ECS world (server/ecs-host.ts, test-ecs-host.mjs).
+  assert.deepEqual([...HOSTED_GROUND].sort(), ['flaktruck', 'tank']);
+  assert.ok(!isHosted('castor'));
   assert.ok(
     isHosted('tank') && isHosted('spitfire') && isHosted('helicopter') && isHosted('flyingcastor'),
   );

@@ -172,6 +172,11 @@ freins serrés. Aucun client ne simule d'engin vide.
   par processus, environ 150 ms), tous les engins garés dedans ; les rigs
   demandent leur pas et l'hôte le fait une fois (`PhysicsWorld.deferred` /
   `flush`). Rien n'est simulé pour un engin jamais utilisé.
+- **Migration vers l'[ECS](ecs.md)** : le Castor sans pilote est simulé par le monde ECS de la
+  salle (`EcsVehicleHost`, `server/ecs-host.ts`), avec les mêmes règles (pas fixe de 1/60 s,
+  sommeil, décor, destruction) ; les autres types restent dans `ParkedHost` le temps de leur
+  migration. Les deux mondes sont distincts : un Castor garé et un char garé ne se heurtent
+  pas encore.
 - **Sommeil** : un avion est endormi par Rapier ; un engin terrestre après une
   seconde de repos, réveillé si quelque chose le heurte. Au repos, il rapporte `v`
   et `omega` nuls (sinon le résidu du solveur ferait monter l'engin chez les
@@ -197,7 +202,7 @@ freins serrés. Aucun client ne simule d'engin vide.
 pivot, attelage, murs, marches, chutes), `test-track-suspension.mjs`,
 `test-tank-recoil.mjs` (rayons de l'œil vers le tube à six élévations),
 `test-tank-wheels.mjs`, `test-truck-wheels.mjs`, `test-castor-wheels.mjs`,
-`test-parked-host.mjs`, `test-start-pad.mjs`, `test-aircraft-wheels.mjs`. Coût
+`test-parked-host.mjs`, `test-ecs-host.mjs`, `test-start-pad.mjs`, `test-aircraft-wheels.mjs`. Coût
 mesuré sous Node : environ 0,03 ms par pas de 1/120 s pour un Castor.
 
 Les réglages restent à valider au ressenti, à plusieurs et en réseau dégradé.

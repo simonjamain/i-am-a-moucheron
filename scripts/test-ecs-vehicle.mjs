@@ -1,7 +1,7 @@
 // Prototype of a driven vehicle in the ECS (src/ecs-vehicles.ts, src/ecs-replication.ts): one
 // server, a driver and a spectator. The server simulates the Castor while nobody drives it;
 // boarding hands the authority to the driver, who simulates it and sends its pose back;
-// leaving hands it back at rest. Replication sends differences from the acknowledged state,
+// leaving hands it back, engine off, with its speed. Replication sends differences from the acknowledged state,
 // so a lost packet is repaired by the next one. Each side has one Rapier world with its decor:
 // its own vehicles meet the others (kinematic at their received pose) and the decor.
 import assert from 'node:assert/strict';
@@ -13,6 +13,8 @@ import { NetIds, createGameWorld, spawn } from '../src/ecs.ts';
 import { DeltaSender, applyDelta } from '../src/ecs-replication.ts';
 import {
   Authority,
+  Motion,
+  Rest,
   Drive,
   OWNER,
   POSE,
@@ -26,6 +28,7 @@ import {
   spawnVehicle,
   usePhysics,
   vehicleSchedule,
+  vehicleState,
 } from '../src/ecs-vehicles.ts';
 
 const R = await loadRapier(() => import('../vendor/rapier.compat.mjs'));
@@ -47,7 +50,7 @@ const client = (withRapier) => {
   if (withRapier) usePhysics(w, R);
   const ids = new NetIds();
   const local = (net) => {
-    const e = spawnVehicle(w, [0, 0, 0]);
+    const e = spawnVehicle(w, { p: [0, 0, 0] });
     ids.bind(net, e);
     return e;
   };
@@ -58,7 +61,7 @@ const client = (withRapier) => {
 const S = createGameWorld();
 usePhysics(S, R);
 const player = spawn(S);
-const vehicle = spawnVehicle(S, [0, VEHICLES.castor.gear + 0.002, 0]);
+const vehicle = spawnVehicle(S, { p: [0, VEHICLES.castor.gear + 0.002, 0] });
 const server = { me: SERVER };
 assert.notEqual(player, SERVER);
 
@@ -106,6 +109,18 @@ setOwner(driver.w, mine, player);
 assert.deepEqual(owned(S, SERVER), [], 'the server leaves it to its driver');
 Drive.forward.set(mine, 1);
 run(driver.w, side, 2);
+// Throttle released: it coasts, then the brakes hold it once slow.
+Drive.forward.set(mine, 0);
+for (
+  let t = 0;
+  t < 60 && Math.hypot(Motion.vx.get(mine), Motion.vz.get(mine)) > MAP.metres(0.05);
+  t += 0.5
+)
+  run(driver.w, side, 0.5);
+assert.ok(
+  Math.hypot(Motion.vx.get(mine), Motion.vz.get(mine)) <= MAP.metres(0.05),
+  'the driver stopped',
+);
 run(S, server, 2);
 const driven = pos(mine);
 assert.ok(metres(dist(driven, parked)) > 1, `driven ${metres(dist(driven, parked))} m`);
@@ -124,8 +139,7 @@ toServer.ack(
 );
 close(pos(vehicle), driven, 'the server has the driver’s pose');
 
-// 6. Leaving: the vehicle goes back to the server at rest, where the driver left it.
-Drive.forward.set(mine, 0);
+// 6. Leaving a stopped vehicle: it goes back to the server and stays where it was left.
 leave(S, player, vehicle);
 assert.equal(Authority.owner.get(vehicle), SERVER);
 run(S, server, 3);
@@ -147,6 +161,23 @@ assert.ok(
   `${view.bytes.byteLength} bytes`,
 );
 
+// 7b. Leaving a moving vehicle: it carries its speed (the game's rule), brakes on, engine off;
+// once calm it reports no motion and is put to sleep.
+{
+  const w = createGameWorld();
+  usePhysics(w, R);
+  const rolling = spawnVehicle(w, {
+    p: [0, VEHICLES.castor.gear + 0.002, 0],
+    v: [0, 0, -MAP.metres(8)],
+  });
+  run(w, server, 0.25);
+  const early = -Transform.pz.get(rolling);
+  assert.ok(metres(early) > 1, `it keeps rolling (${metres(early)} m in 0.25 s)`);
+  run(w, server, 8);
+  assert.equal(Rest.frozen.get(rolling), 1, 'stopped, then put to sleep');
+  assert.deepEqual(vehicleState(rolling).v, [0, 0, 0], 'no motion reported at rest');
+}
+
 // 8. One Rapier world per side, for every vehicle and the decor. Ahead of the driven Castor
 // (it drives towards -z) stand another vehicle, then a wall: the driver's Castor stops against
 // what it meets instead of crossing it, and the other vehicle, owned by the server, stays put.
@@ -157,9 +188,9 @@ assert.ok(
     const w = createGameWorld();
     usePhysics(w, R, obstacles);
     const me = { me: 7 };
-    const mine = spawnVehicle(w, [0, floor, 0]);
+    const mine = spawnVehicle(w, { p: [0, floor, 0] });
     setOwner(w, mine, me.me);
-    const other = makeOther ? spawnVehicle(w, [0, floor, -3 * length]) : null;
+    const other = makeOther ? spawnVehicle(w, { p: [0, floor, -3 * length] }) : null;
     Drive.forward.set(mine, 1);
     let ahead = 0;
     for (let t = 0; t < 4; t += DT) {

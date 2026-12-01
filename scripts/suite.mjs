@@ -158,6 +158,7 @@ export const SUITE = [
   'test-parked-host',
   'test-ecs',
   'test-ecs-vehicle',
+  'test-ecs-host',
   'test-plane-server',
   'test-pose-smoother',
   'test-projectiles',

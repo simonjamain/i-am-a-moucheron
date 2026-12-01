@@ -221,12 +221,13 @@ export class PhysicsWorld {
     this.world.step();
   }
 
-  /** Steps a shared world once for all the rigs that asked for a step. */
-  flush(): void {
-    if (!this.requested) return;
+  /** Steps a shared world once for all the rigs that asked for a step; false if none did. */
+  flush(): boolean {
+    if (!this.requested) return false;
     this.world.timestep = this.requested;
     this.requested = 0;
     this.world.step();
+    return true;
   }
 
   dispose(): void {
