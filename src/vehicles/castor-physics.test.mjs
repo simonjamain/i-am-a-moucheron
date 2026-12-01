@@ -3,7 +3,6 @@
 // browser loads (?rapier). Feel still needs a real drive, see docs/physics-engine.md.
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
-<<<<<<< HEAD:src/vehicles/castor-physics.test.mjs
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { VEHICLES } from './fleet.ts';
 import {
@@ -11,11 +10,6 @@ import {
   orientedBox,
   rayCollider,
 } from '../engine/physics/oriented-collider.ts';
-=======
-import { MAP, ACTOR_UNIT } from '../src/scale.ts';
-import { VEHICLES } from '../src/fleet.ts';
-import { colliderContainsXZ, orientedBox, rayCollider } from '../src/oriented-collider.ts';
->>>>>>> origin/main:scripts/test-castor-physics.mjs
 import {
   HUMAN_HEIGHT,
   PILOT_MODEL_UNITS,

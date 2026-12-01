@@ -146,15 +146,9 @@ console.log(
 const { readFileSync } = await import('node:fs');
 const { runInNewContext } = await import('node:vm');
 const T = await import('three/webgpu');
-<<<<<<< HEAD:src/waves/server/wave-preparation.test.mjs
 const { loadRapier } = await import('../../engine/physics/physics-world.ts');
 const { SolidQuery } = await import('../../engine/physics/solid-query.ts');
 // What the client's solidRayHit does for boxes: Rapier ray queries (src/engine/physics/solid-query.ts).
-=======
-const { loadRapier } = await import('../src/physics-world.ts');
-const { SolidQuery } = await import('../src/solid-query.ts');
-// What the client's solidRayHit does for boxes: Rapier ray queries (src/solid-query.ts).
->>>>>>> origin/main:scripts/test-wave-preparation.mjs
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const solidQuery = new SolidQuery(RAPIER);
 const boxHitter = (colliders) => (ray, far) => {

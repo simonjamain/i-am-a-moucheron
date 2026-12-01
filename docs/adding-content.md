@@ -27,15 +27,9 @@ Domaine partagé (serveur et client) :
 Rendu et interface :
 
 6. Modèle : `src/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
-<<<<<<< HEAD
    `WALKERS` (`src/creatures/walker-batch.ts`) ou `FLYERS` (`src/creatures/flyer-batch.ts`).
 7. `src/waves/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
    `src/app/client/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug,
-=======
-   `WALKERS` (`src/walker-batch.ts`) ou `FLYERS` (`src/flyer-batch.ts`).
-7. `src/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
-   `src/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug,
->>>>>>> origin/main
    vérifié par `scripts/test-debug-enemies.mjs`).
 8. Vérifier les cas particuliers par nom d'espèce : `grep -n "'midge'\|'spiderling'" src server`.
 9. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

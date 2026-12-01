@@ -3,19 +3,11 @@
 // at floor level is lifted onto the surface.
 import assert from 'node:assert/strict';
 import * as T from 'three/webgpu';
-<<<<<<< HEAD:src/engine/physics/walker-world.test.mjs
 import { ACTOR_UNIT as U } from '../../common/scale.ts';
 import { stepWalker } from '../../office/sortie.ts';
 import { jumpWalker } from './field-physics.ts';
 import { OFFICE_FRAME } from '../../office/base.ts';
 import { walkerWorld } from '../../../scripts/walker-harness.mjs';
-=======
-import { ACTOR_UNIT as U } from '../src/scale.ts';
-import { stepWalker } from '../src/sortie.ts';
-import { jumpWalker } from '../src/field-physics.ts';
-import { OFFICE_FRAME } from '../src/base.ts';
-import { walkerWorld } from './walker-harness.mjs';
->>>>>>> origin/main:scripts/test-walker-world.mjs
 
 const f = OFFICE_FRAME;
 const box = (x0, y0, z0, x1, y1, z1) =>

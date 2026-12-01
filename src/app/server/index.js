@@ -19,15 +19,6 @@ const GAME_VERSION = (() => {
   }
 })();
 
-// Game version: the commit count written by scripts/build-info.ts (docs/changelog.md).
-const GAME_VERSION = (() => {
-  try {
-    return Number(readFileSync(new URL('../VERSION', import.meta.url), 'utf8')) || 0;
-  } catch {
-    return 0;
-  }
-})();
-
 // Shared motion batches: flush period and per-receiver congestion limit.
 export const MOTION_FLUSH_MS = 50;
 const MOTION_BUFFER_LIMIT = 64 * 1024;

@@ -24,10 +24,9 @@ Voir [architecture](../code-structure.md).
 
 ## Étapes
 
-1. **Table rase** (fait) : 214 → 40 tests, `node --test`, CI en deux jobs (`Docker build`
-   requis, `Checks`), instructions réécrites (`AGENTS.md`, `CONTRIBUTING.md`).
+1. **Table rase** (fait) : 214 → 40 tests, `node --test`, CI en un seul job requis
+   (`Docker build`, qui lance aussi `npm run check` et `npm run e2e`), instructions réécrites (`AGENTS.md`, `CONTRIBUTING.md`).
 2. **Vite** (fait) : remplace l'assembleur ; `three`, `bitecs` et Rapier depuis npm,
-<<<<<<< HEAD
    `vendor/` supprimé ; le serveur sert `dist/` en production (`src/app/server/client-assets.ts`)
    et passe par Vite en développement ; l'aperçu `ui-review.html` est abandonné.
 3. **Grand déplacement** (fait) : 306 fichiers rangés par domaine par script (`git mv` puis
@@ -38,15 +37,6 @@ Voir [architecture](../code-structure.md).
 4. **Cadre** : recette d'une entité dans [ECS](../ecs.md), exemple de référence `vehicles/`
    nettoyé (composants transverses `Transform`, `Motion`, `Authority` vers `engine/ecs/`).
 5. **Découpage par domaine** de `client.js` et `src/app/server/game.js`, en passant chaque domaine à
-=======
-   `vendor/` supprimé ; le serveur sert `dist/` en production (`server/client-assets.ts`)
-   et passe par Vite en développement ; l'aperçu `ui-review.html` est abandonné.
-3. **Grand déplacement** : une table ancien → nouveau chemin appliquée par script
-   (`git mv` puis réécriture des imports) ; `client.js` et `server/game.js` déplacés tels quels.
-4. **Cadre** : `docs/architecture.md` (arborescence, où mettre quoi, recette d'une entité),
-   exemple de référence `vehicles/` nettoyé (composants transverses vers `common/`).
-5. **Découpage par domaine** de `client.js` et `server/game.js`, en passant chaque domaine à
->>>>>>> origin/main
    l'ECS ; d'abord l'engin piloté côté client et l'interpolation des engins distants.
 
 ## Dette connue
@@ -59,8 +49,4 @@ Voir [architecture](../code-structure.md).
 ## État
 
 - Branche de travail : voir les PR ouvertes du dépôt.
-<<<<<<< HEAD
 - Prochaine action : étape 4.
-=======
-- Prochaine action : étape 3.
->>>>>>> origin/main

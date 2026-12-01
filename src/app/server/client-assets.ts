@@ -4,11 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-<<<<<<< HEAD:src/app/server/client-assets.ts
 const DIST = new URL('../../../dist/', import.meta.url).pathname;
-=======
-const DIST = new URL('../dist/', import.meta.url).pathname;
->>>>>>> origin/main:server/client-assets.ts
 const UDP_FLAG = '<head><script>globalThis.MOUCHERON_UDP=true;</script>';
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -64,11 +60,7 @@ async function fromVite(): Promise<ServeClient> {
   });
   return (req, res, path) => {
     if (path !== '/' && path !== '/index.html') return vite.middlewares(req, res);
-<<<<<<< HEAD:src/app/server/client-assets.ts
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-=======
-    const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
->>>>>>> origin/main:server/client-assets.ts
     vite
       .transformIndexHtml(path, html.replace('<head>', UDP_FLAG))
       .then((page) => {

@@ -6,11 +6,7 @@ import {
   PeerMotion,
   CHANNEL_OPTIONS,
   MAX_MESH_PLAYERS,
-<<<<<<< HEAD:src/engine/net/network.test.mjs
 } from './network.ts';
-=======
-} from '../src/network.ts';
->>>>>>> origin/main:scripts/test-network.mjs
 const motion = (x = 0) => ({
   p: [x, 16, 0],
   q: [0, 0, 0, 1],

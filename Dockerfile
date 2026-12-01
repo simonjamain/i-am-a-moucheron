@@ -20,10 +20,6 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/src ./src
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/VERSION ./VERSION
-<<<<<<< HEAD
-=======
-COPY --chown=node:node server ./server
->>>>>>> origin/main
 USER node
 EXPOSE 3000/tcp 41000-41099/udp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

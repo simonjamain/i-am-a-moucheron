@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import * as T from 'three/webgpu';
-<<<<<<< HEAD:src/combat/ricochet.test.mjs
 import { loadRapier } from '../engine/physics/physics-world.ts';
 import { SolidQuery } from '../engine/physics/solid-query.ts';
 import { nearestSolidHit } from '../creatures/insect-hits.ts';
@@ -14,19 +13,6 @@ import { MATERIALS, vehicleMaterial, insectMaterial } from '../engine/render/mat
 import { PROJECTILES } from './projectiles.ts';
 
 // What the client's solidRayHit does for boxes: Rapier ray queries (src/engine/physics/solid-query.ts).
-=======
-import { loadRapier } from '../src/physics-world.ts';
-import { SolidQuery } from '../src/solid-query.ts';
-import { nearestSolidHit } from '../src/insect-hits.ts';
-import { insectBoxesFor } from './insect-harness.mjs';
-import { colliderNormal } from '../src/oriented-collider.ts';
-import { MAP } from '../src/scale.ts';
-import { bounce, grazingAngle, ricochetLimit, MAX_BOUNCES, SPEED_LOSS } from '../src/ricochet.ts';
-import { MATERIALS, vehicleMaterial, insectMaterial } from '../src/materials.ts';
-import { PROJECTILES } from '../src/projectiles.ts';
-
-// What the client's solidRayHit does for boxes: Rapier ray queries (src/solid-query.ts).
->>>>>>> origin/main:scripts/test-ricochet.mjs
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const solidQuery = new SolidQuery(RAPIER);
 const boxHitter = (colliders) => (ray, far) => {
