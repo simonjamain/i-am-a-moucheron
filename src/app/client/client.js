@@ -1,3 +1,7 @@
+import { createDeathSequence } from '../../player/client/death-sequence.ts';
+import { createPostAim } from '../../vehicles/client/post-aim.ts';
+import { createBaseWorld } from '../../office/client/base-world.ts';
+import { createAudioFrame } from '../../sound/client/audio-frame.ts';
 import { createSnapshotAccept } from './accept-snapshot.ts';
 import { createVehicleFrame } from '../../vehicles/client/vehicle-frame.ts';
 import { createPlacementFrame } from '../../defenses/client/placement-frame.ts';
@@ -253,6 +257,48 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game's state on this client: data for what changes, accessors for the rest. The
 // modules moved out of this file receive it as their context (docs/code-structure.md).
 const game = {
+  get DEATH_FADE() {
+    return DEATH_FADE;
+  },
+  get DEATH_RISE() {
+    return DEATH_RISE;
+  },
+  get endDeathSequence() {
+    return endDeathSequence;
+  },
+  get enterPurgatory() {
+    return enterPurgatory;
+  },
+  get TURRET_AIM_RADIUS() {
+    return TURRET_AIM_RADIUS;
+  },
+  get postHighlight() {
+    return postHighlight;
+  },
+  get postRay() {
+    return postRay;
+  },
+  get postSelection() {
+    return postSelection;
+  },
+  get stationSphere() {
+    return stationSphere;
+  },
+  get usableStation() {
+    return usableStation;
+  },
+  get baseIntent() {
+    return baseIntent;
+  },
+  get mat() {
+    return mat;
+  },
+  get updateAimedPost() {
+    return updateAimedPost;
+  },
+  get walkerYaw() {
+    return walkerYaw;
+  },
   flightStorage: undefined,
   flightTuning: undefined,
   storedPlan: null,
@@ -3061,119 +3107,8 @@ const serviceZones = new ServiceZones(T, scene);
 const engineSmoke = new EngineSmoke(T, scene);
 // Ribbons of air over the wings of every plane, from the approach of the stall (docs/air-ribbons.md).
 const airRibbons = new AirRibbons(T, scene);
-function updateBaseWorld(dt, now) {
-  if (!game.baseArena || !game.snap) return;
-  for (const event of game.snap.base?.events || [])
-    if (event.id > game.baseAudioSeq) {
-      game.baseAudioSeq = event.id;
-      if (
-        !localPlayer.respawnAt &&
-        event.origin !== game.id &&
-        Date.now() + game.clockOffset - event.at < 1000
-      ) {
-        const p = baseWorld(event);
-        sound.play('stamp', { ...p, y: p.y + 1.3 }, { ref: 8 });
-      }
-    }
-  const body = selfBase();
-  if (localPlayer.onFoot && !localPlayer.respawnAt && body && localPlayer.turret < 0) {
-    body.input = baseIntent();
-    body.inputAt = game.baseArena.time;
-  }
-  remoteBodies(game.baseArena, 'base');
-  advanceBase(game.baseArena, game.baseArena.time + dt * 1000, game.id);
-  if (body && localPlayer.onFoot && !localPlayer.respawnAt && localPlayer.turret < 0) {
-    const fromY = body.y ?? OFFICE_LAYOUT.base.deckY;
-    const impact = stepWalker(body, dt, walkers());
-    // Off the edge of Saint Pierre's cloud: the fall leads back into the office,
-    // above the base (src/office/sky-passage.ts).
-    const w = baseWorld(body),
-      fall = { x: w.x, y: body.y, z: w.z };
-    if (
-      skyPassage(fromY, fall, null, OFFICE_LAYOUT.bounds, {
-        x: OFFICE_LAYOUT.base.originX,
-        z: OFFICE_LAYOUT.base.originZ,
-      }).moved
-    ) {
-      body.x = (fall.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT;
-      body.z = (OFFICE_LAYOUT.base.originZ - fall.z) / ACTOR_UNIT;
-      body.y = fall.y;
-      notify('Chute du nuage · Espace : parachute', 3);
-    }
-    if (impact?.damage)
-      action('fall-impact', {
-        speed: impact.speed,
-        shot: game.id + ':fall:' + ++game.shotSequence,
-        incarnation: game.snap.pilots.find((p) => p.id === game.id)?.incarnation,
-      });
-  }
-  const active = new Set();
-  for (const b of game.baseArena.bodies) {
-    if (b.gone || (b.entity === game.id && localPlayer.turret >= 0)) continue;
-    active.add(b.entity);
-    let g = basePeople.get(b.entity);
-    if (!g) {
-      g = makeWalker(b.entity, WALK_WORLDS.office);
-      scene.add(g);
-      basePeople.set(b.entity, g);
-      const w = baseWorld(b);
-      g.position.set(w.x, w.y, w.z);
-      g.rotation.y = walkerYaw(WALK_WORLDS.office, b.face);
-    }
-    const w = baseWorld(b);
-    g.position.lerp(new T.Vector3(w.x, w.y, w.z), 1 - Math.exp(-20 * dt));
-    // Our own body is simulated every frame: its height is not eased, so a jump keeps its apex.
-    if (b.entity === game.id) g.position.y = w.y;
-    if (!g.userData.chute) {
-      const chute = new T.Group();
-      const canopy = new T.Mesh(
-        new T.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-        mat('#eee6bb'),
-      );
-      canopy.position.y = 4;
-      chute.add(canopy);
-      for (const x of [-1, 1])
-        for (const z of [-1, 1]) {
-          const rope = new T.Line(
-            new T.BufferGeometry().setFromPoints([
-              new T.Vector3(x, 4, z),
-              new T.Vector3(x * 0.3, 1.6, z * 0.2),
-            ]),
-            new T.LineBasicMaterial({ color: '#eee9cb' }),
-          );
-          chute.add(rope);
-        }
-      g.add(chute);
-      g.userData.chute = chute;
-    }
-    g.userData.chute.visible = !!b.parachute;
-    // The facing snaps to the input; the model turns toward it smoothly.
-    const speed = poseWalker(g, b, dt, {
-      falling: b.grounded === false,
-      parachute: !!b.parachute,
-      vy: (b.vy || 0) / MAP.ratio,
-    });
-    if (!localPlayer.respawnAt) walkerSteps(b, speed, w, 'base-step:' + b.entity, 7);
-  }
-  for (const [id, g] of basePeople)
-    if (!active.has(id)) {
-      scene.remove(g);
-      basePeople.delete(id);
-    }
-  if (
-    localPlayer.onFoot &&
-    !localPlayer.respawnAt &&
-    body &&
-    !localPlayer.vehicle &&
-    localPlayer.turret < 0
-  ) {
-    const g = basePeople.get(game.id),
-      w = g?.position || baseWorld(body);
-    groundCamera(camera, w, dt);
-    renderPaper();
-  }
-  updateAimedPost();
-}
+const { updateBaseWorld } = createBaseWorld(game);
+
 // Everything usable is used by aiming at it (src/vehicles/seat-posts.ts, docs/ui-guidelines.md):
 // vehicle posts, fixed defences and beds. The object under the crosshair (or the free
 // cursor) gets an outline, signal blue when free; a click or the interaction key uses it.
@@ -3199,149 +3134,8 @@ function stationSphere(gun) {
   }
   return gun.userData.aimSphere;
 }
-function updateAimedPost() {
-  const body = selfBase();
-  let next = null;
-  if (
-    localPlayer.onFoot &&
-    !localPlayer.respawnAt &&
-    !localPlayer.vehicle &&
-    localPlayer.turret < 0 &&
-    body &&
-    !body.parachute &&
-    !game.boardingOpen &&
-    !game.boardingSelectionBusy &&
-    !bankUI.opened &&
-    !bedUI.opened &&
-    !purchaseUI.opened &&
-    !vipUI.opened &&
-    !upgradeUI.opened
-  ) {
-    const rect = canvas.getBoundingClientRect();
-    const free = document.pointerLockElement !== canvas && game.aimMouse;
-    camera.updateMatrixWorld();
-    postRay.setFromCamera(
-      new T.Vector2(
-        free ? ((game.aimMouse[0] - rect.left) / rect.width) * 2 - 1 : 0,
-        free ? 1 - ((game.aimMouse[1] - rect.top) / rect.height) * 2 : 0,
-      ),
-      camera,
-    );
-    const w = baseWorld(body),
-      origin = postRay.ray.origin.toArray(),
-      direction = postRay.ray.direction.toArray();
-    for (const v of game.snap?.vehicles || []) {
-      if (!SEAT_POSTS[v.type] || !vehicleAccess(w, v)) continue;
-      const g = fleetModels.get(v.id);
-      if (!g) continue;
-      g.updateMatrixWorld(true);
-      const k = g.getWorldScale(new T.Vector3()).x;
-      const block = postRay.intersectObject(g, true)[0];
-      const hit = aimPost(
-        origin,
-        direction,
-        SEAT_POSTS[v.type].map((post) => ({
-          seat: post.seats[0],
-          centre: g.localToWorld(new T.Vector3(...post.local)).toArray(),
-          radius: post.radius * k,
-        })),
-        block ? { point: block.point.toArray(), distance: block.distance } : null,
-      );
-      if (!hit || (next && hit.distance >= next.distance)) continue;
-      next = { ...hit, vehicle: v };
-    }
-    for (const [index, st] of game.stations.entries()) {
-      const gun = turrets[index];
-      if (!gun || !usableStation(st, w, body)) continue;
-      const sphere = stationSphere(gun);
-      const hit = pickPost(origin, direction, [
-        { seat: 'station', centre: sphere.center.toArray(), radius: sphere.radius },
-      ]);
-      if (hit && (!next || hit.distance < next.distance)) next = { ...hit, station: index };
-    }
-    for (const st of game.snap?.groundDefense?.structures || []) {
-      const model = groundDefenseUI.sentries.get(String(st.id))?.container;
-      if (!model || !upgradeInReach(st, w)) continue;
-      const sphere = stationSphere(model);
-      const hit = pickPost(origin, direction, [
-        {
-          seat: 'turret',
-          centre: sphere.center.toArray(),
-          radius: Math.max(sphere.radius, TURRET_AIM_RADIUS),
-        },
-      ]);
-      if (hit && (!next || hit.distance < next.distance)) next = { ...hit, turret: st, model };
-    }
-  }
-  const key = !next
-    ? null
-    : next.turret
-      ? 'turret:' + next.turret.id
-      : next.vehicle
-        ? next.vehicle.id + ':' + next.seat
-        : 'station:' + next.station + ':' + game.stations[next.station].slot;
-  if (game.shownPost && game.shownPost !== key) postHighlight(game.shownPost)?.hide();
-  game.aimedPost = next;
-  game.shownPost = key;
-  const label = $('postLabel');
-  if (!next) {
-    label.hidden = true;
-    postSelection.color = null;
-    return;
-  }
-  let highlight, names;
-  if (next.turret) {
-    // The whole turret is outlined; a free post needs no label.
-    next.model.userData.highlight ??= new PostHighlight(T, next.model, {
-      seats: [],
-      local: [0, 0, 0],
-      radius: 0,
-      outline: { meshes: [] },
-    });
-    highlight = next.model.userData.highlight;
-    names = [];
-  } else if (next.vehicle) {
-    highlight = postHighlights.get(key);
-    if (!highlight) {
-      highlight = new PostHighlight(
-        T,
-        fleetModels.get(next.vehicle.id),
-        SEAT_POSTS[next.vehicle.type].find((post) => post.seats[0] === next.seat),
-      );
-      postHighlights.set(key, highlight);
-    }
-    names = freeSeat(highlight.post, next.vehicle.seats)
-      ? []
-      : next.vehicle.seats
-          .filter((s) => highlight.post.seats.includes(s.seat))
-          .map((s) => game.snap.pilots.find((p) => p.id === s.pilot)?.name);
-  } else {
-    const gun = turrets[next.station];
-    // The whole installation is outlined (no mesh names: every visible part).
-    gun.userData.highlight ??= new PostHighlight(T, gun, {
-      seats: [],
-      local: [0, 0, 0],
-      radius: 0,
-      outline: { meshes: [] },
-    });
-    highlight = gun.userData.highlight;
-    const occupant = game.snap.pilots.find(
-      (p) => p.mode === 'turret' && p.state.turret === next.station,
-    );
-    names = occupant ? [occupant.name] : [];
-  }
-  highlight.show();
-  const taken = names.length > 0;
-  postSelection.color = taken ? TAKEN_COLOR : SIGNAL_COLOR;
-  // A taken post names its occupants; a free post needs no text.
-  label.hidden = !taken;
-  if (taken) {
-    label.textContent = names.filter(Boolean).join(', ') || 'Occupé';
-    const free = document.pointerLockElement !== canvas && game.aimMouse;
-    label.style.left = (free ? game.aimMouse[0] : innerWidth / 2) + 'px';
-    label.style.top = (free ? game.aimMouse[1] : innerHeight / 2) + 'px';
-  }
-}
+const { updateAimedPost } = createPostAim(game);
+
 function postHighlight(key) {
   if (key.startsWith('turret:'))
     return groundDefenseUI.sentries.get(key.slice(7))?.container.userData.highlight;
@@ -3569,151 +3363,8 @@ const radar = $('radar').getContext('2d');
 
 game.lastSwarmAudioAt = -Infinity;
 game.activeSwarmAudioKeys = new Set();
-function updateAudio() {
-  if (!game.joined) return;
-  const purg = game.spectating ? game.observationRealm !== 'office' : !!localPlayer.respawnAt,
-    activeCamera = purg ? purgCamera : camera,
-    sceneName = purg ? 'purgatory' : 'flight',
-    changed = sound.scene !== sceneName;
-  sound.distanceScale = purg ? PURGATORY_FRAME.unit : ACTOR_UNIT;
-  sound.setScene(sceneName);
-  activeCamera.updateMatrixWorld();
-  sound.listener(
-    activeCamera.position,
-    new T.Vector3(0, 0, -1).applyQuaternion(activeCamera.quaternion),
-    new T.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion),
-  );
-  if (changed) {
-    const pos = purg
-      ? purgWorld({ x: game.soulBody?.x || 0, z: game.soulBody?.z || 4 }, 1.3)
-      : game.me.position;
-    sound.play('spawn', pos, { ref: purg ? 8 : 16, level: 0.65 });
-  }
-  const keep = new Set();
-  if (!purg) {
-    keep.add('office-ambience');
-    sound.loop('office-ambience', 'ambience', { x: -2, y: 1.2, z: 1.1 }, { ref: 500 });
-    const seconds =
-      game.snap?.phase === 'prep' && game.snap.next_wave_at > 0
-        ? Math.ceil((game.snap.next_wave_at - Date.now() - game.clockOffset) / 1000)
-        : null;
-    if (seconds !== game.lastCountdownTick && seconds > 0 && seconds <= 3)
-      sound.play('tick', camera.position, { ref: 8 });
-    game.lastCountdownTick = seconds;
-    if (
-      localPlayer.vehicle &&
-      localPlayer.vehicle.state.hp > 0 &&
-      (localPlayer.seat === 'pilot' ? localPlayer.engine : localPlayer.vehicle.state.engine) &&
-      remainingFuel() > 0
-    ) {
-      keep.add('engine-self');
-      sound.loop('engine-self', 'engine', game.me.position, {
-        rate:
-          0.65 +
-          (localPlayer.seat === 'pilot' ? localPlayer.gas : localPlayer.vehicle.state.gas || 0) *
-            1.2,
-        level:
-          0.65 *
-          (isRotorcraft(localPlayer.vehicle.type)
-            ? (localPlayer.vehicle.state.rotorPower ?? 1)
-            : 1),
-        ref: 14,
-        priority: 2,
-      });
-    }
-    // Every crewed plane gets a logical engine loop; the voice manager keeps
-    // the loudest ones real and the others virtual.
-    const planes = [...others.entries()].filter(
-      ([key, g]) =>
-        g.visible &&
-        key !== localPlayer.vehicle?.id &&
-        game.snap?.vehicles.find((v) => v.id === key)?.seats.length > 0,
-    );
-    for (const [id, g] of planes) {
-      const pilot = game.snap?.vehicles.find((p) => p.id === id);
-      if (pilot?.state.engine === 0 || pilot?.supplies?.fuel <= 0) continue;
-      const key = 'engine-' + id;
-      keep.add(key);
-      sound.loop(key, 'engine', g.position, {
-        rate:
-          0.8 +
-          Math.min(
-            1.2,
-            new T.Vector3().fromArray(pilot?.state.v || [0, 0, 0]).length() / MAP.metres(50),
-          ),
-        ref: 10,
-      });
-    }
-    for (const v of game.snap?.vehicles || []) {
-      const g = fleetModels.get(v.id);
-      if (!g?.visible) continue;
-      const state =
-          localPlayer.vehicle?.id === v.id && localPlayer.seat === 'pilot'
-            ? localMotion()
-            : v.state,
-        forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
-        speed = new T.Vector3().fromArray(state.v).length() / MAP.ratio,
-        intensity = diveIntensity(speed, forward.y, VEHICLES[v.type].maxSpeed);
-      if (v.type === 'interceptor' && v.seats.length && intensity > 0.01) {
-        const key = 'dive-' + v.id;
-        keep.add(key);
-        sound.loop(key, 'dive', g.position, {
-          rate: 0.7 + intensity * 0.8,
-          level: intensity,
-          ref: 22,
-        });
-      }
-    }
-    // Air rubbing along stalling wings: silent in normal flight, hissing as the stall nears.
-    for (const v of game.snap?.vehicles || []) {
-      const flow = airRibbons.levels.get(v.id),
-        g = fleetModels.get(v.id);
-      if (!flow || flow.level < 0.03 || !g?.visible || !v.seats.length) continue;
-      const own = localPlayer.vehicle?.id === v.id;
-      const key = 'airflow-' + v.id;
-      keep.add(key);
-      sound.loop(key, 'airflow', own ? game.me.position : g.position, {
-        rate: 0.8 + 0.5 * flow.level,
-        level: flow.level ** 1.4,
-        ref: own ? 14 : 10,
-        ...(own ? { priority: 2 } : {}),
-      });
-    }
-    // Stable audio regions for dense swarms: refresh positions/gain at 10 Hz.
-    // Existing HRTF panners smooth motion between audio refreshes.
-    const audioTime = performance.now();
-    if (changed || audioTime - game.lastSwarmAudioAt >= 100) {
-      game.lastSwarmAudioAt = audioTime;
-      const sources = swarmAudioGroups(insects, activeCamera.position, {
-        cellSize: MAP.metres(40),
-        maxDistance: MAP.metres(1500),
-        maxSources: 5,
-        preferred: game.activeSwarmAudioKeys,
-      });
-      game.activeSwarmAudioKeys = new Set(sources.map((source) => source.key));
-      for (const source of sources)
-        sound.loop(source.key, 'insect', source.position, {
-          ref: 20,
-          level: source.level,
-          rate: source.rate,
-        });
-    }
-    for (const gun of groundDefenseUI.gatlingSounds(activeCamera.position)) {
-      keep.add(gun.key);
-      sound.loop(gun.key, 'gatling', gun.position, { rate: gun.rate, level: gun.level, ref: 10 });
-    }
-    for (const key of game.activeSwarmAudioKeys) keep.add(key);
-  } else {
-    game.activeSwarmAudioKeys.clear();
-    game.lastSwarmAudioAt = -Infinity;
-    for (const b of (game.soulArena?.bodies || []).filter((b) => b.kind === 'enemy' && !b.gone)) {
-      const key = 'soul-bug-' + b.id;
-      keep.add(key);
-      sound.loop(key, 'insect', purgWorld(b, 0.9), { ref: 5, level: 0.6, rate: 0.8 });
-    }
-  }
-  sound.keep(keep);
-}
+const { updateAudio } = createAudioFrame(game);
+
 game.prev = performance.now();
 const powerText = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
 function updateCountdown() {
@@ -4672,38 +4323,7 @@ function endDeathSequence() {
   game.deathSequence = null;
   $('deathFade').style.opacity = 0;
 }
-function updateDeathSequence(dt) {
-  const d = game.deathSequence;
-  if (!d) return;
-  const t = (performance.now() - d.start) / 1000;
-  // Rising faster and faster, fading a little, the camera following it.
-  d.ghost.position.y = d.from.y + MAP.metres(1.2) * t * t;
-  d.ghost.userData.animate?.(dt, { speed: 0, falling: true, vy: 2 });
-  if (game.spectating && game.observationCamera) {
-    const look = new T.Matrix4().lookAt(
-      game.observationCamera.position,
-      d.ghost.position,
-      T.Object3D.DEFAULT_UP,
-    );
-    game.observationCamera.quaternion.slerp(
-      new T.Quaternion().setFromRotationMatrix(look),
-      1 - Math.exp(-3 * dt),
-    );
-    game.observationCamera.updateMatrixWorld();
-  }
-  let black = Math.max(0, Math.min(1, (t - DEATH_RISE) / DEATH_FADE));
-  if (black >= 1 && !d.sent) {
-    d.sent = true;
-    enterPurgatory();
-  }
-  // In the purgatory (the soul is there): the fade opens on it.
-  if (!game.spectating && localPlayer.respawnAt && game.soulBody) {
-    d.arrived ||= performance.now();
-    black = 1 - (performance.now() - d.arrived) / 1000 / DEATH_FADE;
-    if (black <= 0) return endDeathSequence();
-  }
-  $('deathFade').style.opacity = String(Math.max(0, Math.min(1, black)));
-}
+const { updateDeathSequence } = createDeathSequence(game);
 
 // Life bars of Saint Pierre and the guard: hurt at their posts, or as souls in the queue.
 function staffStatus(arena, view, now, keep) {

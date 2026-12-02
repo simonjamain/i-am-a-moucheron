@@ -1,0 +1,168 @@
+// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { ACTOR_UNIT } from '../../common/scale.ts';
+import { MAP } from '../../common/scale.ts';
+import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
+import * as T from 'three/webgpu';
+import { VEHICLES } from '../../vehicles/fleet.ts';
+import { diveIntensity } from '../../combat/combat.ts';
+import { isRotorcraft } from '../../vehicles/fleet.ts';
+import { swarmAudioGroups } from './swarm.ts';
+
+/** What these functions read from the game: airRibbons, camera, fleetModels, groundDefenseUI, insects, localMotion, localPlayer, others, purgCamera, purgWorld, remainingFuel, sound. */
+export function createAudioFrame(ctx) {
+  function updateAudio() {
+    if (!ctx.joined) return;
+    const purg = ctx.spectating ? ctx.observationRealm !== 'office' : !!ctx.localPlayer.respawnAt,
+      activeCamera = purg ? ctx.purgCamera : ctx.camera,
+      sceneName = purg ? 'purgatory' : 'flight',
+      changed = ctx.sound.scene !== sceneName;
+    ctx.sound.distanceScale = purg ? PURGATORY_FRAME.unit : ACTOR_UNIT;
+    ctx.sound.setScene(sceneName);
+    activeCamera.updateMatrixWorld();
+    ctx.sound.listener(
+      activeCamera.position,
+      new T.Vector3(0, 0, -1).applyQuaternion(activeCamera.quaternion),
+      new T.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion),
+    );
+    if (changed) {
+      const pos = purg
+        ? ctx.purgWorld({ x: ctx.soulBody?.x || 0, z: ctx.soulBody?.z || 4 }, 1.3)
+        : ctx.me.position;
+      ctx.sound.play('spawn', pos, { ref: purg ? 8 : 16, level: 0.65 });
+    }
+    const keep = new Set();
+    if (!purg) {
+      keep.add('office-ambience');
+      ctx.sound.loop('office-ambience', 'ambience', { x: -2, y: 1.2, z: 1.1 }, { ref: 500 });
+      const seconds =
+        ctx.snap?.phase === 'prep' && ctx.snap.next_wave_at > 0
+          ? Math.ceil((ctx.snap.next_wave_at - Date.now() - ctx.clockOffset) / 1000)
+          : null;
+      if (seconds !== ctx.lastCountdownTick && seconds > 0 && seconds <= 3)
+        ctx.sound.play('tick', ctx.camera.position, { ref: 8 });
+      ctx.lastCountdownTick = seconds;
+      if (
+        ctx.localPlayer.vehicle &&
+        ctx.localPlayer.vehicle.state.hp > 0 &&
+        (ctx.localPlayer.seat === 'pilot'
+          ? ctx.localPlayer.engine
+          : ctx.localPlayer.vehicle.state.engine) &&
+        ctx.remainingFuel() > 0
+      ) {
+        keep.add('engine-self');
+        ctx.sound.loop('engine-self', 'engine', ctx.me.position, {
+          rate:
+            0.65 +
+            (ctx.localPlayer.seat === 'pilot'
+              ? ctx.localPlayer.gas
+              : ctx.localPlayer.vehicle.state.gas || 0) *
+              1.2,
+          level:
+            0.65 *
+            (isRotorcraft(ctx.localPlayer.vehicle.type)
+              ? (ctx.localPlayer.vehicle.state.rotorPower ?? 1)
+              : 1),
+          ref: 14,
+          priority: 2,
+        });
+      }
+      // Every crewed plane gets a logical engine loop; the voice manager keeps
+      // the loudest ones real and the others virtual.
+      const planes = [...ctx.others.entries()].filter(
+        ([key, g]) =>
+          g.visible &&
+          key !== ctx.localPlayer.vehicle?.id &&
+          ctx.snap?.vehicles.find((v) => v.id === key)?.seats.length > 0,
+      );
+      for (const [id, g] of planes) {
+        const pilot = ctx.snap?.vehicles.find((p) => p.id === id);
+        if (pilot?.state.engine === 0 || pilot?.supplies?.fuel <= 0) continue;
+        const key = 'engine-' + id;
+        keep.add(key);
+        ctx.sound.loop(key, 'engine', g.position, {
+          rate:
+            0.8 +
+            Math.min(
+              1.2,
+              new T.Vector3().fromArray(pilot?.state.v || [0, 0, 0]).length() / MAP.metres(50),
+            ),
+          ref: 10,
+        });
+      }
+      for (const v of ctx.snap?.vehicles || []) {
+        const g = ctx.fleetModels.get(v.id);
+        if (!g?.visible) continue;
+        const state =
+            ctx.localPlayer.vehicle?.id === v.id && ctx.localPlayer.seat === 'pilot'
+              ? ctx.localMotion()
+              : v.state,
+          forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
+          speed = new T.Vector3().fromArray(state.v).length() / MAP.ratio,
+          intensity = diveIntensity(speed, forward.y, VEHICLES[v.type].maxSpeed);
+        if (v.type === 'interceptor' && v.seats.length && intensity > 0.01) {
+          const key = 'dive-' + v.id;
+          keep.add(key);
+          ctx.sound.loop(key, 'dive', g.position, {
+            rate: 0.7 + intensity * 0.8,
+            level: intensity,
+            ref: 22,
+          });
+        }
+      }
+      // Air rubbing along stalling wings: silent in normal flight, hissing as the stall nears.
+      for (const v of ctx.snap?.vehicles || []) {
+        const flow = ctx.airRibbons.levels.get(v.id),
+          g = ctx.fleetModels.get(v.id);
+        if (!flow || flow.level < 0.03 || !g?.visible || !v.seats.length) continue;
+        const own = ctx.localPlayer.vehicle?.id === v.id;
+        const key = 'airflow-' + v.id;
+        keep.add(key);
+        ctx.sound.loop(key, 'airflow', own ? ctx.me.position : g.position, {
+          rate: 0.8 + 0.5 * flow.level,
+          level: flow.level ** 1.4,
+          ref: own ? 14 : 10,
+          ...(own ? { priority: 2 } : {}),
+        });
+      }
+      // Stable audio regions for dense swarms: refresh positions/gain at 10 Hz.
+      // Existing HRTF panners smooth motion between audio refreshes.
+      const audioTime = performance.now();
+      if (changed || audioTime - ctx.lastSwarmAudioAt >= 100) {
+        ctx.lastSwarmAudioAt = audioTime;
+        const sources = swarmAudioGroups(ctx.insects, activeCamera.position, {
+          cellSize: MAP.metres(40),
+          maxDistance: MAP.metres(1500),
+          maxSources: 5,
+          preferred: ctx.activeSwarmAudioKeys,
+        });
+        ctx.activeSwarmAudioKeys = new Set(sources.map((source) => source.key));
+        for (const source of sources)
+          ctx.sound.loop(source.key, 'insect', source.position, {
+            ref: 20,
+            level: source.level,
+            rate: source.rate,
+          });
+      }
+      for (const gun of ctx.groundDefenseUI.gatlingSounds(activeCamera.position)) {
+        keep.add(gun.key);
+        ctx.sound.loop(gun.key, 'gatling', gun.position, {
+          rate: gun.rate,
+          level: gun.level,
+          ref: 10,
+        });
+      }
+      for (const key of ctx.activeSwarmAudioKeys) keep.add(key);
+    } else {
+      ctx.activeSwarmAudioKeys.clear();
+      ctx.lastSwarmAudioAt = -Infinity;
+      for (const b of (ctx.soulArena?.bodies || []).filter((b) => b.kind === 'enemy' && !b.gone)) {
+        const key = 'soul-bug-' + b.id;
+        keep.add(key);
+        ctx.sound.loop(key, 'insect', ctx.purgWorld(b, 0.9), { ref: 5, level: 0.6, rate: 0.8 });
+      }
+    }
+    ctx.sound.keep(keep);
+  }
+  return { updateAudio };
+}
