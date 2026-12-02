@@ -1,3 +1,4 @@
+import { createHudFrame } from './hud-frame.ts';
 import { createHeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import { createGunfire } from '../../combat/client/gunfire.ts';
 import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
@@ -246,6 +247,84 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game state the modules moved out of this file read, one accessor per name
 // (docs/code-structure.md).
 const clientState = {
+  get activeMissile() {
+    return activeMissile;
+  },
+  get basePeople() {
+    return basePeople;
+  },
+  get canvas() {
+    return canvas;
+  },
+  get castorBuilder() {
+    return castorBuilder;
+  },
+  get castorTopView() {
+    return castorTopView;
+  },
+  get contextHUD() {
+    return contextHUD;
+  },
+  get groundDefenseUI() {
+    return groundDefenseUI;
+  },
+  get groundView() {
+    return groundView;
+  },
+  get inHeaven() {
+    return inHeaven;
+  },
+  get nextHeavyTime() {
+    return nextHeavyTime;
+  },
+  get others() {
+    return others;
+  },
+  get placingEquipment() {
+    return placingEquipment;
+  },
+  get radar() {
+    return radar;
+  },
+  get reloadHUD() {
+    return reloadHUD;
+  },
+  get reticleKey() {
+    return reticleKey;
+  },
+  set reticleKey(value) {
+    reticleKey = value;
+  },
+  get selfBase() {
+    return selfBase;
+  },
+  get setBar() {
+    return setBar;
+  },
+  get setGaugeLabel() {
+    return setGaugeLabel;
+  },
+  get spectating() {
+    return spectating;
+  },
+  get stations() {
+    return stations;
+  },
+  get topCursor() {
+    return topCursor;
+  },
+  get turretAim() {
+    return turretAim;
+  },
+  get turrets() {
+    return turrets;
+  },
+  get walkingSight() {
+    return walkingSight;
+  },
+  set walkingSight(value) {
+    walkingSight = value;
+  },
   get $() {
     return $;
   },
@@ -1459,79 +1538,9 @@ canvas.addEventListener(
 );
 addEventListener('blur', releaseMouse);
 let walkingSight = false;
-function updateAimHUD() {
-  const enabled =
-    joined &&
-    !spectating &&
-    !localPlayer.respawnAt &&
-    !localPlayer.onFoot &&
-    localPlayer.turret < 0 &&
-    controlFocus.active &&
-    !isPassengerSeat(localPlayer.seat);
-  const aim = $('mouseAim'),
-    gun = $('crosshair');
-  // On foot the single sight is the main one (the dot), as in every vehicle.
-  const walking =
-    joined &&
-    !spectating &&
-    !localPlayer.respawnAt &&
-    localPlayer.onFoot &&
-    !localPlayer.vehicle &&
-    localPlayer.turret < 0;
-  if (walking !== walkingSight) {
-    walkingSight = walking;
-    if (!walking) gun.classList.remove('hidden');
-  }
-  if (walking) {
-    aim.classList.remove('hidden', 'offscreen');
-    aim.style.left = '50%';
-    aim.style.top = '50%';
-    gun.classList.add('hidden');
-    $('mouseHint').classList.add('hidden');
-    return;
-  }
-  // Vertical view: no mouse steering; the gun sight marks the drop point.
-  aim.classList.toggle('hidden', !enabled || airView());
-  $('mouseHint').classList.toggle('hidden', !enabled);
-  canvas.classList.toggle('mouseFlight', document.pointerLockElement === canvas);
-  if (!enabled) {
-    gun.style.left = '50%';
-    gun.style.top = '50%';
-    return;
-  }
-  function place(el, direction) {
-    if (airView()) {
-      el.classList.remove('offscreen');
-      el.style.left = '50%';
-      el.style.top = '50%';
-      return;
-    }
-    if (castorTopView()) {
-      el.classList.remove('offscreen');
-      el.style.left = (topCursor.x * 0.5 + 0.5) * innerWidth + 'px';
-      el.style.top = (-0.5 * topCursor.y + 0.5) * innerHeight + 'px';
-      return;
-    }
-    const point = me.position.clone().addScaledVector(direction, 100);
-    const front = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0;
-    point.project(camera);
-    el.classList.toggle('offscreen', !front || Math.abs(point.x) > 1 || Math.abs(point.y) > 1);
-    el.style.left =
-      T.MathUtils.clamp((point.x * 0.5 + 0.5) * innerWidth, 18, innerWidth - 18) + 'px';
-    el.style.top =
-      T.MathUtils.clamp((-0.5 * point.y + 0.5) * innerHeight, 80, innerHeight - 18) + 'px';
-  }
-  camera.updateMatrixWorld();
-  place(aim, mouseDirection);
-  place(
-    gun,
-    localPlayer.vehicle?.type === 'castor'
-      ? mouseDirection
-      : localPlayer.vehicle?.type === 'tank'
-        ? hullGunDirection(T, me.quaternion, mouseDirection)
-        : new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion),
-  );
-}
+const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } =
+  createHudFrame(clientState);
+
 updateControlHUD();
 const params = new URLSearchParams(location.search);
 if (params.has('room'))
@@ -4831,74 +4840,6 @@ const stepProjectileSlice = createProjectileStep(clientState);
 const { physics } = createPilotStep(clientState);
 
 const radar = $('radar').getContext('2d');
-function drawRadar() {
-  radar.clearRect(0, 0, 220, 220);
-  radar.fillStyle = '#54766640';
-  for (const box of colliders)
-    if (box.max.y > 0.01 && box.max.y < OFFICE_LAYOUT.bounds.ceiling * 0.9)
-      radar.fillRect(
-        110 + box.min.x / 0.04,
-        110 + (box.min.z / 0.04) * 0.88,
-        (box.max.x - box.min.x) / 0.04,
-        ((box.max.z - box.min.z) / 0.04) * 0.88,
-      );
-  groundDefenseUI.drawRadar(radar, snap?.groundDefense);
-  radar.strokeStyle = '#77988740';
-  radar.lineWidth = 1;
-  for (let i = 22; i < 220; i += 44) {
-    radar.beginPath();
-    radar.moveTo(i, 0);
-    radar.lineTo(i, 220);
-    radar.moveTo(0, i);
-    radar.lineTo(220, i);
-    radar.stroke();
-  }
-  function dot(p, c, r) {
-    radar.fillStyle = c;
-    radar.beginPath();
-    radar.arc(110 + p.x / 0.04, 110 + (p.z / 0.04) * 0.88, r, 0, Math.PI * 2);
-    radar.fill();
-  }
-  for (const station of stations.filter((s) => s.kind === 'radar')) {
-    const x = 110 + station.x / 0.04,
-      z = 110 + (station.z / 0.04) * 0.88;
-    radar.strokeStyle = '#a1d7bd65';
-    radar.beginPath();
-    radar.ellipse(x, z, 2 / 0.04, (2 / 0.04) * 0.88, 0, 0, Math.PI * 2);
-    radar.stroke();
-    const angle = performance.now() * 0.0006;
-    radar.beginPath();
-    radar.moveTo(x, z);
-    radar.lineTo(x + Math.cos(angle) * 50, z + Math.sin(angle) * 44);
-    radar.stroke();
-  }
-  dot(new T.Vector3(OFFICE_LAYOUT.bin.x, 0, OFFICE_LAYOUT.bin.z), '#eee5ae', 5);
-  for (const g of insects.values())
-    if (inRadarCoverage(g.position, stations)) dot(g.position, '#efaa74', 3);
-  for (const g of basePeople.values()) if (g.visible) dot(g.position, '#8abbb2', 2);
-  for (const g of others.values()) dot(g.position, '#8abbb2', 3);
-  for (const st of stations) dot(st, '#f5da91', 2);
-  const playerPosition =
-    stations[localPlayer.turret] ??
-    (localPlayer.onFoot && selfBase() ? baseWorld(selfBase()) : me.position);
-  dot(playerPosition, '#d5ef73', 4);
-  const heading =
-    localPlayer.turret >= 0
-      ? turretAim.yaw
-      : localPlayer.onFoot
-        ? groundView.yaw
-        : new T.Euler().setFromQuaternion(me.quaternion, 'YXZ').y;
-  const px = 110 + playerPosition.x / 0.04,
-    pz = 110 + (playerPosition.z / 0.04) * 0.88;
-  radar.strokeStyle = '#d5ef73';
-  radar.beginPath();
-  radar.moveTo(px, pz);
-  radar.lineTo(px - Math.sin(heading) * 10, pz - Math.cos(heading) * 10);
-  radar.stroke();
-  radar.font = '10px sans-serif';
-  radar.fillStyle = '#9fb9a5';
-  radar.fillText('RADAR / BUREAU 01', 9, 15);
-}
 let lastCountdownTick = null;
 let lastSwarmAudioAt = -Infinity;
 let activeSwarmAudioKeys = new Set();
@@ -5981,212 +5922,6 @@ const missileExhaust = new MissileExhaust(T, scene);
 
 const contextHUD = new ContextHUD($('contextHUD'));
 const reloadHUD = new ReloadHUD($('reloadArcs'));
-function updateContextHUD() {
-  const modal = !canCapture();
-  const model =
-    joined && !modal
-      ? equipmentHUD({
-          vehicle: localPlayer.vehicle,
-          seat: localPlayer.seat,
-          turret: localPlayer.turret >= 0,
-          station: stations[localPlayer.turret]?.kind || 'dca',
-          stationAmmo: stations[localPlayer.turret]?.ammo ?? 0,
-          dead: !!localPlayer.respawnAt,
-          hp:
-            localPlayer.seat === 'pilot'
-              ? localPlayer.hp
-              : (localPlayer.vehicle?.state.hp ?? localPlayer.hp),
-          speed: vel.length(),
-          altitude: Math.max(0, me.position.y),
-          gas: localPlayer.gas,
-          fuel: remainingFuel(),
-          ammo: localPlayer.vehicle
-            ? aircraftFire.available(
-                localPlayer.vehicle.id,
-                localPlayer.seat,
-                localPlayer.vehicle.supplies,
-                currentAmmoKey(),
-              )
-            : 0,
-          shell: localPlayer.selectedShell,
-          range: localPlayer.flakRange,
-          proximity: localPlayer.mobileProximity,
-          ready:
-            localPlayer.turret >= 0
-              ? performance.now() >= (turrets[localPlayer.turret]?.userData.shotAt ?? 0)
-              : !localPlayer.vehicle ||
-                reloadNow() >=
-                  nextHeavyTime(
-                    localPlayer.vehicle,
-                    localPlayer.vehicle.type === 'tank'
-                      ? localPlayer.selectedShell
-                      : currentAmmoKey() === 'rocket'
-                        ? 'rocket'
-                        : currentAmmoKey() === 'missile'
-                          ? 'missile'
-                          : 'bomb',
-                  ),
-          stall: !$('stallWarning').classList.contains('hidden'),
-        })
-      : null;
-  contextHUD.update(model);
-  let arcs =
-    !modal && !localPlayer.respawnAt
-      ? seatReloads({
-          vehicle: localPlayer.vehicle,
-          seat: localPlayer.seat,
-          now: reloadNow(),
-          fireRate: snap?.balance?.fireRate ?? 1,
-          automaticCooldown: localPlayer.cooldown,
-          predicted: (weapon) => predictedReadyAt(localPlayer.vehicle, weapon),
-          missileInFlight: !!activeMissile(),
-        })
-      : [];
-  if (!modal && !localPlayer.respawnAt && localPlayer.turret >= 0) {
-    const station = stations[localPlayer.turret],
-      gun = turrets[localPlayer.turret];
-    const duration =
-      ((station?.kind === 'antitank'
-        ? HEAVY.antitank.interval
-        : (FIXED_DCA[station?.kind]?.interval ?? FORTIFICATIONS[station?.kind]?.interval ?? 0.09)) *
-        1000) /
-      (snap?.balance?.fireRate ?? 1);
-    arcs = [
-      {
-        weapon: station?.kind || 'dca',
-        progress: reloadProgress(performance.now(), gun?.userData.shotAt || 0, duration),
-      },
-    ];
-  }
-  reloadHUD.update(arcs);
-  const stats =
-    !modal && !localPlayer.respawnAt
-      ? cursorStats({
-          vehicle: localPlayer.vehicle,
-          seat: localPlayer.seat,
-          hp:
-            localPlayer.seat === 'pilot'
-              ? Math.min(localPlayer.hp, localPlayer.vehicle?.state.hp ?? localPlayer.hp)
-              : (localPlayer.vehicle?.state.hp ?? localPlayer.hp),
-          speed: Math.hypot(
-            ...(localPlayer.seat === 'pilot'
-              ? vel.toArray()
-              : localPlayer.vehicle?.state.v || [0, 0, 0]),
-          ),
-          ammo: localPlayer.vehicle
-            ? aircraftFire.available(
-                localPlayer.vehicle.id,
-                localPlayer.seat,
-                localPlayer.vehicle.supplies,
-                currentAmmoKey(),
-              )
-            : 0,
-        })
-      : null;
-  const alerts =
-    localPlayer.vehicle && !localPlayer.respawnAt
-      ? reserveAlerts({
-          ...localPlayer.vehicle,
-          state: { ...localPlayer.vehicle.state, hp: stats?.hp ?? localPlayer.vehicle.state.hp },
-          supplies: { ...localPlayer.vehicle.supplies, fuel: remainingFuel() },
-        })
-      : [];
-  if (localPlayer.turret >= 0 && !localPlayer.respawnAt)
-    alerts.push(
-      ...reserveAlerts({
-        type: 'dca',
-        state: { hp: localPlayer.hp },
-        supplies: { ammo: { cannon: stations[localPlayer.turret]?.ammo ?? 0 } },
-      }),
-    );
-  if (localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot') {
-    const status = missileStatus(
-      localPlayer.vehicle,
-      snap?.ordnance || [],
-      Date.now() + clockOffset,
-    );
-    if (status) alerts.push(status);
-  }
-  $('reserveAlerts').replaceChildren(
-    ...alerts.map((text) => {
-      const line = document.createElement('div');
-      line.textContent = text;
-      return line;
-    }),
-  );
-  $('cursorStats').classList.toggle('hidden', !stats);
-  if (stats) {
-    $('cursorSpeed').textContent = formatSpeed(stats.speed);
-    $('cursorHealth').textContent = Math.ceil(stats.hp) + ' PV';
-    $('cursorAmmo').textContent = cursorAmmoText({
-      vehicle: localPlayer.vehicle,
-      seat: localPlayer.seat,
-      ammo: stats.ammo,
-      proximity: localPlayer.mobileProximity,
-      guiding: !!activeMissile(),
-    });
-    setBar($('cursorHPbar'), stats.hp, vehicleMaxHP(localPlayer.vehicle?.type));
-    setBar(
-      $('cursorAmmoBar'),
-      stats.ammo,
-      Math.max(1, ammoCapacity(localPlayer.vehicle.type, currentAmmoKey(), snap.balance)),
-    );
-    $('cursorAmmoBar').classList.toggle(
-      'hidden',
-      ammoCapacity(localPlayer.vehicle.type, currentAmmoKey(), snap.balance) <= 0,
-    );
-    const fuelPercent = Math.max(
-      0,
-      Math.min(100, (remainingFuel() / (300 * (snap.balance?.fuel ?? 1))) * 100),
-    );
-    const power = Math.max(
-      0,
-      Math.min(
-        100,
-        (localPlayer.seat === 'pilot' ? localPlayer.gas : localPlayer.vehicle.state.gas || 0) * 100,
-      ),
-    );
-    setBar($('cursorFuel'), fuelPercent, 100);
-    setGaugeLabel($('cursorFuelLabel'), 'Carburant ', Math.round(fuelPercent) + ' %');
-    setBar($('cursorGas'), power, 100);
-    setGaugeLabel($('cursorGasLabel'), 'Gaz ', Math.round(power) + ' %');
-    $('cursorStats').style.left = 'calc(' + ($('crosshair').style.left || '50%') + ' + 30px)';
-    $('cursorStats').style.top = 'calc(' + ($('crosshair').style.top || '50%') + ' + 22px)';
-  }
-  $('commandHelp').classList.toggle('hidden', !joined);
-  // No bank nor workshop in Saint Pierre's sky (docs/purgatory-sky.md).
-  for (const button of ['shopOpen', 'bankOpen']) $(button).hidden = inHeaven();
-  const builder = castorBuilder(),
-    castorBuilding = !!builder;
-  $('commandHelp').textContent = controlHints({
-    vehicle: localPlayer.vehicle,
-    seat: localPlayer.seat,
-    station: localPlayer.turret >= 0 ? stations[localPlayer.turret]?.kind || 'dca' : null,
-    dead: !!localPlayer.respawnAt,
-    heaven: inHeaven(),
-    airborne: selfBase()?.grounded === false,
-    placing: placingEquipment,
-    observing: spectating,
-    build: groundDefenseUI.available(),
-    wheel: !!groundDefenseUI.radial,
-    building: groundDefenseUI.active
-      ? {
-          mode: groundDefenseUI.mode,
-          castor: castorBuilding,
-          air: !!builder?.air,
-          anchored: !!(castorBuilding ? groundDefenseUI.trailAnchor : groundDefenseUI.anchor),
-        }
-      : null,
-  });
-  const range = model?.readout;
-  $('aimRange').classList.toggle('hidden', !range);
-  if (range) {
-    $('aimDistance').textContent = formatDistance(MAP.metres(range.metres));
-    $('aimGauge').value = range.fraction;
-    $('aimRange').style.left = `calc(${$('crosshair').style.left || '50%'} + 25px)`;
-    $('aimRange').style.top = `calc(${$('crosshair').style.top || '50%'} + 18px)`;
-  }
-}
 const flightTuningUI = new FlightTuningUI({
   root: $('flightSettingsPanel'),
   document,
@@ -6520,49 +6255,6 @@ function setGaugeLabel(element, label, value) {
   const strong = document.createElement('strong');
   strong.textContent = value;
   element.replaceChildren(label, strong);
-}
-function updateTankReticle() {
-  const shown =
-    joined &&
-    !spectating &&
-    localPlayer.vehicle?.type === 'tank' &&
-    localPlayer.seat === 'cannon' &&
-    !keys.KeyC &&
-    !localPlayer.respawnAt &&
-    canCapture();
-  const root = $('tankReticle');
-  root.classList.toggle('hidden', !shown);
-  if (!shown) return;
-  const direction = weaponDirection(),
-    weapon =
-      availableShell(localPlayer.vehicle.supplies.ammo, localPlayer.selectedShell) ||
-      localPlayer.selectedShell;
-  const carrier = localPlayer.vehicle.state.v,
-    key = JSON.stringify([
-      weapon,
-      direction.toArray().map((n) => Math.round(n * 100)),
-      carrier.map((n) => Math.round(n * 1000)),
-      camera.fov,
-      innerWidth,
-      innerHeight,
-    ]);
-  if (reticleKey === key) return;
-  reticleKey = key;
-  root.replaceChildren();
-  const origin = me.userData.turrets[0].userData.muzzle.getWorldPosition(new T.Vector3());
-  let previousLabelY = -Infinity;
-  for (const mark of ballisticMarks(weapon, direction.toArray(), carrier)) {
-    const projected = origin.clone().add(new T.Vector3().fromArray(mark.point)).project(camera);
-    if (Math.abs(projected.y) > 0.9 || Math.abs(projected.x) > 0.9 || projected.z > 1) continue;
-    const pixelY = ((50 - projected.y * 50) * innerHeight) / 100;
-    if (Math.abs(pixelY - innerHeight / 2) < 12 || Math.abs(pixelY - previousLabelY) < 14) continue;
-    previousLabelY = pixelY;
-    const tick = document.createElement('span');
-    tick.textContent = '— ' + formatDistance(mark.metres);
-    tick.style.left = 'calc(' + (50 + projected.x * 50) + '% + 12px)';
-    tick.style.top = 50 - projected.y * 50 + '%';
-    root.append(tick);
-  }
 }
 
 function freezeObservation(realm) {
