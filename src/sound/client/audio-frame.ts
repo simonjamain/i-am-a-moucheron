@@ -8,7 +8,7 @@ import { diveIntensity } from '../../combat/combat.ts';
 import { isRotorcraft } from '../../vehicles/fleet.ts';
 import { swarmAudioGroups } from './swarm.ts';
 
-/** What these functions read from the game: airRibbons, camera, fleetModels, groundDefenseUI, insects, localMotion, localPlayer, others, purgCamera, purgWorld, remainingFuel, sound. */
+/** What these functions read from the game: airRibbons, camera, fleet, groundDefenseUI, insects, localMotion, localPlayer, purgCamera, purgWorld, remainingFuel, sound. */
 export function createAudioFrame(ctx: any) {
   function updateAudio() {
     if (!ctx.joined) return;
@@ -68,7 +68,7 @@ export function createAudioFrame(ctx: any) {
       }
       // Every crewed plane gets a logical engine loop; the voice manager keeps
       // the loudest ones real and the others virtual.
-      const planes = [...ctx.others.entries()].filter(
+      const planes = [...ctx.fleet.models()].filter(
         ([key, g]: any) =>
           g.visible &&
           key !== ctx.localPlayer.vehicle?.id &&
@@ -90,7 +90,7 @@ export function createAudioFrame(ctx: any) {
         });
       }
       for (const v of ctx.snap?.vehicles || []) {
-        const g = ctx.fleetModels.get(v.id);
+        const g = ctx.fleet.modelOf(v.id);
         if (!g?.visible) continue;
         const state =
             ctx.localPlayer.vehicle?.id === v.id && ctx.localPlayer.seat === 'pilot'
@@ -116,7 +116,7 @@ export function createAudioFrame(ctx: any) {
       // Air rubbing along stalling wings: silent in normal flight, hissing as the stall nears.
       for (const v of ctx.snap?.vehicles || []) {
         const flow = ctx.airRibbons.levels.get(v.id),
-          g = ctx.fleetModels.get(v.id);
+          g = ctx.fleet.modelOf(v.id);
         if (!flow || flow.level < 0.03 || !g?.visible || !v.seats.length) continue;
         const own = ctx.localPlayer.vehicle?.id === v.id;
         const key = 'airflow-' + v.id;

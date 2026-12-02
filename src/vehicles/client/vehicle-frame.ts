@@ -48,7 +48,7 @@ import { tankSight } from '../tank-view.ts';
 import { updateInscriptions } from './vehicle-livery.ts';
 import { vehicleUnit } from '../fleet.ts';
 
-/** What these functions read from the game: $, accept, action, activeTransfer, airRibbons, airView, airViewCamera, aircraftFire, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleetModels, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, others, paperContext, poseSmoothers, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, tankCannonSeat, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
+/** What these functions read from the game: $, accept, action, activeTransfer, aircraftFire, airRibbons, airView, airViewCamera, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleet, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, paperContext, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, tankCannonSeat, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
 export function createVehicleFrame(ctx: any) {
   function updateVehicles(deltaSeconds: any) {
     const visible = ctx.joined && !ctx.localPlayer.respawnAt,
@@ -418,78 +418,35 @@ export function createVehicleFrame(ctx: any) {
       }
     }
   }
-  function vehicleModel(v: any) {
-    let g = ctx.fleetModels.get(v.id);
-    if (!g) {
-      g =
-        v.type === 'castor'
-          ? ctx.makeCastor()
-          : v.type === 'flyingcastor'
-            ? ctx.makeFlyingCastor()
-            : v.type === 'helicopter'
-              ? ctx.makeHelicopter('#7b8155')
-              : v.type === 'flaktruck'
-                ? ctx.makeFlakTruck('#7b8155')
-                : v.type === 'spitfire'
-                  ? ctx.makeSpitfire('#7b8155')
-                  : v.type === 'tank'
-                    ? ctx.makeTank('#7b8155')
-                    : v.type === 'interceptor'
-                      ? ctx.makeStuka('#7b8155')
-                      : v.type === 'bomber'
-                        ? ctx.makeBomber('#c5ba92')
-                        : v.type === 'medbomber'
-                          ? ctx.makeMediumBomber()
-                          : v.type === 'lightfighter'
-                            ? ctx.makeLightFighter()
-                            : ctx.makePlane('#7b8155');
-      paintVehicle(
-        THREE,
-        g,
-        v.supplies?.sequence || 0,
-        isBomber(v.type)
-          ? '#c5ba92'
-          : ['interceptor', 'tank'].includes(v.type)
-            ? '#8eb7c6'
-            : '#e3ebc0',
-      );
-      g.scale.setScalar(vehicleUnit(v.type));
-      g.userData.vehicleType = v.type;
-
-      ctx.fleetModels.set(v.id, g);
-      ctx.others.set(v.id, g);
-    }
-    return g;
+  /** A snapshot vehicle with the motion it is shown with: its pilot's relayed motion, or the server's state. */
+  function receivedOf(v: any) {
+    const pilot = v.seats.find((seat: any) => seat.seat === 'pilot'),
+      p = ctx.snap.pilots.find((p: any) => p.id === pilot?.pilot);
+    return { vehicle: v, motion: p ? ctx.remoteMotion(p) : v.state, piloted: !!p, p };
   }
   function updateOthers(deltaSeconds: any) {
     if (!ctx.snap) return;
-    const active = new Set();
+    const drivenId =
+      ctx.localPlayer.seat === 'pilot' ? (ctx.localPlayer.vehicle?.id ?? null) : null;
+    ctx.fleet.update(ctx.snap.vehicles || [], receivedOf, deltaSeconds, {
+      drivenId,
+      snapshotAgeSeconds: Math.min(
+        0.25,
+        Math.max(0, (performance.now() - (ctx.snap.receivedAt || 0)) / 1000),
+      ),
+      airView: ctx.airView(),
+      aboardId: ctx.localPlayer.vehicle?.id ?? null,
+      local: { hp: ctx.localPlayer.hp, velocity: ctx.vel, landed: !!ctx.localPlayer.landed },
+      pilots: ctx.snap.pilots,
+      engineSmoke: ctx.engineSmoke,
+      airRibbons: ctx.airRibbons,
+    });
+    // Weapons and running gear: still per vehicle type, until the combat slice.
     for (const v of ctx.snap.vehicles || []) {
-      active.add(v.id);
-      const g = vehicleModel(v),
-        pilot = v.seats.find((seat: any) => seat.seat === 'pilot'),
-        p = ctx.snap.pilots.find((p: any) => p.id === pilot?.pilot),
-        motion = p ? ctx.remoteMotion(p) : v.state,
-        isSelf = ctx.localPlayer.vehicle?.id === v.id && ctx.localPlayer.seat === 'pilot';
-      if (!isSelf) {
-        // Nobody aboard: the server's state, as old as its snapshot; carried on at its own speed.
-        const age = p
-          ? 0
-          : Math.min(0.25, Math.max(0, (performance.now() - (ctx.snap.receivedAt || 0)) / 1000));
-        const velocity = motion.v || [0, 0, 0];
-        const raw = motion.p.map((x: any, i: any) => x + velocity[i] * age);
-        const pos = new THREE.Vector3().fromArray(raw);
-        let smoother = ctx.poseSmoothers.get(v.id);
-        if (!smoother) ctx.poseSmoothers.set(v.id, (smoother = new PoseSmoother()));
-        if (g.position.distanceTo(pos) > MAP.metres(30)) {
-          g.position.copy(pos);
-          smoother.reset();
-        } else g.position.fromArray(smoother.update(raw, velocity, deltaSeconds));
-        g.quaternion.slerp(
-          new THREE.Quaternion().fromArray(motion.q),
-          1 - Math.exp(-24 * deltaSeconds),
-        );
-      }
+      const g = ctx.fleet.modelOf(v.id),
+        { motion, p } = receivedOf(v),
+        isSelf = v.id === drivenId;
+      g.userData.animateGun?.(deltaSeconds, performance.now() < (g.userData.gunFiredUntil || 0));
       animateRunningGear(
         THREE,
         g,
@@ -514,56 +471,10 @@ export function createVehicleFrame(ctx: any) {
           mount.parent.getWorldQuaternion(new THREE.Quaternion()),
         );
       }
-      if (g.userData.rotor) {
-        const rotation =
-          deltaSeconds *
-          (v.state.engine && v.supplies.fuel > 0 ? 35 * (motion.rotorPower ?? 1) : 0);
-        g.userData.rotor.rotation.y += rotation;
-        if (g.userData.counterRotor) g.userData.counterRotor.rotation.y -= rotation;
-        // Own Castor volant in the vertical view: hide the hull over the drop point.
-        const hull = g.userData.counterRotor && g.getObjectByName('meshy-flying-castor-body');
-        if (hull) hull.visible = !(ctx.airView() && ctx.localPlayer.vehicle?.id === v.id);
-        if (g.userData.tailRotor) g.userData.tailRotor.rotation.x += rotation * 4;
-      }
       if (v.type === 'tank') {
         ctx.trackTankShots();
         applyGunRecoil(g.userData.turrets[0].userData.barrel, ctx.gunRecoilFor(v.id));
       }
-      g.userData.animateGun?.(deltaSeconds, performance.now() < (g.userData.gunFiredUntil || 0));
-      updateInscriptions(THREE, g, v, ctx.snap.pilots);
-      g.visible = v.state.hp > 0;
-      if (!isSelf && g.userData.wheels) poseWheels(g, parkedCompression(g, !!v.state.landed));
-      // Damage shows as engine smoke, never as a change of shape.
-      if (!VEHICLE_PROFILES[v.type].ground && g.visible)
-        ctx.engineSmoke.emit(
-          g,
-          damageRatio(
-            isSelf ? ctx.localPlayer.hp : v.state.hp,
-            VEHICLE_PROFILES[v.type].maxHP || 100,
-          ),
-          deltaSeconds,
-        );
-      if (PLANE_TYPES.has(v.type))
-        ctx.airRibbons.emit(
-          v.id,
-          v.type,
-          g,
-          isSelf ? ctx.vel : new THREE.Vector3().fromArray(motion.v || [0, 0, 0]),
-          planeSpec(v.type).params,
-          g.visible &&
-            v.state.hp > 0 &&
-            !(isSelf ? ctx.localPlayer.landed : (motion.landed ?? v.state.landed)),
-          deltaSeconds,
-        );
-      for (const prop of g.userData.props || [g.userData.prop])
-        if (!isSelf)
-          prop.rotation.z +=
-            deltaSeconds *
-            (v.state.engine &&
-            v.supplies?.fuel > 0 &&
-            v.seats.some((seat: any) => seat.seat === 'pilot')
-              ? 45
-              : 0);
       if (['bomber', 'medbomber', 'tank', 'flaktruck', 'helicopter'].includes(v.type))
         for (const [i, seat] of (v.type === 'helicopter'
           ? ['copilot']
@@ -687,23 +598,8 @@ export function createVehicleFrame(ctx: any) {
         );
     }
     ctx.serviceZones.update(serviceZoneList(ctx.stations, ctx.snap.vehicles || []), (zone: any) =>
-      zone.vehicle !== undefined ? ctx.fleetModels.get(zone.vehicle)?.position : null,
+      zone.vehicle !== undefined ? ctx.fleet.modelOf(zone.vehicle)?.position : null,
     );
-    for (const [k, fleetModel] of ctx.fleetModels)
-      if (!active.has(k)) {
-        ctx.scene.remove(fleetModel);
-        fleetModel.traverse((o: any) => {
-          o.geometry?.dispose();
-          o.material?.map?.dispose();
-          o.material?.dispose?.();
-        });
-        ctx.fleetModels.delete(k);
-        ctx.poseSmoothers.delete(k);
-        ctx.airRibbons.forget(k);
-        ctx.others.delete(k);
-        for (const key of [...ctx.postHighlights.keys()])
-          if (key.startsWith(k + ':')) ctx.postHighlights.delete(key);
-      }
   }
   function renderCrew() {
     const self = ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id),
@@ -786,5 +682,5 @@ export function createVehicleFrame(ctx: any) {
         panel.append(button);
       }
   }
-  return { updateVehicles, updateOthers, vehicleModel, renderCrew };
+  return { updateVehicles, updateOthers, renderCrew };
 }

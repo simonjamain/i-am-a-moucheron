@@ -11,7 +11,7 @@ import { pickPost } from '../seat-posts.ts';
 import { upgradeInReach } from '../../defenses/ground-sentry.ts';
 import { vehicleAccess } from '../fleet.ts';
 
-/** What these functions read from the game: $, TURRET_AIM_RADIUS, bankUI, bedUI, camera, canvas, fleetModels, groundDefenseUI, localPlayer, postHighlight, postHighlights, postRay, postSelection, purchaseUI, selfBase, stationSphere, turrets, upgradeUI, usableStation, vipUI. */
+/** What these functions read from the game: $, bankUI, bedUI, camera, canvas, fleet, groundDefenseUI, localPlayer, postHighlight, postHighlights, postRay, postSelection, purchaseUI, selfBase, stationSphere, TURRET_AIM_RADIUS, turrets, upgradeUI, usableStation, vipUI. */
 export function createPostAim(ctx: any) {
   function updateAimedPost() {
     const body = ctx.selfBase();
@@ -46,7 +46,7 @@ export function createPostAim(ctx: any) {
         direction = ctx.postRay.ray.direction.toArray();
       for (const v of ctx.snap?.vehicles || []) {
         if (!SEAT_POSTS[v.type] || !vehicleAccess(w, v)) continue;
-        const g = ctx.fleetModels.get(v.id);
+        const g = ctx.fleet.modelOf(v.id);
         if (!g) continue;
         g.updateMatrixWorld(true);
         const k = g.getWorldScale(new THREE.Vector3()).x;
@@ -119,7 +119,7 @@ export function createPostAim(ctx: any) {
       if (!highlight) {
         highlight = new PostHighlight(
           THREE,
-          ctx.fleetModels.get(next.vehicle.id),
+          ctx.fleet.modelOf(next.vehicle.id),
           SEAT_POSTS[next.vehicle.type].find((post: any) => post.seats[0] === next.seat)!,
         );
         ctx.postHighlights.set(key, highlight);

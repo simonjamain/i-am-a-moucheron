@@ -1,3 +1,4 @@
+import { FleetView } from '../../vehicles/client/fleet-view.ts';
 import { createInput } from './input.ts';
 import { createFrame } from './frame.ts';
 import { createConnection } from './connection.ts';
@@ -454,7 +455,6 @@ const game = {
   get spawnPos() { return spawnPos; },
   get track() { return track; },
   get updateCountdown() { return updateCountdown; },
-  get vehicleModel() { return vehicleModel; },
   get waveCouncil() { return waveCouncil; },
   get airRibbons() { return airRibbons; },
   get airViewCamera() { return airViewCamera; },
@@ -479,7 +479,6 @@ const game = {
   get makeSpitfire() { return makeSpitfire; },
   get makeStuka() { return makeStuka; },
   get makeTank() { return makeTank; },
-  get poseSmoothers() { return poseSmoothers; },
   get postHighlights() { return postHighlights; },
   get remoteFired() { return remoteFired; },
   get serviceZones() { return serviceZones; },
@@ -555,7 +554,6 @@ const game = {
   get groundView() { return groundView; },
   get inHeaven() { return inHeaven; },
   get nextHeavyTime() { return nextHeavyTime; },
-  get others() { return others; },
   get radar() { return radar; },
   get reloadHUD() { return reloadHUD; },
   get selfBase() { return selfBase; },
@@ -586,7 +584,7 @@ const game = {
   get effectSeen() { return effectSeen; },
   get explosion() { return explosion; },
   get fireHeavy() { return fireHeavy; },
-  get fleetModels() { return fleetModels; },
+  get fleet() { return fleet; },
   get flightPassage() { return flightPassage; },
   get groundMotion() { return groundMotion; },
   get gunKicks() { return gunKicks; },
@@ -808,8 +806,7 @@ const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPl
 game.me = makePlane('#e3ebc0');
 game.me.scale.setScalar(ACTOR_UNIT);
 game.me.visible = false;
-const others = new Map(),
-  insects = new Map(),
+const insects = new Map(),
   trails = [];
 // The insects' hit volumes (sphere for a midge, capsule for the others) in a Rapier world, moved
 // onto their models every frame (insect-hitboxes.ts); only shots look at them.
@@ -879,8 +876,7 @@ const localPlayer = {
 game.localKills = new Set();
 game.localEnemyDamage = new Map();
 
-const fleetModels = new Map(),
-  effectSeen = new Set();
+const effectSeen = new Set();
 
 const arrivalSignals = new ArrivalSignals();
 const turretAim = { yaw: 0, pitch: 0.2 };
@@ -1628,7 +1624,7 @@ $('turretFire').onpointerdown = (e) => {
   game.uiWeaponFire = true;
 };
 $('turretFire').onpointerup = $('turretFire').onpointercancel = () => (game.uiWeaponFire = false);
-const { updateVehicles, updateOthers, vehicleModel, renderCrew } = createVehicleFrame(game);
+const { updateVehicles, updateOthers, renderCrew } = createVehicleFrame(game);
 
 $('fuseMinus').onclick = () =>
   (localPlayer.flakRange = fuseRange(localPlayer.flakRange - FLAK.step));
@@ -1646,6 +1642,35 @@ const { updateBaseWorld } = createBaseWorld(game);
 // cursor) gets an outline, signal blue when free; a click or the interaction key uses it.
 
 const postHighlights = new Map();
+// The room's vehicles as entities of a client ECS world (src/vehicles/client/fleet-view.ts).
+const VEHICLE_MODEL_MAKERS = {
+  fighter: makePlane,
+  bomber: makeBomber,
+  lightfighter: makeLightFighter,
+  medbomber: makeMediumBomber,
+  interceptor: makeStuka,
+  helicopter: makeHelicopter,
+  flaktruck: makeFlakTruck,
+  castor: makeCastor,
+  flyingcastor: makeFlyingCastor,
+  tank: makeTank,
+  spitfire: makeSpitfire,
+};
+const fleet = new FleetView(
+  THREE,
+  (type, colour) => (VEHICLE_MODEL_MAKERS[type] ?? makePlane)(colour),
+  (id, model) => {
+    scene.remove(model);
+    model.traverse((part) => {
+      part.geometry?.dispose();
+      part.material?.map?.dispose();
+      part.material?.dispose?.();
+    });
+    airRibbons.forget(id);
+    for (const key of [...postHighlights.keys()])
+      if (key.startsWith(id + ':')) postHighlights.delete(key);
+  },
+);
 const postRay = new THREE.Raycaster();
 /** Smallest aiming sphere of a turret, in world units (its model is tiny). */
 const TURRET_AIM_RADIUS = 0.012;
@@ -1663,8 +1688,6 @@ const { enemies, fallEnemy, updateFallingEnemies } = createEnemyFrame(game);
 // carries the counter (src/combat/remote-rounds.ts), else a local cadence with no identity (null).
 // Other players' rounds and their reported ricochets (src/combat/client/remote-shots.ts).
 const { remoteFired } = createRemoteShots(game);
-// The display of the vehicles others drive or the server keeps (src/engine/net/pose-smoother.ts).
-const poseSmoothers = new Map();
 const { bullet, emitBullet, shoot } = createGunfire(game);
 
 // Rounds this player has fired, in the order they left (reported in the motion state).
@@ -1782,17 +1805,9 @@ const ghosts = {
   refuel: installationModel({ kind: 'refuel', x: 0, y: 0, z: 0 }),
   radar: installationModel({ kind: 'radar', x: 0, y: 0, z: 0 }),
   bed: installationModel({ kind: 'bed', x: 0, y: 0, z: 0 }),
-  fighter: makePlane('#badb84'),
-  bomber: makeBomber('#badb84'),
-  lightfighter: makeLightFighter(),
-  medbomber: makeMediumBomber(),
-  interceptor: makeStuka('#badb84'),
-  helicopter: makeHelicopter('#badb84'),
-  flaktruck: makeFlakTruck('#badb84'),
-  castor: makeCastor(),
-  flyingcastor: makeFlyingCastor(),
-  tank: makeTank('#badb84'),
-  spitfire: makeSpitfire('#badb84'),
+  ...Object.fromEntries(
+    Object.entries(VEHICLE_MODEL_MAKERS).map(([type, make]) => [type, make('#badb84')]),
+  ),
 };
 game.ghost = ghosts.dca;
 for (const [kind, model] of Object.entries(ghosts)) {

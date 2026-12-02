@@ -12,8 +12,12 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
 
 Côté client, l'engin piloté (terrestre ou aérien) est une entité du monde ECS du client
 (`src/vehicles/client/driven-vehicle.ts`, mêmes rigs et systèmes, sans règle de repos ; un
-aéronef reçoit les commandes de son pilote par `Piloting`). Le reste (engins distants,
-créatures, combat, protocole) est encore l'ancien code.
+aéronef reçoit les commandes de son pilote par `Piloting`). Tous les engins de la salle sont
+aussi des entités d'un monde d'affichage (`src/vehicles/client/fleet-view.ts`) : modèle
+(`Model`), dernier état reçu (`Snapshot`), pose suivie et lissée (`Follower`, absent sur
+l'engin que ce client pilote), et ce que le modèle possède (`Rotors`, `Propellers`,
+`ParkedWheels`, `SmokesWhenDamaged`, `WingRibbons`) décide des systèmes qui l'animent. Le
+reste (armes des engins, créatures, combat, protocole) est encore l'ancien code.
 
 ## Pourquoi
 

@@ -114,11 +114,11 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 Prochaines tranches, dans l'ordre :
 
-1. **Engins distants** : une entité par engin du snapshot dans le monde ECS du client
-   (`Transform` reçu, `PoseSmoother` en `Refs`), un système de rendu qui pose les modèles ;
-   `poseSmoothers` et la partie pose de `updateOthers` quittent `client.js`. Puis les
-   engins distants en corps cinématiques dans le monde Rapier du client (collisions avec
-   l'engin piloté, comme sur le serveur).
+1. **Engins distants** (fait en 5q) : une entité par engin du snapshot dans le monde
+   d'affichage du client (`src/vehicles/client/fleet-view.ts`), composants choisis d'après ce
+   que le modèle possède ; `poseSmoothers`, `others`, `fleetModels` et `vehicleModel`
+   supprimés. Restent dans `updateOthers` les armes et le train roulant (à faire avec le
+   combat), puis les engins distants en corps cinématiques dans le monde Rapier du client.
 2. **Montée et descente** par `setOwner` (une seule entité qui change de propriétaire au
    lieu d'un `DrivenVehicle` à part).
 3. Reste du combat : `bullet`, `emitBullet`, armes lourdes (`fireHeavy`, `heavyWorld`),

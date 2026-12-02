@@ -17,7 +17,7 @@ import { saintWindowX } from '../purgatory-queue.ts';
 import { stepWalker } from '../../office/sortie.ts';
 import { walkSpeed } from '../../common/scale.ts';
 
-/** What these functions read from the game: $, ANIMATED_QUEUE, accept, action, aimMouse, aimedPurgatory, api, boardingPosts, camera, canvas, clockOffset, deathSequence, enteringPurgatory, fleetModels, frameIndex, groundActive, groundCamera, groundView, id, insect, keys, localPlayer, makeWalker, notify, observationCamera, paperSuppressed, poseWalker, purgCamera, purgScene, purgWorld, purgatory, purgatoryPosts, purgatoryRay, rapier, remoteBodies, renderPaper, skyTargets, skyTargetsFrame, skyView, snap, soulArena, soulBody, soulEventSeen, soulMeshes, soulStatus, sound, spectating, staffStatus, vipSelf, walkerSteps, walkers. */
+/** What these functions read from the game: $, accept, action, aimedPurgatory, aimMouse, ANIMATED_QUEUE, api, boardingPosts, camera, canvas, clockOffset, deathSequence, enteringPurgatory, fleet, frameIndex, groundActive, groundCamera, groundView, id, insect, keys, localPlayer, makeWalker, notify, observationCamera, paperSuppressed, poseWalker, purgatory, purgatoryPosts, purgatoryRay, purgCamera, purgScene, purgWorld, rapier, remoteBodies, renderPaper, skyTargets, skyTargetsFrame, skyView, snap, soulArena, soulBody, soulEventSeen, soulMeshes, soulStatus, sound, spectating, staffStatus, vipSelf, walkers, walkerSteps. */
 export function createPurgatoryFrame(ctx: any) {
   function soulIntent() {
     if (!ctx.groundActive() || ctx.spectating) return { x: 0, z: 0 };
@@ -86,7 +86,7 @@ export function createPurgatoryFrame(ctx: any) {
     const at = new THREE.Vector3().copy(ctx.purgWorld(body));
     const posts = [];
     for (const v of ctx.snap?.vehicles || []) {
-      const model = ctx.fleetModels.get(v.id);
+      const model = ctx.fleet.modelOf(v.id);
       if (!model?.visible || !(v.state.hp > 0) || !inSky(v.state.p?.[1] ?? 0)) continue;
       const taken = new Set((v.seats || []).map((s: any) => s.seat));
       if (!VEHICLES[v.type as keyof typeof VEHICLES]?.seats.some((seat: any) => !taken.has(seat)))
