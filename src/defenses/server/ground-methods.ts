@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { FIXED_DCA } from '../fixed-dca.ts';
 import { GATLING } from '../ground-sentry.ts';
@@ -108,7 +107,7 @@ export const groundMethods = {
           burst.target = target.p;
           return;
         }
-        const effect = {
+        const effect: Record<string, any> = {
           id: ++r.effectSeq,
           kind: 'sentry-shot',
           sentry: sentry.id,
@@ -195,7 +194,7 @@ export const groundMethods = {
       );
       w = baseWorld(body);
     }
-    let transaction;
+    let transaction: any;
     try {
       transaction = groundCommand(
         r.groundDefense,

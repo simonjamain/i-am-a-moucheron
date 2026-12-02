@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { PostHighlight } from '../post-highlight.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
@@ -16,7 +15,7 @@ import { vehicleAccess } from '../fleet.ts';
 export function createPostAim(ctx: any) {
   function updateAimedPost() {
     const body = ctx.selfBase();
-    let next = null;
+    let next: any = null;
     if (
       ctx.localPlayer.onFoot &&
       !ctx.localPlayer.respawnAt &&
@@ -104,7 +103,7 @@ export function createPostAim(ctx: any) {
       ctx.postSelection.color = null;
       return;
     }
-    let highlight, names;
+    let highlight: any, names;
     if (next.turret) {
       // The whole turret is outlined; a free post needs no label.
       next.model.userData.highlight ??= new PostHighlight(T, next.model, {
@@ -121,7 +120,7 @@ export function createPostAim(ctx: any) {
         highlight = new PostHighlight(
           T,
           ctx.fleetModels.get(next.vehicle.id),
-          SEAT_POSTS[next.vehicle.type].find((post: any) => post.seats[0] === next.seat),
+          SEAT_POSTS[next.vehicle.type].find((post: any) => post.seats[0] === next.seat)!,
         );
         ctx.postHighlights.set(key, highlight);
       }

@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { AIRDROP_KINDS } from '../../economy/airdrop.ts';
@@ -51,10 +50,9 @@ export const vehicleMethods = {
     // A replacement starter at most every STARTER_GAP_MS per type: whatever happens to the
     // vehicles, the pad never refills in a loop.
     r.starterAt ??= {};
-    const used = {};
+    const used: Record<string, boolean> = {};
     for (const v of r.vehicles.values()) if (v.origin === 'starter' && v.seats.size) v.used = true;
-    for (const v of r.vehicles.values())
-      if (v.origin === 'starter') used[v.type as keyof typeof used] = !!v.used;
+    for (const v of r.vehicles.values()) if (v.origin === 'starter') used[v.type] = !!v.used;
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
         !values(r.vehicles).some(
@@ -132,7 +130,7 @@ export const vehicleMethods = {
           Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].length + 5);
       }
     }
-    const vehicle = {
+    const vehicle: Record<string, any> = {
       id,
       origin,
       room: r.code,
@@ -167,7 +165,7 @@ export const vehicleMethods = {
     const fromY = y - VEHICLES.flyingcastor.gear;
     const command = airdropCommand(kind, { x, z, yaw: headingOf(vehicle.state.q) });
     const landingY = airdropSurface(groundFor(r.layout, this.solids), x, z, Math.max(0, fromY));
-    let price;
+    let price: any;
     try {
       price = groundCommand(
         structuredClone(r.groundDefense),
@@ -215,7 +213,7 @@ export const vehicleMethods = {
     for (const v of r.vehicles.values()) {
       if (v.state.hp <= 0) continue;
       const previous = v.contactWave === r.wave ? v.contactPosition || v.state.p : v.state.p;
-      const contacts = [],
+      const contacts: any[] = [],
         latched = new Set(v.contactWave === r.wave ? v.contacts : []);
       frames.forEach((frame: any, i: any) => {
         // Debug dummies never wear vehicles down (their HP is symbolic).

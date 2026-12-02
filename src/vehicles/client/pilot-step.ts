@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -174,7 +173,7 @@ export function createPilotStep(ctx: any) {
     ctx.localPlayer.gas = T.MathUtils.clamp(ctx.localPlayer.gas + manual.throttle * dt * 0.4, 0, 1);
     let forward, stall, previousPosition, landing;
     ctx.drivenVehicle ??= new DrivenVehicle(ctx.rapier, ctx.colliders);
-    const state = {
+    const state: Record<string, any> = {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
       v: ctx.vel.toArray(),

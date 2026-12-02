@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { MAP } from '../../common/scale.ts';
 import { MotionTrack } from '../../engine/net/network.ts';
@@ -144,7 +143,7 @@ export function createConnection(ctx: any) {
       ctx.clockOffset = ctx.lastSnap ? ctx.clockOffset * 0.85 + estimate * 0.15 : estimate;
     }
     if (!r.ok) {
-      const error = Error(v.error || 'Connexion interrompue');
+      const error: Error & { status?: number } = Error(v.error || 'Connexion interrompue');
       error.status = r.status;
       throw error;
     }

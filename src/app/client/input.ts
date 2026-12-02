@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -274,8 +273,9 @@ export function createInput(ctx: any) {
         ctx.peerMotion = new PeerMotion({
           self: ctx.id,
           signal: (to: any, message: any) => ctx.api('signal', { id: ctx.id, to, message }),
-          onMotion: (peer: any, state: any, time: any, seq: any, captured: any) =>
-            ctx.track(peer).push(state, time, seq, 'rtc', captured),
+          // Mesh peers carry no capture time (src/engine/net/network.ts).
+          onMotion: (peer: any, state: any, time: any, seq: any) =>
+            ctx.track(peer).push(state, time, seq, 'rtc'),
         });
       ctx.room = r.snapshot.code;
       ctx.spawnPos.fromArray(r.state.p);
