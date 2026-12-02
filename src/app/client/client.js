@@ -243,6 +243,286 @@ import { MissileExhaust } from '../../combat/missile-exhaust.ts';
 import * as T from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
+// The game state the modules moved out of this file read, one accessor per name
+// (docs/code-structure.md).
+const clientState = {
+  get $() {
+    return $;
+  },
+  get SHELL_COLORS() {
+    return SHELL_COLORS;
+  },
+  get T() {
+    return T;
+  },
+  get accept() {
+    return accept;
+  },
+  get action() {
+    return action;
+  },
+  get airView() {
+    return airView;
+  },
+  get aircraftFire() {
+    return aircraftFire;
+  },
+  get api() {
+    return api;
+  },
+  get baseArena() {
+    return baseArena;
+  },
+  get camera() {
+    return camera;
+  },
+  get canCapture() {
+    return canCapture;
+  },
+  get clockOffset() {
+    return clockOffset;
+  },
+  get colliders() {
+    return colliders;
+  },
+  get combatEffects() {
+    return combatEffects;
+  },
+  get controlFocus() {
+    return controlFocus;
+  },
+  get crash() {
+    return crash;
+  },
+  get currentAmmoKey() {
+    return currentAmmoKey;
+  },
+  get currentRoster() {
+    return currentRoster;
+  },
+  get damageEnemy() {
+    return damageEnemy;
+  },
+  get detonateLocalMissile() {
+    return detonateLocalMissile;
+  },
+  get displayedShots() {
+    return displayedShots;
+  },
+  get drivenVehicle() {
+    return drivenVehicle;
+  },
+  set drivenVehicle(value) {
+    drivenVehicle = value;
+  },
+  get effectSeen() {
+    return effectSeen;
+  },
+  get explosion() {
+    return explosion;
+  },
+  get fireHeavy() {
+    return fireHeavy;
+  },
+  get fleetModels() {
+    return fleetModels;
+  },
+  get flightPassage() {
+    return flightPassage;
+  },
+  get flightTuning() {
+    return flightTuning;
+  },
+  get groundMotion() {
+    return groundMotion;
+  },
+  get gunKicks() {
+    return gunKicks;
+  },
+  get gunSalvos() {
+    return gunSalvos;
+  },
+  get hasAmmo() {
+    return hasAmmo;
+  },
+  get hitEffects() {
+    return hitEffects;
+  },
+  get id() {
+    return id;
+  },
+  get insectBoxes() {
+    return insectBoxes;
+  },
+  get insects() {
+    return insects;
+  },
+  get joined() {
+    return joined;
+  },
+  get keys() {
+    return keys;
+  },
+  get kickSeen() {
+    return kickSeen;
+  },
+  get localKills() {
+    return localKills;
+  },
+  get localMotion() {
+    return localMotion;
+  },
+  get localPlayer() {
+    return localPlayer;
+  },
+  get localShots() {
+    return localShots;
+  },
+  get makeBomb() {
+    return makeBomb;
+  },
+  get me() {
+    return me;
+  },
+  get missileExhaust() {
+    return missileExhaust;
+  },
+  get mouseDirection() {
+    return mouseDirection;
+  },
+  get mouseFire() {
+    return mouseFire;
+  },
+  get nearestSkyHit() {
+    return nearestSkyHit;
+  },
+  get notify() {
+    return notify;
+  },
+  get office() {
+    return office;
+  },
+  get omega() {
+    return omega;
+  },
+  get ordnanceModels() {
+    return ordnanceModels;
+  },
+  get pilotPositions() {
+    return blastPilotPositions;
+  },
+  get predictedReadyAt() {
+    return predictedReadyAt;
+  },
+  get predictedReloads() {
+    return predictedReloads;
+  },
+  get queueRapidImpact() {
+    return queueRapidImpact;
+  },
+  get rapier() {
+    return rapier;
+  },
+  get recentSkids() {
+    return recentSkids;
+  },
+  get reloadKey() {
+    return reloadKey;
+  },
+  get reloadNow() {
+    return reloadNow;
+  },
+  get remainingFuel() {
+    return remainingFuel;
+  },
+  get remoteMotion() {
+    return remoteMotion;
+  },
+  get remoteShotCount() {
+    return remoteShotCount;
+  },
+  get reportSkyHits() {
+    return reportSkyHits;
+  },
+  get respawnAt() {
+    return localPlayer.respawnAt;
+  },
+  get rocketSides() {
+    return rocketSides;
+  },
+  get roundsFired() {
+    return roundsFired;
+  },
+  set roundsFired(value) {
+    roundsFired = value;
+  },
+  get scene() {
+    return scene;
+  },
+  get serverClock() {
+    return serverClock;
+  },
+  get shoot() {
+    return shoot;
+  },
+  get shotSequence() {
+    return shotSequence;
+  },
+  set shotSequence(value) {
+    shotSequence = value;
+  },
+  get skyBlastHits() {
+    return skyBlastHits;
+  },
+  get snap() {
+    return snap;
+  },
+  get solidRayDistance() {
+    return solidRayDistance;
+  },
+  get solidRayHit() {
+    return solidRayHit;
+  },
+  get solidTargets() {
+    return solidTargets;
+  },
+  get solids() {
+    return solids;
+  },
+  get sound() {
+    return sound;
+  },
+  get spitSoundAt() {
+    return spitSoundAt;
+  },
+  set spitSoundAt(value) {
+    spitSoundAt = value;
+  },
+  get stepBallisticVelocity() {
+    return stepBallisticVelocity;
+  },
+  get tracerPool() {
+    return tracerPool;
+  },
+  get trails() {
+    return trails;
+  },
+  get updateLocalHeavy() {
+    return updateLocalHeavy;
+  },
+  get updateTracer() {
+    return updateTracer;
+  },
+  get vehicleColor() {
+    return vehicleColor;
+  },
+  get vel() {
+    return vel;
+  },
+  get weaponDirection() {
+    return weaponDirection;
+  },
+};
 const $ = (id) => document.getElementById(id),
   canvas = $('view'),
   scene = new T.Scene();
@@ -4124,20 +4404,7 @@ function vehicleModel(v) {
 // The rounds another player fired since last frame: their own round numbers when their motion
 // carries the counter (src/combat/remote-rounds.ts), else a local cadence with no identity (null).
 // Other players' rounds and their reported ricochets (src/combat/client/remote-shots.ts).
-const { remoteFired } = createRemoteShots({
-  T,
-  get trails() {
-    return trails;
-  },
-  get camera() {
-    return camera;
-  },
-  get hitEffects() {
-    return hitEffects;
-  },
-  updateTracer,
-  remoteShotCount,
-});
+const { remoteFired } = createRemoteShots(clientState);
 function remoteShotCount(model, role, dt, interval, firing) {
   model.userData.remoteCooldowns ??= new Map();
   const result = advanceAutomaticFire(
@@ -4381,68 +4648,7 @@ function updateOthers(dt) {
         if (key.startsWith(k + ':')) postHighlights.delete(key);
     }
 }
-const { bullet, emitBullet, shoot } = createGunfire({
-  get aircraftFire() {
-    return aircraftFire;
-  },
-  get combatEffects() {
-    return combatEffects;
-  },
-  get currentAmmoKey() {
-    return currentAmmoKey;
-  },
-  get gunSalvos() {
-    return gunSalvos;
-  },
-  get id() {
-    return id;
-  },
-  get localPlayer() {
-    return localPlayer;
-  },
-  get me() {
-    return me;
-  },
-  get roundsFired() {
-    return roundsFired;
-  },
-  set roundsFired(value) {
-    roundsFired = value;
-  },
-  get scene() {
-    return scene;
-  },
-  get shotSequence() {
-    return shotSequence;
-  },
-  set shotSequence(value) {
-    shotSequence = value;
-  },
-  get snap() {
-    return snap;
-  },
-  get sound() {
-    return sound;
-  },
-  get spitSoundAt() {
-    return spitSoundAt;
-  },
-  set spitSoundAt(value) {
-    spitSoundAt = value;
-  },
-  get tracerPool() {
-    return tracerPool;
-  },
-  get trails() {
-    return trails;
-  },
-  get vehicleColor() {
-    return vehicleColor;
-  },
-  get vel() {
-    return vel;
-  },
-});
+const { bullet, emitBullet, shoot } = createGunfire(clientState);
 
 // Rounds this player has fired, in the order they left (reported in the motion state).
 let roundsFired = 0;
@@ -4569,36 +4775,7 @@ function blastPilotPositions() {
   return out;
 }
 // A shell's blast (src/combat/client/explosion.ts).
-const explosion = createExplosion({
-  T,
-  get snap() {
-    return snap;
-  },
-  get insects() {
-    return insects;
-  },
-  get localKills() {
-    return localKills;
-  },
-  get fleetModels() {
-    return fleetModels;
-  },
-  get effectSeen() {
-    return effectSeen;
-  },
-  get sound() {
-    return sound;
-  },
-  get combatEffects() {
-    return combatEffects;
-  },
-  solidRayDistance,
-  skyBlastHits,
-  reportSkyHits,
-  action,
-  damageEnemy,
-  pilotPositions: blastPilotPositions,
-});
+const explosion = createExplosion(clientState);
 const rapidImpacts = [];
 let nextRapidImpactReport = 0;
 function queueRapidImpact(_path, impact) {
@@ -4649,132 +4826,9 @@ function stepProjectiles(dt) {
 }
 // The material a bullet meets and the surface normal there, for the ricochet decision.
 // One slice of every live trail (src/combat/client/projectile-step.ts).
-const stepProjectileSlice = createProjectileStep({
-  T,
-  get trails() {
-    return trails;
-  },
-  get scene() {
-    return scene;
-  },
-  get camera() {
-    return camera;
-  },
-  get snap() {
-    return snap;
-  },
-  get respawnAt() {
-    return localPlayer.respawnAt;
-  },
-  get insects() {
-    return insects;
-  },
-  get localKills() {
-    return localKills;
-  },
-  get recentSkids() {
-    return recentSkids;
-  },
-  get hitEffects() {
-    return hitEffects;
-  },
-  get sound() {
-    return sound;
-  },
-  currentRoster,
-  solidTargets,
-  solidRayHit,
-  insectBoxes,
-  nearestSkyHit,
-  reportSkyHits,
-  explosion,
-  action,
-  damageEnemy,
-  queueRapidImpact,
-  stepBallisticVelocity,
-  updateTracer,
-});
+const stepProjectileSlice = createProjectileStep(clientState);
 
-const { physics } = createPilotStep({
-  get $() {
-    return $;
-  },
-  get airView() {
-    return airView;
-  },
-  get canCapture() {
-    return canCapture;
-  },
-  get colliders() {
-    return colliders;
-  },
-  get controlFocus() {
-    return controlFocus;
-  },
-  get crash() {
-    return crash;
-  },
-  get drivenVehicle() {
-    return drivenVehicle;
-  },
-  set drivenVehicle(value) {
-    drivenVehicle = value;
-  },
-  get fireHeavy() {
-    return fireHeavy;
-  },
-  get flightPassage() {
-    return flightPassage;
-  },
-  get flightTuning() {
-    return flightTuning;
-  },
-  get hasAmmo() {
-    return hasAmmo;
-  },
-  get keys() {
-    return keys;
-  },
-  get localMotion() {
-    return localMotion;
-  },
-  get localPlayer() {
-    return localPlayer;
-  },
-  get me() {
-    return me;
-  },
-  get mouseDirection() {
-    return mouseDirection;
-  },
-  get mouseFire() {
-    return mouseFire;
-  },
-  get office() {
-    return office;
-  },
-  get omega() {
-    return omega;
-  },
-  get rapier() {
-    return rapier;
-  },
-  get remainingFuel() {
-    return remainingFuel;
-  },
-  get shoot() {
-    return shoot;
-  },
-  get snap() {
-    return snap;
-  },
-  get sound() {
-    return sound;
-  },
-  get vel() {
-    return vel;
-  },
-});
+const { physics } = createPilotStep(clientState);
 
 const radar = $('radar').getContext('2d');
 function drawRadar() {
@@ -5718,134 +5772,7 @@ const {
   fireHeavy,
   heavyWorld,
   updateOrdnance,
-} = createHeavyWeapons({
-  get SHELL_COLORS() {
-    return SHELL_COLORS;
-  },
-  get accept() {
-    return accept;
-  },
-  get api() {
-    return api;
-  },
-  get baseArena() {
-    return baseArena;
-  },
-  get canCapture() {
-    return canCapture;
-  },
-  get clockOffset() {
-    return clockOffset;
-  },
-  get controlFocus() {
-    return controlFocus;
-  },
-  get currentRoster() {
-    return currentRoster;
-  },
-  get detonateLocalMissile() {
-    return detonateLocalMissile;
-  },
-  get displayedShots() {
-    return displayedShots;
-  },
-  get drivenVehicle() {
-    return drivenVehicle;
-  },
-  get groundMotion() {
-    return groundMotion;
-  },
-  get gunKicks() {
-    return gunKicks;
-  },
-  get id() {
-    return id;
-  },
-  get joined() {
-    return joined;
-  },
-  get keys() {
-    return keys;
-  },
-  get kickSeen() {
-    return kickSeen;
-  },
-  get localKills() {
-    return localKills;
-  },
-  get localMotion() {
-    return localMotion;
-  },
-  get localPlayer() {
-    return localPlayer;
-  },
-  get localShots() {
-    return localShots;
-  },
-  get makeBomb() {
-    return makeBomb;
-  },
-  get me() {
-    return me;
-  },
-  get missileExhaust() {
-    return missileExhaust;
-  },
-  get notify() {
-    return notify;
-  },
-  get ordnanceModels() {
-    return ordnanceModels;
-  },
-  get predictedReadyAt() {
-    return predictedReadyAt;
-  },
-  get predictedReloads() {
-    return predictedReloads;
-  },
-  get reloadKey() {
-    return reloadKey;
-  },
-  get reloadNow() {
-    return reloadNow;
-  },
-  get remoteMotion() {
-    return remoteMotion;
-  },
-  get rocketSides() {
-    return rocketSides;
-  },
-  get scene() {
-    return scene;
-  },
-  get serverClock() {
-    return serverClock;
-  },
-  get shotSequence() {
-    return shotSequence;
-  },
-  set shotSequence(value) {
-    shotSequence = value;
-  },
-  get snap() {
-    return snap;
-  },
-  get solids() {
-    return solids;
-  },
-  get sound() {
-    return sound;
-  },
-  get updateLocalHeavy() {
-    return updateLocalHeavy;
-  },
-  get vel() {
-    return vel;
-  },
-  get weaponDirection() {
-    return weaponDirection;
-  },
-});
+} = createHeavyWeapons(clientState);
 
 function heliGunnerView(mount, dir, up) {
   mount.updateWorldMatrix(true, true);
