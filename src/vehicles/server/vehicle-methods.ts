@@ -407,12 +407,14 @@ export const vehicleMethods = {
     }
     const R = physicsEngine();
     if (!R) return; // still loading: the vehicle stays where it was left
-    // The room's ECS world (src/vehicles/server/ecs-host.ts). Vacant aircraft also rest on Saint Pierre's
+    // The room's hosted vehicles (src/vehicles/server/ecs-host.ts). Vacant aircraft also rest on Saint Pierre's
     // cloud (docs/purgatory-sky.md).
-    room.ecsHost ??= new EcsVehicleHost(R, decorFor(room.layout), [
-      ...(this.fixedSolids ?? layoutSolids()),
-      ...purgatorySolids(),
-    ]);
+    room.ecsHost ??= new EcsVehicleHost(
+      R,
+      decorFor(room.layout),
+      [...(this.fixedSolids ?? layoutSolids()), ...purgatorySolids()],
+      room.world,
+    );
     room.ecsHost.sync(hosted);
     const updates = room.ecsHost.step(now);
     for (const update of updates) {

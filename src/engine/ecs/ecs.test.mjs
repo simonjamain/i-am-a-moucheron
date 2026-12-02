@@ -10,6 +10,7 @@ import {
   Schedule,
   alive,
   attach,
+  clear,
   createGameWorld,
   defineComponent,
   defineTag,
@@ -168,3 +169,18 @@ const fuzz = (spawnOne, despawnOne, exists) => {
   assert.equal(ids.net(5), undefined);
 }
 console.log('test-ecs ok');
+
+// A closed room gives its slots back: another world reuses them and the old ids are dead.
+{
+  const closed = createGameWorld(8);
+  const ids = [spawn(closed), spawn(closed), spawn(closed)];
+  clear(closed);
+  assert.equal(closed.size, 0);
+  assert.ok(ids.every((id) => !alive(closed, id)));
+  const next = createGameWorld(8);
+  const reused = spawn(next);
+  assert.ok(
+    ids.some((id) => slotOf(id) === slotOf(reused)),
+    'a freed slot is reused',
+  );
+}

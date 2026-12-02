@@ -7,6 +7,7 @@ import {
   createEntityIndex,
   createWorld,
   entityExists,
+  getAllEntities,
   hasComponent,
   query,
   removeComponent,
@@ -140,6 +141,14 @@ export function despawn(w: GameWorld, e: Entity): void {
   removeEntity(w.ecs, slot);
   GENERATIONS[slot] = (GENERATIONS[slot] + 1) & GENERATION_MASK;
   w.size--;
+}
+
+/**
+ * Despawns every entity of the world (a room closes): the slots go back to the process, which
+ * all worlds share.
+ */
+export function clear(w: GameWorld): void {
+  for (const slot of [...getAllEntities(w.ecs)]) despawn(w, idOf(slot));
 }
 
 /** Adds a component with cleared values, then the given ones. */
