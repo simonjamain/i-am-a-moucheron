@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import * as T from 'three/webgpu';
 import { loadRapier } from '../engine/physics/physics-world.ts';
 import { SolidQuery } from '../engine/physics/solid-query.ts';
@@ -11,6 +9,8 @@ import { MAP } from '../common/scale.ts';
 import { bounce, grazingAngle, ricochetLimit, MAX_BOUNCES, SPEED_LOSS } from './ricochet.ts';
 import { MATERIALS, vehicleMaterial, insectMaterial } from '../engine/render/materials.ts';
 import { PROJECTILES } from './projectiles.ts';
+import { createProjectileStep } from './client/projectile-step.ts';
+import { createRemoteShots } from './client/remote-shots.ts';
 
 // What the client's solidRayHit does for boxes: Rapier ray queries (src/engine/physics/solid-query.ts).
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
@@ -115,8 +115,6 @@ console.log(
 );
 
 // The live projectile step: a shallow bullet skids off the floor, a steep one hits it.
-const src = readFileSync('src/app/client/client.js', 'utf8');
-const step = src.slice(src.indexOf('function contactOf('), src.indexOf('function physics(dt)'));
 function fly(angle, bounces = 0, slices = 1, owned = true) {
   const model = new T.Object3D();
   model.userData.dispose = () => {};
@@ -139,7 +137,13 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
   const trails = [trail];
   // Hit-test a floor (top at y = 0) along the first slices only.
   const colliders = [new T.Box3(new T.Vector3(-50, -2, -500), new T.Vector3(50, 0, 500))];
-  runInNewContext(step + `;for (let i = 0; i < ${slices}; i++) stepProjectileSlice(0.05)`, {
+  const stepSlice = createProjectileStep({
+    nearestSkyHit: () => null,
+    reportSkyHits() {},
+    explosion() {},
+    queueRapidImpact() {},
+    recentSkids: [],
+
     T,
     // Saint Pierre's sky is not drawn in this test: nothing to hit there.
     nearestSkyHit: () => null,
@@ -175,6 +179,7 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
       hits++;
     },
   });
+  for (let i = 0; i < slices; i++) stepSlice(0.05);
   return { trail, trails, hits, bursts, sounds };
 }
 const skid = fly(6);
@@ -211,7 +216,6 @@ assert.equal(remoteStop.trails.length, 0, 'a steep remote tracer ends on the flo
 assert.equal(remoteStop.bursts, 1, 'with the impact flash');
 assert.equal(remoteStop.hits, 0, 'and no damage');
 // A round the shooter reports against a moving surface turns the matching remote tracer.
-const { RemoteRounds } = await import('./remote-rounds.ts');
 const model = new T.Object3D();
 const mine = {
   m: model,
@@ -224,7 +228,6 @@ const mine = {
 const other = { ...mine, m: new T.Object3D(), v: new T.Vector3(0, 0, -50), round: 8 };
 let flashes = 0;
 const skidContext = {
-  RemoteRounds,
   trails: [mine, other],
   T,
   updateTracer() {},
@@ -234,15 +237,9 @@ const skidContext = {
   Number,
   Array,
 };
-const rounds = src.slice(
-  src.indexOf('const remoteRounds = new RemoteRounds()'),
-  src.indexOf('function remoteShotCount('),
-);
 const entry = [7, 1, 1, 2, 3, 0, 10, -5];
-const apply = runInNewContext(
-  rounds + '; (motion) => applyRemoteSkids("alice", motion)',
-  skidContext,
-);
+const { applyRemoteSkids } = createRemoteShots(skidContext);
+const apply = (motion) => applyRemoteSkids('alice', motion);
 apply({ skids: [entry] });
 assert.deepEqual(mine.m.position.toArray(), [1, 2, 3]);
 assert.deepEqual(mine.v.toArray(), [0, 10, -5]);
@@ -252,10 +249,8 @@ apply({ skids: [entry] });
 assert.equal(flashes, 1, 'the same report, repeated in later motion states, applies once');
 apply({ skids: [[7, 1, 9, 9, 9, 9, 9, 9]] });
 assert.deepEqual(mine.m.position.toArray(), [1, 2, 3], 'an older bounce never overwrites');
-const fired = runInNewContext(
-  rounds + '; (shooter, motion, dt) => remoteFired({}, "pilot", shooter, motion, dt, 0.05, true)',
-  { ...skidContext },
-);
+const { remoteFired } = createRemoteShots({ ...skidContext });
+const fired = (shooter, motion, dt) => remoteFired({}, 'pilot', shooter, motion, dt, 0.05, true);
 assert.deepEqual(fired('bob', { rounds: 5 }, 0.016), [], 'first sight only syncs');
 assert.deepEqual(fired('bob', { rounds: 7 }, 0.016), [6], 'new numbers leave one by one');
 assert.deepEqual(fired('bob', { rounds: 7 }, 0.06), [7]);
