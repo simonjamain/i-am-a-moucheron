@@ -278,11 +278,14 @@ const postSelection = new SelectionOutline(T, renderer);
 const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
 const holdZoom = new HoldZoom();
 const zoomScope = () =>
-  joined && !respawnAt && (myVehicle || turretIndex >= 0) && controlFocus.active
+  joined &&
+  !localPlayer.respawnAt &&
+  (localPlayer.vehicle || localPlayer.turret >= 0) &&
+  controlFocus.active
     ? JSON.stringify([
-        myVehicle?.id,
-        crewSeat,
-        turretIndex,
+        localPlayer.vehicle?.id,
+        localPlayer.seat,
+        localPlayer.turret,
         snap?.pilots.find((p) => p.id === id)?.occupation,
       ])
     : null;
@@ -445,6 +448,16 @@ const midgeForward = new T.Vector3(0, 0, -1);
 const midgeHeading = new T.Vector3();
 const midgeTarget = new T.Quaternion();
 me.position.fromArray(aircraftPose(0).p);
+const localPlayer = {
+  vehicle: null,
+  seat: null,
+  turret: -1,
+  onFoot: true,
+  respawnAt: 0,
+  hp: 100,
+  landed: false,
+  gas: 0.65,
+};
 let joined = false,
   id = '',
   snap = null,
@@ -452,26 +465,21 @@ let joined = false,
   lastSnap = 0,
   room = '',
   pending = false,
-  respawnAt = 0,
   spectating = false,
   observationCamera = null,
   observationRealm = 'office',
   deathPending = false,
-  hp = 100,
   wing = 1,
   engine = 1,
   heliCollective = 0,
   heliRotorPower = 1,
-  gas = 0.65,
   cooldown = 0,
   shooting = false,
   damageCd = 0,
   localKills = new Set(),
   localEnemyDamage = new Map(),
   lastWave = -1;
-let myVehicle = null,
-  crewSeat = null,
-  selectedVehicle = null,
+let selectedVehicle = null,
   selectedSeat = 'pilot',
   flakRange = FLAK.range,
   selectedShell = 'he',
@@ -479,9 +487,7 @@ let myVehicle = null,
   mobileProximity = MOBILE_FUSE.initial;
 const fleetModels = new Map(),
   effectSeen = new Set();
-let turretIndex = -1,
-  landed = false,
-  vehicleBusy = false,
+let vehicleBusy = false,
   damageSeen = 0,
   shotSequence = 0;
 const arrivalSignals = new ArrivalSignals();
@@ -493,16 +499,19 @@ const topCursor = resetTopCursor({});
 let topViewHeight = TOP_VIEW_HEIGHT;
 // The V top view belongs to the Castor driver only.
 const castorTopView = () =>
-  castorTacticalView && myVehicle?.type === 'castor' && crewSeat === 'pilot' && !respawnAt;
+  castorTacticalView &&
+  localPlayer.vehicle?.type === 'castor' &&
+  localPlayer.seat === 'pilot' &&
+  !localPlayer.respawnAt;
 // Castor volant vertical view (V, pilot and passengers): the camera looks
 // straight down under the helicopter, its nose at the top of the screen; the
 // pilot flies with the keyboard only (A/E turn the helicopter).
 let airViewOn = false,
   airViewHeight = AIR_VIEW_HEIGHT;
-const airView = () => airViewOn && myVehicle?.type === 'flyingcastor' && !respawnAt;
+const airView = () =>
+  airViewOn && localPlayer.vehicle?.type === 'flyingcastor' && !localPlayer.respawnAt;
 let optimisticExitPending = false;
-let onFoot = true,
-  baseArena = null,
+let baseArena = null,
   baseRevision = -1,
   baseAudioSeq = 0,
   boardingOpen = false,
@@ -586,7 +595,9 @@ function groundActive() {
   return (
     joined &&
     !spectating &&
-    ((onFoot && !myVehicle) || turretIndex >= 0 || !!respawnAt) &&
+    ((localPlayer.onFoot && !localPlayer.vehicle) ||
+      localPlayer.turret >= 0 ||
+      !!localPlayer.respawnAt) &&
     !sheetOpen('papers') &&
     !$('changelogDialog').open &&
     !$('waveCouncil').open &&
@@ -616,7 +627,7 @@ function soulIntent() {
 canvas.style.touchAction = 'none';
 addEventListener('blur', () => groundDefenseUI.cancel());
 canvas.addEventListener('contextmenu', (e) => {
-  if (joined && (onFoot || respawnAt)) e.preventDefault();
+  if (joined && (localPlayer.onFoot || localPlayer.respawnAt)) e.preventDefault();
 });
 canvas.addEventListener('pointerdown', (e) => {
   if (!groundActive() || e.pointerType === 'mouse') return;
@@ -628,8 +639,11 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (groundView.pointer !== e.pointerId || !groundActive()) return;
-  if ((turretIndex >= 0 || (myVehicle && crewSeat !== 'pilot')) && !respawnAt) {
-    if (myVehicle?.type === 'tank' && crewSeat === 'cannon' && keys.KeyC) {
+  if (
+    (localPlayer.turret >= 0 || (localPlayer.vehicle && localPlayer.seat !== 'pilot')) &&
+    !localPlayer.respawnAt
+  ) {
+    if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon' && keys.KeyC) {
       lookDelta(freeLook, e.clientX - groundView.x, e.clientY - groundView.y);
       groundView.x = e.clientX;
       groundView.y = e.clientY;
@@ -638,16 +652,16 @@ canvas.addEventListener('pointermove', (e) => {
     turretAim.yaw -= (e.clientX - groundView.x) * 0.003;
     turretAim.pitch = clampTurretPitch(
       turretAim.pitch - (e.clientY - groundView.y) * 0.003,
-      crewSeat === 'ventral'
+      localPlayer.seat === 'ventral'
         ? -1.5
-        : myVehicle?.type === 'helicopter'
+        : localPlayer.vehicle?.type === 'helicopter'
           ? HELI.minPitch
-          : myVehicle?.type === 'tank'
+          : localPlayer.vehicle?.type === 'tank'
             ? -0.65
             : -0.1,
-      crewSeat === 'ventral'
+      localPlayer.seat === 'ventral'
         ? -0.05
-        : myVehicle?.type === 'helicopter'
+        : localPlayer.vehicle?.type === 'helicopter'
           ? HELI.maxPitch
           : tankCannonSeat()
             ? TANK_GUN_MAX_PITCH
@@ -744,7 +758,7 @@ function groundCamera(cam, position, dt, purg = false) {
 
 const walkRelay = { epoch: null, seq: 0, events: 0, pending: [] };
 function groundReport() {
-  const a = respawnAt ? soulArena : onFoot ? baseArena : null;
+  const a = localPlayer.respawnAt ? soulArena : localPlayer.onFoot ? baseArena : null;
   if (!a) return null;
   const self = a.bodies.find((b) => b.entity === id && !b.gone);
   if (!self) return null;
@@ -803,42 +817,44 @@ function track(peer) {
   return motionTracks.get(peer);
 }
 function localMotion() {
-  const a = respawnAt ? soulArena : onFoot ? baseArena : null,
+  const a = localPlayer.respawnAt ? soulArena : localPlayer.onFoot ? baseArena : null,
     self = a?.bodies.find((b) => b.entity === id && !b.gone);
   return {
     p: me.position.toArray(),
     q: me.quaternion.toArray(),
     v: vel.toArray(),
-    hp: Math.max(0, Math.min(VEHICLES[myVehicle?.type]?.maxHP || 100, hp)),
-    type: myVehicle?.type,
+    hp: Math.max(0, Math.min(VEHICLES[localPlayer.vehicle?.type]?.maxHP || 100, localPlayer.hp)),
+    type: localPlayer.vehicle?.type,
     collective:
-      isRotorcraft(myVehicle?.type) && crewSeat === 'pilot'
+      isRotorcraft(localPlayer.vehicle?.type) && localPlayer.seat === 'pilot'
         ? heliCollective
-        : myVehicle?.state.collective || 0,
+        : localPlayer.vehicle?.state.collective || 0,
     rotorPower: heliRotorPower,
     wing,
     engine,
-    fire: !respawnAt && shooting,
+    fire: !localPlayer.respawnAt && shooting,
     rounds: roundsFired,
     skids: skidReport(performance.now()),
-    vehicle: myVehicle?.id || null,
-    seat: crewSeat,
-    soul: respawnAt ? soulBody : null,
-    landed,
-    gas,
-    trailerAngle: myVehicle?.state.trailerAngle || 0,
-    trailerPitch: myVehicle?.state.trailerPitch || 0,
-    steer: myVehicle?.state.steer || 0,
+    vehicle: localPlayer.vehicle?.id || null,
+    seat: localPlayer.seat,
+    soul: localPlayer.respawnAt ? soulBody : null,
+    landed: localPlayer.landed,
+    gas: localPlayer.gas,
+    trailerAngle: localPlayer.vehicle?.state.trailerAngle || 0,
+    trailerPitch: localPlayer.vehicle?.state.trailerPitch || 0,
+    steer: localPlayer.vehicle?.state.steer || 0,
     omega: omega.toArray(),
-    turret: turretIndex,
+    turret: localPlayer.turret,
     turretDirection: weaponDirection().toArray(),
     aimPoint:
-      myVehicle?.type === 'helicopter' && crewSeat === 'copilot' ? heliAimPoint() : undefined,
+      localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot'
+        ? heliAimPoint()
+        : undefined,
     // Own guided missile, so that other players draw it where it really flies.
     missile: ownMissileMotion(),
     ground: self
       ? {
-          scene: respawnAt ? 'soul' : 'base',
+          scene: localPlayer.respawnAt ? 'soul' : 'base',
           epoch: a.epoch,
           body: bodyMotion(self),
         }
@@ -918,7 +934,7 @@ function resetMouseAim() {
   mousePrevious = null;
 }
 function clearControls() {
-  if (myVehicle?.type === 'helicopter' && crewSeat === 'copilot')
+  if (localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot')
     Object.assign(turretAim, heliTurretAim);
   gunSalvos.clear();
   freeLook.yaw = 0;
@@ -998,24 +1014,27 @@ addEventListener('pointermove', (event) => {
     dx = event.movementX,
     dy = event.movementY;
   if (airView()) return; // vertical view: keyboard only, no mouse
-  if (myVehicle?.type === 'tank' && crewSeat === 'cannon' && keys.KeyC) {
+  if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon' && keys.KeyC) {
     lookDelta(freeLook, dx, dy, scale);
     return;
   }
-  if ((turretIndex >= 0 || (myVehicle && crewSeat !== 'pilot')) && !respawnAt) {
+  if (
+    (localPlayer.turret >= 0 || (localPlayer.vehicle && localPlayer.seat !== 'pilot')) &&
+    !localPlayer.respawnAt
+  ) {
     turretAim.yaw -= dx * 0.003 * scale;
     turretAim.pitch = clampTurretPitch(
       turretAim.pitch - dy * 0.003 * scale,
-      crewSeat === 'ventral'
+      localPlayer.seat === 'ventral'
         ? -1.5
-        : myVehicle?.type === 'helicopter'
+        : localPlayer.vehicle?.type === 'helicopter'
           ? HELI.minPitch
-          : myVehicle?.type === 'tank'
+          : localPlayer.vehicle?.type === 'tank'
             ? -0.65
             : -0.1,
-      crewSeat === 'ventral'
+      localPlayer.seat === 'ventral'
         ? -0.05
-        : myVehicle?.type === 'helicopter'
+        : localPlayer.vehicle?.type === 'helicopter'
           ? HELI.maxPitch
           : tankCannonSeat()
             ? TANK_GUN_MAX_PITCH
@@ -1023,7 +1042,7 @@ addEventListener('pointermove', (event) => {
     );
     return;
   }
-  if (onFoot || respawnAt) {
+  if (localPlayer.onFoot || localPlayer.respawnAt) {
     groundView.yaw -= dx * 0.005 * scale;
     groundView.pitch = T.MathUtils.clamp(groundView.pitch + dy * 0.004 * scale, -1.52, 1.52);
     return;
@@ -1067,7 +1086,7 @@ canvas.addEventListener('mousedown', (event) => {
     else cancelPlacement();
     return;
   }
-  if (event.button === 0 && respawnAt && aimedPurgatory?.use()) {
+  if (event.button === 0 && localPlayer.respawnAt && aimedPurgatory?.use()) {
     event.preventDefault();
     return;
   }
@@ -1080,7 +1099,12 @@ canvas.addEventListener('mousedown', (event) => {
     return;
   }
   if (groundDefenseUI.radial) return;
-  if (event.button === 2 && canCapture() && !respawnAt && (myVehicle || turretIndex >= 0)) {
+  if (
+    event.button === 2 &&
+    canCapture() &&
+    !localPlayer.respawnAt &&
+    (localPlayer.vehicle || localPlayer.turret >= 0)
+  ) {
     event.preventDefault();
     if (!controlFocus.active) captureMouse();
     holdZoom.press(zoomScope());
@@ -1093,7 +1117,11 @@ canvas.addEventListener('mousedown', (event) => {
   if (action === 'capture') captureMouse();
   else if (action === 'fire' && debugTools.active) debugTools.press();
   else if (action === 'fire' && groundDefenseUI.active) groundDefenseUI.press();
-  else if (action === 'fire' && (!onFoot || turretIndex >= 0 || !!myVehicle) && !respawnAt)
+  else if (
+    action === 'fire' &&
+    (!localPlayer.onFoot || localPlayer.turret >= 0 || !!localPlayer.vehicle) &&
+    !localPlayer.respawnAt
+  )
     mouseFire = true;
 });
 addEventListener('mouseup', (e) => {
@@ -1119,8 +1147,8 @@ canvas.addEventListener(
       return;
     }
     if (
-      (stations[turretIndex]?.kind === 'dcaHeavy' ||
-        (myVehicle?.type === 'flaktruck' && crewSeat === 'cannon')) &&
+      (stations[localPlayer.turret]?.kind === 'dcaHeavy' ||
+        (localPlayer.vehicle?.type === 'flaktruck' && localPlayer.seat === 'cannon')) &&
       controlFocus.active &&
       canCapture()
     ) {
@@ -1128,14 +1156,14 @@ canvas.addEventListener(
       mobileProximity = clampProximity(mobileProximity - Math.sign(e.deltaY) * MOBILE_FUSE.step);
       return;
     }
-    if (stations[turretIndex]?.kind === 'dca' && controlFocus.active) {
+    if (stations[localPlayer.turret]?.kind === 'dca' && controlFocus.active) {
       e.preventDefault();
       flakRange = fuseRange(flakRange - Math.sign(e.deltaY) * FLAK.step);
       return;
     }
-    if (!joined || respawnAt || onFoot || !controlFocus.active) return;
+    if (!joined || localPlayer.respawnAt || localPlayer.onFoot || !controlFocus.active) return;
     e.preventDefault();
-    gas = T.MathUtils.clamp(gas - Math.sign(e.deltaY) * 0.05, 0, 1);
+    localPlayer.gas = T.MathUtils.clamp(localPlayer.gas - Math.sign(e.deltaY) * 0.05, 0, 1);
   },
   { passive: false },
 );
@@ -1145,15 +1173,21 @@ function updateAimHUD() {
   const enabled =
     joined &&
     !spectating &&
-    !respawnAt &&
-    !onFoot &&
-    turretIndex < 0 &&
+    !localPlayer.respawnAt &&
+    !localPlayer.onFoot &&
+    localPlayer.turret < 0 &&
     controlFocus.active &&
-    !isPassengerSeat(crewSeat);
+    !isPassengerSeat(localPlayer.seat);
   const aim = $('mouseAim'),
     gun = $('crosshair');
   // On foot the single sight is the main one (the dot), as in every vehicle.
-  const walking = joined && !spectating && !respawnAt && onFoot && !myVehicle && turretIndex < 0;
+  const walking =
+    joined &&
+    !spectating &&
+    !localPlayer.respawnAt &&
+    localPlayer.onFoot &&
+    !localPlayer.vehicle &&
+    localPlayer.turret < 0;
   if (walking !== walkingSight) {
     walkingSight = walking;
     if (!walking) gun.classList.remove('hidden');
@@ -1201,9 +1235,9 @@ function updateAimHUD() {
   place(aim, mouseDirection);
   place(
     gun,
-    myVehicle?.type === 'castor'
+    localPlayer.vehicle?.type === 'castor'
       ? mouseDirection
-      : myVehicle?.type === 'tank'
+      : localPlayer.vehicle?.type === 'tank'
         ? hullGunDirection(T, me.quaternion, mouseDirection)
         : new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion),
   );
@@ -1362,7 +1396,7 @@ function accept(s, force = false) {
     aircraftFire.invalidate();
     entryNoticeWave = -1;
   }
-  const wasDead = !!respawnAt;
+  const wasDead = !!localPlayer.respawnAt;
   const self = s.pilots.find((p) => p.id === id);
   const previousSelf = previous?.pilots.find((p) => p.id === id);
   const worldChanged = previousSelf?.incarnation !== self?.incarnation;
@@ -1386,21 +1420,21 @@ function accept(s, force = false) {
     paperContext = '';
     paperSuppressed = true;
   }
-  if (self && (worldChanged || self.mode === 'foot')) hp = self.health;
+  if (self && (worldChanged || self.mode === 'foot')) localPlayer.hp = self.health;
   if (self?.state.awaitingPurgatory && !spectating)
     freezeObservation(previousSelf?.life === 'dead' ? 'purgatory' : 'office');
   if (!self?.state.awaitingPurgatory && !deathPending) spectating = false;
   // The death passage speaks through the scene and the bottom-left line (no panel).
   $('deathWatch').classList.add('hidden');
   if (self?.life === 'dead') {
-    respawnAt = 1;
-    hp = self.health ?? 100;
+    localPlayer.respawnAt = 1;
+    localPlayer.hp = self.health ?? 100;
     me.visible = false;
     deathPending = false;
-    myVehicle = null;
-    crewSeat = null;
-    turretIndex = -1;
-    onFoot = true;
+    localPlayer.vehicle = null;
+    localPlayer.seat = null;
+    localPlayer.turret = -1;
+    localPlayer.onFoot = true;
   } else if (wasDead && !deathPending) {
     spawnPos.fromArray(self?.state.p || spawnPos.toArray());
     respawn();
@@ -1431,67 +1465,72 @@ function accept(s, force = false) {
     baseRevision = s.base.revision;
   }
   if (self?.life === 'alive') {
-    const previousVehicle = myVehicle?.id,
-      previousSeat = crewSeat,
+    const previousVehicle = localPlayer.vehicle?.id,
+      previousSeat = localPlayer.seat,
       foot = self.mode !== 'flight' && self.mode !== 'turret',
-      oldTurret = turretIndex;
-    myVehicle = s.vehicles?.find((v) => v.id === self.vehicle_id) || null;
-    crewSeat = self.seat || null;
-    turretIndex = self.mode === 'turret' ? self.state.turret : -1;
-    if (myVehicle) {
-      if (previousVehicle !== myVehicle.id || previousSeat !== crewSeat) {
+      oldTurret = localPlayer.turret;
+    localPlayer.vehicle = s.vehicles?.find((v) => v.id === self.vehicle_id) || null;
+    localPlayer.seat = self.seat || null;
+    localPlayer.turret = self.mode === 'turret' ? self.state.turret : -1;
+    if (localPlayer.vehicle) {
+      if (previousVehicle !== localPlayer.vehicle.id || previousSeat !== localPlayer.seat) {
         me.visible = false;
-        me = vehicleModel(myVehicle);
-        me.position.fromArray(myVehicle.state.p);
-        me.quaternion.fromArray(myVehicle.state.q);
-        vel.fromArray(myVehicle.state.v);
+        me = vehicleModel(localPlayer.vehicle);
+        me.position.fromArray(localPlayer.vehicle.state.p);
+        me.quaternion.fromArray(localPlayer.vehicle.state.q);
+        vel.fromArray(localPlayer.vehicle.state.v);
         omega.set(0, 0, 0);
-        hp = myVehicle.state.hp;
-        wing = myVehicle.state.wing;
-        engine = myVehicle.state.engine;
-        landed = !!myVehicle.state.landed;
-        gas = myVehicle.state.gas ?? (landed ? 0 : 0.65);
-        heliCollective = myVehicle.state.collective || 0;
-        heliRotorPower = myVehicle.state.rotorPower ?? 1;
+        localPlayer.hp = localPlayer.vehicle.state.hp;
+        wing = localPlayer.vehicle.state.wing;
+        engine = localPlayer.vehicle.state.engine;
+        localPlayer.landed = !!localPlayer.vehicle.state.landed;
+        localPlayer.gas = localPlayer.vehicle.state.gas ?? (localPlayer.landed ? 0 : 0.65);
+        heliCollective = localPlayer.vehicle.state.collective || 0;
+        heliRotorPower = localPlayer.vehicle.state.rotorPower ?? 1;
         airViewOn = false;
         boardingOpen = false;
         groundView.scene = '';
         // The biplane bomber's rear gunner starts looking backward, like the tail gunner.
         turretAim.yaw =
-          crewSeat === 'tail' || (myVehicle.type === 'bomber' && crewSeat === 'dorsal')
+          localPlayer.seat === 'tail' ||
+          (localPlayer.vehicle.type === 'bomber' && localPlayer.seat === 'dorsal')
             ? Math.PI
             : 0;
         turretAim.pitch =
-          crewSeat === 'ventral' ? -0.65 : myVehicle.type === 'helicopter' ? -0.1 : 0.15;
+          localPlayer.seat === 'ventral'
+            ? -0.65
+            : localPlayer.vehicle.type === 'helicopter'
+              ? -0.1
+              : 0.15;
         Object.assign(heliTurretAim, turretAim);
         missilePressed = false;
         resetMouseAim();
         sound.play('board', me.position, { ref: 10 });
-        notify(VEHICLES[myVehicle.type].name + ' · ' + SEAT_NAMES[crewSeat], 3);
+        notify(VEHICLES[localPlayer.vehicle.type].name + ' · ' + SEAT_NAMES[localPlayer.seat], 3);
       }
-      hp = myVehicle.state.hp;
-      if (myVehicle.supplies?.servicing) {
-        engine = myVehicle.state.engine;
-        wing = myVehicle.state.wing;
+      localPlayer.hp = localPlayer.vehicle.state.hp;
+      if (localPlayer.vehicle.supplies?.servicing) {
+        engine = localPlayer.vehicle.state.engine;
+        wing = localPlayer.vehicle.state.wing;
       }
-      if (hp <= 0 && crewSeat === 'pilot') crash();
+      if (localPlayer.hp <= 0 && localPlayer.seat === 'pilot') crash();
     }
-    if (foot && !onFoot) {
+    if (foot && !localPlayer.onFoot) {
       boardingOpen = false;
       groundView.scene = '';
-      landed = false;
+      localPlayer.landed = false;
     }
-    if (turretIndex >= 0 && oldTurret !== turretIndex) {
+    if (localPlayer.turret >= 0 && oldTurret !== localPlayer.turret) {
       boardingOpen = false;
       groundView.scene = '';
       sound.play('board', camera.position, { ref: 8 });
       turretAim.yaw = 0;
-      const kind = stations[turretIndex]?.kind;
+      const kind = stations[localPlayer.turret]?.kind;
       turretAim.pitch = kind === 'antitank' ? 0.05 : 0.2;
       notify(
         kind === 'antitank'
           ? 'Canon lourd · Souris : pointer (lent) · Clic : obus · F : sortir'
-          : stationLabel(stations[turretIndex]) +
+          : stationLabel(stations[localPlayer.turret]) +
               ' · ' +
               (kind === 'dcaRapid'
                 ? 'Clic : balles'
@@ -1502,11 +1541,11 @@ function accept(s, force = false) {
         4,
       );
     }
-    if (previousVehicle && !myVehicle) {
-      hp = self.state.hp ?? 100;
+    if (previousVehicle && !localPlayer.vehicle) {
+      localPlayer.hp = self.state.hp ?? 100;
       sound.play('exit', camera.position, { ref: 8 });
     }
-    onFoot = foot;
+    localPlayer.onFoot = foot;
     if (self.state.boarding) {
       selectedVehicle = self.state.boarding.vehicle;
       selectedSeat = self.state.boarding.seat;
@@ -1525,7 +1564,11 @@ function accept(s, force = false) {
     if (e.kind === 'piercing') hitEffects.burst(new T.Vector3().fromArray(e.p), camera);
     // Issue #108: Castor auto-turret shots are visible to everyone, from the
     // model's real muzzle: tracer, flash and recoil.
-    if (e.kind === 'sentry-shot' && !respawnAt && Date.now() + clockOffset - e.at < 400) {
+    if (
+      e.kind === 'sentry-shot' &&
+      !localPlayer.respawnAt &&
+      Date.now() + clockOffset - e.at < 400
+    ) {
       // Gatling: rounds are released one by one by the frame loop at the
       // weapon's cadence, under one continuous sound loop (no sound per round).
       if (e.turret !== 'gatling' || !groundDefenseUI.noteGatlingBurst(e.sentry, e.shots, e.target))
@@ -1540,15 +1583,20 @@ function accept(s, force = false) {
   for (const event of s.damage || []) {
     if (event.id <= damageSeen) continue;
     damageSeen = event.id;
-    if (respawnAt) continue;
+    if (localPlayer.respawnAt) continue;
     sound.play('impact', camera.position, { ref: 12 });
     notify('Tir allié ! −' + event.amount + ' PV', 1);
-    if (hp <= 0) crash();
+    if (localPlayer.hp <= 0) crash();
   }
   // Cumulative server damage reveals hits by other players without replaying
   // already rendered local impacts or old damage on a late join.
   const replicatedBlood = new Set();
-  if (!respawnAt && previous && s.wave === previous.wave && s.base?.epoch === previous.base?.epoch)
+  if (
+    !localPlayer.respawnAt &&
+    previous &&
+    s.wave === previous.wave &&
+    s.base?.epoch === previous.base?.epoch
+  )
     for (const [enemy, damage] of Object.entries(s.enemyDamage || {})) {
       const index = Number(enemy);
       if (
@@ -1565,7 +1613,7 @@ function accept(s, force = false) {
         replicatedBlood.add(index);
       }
     }
-  if (!respawnAt && previous && s.wave === previous.wave)
+  if (!localPlayer.respawnAt && previous && s.wave === previous.wave)
     for (const killed of s.kills)
       if (!previous.kills.includes(killed)) {
         const pos = insects.get(killed)?.position;
@@ -1581,7 +1629,7 @@ function accept(s, force = false) {
           sound.play('impact', pos, { key: 'kill:' + s.wave + ':' + killed, cooldown: 2, ref: 9 });
         }
       }
-  if (!respawnAt && previous && s.wave > previous.wave)
+  if (!localPlayer.respawnAt && previous && s.wave > previous.wave)
     sound.play(
       'alarm',
       {
@@ -1591,9 +1639,9 @@ function accept(s, force = false) {
       },
       { ref: 500 },
     );
-  if (!respawnAt && previous && previous.phase === 'combat' && s.phase === 'prep')
+  if (!localPlayer.respawnAt && previous && previous.phase === 'combat' && s.phase === 'prep')
     sound.play('clear', camera.position, { ref: 8 });
-  if (!respawnAt && previous && previous.phase !== 'lost' && s.phase === 'lost')
+  if (!localPlayer.respawnAt && previous && previous.phase !== 'lost' && s.phase === 'lost')
     sound.play('defeat', camera.position, { ref: 10 });
   // The queue's souls travel as short rows: bodies again, on their places (purgatory-queue.ts).
   if (s.arena?.queue) s.arena = expandQueue(s.arena);
@@ -1743,7 +1791,7 @@ $('form').addEventListener('submit', async (e) => {
     vel.fromArray(r.state.v);
     localStorage.setItem('moucheron-name', $('name').value);
     joined = true;
-    onFoot = true;
+    localPlayer.onFoot = true;
     appearancePicker.stop();
     resetMouseAim();
     accept(r.snapshot);
@@ -1807,7 +1855,11 @@ const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse 
 const forecastScene = new WaveForecastScene(T, scene, textLabel);
 function castorBuilder() {
   // Castor volant: pilot and passengers drop below the helicopter.
-  if (myVehicle?.type === 'flyingcastor' && !respawnAt && myVehicle.state.hp > 0) {
+  if (
+    localPlayer.vehicle?.type === 'flyingcastor' &&
+    !localPlayer.respawnAt &&
+    localPlayer.vehicle.state.hp > 0
+  ) {
     const x = me.position.x,
       y = me.position.y - VEHICLES.flyingcastor.gear,
       z = me.position.z;
@@ -1822,7 +1874,12 @@ function castorBuilder() {
       parachute: false,
     };
   }
-  if (myVehicle?.type !== 'castor' || crewSeat !== 'pilot' || respawnAt) return null;
+  if (
+    localPlayer.vehicle?.type !== 'castor' ||
+    localPlayer.seat !== 'pilot' ||
+    localPlayer.respawnAt
+  )
+    return null;
   const rear = new T.Vector3(0, 0, VEHICLES.castor.length * 0.5 * ACTOR_UNIT)
     .applyQuaternion(me.quaternion)
     .add(me.position);
@@ -1830,7 +1887,7 @@ function castorBuilder() {
     x: me.position.x,
     y: me.position.y - VEHICLES.castor.gear,
     z: me.position.z,
-    grounded: landed,
+    grounded: localPlayer.landed,
     parachute: false,
     rear: [rear.x, rear.z],
     direction: new T.Vector3(0, 0, 1)
@@ -1864,7 +1921,10 @@ const groundDefenseUI = new GroundDefenseUI({
   enabled: () => canCapture() && !placingEquipment,
   captureMouse,
   available: () =>
-    joined && !spectating && !respawnAt && ((onFoot && !myVehicle) || !!castorBuilder()),
+    joined &&
+    !spectating &&
+    !localPlayer.respawnAt &&
+    ((localPlayer.onFoot && !localPlayer.vehicle) || !!castorBuilder()),
   command: async (body) => {
     try {
       accept(
@@ -1990,18 +2050,18 @@ addEventListener('keydown', (event) => {
   // the Castor volant, whose drops follow the helicopter's heading.
   if (groundDefenseUI.active && canCapture() && interactionKey === 'KeyR') {
     event.preventDefault();
-    if (!event.repeat && myVehicle?.type !== 'flyingcastor')
+    if (!event.repeat && localPlayer.vehicle?.type !== 'flyingcastor')
       groundDefenseUI.rotation += Math.PI / 4;
     return;
   }
-  if (interactionKey === 'KeyV' && myVehicle?.type === 'flyingcastor' && !event.repeat) {
+  if (interactionKey === 'KeyV' && localPlayer.vehicle?.type === 'flyingcastor' && !event.repeat) {
     event.preventDefault();
     airViewOn = !airViewOn;
     if (!airViewOn) resetMouseAim();
     notify(
       airViewOn
         ? 'Vue verticale · ' +
-            (crewSeat === 'pilot'
+            (localPlayer.seat === 'pilot'
               ? 'pilotage au clavier, A/E : tourner'
               : 'largage sous l’appareil')
         : 'Vue de vol du Castor volant',
@@ -2009,7 +2069,7 @@ addEventListener('keydown', (event) => {
     );
     return;
   }
-  if (interactionKey === 'KeyV' && myVehicle?.type === 'castor' && !event.repeat) {
+  if (interactionKey === 'KeyV' && localPlayer.vehicle?.type === 'castor' && !event.repeat) {
     event.preventDefault();
     castorTacticalView = !castorTacticalView;
     resetTopCursor(topCursor);
@@ -2024,9 +2084,9 @@ addEventListener('keydown', (event) => {
   const exitAction = equipmentExitAction({
     key: interactionKey,
     repeat: event.repeat,
-    vehicle: myVehicle,
-    turret: turretIndex,
-    dead: !!respawnAt,
+    vehicle: localPlayer.vehicle,
+    turret: localPlayer.turret,
+    dead: !!localPlayer.respawnAt,
     formOpen: sheetOpen('papers'),
   });
   if (exitAction) {
@@ -2034,7 +2094,7 @@ addEventListener('keydown', (event) => {
     vehicleAction(exitAction, { state: localMotion() });
     return;
   }
-  if (interactionKey === 'KeyP' && !respawnAt && !event.repeat) {
+  if (interactionKey === 'KeyP' && !localPlayer.respawnAt && !event.repeat) {
     event.preventDefault();
     toggleShop();
     return;
@@ -2044,7 +2104,7 @@ addEventListener('keydown', (event) => {
   if (
     interactionKey === 'Space' &&
     !event.repeat &&
-    respawnAt &&
+    localPlayer.respawnAt &&
     soulArena &&
     !sheetOpen('papers') &&
     $('flightSettingsPanel').classList.contains('hidden') &&
@@ -2057,10 +2117,10 @@ addEventListener('keydown', (event) => {
   if (
     interactionKey === 'Space' &&
     !event.repeat &&
-    onFoot &&
-    !myVehicle &&
-    turretIndex < 0 &&
-    !respawnAt &&
+    localPlayer.onFoot &&
+    !localPlayer.vehicle &&
+    localPlayer.turret < 0 &&
+    !localPlayer.respawnAt &&
     !sheetOpen('papers') &&
     !sheetOpen('bedPanel') &&
     !sheetOpen('purchasePanel') &&
@@ -2080,9 +2140,15 @@ addEventListener('keydown', (event) => {
     );
     return;
   }
-  if (/^Digit[1-7]$/.test(event.code) && !event.repeat && canCapture() && myVehicle && !respawnAt) {
-    const seat = VEHICLES[myVehicle.type].seats[Number(event.code.slice(-1)) - 1];
-    if (seat && seat !== crewSeat) {
+  if (
+    /^Digit[1-7]$/.test(event.code) &&
+    !event.repeat &&
+    canCapture() &&
+    localPlayer.vehicle &&
+    !localPlayer.respawnAt
+  ) {
+    const seat = VEHICLES[localPlayer.vehicle.type].seats[Number(event.code.slice(-1)) - 1];
+    if (seat && seat !== localPlayer.seat) {
       event.preventDefault();
       action('seat-request', { seat });
     }
@@ -2091,7 +2157,7 @@ addEventListener('keydown', (event) => {
   if (!controlFocus.active) return;
   const code = interactionKey;
   const contextual = contextKey(
-    { type: myVehicle?.type, seat: crewSeat, turret: turretIndex >= 0 },
+    { type: localPlayer.vehicle?.type, seat: localPlayer.seat, turret: localPlayer.turret >= 0 },
     code,
   );
   if (contextual) {
@@ -2126,12 +2192,15 @@ addEventListener('keydown', (event) => {
     event.preventDefault();
   keys[code] = true;
 
-  if (stations[turretIndex]?.kind === 'dca' && ['BracketLeft', 'BracketRight'].includes(code)) {
+  if (
+    stations[localPlayer.turret]?.kind === 'dca' &&
+    ['BracketLeft', 'BracketRight'].includes(code)
+  ) {
     flakRange = fuseRange(flakRange + (code === 'BracketRight' ? FLAK.step : -FLAK.step));
   }
   // R changes the tank gun's shell (HE ↔ AP); it never kills (former test shortcut).
   if (code === 'KeyR' && !event.repeat && tankCannonSeat()) {
-    const ammo = myVehicle.supplies?.ammo || {};
+    const ammo = localPlayer.vehicle.supplies?.ammo || {};
     selectedShell = availableShell(ammo, selectedShell === 'he' ? 'ap' : 'he') || selectedShell;
   }
   if (code === 'Space' && !event.repeat) contextHUD.reveal();
@@ -2157,25 +2226,25 @@ setInterval(async () => {
   if (!joined || pending || vehicleBusy || reconnecting || performance.now() < nextSync) return;
   if (globalThis.MOUCHERON_UDP && peerMotion?.closed) return;
   pending = true;
-  nextSync = performance.now() + (respawnAt || onFoot ? 100 : 250);
+  nextSync = performance.now() + (localPlayer.respawnAt || localPlayer.onFoot ? 100 : 250);
   try {
     accept(
       await api('sync', {
         id,
-        mode: myVehicle
-          ? crewSeat === 'pilot'
+        mode: localPlayer.vehicle
+          ? localPlayer.seat === 'pilot'
             ? 'flight'
             : 'crew'
-          : turretIndex >= 0
+          : localPlayer.turret >= 0
             ? 'turret'
-            : onFoot
+            : localPlayer.onFoot
               ? 'foot'
               : 'flight',
         state: localMotion(),
         signalSince,
         damageSince: damageSeen,
-        soulInput: respawnAt ? soulIntent() : null,
-        baseInput: onFoot && !respawnAt ? baseIntent() : null,
+        soulInput: localPlayer.respawnAt ? soulIntent() : null,
+        baseInput: localPlayer.onFoot && !localPlayer.respawnAt ? baseIntent() : null,
         ground: groundReport(),
       }),
     );
@@ -2209,11 +2278,11 @@ function notify(m, t = 2) {
 function crash() {
   if (deathPending) return;
   if (!spectating) freezeObservation('office');
-  respawnAt = 1;
+  localPlayer.respawnAt = 1;
   deathPending = true;
   aircraftFire.invalidate();
   gunSalvos.clear();
-  hp = 0;
+  localPlayer.hp = 0;
   shooting = false;
   me.visible = false;
   submitDeath();
@@ -2240,32 +2309,37 @@ function respawn() {
   me.quaternion.identity();
   vel.set(0, 0, -MAP.metres(25));
   omega.set(0, 0, 0);
-  hp = 100;
+  localPlayer.hp = 100;
   wing = 1;
   engine = 1;
-  gas = 0.65;
-  respawnAt = 0;
+  localPlayer.gas = 0.65;
+  localPlayer.respawnAt = 0;
   resetMouseAim();
-  onFoot = true;
+  localPlayer.onFoot = true;
   boardingOpen = false;
   me.visible = false;
   notify('De retour à pied à la base', 2);
 }
 function renderPurgatory() {
-  const dead = !!respawnAt && !spectating;
-  if (dead || onFoot) $('crosshair').classList.remove('hidden');
-  document.querySelector('.bottomkeys').classList.toggle('hidden', dead || onFoot);
+  const dead = !!localPlayer.respawnAt && !spectating;
+  if (dead || localPlayer.onFoot) $('crosshair').classList.remove('hidden');
+  document.querySelector('.bottomkeys').classList.toggle('hidden', dead || localPlayer.onFoot);
   for (const x of ['crosshair', 'flight', 'radar'])
     $(x).classList.toggle(
       'hidden',
       spectating ||
         (x === 'crosshair'
           ? false
-          : dead || (x !== 'radar' && onFoot && turretIndex < 0 && !myVehicle)),
+          : dead ||
+            (x !== 'radar' &&
+              localPlayer.onFoot &&
+              localPlayer.turret < 0 &&
+              !localPlayer.vehicle)),
     );
-  if (turretIndex >= 0 || (myVehicle && crewSeat !== 'pilot')) $('flight').classList.add('hidden');
+  if (localPlayer.turret >= 0 || (localPlayer.vehicle && localPlayer.seat !== 'pilot'))
+    $('flight').classList.add('hidden');
   for (const x of ['phaseBox', 'actions', 'players'])
-    $(x).classList.toggle('hidden', dead || (onFoot && x === 'actions'));
+    $(x).classList.toggle('hidden', dead || (localPlayer.onFoot && x === 'actions'));
   if (!dead) {
     soulStatus.clear();
     soulBody = null;
@@ -2386,7 +2460,7 @@ $('paperClose').onclick = (event) => {
   boardingOpen = false;
   clearSignature();
   paperContext = '';
-  if (respawnAt) paperSuppressed = true;
+  if (localPlayer.respawnAt) paperSuppressed = true;
   renderPaper();
   if (event?.isTrusted) captureMouse();
 };
@@ -2407,7 +2481,7 @@ const documents = Object.fromEntries(
 let activeTransfer = null;
 
 function paperSource() {
-  if (respawnAt) return { x: 0, y: 1.5, z: -1 };
+  if (localPlayer.respawnAt) return { x: 0, y: 1.5, z: -1 };
   return camera.position
     .clone()
     .add(new T.Vector3(0, 0, -MAP.metres(2)).applyQuaternion(camera.quaternion));
@@ -2430,7 +2504,7 @@ function renderPaper() {
       : 'change';
     eligible = boardingOpen;
     index = 0;
-  } else if (respawnAt) {
+  } else if (localPlayer.respawnAt) {
     const body = soulArena?.bodies.find((b) => b.entity === id && !b.gone);
     const owner = soulArena && deskOccupant(soulArena);
     eligible = !!body && owner?.id === body.id;
@@ -2440,7 +2514,7 @@ function renderPaper() {
     context = 'purgatory';
     index = body?.paper || 0;
     eligible = eligible && !paperSuppressed;
-  } else if (onFoot && !myVehicle && turretIndex < 0) {
+  } else if (localPlayer.onFoot && !localPlayer.vehicle && localPlayer.turret < 0) {
     if (selectedEquipment !== null) {
       context = 'equipment';
       index = pilot?.state.equipmentBoarding?.paper || 0;
@@ -2570,7 +2644,7 @@ async function submitPaper() {
           ? 'exchange-accept'
           : 'exchange-request'
         : 'change'
-      : respawnAt
+      : localPlayer.respawnAt
         ? 'purgatory'
         : selectedEquipment !== null
           ? 'equipment'
@@ -2591,7 +2665,7 @@ async function submitPaper() {
     const response = api(
       activeTransfer
         ? 'seat-sign'
-        : respawnAt
+        : localPlayer.respawnAt
           ? 'sign'
           : selectedEquipment !== null
             ? 'equipment-sign'
@@ -2931,11 +3005,11 @@ function reconcileEquipment(next) {
     turrets[i] = gun;
   }
 }
-const tankCannonSeat = () => myVehicle?.type === 'tank' && crewSeat === 'cannon';
+const tankCannonSeat = () => localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon';
 function clampTurretPitch(value, min, max) {
   const antiAir =
-    isFixedDca(stations[turretIndex]?.kind) ||
-    (myVehicle?.type === 'flaktruck' && crewSeat === 'cannon');
+    isFixedDca(stations[localPlayer.turret]?.kind) ||
+    (localPlayer.vehicle?.type === 'flaktruck' && localPlayer.seat === 'cannon');
   return T.MathUtils.clamp(value, antiAir ? FLAK.minPitch : min, antiAir ? FLAK.maxPitch : max);
 }
 function turretDirection(aim = turretAim) {
@@ -2946,15 +3020,18 @@ function turretDirection(aim = turretAim) {
   );
 }
 function weaponDirection() {
-  if (myVehicle?.type === 'castor' && crewSeat === 'pilot') return mouseDirection.clone();
-  if (myVehicle?.type === 'tank' && crewSeat === 'pilot')
+  if (localPlayer.vehicle?.type === 'castor' && localPlayer.seat === 'pilot')
+    return mouseDirection.clone();
+  if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'pilot')
     return hullGunDirection(T, me.quaternion, mouseDirection);
-  if (isRotorcraft(myVehicle?.type) && crewSeat === 'pilot')
+  if (isRotorcraft(localPlayer.vehicle?.type) && localPlayer.seat === 'pilot')
     return new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion);
   const d = turretDirection(
-    myVehicle?.type === 'helicopter' && crewSeat === 'copilot' ? heliTurretAim : turretAim,
+    localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot'
+      ? heliTurretAim
+      : turretAim,
   );
-  return myVehicle && crewSeat !== 'pilot' ? d.applyQuaternion(me.quaternion) : d;
+  return localPlayer.vehicle && localPlayer.seat !== 'pilot' ? d.applyQuaternion(me.quaternion) : d;
 }
 // Player-facing names: only real DCA posts are called DCA.
 function stationLabel(st) {
@@ -2966,8 +3043,8 @@ function stationLabel(st) {
       : st.name || FORTIFICATIONS[st.kind]?.name || 'Poste';
 }
 async function vehicleAction(path, extra = {}) {
-  if (vehicleBusy || respawnAt) return;
-  const exiting = path === 'vehicle-exit' || (path === 'turret' && turretIndex >= 0);
+  if (vehicleBusy || localPlayer.respawnAt) return;
+  const exiting = path === 'vehicle-exit' || (path === 'turret' && localPlayer.turret >= 0);
   const backup = exiting ? optimisticExit() : null;
   vehicleBusy = true;
   try {
@@ -2991,27 +3068,27 @@ async function vehicleAction(path, extra = {}) {
 function optimisticExit() {
   const previous = {
     snap,
-    onFoot,
-    myVehicle,
-    crewSeat,
-    turretIndex,
-    landed,
+    onFoot: localPlayer.onFoot,
+    myVehicle: localPlayer.vehicle,
+    crewSeat: localPlayer.seat,
+    turretIndex: localPlayer.turret,
+    landed: localPlayer.landed,
     bodies: baseArena.bodies,
   };
   const self = snap.pilots.find((p) => p.id === id),
-    vehicle = myVehicle,
-    pose = vehicle ? (crewSeat === 'pilot' ? localMotion() : vehicle.state) : null,
+    vehicle = localPlayer.vehicle,
+    pose = vehicle ? (localPlayer.seat === 'pilot' ? localMotion() : vehicle.state) : null,
     // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
     // that moves, on the ground or not: where it is, carrying its speed.
     grounded = vehicle
-      ? !!(crewSeat === 'pilot' ? landed : vehicle.state.landed) &&
+      ? !!(localPlayer.seat === 'pilot' ? localPlayer.landed : vehicle.state.landed) &&
         Math.hypot(...pose.v) <= MAP.metres(3)
       : true,
     p = vehicle
       ? grounded
-        ? exitSpot({ ...vehicle, state: pose }, crewSeat, office.decor)
+        ? exitSpot({ ...vehicle, state: pose }, localPlayer.seat, office.decor)
         : { x: pose.p[0], y: pose.p[1], z: pose.p[2] }
-      : stationExit(stations[turretIndex]);
+      : stationExit(stations[localPlayer.turret]);
   const walkSpawn = {
     x: (p.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
     z: (OFFICE_LAYOUT.base.originZ - p.z) / ACTOR_UNIT,
@@ -3031,31 +3108,31 @@ function optimisticExit() {
   preview.seat = null;
   preview.state.turret = null;
   for (const v of snap.vehicles) v.seats = v.seats.filter((s) => s.pilot !== id);
-  onFoot = true;
+  localPlayer.onFoot = true;
   aircraftFire.invalidate();
-  myVehicle = null;
-  crewSeat = null;
-  turretIndex = -1;
-  landed = false;
+  localPlayer.vehicle = null;
+  localPlayer.seat = null;
+  localPlayer.turret = -1;
+  localPlayer.landed = false;
   groundView.scene = '';
   optimisticExitPending = true;
   return () => {
     snap = previous.snap;
-    onFoot = previous.onFoot;
-    myVehicle = previous.myVehicle;
-    crewSeat = previous.crewSeat;
-    turretIndex = previous.turretIndex;
-    landed = previous.landed;
+    localPlayer.onFoot = previous.onFoot;
+    localPlayer.vehicle = previous.myVehicle;
+    localPlayer.seat = previous.crewSeat;
+    localPlayer.turret = previous.turretIndex;
+    localPlayer.landed = previous.landed;
     baseArena.bodies = previous.bodies;
     optimisticExitPending = false;
   };
 }
 function interactVehicle() {
-  if (myVehicle) {
+  if (localPlayer.vehicle) {
     vehicleAction('vehicle-exit', { state: localMotion() });
     return;
   }
-  if (turretIndex >= 0) {
+  if (localPlayer.turret >= 0) {
     vehicleAction('turret');
     return;
   }
@@ -3117,71 +3194,76 @@ function airViewCamera(dt) {
   camera.updateMatrixWorld();
 }
 function updateVehicles(dt) {
-  const visible = joined && !respawnAt,
-    crew = !!myVehicle && crewSeat !== 'pilot';
+  const visible = joined && !localPlayer.respawnAt,
+    crew = !!localPlayer.vehicle && localPlayer.seat !== 'pilot';
   $('sortieControls').classList.toggle('hidden', !visible);
   $('parachuteToggle').classList.toggle(
     'hidden',
-    !visible || !!myVehicle || turretIndex >= 0 || selfBase()?.grounded !== false,
+    !visible || !!localPlayer.vehicle || localPlayer.turret >= 0 || selfBase()?.grounded !== false,
   );
   $('parachuteToggle').textContent = selfBase()?.parachute
     ? 'Replier · Espace'
     : 'Parachute · Espace';
-  $('vehicleInteract').classList.toggle('hidden', turretIndex < 0);
+  $('vehicleInteract').classList.toggle('hidden', localPlayer.turret < 0);
   $('turretFire').classList.toggle(
     'hidden',
-    turretIndex < 0 && (!crew || isPassengerSeat(crewSeat)),
+    localPlayer.turret < 0 && (!crew || isPassengerSeat(localPlayer.seat)),
   );
   // Only the DCA has a time fuse; the heavy gun has none.
   $('flakControls').classList.toggle(
     'hidden',
-    turretIndex < 0 || stations[turretIndex]?.kind !== 'dca',
+    localPlayer.turret < 0 || stations[localPlayer.turret]?.kind !== 'dca',
   );
   $('fuseDistance').textContent =
     formatDistance(MAP.metres(rangeReadout(flakRange).metres)) + ' · Shift / Ctrl';
-  const occupiedStation = turretIndex >= 0 ? stations[turretIndex] : null;
+  const occupiedStation = localPlayer.turret >= 0 ? stations[localPlayer.turret] : null;
   $('vehicleState').textContent =
-    turretIndex >= 0
+    localPlayer.turret >= 0
       ? stationLabel(occupiedStation) +
         ' · ' +
-        Math.round(occupiedStation.hp ?? hp) +
+        Math.round(occupiedStation.hp ?? localPlayer.hp) +
         ' PV · ' +
         (occupiedStation.kind === 'dcaRapid' ? 'Balles ' : 'Obus ') +
         Math.floor(occupiedStation.ammo ?? 0) +
         '/' +
         (FORTIFICATIONS[occupiedStation.kind]?.ammo ?? FIXED_DCA[occupiedStation.kind]?.ammo ?? 0)
-      : myVehicle
-        ? VEHICLES[myVehicle.type].name +
+      : localPlayer.vehicle
+        ? VEHICLES[localPlayer.vehicle.type].name +
           ' · ' +
-          SEAT_NAMES[crewSeat] +
+          SEAT_NAMES[localPlayer.seat] +
           ' · ' +
-          Math.round(hp) +
+          Math.round(localPlayer.hp) +
           ' PV · Carburant ' +
           Math.ceil(remainingFuel()) +
           ' s · Munitions ' +
-          (myVehicle.supplies?.ammo[currentAmmoKey()] !== undefined
-            ? aircraftFire.available(myVehicle.id, crewSeat, myVehicle.supplies, currentAmmoKey())
+          (localPlayer.vehicle.supplies?.ammo[currentAmmoKey()] !== undefined
+            ? aircraftFire.available(
+                localPlayer.vehicle.id,
+                localPlayer.seat,
+                localPlayer.vehicle.supplies,
+                currentAmmoKey(),
+              )
             : '—') +
-          (myVehicle.supplies?.ammo.bomb !== undefined
-            ? ' · Bombes ' + Math.floor(myVehicle.supplies.ammo.bomb) + ' · Espace'
+          (localPlayer.vehicle.supplies?.ammo.bomb !== undefined
+            ? ' · Bombes ' + Math.floor(localPlayer.vehicle.supplies.ammo.bomb) + ' · Espace'
             : '') +
-          (myVehicle.type === 'tank'
+          (localPlayer.vehicle.type === 'tank'
             ? ' · HE ' +
-              Math.floor(myVehicle.supplies.ammo.he) +
+              Math.floor(localPlayer.vehicle.supplies.ammo.he) +
               ' / AP ' +
-              Math.floor(myVehicle.supplies.ammo.ap) +
+              Math.floor(localPlayer.vehicle.supplies.ammo.ap) +
               ' · Actif ' +
-              (availableShell(myVehicle.supplies.ammo, selectedShell) || 'vide') +
+              (availableShell(localPlayer.vehicle.supplies.ammo, selectedShell) || 'vide') +
               ' · Clic : canon · Espace : coaxiale'
             : '') +
-          (myVehicle.supplies?.servicing ? ' · Ravitaillement' : '')
+          (localPlayer.vehicle.supplies?.servicing ? ' · Ravitaillement' : '')
         : selfBase()?.parachute
           ? 'Descente sous voile'
           : 'Échelle ' + MAP.numerator + '/' + MAP.denominator + ' · À pied';
   if (!visible) return;
   // Castor volant passengers: no gun, a chase view they turn with the mouse
   // (or the vertical view, V).
-  if (crew && isPassengerSeat(crewSeat)) {
+  if (crew && isPassengerSeat(localPlayer.seat)) {
     me.visible = true;
     $('crosshair').classList.toggle('hidden', !airView());
     if (airView()) airViewCamera(dt);
@@ -3209,17 +3291,20 @@ function updateVehicles(dt) {
       );
     }
   } else if (crew) {
-    if (myVehicle.type === 'helicopter' && crewSeat === 'copilot') {
+    if (localPlayer.vehicle.type === 'helicopter' && localPlayer.seat === 'copilot') {
       // Space: the guided missile (a second press detonates it); the click keeps the MG.
       const pressed = !!keys.Space && controlFocus.active && canCapture();
       if (pressed && !missilePressed) useHeliMissile();
       missilePressed = pressed;
     } else missilePressed = false;
     const observing =
-      myVehicle.type === 'tank' && crewSeat === 'cannon' && !!keys.KeyC && controlFocus.active;
+      localPlayer.vehicle.type === 'tank' &&
+      localPlayer.seat === 'cannon' &&
+      !!keys.KeyC &&
+      controlFocus.active;
     if (
-      ['tank', 'flaktruck'].includes(myVehicle.type) &&
-      crewSeat === 'cannon' &&
+      ['tank', 'flaktruck'].includes(localPlayer.vehicle.type) &&
+      localPlayer.seat === 'cannon' &&
       (mouseFire || uiWeaponFire) &&
       !observing &&
       canCapture()
@@ -3228,54 +3313,60 @@ function updateVehicles(dt) {
     if (controlFocus.active && !observing) {
       turretAim.pitch = clampTurretPitch(
         turretAim.pitch,
-        crewSeat === 'ventral'
+        localPlayer.seat === 'ventral'
           ? -1.5
-          : myVehicle?.type === 'helicopter'
+          : localPlayer.vehicle?.type === 'helicopter'
             ? HELI.minPitch
-            : myVehicle?.type === 'tank'
+            : localPlayer.vehicle?.type === 'tank'
               ? -0.65
               : -0.05,
-        crewSeat === 'ventral'
+        localPlayer.seat === 'ventral'
           ? -0.05
-          : myVehicle?.type === 'helicopter'
+          : localPlayer.vehicle?.type === 'helicopter'
             ? HELI.maxPitch
             : tankCannonSeat()
               ? TANK_GUN_MAX_PITCH
               : 1.2,
       );
     }
-    if (myVehicle.type === 'helicopter' && crewSeat === 'copilot') {
+    if (localPlayer.vehicle.type === 'helicopter' && localPlayer.seat === 'copilot') {
       if (controlFocus.active && canCapture()) stepHeliAim(heliTurretAim, turretAim, dt);
       else Object.assign(turretAim, heliTurretAim);
     }
     const dir = weaponDirection(),
       mount =
         me.userData.turrets[
-          crewSeat === 'ventral' ? 2 : crewSeat === 'tail' || crewSeat === 'top' ? 1 : 0
+          localPlayer.seat === 'ventral'
+            ? 2
+            : localPlayer.seat === 'tail' || localPlayer.seat === 'top'
+              ? 1
+              : 0
         ],
       up = new T.Vector3(0, 1, 0).applyQuaternion(me.quaternion);
     aimGun(T, mount, dir, mount.parent.getWorldQuaternion(new T.Quaternion()));
-    if (myVehicle.type === 'tank' && crewSeat === 'cannon') {
-      applyGunRecoil(mount.userData.barrel, gunRecoilFor(myVehicle.id));
+    if (localPlayer.vehicle.type === 'tank' && localPlayer.seat === 'cannon') {
+      applyGunRecoil(mount.userData.barrel, gunRecoilFor(localPlayer.vehicle.id));
       mount.updateWorldMatrix(true, true);
     }
-    const scoped = ['tank', 'flaktruck'].includes(myVehicle.type) && crewSeat === 'cannon';
+    const scoped =
+      ['tank', 'flaktruck'].includes(localPlayer.vehicle.type) && localPlayer.seat === 'cannon';
     const view =
-      myVehicle.type === 'helicopter'
+      localPlayer.vehicle.type === 'helicopter'
         ? heliGunnerView(mount, dir, up)
         : scoped
           ? tankSight(T, mount, dir, up, observing ? freeLook : null)
-          : gunnerView(T, mount, dir, up, crewSeat === 'ventral');
+          : gunnerView(T, mount, dir, up, localPlayer.seat === 'ventral');
     if (scoped)
       me.visible = true; // the gun and the hull stay in view, over the shoulder
-    else if (myVehicle.type === 'helicopter') me.visible = true;
+    else if (localPlayer.vehicle.type === 'helicopter') me.visible = true;
     camera.position.copy(view.eye);
     camera.up.copy(up);
-    if (myVehicle.type === 'flaktruck') mount.userData.pitch.getWorldQuaternion(camera.quaternion);
+    if (localPlayer.vehicle.type === 'flaktruck')
+      mount.userData.pitch.getWorldQuaternion(camera.quaternion);
     else camera.lookAt(view.target);
     $('crosshair').classList.remove('hidden', 'offscreen');
     shooting =
-      myVehicle.type !== 'flaktruck' &&
+      localPlayer.vehicle.type !== 'flaktruck' &&
       !observing &&
       // The tank gunner's Space is the coaxial MG (secondary); everyone else fires with the click.
       ((controlFocus.active && (scoped ? keys.Space : mouseFire)) || (!scoped && uiWeaponFire)) &&
@@ -3284,9 +3375,9 @@ function updateVehicles(dt) {
     const burst = advanceAutomaticFire(
       cooldown,
       dt,
-      (myVehicle.type === 'helicopter'
+      (localPlayer.vehicle.type === 'helicopter'
         ? HELI.gunInterval
-        : myVehicle.type === 'tank'
+        : localPlayer.vehicle.type === 'tank'
           ? TANK_MG[currentAmmoKey()].interval
           : 0.09) *
         (1 / (snap?.balance?.fireRate ?? 1)),
@@ -3304,7 +3395,7 @@ function updateVehicles(dt) {
         (p) => p.life === 'alive' && p.mode === 'turret' && p.state.turret === index,
       );
     const heavyDca = station.kind === 'dcaHeavy';
-    const self = index === turretIndex;
+    const self = index === localPlayer.turret;
     gun.userData.person.visible = !!occupant && isFixedDca(station.kind) && !(self && heavyDca);
     if (gun.userData.person.visible) {
       wearAppearance(gun.userData.person, occupant.id);
@@ -3490,19 +3581,23 @@ function updateBaseWorld(dt, now) {
   for (const event of snap.base?.events || [])
     if (event.id > baseAudioSeq) {
       baseAudioSeq = event.id;
-      if (!respawnAt && event.origin !== id && Date.now() + clockOffset - event.at < 1000) {
+      if (
+        !localPlayer.respawnAt &&
+        event.origin !== id &&
+        Date.now() + clockOffset - event.at < 1000
+      ) {
         const p = baseWorld(event);
         sound.play('stamp', { ...p, y: p.y + 1.3 }, { ref: 8 });
       }
     }
   const body = selfBase();
-  if (onFoot && !respawnAt && body && turretIndex < 0) {
+  if (localPlayer.onFoot && !localPlayer.respawnAt && body && localPlayer.turret < 0) {
     body.input = baseIntent();
     body.inputAt = baseArena.time;
   }
   remoteBodies(baseArena, 'base');
   advanceBase(baseArena, baseArena.time + dt * 1000, id);
-  if (body && onFoot && !respawnAt && turretIndex < 0) {
+  if (body && localPlayer.onFoot && !localPlayer.respawnAt && localPlayer.turret < 0) {
     const fromY = body.y ?? OFFICE_LAYOUT.base.deckY;
     const impact = stepWalker(body, dt, walkers());
     // Off the edge of Saint Pierre's cloud: the fall leads back into the office,
@@ -3529,7 +3624,7 @@ function updateBaseWorld(dt, now) {
   }
   const active = new Set();
   for (const b of baseArena.bodies) {
-    if (b.gone || (b.entity === id && turretIndex >= 0)) continue;
+    if (b.gone || (b.entity === id && localPlayer.turret >= 0)) continue;
     active.add(b.entity);
     let g = basePeople.get(b.entity);
     if (!g) {
@@ -3573,14 +3668,20 @@ function updateBaseWorld(dt, now) {
       parachute: !!b.parachute,
       vy: (b.vy || 0) / MAP.ratio,
     });
-    if (!respawnAt) walkerSteps(b, speed, w, 'base-step:' + b.entity, 7);
+    if (!localPlayer.respawnAt) walkerSteps(b, speed, w, 'base-step:' + b.entity, 7);
   }
   for (const [id, g] of basePeople)
     if (!active.has(id)) {
       scene.remove(g);
       basePeople.delete(id);
     }
-  if (onFoot && !respawnAt && body && !myVehicle && turretIndex < 0) {
+  if (
+    localPlayer.onFoot &&
+    !localPlayer.respawnAt &&
+    body &&
+    !localPlayer.vehicle &&
+    localPlayer.turret < 0
+  ) {
     const g = basePeople.get(id),
       w = g?.position || baseWorld(body);
     groundCamera(camera, w, dt);
@@ -3618,10 +3719,10 @@ function updateAimedPost() {
   const body = selfBase();
   let next = null;
   if (
-    onFoot &&
-    !respawnAt &&
-    !myVehicle &&
-    turretIndex < 0 &&
+    localPlayer.onFoot &&
+    !localPlayer.respawnAt &&
+    !localPlayer.vehicle &&
+    localPlayer.turret < 0 &&
     body &&
     !body.parachute &&
     !boardingOpen &&
@@ -3767,7 +3868,8 @@ function postHighlight(key) {
 }
 /** Uses the aimed object when it is free (boarding form, station, bed); true when handled. */
 function useAimedPost() {
-  if (!aimedPost || !onFoot || myVehicle || respawnAt) return false;
+  if (!aimedPost || !localPlayer.onFoot || localPlayer.vehicle || localPlayer.respawnAt)
+    return false;
   if (aimedPost.turret) {
     upgradeUI.openTurret(
       aimedPost.turret,
@@ -4033,7 +4135,7 @@ function updateOthers(dt) {
       pilot = v.seats.find((s) => s.seat === 'pilot'),
       p = snap.pilots.find((p) => p.id === pilot?.pilot),
       motion = p ? remoteMotion(p) : v.state,
-      isSelf = myVehicle?.id === v.id && crewSeat === 'pilot';
+      isSelf = localPlayer.vehicle?.id === v.id && localPlayer.seat === 'pilot';
     if (!isSelf) {
       // Nobody aboard: the server's state, as old as its snapshot; carried on at its own speed.
       const age = p
@@ -4056,7 +4158,7 @@ function updateOthers(dt) {
       v.type,
       {
         velocity: isSelf ? vel : new T.Vector3().fromArray(motion.v),
-        steer: isSelf ? (myVehicle?.state.steer ?? 0) : motion.steer || 0,
+        steer: isSelf ? (localPlayer.vehicle?.state.steer ?? 0) : motion.steer || 0,
         trailerAngle: motion.trailerAngle || 0,
         trailerPitch: motion.trailerPitch || 0,
       },
@@ -4081,7 +4183,7 @@ function updateOthers(dt) {
       if (g.userData.counterRotor) g.userData.counterRotor.rotation.y -= rotation;
       // Own Castor volant in the vertical view: hide the hull over the drop point.
       const hull = g.userData.counterRotor && g.getObjectByName('meshy-flying-castor-body');
-      if (hull) hull.visible = !(airView() && myVehicle?.id === v.id);
+      if (hull) hull.visible = !(airView() && localPlayer.vehicle?.id === v.id);
       if (g.userData.tailRotor) g.userData.tailRotor.rotation.x += rotation * 4;
     }
     if (v.type === 'tank') {
@@ -4094,7 +4196,11 @@ function updateOthers(dt) {
     if (!isSelf && g.userData.wheels) poseWheels(g, parkedCompression(g, !!v.state.landed));
     // Damage shows as engine smoke, never as a change of shape.
     if (!VEHICLES[v.type].ground && g.visible)
-      engineSmoke.emit(g, damageRatio(isSelf ? hp : v.state.hp, VEHICLES[v.type].maxHP || 100), dt);
+      engineSmoke.emit(
+        g,
+        damageRatio(isSelf ? localPlayer.hp : v.state.hp, VEHICLES[v.type].maxHP || 100),
+        dt,
+      );
     if (PLANE_TYPES.has(v.type))
       airRibbons.emit(
         v.id,
@@ -4102,7 +4208,9 @@ function updateOthers(dt) {
         g,
         isSelf ? vel : new T.Vector3().fromArray(motion.v || [0, 0, 0]),
         planeSpec(v.type).params,
-        g.visible && v.state.hp > 0 && !(isSelf ? landed : (motion.landed ?? v.state.landed)),
+        g.visible &&
+          v.state.hp > 0 &&
+          !(isSelf ? localPlayer.landed : (motion.landed ?? v.state.landed)),
         dt,
       );
     for (const prop of g.userData.props || [g.userData.prop])
@@ -4257,38 +4365,48 @@ function bullet(
   muzzleNode = null,
   tag = null,
 ) {
-  muzzleNode ??= owned && myVehicle ? nearestWeaponMuzzle(T, me, pos) : null;
+  muzzleNode ??= owned && localPlayer.vehicle ? nearestWeaponMuzzle(T, me, pos) : null;
   if (muzzleNode) pos = muzzleNode.getWorldPosition(new T.Vector3());
-  if (owned && !aa && myVehicle) {
-    if (aircraftFire.available(myVehicle.id, crewSeat, myVehicle.supplies, currentAmmoKey()) < 1)
+  if (owned && !aa && localPlayer.vehicle) {
+    if (
+      aircraftFire.available(
+        localPlayer.vehicle.id,
+        localPlayer.seat,
+        localPlayer.vehicle.supplies,
+        currentAmmoKey(),
+      ) < 1
+    )
       return;
     const launch = {
-      vehicle: myVehicle.id,
+      vehicle: localPlayer.vehicle.id,
       wave: snap?.wave,
       weapon: currentAmmoKey(),
       projectile:
-        myVehicle.type === 'castor'
+        localPlayer.vehicle.type === 'castor'
           ? 'castorGun'
-          : myVehicle.type === 'tank'
+          : localPlayer.vehicle.type === 'tank'
             ? TANK_MG[currentAmmoKey()].projectile
             : 'mg',
       baseDamage:
-        myVehicle.type === 'castor'
+        localPlayer.vehicle.type === 'castor'
           ? CASTOR_GUN_DAMAGE
-          : myVehicle.type === 'tank'
+          : localPlayer.vehicle.type === 'tank'
             ? TANK_MG[currentAmmoKey()].damage
             : 75,
-      velocity: crewSeat === 'pilot' ? vel.clone() : new T.Vector3().fromArray(myVehicle.state.v),
+      velocity:
+        localPlayer.seat === 'pilot'
+          ? vel.clone()
+          : new T.Vector3().fromArray(localPlayer.vehicle.state.v),
     };
-    const vehicle = myVehicle.id,
-      seat = crewSeat,
+    const vehicle = localPlayer.vehicle.id,
+      seat = localPlayer.seat,
       origin = pos.clone(),
       direction = dir.clone();
-    if (aircraftFire.fire(vehicle, seat, myVehicle.supplies, currentAmmoKey()))
+    if (aircraftFire.fire(vehicle, seat, localPlayer.vehicle.supplies, currentAmmoKey()))
       emitBullet(
         origin,
         direction,
-        vehicleColor(myVehicle),
+        vehicleColor(localPlayer.vehicle),
         owned,
         aa,
         launch,
@@ -4315,7 +4433,14 @@ let spitSoundAt = -Infinity;
 const aircraftFire = new AircraftFire(
   (request) => api('aircraft-fire', { id, ...request }),
   () => {
-    if (!joined || respawnAt || deathPending || !myVehicle || myVehicle.state.hp <= 0) return null;
+    if (
+      !joined ||
+      localPlayer.respawnAt ||
+      deathPending ||
+      !localPlayer.vehicle ||
+      localPlayer.vehicle.state.hp <= 0
+    )
+      return null;
     const self = snap?.pilots.find((p) => p.id === id);
     if (self?.life !== 'alive') return null;
     return JSON.stringify([
@@ -4324,8 +4449,8 @@ const aircraftFire = new AircraftFire(
       self.incarnation,
       snap.mission_started,
       snap.wave,
-      myVehicle.id,
-      crewSeat,
+      localPlayer.vehicle.id,
+      localPlayer.seat,
     ]);
   },
   {
@@ -4363,7 +4488,7 @@ function emitBullet(
 ) {
   const stamp = performance.now(),
     cue = stamp - spitSoundAt >= 40 || aa;
-  if (!respawnAt && cue && !silent) {
+  if (!localPlayer.respawnAt && cue && !silent) {
     sound.play(aa ? 'flak' : 'shot', pos, { ref: aa ? 35 : 12 });
     spitSoundAt = stamp;
   }
@@ -4384,8 +4509,10 @@ function emitBullet(
     kind = PROJECTILES[typeId];
   const velocity = dir.clone().multiplyScalar(MAP.metres(kind.speed));
   if (launch) velocity.add(launch.velocity);
-  else if (!aa && owned && myVehicle)
-    velocity.add(crewSeat === 'pilot' ? vel : new T.Vector3().fromArray(myVehicle.state.v));
+  else if (!aa && owned && localPlayer.vehicle)
+    velocity.add(
+      localPlayer.seat === 'pilot' ? vel : new T.Vector3().fromArray(localPlayer.vehicle.state.v),
+    );
   trails.push({
     m,
     v: velocity,
@@ -4393,7 +4520,7 @@ function emitBullet(
     shell: aa,
     travelled: 0,
     fuse: MAP.metres(flakRange),
-    originVehicle: launch?.vehicle || myVehicle?.id || null,
+    originVehicle: launch?.vehicle || localPlayer.vehicle?.id || null,
     owned,
     shot: id + (launch?.weapon === 'dcaRapid' ? ':rapid:' : ':') + ++shotSequence,
     wave: launch?.wave ?? snap?.wave,
@@ -4414,12 +4541,18 @@ function emitBullet(
   return trails.at(-1).shot;
 }
 function shoot(forward) {
-  if (myVehicle?.type === 'spitfire') {
+  if (localPlayer.vehicle?.type === 'spitfire') {
     const count = Math.min(
       6,
-      aircraftFire.available(myVehicle.id, crewSeat, myVehicle.supplies, currentAmmoKey()),
+      aircraftFire.available(
+        localPlayer.vehicle.id,
+        localPlayer.seat,
+        localPlayer.vehicle.supplies,
+        currentAmmoKey(),
+      ),
     );
-    if (count) gunSalvos.enqueue(myVehicle.id + ':' + crewSeat, performance.now(), count);
+    if (count)
+      gunSalvos.enqueue(localPlayer.vehicle.id + ':' + localPlayer.seat, performance.now(), count);
     return;
   }
   const muzzle = nextPilotMuzzle(T, me);
@@ -4588,7 +4721,7 @@ const stepProjectileSlice = createProjectileStep({
     return snap;
   },
   get respawnAt() {
-    return respawnAt;
+    return localPlayer.respawnAt;
   },
   get insects() {
     return insects;
@@ -4620,9 +4753,9 @@ const stepProjectileSlice = createProjectileStep({
 });
 
 function physics(dt) {
-  if (respawnAt || onFoot || !myVehicle) return;
-  if (isRotorcraft(myVehicle.type)) {
-    if (crewSeat !== 'pilot') return;
+  if (localPlayer.respawnAt || localPlayer.onFoot || !localPlayer.vehicle) return;
+  if (isRotorcraft(localPlayer.vehicle.type)) {
+    if (localPlayer.seat !== 'pilot') return;
     const active = controlFocus.active && canCapture();
     // Vertical view: keyboard only, the mouse no longer steers.
     const keyboardOnly = airView();
@@ -4662,8 +4795,8 @@ function physics(dt) {
       drivenVehicle ??= new DrivenVehicle(rapier, colliders);
       state.omega = omega.clone().applyQuaternion(me.quaternion).toArray();
       drivenVehicle.step(
-        myVehicle.id,
-        myVehicle.type,
+        localPlayer.vehicle.id,
+        localPlayer.vehicle.type,
         state,
         heliControls,
         Math.min(dt, 0.1),
@@ -4687,20 +4820,28 @@ function physics(dt) {
     vel.fromArray(state.v);
     heliCollective = state.collective;
     heliRotorPower = state.rotorPower;
-    myVehicle.state.collective = state.collective;
-    landed = state.landed;
-    gas = state.gas;
+    localPlayer.vehicle.state.collective = state.collective;
+    localPlayer.landed = state.landed;
+    localPlayer.gas = state.gas;
     shooting = false;
-    if (myVehicle.type === 'helicopter' && active && !keys.KeyC && mouseFire) fireHeavy('rocket');
+    if (localPlayer.vehicle.type === 'helicopter' && active && !keys.KeyC && mouseFire)
+      fireHeavy('rocket');
     return;
   }
-  if (VEHICLES[myVehicle.type].ground) {
+  if (VEHICLES[localPlayer.vehicle.type].ground) {
     const active = controlFocus.active && canCapture(),
       manual = flightInput(keys, active);
     const state = { ...localMotion(), fuelAvailable: remainingFuel() > 0 };
     const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
     drivenVehicle ??= new DrivenVehicle(rapier, colliders);
-    drivenVehicle.step(myVehicle.id, myVehicle.type, state, drive, dt, office.decor);
+    drivenVehicle.step(
+      localPlayer.vehicle.id,
+      localPlayer.vehicle.type,
+      state,
+      drive,
+      dt,
+      office.decor,
+    );
     if (state.hp <= 0) {
       crash();
       return;
@@ -4708,26 +4849,27 @@ function physics(dt) {
     me.position.fromArray(state.p);
     me.quaternion.fromArray(state.q);
     vel.fromArray(state.v);
-    myVehicle.state.trailerAngle = state.trailerAngle || 0;
-    myVehicle.state.trailerPitch = state.trailerPitch || 0;
-    myVehicle.state.steer = state.steer || 0;
+    localPlayer.vehicle.state.trailerAngle = state.trailerAngle || 0;
+    localPlayer.vehicle.state.trailerPitch = state.trailerPitch || 0;
+    localPlayer.vehicle.state.steer = state.steer || 0;
     me.userData.trailer?.rotation.set(state.trailerPitch || 0, state.trailerAngle || 0, 0, 'YXZ');
-    landed = state.landed;
-    gas = state.gas;
-    shooting = ['tank', 'castor'].includes(myVehicle.type) && active && hasAmmo() && mouseFire;
+    localPlayer.landed = state.landed;
+    localPlayer.gas = state.gas;
+    shooting =
+      ['tank', 'castor'].includes(localPlayer.vehicle.type) && active && hasAmmo() && mouseFire;
     const burst = advanceAutomaticFire(
       cooldown,
       dt,
-      (myVehicle.type === 'castor' ? 0.16 : TANK_MG.pilot.interval) *
+      (localPlayer.vehicle.type === 'castor' ? 0.16 : TANK_MG.pilot.interval) *
         (1 / (snap?.balance?.fireRate ?? 1)),
       shooting,
     );
     cooldown = burst.cooldown;
     for (let shot = 0; shot < burst.shots; shot++)
       shoot(
-        myVehicle.type === 'castor'
+        localPlayer.vehicle.type === 'castor'
           ? mouseDirection.clone()
-          : myVehicle.type === 'tank'
+          : localPlayer.vehicle.type === 'tank'
             ? hullGunDirection(T, me.quaternion, mouseDirection)
             : new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion),
       );
@@ -4735,14 +4877,15 @@ function physics(dt) {
   }
   const active = controlFocus.active && canCapture();
   const manual = flightInput(keys, active);
-  if (active && keys.Space && myVehicle.supplies.ammo.bomb !== undefined) fireHeavy('bomb');
+  if (active && keys.Space && localPlayer.vehicle.supplies.ammo.bomb !== undefined)
+    fireHeavy('bomb');
   const assisted = active;
   const auto = assisted
     ? mouseFlightControls(T, { q: me.quaternion, omega, direction: mouseDirection }, flightTuning)
     : { pitch: 0, roll: 0, yaw: 0 };
   const steering = airplaneSteering(auto, manual);
   const { pitch, roll, yaw } = steering;
-  gas = T.MathUtils.clamp(gas + manual.throttle * dt * 0.4, 0, 1);
+  localPlayer.gas = T.MathUtils.clamp(localPlayer.gas + manual.throttle * dt * 0.4, 0, 1);
   let forward, stall, previousPosition, landing;
   drivenVehicle ??= new DrivenVehicle(rapier, colliders);
   const state = {
@@ -4750,14 +4893,14 @@ function physics(dt) {
     q: me.quaternion.toArray(),
     v: vel.toArray(),
     omega: omega.clone().applyQuaternion(me.quaternion).toArray(),
-    hp,
-    gas,
+    hp: localPlayer.hp,
+    gas: localPlayer.gas,
     fuelAvailable: engine && remainingFuel() > 0,
   };
   previousPosition = me.position.clone();
   drivenVehicle.step(
-    myVehicle.id,
-    myVehicle.type,
+    localPlayer.vehicle.id,
+    localPlayer.vehicle.type,
     state,
     { pitch, roll, yaw },
     Math.min(dt, 0.1),
@@ -4782,16 +4925,18 @@ function physics(dt) {
     hard: state.impact > PLANE_CRASH_IMPACT,
     impact: state.impact,
   };
-  landed = !!state.landed;
+  localPlayer.landed = !!state.landed;
   for (const prop of me.userData.props || [me.userData.prop])
-    prop.rotation.z += dt * gas * (engine && remainingFuel() > 0 ? 70 : 0);
+    prop.rotation.z += dt * localPlayer.gas * (engine && remainingFuel() > 0 ? 70 : 0);
   $('stallWarning').classList.toggle('hidden', stall > 0.8);
-  shooting = active && myVehicle && !isBomber(myVehicle.type) && hasAmmo() && mouseFire;
+  shooting =
+    active && localPlayer.vehicle && !isBomber(localPlayer.vehicle.type) && hasAmmo() && mouseFire;
   const burst = advanceAutomaticFire(
     cooldown,
     dt,
-    pilotFireInterval(myVehicle?.type || 'fighter') * (1 / (snap?.balance?.fireRate ?? 1)),
-    shooting && hp > 0,
+    pilotFireInterval(localPlayer.vehicle?.type || 'fighter') *
+      (1 / (snap?.balance?.fireRate ?? 1)),
+    shooting && localPlayer.hp > 0,
   );
   cooldown = burst.cooldown;
   for (let shot = 0; shot < burst.shots; shot++) shoot(forward);
@@ -4806,9 +4951,9 @@ function physics(dt) {
   if (collision && (damageCd <= 0 || landing.hard)) {
     const impact = landing.impact * 2;
     sound.play(impact > 30 ? 'crash' : 'impact', p, { ref: 12 });
-    hp = Math.max(0, hp - impact * 2.1);
+    localPlayer.hp = Math.max(0, localPlayer.hp - impact * 2.1);
     damageCd = 0.65;
-    if (hp <= 0 || impact > 30) {
+    if (localPlayer.hp <= 0 || impact > 30) {
       crash();
       return;
     }
@@ -4863,12 +5008,13 @@ function drawRadar() {
   for (const g of others.values()) dot(g.position, '#8abbb2', 3);
   for (const st of stations) dot(st, '#f5da91', 2);
   const playerPosition =
-    stations[turretIndex] ?? (onFoot && selfBase() ? baseWorld(selfBase()) : me.position);
+    stations[localPlayer.turret] ??
+    (localPlayer.onFoot && selfBase() ? baseWorld(selfBase()) : me.position);
   dot(playerPosition, '#d5ef73', 4);
   const heading =
-    turretIndex >= 0
+    localPlayer.turret >= 0
       ? turretAim.yaw
-      : onFoot
+      : localPlayer.onFoot
         ? groundView.yaw
         : new T.Euler().setFromQuaternion(me.quaternion, 'YXZ').y;
   const px = 110 + playerPosition.x / 0.04,
@@ -4887,7 +5033,7 @@ let lastSwarmAudioAt = -Infinity;
 let activeSwarmAudioKeys = new Set();
 function updateAudio() {
   if (!joined) return;
-  const purg = spectating ? observationRealm !== 'office' : !!respawnAt,
+  const purg = spectating ? observationRealm !== 'office' : !!localPlayer.respawnAt,
     activeCamera = purg ? purgCamera : camera,
     sceneName = purg ? 'purgatory' : 'flight',
     changed = sound.scene !== sceneName;
@@ -4915,15 +5061,22 @@ function updateAudio() {
       sound.play('tick', camera.position, { ref: 8 });
     lastCountdownTick = seconds;
     if (
-      myVehicle &&
-      myVehicle.state.hp > 0 &&
-      (crewSeat === 'pilot' ? engine : myVehicle.state.engine) &&
+      localPlayer.vehicle &&
+      localPlayer.vehicle.state.hp > 0 &&
+      (localPlayer.seat === 'pilot' ? engine : localPlayer.vehicle.state.engine) &&
       remainingFuel() > 0
     ) {
       keep.add('engine-self');
       sound.loop('engine-self', 'engine', me.position, {
-        rate: 0.65 + (crewSeat === 'pilot' ? gas : myVehicle.state.gas || 0) * 1.2,
-        level: 0.65 * (isRotorcraft(myVehicle.type) ? (myVehicle.state.rotorPower ?? 1) : 1),
+        rate:
+          0.65 +
+          (localPlayer.seat === 'pilot' ? localPlayer.gas : localPlayer.vehicle.state.gas || 0) *
+            1.2,
+        level:
+          0.65 *
+          (isRotorcraft(localPlayer.vehicle.type)
+            ? (localPlayer.vehicle.state.rotorPower ?? 1)
+            : 1),
         ref: 14,
         priority: 2,
       });
@@ -4933,7 +5086,7 @@ function updateAudio() {
     const planes = [...others.entries()].filter(
       ([key, g]) =>
         g.visible &&
-        key !== myVehicle?.id &&
+        key !== localPlayer.vehicle?.id &&
         snap?.vehicles.find((v) => v.id === key)?.seats.length > 0,
     );
     for (const [id, g] of planes) {
@@ -4954,7 +5107,10 @@ function updateAudio() {
     for (const v of snap?.vehicles || []) {
       const g = fleetModels.get(v.id);
       if (!g?.visible) continue;
-      const state = myVehicle?.id === v.id && crewSeat === 'pilot' ? localMotion() : v.state,
+      const state =
+          localPlayer.vehicle?.id === v.id && localPlayer.seat === 'pilot'
+            ? localMotion()
+            : v.state,
         forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
         speed = new T.Vector3().fromArray(state.v).length() / MAP.ratio,
         intensity = diveIntensity(speed, forward.y, VEHICLES[v.type].maxSpeed);
@@ -4973,7 +5129,7 @@ function updateAudio() {
       const flow = airRibbons.levels.get(v.id),
         g = fleetModels.get(v.id);
       if (!flow || flow.level < 0.03 || !g?.visible || !v.seats.length) continue;
-      const own = myVehicle?.id === v.id;
+      const own = localPlayer.vehicle?.id === v.id;
       const key = 'airflow-' + v.id;
       keep.add(key);
       sound.loop(key, 'airflow', own ? me.position : g.position, {
@@ -5058,7 +5214,7 @@ function frame(now) {
     camera.updateProjectionMatrix();
   }
   groundDefenseUI.update();
-  if (!respawnAt)
+  if (!localPlayer.respawnAt)
     for (const round of groundDefenseUI.takeGatlingShots())
       sentryShotVisual(round.id, round.target, null, true);
   forecastScene.update(
@@ -5081,23 +5237,28 @@ function frame(now) {
     // The vehicle I drive is shown between its last two physics steps (src/engine/net/render-interpolation.ts):
     // the screen's frames and the 120 Hz steps do not line up, and the raw last step stutters.
     meView.restore(meTarget);
-    const smooth = !!myVehicle && !onFoot && !respawnAt && crewSeat === 'pilot';
+    const smooth =
+      !!localPlayer.vehicle &&
+      !localPlayer.onFoot &&
+      !localPlayer.respawnAt &&
+      localPlayer.seat === 'pilot';
     if (!smooth) meView.reset();
     while (acc >= 1 / 120) {
       if (smooth) meView.step(meTarget, () => physics(1 / 120));
       else physics(1 / 120);
       acc -= 1 / 120;
     }
-    if (smooth && !onFoot && !respawnAt && myVehicle) meView.show(meTarget, acc * 120);
-    if (turretIndex >= 0) {
+    if (smooth && !localPlayer.onFoot && !localPlayer.respawnAt && localPlayer.vehicle)
+      meView.show(meTarget, acc * 120);
+    if (localPlayer.turret >= 0) {
       $('crosshair').classList.remove('hidden');
       $('crosshair').classList.remove('offscreen');
     }
-    if (!respawnAt && now > msgUntil)
+    if (!localPlayer.respawnAt && now > msgUntil)
       $('notice').textContent = controlFocus.active
         ? ''
         : 'Curseur libre · Cliquez dans le décor pour reprendre';
-    if (myVehicle && !onFoot && !respawnAt) {
+    if (localPlayer.vehicle && !localPlayer.onFoot && !localPlayer.respawnAt) {
       const assisted = true;
       if (assisted) mouseCameraRotation(T, mouseDirection, mouseCameraQ, dt);
       else if (controlFocus.active && !keys.KeyC) {
@@ -5136,9 +5297,9 @@ function frame(now) {
         }
       } else {
         const offset = (
-          myVehicle?.type === 'flyingcastor'
+          localPlayer.vehicle?.type === 'flyingcastor'
             ? new T.Vector3(0, 7, 21)
-            : new T.Vector3(0, myVehicle?.type === 'castor' ? 6 : 3.5, 11)
+            : new T.Vector3(0, localPlayer.vehicle?.type === 'castor' ? 6 : 3.5, 11)
         )
           .multiplyScalar(ACTOR_UNIT)
           .applyQuaternion(orbit);
@@ -5154,9 +5315,9 @@ function frame(now) {
     updateAimHUD();
     $('speed').textContent = formatSpeed(vel.length());
     $('alt').textContent = formatDistance(me.position.y);
-    $('gas').textContent = Math.round(gas * 100);
-    $('health').textContent = Math.max(0, Math.round(hp)) + ' PV';
-    $('hpbar').style.width = (hp / vehicleMaxHP(myVehicle?.type)) * 100 + '%';
+    $('gas').textContent = Math.round(localPlayer.gas * 100);
+    $('health').textContent = Math.max(0, Math.round(localPlayer.hp)) + ' PV';
+    $('hpbar').style.width = (localPlayer.hp / vehicleMaxHP(localPlayer.vehicle?.type)) * 100 + '%';
     networkStatus();
     drawRadar();
     updateCountdown();
@@ -5176,7 +5337,7 @@ function frame(now) {
   }
   stepProjectiles(dt);
   flushRapidImpacts(now);
-  if (respawnAt) {
+  if (localPlayer.respawnAt) {
     $('mouseAim').classList.add('hidden');
     $('mouseHint').classList.add('hidden');
     canvas.classList.remove('mouseFlight');
@@ -5196,7 +5357,7 @@ function frame(now) {
   // the office or Saint Pierre's sky is drawn (src/office/sky-passage.ts).
   trackSelfPosition();
   updateDeathSequence(dt);
-  const dead = !!respawnAt && !!soulBody && !spectating;
+  const dead = !!localPlayer.respawnAt && !!soulBody && !spectating;
   if (dead) {
     physicalPurgatory(dt, now);
     updateAimedPurgatory();
@@ -5215,12 +5376,15 @@ function frame(now) {
   }
   appearancePicker.draw(renderer, dt);
   // Outline of the aimed post, over the office frame only (src/vehicles/post-highlight.ts).
-  if (!spectating && !respawnAt) postSelection.render(scene, camera);
+  if (!spectating && !localPlayer.respawnAt) postSelection.render(scene, camera);
   fpsCounter.draw(renderer, dt);
   updateAudio();
   gunSalvos.update(
-    !spectating && canCapture() && myVehicle?.type === 'spitfire' && !respawnAt
-      ? myVehicle.id + ':' + crewSeat
+    !spectating &&
+      canCapture() &&
+      localPlayer.vehicle?.type === 'spitfire' &&
+      !localPlayer.respawnAt
+      ? localPlayer.vehicle.id + ':' + localPlayer.seat
       : null,
     now,
     (index) => {
@@ -5229,7 +5393,7 @@ function frame(now) {
       bullet(
         node.getWorldPosition(new T.Vector3()),
         spreadDirection(T, new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion)),
-        vehicleColor(myVehicle),
+        vehicleColor(localPlayer.vehicle),
         true,
       );
     },
@@ -5287,7 +5451,7 @@ for (const [kind, model] of Object.entries(ghosts)) {
 // In Saint Pierre's sky (dead or alive): no bank, no workshop, no construction
 // (docs/purgatory-sky.md); they come back in the office.
 function inHeaven() {
-  return !!respawnAt || skyView;
+  return !!localPlayer.respawnAt || skyView;
 }
 function heavenRefuses() {
   if (!inHeaven()) return false;
@@ -5305,7 +5469,7 @@ function toggleShop() {
     upgradeUI.opened
   )
     return;
-  if (!joined || respawnAt || sheetOpen('papers')) return;
+  if (!joined || localPlayer.respawnAt || sheetOpen('papers')) return;
   if (placingEquipment) cancelPlacement();
   debugTools.cancel();
   const open = $('shop').classList.contains('hidden');
@@ -5326,8 +5490,8 @@ function renderShop() {
     snap.lab?.enabled,
     snap.equipment?.length,
     snap.purchases,
-    !!myVehicle,
-    turretIndex,
+    !!localPlayer.vehicle,
+    localPlayer.turret,
     selfBase()?.grounded,
     purchaseBusy,
   ]);
@@ -5369,7 +5533,7 @@ function shopCard(item) {
     picture = document.createElement('div'),
     title = document.createElement('h4'),
     cost = document.createElement('strong'),
-    owned = !myVehicle && snap.purchases?.find((o) => o.owner === id && o.item === item),
+    owned = !localPlayer.vehicle && snap.purchases?.find((o) => o.owner === id && o.item === item),
     price = shopPrice(item, purchaseCount(snap, item), snap.balance);
   card.type = 'button';
   card.className = 'shopCard';
@@ -5382,8 +5546,8 @@ function shopCard(item) {
     purchaseBusy ||
     (!owned && snap.dollars < price) ||
     (['placement', 'vehicle'].includes(profile.kind) &&
-      !myVehicle &&
-      (turretIndex >= 0 || selfBase()?.grounded === false));
+      !localPlayer.vehicle &&
+      (localPlayer.turret >= 0 || selfBase()?.grounded === false));
   card.onclick = () => {
     if (['placement', 'vehicle'].includes(profile.kind)) {
       if (owned) beginPlacement(owned);
@@ -5443,7 +5607,7 @@ function cameraPlacement(reach) {
 function updatePlacement() {
   if (!placingEquipment) return;
   const body = selfBase();
-  if (!body || myVehicle || turretIndex >= 0 || respawnAt) {
+  if (!body || localPlayer.vehicle || localPlayer.turret >= 0 || localPlayer.respawnAt) {
     cancelPlacement();
     return;
   }
@@ -5545,9 +5709,10 @@ function updateFallingEnemies(dt) {
     c.age += dt;
     if (!c.ground && !c.sounded) {
       c.sounded = true;
-      if (!respawnAt) sound.followOnce(c.soundKey, 'fall', c.g.position, { ref: 18 });
+      if (!localPlayer.respawnAt) sound.followOnce(c.soundKey, 'fall', c.g.position, { ref: 18 });
     }
-    if (!c.ground && c.sounded && !respawnAt) sound.moveFollowing(c.soundKey, c.g.position);
+    if (!c.ground && c.sounded && !localPlayer.respawnAt)
+      sound.moveFollowing(c.soundKey, c.g.position);
 
     const previous = c.g.position.y;
     c.v.y -= MAP.metres(REFERENCE.gravity) * dt;
@@ -5695,18 +5860,18 @@ function renderDeliveries() {
     }
 }
 function remainingFuel() {
-  const supply = myVehicle?.supplies;
+  const supply = localPlayer.vehicle?.supplies;
   if (!supply) return 300;
   if (supply.servicing) return supply.fuel;
   const age = Math.max(0, (performance.now() - (snap.receivedAt || performance.now())) / 1000);
-  const consumption = isRotorcraft(myVehicle.type)
-    ? (crewSeat === 'pilot' ? landed : myVehicle.state.landed)
+  const consumption = isRotorcraft(localPlayer.vehicle.type)
+    ? (localPlayer.seat === 'pilot' ? localPlayer.landed : localPlayer.vehicle.state.landed)
       ? 0
       : 1
-    : crewSeat === 'pilot'
-      ? gas
-      : myVehicle.state.gas || 0;
-  const powered = crewSeat === 'pilot' ? engine : myVehicle.state.engine;
+    : localPlayer.seat === 'pilot'
+      ? localPlayer.gas
+      : localPlayer.vehicle.state.gas || 0;
+  const powered = localPlayer.seat === 'pilot' ? engine : localPlayer.vehicle.state.engine;
   return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
 }
 function installationModel(st) {
@@ -5727,8 +5892,10 @@ function heliAimPoint() {
 }
 function activeMissile() {
   for (const shot of localShots.values())
-    if (shot.weapon === 'missile' && shot.vehicle === myVehicle?.id) return shot;
-  return snap?.ordnance?.find((s) => s.weapon === 'missile' && s.vehicle === myVehicle?.id);
+    if (shot.weapon === 'missile' && shot.vehicle === localPlayer.vehicle?.id) return shot;
+  return snap?.ordnance?.find(
+    (s) => s.weapon === 'missile' && s.vehicle === localPlayer.vehicle?.id,
+  );
 }
 function useHeliMissile() {
   const missile = activeMissile();
@@ -5751,14 +5918,22 @@ function heliGunnerView(mount, dir, up) {
   };
 }
 function currentAmmoKey() {
-  if (myVehicle?.type === 'helicopter') return crewSeat === 'pilot' ? 'rocket' : 'copilot';
-  if (myVehicle?.type === 'flaktruck') return 'proximity';
-  return myVehicle?.type === 'tank' && crewSeat === 'cannon' ? 'coax' : crewSeat;
+  if (localPlayer.vehicle?.type === 'helicopter')
+    return localPlayer.seat === 'pilot' ? 'rocket' : 'copilot';
+  if (localPlayer.vehicle?.type === 'flaktruck') return 'proximity';
+  return localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon'
+    ? 'coax'
+    : localPlayer.seat;
 }
 function hasAmmo() {
   return (
-    !myVehicle ||
-    aircraftFire.available(myVehicle.id, crewSeat, myVehicle.supplies, currentAmmoKey()) >= 1
+    !localPlayer.vehicle ||
+    aircraftFire.available(
+      localPlayer.vehicle.id,
+      localPlayer.seat,
+      localPlayer.vehicle.supplies,
+      currentAmmoKey(),
+    ) >= 1
   );
 }
 const predictedReloads = new Map();
@@ -5780,19 +5955,22 @@ function nextHeavyTime(vehicle, weapon) {
 const rocketSides = new Map();
 function launchVehicle() {
   // The pose the shooter sees: its own aircraft, or the pilot's as displayed.
-  const pilot = myVehicle.seats?.find?.((s) => s.seat === 'pilot')?.pilot;
+  const pilot = localPlayer.vehicle.seats?.find?.((s) => s.seat === 'pilot')?.pilot;
   const motion =
-    crewSeat === 'pilot'
+    localPlayer.seat === 'pilot'
       ? { p: me.position.toArray(), q: me.quaternion.toArray(), v: vel.toArray() }
       : pilot && pilot !== id
         ? remoteMotion(
-            snap.pilots.find((p) => p.id === pilot) || { id: pilot, state: myVehicle.state },
+            snap.pilots.find((p) => p.id === pilot) || {
+              id: pilot,
+              state: localPlayer.vehicle.state,
+            },
           )
-        : myVehicle.state;
-  const side = -(rocketSides.get(myVehicle.id) || -1);
+        : localPlayer.vehicle.state;
+  const side = -(rocketSides.get(localPlayer.vehicle.id) || -1);
   return {
-    ...myVehicle,
-    state: { ...myVehicle.state, p: [...motion.p], q: [...motion.q], v: [...motion.v] },
+    ...localPlayer.vehicle,
+    state: { ...localPlayer.vehicle.state, p: [...motion.p], q: [...motion.q], v: [...motion.v] },
     rocketSide: side,
     proximity: mobileProximity,
   };
@@ -5812,7 +5990,8 @@ function noteTankShot(vehicleId, shot, aim, atMs) {
   if (kickSeen.size > 400) kickSeen.delete(kickSeen.values().next().value);
   gunKicks.set(vehicleId, atMs);
   // A tank nobody drives is the server's (src/vehicles/server/ecs-host.ts): it applies the recoil itself.
-  if (myVehicle?.id === vehicleId && crewSeat === 'pilot') drivenVehicle?.kick(aim);
+  if (localPlayer.vehicle?.id === vehicleId && localPlayer.seat === 'pilot')
+    drivenVehicle?.kick(aim);
 }
 function trackTankShots() {
   const now = serverClock.now(performance.now()) ?? Date.now() + clockOffset;
@@ -5840,24 +6019,24 @@ function gunRecoilFor(vehicleId) {
 async function fireHeavy(weapon = null) {
   if (
     !joined ||
-    respawnAt ||
-    !myVehicle ||
+    localPlayer.respawnAt ||
+    !localPlayer.vehicle ||
     !controlFocus.active ||
     !canCapture() ||
-    (myVehicle.type === 'helicopter' && crewSeat === 'pilot' && keys.KeyC) ||
-    (myVehicle.type === 'tank' && crewSeat === 'cannon' && keys.KeyC)
+    (localPlayer.vehicle.type === 'helicopter' && localPlayer.seat === 'pilot' && keys.KeyC) ||
+    (localPlayer.vehicle.type === 'tank' && localPlayer.seat === 'cannon' && keys.KeyC)
   )
     return;
   weapon ??=
-    myVehicle.type === 'flaktruck' && crewSeat === 'cannon'
+    localPlayer.vehicle.type === 'flaktruck' && localPlayer.seat === 'cannon'
       ? 'proximity'
-      : myVehicle.type === 'tank' && crewSeat === 'cannon'
-        ? availableShell(myVehicle.supplies.ammo, selectedShell)
-        : crewSeat === 'pilot'
+      : localPlayer.vehicle.type === 'tank' && localPlayer.seat === 'cannon'
+        ? availableShell(localPlayer.vehicle.supplies.ammo, selectedShell)
+        : localPlayer.seat === 'pilot'
           ? 'bomb'
           : null;
-  if (!weapon || !HEAVY[weapon] || (myVehicle.supplies.ammo[weapon] || 0) < 1) return;
-  if (reloadNow() < nextHeavyTime(myVehicle, weapon)) return;
+  if (!weapon || !HEAVY[weapon] || (localPlayer.vehicle.supplies.ammo[weapon] || 0) < 1) return;
+  if (reloadNow() < nextHeavyTime(localPlayer.vehicle, weapon)) return;
   if (weapon === 'missile' && activeMissile()) return;
   const state = localMotion(),
     shot = id + ':heavy:' + ++shotSequence,
@@ -5865,24 +6044,27 @@ async function fireHeavy(weapon = null) {
     occupation = snap.pilots.find((p) => p.id === id).occupation,
     now = serverClock.now(performance.now()) ?? Date.now() + clockOffset;
   predictedReloads.set(
-    reloadKey(myVehicle, weapon),
-    now + (heavyInterval(weapon, myVehicle.type) * 1000) / (snap?.balance?.fireRate ?? 1),
+    reloadKey(localPlayer.vehicle, weapon),
+    now + (heavyInterval(weapon, localPlayer.vehicle.type) * 1000) / (snap?.balance?.fireRate ?? 1),
   );
   const vehicle = launchVehicle();
-  if (weapon === 'rocket') rocketSides.set(myVehicle.id, vehicle.rocketSide);
-  if (myVehicle.type === 'tank' && crewSeat === 'cannon')
-    noteTankShot(myVehicle.id, shot, direction, performance.now());
+  if (weapon === 'rocket') rocketSides.set(localPlayer.vehicle.id, vehicle.rocketSide);
+  if (localPlayer.vehicle.type === 'tank' && localPlayer.seat === 'cannon')
+    noteTankShot(localPlayer.vehicle.id, shot, direction, performance.now());
   const projectile = launchLocal(
     createOrdnance({ shot, weapon, vehicle, shooter: id, direction, now, wave: snap.wave }),
   );
   if (weapon === 'missile') projectile.occupation = occupation;
-  myVehicle.supplies.ammo[weapon] = Math.max(0, (myVehicle.supplies.ammo[weapon] || 0) - 1);
+  localPlayer.vehicle.supplies.ammo[weapon] = Math.max(
+    0,
+    (localPlayer.vehicle.supplies.ammo[weapon] || 0) - 1,
+  );
   sound.play(weapon === 'bomb' ? 'exit' : 'flak', me.position, { ref: 25 });
   try {
     accept(
       await api('heavy-fire', {
         id,
-        vehicle: myVehicle.id,
+        vehicle: localPlayer.vehicle.id,
         occupation,
         state,
         weapon,
@@ -5891,7 +6073,8 @@ async function fireHeavy(weapon = null) {
         direction,
       }),
     );
-    selectedShell = availableShell(myVehicle?.supplies?.ammo || {}, selectedShell) || selectedShell;
+    selectedShell =
+      availableShell(localPlayer.vehicle?.supplies?.ammo || {}, selectedShell) || selectedShell;
   } catch (e) {
     // Refused (stock, cadence, seat): this shell never existed.
     localShots.delete(shot);
@@ -5907,7 +6090,7 @@ function heavyWorld() {
   const pose = (v) => {
     const pilot = v.seats?.find?.((s) => s.seat === 'pilot')?.pilot;
     const motion =
-      pilot === id && crewSeat === 'pilot'
+      pilot === id && localPlayer.seat === 'pilot'
         ? { p: me.position.toArray(), q: me.quaternion.toArray() }
         : pilot
           ? remoteMotion(snap.pilots.find((p) => p.id === pilot) || { id: pilot, state: v.state })
@@ -5945,9 +6128,9 @@ function heavyWorld() {
     equipment: snap?.equipment || [],
     guidance: (projectile) =>
       projectile.shooter === id &&
-      myVehicle?.id === projectile.vehicle &&
-      crewSeat === 'copilot' &&
-      !respawnAt
+      localPlayer.vehicle?.id === projectile.vehicle &&
+      localPlayer.seat === 'copilot' &&
+      !localPlayer.respawnAt
         ? weaponDirection().toArray()
         : null,
     missileLost: (projectile) => {
@@ -6147,31 +6330,39 @@ function updateContextHUD() {
   const model =
     joined && !modal
       ? equipmentHUD({
-          vehicle: myVehicle,
-          seat: crewSeat,
-          turret: turretIndex >= 0,
-          station: stations[turretIndex]?.kind || 'dca',
-          stationAmmo: stations[turretIndex]?.ammo ?? 0,
-          dead: !!respawnAt,
-          hp: crewSeat === 'pilot' ? hp : (myVehicle?.state.hp ?? hp),
+          vehicle: localPlayer.vehicle,
+          seat: localPlayer.seat,
+          turret: localPlayer.turret >= 0,
+          station: stations[localPlayer.turret]?.kind || 'dca',
+          stationAmmo: stations[localPlayer.turret]?.ammo ?? 0,
+          dead: !!localPlayer.respawnAt,
+          hp:
+            localPlayer.seat === 'pilot'
+              ? localPlayer.hp
+              : (localPlayer.vehicle?.state.hp ?? localPlayer.hp),
           speed: vel.length(),
           altitude: Math.max(0, me.position.y),
-          gas,
+          gas: localPlayer.gas,
           fuel: remainingFuel(),
-          ammo: myVehicle
-            ? aircraftFire.available(myVehicle.id, crewSeat, myVehicle.supplies, currentAmmoKey())
+          ammo: localPlayer.vehicle
+            ? aircraftFire.available(
+                localPlayer.vehicle.id,
+                localPlayer.seat,
+                localPlayer.vehicle.supplies,
+                currentAmmoKey(),
+              )
             : 0,
           shell: selectedShell,
           range: flakRange,
           proximity: mobileProximity,
           ready:
-            turretIndex >= 0
-              ? performance.now() >= (turrets[turretIndex]?.userData.shotAt ?? 0)
-              : !myVehicle ||
+            localPlayer.turret >= 0
+              ? performance.now() >= (turrets[localPlayer.turret]?.userData.shotAt ?? 0)
+              : !localPlayer.vehicle ||
                 reloadNow() >=
                   nextHeavyTime(
-                    myVehicle,
-                    myVehicle.type === 'tank'
+                    localPlayer.vehicle,
+                    localPlayer.vehicle.type === 'tank'
                       ? selectedShell
                       : currentAmmoKey() === 'rocket'
                         ? 'rocket'
@@ -6184,20 +6375,20 @@ function updateContextHUD() {
       : null;
   contextHUD.update(model);
   let arcs =
-    !modal && !respawnAt
+    !modal && !localPlayer.respawnAt
       ? seatReloads({
-          vehicle: myVehicle,
-          seat: crewSeat,
+          vehicle: localPlayer.vehicle,
+          seat: localPlayer.seat,
           now: reloadNow(),
           fireRate: snap?.balance?.fireRate ?? 1,
           automaticCooldown: cooldown,
-          predicted: (weapon) => predictedReadyAt(myVehicle, weapon),
+          predicted: (weapon) => predictedReadyAt(localPlayer.vehicle, weapon),
           missileInFlight: !!activeMissile(),
         })
       : [];
-  if (!modal && !respawnAt && turretIndex >= 0) {
-    const station = stations[turretIndex],
-      gun = turrets[turretIndex];
+  if (!modal && !localPlayer.respawnAt && localPlayer.turret >= 0) {
+    const station = stations[localPlayer.turret],
+      gun = turrets[localPlayer.turret];
     const duration =
       ((station?.kind === 'antitank'
         ? HEAVY.antitank.interval
@@ -6213,40 +6404,51 @@ function updateContextHUD() {
   }
   reloadHUD.update(arcs);
   const stats =
-    !modal && !respawnAt
+    !modal && !localPlayer.respawnAt
       ? cursorStats({
-          vehicle: myVehicle,
-          seat: crewSeat,
+          vehicle: localPlayer.vehicle,
+          seat: localPlayer.seat,
           hp:
-            crewSeat === 'pilot'
-              ? Math.min(hp, myVehicle?.state.hp ?? hp)
-              : (myVehicle?.state.hp ?? hp),
+            localPlayer.seat === 'pilot'
+              ? Math.min(localPlayer.hp, localPlayer.vehicle?.state.hp ?? localPlayer.hp)
+              : (localPlayer.vehicle?.state.hp ?? localPlayer.hp),
           speed: Math.hypot(
-            ...(crewSeat === 'pilot' ? vel.toArray() : myVehicle?.state.v || [0, 0, 0]),
+            ...(localPlayer.seat === 'pilot'
+              ? vel.toArray()
+              : localPlayer.vehicle?.state.v || [0, 0, 0]),
           ),
-          ammo: myVehicle
-            ? aircraftFire.available(myVehicle.id, crewSeat, myVehicle.supplies, currentAmmoKey())
+          ammo: localPlayer.vehicle
+            ? aircraftFire.available(
+                localPlayer.vehicle.id,
+                localPlayer.seat,
+                localPlayer.vehicle.supplies,
+                currentAmmoKey(),
+              )
             : 0,
         })
       : null;
   const alerts =
-    myVehicle && !respawnAt
+    localPlayer.vehicle && !localPlayer.respawnAt
       ? reserveAlerts({
-          ...myVehicle,
-          state: { ...myVehicle.state, hp: stats?.hp ?? myVehicle.state.hp },
-          supplies: { ...myVehicle.supplies, fuel: remainingFuel() },
+          ...localPlayer.vehicle,
+          state: { ...localPlayer.vehicle.state, hp: stats?.hp ?? localPlayer.vehicle.state.hp },
+          supplies: { ...localPlayer.vehicle.supplies, fuel: remainingFuel() },
         })
       : [];
-  if (turretIndex >= 0 && !respawnAt)
+  if (localPlayer.turret >= 0 && !localPlayer.respawnAt)
     alerts.push(
       ...reserveAlerts({
         type: 'dca',
-        state: { hp },
-        supplies: { ammo: { cannon: stations[turretIndex]?.ammo ?? 0 } },
+        state: { hp: localPlayer.hp },
+        supplies: { ammo: { cannon: stations[localPlayer.turret]?.ammo ?? 0 } },
       }),
     );
-  if (myVehicle?.type === 'helicopter' && crewSeat === 'copilot') {
-    const status = missileStatus(myVehicle, snap?.ordnance || [], Date.now() + clockOffset);
+  if (localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot') {
+    const status = missileStatus(
+      localPlayer.vehicle,
+      snap?.ordnance || [],
+      Date.now() + clockOffset,
+    );
     if (status) alerts.push(status);
   }
   $('reserveAlerts').replaceChildren(
@@ -6261,21 +6463,21 @@ function updateContextHUD() {
     $('cursorSpeed').textContent = formatSpeed(stats.speed);
     $('cursorHealth').textContent = Math.ceil(stats.hp) + ' PV';
     $('cursorAmmo').textContent = cursorAmmoText({
-      vehicle: myVehicle,
-      seat: crewSeat,
+      vehicle: localPlayer.vehicle,
+      seat: localPlayer.seat,
       ammo: stats.ammo,
       proximity: mobileProximity,
       guiding: !!activeMissile(),
     });
-    setBar($('cursorHPbar'), stats.hp, vehicleMaxHP(myVehicle?.type));
+    setBar($('cursorHPbar'), stats.hp, vehicleMaxHP(localPlayer.vehicle?.type));
     setBar(
       $('cursorAmmoBar'),
       stats.ammo,
-      Math.max(1, ammoCapacity(myVehicle.type, currentAmmoKey(), snap.balance)),
+      Math.max(1, ammoCapacity(localPlayer.vehicle.type, currentAmmoKey(), snap.balance)),
     );
     $('cursorAmmoBar').classList.toggle(
       'hidden',
-      ammoCapacity(myVehicle.type, currentAmmoKey(), snap.balance) <= 0,
+      ammoCapacity(localPlayer.vehicle.type, currentAmmoKey(), snap.balance) <= 0,
     );
     const fuelPercent = Math.max(
       0,
@@ -6283,7 +6485,10 @@ function updateContextHUD() {
     );
     const power = Math.max(
       0,
-      Math.min(100, (crewSeat === 'pilot' ? gas : myVehicle.state.gas || 0) * 100),
+      Math.min(
+        100,
+        (localPlayer.seat === 'pilot' ? localPlayer.gas : localPlayer.vehicle.state.gas || 0) * 100,
+      ),
     );
     setBar($('cursorFuel'), fuelPercent, 100);
     setGaugeLabel($('cursorFuelLabel'), 'Carburant ', Math.round(fuelPercent) + ' %');
@@ -6298,10 +6503,10 @@ function updateContextHUD() {
   const builder = castorBuilder(),
     castorBuilding = !!builder;
   $('commandHelp').textContent = controlHints({
-    vehicle: myVehicle,
-    seat: crewSeat,
-    station: turretIndex >= 0 ? stations[turretIndex]?.kind || 'dca' : null,
-    dead: !!respawnAt,
+    vehicle: localPlayer.vehicle,
+    seat: localPlayer.seat,
+    station: localPlayer.turret >= 0 ? stations[localPlayer.turret]?.kind || 'dca' : null,
+    dead: !!localPlayer.respawnAt,
     heaven: inHeaven(),
     airborne: selfBase()?.grounded === false,
     placing: placingEquipment,
@@ -6527,7 +6732,7 @@ const vipUI = new VipPassUI({
   },
 });
 function vipSelf() {
-  if (!respawnAt || spectating) return null;
+  if (!localPlayer.respawnAt || spectating) return null;
   return soulArena?.bodies.find((b) => b.kind === 'player' && b.entity === id && !b.gone) || null;
 }
 // Refit order of an automatic turret (docs/gatling-turret.md): signed on paper, paid
@@ -6642,7 +6847,7 @@ const purchaseUI = new PurchaseUI({
     const order = snap?.purchases?.find((o) => o.token === purchaseUI.request && o.owner === id);
     if (order && !purchaseUI.invalidated) beginPlacement(order);
     else {
-      if (myVehicle && !purchaseUI.invalidated)
+      if (localPlayer.vehicle && !purchaseUI.invalidated)
         notify('Colis en descente · 1 m/s dans la pièce', 6);
       captureMouse();
     }
@@ -6664,17 +6869,17 @@ function updateTankReticle() {
   const shown =
     joined &&
     !spectating &&
-    myVehicle?.type === 'tank' &&
-    crewSeat === 'cannon' &&
+    localPlayer.vehicle?.type === 'tank' &&
+    localPlayer.seat === 'cannon' &&
     !keys.KeyC &&
-    !respawnAt &&
+    !localPlayer.respawnAt &&
     canCapture();
   const root = $('tankReticle');
   root.classList.toggle('hidden', !shown);
   if (!shown) return;
   const direction = weaponDirection(),
-    weapon = availableShell(myVehicle.supplies.ammo, selectedShell) || selectedShell;
-  const carrier = myVehicle.state.v,
+    weapon = availableShell(localPlayer.vehicle.supplies.ammo, selectedShell) || selectedShell;
+  const carrier = localPlayer.vehicle.state.v,
     key = JSON.stringify([
       weapon,
       direction.toArray().map((n) => Math.round(n * 100)),
@@ -6725,14 +6930,14 @@ let deathSequence = null,
 const lastSelfPosition = new T.Vector3();
 function trackSelfPosition() {
   if (spectating) return;
-  if (respawnAt) {
+  if (localPlayer.respawnAt) {
     const b = soulArena?.bodies.find((b) => b.entity === id && !b.gone);
     if (b) lastSelfPosition.copy(purgWorld(b)).setY(b.y ?? PURGATORY_FRAME.originY);
     return;
   }
   const body = selfBase();
-  if (onFoot && !myVehicle && body) lastSelfPosition.copy(baseWorld(body));
-  else if (myVehicle) lastSelfPosition.copy(me.position);
+  if (localPlayer.onFoot && !localPlayer.vehicle && body) lastSelfPosition.copy(baseWorld(body));
+  else if (localPlayer.vehicle) lastSelfPosition.copy(me.position);
 }
 function deathPoint() {
   return lastSelfPosition.clone();
@@ -6806,7 +7011,7 @@ function updateDeathSequence(dt) {
     enterPurgatory();
   }
   // In the purgatory (the soul is there): the fade opens on it.
-  if (!spectating && respawnAt && soulBody) {
+  if (!spectating && localPlayer.respawnAt && soulBody) {
     d.arrived ||= performance.now();
     black = 1 - (performance.now() - d.arrived) / 1000 / DEATH_FADE;
     if (black <= 0) return endDeathSequence();

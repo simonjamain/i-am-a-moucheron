@@ -29,6 +29,18 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 - **Tests** : `<module>.test.mjs` à côté du module testé, trouvé par `node --test`.
 - **Un petit domaine** peut tenir dans un seul fichier : pas de découpage par principe.
 
+## Sortir du code de `client.js`
+
+`client.js` garde l'état de la partie côté navigateur. Un morceau en sort vers
+`src/<domaine>/client/` sous forme de fabrique qui reçoit un **contexte** : les fonctions
+dont il a besoin, et l'état par des accesseurs (`get snap() { return snap; }`), lus à chaque
+appel. Le test du module passe un contexte en valeurs simples. Exemples :
+`src/combat/client/projectile-step.ts`, `explosion.ts`, `remote-shots.ts`.
+
+L'état du joueur local (engin, siège, tourelle, à pied, réapparition, points de vie, gaz,
+au sol) est dans un seul objet, `localPlayer`, plutôt que dans des variables de module :
+un module peut le recevoir tel quel.
+
 ## Qui fait autorité
 
 | Acteur               | Responsabilités                                                                                                                                                                                                            |
