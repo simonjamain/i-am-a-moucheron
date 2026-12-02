@@ -112,13 +112,20 @@ Prochaines tranches, dans l'ordre :
    `shoot` → `src/combat/client/gunfire.ts` ; armes lourdes (`fireHeavy`, `heavyWorld`,
    `updateOrdnance`…) → `src/combat/client/heavy-weapons.ts`. Extraits par un codemod sur
    l'AST (voir « Outillage ») ; ces modules portent `// @ts-nocheck` en attendant d'être typés.
-5. Fait en 5g : un seul objet d'accès `clientState` pour tous les modules sortis ; HUD
+5. Fait en 5g : un seul objet d'accès (aujourd'hui `game`) pour tous les modules sortis ; HUD
    (`updateContextHUD`, `updateAimHUD`, `drawRadar`, `updateTankReticle`) →
    `src/app/client/hud-frame.ts` ; créatures (`enemies`, chutes) →
    `src/creatures/client/enemy-frame.ts` ; purgatoire et ciel (18 fonctions) →
    `src/purgatory/client/purgatory-frame.ts`.
-6. Suite : économie (papier, livraisons, équipement, boutique, placement, banque),
-   `updateVehicles`, `updateOthers`, `accept`, puis `frame`.
+6. Fait en 5h-5i : économie → `src/economy/client/economy-frame.ts` ; placement →
+   `src/defenses/client/placement-frame.ts` ; boucle des engins (`updateVehicles`,
+   `updateOthers`, modèles, équipage) → `src/vehicles/client/vehicle-frame.ts` ; `accept` →
+   `src/app/client/accept-snapshot.ts` ; les 95 `let` restants deviennent des propriétés de
+   `game` (ex-`clientState`), qui ne garde des accesseurs que pour constantes et fonctions.
+   `client.js` : 7 248 → 4 767 lignes.
+7. Suite : clavier et souris (gestionnaires d'événements de haut niveau, que l'outil ne
+   déplace pas encore), `frame`, `updateAudio`, `updateAimedPost`, `updateBaseWorld`, réseau
+   (`openConnection`, `api`, `networkStatus`). Puis typer les modules en `@ts-nocheck`.
 
 ## Outillage
 
