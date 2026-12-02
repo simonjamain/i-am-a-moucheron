@@ -1,0 +1,530 @@
+// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
+import { MAP } from '../../common/scale.ts';
+import { SEAT_NAMES } from '../../vehicles/fleet.ts';
+import { SHOP } from '../equipment.ts';
+import { ShopThumbnails } from './shop-thumbs.ts';
+import * as T from 'three/webgpu';
+import { VEHICLES } from '../../vehicles/fleet.ts';
+import { baseWorld } from '../../office/base.ts';
+import { contractKey } from './contracts.ts';
+import { deliveryHeightAt } from '../delivery.ts';
+import { deskOccupant } from '../../purgatory/purgatory-queue.ts';
+import { isFixedDca } from '../../defenses/fixed-dca.ts';
+import { isFortification } from '../../defenses/ground-fortifications.ts';
+import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
+import { makeFortificationStation } from '../../defenses/client/fortification-model.ts';
+import { makeInstallationCollider } from './station-model.ts';
+import { purchaseCount } from '../equipment.ts';
+import { shopColumns } from '../shop-catalog.ts';
+import { shopPrice } from '../equipment.ts';
+import { stamp } from './paper-form.ts';
+import { stationAccess } from '../../office/sortie.ts';
+import { vehicleAccess } from '../../vehicles/fleet.ts';
+
+/** What these functions read from the game: $, accept, activeTransfer, api, bankUI, bedUI, beginBoardingFeedback, beginPlacement, boardingBusy, boardingOpen, boardingSelectionBusy, camera, cancelPlacement, canvas, captureMouse, clearSignature, clockOffset, colliders, contractBook, controlFocus, debugTools, deliveryModels, documents, finishBoardingFeedback, flightTuningUI, groundReport, heavenRefuses, humanoid, id, inkReady, installationModel, joined, localPlayer, notify, paperContext, paperLingerTimer, paperLingerUntil, paperShown, paperSubmission, paperSuppressed, placingEquipment, purchase, purchaseBusy, purchaseUI, redrawInk, releaseMouse, room, scene, selfBase, sheetOpen, shopThumbs, signatureForm, snap, soulArena, sound, spectating, stationLabel, stations, turrets, upgradeUI, vehicleBusy, vipUI. */
+export function createEconomyFrame(ctx) {
+  // Paper dossier (docs/ui-guidelines.md): every document is signed as it is; only
+  // workshop orders ask for a motive.
+  function paperInkHint() {
+    return 'Signez librement dans le cadre';
+  }
+  function paperSource() {
+    if (ctx.localPlayer.respawnAt) return { x: 0, y: 1.5, z: -1 };
+    return ctx.camera.position
+      .clone()
+      .add(new T.Vector3(0, 0, -MAP.metres(2)).applyQuaternion(ctx.camera.quaternion));
+  }
+  function renderPaper() {
+    if (!ctx.joined || !ctx.snap) {
+      ctx.$('papers').classList.add('hidden');
+      ctx.$('paperBackdrop').classList.add('hidden');
+      return;
+    }
+    let context = '',
+      index = 0,
+      eligible = false;
+    const pilot = ctx.snap.pilots.find((p) => p.id === ctx.id);
+    if (ctx.activeTransfer) {
+      context = ctx.activeTransfer.recipient
+        ? ctx.activeTransfer.status === 'offered'
+          ? 'exchange-accept'
+          : 'exchange-request'
+        : 'change';
+      eligible = ctx.boardingOpen;
+      index = 0;
+    } else if (ctx.localPlayer.respawnAt) {
+      const body = ctx.soulArena?.bodies.find((b) => b.entity === ctx.id && !b.gone);
+      const owner = ctx.soulArena && deskOccupant(ctx.soulArena);
+      eligible = !!body && owner?.id === body.id;
+      // The papers open only from the clipboard (openPurgatoryPapers), never by
+      // walking into the window's zone.
+      if (!eligible) ctx.paperSuppressed = true;
+      context = 'purgatory';
+      index = body?.paper || 0;
+      eligible = eligible && !ctx.paperSuppressed;
+    } else if (ctx.localPlayer.onFoot && !ctx.localPlayer.vehicle && ctx.localPlayer.turret < 0) {
+      if (ctx.localPlayer.selectedEquipment !== null) {
+        context = 'equipment';
+        index = pilot?.state.equipmentBoarding?.paper || 0;
+        eligible =
+          ctx.boardingOpen &&
+          pilot?.state.equipmentBoarding?.station === ctx.localPlayer.selectedEquipment &&
+          stationAccess(
+            baseWorld(ctx.selfBase() || { x: 1e6, z: 1e6 }),
+            ctx.stations[ctx.localPlayer.selectedEquipment],
+          );
+      } else {
+        context = 'boarding';
+        index = pilot?.board_paper || 0;
+        const v = ctx.snap.vehicles?.find((v) => v.id === ctx.localPlayer.selectedVehicle);
+        eligible =
+          ctx.boardingOpen &&
+          !!v &&
+          vehicleAccess(
+            baseWorld(ctx.selfBase() || { x: 1e6, z: 1e6 }),
+            v,
+            ctx.localPlayer.selectedSeat,
+          );
+      }
+    }
+    if (ctx.boardingBusy && ctx.paperSubmission) {
+      context = ctx.paperSubmission.context;
+      index = ctx.paperSubmission.index;
+      eligible = true;
+    }
+    const visible =
+      !ctx.bankUI.opened &&
+      !ctx.bedUI.opened &&
+      !ctx.purchaseUI.opened &&
+      !ctx.vipUI.opened &&
+      !ctx.upgradeUI.opened &&
+      !ctx.boardingSelectionBusy &&
+      eligible &&
+      index < ctx.documents[context]?.length;
+    ctx.$('paperClose').disabled = ctx.boardingBusy;
+    ctx.paperShown = visible;
+    // A stamped or refused sheet stays a moment on screen while the game goes on.
+    const lingering = !visible && performance.now() < ctx.paperLingerUntil;
+    ctx.$('papers').classList.toggle('hidden', !visible && !lingering);
+    ctx.$('papers').classList.toggle('leaving', lingering);
+    if (!visible) {
+      if (lingering && !ctx.paperLingerTimer)
+        ctx.paperLingerTimer = setTimeout(
+          () => {
+            ctx.paperLingerTimer = 0;
+            renderPaper();
+          },
+          ctx.paperLingerUntil - performance.now() + 20,
+        );
+      if (!ctx.boardingBusy && !lingering)
+        ctx.$('paperStamp').classList.remove('printed', 'refused');
+      return;
+    }
+    if (ctx.controlFocus.active || document.pointerLockElement === ctx.canvas) ctx.releaseMouse();
+    const key =
+      ctx.boardingBusy && ctx.paperSubmission
+        ? ctx.paperSubmission.key
+        : context +
+          ':' +
+          index +
+          ':' +
+          ctx.id +
+          ':' +
+          (ctx.activeTransfer?.id ||
+            (context === 'equipment'
+              ? ctx.localPlayer.selectedEquipment
+              : ctx.localPlayer.selectedVehicle)) +
+          ':' +
+          (pilot?.incarnation || 0) +
+          ':' +
+          (pilot?.board_paper || 0) +
+          ':' +
+          (pilot?.state.boarding?.token || pilot?.state.equipmentBoarding?.token || '');
+    if (ctx.paperContext !== key) {
+      ctx.$('paperStamp').classList.remove('printed', 'refused');
+      ctx.paperContext = key;
+      ctx.signatureForm = index;
+      ctx.$('paperMessage').textContent = '';
+      ctx.clearSignature();
+      ctx.redrawInk();
+    }
+    const doc = ctx.contractBook.get(
+        contractKey(
+          context,
+          ctx.activeTransfer
+            ? ctx.activeTransfer.requester === ctx.id
+              ? ctx.activeTransfer.to_seat
+              : ctx.activeTransfer.from_seat
+            : ctx.localPlayer.selectedSeat,
+          context === 'equipment'
+            ? ctx.stations[ctx.localPlayer.selectedEquipment]?.kind
+            : ctx.snap?.vehicles.find(
+                (v) => v.id === (ctx.activeTransfer?.vehicle || ctx.localPlayer.selectedVehicle),
+              )?.type,
+        ),
+        index,
+        key,
+      ),
+      total = ctx.documents[context].length;
+    ctx.$('paperTitle').textContent = doc.title;
+    ctx.$('paperCode').textContent = doc.code + ' / ' + ctx.room;
+    ctx.$('paperIssuer').textContent =
+      context !== 'purgatory'
+        ? 'Base Alpha · Service des mini-pilotes'
+        : 'Guichet de Saint Pierre · Service des âmes';
+    ctx.$('paperBody').textContent = doc.text;
+    ctx.$('paperOwner').textContent = pilot?.name || 'Pilote';
+    ctx.$('paperVehicle').textContent = ctx.activeTransfer
+      ? SEAT_NAMES[ctx.activeTransfer.from_seat] + ' ↔ ' + SEAT_NAMES[ctx.activeTransfer.to_seat]
+      : context === 'equipment'
+        ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment])
+        : context === 'boarding'
+          ? (VEHICLES[
+              ctx.snap.vehicles?.find((v) => v.id === ctx.localPlayer.selectedVehicle)?.type
+            ]?.name || 'Appareil') +
+            ' · ' +
+            SEAT_NAMES[ctx.localPlayer.selectedSeat]
+          : 'Retour à la base Alpha';
+    ctx.$('paperProgress').textContent = `${index + 1} sur ${total}`;
+
+    ctx.$('signSubmit').disabled = !ctx.inkReady() || ctx.boardingBusy;
+    ctx.$('signSubmit').textContent = ctx.boardingBusy
+      ? 'Signature apposée…'
+      : context !== 'purgatory' && index === 1
+        ? 'Signer et monter à bord →'
+        : context === 'purgatory' && index === 2
+          ? 'Signer et revenir à la base →'
+          : 'Déposer le document signé →';
+  }
+  async function submitPaper() {
+    if (ctx.boardingBusy || !ctx.inkReady()) return;
+    const signature = true;
+    ctx.paperSubmission = {
+      context: ctx.activeTransfer
+        ? ctx.activeTransfer.recipient
+          ? ctx.activeTransfer.status === 'offered'
+            ? 'exchange-accept'
+            : 'exchange-request'
+          : 'change'
+        : ctx.localPlayer.respawnAt
+          ? 'purgatory'
+          : ctx.localPlayer.selectedEquipment !== null
+            ? 'equipment'
+            : 'boarding',
+      index: ctx.signatureForm,
+      key: ctx.paperContext,
+      vehicle: ctx.localPlayer.selectedVehicle,
+      seat: ctx.localPlayer.selectedSeat,
+      station: ctx.localPlayer.selectedEquipment,
+      request: ctx.activeTransfer?.id,
+    };
+    ctx.boardingBusy = true;
+    ctx.$('paperMessage').textContent = 'Signature apposée · Transmission du document';
+    stamp(ctx.$('paperStamp'), 'APPROUVÉ');
+    ctx.sound.play('stamp', paperSource(), { ref: 8 });
+    renderPaper();
+    try {
+      const response = ctx.api(
+        ctx.activeTransfer
+          ? 'seat-sign'
+          : ctx.localPlayer.respawnAt
+            ? 'sign'
+            : ctx.localPlayer.selectedEquipment !== null
+              ? 'equipment-sign'
+              : 'vehicle-sign',
+        {
+          id: ctx.id,
+          form: ctx.paperSubmission.index + 1,
+          signature,
+          ground: ctx.groundReport(),
+          vehicle: ctx.paperSubmission.vehicle,
+          seat: ctx.paperSubmission.seat,
+          station: ctx.paperSubmission.station,
+          request: ctx.paperSubmission.request,
+        },
+      );
+      const result = await response;
+      ctx.paperSubmission = null;
+      if (ctx.activeTransfer) ctx.boardingOpen = false;
+      ctx.accept(result);
+      ctx.$('paperMessage').textContent = 'Document validé · Classé dans votre dossier';
+      ctx.paperLingerUntil = performance.now() + 900;
+    } catch (e) {
+      ctx.clearSignature();
+      ctx.$('paperStamp').classList.remove('printed', 'refused');
+      ctx.$('paperMessage').textContent = e.message;
+    } finally {
+      ctx.boardingBusy = false;
+      ctx.paperSubmission = null;
+
+      renderPaper();
+      // The dossier is done (boarded, seat changed, back from the purgatory): the
+      // mouse is captured again even while the stamped sheet is still leaving.
+      if (!ctx.paperShown) ctx.captureMouse();
+    }
+  }
+  function reconcileEquipment(next) {
+    // Stable slot indices are assigned transactionally by the shared room.
+    for (let i = 0; i < ctx.turrets.length; i++)
+      if (
+        !next[i] ||
+        next[i].kind !== ctx.turrets[i]?.userData.kind ||
+        next[i].slot !== ctx.turrets[i]?.userData.slot
+      ) {
+        const gun = ctx.turrets[i];
+        if (!gun) continue;
+        ctx.scene.remove(gun);
+        // Meshy geometry (howitzer, Castor parts) is shared by every instance.
+        gun.traverse((o) => o.userData.meshyShared || o.geometry?.dispose());
+        const at = ctx.colliders.indexOf(gun.userData.collider);
+        if (at >= 0) ctx.colliders.splice(at, 1);
+        gun.userData.highlight?.dispose();
+        ctx.turrets[i] = null;
+      }
+    ctx.stations = next;
+    for (const [i, st] of ctx.stations.entries()) {
+      if (ctx.turrets[i] || st.kind === 'retired') continue;
+      const gun = isFixedDca(st.kind)
+        ? makeFixedDca(T, st)
+        : isFortification(st.kind)
+          ? makeFortificationStation(T, st)
+          : ctx.installationModel(st);
+      ctx.scene.add(gun);
+      gun.rotation.y = st.angle || 0;
+      gun.userData.kind = st.kind;
+      gun.userData.slot = st.slot;
+      const radius = isFortification(st.kind) ? FORTIFICATIONS.antitank.footprint : MAP.metres(2);
+      const collider =
+        st.kind === 'refuel' || st.kind === 'bed'
+          ? makeInstallationCollider(T, gun)
+          : isFixedDca(st.kind)
+            ? makeInstallationCollider(T, gun.userData.baseMesh)
+            : new T.Box3(
+                new T.Vector3(st.x - radius, st.y, st.z - radius),
+                new T.Vector3(
+                  st.x + radius,
+                  st.y +
+                    (st.kind === 'antitank'
+                      ? MAP.metres(2.2)
+                      : isFortification(st.kind)
+                        ? 0.04
+                        : MAP.metres(0.8)),
+                  st.z + radius,
+                ),
+              );
+      ctx.colliders.push(collider);
+      gun.userData.collider = collider;
+      const person = ctx.humanoid('#91b4a0');
+      person.scale.setScalar(1.8 / 2.46);
+      person.position.fromArray(gun.userData.seat || [0, -0.75, 1]);
+      person.rotation.y = Math.PI;
+      (gun.userData.yaw || gun).add(person);
+      person.visible = false;
+      gun.userData.person = person;
+      gun.userData.shotAt = 0;
+      ctx.turrets[i] = gun;
+    }
+  }
+  async function chooseEquipment(index) {
+    if (ctx.vehicleBusy || ctx.boardingBusy || ctx.boardingSelectionBusy) return;
+    ctx.localPlayer.selectedEquipment = index;
+    ctx.boardingOpen = false;
+    ctx.boardingSelectionBusy = true;
+    const timing = ctx.beginBoardingFeedback('dca', ctx.stationLabel(ctx.stations[index]));
+    ctx.releaseMouse();
+    renderPaper();
+    try {
+      timing.mark('request');
+      const response = await ctx.api('equipment-select', {
+        id: ctx.id,
+        station: index,
+        ground: ctx.groundReport(),
+      });
+      timing.mark('confirmed');
+      ctx.accept(response);
+      ctx.boardingOpen =
+        ctx.snap.pilots.find((p) => p.id === ctx.id)?.state.equipmentBoarding?.station === index;
+      renderPaper();
+    } catch (e) {
+      ctx.boardingOpen = false;
+      ctx.notify(e.message, 3);
+      renderPaper();
+    } finally {
+      ctx.boardingSelectionBusy = false;
+      renderPaper();
+      ctx.finishBoardingFeedback(timing, ctx.boardingOpen ? 'ready' : 'failed');
+    }
+  }
+  function toggleShop() {
+    if (ctx.$('shop').classList.contains('hidden') && ctx.heavenRefuses()) return;
+    if (
+      ctx.flightTuningUI.opened ||
+      ctx.bankUI.opened ||
+      ctx.bedUI.opened ||
+      ctx.purchaseUI.opened ||
+      ctx.vipUI.opened ||
+      ctx.upgradeUI.opened
+    )
+      return;
+    if (!ctx.joined || ctx.localPlayer.respawnAt || ctx.sheetOpen('papers')) return;
+    if (ctx.placingEquipment) ctx.cancelPlacement();
+    ctx.debugTools.cancel();
+    const open = ctx.$('shop').classList.contains('hidden');
+    ctx.$('shop').classList.toggle('hidden', !open);
+    if (open) {
+      ctx.releaseMouse();
+      renderShop();
+    } else ctx.captureMouse();
+  }
+  function renderShop() {
+    if (!ctx.snap) return;
+    ctx.$('wallet').textContent = ctx.snap.lab?.enabled ? '∞ $ · LAB' : ctx.snap.dollars + ' $';
+    ctx.$('shopBalance').textContent = ctx.snap.lab?.enabled
+      ? 'Ressources illimitées · Laboratoire'
+      : ctx.snap.dollars + ' $ · Caisse commune';
+    const key = JSON.stringify([
+      ctx.snap.dollars,
+      ctx.snap.lab?.enabled,
+      ctx.snap.equipment?.length,
+      ctx.snap.purchases,
+      !!ctx.localPlayer.vehicle,
+      ctx.localPlayer.turret,
+      ctx.selfBase()?.grounded,
+      ctx.purchaseBusy,
+    ]);
+    if (ctx.$('shopItems').dataset.key === key) return;
+    ctx.$('shopItems').dataset.key = key;
+    ctx.$('shopItems').replaceChildren();
+    for (const column of shopColumns()) {
+      const section = document.createElement('section'),
+        heading = document.createElement('h3');
+      heading.textContent = column.title;
+      section.append(heading);
+      for (const item of column.items)
+        if (globalThis.MOUCHERON_UDP || !['dcaRapid', 'dcaHeavy'].includes(item))
+          section.append(shopCard(item));
+      ctx.$('shopItems').append(section);
+    }
+    // Debug mode: dummies and live enemies to place (debug-tools.ts).
+    ctx.$('shopItems').classList.toggle('debugShop', !!ctx.snap.lab?.enabled);
+    if (ctx.snap.lab?.enabled) ctx.$('shopItems').append(...ctx.debugTools.shopSections());
+  }
+  function shopPicture(item, holder) {
+    try {
+      ctx.shopThumbs ||= new ShopThumbnails(T);
+      ctx.shopThumbs.picture(item).then((url) => {
+        if (!url) return;
+        const img = new Image();
+        img.alt = '';
+        img.src = url;
+        holder.replaceChildren(img);
+      });
+    } catch {
+      // No second GPU context available: the card simply has no picture.
+    }
+  }
+  function shopCard(item) {
+    const profile = SHOP[item],
+      card = document.createElement('button'),
+      picture = document.createElement('div'),
+      title = document.createElement('h4'),
+      cost = document.createElement('strong'),
+      owned =
+        !ctx.localPlayer.vehicle &&
+        ctx.snap.purchases?.find((o) => o.owner === ctx.id && o.item === item),
+      price = shopPrice(item, purchaseCount(ctx.snap, item), ctx.snap.balance);
+    card.type = 'button';
+    card.className = 'shopCard';
+    card.dataset.item = item;
+    picture.className = 'shopPicture';
+    shopPicture(item, picture);
+    title.textContent = profile.name;
+    cost.textContent = owned ? 'Déjà payé · Reprendre la pose' : price + ' $';
+    card.disabled =
+      ctx.purchaseBusy ||
+      (!owned && ctx.snap.dollars < price) ||
+      (['placement', 'vehicle'].includes(profile.kind) &&
+        !ctx.localPlayer.vehicle &&
+        (ctx.localPlayer.turret >= 0 || ctx.selfBase()?.grounded === false));
+    card.onclick = () => {
+      if (['placement', 'vehicle'].includes(profile.kind)) {
+        if (owned) ctx.beginPlacement(owned);
+        else
+          ctx.purchaseUI.open(
+            item,
+            ctx.snap.pilots.find((p) => p.id === ctx.id),
+          );
+      } else ctx.purchase(item);
+    };
+    card.append(picture, title, cost);
+    return card;
+  }
+  function renderDeliveries() {
+    const active = new Set();
+    for (const delivery of ctx.snap?.deliveries || []) {
+      active.add(delivery.token);
+      let model = ctx.deliveryModels.get(delivery.token);
+      if (!model) {
+        model = new T.Group();
+        const crate = new T.Mesh(
+          new T.BoxGeometry(MAP.metres(4), MAP.metres(3), MAP.metres(4)),
+          new T.MeshStandardMaterial({ color: '#bb8c44' }),
+        );
+        model.add(crate);
+        const canopy = new T.Mesh(
+          new T.SphereGeometry(MAP.metres(5), 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+          new T.MeshStandardMaterial({ color: '#e2d6ad', side: T.DoubleSide }),
+        );
+        canopy.position.y = MAP.metres(7);
+        model.add(canopy);
+        ctx.scene.add(model);
+        ctx.deliveryModels.set(delivery.token, model);
+      }
+      model.position.set(
+        delivery.x,
+        deliveryHeightAt(delivery, Date.now() + ctx.clockOffset),
+        delivery.z,
+      );
+    }
+    for (const [token, model] of ctx.deliveryModels)
+      if (!active.has(token)) {
+        ctx.scene.remove(model);
+        model.traverse((o) => {
+          o.geometry?.dispose();
+          o.material?.dispose();
+        });
+        ctx.deliveryModels.delete(token);
+      }
+  }
+  function toggleBank() {
+    if (ctx.spectating) return;
+    if (!ctx.bankUI.opened && ctx.heavenRefuses()) return;
+    if (
+      ctx.flightTuningUI.opened ||
+      ctx.bedUI.opened ||
+      ctx.purchaseUI.opened ||
+      ctx.vipUI.opened ||
+      ctx.upgradeUI.opened
+    )
+      return;
+    if (!ctx.joined || ctx.boardingBusy || ctx.boardingSelectionBusy) return;
+    if (ctx.bankUI.opened) ctx.bankUI.close();
+    else ctx.bankUI.open();
+  }
+  return {
+    paperInkHint,
+    paperSource,
+    renderPaper,
+    submitPaper,
+    reconcileEquipment,
+    chooseEquipment,
+    toggleShop,
+    renderShop,
+    shopPicture,
+    shopCard,
+    renderDeliveries,
+    toggleBank,
+  };
+}

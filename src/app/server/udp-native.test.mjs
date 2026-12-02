@@ -15,8 +15,8 @@ import {
 import { solidQuery } from '../../../scripts/solid-harness.mjs';
 
 const app = createGameServer({
-  portBegin: 42000,
-  portEnd: 42099,
+  portBegin: 22000,
+  portEnd: 22099,
   bindAddress: '127.0.0.1',
   offerTimeout: 5000,
 });
@@ -35,8 +35,8 @@ async function client() {
     iceServers: [],
     enableIceTcp: false,
     bindAddress: '127.0.0.1',
-    portRangeBegin: 42100,
-    portRangeEnd: 42199,
+    portRangeBegin: 22100,
+    portRangeEnd: 22199,
   });
   const commands = pc.createDataChannel(COMMAND_CHANNEL, { unordered: false });
   const motion = pc.createDataChannel(MOTION_CHANNEL, { unordered: true, maxRetransmits: 0 });

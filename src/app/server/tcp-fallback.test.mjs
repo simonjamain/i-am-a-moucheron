@@ -24,7 +24,7 @@ const until = async (check, timeout = 10000) => {
   }
 };
 
-const app = createGameServer({ portBegin: 46000, portEnd: 46049, bindAddress: '127.0.0.1' });
+const app = createGameServer({ portBegin: 26000, portEnd: 26049, bindAddress: '127.0.0.1' });
 await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
 const host = '127.0.0.1:' + app.server.address().port,
   url = 'ws://' + host + TCP_PATH;
@@ -71,8 +71,8 @@ try {
     iceServers: [],
     enableIceTcp: false,
     bindAddress: '127.0.0.1',
-    portRangeBegin: 46100,
-    portRangeEnd: 46149,
+    portRangeBegin: 26100,
+    portRangeEnd: 26149,
   });
   natives.push(pc);
   const commands = pc.createDataChannel(COMMAND_CHANNEL, { unordered: false });
@@ -137,7 +137,7 @@ try {
     });
   assert.equal(await refused(url, { origin: 'https://evil.example' }), 403);
   assert.equal(await refused('ws://' + host + '/other'), 404);
-  const closed = createGameServer({ tcpFallback: false, portBegin: 46200, portEnd: 46209 });
+  const closed = createGameServer({ tcpFallback: false, portBegin: 26200, portEnd: 26209 });
   await new Promise((resolve) => closed.server.listen(0, '127.0.0.1', resolve));
   try {
     const off = 'ws://127.0.0.1:' + closed.server.address().port + TCP_PATH;

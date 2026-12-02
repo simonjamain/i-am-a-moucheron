@@ -69,10 +69,10 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 ## Dette connue
 
-- `src/app/server/udp-native.test.mjs` a échoué une fois sur la suite complète en local, sans
-  trace (le reporter `dot` masque la sortie), puis est passé seul trois fois et dans deux
-  suites complètes : à surveiller.
-
+- `src/app/server/udp-native.test.mjs` a échoué deux fois sur la suite complète, sans trace ;
+  cause probable : ses plages UDP fixes (comme celles de `tcp-fallback` et `udp-mux`) étaient
+  dans la plage éphémère de Linux, où un socket client d'un autre test peut les prendre. Elles
+  sont passées sous 32768 ; à surveiller.
 - Les pages de `docs/` citent encore environ 90 scripts de test supprimés à l'étape 1 (texte,
   pas des liens) : à reprendre page par page au fil du découpage par domaine.
 - Défauts révélés par le typage, non corrigés (`PurchaseUI.open`…) : historique Git de
