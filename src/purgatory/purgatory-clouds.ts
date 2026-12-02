@@ -34,7 +34,7 @@ export interface SkyDome {
   setClouds(layer: THREE.Texture | null, width: number, height: number): void;
 }
 /** A sphere drawn behind everything, following the camera (call follow()). */
-export function createSkyDome(T: Three, radius: number): SkyDome {
+export function createSkyDome(THREE: Three, radius: number): SkyDome {
   const look = SKY_LOOK;
   const {
     uniform,
@@ -48,15 +48,15 @@ export function createSkyDome(T: Three, radius: number): SkyDome {
     pow,
     select,
     max,
-  } = tsl(T);
+  } = tsl(THREE);
   const uniforms = {
-    zenith: uniform(new T.Color(look.zenith)),
-    horizon: uniform(new T.Color(look.horizon)),
-    sunColor: uniform(new T.Color(look.sun)),
-    sunDir: uniform(new T.Vector3(...SUN_DIRECTION).normalize()),
+    zenith: uniform(new THREE.Color(look.zenith)),
+    horizon: uniform(new THREE.Color(look.horizon)),
+    sunColor: uniform(new THREE.Color(look.sun)),
+    sunDir: uniform(new THREE.Vector3(...SUN_DIRECTION).normalize()),
     hasClouds: uniform(0),
   };
-  const clouds = texture(new T.Texture());
+  const clouds = texture(new THREE.Texture());
   const dir = positionLocal.normalize();
   const up = dir.y;
   // Blue all around, below the horizon too (docs/purgatory-sky.md): the sky has no
@@ -72,12 +72,12 @@ export function createSkyDome(T: Three, radius: number): SkyDome {
     lit.mul(float(1).sub(layer.a)).add(layer.rgb),
     lit,
   );
-  const material = new T.NodeMaterial();
+  const material = new THREE.NodeMaterial();
   material.fragmentNode = vec4(final, 1);
-  material.side = T.BackSide;
+  material.side = THREE.BackSide;
   material.depthWrite = false;
   material.fog = false;
-  const mesh = new T.Mesh(new T.SphereGeometry(radius, 32, 16), material);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), material);
   mesh.name = 'purgatoire-ciel';
   mesh.renderOrder = -10;
   mesh.frustumCulled = false;
@@ -97,10 +97,16 @@ export function createSkyDome(T: Three, radius: number): SkyDome {
  * the sky floor (`floor`, over `depth`): what lies under the office's clouds never
  * shows from the sky, which stays blue all around.
  */
-export function createSkyFog(T: Three, near: number, far: number, floor: number, depth: number) {
-  const { uniform, positionWorld, cameraPosition, mix, smoothstep, pow, max, fog } = tsl(T);
-  const zenith = uniform(new T.Color(SKY_LOOK.zenith)),
-    horizon = uniform(new T.Color(SKY_LOOK.horizon));
+export function createSkyFog(
+  THREE: Three,
+  near: number,
+  far: number,
+  floor: number,
+  depth: number,
+) {
+  const { uniform, positionWorld, cameraPosition, mix, smoothstep, pow, max, fog } = tsl(THREE);
+  const zenith = uniform(new THREE.Color(SKY_LOOK.zenith)),
+    horizon = uniform(new THREE.Color(SKY_LOOK.horizon));
   const ray = positionWorld.sub(cameraPosition);
   const up = ray.normalize().y;
   const color = mix(horizon, zenith, pow(smoothstep(0, 1, up.abs()), 0.65));
@@ -225,23 +231,23 @@ export function cloudHeight(x: number, z: number, hall: CloudFloorSpec): number 
  * lumpy around it, with a soft white-to-blue mottling, edged with puffs.
  */
 export function createCloudFloor(
-  T: Three,
+  THREE: Three,
   spec: CloudFloorSpec,
   hall: CloudFloorSpec,
 ): THREE.Group {
-  const group = new T.Group();
+  const group = new THREE.Group();
   group.name = 'purgatoire-nuage';
-  const material = new T.MeshStandardMaterial({ color: SKY_LOOK.cloud, roughness: 1 });
+  const material = new THREE.MeshStandardMaterial({ color: SKY_LOOK.cloud, roughness: 1 });
   const w = spec.maxX - spec.minX,
     d = spec.maxZ - spec.minZ;
-  const grid = new T.PlaneGeometry(w, d, Math.ceil(w), Math.ceil(d));
+  const grid = new THREE.PlaneGeometry(w, d, Math.ceil(w), Math.ceil(d));
   grid.rotateX(-Math.PI / 2);
   grid.translate((spec.minX + spec.maxX) / 2, 0, (spec.minZ + spec.maxZ) / 2);
   const position = grid.getAttribute('position');
   const colors = new Float32Array(position.count * 3);
-  const white = new T.Color(SKY_LOOK.cloud),
-    blue = new T.Color(SKY_LOOK.shade),
-    c = new T.Color();
+  const white = new THREE.Color(SKY_LOOK.cloud),
+    blue = new THREE.Color(SKY_LOOK.shade),
+    c = new THREE.Color();
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
       z = position.getZ(i);
@@ -251,25 +257,25 @@ export function createCloudFloor(
     c.copy(white).lerp(blue, k * k * (3 - 2 * k) * 0.7);
     c.toArray(colors, i * 3);
   }
-  grid.setAttribute('color', new T.BufferAttribute(colors, 3));
+  grid.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   grid.computeVertexNormals();
   const topMaterial = material.clone();
   topMaterial.color.set('#ffffff');
   topMaterial.vertexColors = true;
-  const top = new T.Mesh(grid, topMaterial);
+  const top = new THREE.Mesh(grid, topMaterial);
   top.name = 'purgatoire-nuage-sol';
   top.receiveShadow = true;
   group.add(top);
   const puffs = cloudPuffs(spec);
-  const ball = new T.IcosahedronGeometry(1, 1);
-  const mesh = new T.InstancedMesh(ball, material, puffs.length);
+  const ball = new THREE.IcosahedronGeometry(1, 1);
+  const mesh = new THREE.InstancedMesh(ball, material, puffs.length);
   mesh.name = 'purgatoire-nuage-boules';
-  const m = new T.Matrix4(),
-    q = new T.Quaternion(),
-    p = new T.Vector3(),
-    s = new T.Vector3();
+  const m = new THREE.Matrix4(),
+    q = new THREE.Quaternion(),
+    p = new THREE.Vector3(),
+    s = new THREE.Vector3();
   puffs.forEach((puff, i) => {
-    q.setFromAxisAngle(new T.Vector3(0, 1, 0), seeded(i + 50) * Math.PI);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), seeded(i + 50) * Math.PI);
     mesh.setMatrixAt(
       i,
       m.compose(p.set(puff.x, puff.y, puff.z), q, s.set(puff.r, puff.r * puff.squash, puff.r)),
@@ -323,7 +329,7 @@ export interface SkyClouds {
  * (shared and per-cloud) uniform nodes. The box is drawn from the inside (back faces).
  */
 function cloudMaterial(
-  T: Three,
+  THREE: Three,
   shared: Record<'time' | 'sunColor' | 'shade' | 'tint', Node>,
   seed: number,
   sunLocal: THREE.Vector3,
@@ -348,8 +354,8 @@ function cloudMaterial(
     min,
     exp,
     pow,
-  } = tsl(T);
-  const { hash3, fbm, hg } = cloudNodes(T);
+  } = tsl(THREE);
+  const { hash3, fbm, hg } = cloudNodes(THREE);
   const sunDir = uniform(sunLocal);
   const density = uniform(1.6);
   const fade = uniform(1);
@@ -416,42 +422,45 @@ function cloudMaterial(
     });
     return vec4(color.div(max(alpha, 1e-4)), alpha.mul(fade));
   });
-  const material = new T.NodeMaterial();
+  const material = new THREE.NodeMaterial();
   material.fragmentNode = march();
   material.transparent = true;
   material.depthWrite = false;
-  material.side = T.BackSide;
+  material.side = THREE.BackSide;
   material.fog = false;
   return material;
 }
 
 /** Raymarched clouds, one box each (drawn after the opaque scene). */
-export function createSkyClouds(T: Three, specs: readonly SkyCloudSpec[] = SKY_CLOUDS): SkyClouds {
-  const group = new T.Group();
+export function createSkyClouds(
+  THREE: Three,
+  specs: readonly SkyCloudSpec[] = SKY_CLOUDS,
+): SkyClouds {
+  const group = new THREE.Group();
   group.name = 'purgatoire-nuages-ciel';
-  const layerScene = new T.Scene();
+  const layerScene = new THREE.Scene();
   layerScene.add(group);
   let target: THREE.RenderTarget | null = null;
-  const size = new T.Vector2(),
-    clear = new T.Color();
-  const box = new T.BoxGeometry(1, 1, 1);
-  const sun = new T.Vector3(...SUN_DIRECTION).normalize();
-  const { uniform } = tsl(T);
+  const size = new THREE.Vector2(),
+    clear = new THREE.Color();
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const sun = new THREE.Vector3(...SUN_DIRECTION).normalize();
+  const { uniform } = tsl(THREE);
   const shared = {
     time: uniform(0),
-    sunColor: uniform(new T.Color(SKY_LOOK.sun)),
-    shade: uniform(new T.Color(SKY_LOOK.shade)),
-    tint: uniform(new T.Color(SKY_LOOK.cloud)),
+    sunColor: uniform(new THREE.Color(SKY_LOOK.sun)),
+    shade: uniform(new THREE.Color(SKY_LOOK.shade)),
+    tint: uniform(new THREE.Color(SKY_LOOK.cloud)),
   };
   specs.forEach((spec, i) => {
     // The box is only scaled: the sun direction in its frame.
     const material = cloudMaterial(
-      T,
+      THREE,
       shared,
       i * 1.37 + 0.5,
-      new T.Vector3(sun.x * spec.w, sun.y * spec.h, sun.z * spec.d).normalize(),
+      new THREE.Vector3(sun.x * spec.w, sun.y * spec.h, sun.z * spec.d).normalize(),
     );
-    const mesh = new T.Mesh(box, material);
+    const mesh = new THREE.Mesh(box, material);
     mesh.name = 'purgatoire-nuage-ciel-' + i;
     mesh.position.set(spec.x, spec.y, spec.z);
     mesh.scale.set(spec.w, spec.h, spec.d);
@@ -472,7 +481,7 @@ export function createSkyClouds(T: Three, specs: readonly SkyCloudSpec[] = SKY_C
       renderer.getDrawingBufferSize(size);
       const w = Math.max(1, Math.round(size.x * CLOUD_LAYER_SCALE)),
         h = Math.max(1, Math.round(size.y * CLOUD_LAYER_SCALE));
-      if (!target) target = new T.RenderTarget(w, h, { type: T.HalfFloatType });
+      if (!target) target = new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType });
       else if (target.width !== w || target.height !== h) target.setSize(w, h);
       const previous = renderer.getRenderTarget(),
         alpha = renderer.getClearAlpha();

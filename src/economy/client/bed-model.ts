@@ -5,10 +5,10 @@ import type { Three } from '../../common/types.ts';
 
 // One static, open drawer bed. Its original geometry and atlas are shared by
 // placed beds, placement previews and purchase thumbnails.
-export function makeBed(T: Three): THREE.Group {
-  const root = new T.Group();
-  for (const { part, geometry, material } of texturedMeshyParts(T, MODEL_DATA)) {
-    const mesh = new T.Mesh(geometry, material);
+export function makeBed(THREE: Three): THREE.Group {
+  const root = new THREE.Group();
+  for (const { part, geometry, material } of texturedMeshyParts(THREE, MODEL_DATA)) {
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.position.fromArray(part.pivot);
     mesh.name = 'meshy-drawer-bed';
     mesh.castShadow = mesh.receiveShadow = true;

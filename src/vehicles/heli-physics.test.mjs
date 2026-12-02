@@ -1,7 +1,7 @@
 // The two helicopters as Rapier rigid bodies (src/vehicles/heli-physics.ts), headless against the
 // vendor Rapier the browser loads. Feel still needs a real flight.
 import assert from 'node:assert/strict';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { MAP } from '../common/scale.ts';
 import { VEHICLES } from './fleet.ts';
 import { loadRapier } from '../engine/physics/physics-world.ts';
@@ -66,17 +66,17 @@ for (const type of HELI_TYPES) {
       `${type}: top speed (${horizontal(s).toFixed(1)} m/s)`,
     );
     assert.ok(Math.abs(altitude(s) - 60) < 5, type + ': the altitude is held in the dive');
-    const e = new T.Euler().setFromQuaternion(new T.Quaternion(...s.q), 'YXZ');
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...s.q), 'YXZ');
     assert.ok(Math.abs(e.x) <= Math.PI / 4 + 0.08, `${type}: tilt within 45° (${e.x.toFixed(2)})`);
   }
   // Mouse aim: turn right by 60° and look 15° up: the nose follows, the helicopter does not fall.
   {
     const s = fresh(80);
-    const dir = new T.Vector3(0, 0, -1).applyEuler(
-      new T.Euler((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
+    const dir = new THREE.Vector3(0, 0, -1).applyEuler(
+      new THREE.Euler((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
     );
     fly(s, { collective: 0, direction: dir.toArray() }, 6);
-    const forward = new T.Vector3(0, 0, -1).applyQuaternion(new T.Quaternion(...s.q));
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...s.q));
     assert.ok(
       forward.angleTo(dir) < 0.35,
       `${type}: follows the mouse (${forward.angleTo(dir).toFixed(2)} rad)`,

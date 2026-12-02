@@ -53,7 +53,7 @@ export const SIDE_SHADE = Object.freeze({
 const rgb = (c: readonly number[]) => c.map((v) => v / 255);
 const BAND = { top: 22, bottom: 4 }; // px taken by the title row, and the margin below
 export function createAppearancePicker(
-  T: Three,
+  THREE: Three,
   { root, label, prev, next, shade, initial, onChange }: AppearancePickerOptions,
 ) {
   let value = appearanceId(initial),
@@ -62,17 +62,17 @@ export function createAppearancePicker(
     active = true,
     hole = '',
     yaw = -0.35;
-  const scene = new T.Scene();
-  scene.add(new T.HemisphereLight('#f6f1dc', '#20332f', 2.2));
-  const key = new T.DirectionalLight('#fff4dc', 2.4);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#f6f1dc', '#20332f', 2.2));
+  const key = new THREE.DirectionalLight('#fff4dc', 2.4);
   key.position.set(1.5, 3, 4);
   scene.add(key);
-  const camera = new T.PerspectiveCamera(26, 1, 0.1, 20);
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
   // Panel colour and side shade over the game image (display colours, premultiplied): the
   // output goes through the renderer's own sRGB encoding, so the values are decoded first.
-  const { uniform, vec4, float, screenCoordinate, sRGBTransferEOTF } = tsl(T);
-  const panel = uniform(new T.Vector4(...rgb(PANEL_TINT.color), PANEL_TINT.alpha)),
-    shade_ = uniform(new T.Vector4(...rgb(SIDE_SHADE.color), SIDE_SHADE.alpha)),
+  const { uniform, vec4, float, screenCoordinate, sRGBTransferEOTF } = tsl(THREE);
+  const panel = uniform(new THREE.Vector4(...rgb(PANEL_TINT.color), PANEL_TINT.alpha)),
+    shade_ = uniform(new THREE.Vector4(...rgb(SIDE_SHADE.color), SIDE_SHADE.alpha)),
     viewWidth = uniform(1);
   const s = shade_.a.mul(
     float(1)
@@ -81,39 +81,41 @@ export function createAppearancePicker(
   );
   const c = panel.rgb.mul(panel.a).add(float(1).sub(panel.a).mul(s).mul(shade_.rgb));
   const k = float(1).sub(panel.a).mul(float(1).sub(s));
-  const tintMaterial = fullscreenMaterial(T, vec4(sRGBTransferEOTF(c), float(1).sub(k)));
-  tintMaterial.blending = T.CustomBlending;
-  tintMaterial.blendSrc = T.OneFactor;
-  tintMaterial.blendDst = T.OneMinusSrcAlphaFactor;
+  const tintMaterial = fullscreenMaterial(THREE, vec4(sRGBTransferEOTF(c), float(1).sub(k)));
+  tintMaterial.blending = THREE.CustomBlending;
+  tintMaterial.blendSrc = THREE.OneFactor;
+  tintMaterial.blendDst = THREE.OneMinusSrcAlphaFactor;
   tintMaterial.premultipliedAlpha = true;
-  const { scene: tint, camera: flat } = fullscreenScene(T, tintMaterial);
+  const { scene: tint, camera: flat } = fullscreenScene(THREE, tintMaterial);
   // The turntable is drawn off screen, then composited with its own tone mapping: the frame
   // under it is already tone-mapped, and the renderer's tone mapping would run over all of it.
-  const { texture, toneMapping } = tsl(T);
+  const { texture, toneMapping } = tsl(THREE);
   const exposure = uniform(1);
-  const figure = texture(new T.Texture());
-  const sample = figure.sample(targetUv(T));
+  const figure = texture(new THREE.Texture());
+  const sample = figure.sample(targetUv(THREE));
   const figureMaterial = fullscreenMaterial(
-    T,
+    THREE,
     vec4(
-      toneMapping(T.ACESFilmicToneMapping, exposure, sample.rgb.div(sample.a.max(0.0001))).rgb.mul(
-        sample.a,
-      ),
+      toneMapping(
+        THREE.ACESFilmicToneMapping,
+        exposure,
+        sample.rgb.div(sample.a.max(0.0001)),
+      ).rgb.mul(sample.a),
       sample.a,
     ),
   );
-  figureMaterial.blending = T.CustomBlending;
-  figureMaterial.blendSrc = T.OneFactor;
-  figureMaterial.blendDst = T.OneMinusSrcAlphaFactor;
+  figureMaterial.blending = THREE.CustomBlending;
+  figureMaterial.blendSrc = THREE.OneFactor;
+  figureMaterial.blendDst = THREE.OneMinusSrcAlphaFactor;
   figureMaterial.premultipliedAlpha = true;
-  const { scene: figureScene } = fullscreenScene(T, figureMaterial);
+  const { scene: figureScene } = fullscreenScene(THREE, figureMaterial);
   let figureTarget: THREE.RenderTarget | null = null;
-  const clearColor = new T.Color();
+  const clearColor = new THREE.Color();
   const nameOf = (id: AppearanceId) => APPEARANCES.find((a) => a.id === id)!.name;
   function show() {
     if (shown === value || !characterLoaded(value)) return;
     if (character) scene.remove(character.container);
-    character = createCharacter(T, value);
+    character = createCharacter(THREE, value);
     scene.add(character.container);
     shown = value;
   }
@@ -178,7 +180,7 @@ export function createAppearancePicker(
         visible = (CHARACTER_HEIGHT * 1.08 * height) / band,
         centre = CHARACTER_HEIGHT / 2 + ((BAND.top - BAND.bottom) / 2) * (visible / height);
       camera.aspect = width / height;
-      camera.position.set(0, centre + 0.1, visible / (2 * Math.tan(T.MathUtils.degToRad(13))));
+      camera.position.set(0, centre + 0.1, visible / (2 * Math.tan(THREE.MathUtils.degToRad(13))));
       camera.lookAt(0, centre, 0);
       camera.updateProjectionMatrix();
       if (character) {
@@ -186,14 +188,14 @@ export function createAppearancePicker(
         character.container.rotation.y = Math.sin(yaw) * 0.6;
         character.update(deltaSeconds, {});
       }
-      const viewport = renderer.getViewport(new T.Vector4()),
+      const viewport = renderer.getViewport(new THREE.Vector4()),
         target = renderer.getRenderTarget();
       // The turntable, off screen, in the size it will have on screen.
       const ratio = renderer.getPixelRatio(),
         pixels = [Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio))];
       if (!figureTarget || figureTarget.width !== pixels[0] || figureTarget.height !== pixels[1]) {
         figureTarget?.dispose();
-        figureTarget = new T.RenderTarget(pixels[0], pixels[1], { samples: 4 });
+        figureTarget = new THREE.RenderTarget(pixels[0], pixels[1], { samples: 4 });
         figure.value = figureTarget.texture;
       }
       const clearAlpha = renderer.getClearAlpha();
@@ -214,7 +216,7 @@ export function createAppearancePicker(
       viewWidth.value = renderer.domElement.width;
       // Shade and panel colour over this frame's game image.
       exposure.value = renderer.toneMappingExposure;
-      withoutToneMapping(T, renderer, () => {
+      withoutToneMapping(THREE, renderer, () => {
         renderer.render(tint, flat);
         renderer.render(figureScene, flat);
       });

@@ -14,8 +14,8 @@ export interface CloudNodes {
   hg(cosine: Node, g: number): Node;
 }
 
-export function cloudNodes(T: Three): CloudNodes {
-  const { Fn, float, vec3, mix } = tsl(T);
+export function cloudNodes(THREE: Three): CloudNodes {
+  const { Fn, float, vec3, mix } = tsl(THREE);
   const hash3 = Fn(([p0]: Node[]) => {
     const p = p0.mul(0.3183099).add(0.1).fract().mul(17).toVar();
     return p.x.mul(p.y).mul(p.z).mul(p.x.add(p.y).add(p.z)).fract();

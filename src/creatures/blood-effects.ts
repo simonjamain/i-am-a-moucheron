@@ -20,7 +20,7 @@ interface BloodDrop {
 // Purely cosmetic insect impacts: one instanced draw call for all the droplets.
 // Nothing here participates in projectile collisions or shared game physics.
 export class BloodEffects {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   capacity: number;
   particlesPerHit: number;
@@ -36,34 +36,34 @@ export class BloodEffects {
   up: THREE.Vector3;
 
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     { capacity = 240, particlesPerHit = 18, scale = MAP.ratio }: BloodEffectsOptions = {},
   ) {
-    this.T = T;
+    this.THREE = THREE;
     this.scene = scene;
     this.capacity = capacity;
     this.particlesPerHit = Math.min(particlesPerHit, capacity);
     this.scale = scale;
     this.drops = [];
     this.bursts = 0;
-    this.geometry = new T.IcosahedronGeometry(1, 0);
-    this.material = new T.MeshBasicMaterial({
+    this.geometry = new THREE.IcosahedronGeometry(1, 0);
+    this.material = new THREE.MeshBasicMaterial({
       color: '#ffffff',
       transparent: true,
       opacity: 0.96,
       depthWrite: false,
     });
-    this.mesh = new T.InstancedMesh(this.geometry, this.material, capacity);
-    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    this.mesh = new THREE.InstancedMesh(this.geometry, this.material, capacity);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.userData.projectileSolid = false;
     scene.add(this.mesh);
-    this.colors = ['#a60819', '#da1c2b', '#7c0613', '#e34237'].map((c) => new T.Color(c));
-    this.dummy = new T.Object3D();
-    this.heading = new T.Vector3();
-    this.up = new T.Vector3(0, 1, 0);
+    this.colors = ['#a60819', '#da1c2b', '#7c0613', '#e34237'].map((c) => new THREE.Color(c));
+    this.dummy = new THREE.Object3D();
+    this.heading = new THREE.Vector3();
+    this.up = new THREE.Vector3(0, 1, 0);
   }
 
   burst(
@@ -77,7 +77,7 @@ export class BloodEffects {
       const angle = (i + burst * 0.73) * 2.399963229728653;
       const rise = 0.15 + ((i * 7 + burst) % 9) * 0.11;
       const spread = Math.sqrt(Math.max(0, 1 - rise * rise));
-      const velocity = new this.T.Vector3(
+      const velocity = new this.THREE.Vector3(
         Math.cos(angle) * spread,
         rise,
         Math.sin(angle) * spread,

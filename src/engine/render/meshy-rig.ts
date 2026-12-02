@@ -30,11 +30,11 @@ export interface MeshyRig {
 // `data.rig` is a pivot group placed in its parent's frame, with its rest
 // rotation (guns are stored aligned on -Z, as aimGun expects). Geometry,
 // material and atlas are shared by all instances; pivots belong to each one.
-export function buildMeshyRig(T: Three, data: MeshyRigData, prefix: string): MeshyRig {
-  const root = new T.Group();
+export function buildMeshyRig(THREE: Three, data: MeshyRigData, prefix: string): MeshyRig {
+  const root = new THREE.Group();
   const nodes: Record<string, THREE.Group> = { body: root };
   for (const node of data.rig) {
-    const group = new T.Group();
+    const group = new THREE.Group();
     group.name = `${prefix}-${node.name}-pivot`;
     group.position.fromArray(node.position);
     // Leave identity rests untouched (their Euler would read -0 after a round trip).
@@ -42,8 +42,8 @@ export function buildMeshyRig(T: Three, data: MeshyRigData, prefix: string): Mes
     nodes[node.name] = group;
   }
   for (const node of data.rig) nodes[node.parent].add(nodes[node.name]);
-  for (const { part, geometry, material } of texturedMeshyParts(T, data)) {
-    const mesh = new T.Mesh(geometry, material);
+  for (const { part, geometry, material } of texturedMeshyParts(THREE, data)) {
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `meshy-${prefix}-${part.part}`;
     mesh.userData.meshyShared = true;
     mesh.castShadow = mesh.receiveShadow = true;
@@ -51,7 +51,7 @@ export function buildMeshyRig(T: Three, data: MeshyRigData, prefix: string): Mes
   }
   const anchors: Record<string, THREE.Object3D[]> = {};
   for (const anchor of data.anchors) {
-    const point = new T.Object3D();
+    const point = new THREE.Object3D();
     point.name = `${prefix}-${anchor.name}`;
     point.position.fromArray(anchor.at);
     nodes[anchor.node].add(point);

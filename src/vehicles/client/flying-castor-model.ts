@@ -12,15 +12,15 @@ export const FLYING_CASTOR_ROTORS = Object.freeze(['rotorFront', 'rotorRear'] as
 // profile (span, length, gear in fleet.ts) follows the same factor.
 export const FLYING_CASTOR_SCALE = 0.7;
 
-export function makeFlyingCastorMeshy(T: Three, scene: THREE.Object3D): THREE.Group {
-  const model = new T.Group();
-  const rig = new T.Group();
+export function makeFlyingCastorMeshy(THREE: Three, scene: THREE.Object3D): THREE.Group {
+  const model = new THREE.Group();
+  const rig = new THREE.Group();
   rig.name = 'flying-castor-rig';
   rig.scale.setScalar(FLYING_CASTOR_SCALE);
   model.add(rig);
   const rotors: THREE.Group[] = [];
-  for (const { part, geometry, material } of texturedMeshyParts(T, MODEL_DATA)) {
-    const mesh = new T.Mesh(geometry, material);
+  for (const { part, geometry, material } of texturedMeshyParts(THREE, MODEL_DATA)) {
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'meshy-flying-castor-' + part.part;
     mesh.userData.meshyShared = true;
     mesh.castShadow = mesh.receiveShadow = true;
@@ -28,7 +28,7 @@ export function makeFlyingCastorMeshy(T: Three, scene: THREE.Object3D): THREE.Gr
       rig.add(mesh);
       continue;
     }
-    const group = new T.Group();
+    const group = new THREE.Group();
     group.name = part.part;
     group.position.fromArray(part.pivot);
     group.add(mesh);
@@ -38,9 +38,9 @@ export function makeFlyingCastorMeshy(T: Three, scene: THREE.Object3D): THREE.Gr
   if (rotors.length !== FLYING_CASTOR_ROTORS.length) throw Error('Missing Castor volant rotor');
   // Engine smoke under each rotor hub (damage shows as smoke, never as a change of shape).
   const engines = rotors.map((rotor) => {
-    const anchor = new T.Object3D();
+    const anchor = new THREE.Object3D();
     anchor.name = 'engine-smoke';
-    anchor.position.copy(rotor.position).add(new T.Vector3(0, -0.4, 0));
+    anchor.position.copy(rotor.position).add(new THREE.Vector3(0, -0.4, 0));
     rig.add(anchor);
     return anchor;
   });
@@ -51,8 +51,8 @@ export function makeFlyingCastorMeshy(T: Three, scene: THREE.Object3D): THREE.Gr
     rotor: rotors[0],
     counterRotor: rotors[1],
     rotors,
-    prop: new T.Object3D(),
-    wing: new T.Object3D(),
+    prop: new THREE.Object3D(),
+    wing: new THREE.Object3D(),
   };
   scene.add(model);
   return model;

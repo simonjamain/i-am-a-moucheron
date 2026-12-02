@@ -1,7 +1,7 @@
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { LAYOUTS } from '../../office/layouts.ts';
 import { SHOP } from '../equipment.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { activeLayout } from '../../office/layouts.ts';
 import { layoutThumbnail } from '../../office/layouts.ts';
 import { nearVipGuard } from '../../purgatory/purgatory-queue.ts';
@@ -73,8 +73,8 @@ export function createPurchase(ctx: any) {
   function signaturePoint(e: any) {
     const r = ctx.sig.getBoundingClientRect();
     return [
-      T.MathUtils.clamp((e.clientX - r.left) / r.width, 0, 1),
-      T.MathUtils.clamp((e.clientY - r.top) / r.height, 0, 1),
+      THREE.MathUtils.clamp((e.clientX - r.left) / r.width, 0, 1),
+      THREE.MathUtils.clamp((e.clientY - r.top) / r.height, 0, 1),
     ];
   }
   function redrawInk() {

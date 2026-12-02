@@ -5,11 +5,11 @@ import type { Three } from '../../common/types.ts';
 
 // Remodelled H2: five-blade main rotor (Y axis), tail rotor (X axis) and the
 // copilot's nose gun (housing yaws, twin barrels elevate).
-export function makeH2(T: Three, scene: THREE.Object3D): THREE.Group {
-  const { root: model, nodes, anchors } = buildMeshyRig(T, H2_DATA, 'h2');
+export function makeH2(THREE: Three, scene: THREE.Object3D): THREE.Group {
+  const { root: model, nodes, anchors } = buildMeshyRig(THREE, H2_DATA, 'h2');
   // Keep elevation on the original node; spin only the sculpted tubes around
   // their common longitudinal axis. No geometry or UV is modified.
-  const spin = new T.Group();
+  const spin = new THREE.Group();
   spin.position.set(0.0115, -0.0055, 0);
   for (const mesh of [...nodes.gunBarrel.children].filter((o) => (o as THREE.Mesh).isMesh)) {
     nodes.gunBarrel.remove(mesh);
@@ -18,7 +18,7 @@ export function makeH2(T: Three, scene: THREE.Object3D): THREE.Group {
   }
   nodes.gunBarrel.add(spin);
   const muzzles = [0.027, -0.038].map((y) => {
-    const point = new T.Object3D();
+    const point = new THREE.Object3D();
     point.position.set(0, y - spin.position.y, -0.5295);
     spin.add(point);
     return point;
@@ -30,8 +30,8 @@ export function makeH2(T: Three, scene: THREE.Object3D): THREE.Group {
     turrets: [gunMount(nodes.gun, nodes.gunBarrel, anchors.muzzle[0])],
     rotor: nodes.rotor,
     tailRotor: nodes.tailRotor,
-    prop: new T.Object3D(),
-    wing: new T.Object3D(),
+    prop: new THREE.Object3D(),
+    wing: new THREE.Object3D(),
     gunSpin: spin,
     animateGun(deltaSeconds: number, firing: boolean): number {
       speed +=

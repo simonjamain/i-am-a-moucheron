@@ -6,11 +6,11 @@ import type { Three } from '../../common/types.ts';
 import { RemoteRounds } from '../remote-rounds.ts';
 
 export interface RemoteShotsContext {
-  T: Three;
+  THREE: Three;
   trails: any[];
   camera: THREE.Camera | null;
   hitEffects: { burst(point: THREE.Vector3, camera: unknown, options?: object): void };
-  updateTracer(T: Three, m: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
+  updateTracer(THREE: Three, m: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
   /** Shots of a shooter whose motion carries no round numbers (older clients, turrets). */
   remoteShotCount(
     model: unknown,
@@ -41,7 +41,7 @@ export function createRemoteShots(ctx: RemoteShotsContext) {
       b.m.position.set(px, py, pz);
       b.v.set(vx, vy, vz);
       b.bounces = bounces;
-      ctx.updateTracer(ctx.T, b.m, b.v.clone().normalize(), ctx.camera);
+      ctx.updateTracer(ctx.THREE, b.m, b.v.clone().normalize(), ctx.camera);
       ctx.hitEffects.burst(b.m.position, ctx.camera, { key });
     }
   }

@@ -39,23 +39,23 @@ export interface FpsCounter {
   draw(renderer: THREE.WebGPURenderer, dt: number): void;
 }
 
-export function createFpsCounter(T: Three): FpsCounter {
+export function createFpsCounter(THREE: Three): FpsCounter {
   const meter = new FpsMeter();
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
-  const texture = new T.CanvasTexture(canvas);
-  texture.colorSpace = T.SRGBColorSpace;
-  const material = new T.MeshBasicMaterial({
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshBasicMaterial({
     map: texture,
     transparent: true,
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
   });
-  const plane = new T.Mesh(new T.PlaneGeometry(WIDTH, HEIGHT), material);
-  const scene = new T.Scene();
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, HEIGHT), material);
+  const scene = new THREE.Scene();
   scene.add(plane);
-  const camera = new T.OrthographicCamera(0, 1, 1, 0, -1, 1);
+  const camera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
   let scale = 0;
 
   const paint = (pixelRatio: number): void => {
@@ -81,7 +81,7 @@ export function createFpsCounter(T: Three): FpsCounter {
     draw(renderer, deltaSeconds) {
       const pixelRatio = renderer.getPixelRatio();
       if (meter.tick(deltaSeconds) || scale !== pixelRatio) paint(pixelRatio);
-      const size = renderer.getSize(new T.Vector2());
+      const size = renderer.getSize(new THREE.Vector2());
       camera.left = 0;
       camera.right = size.x;
       camera.top = size.y;
@@ -93,7 +93,7 @@ export function createFpsCounter(T: Three): FpsCounter {
       renderer.setRenderTarget(null);
       renderer.autoClear = false;
       // Display colours over a frame that is already tone-mapped.
-      withoutToneMapping(T, renderer, () => renderer.render(scene, camera));
+      withoutToneMapping(THREE, renderer, () => renderer.render(scene, camera));
       renderer.autoClear = autoClear;
       renderer.setRenderTarget(target);
     },

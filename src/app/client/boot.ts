@@ -23,13 +23,13 @@ let visibleSince = performance.now();
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 try {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const [T, { createMidgeRig }] = (await Promise.all([
+  const [THREE, { createMidgeRig }] = (await Promise.all([
     import('three/webgpu'),
     import('../../creatures/client/midge-model.ts'),
-  ])) as [Three, { createMidgeRig(T: Three): LoadingFly }];
+  ])) as [Three, { createMidgeRig(THREE: Three): LoadingFly }];
   let pending = 0;
   const failed: string[] = [];
-  const manager = T.DefaultLoadingManager;
+  const manager = THREE.DefaultLoadingManager;
   const start = manager.itemStart.bind(manager),
     end = manager.itemEnd.bind(manager),
     error = manager.itemError.bind(manager);
@@ -46,16 +46,16 @@ try {
     error(url);
   };
   try {
-    const renderer = new T.WebGPURenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });
     await renderer.init();
     loading.prepend(renderer.domElement);
     renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
-    const scene = new T.Scene();
+    const scene = new THREE.Scene();
     renderer.setClearColor(0x000000, 0);
-    scene.add(new T.HemisphereLight('#fff6da', '#36564b', 3));
-    const camera = new T.PerspectiveCamera(40, 1, 0.1, 40);
+    scene.add(new THREE.HemisphereLight('#fff6da', '#36564b', 3));
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 40);
     camera.position.set(0, 0, 13);
-    const fly = createMidgeRig(T);
+    const fly = createMidgeRig(THREE);
     scene.add(fly.container);
     fly.container.scale.setScalar(0.7);
     let active = true;
@@ -65,7 +65,7 @@ try {
         at: performance.now(),
         position: fly.container.position.clone(),
         rotation: fly.container.quaternion.clone(),
-        facing: new T.Quaternion().setFromEuler(new T.Euler(0, Math.PI, 0)),
+        facing: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0)),
       };
     };
     visibleSince = performance.now();

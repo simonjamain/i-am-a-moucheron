@@ -29,11 +29,11 @@ export class SkyTargets {
   private boxes: InsectHitboxes;
   private proxies = new Map<string, THREE.Object3D>();
   private byKey = new Map<string, SkyTarget>();
-  private T: Three;
+  private THREE: Three;
 
-  constructor(T: Three, R: Rapier) {
-    this.T = T;
-    this.boxes = new InsectHitboxes(T, R);
+  constructor(THREE: Three, R: Rapier) {
+    this.THREE = THREE;
+    this.boxes = new InsectHitboxes(THREE, R);
   }
 
   /** Brings the volumes in line with the targets of this frame. */
@@ -44,7 +44,7 @@ export class SkyTargets {
       const key = target.kind + ':' + target.key;
       this.byKey.set(key, target);
       let proxy = this.proxies.get(key);
-      if (!proxy) this.proxies.set(key, (proxy = new this.T.Object3D()));
+      if (!proxy) this.proxies.set(key, (proxy = new this.THREE.Object3D()));
       proxy.userData.hitEllipsoid = [target.radius, target.radius, target.radius];
       proxy.position.set(target.center[0], target.center[1], target.center[2]);
       models.set(key, proxy);

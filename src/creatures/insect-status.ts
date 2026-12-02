@@ -33,37 +33,37 @@ export function woundState(health: number, maximum: number): WoundState {
   };
 }
 export class InsectStatus {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   scale: number;
   items: Map<InsectId, StatusItem>;
   geometry: THREE.PlaneGeometry;
   smokeGeometry: THREE.CircleGeometry;
   flameGeometry: THREE.CircleGeometry;
-  constructor(T: Three, scene: THREE.Object3D, { scale = 1 }: { scale?: number } = {}) {
-    this.T = T;
+  constructor(THREE: Three, scene: THREE.Object3D, { scale = 1 }: { scale?: number } = {}) {
+    this.THREE = THREE;
     this.scene = scene;
     this.scale = scale;
     this.items = new Map();
-    this.geometry = new T.PlaneGeometry(1, 1);
-    this.smokeGeometry = new T.CircleGeometry(0.5, 8);
-    this.flameGeometry = new T.CircleGeometry(0.5, 3);
+    this.geometry = new THREE.PlaneGeometry(1, 1);
+    this.smokeGeometry = new THREE.CircleGeometry(0.5, 8);
+    this.flameGeometry = new THREE.CircleGeometry(0.5, 3);
     this.flameGeometry.rotateZ(Math.PI / 2);
   }
   create(id: InsectId): StatusItem {
-    const T = this.T,
-      root = new T.Group(),
-      bar = new T.Group();
+    const THREE = this.THREE,
+      root = new THREE.Group(),
+      bar = new THREE.Group();
     root.add(bar);
     const make = (color: string, opacity = 1): BasicMesh => {
-      const m: BasicMesh = new T.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
+      const m: BasicMesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
         this.geometry,
-        new T.MeshBasicMaterial({
+        new THREE.MeshBasicMaterial({
           color,
           transparent: true,
           opacity,
           depthWrite: false,
-          side: T.DoubleSide,
+          side: THREE.DoubleSide,
         }),
       );
       m.userData.projectileSolid = false;

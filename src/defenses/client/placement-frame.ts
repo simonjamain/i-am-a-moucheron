@@ -2,7 +2,7 @@
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLACEMENT_PREVIEW_FRACTION } from '../../economy/equipment.ts';
 import { PLACEMENT_REACH } from '../../economy/equipment.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { baseWorld } from '../../office/base.ts';
 import { placementAim } from '../placement-aim.ts';
@@ -30,7 +30,7 @@ export function createPlacementFrame(ctx: any) {
       aimPlacement(
         baseWorld(b),
         ctx.camera.position,
-        ctx.camera.getWorldDirection(new T.Vector3()),
+        ctx.camera.getWorldDirection(new THREE.Vector3()),
         reach,
       )
     );
@@ -52,10 +52,10 @@ export function createPlacementFrame(ctx: any) {
     const p = reachClampedPlacement(
         w,
         ctx.camera.position,
-        ctx.camera.getWorldDirection(new T.Vector3()),
+        ctx.camera.getWorldDirection(new THREE.Vector3()),
         reach * PLACEMENT_PREVIEW_FRACTION,
         (origin: any, direction: any) => aimPlacement(w, origin, direction, reach),
-        (x: any, y: any, z: any) => new T.Vector3(x, y, z),
+        (x: any, y: any, z: any) => new THREE.Vector3(x, y, z),
       ),
       candidate =
         body.grounded !== false && p

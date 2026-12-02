@@ -3,7 +3,7 @@ import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SIGNAL_COLOR } from '../../vehicles/post-highlight.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { animateRadar } from '../../economy/client/station-model.ts';
 import { followMoving } from '../../player/camera-follow.ts';
@@ -83,7 +83,7 @@ export function createFrame(ctx: any) {
           : 'Curseur libre · Cliquez dans le décor pour reprendre';
       if (ctx.localPlayer.vehicle && !ctx.localPlayer.onFoot && !ctx.localPlayer.respawnAt) {
         const assisted = true;
-        if (assisted) mouseCameraRotation(T, ctx.mouseDirection, ctx.mouseCameraQ, dt);
+        if (assisted) mouseCameraRotation(THREE, ctx.mouseDirection, ctx.mouseCameraQ, dt);
         else if (ctx.controlFocus.active && !ctx.keys.KeyC) {
           ctx.mouseDirection.set(0, 0, -1).applyQuaternion(ctx.me.quaternion);
           ctx.mouseCameraQ.copy(ctx.me.quaternion);
@@ -96,17 +96,17 @@ export function createFrame(ctx: any) {
         const orbit = baseQ
           .clone()
           .multiply(
-            new T.Quaternion().setFromEuler(
-              new T.Euler(ctx.freeLook.pitch, ctx.freeLook.yaw, 0, 'YXZ'),
+            new THREE.Quaternion().setFromEuler(
+              new THREE.Euler(ctx.freeLook.pitch, ctx.freeLook.yaw, 0, 'YXZ'),
             ),
           );
         if (ctx.airView()) ctx.airViewCamera(dt);
         else if (ctx.castorTopView()) {
-          const pose = topViewPose(T, ctx.me.position, ctx.localPlayer.topViewHeight);
+          const pose = topViewPose(THREE, ctx.me.position, ctx.localPlayer.topViewHeight);
           followMoving(
             ctx.camera.position,
             pose.eye,
-            new T.Vector3(ctx.vel.x, 0, ctx.vel.z),
+            new THREE.Vector3(ctx.vel.x, 0, ctx.vel.z),
             10,
             dt,
           );
@@ -115,22 +115,22 @@ export function createFrame(ctx: any) {
           ctx.camera.updateMatrixWorld();
           // The light machine gun fires at the floor point under the cursor.
           const ground = topViewGroundPoint(
-            T,
+            THREE,
             ctx.camera,
             ctx.topCursor,
             ctx.me.position.y - VEHICLES.castor.gear,
           );
           if (ground) {
             ground.y += MAP.metres(0.5);
-            const from = ctx.me.position.clone().add(new T.Vector3(0, 2 * ACTOR_UNIT, 0));
+            const from = ctx.me.position.clone().add(new THREE.Vector3(0, 2 * ACTOR_UNIT, 0));
             if (ground.distanceToSquared(from) > 1e-10)
               ctx.mouseDirection.copy(ground.sub(from).normalize());
           }
         } else {
           const offset = (
             ctx.localPlayer.vehicle?.type === 'flyingcastor'
-              ? new T.Vector3(0, 7, 21)
-              : new T.Vector3(0, ctx.localPlayer.vehicle?.type === 'castor' ? 6 : 3.5, 11)
+              ? new THREE.Vector3(0, 7, 21)
+              : new THREE.Vector3(0, ctx.localPlayer.vehicle?.type === 'castor' ? 6 : 3.5, 11)
           )
             .multiplyScalar(ACTOR_UNIT)
             .applyQuaternion(orbit);
@@ -139,7 +139,7 @@ export function createFrame(ctx: any) {
           ctx.camera.lookAt(
             ctx.me.position
               .clone()
-              .add(new T.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
+              .add(new THREE.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
           );
         }
       }
@@ -230,8 +230,8 @@ export function createFrame(ctx: any) {
         const node = ctx.me.userData.muzzles[index];
         ctx.me.updateWorldMatrix(true, true);
         ctx.bullet(
-          node.getWorldPosition(new T.Vector3()),
-          spreadDirection(T, new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion)),
+          node.getWorldPosition(new THREE.Vector3()),
+          spreadDirection(THREE, new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion)),
           ctx.vehicleColor(ctx.localPlayer.vehicle),
           true,
         );

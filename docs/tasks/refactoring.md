@@ -74,7 +74,7 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
   de salle → `room`/`player`/`body` (ou `request`), variables de boucle et de rappel nommées
   d'après leur collection (`pilot`, `vehicle`, `structure`…, `pilotIndex`), `catch` → `error`,
   écouteurs → `event`, paramètres `dt` → `deltaSeconds`. Le reste (index de boucles comptées,
-  `v`, `a`, `s`, `T`…) demande de lire le code : à renommer module par module, avec son typage.
+  `v`, `a`, `s`…) demande de lire le code : à renommer module par module, avec son typage.
   `x`, `y`, `z` restent (convention universelle). Champs du protocole (`p`, `q`, `v`…) : en
   dernier, en une PR qui mesure la taille des messages JSON avant et après (le relais binaire
   des mouvements n'envoie pas les noms).
@@ -188,6 +188,8 @@ JS, résolution des portées : une variable locale homonyme n'est jamais réécr
   les portées ; saute une fonction où le nouveau nom est déjà pris.
 - `name-from-collection.mjs fichiers` : nomme une variable de boucle ou de rappel d'après sa
   collection, un index d'après ce qu'il parcourt, `catch` → `error`, écouteur → `event`.
+- `rename-identifier.mjs ancien nouveau fichiers` : renomme partout un identifiant qui a un seul
+  sens dans le code (liaisons, références, propriétés), sans toucher aux chaînes ni aux commentaires.
 - `lets.mjs`, `shadow.mjs`, `deps.mjs` : inventaire des `let`, des ombres et des dépendances
   d'une fonction.
 

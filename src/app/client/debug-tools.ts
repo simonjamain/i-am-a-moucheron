@@ -39,7 +39,7 @@ interface Profile {
   dummy?: unknown;
 }
 export interface DebugToolsOptions {
-  T: Three;
+  THREE: Three;
   scene: THREE.Scene;
   document: Document;
   /** Places one enemy; resolves to false when refused. */
@@ -102,7 +102,7 @@ interface Label {
 }
 
 export class DebugTools {
-  T: Three;
+  THREE: Three;
   options: DebugToolsOptions;
   kind: DebugEnemyKind | null = null;
   type: EnemyType | null = null;
@@ -119,20 +119,20 @@ export class DebugTools {
   matrix: THREE.Matrix4;
   local: THREE.Matrix4;
   constructor(options: DebugToolsOptions) {
-    const { T, scene, document } = options;
-    this.T = T;
+    const { THREE, scene, document } = options;
+    this.THREE = THREE;
     this.options = options;
-    this.matrix = new T.Matrix4();
-    this.local = new T.Matrix4();
+    this.matrix = new THREE.Matrix4();
+    this.local = new THREE.Matrix4();
     // Placement marker: a floor ring and a vertical tick at the aimed point.
-    this.marker = new T.Group();
-    const ring = new T.Mesh(
-      new T.RingGeometry(0.008, 0.011, 24).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ color: 0xd5ef73, depthTest: false, transparent: true }),
+    this.marker = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.008, 0.011, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xd5ef73, depthTest: false, transparent: true }),
     );
-    const tick = new T.Mesh(
-      new T.CylinderGeometry(0.0008, 0.0008, 0.03, 6).translate(0, 0.015, 0),
-      new T.MeshBasicMaterial({ color: 0xd5ef73, depthTest: false, transparent: true }),
+    const tick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0008, 0.0008, 0.03, 6).translate(0, 0.015, 0),
+      new THREE.MeshBasicMaterial({ color: 0xd5ef73, depthTest: false, transparent: true }),
     );
     this.marker.add(ring, tick);
     this.marker.renderOrder = 20;
@@ -140,8 +140,8 @@ export class DebugTools {
     this.status = document.createElement('div');
     this.status.className = 'debugPlacement hidden';
     document.body.append(this.status);
-    this.ranges = new T.Group();
-    this.colliders = new T.Group();
+    this.ranges = new THREE.Group();
+    this.colliders = new THREE.Group();
     this.colliders.name = 'debug-colliders';
     scene.add(this.marker, this.ranges, this.colliders);
   }
@@ -208,12 +208,12 @@ export class DebugTools {
   // Point where the chosen species would be placed: on the aimed surface for
   // walkers; in the air for flyers, in front of the camera (short of a surface).
   aim(): THREE.Vector3 | null {
-    const { T, options } = this;
+    const { THREE, options } = this;
     if (!this.type) return null;
     const surface = options.aimSurface();
     if (options.grounded[this.type]) return surface;
-    const origin = options.camera.getWorldPosition(new T.Vector3()),
-      direction = options.camera.getWorldDirection(new T.Vector3());
+    const origin = options.camera.getWorldPosition(new THREE.Vector3()),
+      direction = options.camera.getWorldDirection(new THREE.Vector3());
     const distance = surface
       ? Math.min(FLYER_HOVER_DISTANCE, origin.distanceTo(surface) * 0.8)
       : FLYER_HOVER_DISTANCE;
@@ -242,7 +242,7 @@ export class DebugTools {
     this.render();
     const p = this.target;
     if (!p) return;
-    const camera = this.options.camera.getWorldPosition(new this.T.Vector3());
+    const camera = this.options.camera.getWorldPosition(new this.THREE.Vector3());
     this.busy = true;
     try {
       await this.options.command({
@@ -266,7 +266,7 @@ export class DebugTools {
     enabled: boolean,
     meshes: readonly Float32Array[] = [],
   ): void {
-    const T = this.T;
+    const THREE = this.THREE;
     let key = '';
     if (enabled) {
       let sum = 0;
@@ -310,11 +310,15 @@ export class DebugTools {
               mesh[i + b + 2],
             );
       }
-      const geometry = new T.BufferGeometry();
-      geometry.setAttribute('position', new T.Float32BufferAttribute(segments, 3));
-      const wire = new T.LineSegments(
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(segments, 3));
+      const wire = new THREE.LineSegments(
         geometry,
-        new T.LineBasicMaterial({ color: MESH_COLLIDER_COLOR, transparent: true, opacity: 0.55 }),
+        new THREE.LineBasicMaterial({
+          color: MESH_COLLIDER_COLOR,
+          transparent: true,
+          opacity: 0.55,
+        }),
       );
       wire.userData.projectileSolid = false;
       wire.frustumCulled = false;
@@ -323,17 +327,17 @@ export class DebugTools {
     }
     if (!boxes.length) return;
     const color = COLLIDER_COLOR;
-    const faces = new T.InstancedMesh(
-      new T.BoxGeometry(1, 1, 1),
-      new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false }),
+    const faces = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false }),
       boxes.length,
     );
     const corners: number[] = [];
-    const size = new T.Vector3(),
-      centre = new T.Vector3(),
-      matrix = new T.Matrix4();
+    const size = new THREE.Vector3(),
+      centre = new THREE.Vector3(),
+      matrix = new THREE.Matrix4();
     boxes.forEach((box, i) => {
-      box.getSize(size).max(new T.Vector3(1e-4, 1e-4, 1e-4));
+      box.getSize(size).max(new THREE.Vector3(1e-4, 1e-4, 1e-4));
       box.getCenter(centre);
       faces.setMatrixAt(i, matrix.makeScale(size.x, size.y, size.z).setPosition(centre));
       const x = [box.min.x, box.max.x],
@@ -347,11 +351,11 @@ export class DebugTools {
         }
     });
     faces.instanceMatrix.needsUpdate = true;
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(corners, 3));
-    const edges = new T.LineSegments(
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+    const edges = new THREE.LineSegments(
       geometry,
-      new T.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }),
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }),
     );
     for (const o of [faces, edges]) {
       o.userData.projectileSolid = false;
@@ -363,7 +367,7 @@ export class DebugTools {
 
   // Turret range (sphere + circle at its base) and sugar attraction (circle).
   showRanges(structures: readonly Structure[] | undefined, enabled: boolean): void {
-    const T = this.T,
+    const THREE = this.THREE,
       list = enabled
         ? (structures || []).filter((s) => ['sentry', 'gatling', 'sugar'].includes(s.kind))
         : [];
@@ -383,23 +387,23 @@ export class DebugTools {
         color = sentry ? 0xff8a3d : 0xe9d487,
         y = s.y || 0;
       if (!(radius > 0)) continue;
-      const ring = new T.Mesh(
-        new T.RingGeometry(radius * 0.985, radius, 96).rotateX(-Math.PI / 2),
-        new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false }),
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(radius * 0.985, radius, 96).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false }),
       );
       ring.position.set(s.position[0], y + 0.0015, s.position[1]);
       ring.userData.projectileSolid = false;
       this.ranges.add(ring);
       if (sentry) {
         // Same centre as fireGroundSentries: 2.5 cm above the turret's support.
-        const bubble = new T.Mesh(
-          new T.SphereGeometry(radius, 48, 24),
-          new T.MeshBasicMaterial({
+        const bubble = new THREE.Mesh(
+          new THREE.SphereGeometry(radius, 48, 24),
+          new THREE.MeshBasicMaterial({
             color,
             transparent: true,
             opacity: 0.07,
             depthWrite: false,
-            side: T.DoubleSide,
+            side: THREE.DoubleSide,
           }),
         );
         bubble.position.set(s.position[0], y + 0.025, s.position[1]);
@@ -449,13 +453,13 @@ export class DebugTools {
       }
   }
   createLabel(index: number): Label {
-    const T = this.T,
+    const THREE = this.THREE,
       canvas = this.options.document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 128;
-    const texture = new T.CanvasTexture(canvas);
-    const sprite = new T.Sprite(
-      new T.SpriteMaterial({ map: texture, depthTest: false, sizeAttenuation: false }),
+    const texture = new THREE.CanvasTexture(canvas);
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: texture, depthTest: false, sizeAttenuation: false }),
     );
     sprite.scale.set(0.16, 0.08, 1);
     sprite.renderOrder = 30;

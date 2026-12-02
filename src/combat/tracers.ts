@@ -32,36 +32,39 @@ export const TRACER_COLOR = '#ffad32';
 export const TRACER_EDGE = '#402315';
 // World-space luminous streaks; visibility never changes swept collision rays.
 export function makeTracer(
-  T: Three,
+  THREE: Three,
   scene: THREE.Object3D,
   position: THREE.Vector3,
   direction: THREE.Vector3,
   color: THREE.ColorRepresentation = TRACER_COLOR,
   shell = false,
 ): Tracer {
-  const root = new T.Group() as Tracer,
+  const root = new THREE.Group() as Tracer,
     length = MAP.metres(shell ? 7 : 11),
     width = MAP.metres(shell ? 0.14 : 0.09);
-  const material = new T.MeshBasicMaterial({
+  const material = new THREE.MeshBasicMaterial({
     color: TRACER_EDGE,
     transparent: true,
     opacity: 0.95,
     depthWrite: false,
-    blending: T.NormalBlending,
+    blending: THREE.NormalBlending,
     toneMapped: false,
   });
-  const halo = new T.Mesh(new T.CylinderGeometry(width * 0.9, width * 0.55, length, 6), material);
+  const halo = new THREE.Mesh(
+    new THREE.CylinderGeometry(width * 0.9, width * 0.55, length, 6),
+    material,
+  );
   halo.rotation.x = Math.PI / 2;
   halo.position.z = -length / 2;
-  const coreMaterial = new T.MeshBasicMaterial({
+  const coreMaterial = new THREE.MeshBasicMaterial({
     color,
     transparent: true,
     opacity: 1,
     depthWrite: false,
     toneMapped: false,
   });
-  const core = new T.Mesh(
-    new T.CylinderGeometry(width * 0.55, width * 0.3, length * 0.85, 5),
+  const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(width * 0.55, width * 0.3, length * 0.85, 5),
     coreMaterial,
   );
   // Both passes stay depth-tested and fogged. Draw the dark edge first, then
@@ -71,7 +74,7 @@ export function makeTracer(
   core.position.z = -length * 0.425;
   root.add(halo, core);
   root.position.copy(position);
-  root.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), direction);
+  root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
   root.userData = {
     length,
     width,
@@ -88,12 +91,12 @@ export function makeTracer(
   return root;
 }
 export function updateTracer(
-  T: Three,
+  THREE: Three,
   root: Tracer,
   direction: THREE.Vector3,
   camera: THREE.PerspectiveCamera,
 ): void {
-  root.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), direction);
+  root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
   // A minimum projected width keeps distant small-calibre tracers legible.
   const pixel =
     (2 * root.position.distanceTo(camera.position) * Math.tan((camera.fov * Math.PI) / 360)) /
@@ -105,7 +108,7 @@ export function updateTracer(
 // Static hitscan effects use the same trailing shape, with the head placed in
 // front of the muzzle. Moving bullets retain their ordinary rearward tail.
 export function makeShotTrace(
-  T: Three,
+  THREE: Three,
   scene: THREE.Object3D,
   origin: THREE.Vector3,
   direction: THREE.Vector3,
@@ -113,14 +116,14 @@ export function makeShotTrace(
   scale: number = MAP.ratio,
   distance: number = 150 * scale,
 ): Tracer {
-  const trace = makeTracer(T, scene, origin, direction, color);
+  const trace = makeTracer(THREE, scene, origin, direction, color);
   const length = Math.min(11 * scale, distance);
   trace.scale.set(scale / MAP.ratio, scale / MAP.ratio, length / trace.userData.length);
   trace.position.addScaledVector(direction, length);
   return trace;
 }
 export class TracerPool {
-  T!: Three;
+  THREE!: Three;
   scene!: THREE.Object3D;
   limit!: number;
   instanced!: boolean;
@@ -129,12 +132,12 @@ export class TracerPool {
   all: Set<Tracer>;
 
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     limit = 256,
     { instanced = false }: { instanced?: boolean } = {},
   ) {
-    Object.assign(this, { T, scene, limit, instanced });
+    Object.assign(this, { THREE, scene, limit, instanced });
     this.batches = new Map();
     this.free = [];
     this.all = new Set();
@@ -155,7 +158,7 @@ export class TracerPool {
         this.all.delete(old);
       }
       model = makeTracer(
-        this.T,
+        this.THREE,
         this.scene,
         position,
         direction,
@@ -187,19 +190,19 @@ export class TracerPool {
   prepareBatch(model: Tracer): void {
     const shell = model.userData.shell!;
     if (this.batches.has(shell)) return;
-    const T = this.T;
+    const THREE = this.THREE;
     const parts = (['halo', 'core'] as const).map((part) => {
       const source = model.userData[part];
       const material = source.material.clone();
       // Color belongs to each instance, not to the shared core material.
       if (part === 'core') material.color.set('#ffffff');
-      const mesh = new T.InstancedMesh(
+      const mesh = new THREE.InstancedMesh(
         source.geometry.clone(),
         material,
         this.limit,
       ) as TracerBatch;
       mesh.renderOrder = source.renderOrder;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.userData = { shell, part };
@@ -250,7 +253,7 @@ export class TracerPool {
 
 // Presentation of the existing hitscan: forward motion stops at its resolved hit.
 export function moveShotTrace(
-  T: Three,
+  THREE: Three,
   trace: Tracer,
   origin: THREE.Vector3,
   direction: THREE.Vector3,
@@ -270,7 +273,7 @@ export function moveShotTrace(
   trace.scale.z = 0;
 }
 export function advanceShotTrace(
-  T: Three,
+  THREE: Three,
   trace: Tracer,
   now: number,
   camera: THREE.PerspectiveCamera,
@@ -281,7 +284,7 @@ export function advanceShotTrace(
     Math.max(0, ((now - d.born) / 1000) * 820 * d.shotScale),
   );
   trace.position.copy(d.shotOrigin).addScaledVector(d.shotDirection, travelled);
-  updateTracer(T, trace, d.shotDirection, camera);
+  updateTracer(THREE, trace, d.shotDirection, camera);
   trace.scale.z = Math.min(11 * d.shotScale, travelled) / d.length;
   return now < d.until;
 }

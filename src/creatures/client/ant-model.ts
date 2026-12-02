@@ -49,7 +49,7 @@ export const ANT_BONES = Object.freeze({
   ],
 });
 
-export function antWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
+export function antWalkPose(THREE: Three, t: number, h: WalkerHelpers): Pose {
   const e = h.euler;
   const step = TAU * 2 * t; // two steps per cycle
   const cycle = TAU * t;
@@ -57,7 +57,7 @@ export function antWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
   // Body: small bounce on each step, slight roll towards the planted tripod.
   const body = {
     pivot: h.bind(ANT_BONES.root),
-    offset: new T.Vector3(0, 0.02 * (0.5 - 0.5 * Math.cos(step)), 0),
+    offset: new THREE.Vector3(0, 0.02 * (0.5 - 0.5 * Math.cos(step)), 0),
     rotation: e(0.015 * Math.sin(step), 0, 0.03 * Math.sin(cycle)),
   };
   pose[ANT_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
@@ -93,7 +93,7 @@ export function antWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
 
 export const ANT = defineCreature(D, {
   name: 'fourmi',
-  presentation: (T) => groundPresentation(T, ANT_MODEL.scale),
+  presentation: (THREE) => groundPresentation(THREE, ANT_MODEL.scale),
   pose: antWalkPose,
   rest: REST_PHASES[0],
   frames: ANT_MODEL.frames,

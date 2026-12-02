@@ -16,7 +16,7 @@ interface Contact {
 
 /** What the step reads and calls: the game's state and its effects. */
 export interface ProjectileContext {
-  T: Three;
+  THREE: Three;
   trails: any[];
   scene: THREE.Scene;
   camera: THREE.Camera | null;
@@ -38,12 +38,12 @@ export interface ProjectileContext {
   damageEnemy(...args: unknown[]): void;
   queueRapidImpact(path: string, body: object): unknown;
   stepBallisticVelocity(v: THREE.Vector3, dt: number, shell?: unknown): void;
-  updateTracer(T: Three, m: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
+  updateTracer(THREE: Three, m: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
 }
 
 /** One slice of every trail: `step(dt)` with dt the slice length. */
 export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: number) => void {
-  const projectileRay = new ctx.T.Raycaster();
+  const projectileRay = new ctx.THREE.Raycaster();
   let SLICE_DT = 1 / 120;
   function contactOf(hit: any): Contact | null {
     if (hit.wall) return { material: 'decor', normal: hit.normal };
@@ -60,7 +60,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
       const model = ctx.insects.get(hit.id);
       const type = ctx.currentRoster()[hit.id]?.type;
       const normal = model
-        ? hit.point.clone().sub(model.getWorldPosition(new ctx.T.Vector3())).toArray()
+        ? hit.point.clone().sub(model.getWorldPosition(new ctx.THREE.Vector3())).toArray()
         : null;
       return { material: insectMaterial(type), normal };
     }
@@ -89,11 +89,11 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
         else {
           const speed = b.v.length() * result.speedFactor;
           b.v.fromArray(result.direction).normalize().multiplyScalar(speed);
-          const n = new ctx.T.Vector3().fromArray(normal).normalize();
+          const n = new ctx.THREE.Vector3().fromArray(normal).normalize();
           if (n.dot(dir) > 0) n.negate();
           b.m.position.copy(hit.point).addScaledVector(n, MAP.metres(0.02));
           b.bounces++;
-          ctx.updateTracer(ctx.T, b.m, b.v.clone().normalize(), ctx.camera);
+          ctx.updateTracer(ctx.THREE, b.m, b.v.clone().normalize(), ctx.camera);
           // Static surfaces bounce the same way for everyone; a moving one (tank, beetle) is
           // only known here, so the other players are told which round turned where.
           if (b.owned && b.round && contact.material !== 'decor')
@@ -120,7 +120,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
       const displacement = before.add(b.v).multiplyScalar(deltaSeconds / 2);
       let distance = displacement.length();
       const dir = displacement.normalize();
-      ctx.updateTracer(ctx.T, b.m, dir, ctx.camera);
+      ctx.updateTracer(ctx.THREE, b.m, dir, ctx.camera);
       let fused = false;
       if (b.shell && b.travelled + distance >= b.fuse) {
         distance = Math.max(0, b.fuse - b.travelled);
@@ -131,7 +131,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
         projectileRay.set(origin, dir);
         projectileRay.near = 0;
         projectileRay.far = distance;
-        hit = nearestSolidHit(ctx.T, projectileRay, ctx.solidTargets(), b.originVehicle);
+        hit = nearestSolidHit(ctx.THREE, projectileRay, ctx.solidTargets(), b.originVehicle);
         const wallHit = ctx.solidRayHit(projectileRay.ray, distance);
         if (wallHit && (!hit || wallHit.distance < hit.distance))
           hit = {

@@ -70,16 +70,18 @@ export function declaredShape(model: THREE.Object3D): HitShape | null {
 }
 
 /** For a model with no declared proxy: the capsule of its drawn parts, measured once. */
-function fitShape(T: Three, model: THREE.Object3D): HitShape {
+function fitShape(THREE: Three, model: THREE.Object3D): HitShape {
   const q = model.quaternion.clone();
   model.quaternion.identity();
   model.updateWorldMatrix(true, true);
-  const box = new T.Box3().setFromObject(model);
+  const box = new THREE.Box3().setFromObject(model);
   model.quaternion.copy(q);
   model.updateWorldMatrix(true, true);
-  const scale = model.getWorldScale(new T.Vector3());
-  const centre = box.getCenter(new T.Vector3()).sub(model.getWorldPosition(new T.Vector3()));
-  const half = box.getSize(new T.Vector3()).multiplyScalar(0.5);
+  const scale = model.getWorldScale(new THREE.Vector3());
+  const centre = box
+    .getCenter(new THREE.Vector3())
+    .sub(model.getWorldPosition(new THREE.Vector3()));
+  const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
   const s = [Math.abs(scale.x) || 1, Math.abs(scale.y) || 1, Math.abs(scale.z) || 1];
   return capsuleOf(
     [half.x / s[0], half.y / s[1], half.z / s[2]],
@@ -103,7 +105,7 @@ interface Hitbox {
  * engine time, 0.5 ms a frame for 900 insects.
  */
 export class InsectHitboxes {
-  private T: Three;
+  private THREE: Three;
   private R: Rapier;
   private world: World;
   private boxes = new Map<InsectId, Hitbox>();
@@ -117,23 +119,23 @@ export class InsectHitboxes {
   private s: THREE.Vector3;
   private o: THREE.Vector3;
 
-  constructor(T: Three, R: Rapier) {
-    this.T = T;
+  constructor(THREE: Three, R: Rapier) {
+    this.THREE = THREE;
     this.R = R;
     this.world = new R.World({ x: 0, y: 0, z: 0 });
     this.world.timestep = 1 / 60;
     this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
     // A capsule stands along Y; these turn it onto a model axis.
-    const up = new T.Vector3(0, 1, 0);
+    const up = new THREE.Vector3(0, 1, 0);
     this.axes = {
-      x: new T.Quaternion().setFromUnitVectors(up, new T.Vector3(1, 0, 0)),
-      y: new T.Quaternion(),
-      z: new T.Quaternion().setFromUnitVectors(up, new T.Vector3(0, 0, 1)),
+      x: new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(1, 0, 0)),
+      y: new THREE.Quaternion(),
+      z: new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 0, 1)),
     };
-    this.q = new T.Quaternion();
-    this.p = new T.Vector3();
-    this.s = new T.Vector3();
-    this.o = new T.Vector3();
+    this.q = new THREE.Quaternion();
+    this.p = new THREE.Vector3();
+    this.s = new THREE.Vector3();
+    this.o = new THREE.Vector3();
   }
 
   /** Number of hit volumes. */
@@ -267,7 +269,7 @@ export class InsectHitboxes {
   }
 
   private create(model: THREE.Object3D): Hitbox {
-    const shape = declaredShape(model) ?? fitShape(this.T, model);
+    const shape = declaredShape(model) ?? fitShape(this.THREE, model);
     const desc =
       shape.halfHeight > 0
         ? this.R.ColliderDesc.capsule(1e-3, 1e-3)

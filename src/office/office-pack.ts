@@ -24,7 +24,7 @@ type Batch = { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.
 const glowing = new WeakMap<THREE.BufferGeometry, Batch>();
 // Same geometry with its lit triangles last, as a second group with a glowing material.
 function glowBatch(
-  T: Three,
+  THREE: Three,
   model: OfficeModel,
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
@@ -56,7 +56,7 @@ function glowBatch(
   split.addGroup(0, plain.length, 0);
   split.addGroup(plain.length, lit.length, 1);
   const glow = (material as THREE.MeshStandardMaterial).clone();
-  glow.emissive = new T.Color(spec.color);
+  glow.emissive = new THREE.Color(spec.color);
   glow.emissiveMap = glow.map;
   glow.emissiveIntensity = GLOW_INTENSITY;
   glow.name = 'office-glow-' + model;
@@ -67,11 +67,11 @@ function glowBatch(
 
 /** Adds the props to `parent` (one InstancedMesh per model); returns the meshes. */
 export function addOfficeProps(
-  T: Three,
+  THREE: Three,
   props: readonly Prop[],
   parent: THREE.Object3D,
 ): THREE.InstancedMesh[] {
-  const parts = new Map(texturedMeshyParts(T, DATA).map((r) => [r.part.part as string, r]));
+  const parts = new Map(texturedMeshyParts(THREE, DATA).map((r) => [r.part.part as string, r]));
   const byModel = new Map<string, Prop[]>();
   for (const prop of props) {
     let list = byModel.get(prop.model);
@@ -79,16 +79,16 @@ export function addOfficeProps(
     list.push(prop);
   }
   const meshes: THREE.InstancedMesh[] = [];
-  const matrix = new T.Matrix4(),
-    rotation = new T.Quaternion(),
-    up = new T.Vector3(0, 1, 0),
-    one = new T.Vector3(1, 1, 1),
-    at = new T.Vector3();
+  const matrix = new THREE.Matrix4(),
+    rotation = new THREE.Quaternion(),
+    up = new THREE.Vector3(0, 1, 0),
+    one = new THREE.Vector3(1, 1, 1),
+    at = new THREE.Vector3();
   for (const [model, list] of byModel) {
     const part = parts.get(model);
     if (!part) throw new Error('office pack model missing: ' + model);
-    const batch = glowBatch(T, model as OfficeModel, part.geometry, part.material);
-    const mesh = new T.InstancedMesh(batch.geometry, batch.material, list.length);
+    const batch = glowBatch(THREE, model as OfficeModel, part.geometry, part.material);
+    const mesh = new THREE.InstancedMesh(batch.geometry, batch.material, list.length);
     mesh.name = 'office-prop-' + model;
     list.forEach((p, i) => {
       rotation.setFromAxisAngle(up, p.yaw);

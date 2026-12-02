@@ -1,5 +1,6 @@
 import type { SolidProbe } from '../engine/physics/solid-query.ts';
 import type * as THREE from 'three/webgpu';
+import type { Three } from '../common/types.ts';
 import { AXLE_Z, GROUND_Y } from './tank-gear.ts';
 import { tessellate } from '../engine/render/tessellate.ts';
 
@@ -78,7 +79,7 @@ export interface BeltState {
 }
 
 /** Give each belt a geometry of its own, finely cut so that it can bend. */
-export function prepareBelts(T: typeof THREE, tracks: readonly THREE.Object3D[]): void {
+export function prepareBelts(THREE: Three, tracks: readonly THREE.Object3D[]): void {
   for (const node of tracks) {
     const mesh = node.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
     const source = mesh.geometry;
@@ -95,11 +96,11 @@ export function prepareBelts(T: typeof THREE, tracks: readonly THREE.Object3D[])
       BELT_EDGE,
       [0, 1, 1], // a belt is thin across (x): cut along its length and height only
     );
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.BufferAttribute(cut.positions, 3));
-    geometry.setAttribute('uv', new T.BufferAttribute(cut.uv, 2));
-    if (cut.normals) geometry.setAttribute('normal', new T.BufferAttribute(cut.normals, 3));
-    geometry.setIndex(new T.BufferAttribute(cut.indices, 1));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(cut.positions, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(cut.uv, 2));
+    if (cut.normals) geometry.setAttribute('normal', new THREE.BufferAttribute(cut.normals, 3));
+    geometry.setIndex(new THREE.BufferAttribute(cut.indices, 1));
     mesh.geometry = geometry;
     mesh.frustumCulled = false; // the bounds of the rest pose are not the deformed ones
     node.userData.belt = {

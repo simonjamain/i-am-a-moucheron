@@ -21,14 +21,14 @@ export interface InscribedVehicle {
 }
 
 export function paintVehicle(
-  T: Three,
+  THREE: Three,
   model: LiveryModel,
   _sequence: unknown,
   baseColor: THREE.ColorRepresentation,
 ): void {
   if (model.userData.preserveTexture || model.userData.paint) return;
-  const old = new T.Color(baseColor);
-  const paint = new T.MeshStandardMaterial({ color: old.clone(), roughness: 0.75 });
+  const old = new THREE.Color(baseColor);
+  const paint = new THREE.MeshStandardMaterial({ color: old.clone(), roughness: 0.75 });
   model.traverse((o) => {
     const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     if (mesh.isMesh && mesh.material?.color?.equals(old)) mesh.material = paint;
@@ -37,7 +37,7 @@ export function paintVehicle(
   model.userData.baseColor = old;
 }
 export function updateInscriptions(
-  T: Three,
+  THREE: Three,
   model: LiveryModel,
   vehicle: InscribedVehicle,
   pilots: readonly { id: string; name?: string }[],
@@ -70,13 +70,13 @@ export function updateInscriptions(
     ctx.textAlign = 'center';
     ctx.fillText(name, 256, 87, 490);
     for (const side of [-1, 1]) {
-      const texture = new T.CanvasTexture(canvas);
-      const mesh = new T.Mesh(
-        new T.PlaneGeometry(
+      const texture = new THREE.CanvasTexture(canvas);
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(
           vehicle.type === 'medbomber' ? 1.35 : vehicle.type === 'bomber' ? 1.0 : 0.8,
           0.2,
         ),
-        new T.MeshBasicMaterial({
+        new THREE.MeshBasicMaterial({
           map: texture,
           polygonOffset: true,
           polygonOffsetFactor: -2,

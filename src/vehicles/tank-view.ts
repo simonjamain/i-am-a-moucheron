@@ -19,18 +19,18 @@ export interface TankSight {
 // Position of the gunner's eye relative to the gun's pivot, in model units.
 export const SIGHT = Object.freeze({ behind: 0.4, above: 0.75, left: 0 });
 export function tankSight(
-  T: Three,
+  THREE: Three,
   mount: THREE.Object3D,
   direction: THREE.Vector3,
   up: THREE.Vector3,
   observation: TankObservation | null = null,
 ): TankSight {
   mount.updateWorldMatrix(true, true);
-  const muzzle: THREE.Vector3 = mount.userData.muzzle.getWorldPosition(new T.Vector3());
-  const coax: THREE.Vector3 = mount.userData.coaxMuzzle.getWorldPosition(new T.Vector3());
+  const muzzle: THREE.Vector3 = mount.userData.muzzle.getWorldPosition(new THREE.Vector3());
+  const coax: THREE.Vector3 = mount.userData.coaxMuzzle.getWorldPosition(new THREE.Vector3());
   if (observation) {
-    const center = mount.getWorldPosition(new T.Vector3()).addScaledVector(up, ACTOR_UNIT * 2);
-    const offset = new T.Vector3(
+    const center = mount.getWorldPosition(new THREE.Vector3()).addScaledVector(up, ACTOR_UNIT * 2);
+    const offset = new THREE.Vector3(
       Math.sin(observation.yaw) * Math.cos(observation.pitch),
       Math.sin(observation.pitch),
       Math.cos(observation.yaw) * Math.cos(observation.pitch),

@@ -3,7 +3,7 @@ import { VEHICLE_PROFILES } from '../fleet.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { DrivenVehicle } from './driven-vehicle.ts';
 import { PLANE_CRASH_IMPACT } from '../plane-physics.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { TANK_MG } from '../../combat/armament.ts';
 import { VEHICLES } from '../fleet.ts';
 import { advanceAutomaticFire } from '../../combat/salvos.ts';
@@ -151,8 +151,8 @@ export function createPilotStep(ctx: any) {
           ctx.localPlayer.vehicle.type === 'castor'
             ? ctx.mouseDirection.clone()
             : ctx.localPlayer.vehicle.type === 'tank'
-              ? hullGunDirection(T, ctx.me.quaternion, ctx.mouseDirection)
-              : new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion),
+              ? hullGunDirection(THREE, ctx.me.quaternion, ctx.mouseDirection)
+              : new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion),
         );
       return;
     }
@@ -163,14 +163,14 @@ export function createPilotStep(ctx: any) {
     const assisted = active;
     const auto = assisted
       ? mouseFlightControls(
-          T,
+          THREE,
           { q: ctx.me.quaternion, omega: ctx.omega, direction: ctx.mouseDirection },
           ctx.flightTuning,
         )
       : { pitch: 0, roll: 0, yaw: 0 };
     const steering = airplaneSteering(auto, manual);
     const { pitch, roll, yaw } = steering;
-    ctx.localPlayer.gas = T.MathUtils.clamp(
+    ctx.localPlayer.gas = THREE.MathUtils.clamp(
       ctx.localPlayer.gas + manual.throttle * deltaSeconds * 0.4,
       0,
       1,
@@ -201,7 +201,7 @@ export function createPilotStep(ctx: any) {
     ctx.vel.fromArray(state.v);
     // The instructor reads body rates; the engine keeps the angular velocity in the world.
     ctx.omega.fromArray(state.omega).applyQuaternion(ctx.me.quaternion.clone().invert());
-    forward = new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+    forward = new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
     // The wheels follow the springs and turn with the ground speed.
     poseWheels(
       ctx.me,

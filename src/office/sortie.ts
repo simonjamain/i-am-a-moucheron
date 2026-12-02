@@ -177,24 +177,24 @@ export function stepWalker(
   return impact;
 }
 export function makeAntiaircraft(
-  T: Three,
+  THREE: Three,
   scene: THREE.Object3D,
   graphics: StationGraphics,
   stations: readonly Station[] = AA_STATIONS,
 ): THREE.Group[] {
   const { box, cyl } = graphics;
   return stations.map((station) => {
-    const root = new T.Group();
+    const root = new THREE.Group();
     root.position.set(station.x, station.y, station.z);
     scene.add(root);
     cyl(0, 0.18, 0, 1.8, 2, 0.36, '#384a3c', root);
     for (const x of [-1, 1]) box(x, 0.38, 0, 0.4, 0.4, 2.8, '#5b6b47', root);
     root.scale.setScalar(MAP.ratio);
-    const yaw = new T.Group();
+    const yaw = new THREE.Group();
     root.add(yaw);
     yaw.position.y = 0.75;
     cyl(0, 0, 0, 1.05, 1.15, 0.25, '#6b7b51', yaw);
-    const pitch = new T.Group();
+    const pitch = new THREE.Group();
     yaw.add(pitch);
     pitch.position.y = 0.65;
     box(0, -0.25, 0.2, 1.1, 0.7, 1.1, '#64734c', yaw);
@@ -202,7 +202,7 @@ export function makeAntiaircraft(
     for (const x of [-0.36, 0.36]) {
       cyl(x, 0, -1.2, 0.09, 0.09, 2.4, '#283c35', pitch).rotation.x = Math.PI / 2;
       box(x, 0, -2.4, 0.22, 0.22, 0.25, '#1a3028', pitch);
-      const muzzle = new T.Object3D();
+      const muzzle = new THREE.Object3D();
       muzzle.position.set(x, 0, -2.55);
       pitch.add(muzzle);
       muzzles.push(muzzle);
@@ -220,7 +220,7 @@ export function makeAntiaircraft(
 
 // Match visible yaw/elevation to the actual projectile direction, without roll.
 export function aimGun(
-  T: Three,
+  THREE: Three,
   mount: THREE.Object3D,
   worldDirection: THREE.Vector3,
   parentQuaternion: THREE.Quaternion | null = null,
@@ -232,7 +232,7 @@ export function aimGun(
   mount.updateWorldMatrix(true, true);
 }
 export function gunnerView(
-  T: Three,
+  THREE: Three,
   mount: THREE.Object3D,
   direction: THREE.Vector3,
   up: THREE.Vector3,
@@ -240,8 +240,8 @@ export function gunnerView(
 ): { eye: THREE.Vector3; muzzle: THREE.Vector3; target: THREE.Vector3 } {
   const right = direction.clone().cross(up).normalize(),
     horizontal = direction.clone().addScaledVector(up, -direction.dot(up)).normalize(),
-    origin = mount.getWorldPosition(new T.Vector3()),
-    muzzle = mount.userData.muzzle.getWorldPosition(new T.Vector3()),
+    origin = mount.getWorldPosition(new THREE.Vector3()),
+    muzzle = mount.userData.muzzle.getWorldPosition(new THREE.Vector3()),
     eye = origin
       .clone()
       .addScaledVector(horizontal, -MAP.metres(2.1))

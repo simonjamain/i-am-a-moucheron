@@ -7,7 +7,7 @@ export const HULL_GUN_CONE = (15 * Math.PI) / 180;
 
 // `direction` (world) limited to the cone of half-angle `limit` around `axis`.
 export function clampToCone(
-  T: Three,
+  THREE: Three,
   direction: THREE.Vector3,
   axis: THREE.Vector3,
   limit: number = HULL_GUN_CONE,
@@ -24,9 +24,9 @@ export function clampToCone(
 
 // World direction of the hull gun for a hull orientation and the driver's aim.
 export function hullGunDirection(
-  T: Three,
+  THREE: Three,
   hull: THREE.Quaternion,
   aim: THREE.Vector3,
 ): THREE.Vector3 {
-  return clampToCone(T, aim, new T.Vector3(0, 0, -1).applyQuaternion(hull));
+  return clampToCone(THREE, aim, new THREE.Vector3(0, 0, -1).applyQuaternion(hull));
 }

@@ -22,32 +22,32 @@ export type OfficeCollider = THREE.Box3 & { decor?: boolean };
 // (`dispose`) without touching the rest of the scene. Colliders are exactly the
 // layout solids: drawn primitives, or the hitboxes of the models.
 const SKIRTING = 0.017;
-export function createOffice(T: Three, scene: THREE.Scene, { box, cyl }: StationGraphics) {
+export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: StationGraphics) {
   const layout = activeLayout();
-  const root = new T.Group();
+  const root = new THREE.Group();
   scene.add(root);
   const colliders: OfficeCollider[] = [],
     solidObjects: THREE.Mesh[] = [];
   const register = (m: THREE.Mesh) => {
     m.updateWorldMatrix(true, true);
-    colliders.push(new T.Box3().setFromObject(m));
+    colliders.push(new THREE.Box3().setFromObject(m));
     solidObjects.push(m);
     return m;
   };
   // Sky and sun belong to the scene (set for this plan); lamps belong to the plan.
   const lamps = officeLamps(layout.props);
   lightRoom(
-    T,
+    THREE,
     scene,
     lamps.some((lamp) => lamp.kind === 'fan'),
   );
-  addOfficeLights(T, lamps, root);
+  addOfficeLights(THREE, lamps, root);
   for (const p of layoutPieces(layout)) {
     if (p.visible === false) {
       const b = pieceBounds(p);
-      const box: OfficeCollider = new T.Box3(
-        new T.Vector3(b.min.x, b.min.y, b.min.z),
-        new T.Vector3(b.max.x, b.max.y, b.max.z),
+      const box: OfficeCollider = new THREE.Box3(
+        new THREE.Vector3(b.min.x, b.min.y, b.min.z),
+        new THREE.Vector3(b.max.x, b.max.y, b.max.z),
       );
       // Box of a pack prop: rays use the prop's triangles instead (office.decor).
       if (p.decor) box.decor = true;
@@ -60,13 +60,13 @@ export function createOffice(T: Three, scene: THREE.Scene, { box, cyl }: Station
     if (p.grid) {
       // Finely divided desk top, so ground shadows and bending stay smooth.
       m.geometry.dispose();
-      m.geometry = new T.BoxGeometry(p.w, p.h, p.d, ...p.grid);
+      m.geometry = new THREE.BoxGeometry(p.w, p.h, p.d, ...p.grid);
     }
     if (p.solid) register(m);
     else m.castShadow = false;
   }
   // Pack models are instanced per model: their colliders are the layout solids above.
-  addOfficeProps(T, layout.props, root);
+  addOfficeProps(THREE, layout.props, root);
   // Hanging models: a thin rod from their hanging point up into the clouds.
   for (const prop of layout.props)
     if (prop.model === 'Ceiling_Fan')
@@ -81,17 +81,17 @@ export function createOffice(T: Three, scene: THREE.Scene, { box, cyl }: Station
         root,
       ).userData.projectileSolid = false;
   // Mouse holes: dark arches on the skirting board, at the foot of the wall.
-  const arch = new T.Shape();
+  const arch = new THREE.Shape();
   arch.moveTo(-0.075, 0);
   arch.lineTo(-0.075, 0.045);
   arch.absarc(0, 0.045, 0.075, Math.PI, 0, true);
   arch.lineTo(0.075, 0);
   arch.closePath();
-  const holeGeometry = new T.ShapeGeometry(arch, 12);
-  const holeMaterial = new T.MeshBasicMaterial({ color: '#14231e' });
+  const holeGeometry = new THREE.ShapeGeometry(arch, 12);
+  const holeMaterial = new THREE.MeshBasicMaterial({ color: '#14231e' });
   const { x: X, z: Z } = LAYOUT_ROOM;
   for (const [x, , z] of layout.portals.ground) {
-    const hole = new T.Mesh(holeGeometry, holeMaterial);
+    const hole = new THREE.Mesh(holeGeometry, holeMaterial);
     hole.name = 'mouse-hole';
     hole.userData.projectileSolid = false;
     const face = SKIRTING + 0.001;
@@ -125,7 +125,7 @@ export function createOffice(T: Three, scene: THREE.Scene, { box, cyl }: Station
     solidObjects,
     // Renders the lamps' shadows once, with the room alone (see office-lights.ts).
     bakeShadows: (renderer: THREE.WebGPURenderer | null | undefined) =>
-      bakeOfficeShadows(T, renderer, root),
+      bakeOfficeShadows(THREE, renderer, root),
     // Removes the room from the scene. Pack geometries are shared: keep them.
     dispose() {
       decor?.dispose();

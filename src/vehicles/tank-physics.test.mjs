@@ -2,7 +2,7 @@
 // driving, walls, steps and falls, run headless against vendor/rapier.compat.mjs.
 // Feel still needs a real drive, see docs/physics-engine.md.
 import assert from 'node:assert/strict';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { ACTOR_UNIT, MAP } from '../common/scale.ts';
 import { VEHICLES, vehicleScale, vehicleUnit } from './fleet.ts';
 import { MODEL_DATA } from './meshy-tank-data.ts';
@@ -128,11 +128,12 @@ const run = (rig, state, controls, seconds, solids = [], each) => {
     each?.(i);
   }
 };
-const euler = (s) => new T.Euler().setFromQuaternion(new T.Quaternion().fromArray(s.q), 'YXZ');
+const euler = (s) =>
+  new THREE.Euler().setFromQuaternion(new THREE.Quaternion().fromArray(s.q), 'YXZ');
 const box = (x0, y0, z0, x1, y1, z1) =>
-  new T.Box3(
-    new T.Vector3(toWorld(x0), toWorld(y0), toWorld(z0)),
-    new T.Vector3(toWorld(x1), toWorld(y1), toWorld(z1)),
+  new THREE.Box3(
+    new THREE.Vector3(toWorld(x0), toWorld(y0), toWorld(z0)),
+    new THREE.Vector3(toWorld(x1), toWorld(y1), toWorld(z1)),
   );
 
 // Springs: at rest the hull sags by the design compression, level, on twelve springs.
@@ -199,7 +200,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   run(fast, f, { forward: 1, turn: 1 }, 5, [], () => {
     worst = Math.min(
       worst,
-      new T.Vector3(0, 1, 0).applyQuaternion(new T.Quaternion().fromArray(f.q)).y,
+      new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion().fromArray(f.q)).y,
     );
   });
   const lateral = Math.abs(f.omega[1]) * speed(f);

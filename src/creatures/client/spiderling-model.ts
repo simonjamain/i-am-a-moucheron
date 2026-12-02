@@ -53,7 +53,7 @@ export const SPIDERLING_BONES = Object.freeze({
   ],
 });
 
-export function spiderlingWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
+export function spiderlingWalkPose(THREE: Three, t: number, h: WalkerHelpers): Pose {
   const e = h.euler;
   const step = TAU * 2 * t;
   const cycle = TAU * t;
@@ -61,7 +61,7 @@ export function spiderlingWalkPose(T: Three, t: number, h: WalkerHelpers): Pose 
   // Light body: a quick bounce on each step and a small roll.
   const body = {
     pivot: h.bind(SPIDERLING_BONES.root),
-    offset: new T.Vector3(0, 0.04 * (0.5 - 0.5 * Math.cos(step)), 0),
+    offset: new THREE.Vector3(0, 0.04 * (0.5 - 0.5 * Math.cos(step)), 0),
     rotation: e(0.015 * Math.sin(step + 1), 0, 0.03 * Math.sin(cycle)),
   };
   pose[SPIDERLING_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
@@ -94,10 +94,10 @@ export function spiderlingWalkPose(T: Three, t: number, h: WalkerHelpers): Pose 
 
 export const SPIDERLING = defineCreature(D, {
   name: 'bebe-araignee',
-  presentation: (T) =>
-    new T.Matrix4()
+  presentation: (THREE) =>
+    new THREE.Matrix4()
       .makeTranslation(0, SPIDERLING_MODEL.raise, 0)
-      .multiply(groundPresentation(T, SPIDERLING_MODEL.scale)),
+      .multiply(groundPresentation(THREE, SPIDERLING_MODEL.scale)),
   pose: spiderlingWalkPose,
   rest: REST_PHASES[0],
   frames: SPIDERLING_MODEL.frames,

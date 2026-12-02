@@ -48,7 +48,7 @@ function dispose(group: THREE.Object3D): void {
 }
 
 export class WaveForecastScene {
-  T: Three;
+  THREE: Three;
   textLabel: TextLabel;
   markers: THREE.Group;
   lines: THREE.Group;
@@ -61,13 +61,13 @@ export class WaveForecastScene {
   draft?: boolean;
   worker?: Worker;
   entrances!: ForecastGroup[];
-  constructor(T: Three, scene: THREE.Object3D, textLabel: TextLabel) {
-    this.T = T;
+  constructor(THREE: Three, scene: THREE.Object3D, textLabel: TextLabel) {
+    this.THREE = THREE;
     this.textLabel = textLabel;
-    this.markers = new T.Group();
-    this.lines = new T.Group();
+    this.markers = new THREE.Group();
+    this.lines = new THREE.Group();
     scene.add(this.markers, this.lines);
-    this.trails = new PheromoneTrails(T, scene);
+    this.trails = new PheromoneTrails(THREE, scene);
   }
   update(
     snap: ForecastSnapshot | null | undefined,

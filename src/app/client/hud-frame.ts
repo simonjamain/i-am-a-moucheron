@@ -4,7 +4,7 @@ import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { ammoCapacity } from '../../economy/logistics.ts';
 import { availableShell } from '../../combat/armament.ts';
 import { ballisticMarks } from '../../combat/tank-reticle.ts';
@@ -84,9 +84,9 @@ export function createHudFrame(ctx: any) {
       point.project(ctx.camera);
       el.classList.toggle('offscreen', !front || Math.abs(point.x) > 1 || Math.abs(point.y) > 1);
       el.style.left =
-        T.MathUtils.clamp((point.x * 0.5 + 0.5) * innerWidth, 18, innerWidth - 18) + 'px';
+        THREE.MathUtils.clamp((point.x * 0.5 + 0.5) * innerWidth, 18, innerWidth - 18) + 'px';
       el.style.top =
-        T.MathUtils.clamp((-0.5 * point.y + 0.5) * innerHeight, 80, innerHeight - 18) + 'px';
+        THREE.MathUtils.clamp((-0.5 * point.y + 0.5) * innerHeight, 80, innerHeight - 18) + 'px';
     }
     ctx.camera.updateMatrixWorld();
     place(aim, ctx.mouseDirection);
@@ -95,8 +95,8 @@ export function createHudFrame(ctx: any) {
       ctx.localPlayer.vehicle?.type === 'castor'
         ? ctx.mouseDirection
         : ctx.localPlayer.vehicle?.type === 'tank'
-          ? hullGunDirection(T, ctx.me.quaternion, ctx.mouseDirection)
-          : new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion),
+          ? hullGunDirection(THREE, ctx.me.quaternion, ctx.mouseDirection)
+          : new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion),
     );
   }
   function drawRadar() {
@@ -140,7 +140,7 @@ export function createHudFrame(ctx: any) {
       ctx.radar.lineTo(x + Math.cos(angle) * 50, z + Math.sin(angle) * 44);
       ctx.radar.stroke();
     }
-    dot(new T.Vector3(OFFICE_LAYOUT.bin.x, 0, OFFICE_LAYOUT.bin.z), '#eee5ae', 5);
+    dot(new THREE.Vector3(OFFICE_LAYOUT.bin.x, 0, OFFICE_LAYOUT.bin.z), '#eee5ae', 5);
     for (const insect of ctx.insects.values())
       if (inRadarCoverage(insect.position, ctx.stations)) dot(insect.position, '#efaa74', 3);
     for (const basePerson of ctx.basePeople.values())
@@ -156,7 +156,7 @@ export function createHudFrame(ctx: any) {
         ? ctx.turretAim.yaw
         : ctx.localPlayer.onFoot
           ? ctx.groundView.yaw
-          : new T.Euler().setFromQuaternion(ctx.me.quaternion, 'YXZ').y;
+          : new THREE.Euler().setFromQuaternion(ctx.me.quaternion, 'YXZ').y;
     const px = 110 + playerPosition.x / 0.04,
       pz = 110 + (playerPosition.z / 0.04) * 0.88;
     ctx.radar.strokeStyle = '#d5ef73';
@@ -422,12 +422,12 @@ export function createHudFrame(ctx: any) {
     if (ctx.reticleKey === key) return;
     ctx.reticleKey = key;
     root.replaceChildren();
-    const origin = ctx.me.userData.turrets[0].userData.muzzle.getWorldPosition(new T.Vector3());
+    const origin = ctx.me.userData.turrets[0].userData.muzzle.getWorldPosition(new THREE.Vector3());
     let previousLabelY = -Infinity;
     for (const mark of ballisticMarks(weapon, direction.toArray(), carrier)) {
       const projected = origin
         .clone()
-        .add(new T.Vector3().fromArray(mark.point))
+        .add(new THREE.Vector3().fromArray(mark.point))
         .project(ctx.camera);
       if (Math.abs(projected.y) > 0.9 || Math.abs(projected.x) > 0.9 || projected.z > 1) continue;
       const pixelY = ((50 - projected.y * 50) * innerHeight) / 100;

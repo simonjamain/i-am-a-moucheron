@@ -8,20 +8,20 @@ import { CLIPBOARD_DATA as D } from './clipboard-data.ts';
 export const CLIPBOARD_SIZE = D.size;
 
 /** A clipboard lying flat, in metres: bottom at y = 0, clip toward -Z. */
-export function createClipboard(T: Three): THREE.Group {
-  const group = new T.Group();
+export function createClipboard(THREE: Three): THREE.Group {
+  const group = new THREE.Group();
   group.name = 'porte-bloc';
-  const positions = new T.Float32BufferAttribute(Array.from(D.positions), 3);
-  const normals = new T.Float32BufferAttribute(Array.from(D.normals), 3);
+  const positions = new THREE.Float32BufferAttribute(Array.from(D.positions), 3);
+  const normals = new THREE.Float32BufferAttribute(Array.from(D.normals), 3);
   for (const part of D.groups) {
-    const geometry = new T.BufferGeometry();
+    const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', positions);
     geometry.setAttribute('normal', normals);
     geometry.setIndex(Array.from(part.indices));
-    const material = new T.MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
+    const material = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
     // The source colours are linear.
-    material.color.setRGB(part.color[0], part.color[1], part.color[2], T.LinearSRGBColorSpace);
-    const mesh = new T.Mesh(geometry, material);
+    material.color.setRGB(part.color[0], part.color[1], part.color[2], THREE.LinearSRGBColorSpace);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'porte-bloc-' + part.name;
     mesh.castShadow = true;
     group.add(mesh);

@@ -123,7 +123,7 @@ export function chevronStations(
 }
 
 // Soft falloff across the ribbon (v = 0..1), opaque in the middle.
-function softTexture(T: Three): THREE.DataTexture {
+function softTexture(THREE: Three): THREE.DataTexture {
   const size = 32,
     pixels = new Uint8Array(4 * size);
   for (let i = 0; i < size; i++) {
@@ -133,25 +133,25 @@ function softTexture(T: Three): THREE.DataTexture {
     const g = Math.round(255 * a);
     pixels.set([g, g, g, 255], i * 4);
   }
-  const texture = new T.DataTexture(pixels, 1, size);
-  texture.magFilter = T.LinearFilter;
+  const texture = new THREE.DataTexture(pixels, 1, size);
+  texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }
 
 export class PheromoneTrails {
-  T: Three;
+  THREE: Three;
   parent: THREE.Object3D;
   soft: THREE.DataTexture;
   paths: TrailPath[];
   chevronGeometry: THREE.ShapeGeometry;
   dummy: THREE.Object3D;
-  constructor(T: Three, parent: THREE.Object3D) {
-    this.T = T;
+  constructor(THREE: Three, parent: THREE.Object3D) {
+    this.THREE = THREE;
     this.parent = parent;
-    this.soft = softTexture(T);
+    this.soft = softTexture(THREE);
     this.paths = [];
-    const shape = new T.Shape();
+    const shape = new THREE.Shape();
     const c = TRAIL.chevron;
     // Arrowhead pointing +X, drawn in the floor plane after rotation.
     shape.moveTo(c * 0.6, 0);
@@ -159,9 +159,9 @@ export class PheromoneTrails {
     shape.lineTo(-c * 0.2, 0);
     shape.lineTo(-c * 0.5, -c * 0.5);
     shape.closePath();
-    this.chevronGeometry = new T.ShapeGeometry(shape);
+    this.chevronGeometry = new THREE.ShapeGeometry(shape);
     this.chevronGeometry.rotateX(-Math.PI / 2);
-    this.dummy = new T.Object3D();
+    this.dummy = new THREE.Object3D();
   }
   clear(): void {
     for (const path of this.paths)
@@ -179,21 +179,21 @@ export class PheromoneTrails {
     color: THREE.ColorRepresentation,
     opacity: number,
   ): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
-    const T = this.T,
+    const THREE = this.THREE,
       { positions, uvs, indices } = ribbonGeometry(points, width, y);
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometry.setIndex(indices);
-    const mesh = new T.Mesh(
+    const mesh = new THREE.Mesh(
       geometry,
-      new T.MeshBasicMaterial({
+      new THREE.MeshBasicMaterial({
         color,
         alphaMap: this.soft,
         transparent: true,
         opacity,
         depthWrite: false,
-        side: T.DoubleSide,
+        side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
@@ -206,7 +206,7 @@ export class PheromoneTrails {
   }
   set(paths: Iterable<TrailPoints>, draft = false): void {
     this.clear();
-    const T = this.T;
+    const THREE = this.THREE;
     for (const points of paths) {
       if (points.length < 2) continue;
       const lengths = polylineLengths(points);
@@ -220,9 +220,9 @@ export class PheromoneTrails {
         draft ? 0.75 : 0.72,
       );
       const count = Math.min(TRAIL.maxChevrons, Math.ceil(total / TRAIL.spacing) + 1);
-      const chevrons = new T.InstancedMesh(
+      const chevrons = new THREE.InstancedMesh(
         this.chevronGeometry,
-        new T.MeshBasicMaterial({
+        new THREE.MeshBasicMaterial({
           color: draft ? TRAIL.color : '#fff4d6',
           transparent: true,
           opacity: 0.9,

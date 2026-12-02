@@ -130,7 +130,7 @@ interface GatlingSound {
   distance: number;
 }
 interface GroundDefenseUIOptions {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   document: UIDocument;
   command: (order: Record<string, unknown>) => Promise<unknown>;
@@ -184,7 +184,7 @@ export class GroundDefenseUI {
   rotation: number;
   active: boolean;
   busy: boolean;
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   command: GroundDefenseUIOptions['command'];
   snapshot: GroundDefenseUIOptions['snapshot'];
@@ -212,7 +212,7 @@ export class GroundDefenseUI {
   candidate?: PlacementPreview | null;
   roomKey?: string;
   constructor({
-    T,
+    THREE,
     scene,
     document,
     command,
@@ -230,7 +230,7 @@ export class GroundDefenseUI {
   }: GroundDefenseUIOptions) {
     this.serverNow = serverNow;
     this.drops = new Map(); // falling Castor volant constructions, by drop id
-    this.dropModels = new T.Group();
+    this.dropModels = new THREE.Group();
     scene.add(this.dropModels);
     this.foot = foot;
     this.fortificationModel = fortificationModel;
@@ -243,7 +243,7 @@ export class GroundDefenseUI {
     this.rotation = 0;
     this.active = false;
     this.busy = false;
-    this.T = T;
+    this.THREE = THREE;
     this.scene = scene;
     this.command = command;
     this.snapshot = snapshot;
@@ -252,7 +252,7 @@ export class GroundDefenseUI {
     this.releaseMouse = releaseMouse;
     this.mode = 'barricade';
     this.key = '';
-    this.models = new T.Group();
+    this.models = new THREE.Group();
     this.sentries = new Map();
     this.lastSentryFrame = 0;
     scene.add(this.models);
@@ -292,13 +292,13 @@ export class GroundDefenseUI {
       'position:fixed;bottom:65px;left:50%;transform:translateX(-50%);z-index:18;padding:10px;display:none';
     this.status.onclick = () => this.press();
     document.body.append(this.status);
-    this.previewModel = new ModelPreview(T, scene);
+    this.previewModel = new ModelPreview(THREE, scene);
     this.preview = this.previewModel.root;
     this.preview.visible = false;
     // Castor volant: vertical guide from the helicopter to the landing point.
-    this.dropLine = new T.Line(
-      new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, -1, 0)]),
-      new T.LineDashedMaterial({
+    this.dropLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]),
+      new THREE.LineDashedMaterial({
         color: 0xd5ef73,
         dashSize: 0.01,
         gapSize: 0.008,
@@ -558,7 +558,7 @@ export class GroundDefenseUI {
       this.previewModel.show(
         'castor-wall-start',
         () =>
-          createGroundModel(this.T, {
+          createGroundModel(this.THREE, {
             kind: 'barricade',
             hp: 100,
             a: [-WALL_SEGMENT / 2, 0],
@@ -620,7 +620,7 @@ export class GroundDefenseUI {
   modelOf(kind: string, length = 0, radius = 0.15): THREE.Group | null | undefined {
     if (kind === 'antitank')
       return this.fortificationModel?.({ kind, x: 0, y: 0.00005, z: 0, angle: 0 });
-    return createGroundModel(this.T, {
+    return createGroundModel(this.THREE, {
       kind,
       position: [0, 0],
       angle: 0,
@@ -719,7 +719,7 @@ export class GroundDefenseUI {
     this.previewModel.show(
       'trail:' + this.mode + ':' + bricks,
       () =>
-        createGroundModel(this.T, {
+        createGroundModel(this.THREE, {
           kind: this.mode,
           position: [0, 0],
           angle: 0,
@@ -842,7 +842,7 @@ export class GroundDefenseUI {
   ): { position: THREE.Vector3; direction: THREE.Vector3 } | null {
     const model = this.sentries.get(String(id));
     if (!model?.muzzle) return null;
-    const T = this.T;
+    const THREE = this.THREE;
     const gatling = model.kind === 'gatling';
     const { height, limits } = turretGeometry(model.kind);
     if (target) {
@@ -860,11 +860,11 @@ export class GroundDefenseUI {
     const node = gatling
       ? model.barrels![firingBarrel(model.spinState!.angle)] || model.muzzle
       : model.muzzle;
-    const position = node.getWorldPosition(new T.Vector3());
+    const position = node.getWorldPosition(new THREE.Vector3());
     const direction = target
-      ? new T.Vector3().fromArray(target).sub(position).normalize()
-      : new T.Vector3(0, 0, -1).applyQuaternion(
-          model.muzzle.getWorldQuaternion(new T.Quaternion()),
+      ? new THREE.Vector3().fromArray(target).sub(position).normalize()
+      : new THREE.Vector3(0, 0, -1).applyQuaternion(
+          model.muzzle.getWorldQuaternion(new THREE.Quaternion()),
         );
     return { position, direction };
   }
@@ -902,7 +902,7 @@ export class GroundDefenseUI {
       this.models.remove(child);
       GroundDefenseUI.dispose(child);
     }
-    const T = this.T;
+    const THREE = this.THREE;
     for (const structure of [
       ...structures.filter((structure) => structure.kind !== 'barricade'),
       ...wallVisualRuns(structures as (GroundStructure & WallStructure)[]),
@@ -910,7 +910,7 @@ export class GroundDefenseUI {
       // Occupied fortifications are already rendered with their articulated gun and operator.
       if (structure.kind === 'antitank') continue;
       if (isTurret(structure.kind) && this.sentries.has(String(structure.id))) continue;
-      const group = createGroundModel(T, structure as unknown as GroundModelStructure);
+      const group = createGroundModel(THREE, structure as unknown as GroundModelStructure);
       group.position.y += structure.y || 0; // dropped on furniture by a Castor volant
       if (group.userData.sentry)
         this.sentries.set(String(structure.id), {

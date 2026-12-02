@@ -20,7 +20,7 @@ export const isGpuRenderer = (renderer: unknown): boolean =>
   (renderer as { isWebGPURenderer?: boolean } | null | undefined)?.isWebGPURenderer === true;
 
 export async function createRenderer(
-  T: Three,
+  THREE: Three,
   canvas: HTMLCanvasElement,
 ): Promise<THREE.WebGPURenderer> {
   // A lightweight software renderer keeps the prototype playable without WebGL.
@@ -57,12 +57,12 @@ export async function createRenderer(
         proj = camera.projectionMatrix,
         faces: SoftwareFace[] = [],
         near = Math.max(0.000001, camera.near),
-        light = new T.Vector3(-0.4, 0.85, 0.3).normalize();
+        light = new THREE.Vector3(-0.4, 0.85, 0.3).normalize();
       scene.traverseVisible((object) => {
         const o = object as SoftwareMesh;
         if (o.userData.softwareTrail) {
           const a = o.geometry.attributes.position;
-          const p = new T.Vector3();
+          const p = new THREE.Vector3();
           for (let i = 0; i < a.count; i += 15) {
             p.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).applyMatrix4(view);
             const distance = -p.z;
@@ -82,20 +82,20 @@ export async function createRenderer(
         const a = o.geometry.attributes.position,
           idx = o.geometry.index,
           world = o.matrixWorld,
-          mv = new T.Matrix4().multiplyMatrices(view, world),
+          mv = new THREE.Matrix4().multiplyMatrices(view, world),
           count = idx ? idx.count : a.count;
         for (let i = 0; i < count; i += 3) {
           const v: THREE.Vector3[] = [];
           for (let j = 0; j < 3; j++)
             v.push(
-              new T.Vector3()
+              new THREE.Vector3()
                 .fromBufferAttribute(a, idx ? idx.getX(i + j) : i + j)
                 .applyMatrix4(mv),
             );
           if (v.every((p) => p.z > -near)) continue;
-          const n = new T.Vector3()
+          const n = new THREE.Vector3()
             .subVectors(v[1], v[0])
-            .cross(new T.Vector3().subVectors(v[2], v[0]));
+            .cross(new THREE.Vector3().subVectors(v[2], v[0]));
           if (n.dot(v[0]) >= 0) continue;
           let poly: THREE.Vector3[] = [];
           for (let j = 0; j < 3; j++) {
@@ -114,7 +114,7 @@ export async function createRenderer(
           // Near-plane-clipped furniture may straddle the camera in a giant room.
           // Sort its visible polygon, not vertices behind the camera.
           const distance = -poly.reduce((s, p) => s + p.z, 0) / poly.length;
-          c.lerp(new T.Color('#829f91'), Math.min(0.7, distance / 400));
+          c.lerp(new THREE.Color('#829f91'), Math.min(0.7, distance / 400));
           const points = poly
             .map((p) => p.clone().applyMatrix4(proj))
             .map((p): [number, number] => [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h]);
@@ -154,7 +154,7 @@ export async function createRenderer(
   let renderer: THREE.WebGPURenderer;
   try {
     // WebGPU where the browser has it, else the same renderer's WebGL 2 backend.
-    renderer = new T.WebGPURenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
+    renderer = new THREE.WebGPURenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
     await renderer.init();
   } catch (error) {
     // Duck-typed stand-in: callers only use the subset SoftwareRenderer implements.
@@ -162,9 +162,9 @@ export async function createRenderer(
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   renderer.setSize(innerWidth, innerHeight);
-  applyShadowPreset(T, renderer, null);
-  renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
+  applyShadowPreset(THREE, renderer, null);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
 
   return renderer;

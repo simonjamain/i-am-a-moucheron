@@ -8,19 +8,19 @@ import type { Three } from '../../common/types.ts';
 
 export type ServiceStationKind = 'radar' | 'refuel';
 
-export function makeServiceStation(T: Three, kind: ServiceStationKind): THREE.Group {
-  const model = new T.Group();
+export function makeServiceStation(THREE: Three, kind: ServiceStationKind): THREE.Group {
+  const model = new THREE.Group();
   for (const { part, geometry, material } of texturedMeshyParts(
-    T,
+    THREE,
     kind === 'radar' ? RADAR : REFUEL,
   )) {
-    const pivot = new T.Group();
+    const pivot = new THREE.Group();
     pivot.position.fromArray(part.pivot);
     if (kind === 'refuel') {
       pivot.position.multiplyScalar(3);
       pivot.scale.setScalar(3);
     }
-    const mesh = new T.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `meshy-${kind}-${part.part}`;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.meshyShared = true;
@@ -36,10 +36,10 @@ export function animateRadar(model: THREE.Object3D, deltaSeconds: number, active
       (model.userData.dish.rotation.y + deltaSeconds) % (2 * Math.PI);
 }
 
-export function makeInstallationCollider(T: Three, model: THREE.Object3D): OrientedBox3 {
+export function makeInstallationCollider(THREE: Three, model: THREE.Object3D): OrientedBox3 {
   model.updateWorldMatrix(true, true);
   const inverse = model.matrixWorld.clone().invert();
-  const bounds = new T.Box3();
+  const bounds = new THREE.Box3();
   model.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
@@ -47,23 +47,23 @@ export function makeInstallationCollider(T: Three, model: THREE.Object3D): Orien
     bounds.union(
       mesh.geometry
         .boundingBox!.clone()
-        .applyMatrix4(new T.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld)),
+        .applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld)),
     );
   });
-  const scale = new T.Vector3().setFromMatrixScale(model.matrixWorld);
+  const scale = new THREE.Vector3().setFromMatrixScale(model.matrixWorld);
   bounds.min.multiply(scale);
   bounds.max.multiply(scale);
-  const position = model.getWorldPosition(new T.Vector3());
+  const position = model.getWorldPosition(new THREE.Vector3());
   bounds.min.y += position.y;
   bounds.max.y += position.y;
-  const angle = new T.Euler().setFromQuaternion(
-    model.getWorldQuaternion(new T.Quaternion()),
+  const angle = new THREE.Euler().setFromQuaternion(
+    model.getWorldQuaternion(new THREE.Quaternion()),
     'YXZ',
   ).y;
   const broad = bounds
     .clone()
-    .applyMatrix4(new T.Matrix4().makeRotationY(angle).setPosition(position.x, 0, position.z));
-  return orientedBox(T, broad, {
+    .applyMatrix4(new THREE.Matrix4().makeRotationY(angle).setPosition(position.x, 0, position.z));
+  return orientedBox(THREE, broad, {
     x: position.x,
     z: position.z,
     c: Math.cos(angle),

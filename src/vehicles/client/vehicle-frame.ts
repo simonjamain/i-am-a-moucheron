@@ -11,7 +11,7 @@ import { MAP } from '../../common/scale.ts';
 import { PLANE_TYPES } from '../plane-physics.ts';
 import { PoseSmoother } from '../../engine/net/pose-smoother.ts';
 import { SEAT_NAMES } from '../fleet.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { TANK_GUN_MAX_PITCH } from '../../combat/armament.ts';
 import { TANK_MG } from '../../combat/armament.ts';
 import { TRACER_COLOR } from '../../combat/tracers.ts';
@@ -141,12 +141,12 @@ export function createVehicleFrame(ctx: any) {
       ctx.$('crosshair').classList.toggle('hidden', !ctx.airView());
       if (ctx.airView()) ctx.airViewCamera(deltaSeconds);
       else {
-        const orbit = new T.Quaternion()
-          .setFromAxisAngle(new T.Vector3(0, 1, 0), headingOf(ctx.me.quaternion.toArray()))
+        const orbit = new THREE.Quaternion()
+          .setFromAxisAngle(new THREE.Vector3(0, 1, 0), headingOf(ctx.me.quaternion.toArray()))
           .multiply(
-            new T.Quaternion().setFromEuler(
-              new T.Euler(
-                T.MathUtils.clamp(ctx.turretAim.pitch, -1.2, 0.6),
+            new THREE.Quaternion().setFromEuler(
+              new THREE.Euler(
+                THREE.MathUtils.clamp(ctx.turretAim.pitch, -1.2, 0.6),
                 ctx.turretAim.yaw,
                 0,
                 'YXZ',
@@ -157,7 +157,7 @@ export function createVehicleFrame(ctx: any) {
           ctx.me.position,
           ctx.me.position
             .clone()
-            .add(new T.Vector3(0, 7, 21).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
+            .add(new THREE.Vector3(0, 7, 21).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
           ctx.vel,
           deltaSeconds,
         );
@@ -165,7 +165,7 @@ export function createVehicleFrame(ctx: any) {
         ctx.camera.lookAt(
           ctx.me.position
             .clone()
-            .add(new T.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
+            .add(new THREE.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
         );
       }
     } else if (crew) {
@@ -221,8 +221,8 @@ export function createVehicleFrame(ctx: any) {
                 ? 1
                 : 0
           ],
-        up = new T.Vector3(0, 1, 0).applyQuaternion(ctx.me.quaternion);
-      aimGun(T, mount, dir, mount.parent.getWorldQuaternion(new T.Quaternion()));
+        up = new THREE.Vector3(0, 1, 0).applyQuaternion(ctx.me.quaternion);
+      aimGun(THREE, mount, dir, mount.parent.getWorldQuaternion(new THREE.Quaternion()));
       if (ctx.localPlayer.vehicle.type === 'tank' && ctx.localPlayer.seat === 'cannon') {
         applyGunRecoil(mount.userData.barrel, ctx.gunRecoilFor(ctx.localPlayer.vehicle.id));
         mount.updateWorldMatrix(true, true);
@@ -234,8 +234,8 @@ export function createVehicleFrame(ctx: any) {
         ctx.localPlayer.vehicle.type === 'helicopter'
           ? ctx.heliGunnerView(mount, dir, up)
           : scoped
-            ? tankSight(T, mount, dir, up, observing ? ctx.freeLook : null)
-            : gunnerView(T, mount, dir, up, ctx.localPlayer.seat === 'ventral');
+            ? tankSight(THREE, mount, dir, up, observing ? ctx.freeLook : null)
+            : gunnerView(THREE, mount, dir, up, ctx.localPlayer.seat === 'ventral');
       if (scoped)
         ctx.me.visible = true; // the gun and the hull stay in view, over the shoulder
       else if (ctx.localPlayer.vehicle.type === 'helicopter') ctx.me.visible = true;
@@ -266,7 +266,7 @@ export function createVehicleFrame(ctx: any) {
       );
       ctx.localPlayer.cooldown = burst.cooldown;
       for (let shot = 0; shot < burst.shots; shot++)
-        ctx.bullet(view.muzzle, spreadDirection(T, dir), TRACER_COLOR, true);
+        ctx.bullet(view.muzzle, spreadDirection(THREE, dir), TRACER_COLOR, true);
     }
     for (let index = 0; index < ctx.turrets.length; index++) {
       const gun = ctx.turrets[index];
@@ -293,17 +293,17 @@ export function createVehicleFrame(ctx: any) {
       const motion = self ? null : ctx.remoteMotion(occupant);
       let dir = self
         ? ctx.turretDirection()
-        : new T.Vector3().fromArray(motion.turretDirection || [0, 0.3, -1]).normalize();
+        : new THREE.Vector3().fromArray(motion.turretDirection || [0, 0.3, -1]).normalize();
       // Issue #113: the howitzer slews at its traverse/elevation rates and fires
       // where its barrel really points; other guns follow the aim directly.
       if (howitzer) dir = howitzer.aim(deltaSeconds, dir, gun.quaternion);
       else {
         gun.userData.yaw.userData.pitch = gun.userData.pitch;
-        aimGun(T, gun.userData.yaw, dir, gun.quaternion);
+        aimGun(THREE, gun.userData.yaw, dir, gun.quaternion);
       }
       gun.updateWorldMatrix(true, true);
       const muzzleNode = gun.userData.muzzles[gun.userData.barrel % gun.userData.muzzles.length];
-      const muzzle = muzzleNode.getWorldPosition(new T.Vector3());
+      const muzzle = muzzleNode.getWorldPosition(new THREE.Vector3());
       const interval =
         (FORTIFICATIONS[station.kind as keyof typeof FORTIFICATIONS]?.interval ??
           FIXED_DCA[station.kind as keyof typeof FIXED_DCA]?.interval) /
@@ -326,13 +326,13 @@ export function createVehicleFrame(ctx: any) {
         if (howitzer) {
           // Gunner's view from behind the breech, looking where the crew aims.
           const aim = ctx.turretDirection(),
-            back = new T.Vector3(aim.x, 0, aim.z).normalize();
+            back = new THREE.Vector3(aim.x, 0, aim.z).normalize();
           ctx.camera.position
             .set(station.x, station.y + MAP.metres(2.6), station.z)
             .addScaledVector(back, -MAP.metres(4.5));
           ctx.camera.lookAt(ctx.camera.position.clone().addScaledVector(aim, MAP.metres(100)));
         } else if (heavyDca) {
-          positionHeavyFlakSight(T, ctx.camera, gun);
+          positionHeavyFlakSight(THREE, ctx.camera, gun);
         } else {
           ctx.camera.position.set(station.x, station.y + MAP.metres(5), station.z);
           if (isFixedDca(station.kind))
@@ -444,7 +444,7 @@ export function createVehicleFrame(ctx: any) {
                             ? ctx.makeLightFighter()
                             : ctx.makePlane('#7b8155');
       paintVehicle(
-        T,
+        THREE,
         g,
         v.supplies?.sequence || 0,
         isBomber(v.type)
@@ -478,7 +478,7 @@ export function createVehicleFrame(ctx: any) {
           : Math.min(0.25, Math.max(0, (performance.now() - (ctx.snap.receivedAt || 0)) / 1000));
         const velocity = motion.v || [0, 0, 0];
         const raw = motion.p.map((x: any, i: any) => x + velocity[i] * age);
-        const pos = new T.Vector3().fromArray(raw);
+        const pos = new THREE.Vector3().fromArray(raw);
         let smoother = ctx.poseSmoothers.get(v.id);
         if (!smoother) ctx.poseSmoothers.set(v.id, (smoother = new PoseSmoother()));
         if (g.position.distanceTo(pos) > MAP.metres(30)) {
@@ -486,16 +486,16 @@ export function createVehicleFrame(ctx: any) {
           smoother.reset();
         } else g.position.fromArray(smoother.update(raw, velocity, deltaSeconds));
         g.quaternion.slerp(
-          new T.Quaternion().fromArray(motion.q),
+          new THREE.Quaternion().fromArray(motion.q),
           1 - Math.exp(-24 * deltaSeconds),
         );
       }
       animateRunningGear(
-        T,
+        THREE,
         g,
         v.type,
         {
-          velocity: isSelf ? ctx.vel : new T.Vector3().fromArray(motion.v),
+          velocity: isSelf ? ctx.vel : new THREE.Vector3().fromArray(motion.v),
           steer: isSelf ? (ctx.localPlayer.vehicle?.state.steer ?? 0) : motion.steer || 0,
           trailerAngle: motion.trailerAngle || 0,
           trailerPitch: motion.trailerPitch || 0,
@@ -506,12 +506,12 @@ export function createVehicleFrame(ctx: any) {
       if (v.type === 'castor') {
         const mount = g.userData.turrets[0];
         aimGun(
-          T,
+          THREE,
           mount,
           isSelf
             ? ctx.mouseDirection.clone()
-            : new T.Vector3().fromArray(motion.turretDirection || [0, 0, -1]),
-          mount.parent.getWorldQuaternion(new T.Quaternion()),
+            : new THREE.Vector3().fromArray(motion.turretDirection || [0, 0, -1]),
+          mount.parent.getWorldQuaternion(new THREE.Quaternion()),
         );
       }
       if (g.userData.rotor) {
@@ -530,7 +530,7 @@ export function createVehicleFrame(ctx: any) {
         applyGunRecoil(g.userData.turrets[0].userData.barrel, ctx.gunRecoilFor(v.id));
       }
       g.userData.animateGun?.(deltaSeconds, performance.now() < (g.userData.gunFiredUntil || 0));
-      updateInscriptions(T, g, v, ctx.snap.pilots);
+      updateInscriptions(THREE, g, v, ctx.snap.pilots);
       g.visible = v.state.hp > 0;
       if (!isSelf && g.userData.wheels) poseWheels(g, parkedCompression(g, !!v.state.landed));
       // Damage shows as engine smoke, never as a change of shape.
@@ -548,7 +548,7 @@ export function createVehicleFrame(ctx: any) {
           v.id,
           v.type,
           g,
-          isSelf ? ctx.vel : new T.Vector3().fromArray(motion.v || [0, 0, 0]),
+          isSelf ? ctx.vel : new THREE.Vector3().fromArray(motion.v || [0, 0, 0]),
           planeSpec(v.type).params,
           g.visible &&
             v.state.hp > 0 &&
@@ -581,10 +581,10 @@ export function createVehicleFrame(ctx: any) {
           const m = gunner.id === ctx.id ? ctx.localMotion() : ctx.remoteMotion(gunner);
           const mount = g.userData.turrets[i];
           aimGun(
-            T,
+            THREE,
             mount,
-            new T.Vector3().fromArray(m.turretDirection || [0, 0, -1]),
-            mount.parent.getWorldQuaternion(new T.Quaternion()),
+            new THREE.Vector3().fromArray(m.turretDirection || [0, 0, -1]),
+            mount.parent.getWorldQuaternion(new THREE.Quaternion()),
           );
           const remoteRoundList =
             gunner.id === ctx.id
@@ -610,10 +610,10 @@ export function createVehicleFrame(ctx: any) {
               v.type === 'tank' && seat === 'cannon'
                 ? mount.userData.coaxMuzzle
                 : mount.userData.muzzle
-            ).getWorldPosition(new T.Vector3());
+            ).getWorldPosition(new THREE.Vector3());
             ctx.bullet(
               o,
-              new T.Vector3().fromArray(m.turretDirection || [0, 0, -1]),
+              new THREE.Vector3().fromArray(m.turretDirection || [0, 0, -1]),
               ctx.vehicleColor(v),
               false,
               false,
@@ -641,10 +641,14 @@ export function createVehicleFrame(ctx: any) {
       for (const round of remotePilotRounds) {
         const direction =
           v.type === 'castor'
-            ? new T.Vector3().fromArray(motion.turretDirection || [0, 0, -1]).normalize()
+            ? new THREE.Vector3().fromArray(motion.turretDirection || [0, 0, -1]).normalize()
             : v.type === 'tank' && motion.turretDirection
-              ? hullGunDirection(T, g.quaternion, new T.Vector3().fromArray(motion.turretDirection))
-              : new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
+              ? hullGunDirection(
+                  THREE,
+                  g.quaternion,
+                  new THREE.Vector3().fromArray(motion.turretDirection),
+                )
+              : new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
         if (v.type === 'spitfire') {
           g.updateWorldMatrix(true, true);
           g.userData.remoteSalvos ??= new GunSalvos();
@@ -654,7 +658,7 @@ export function createVehicleFrame(ctx: any) {
             Math.min(6, Math.floor(v.supplies.ammo.pilot)),
           );
         } else {
-          const muzzle = nextPilotMuzzle(T, g);
+          const muzzle = nextPilotMuzzle(THREE, g);
           if (muzzle)
             ctx.bullet(
               muzzle,
@@ -662,7 +666,7 @@ export function createVehicleFrame(ctx: any) {
               ctx.vehicleColor(v),
               false,
               false,
-              nearestWeaponMuzzle(T, g, muzzle),
+              nearestWeaponMuzzle(THREE, g, muzzle),
               { shooter: p?.id, round },
             );
         }
@@ -673,8 +677,8 @@ export function createVehicleFrame(ctx: any) {
           performance.now(),
           (index: any) =>
             ctx.bullet(
-              g.userData.muzzles[index].getWorldPosition(new T.Vector3()),
-              new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
+              g.userData.muzzles[index].getWorldPosition(new THREE.Vector3()),
+              new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
               ctx.vehicleColor(v),
               false,
               false,

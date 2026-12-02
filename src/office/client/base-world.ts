@@ -2,7 +2,7 @@
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../layout.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { WALK_WORLDS } from '../../common/scale.ts';
 import { advanceBase } from '../base.ts';
 import { baseWorld } from '../base.ts';
@@ -81,25 +81,25 @@ export function createBaseWorld(ctx: any) {
         g.rotation.y = ctx.walkerYaw(WALK_WORLDS.office, body.face);
       }
       const w = baseWorld(body);
-      g.position.lerp(new T.Vector3(w.x, w.y, w.z), 1 - Math.exp(-20 * deltaSeconds));
+      g.position.lerp(new THREE.Vector3(w.x, w.y, w.z), 1 - Math.exp(-20 * deltaSeconds));
       // Our own body is simulated every frame: its height is not eased, so a jump keeps its apex.
       if (body.entity === ctx.id) g.position.y = w.y;
       if (!g.userData.chute) {
-        const chute = new T.Group();
-        const canopy = new T.Mesh(
-          new T.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+        const chute = new THREE.Group();
+        const canopy = new THREE.Mesh(
+          new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
           ctx.mat('#eee6bb'),
         );
         canopy.position.y = 4;
         chute.add(canopy);
         for (const x of [-1, 1])
           for (const z of [-1, 1]) {
-            const rope = new T.Line(
-              new T.BufferGeometry().setFromPoints([
-                new T.Vector3(x, 4, z),
-                new T.Vector3(x * 0.3, 1.6, z * 0.2),
+            const rope = new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(x, 4, z),
+                new THREE.Vector3(x * 0.3, 1.6, z * 0.2),
               ]),
-              new T.LineBasicMaterial({ color: '#eee9cb' }),
+              new THREE.LineBasicMaterial({ color: '#eee9cb' }),
             );
             chute.add(rope);
           }

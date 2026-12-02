@@ -31,7 +31,7 @@ export interface GearMotion {
 }
 
 export function animateRunningGear(
-  T: Three,
+  THREE: Three,
   // The model's parts are found in its userData, set by each vehicle's model builder.
   g: THREE.Object3D & { userData: Record<string, any> },
   type: string,
@@ -42,7 +42,7 @@ export function animateRunningGear(
   if (g.userData.trailer)
     g.userData.trailer.rotation.set(motion.trailerPitch, motion.trailerAngle, 0, 'YXZ');
   if (g.userData.truckWheels) {
-    const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
     const ground = trackGroundMotion(
       (g.userData.wheelMemory ??= {}),
       Math.atan2(-forward.x, -forward.z),
@@ -73,7 +73,7 @@ export function animateRunningGear(
   if (g.userData.suspension)
     updateSuspension(g, g.userData.suspension, g.userData.tracks, solids, TRACK_HALF, deltaSeconds);
   if (g.userData.runningGear) {
-    const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
     animateTrackedWheels(
       g.userData.runningGear,
       trackGroundMotion(
@@ -87,7 +87,7 @@ export function animateRunningGear(
     );
   }
   if (g.userData.wheels && !g.userData.fixedWheels) {
-    const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
     animateCastorWheels(
       g.userData.wheels,
       trackGroundMotion(

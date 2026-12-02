@@ -50,29 +50,32 @@ export function serviceZoneList(
   ];
 }
 
-function zoneMaterial(T: Three): THREE.NodeMaterial {
-  const { uniform, vec4, normalView, positionViewDirection, pow } = tsl(T);
+function zoneMaterial(THREE: Three): THREE.NodeMaterial {
+  const { uniform, vec4, normalView, positionViewDirection, pow } = tsl(THREE);
   const rim = normalView.normalize().dot(positionViewDirection.normalize()).abs().oneMinus();
-  const material = new T.NodeMaterial();
-  material.fragmentNode = vec4(uniform(new T.Color(ZONE_COLOR)), pow(rim, 2.5).mul(0.4).add(0.05));
+  const material = new THREE.NodeMaterial();
+  material.fragmentNode = vec4(
+    uniform(new THREE.Color(ZONE_COLOR)),
+    pow(rim, 2.5).mul(0.4).add(0.05),
+  );
   material.transparent = true;
   material.depthWrite = false;
-  material.side = T.DoubleSide;
+  material.side = THREE.DoubleSide;
   material.fog = false;
   return material;
 }
 
 export class ServiceZones {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   geometry: THREE.SphereGeometry;
   material: THREE.NodeMaterial;
   meshes: Map<string, THREE.Mesh>;
-  constructor(T: Three, scene: THREE.Object3D) {
-    this.T = T;
+  constructor(THREE: Three, scene: THREE.Object3D) {
+    this.THREE = THREE;
     this.scene = scene;
-    this.geometry = new T.SphereGeometry(1, 32, 16);
-    this.material = zoneMaterial(T);
+    this.geometry = new THREE.SphereGeometry(1, 32, 16);
+    this.material = zoneMaterial(THREE);
     this.meshes = new Map();
   }
 
@@ -87,7 +90,7 @@ export class ServiceZones {
       seen.add(zone.key);
       let mesh = this.meshes.get(zone.key);
       if (!mesh) {
-        mesh = new this.T.Mesh(this.geometry, this.material);
+        mesh = new this.THREE.Mesh(this.geometry, this.material);
         mesh.name = 'service-zone';
         mesh.renderOrder = 10;
         mesh.castShadow = mesh.receiveShadow = false;

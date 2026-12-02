@@ -68,8 +68,8 @@ export const RAT_BONES = Object.freeze({
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const clipCache = new WeakMap<Three, RatClip>();
 // Decoded clip and bind transforms, per three.js instance.
-function clip(T: Three): RatClip {
-  let c = clipCache.get(T);
+function clip(THREE: Three): RatClip {
+  let c = clipCache.get(THREE);
   if (c) return c;
   const raw = bytes(D.clip.transforms);
   const values = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
@@ -78,21 +78,21 @@ function clip(T: Three): RatClip {
     D.bones.map((bone, i) => {
       const o = (f * n + i) * 7;
       return {
-        q: new T.Quaternion(values[o], values[o + 1], values[o + 2], values[o + 3]),
-        p: new T.Vector3(values[o + 4], values[o + 5], values[o + 6]),
+        q: new THREE.Quaternion(values[o], values[o + 1], values[o + 2], values[o + 3]),
+        p: new THREE.Vector3(values[o + 4], values[o + 5], values[o + 6]),
       };
     }),
   );
   const rawInverse = bytes(D.inverseBindMatrices);
   const inverse = new Float32Array(rawInverse.buffer, rawInverse.byteOffset, n * 16);
   const bind = D.bones.map((bone, i) => {
-    const m = new T.Matrix4().fromArray(inverse, i * 16).invert();
+    const m = new THREE.Matrix4().fromArray(inverse, i * 16).invert();
     return {
-      q: new T.Quaternion().setFromRotationMatrix(m),
-      p: new T.Vector3().setFromMatrixPosition(m),
+      q: new THREE.Quaternion().setFromRotationMatrix(m),
+      p: new THREE.Vector3().setFromMatrixPosition(m),
     };
   });
-  const rest = D.bones.map((bone) => new T.Vector3().fromArray(bone.t));
+  const rest = D.bones.map((bone) => new THREE.Vector3().fromArray(bone.t));
   // Toe vertices (dominant weight, bind positions) relative to the toe pivot.
   const rawPositions = bytes(D.positions);
   const positions = new Float32Array(
@@ -106,18 +106,18 @@ function clip(T: Three): RatClip {
     const points: THREE.Vector3[] = [];
     for (let v = 0; v < joints.length / 4; v++)
       if (joints[v * 4] === i)
-        points.push(new T.Vector3().fromArray(positions, v * 3).sub(bind[i].p));
+        points.push(new THREE.Vector3().fromArray(positions, v * 3).sub(bind[i].p));
     return { index: i, points };
   });
   c = { frames, bind, rest, toes };
-  clipCache.set(T, c);
+  clipCache.set(THREE, c);
   return c;
 }
 
 // Model-space world transforms of every bone at loop phase t, as in the clip
 // (key interpolation).
-export function ratClipWorld(T: Three, t: number): RatBoneTransform[] {
-  const { frames } = clip(T);
+export function ratClipWorld(THREE: Three, t: number): RatBoneTransform[] {
+  const { frames } = clip(THREE);
   const x = (((t % 1) + 1) % 1) * frames.length;
   const a = Math.floor(x) % frames.length,
     b = (a + 1) % frames.length,
@@ -130,14 +130,14 @@ export function ratClipWorld(T: Three, t: number): RatBoneTransform[] {
 
 // Lowest toe point (model y) for a toe world rotation q and pivot p.
 function toeLow(
-  T: Three,
+  THREE: Three,
   toe: RatToe,
   bindQ: THREE.Quaternion,
   q: THREE.Quaternion,
   p: THREE.Vector3,
 ): number {
   const turn = q.clone().multiply(bindQ.clone().invert());
-  const v = new T.Vector3();
+  const v = new THREE.Vector3();
   let low = Infinity;
   for (const point of toe.points) low = Math.min(low, v.copy(point).applyQuaternion(turn).y + p.y);
   return low;
@@ -145,19 +145,19 @@ function toeLow(
 // Smallest turn about the model X axis, in direction `sign`, that lifts a toe
 // above the sole plane (angle Infinity when none does).
 function liftToe(
-  T: Three,
+  THREE: Three,
   toe: RatToe,
   bindQ: THREE.Quaternion,
   w: RatBoneTransform,
   sign: number,
 ): { angle: number; q: THREE.Quaternion } {
-  if (toeLow(T, toe, bindQ, w.q, w.p) >= RAT_MODEL.sole) return { angle: 0, q: w.q };
-  const axis = new T.Vector3(sign, 0, 0);
+  if (toeLow(THREE, toe, bindQ, w.q, w.p) >= RAT_MODEL.sole) return { angle: 0, q: w.q };
+  const axis = new THREE.Vector3(sign, 0, 0);
   let best = { angle: Infinity, q: w.q },
     bestLow = -Infinity;
   for (let angle = 0.025; angle <= 2; angle += 0.025) {
-    const q = new T.Quaternion().setFromAxisAngle(axis, angle).multiply(w.q);
-    const low = toeLow(T, toe, bindQ, q, w.p);
+    const q = new THREE.Quaternion().setFromAxisAngle(axis, angle).multiply(w.q);
+    const low = toeLow(THREE, toe, bindQ, q, w.p);
     if (low >= RAT_MODEL.sole) return { angle, q };
     if (low > bestLow) ((bestLow = low), (best = { angle: Infinity, q }));
   }
@@ -168,23 +168,23 @@ function liftToe(
 // always the same way for a given paw (the one needing the least over the
 // clip). The front toes whirl too fast during their swing for a smooth fix;
 // they keep the clip and dip a little into the ground at lift-off.
-export function ratWorld(T: Three, t: number): RatBoneTransform[] {
-  const c = clip(T);
+export function ratWorld(THREE: Three, t: number): RatBoneTransform[] {
+  const c = clip(THREE);
   const { bind, toes } = c;
   if (!c.signs)
     c.signs = toes.map((toe) => {
       const worst = (sign: number) =>
         Math.max(
           ...c.frames.map(
-            (frame) => liftToe(T, toe, bind[toe.index].q, frame[toe.index], sign).angle,
+            (frame) => liftToe(THREE, toe, bind[toe.index].q, frame[toe.index], sign).angle,
           ),
         );
       return worst(1) <= worst(-1) ? 1 : -1;
     });
-  const world = ratClipWorld(T, t);
+  const world = ratClipWorld(THREE, t);
   toes.forEach((toe, k) => {
     const w = world[toe.index];
-    w.q = liftToe(T, toe, bind[toe.index].q, w, c.signs![k]).q;
+    w.q = liftToe(THREE, toe, bind[toe.index].q, w, c.signs![k]).q;
   });
   return world;
 }
@@ -192,9 +192,9 @@ export function ratWorld(T: Three, t: number): RatBoneTransform[] {
 // inverse(parent bind) * delta * bind, so the world rotation of a bone is the
 // product of its ancestors' deltas times its bind rotation; positions are
 // offsets of the local translation expressed in the parent's bind axes.
-export function ratWalkPose(T: Three, t: number): CreaturePose {
-  const { bind, rest } = clip(T);
-  const world = ratWorld(T, t);
+export function ratWalkPose(THREE: Three, t: number): CreaturePose {
+  const { bind, rest } = clip(THREE);
+  const world = ratWorld(THREE, t);
   const total = world.map((w, i) => w.q.clone().multiply(bind[i].q.clone().invert()));
   const pose: CreaturePose = {};
   D.bones.forEach((bone, i) => {
@@ -214,10 +214,10 @@ export function ratWalkPose(T: Three, t: number): CreaturePose {
 
 export const RAT = defineCreature(D, {
   name: 'rat',
-  presentation: (T) =>
-    new T.Matrix4()
+  presentation: (THREE) =>
+    new THREE.Matrix4()
       .makeTranslation(0, RAT_MODEL.raise - RAT_MODEL.sink, RAT_MODEL.back)
-      .multiply(groundPresentation(T, RAT_MODEL.scale)),
+      .multiply(groundPresentation(THREE, RAT_MODEL.scale)),
   pose: ratWalkPose,
   rest: REST_PHASES[0],
   frames: RAT_MODEL.frames,

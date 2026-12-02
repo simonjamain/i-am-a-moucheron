@@ -50,7 +50,7 @@ export function moveTopCursor(
 // Eye straight above the truck; screen "up" is fixed north, east is on the right.
 export const NORTH = Object.freeze([0, 0, -1] as const);
 export function topViewPose(
-  T: Three,
+  THREE: Three,
   position: THREE.Vector3,
   height: number = TOP_VIEW_HEIGHT,
 ): TopViewPose {
@@ -58,7 +58,7 @@ export function topViewPose(
     eye: position
       .clone()
       .add(
-        new T.Vector3(
+        new THREE.Vector3(
           0,
           Math.max(
             TOP_VIEW_MIN_HEIGHT,
@@ -67,30 +67,30 @@ export function topViewPose(
           0,
         ),
       ),
-    up: new T.Vector3(...NORTH),
+    up: new THREE.Vector3(...NORTH),
     target: position.clone(),
   };
 }
 
 // Ray from the camera through the cursor, for placement and for the floor point.
 export function topViewRay(
-  T: Three,
+  THREE: Three,
   camera: THREE.Camera,
   cursor: TopCursor,
 ): { origin: THREE.Vector3; direction: THREE.Vector3 } {
-  const ray = new T.Raycaster();
-  ray.setFromCamera(new T.Vector2(cursor.x, cursor.y), camera);
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(cursor.x, cursor.y), camera);
   return { origin: ray.ray.origin.clone(), direction: ray.ray.direction.clone() };
 }
 
 // Intersection of that ray with the horizontal plane y = groundY.
 export function topViewGroundPoint(
-  T: Three,
+  THREE: Three,
   camera: THREE.Camera,
   cursor: TopCursor,
   groundY: number,
 ): THREE.Vector3 | null {
-  const { origin, direction } = topViewRay(T, camera, cursor);
+  const { origin, direction } = topViewRay(THREE, camera, cursor);
   if (direction.y > -1e-6) return null;
   const t = (groundY - origin.y) / direction.y;
   return t > 0 ? origin.addScaledVector(direction, t) : null;

@@ -117,10 +117,10 @@ export function walkLegs(
 
 // Presentation for a ground walker: model metres (feet at y = 0, head +Z) ->
 // game insect units, head towards -Z, feet just above the shared ground lift.
-export function groundPresentation(T: Three, scale: number): THREE.Matrix4 {
+export function groundPresentation(THREE: Three, scale: number): THREE.Matrix4 {
   const feetY = -GROUND_FOOT_DEPTH + GROUND_FOOT_CLEARANCE;
-  return new T.Matrix4()
+  return new THREE.Matrix4()
     .makeRotationY(Math.PI)
-    .multiply(new T.Matrix4().makeScale(scale, scale, scale))
-    .multiply(new T.Matrix4().makeTranslation(0, feetY / scale, 0));
+    .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
+    .multiply(new THREE.Matrix4().makeTranslation(0, feetY / scale, 0));
 }

@@ -7,7 +7,7 @@ import { FLAK, MAP } from '../../common/scale.ts';
 import { blastDamage } from '../combat.ts';
 
 export interface ExplosionContext {
-  T: Three;
+  THREE: Three;
   snap: any;
   insects: Map<number, THREE.Object3D>;
   localKills: Set<number>;
@@ -39,7 +39,7 @@ export function createExplosion(ctx: ExplosionContext): (b: any, point: THREE.Ve
       // Ignore the surface the blast stands on (3 cm) and the target's own (2 cm).
       const skip = MAP.metres(0.03),
         dir = delta.normalize();
-      const ray = new ctx.T.Ray(point.clone().addScaledVector(dir, skip), dir);
+      const ray = new ctx.THREE.Ray(point.clone().addScaledVector(dir, skip), dir);
       return ctx.solidRayDistance(ray, length - skip - MAP.metres(0.02)) === Infinity;
     };
     for (const [enemy, insect] of ctx.insects) {

@@ -10,8 +10,8 @@ les deux backends.
 ## Ce qui est chargé
 
 Three.js r187 vient du paquet npm `three` (`three/webgpu` : renderer WebGPU, matériaux
-à nœuds et `T.TSL`), regroupé par Vite. Les modules reçoivent toujours l'espace de noms
-`T` ; `Three` (`src/common/types.ts`) est le type du build WebGPU. Les tests Node importent le
+à nœuds et `THREE.TSL`), regroupé par Vite. Les modules reçoivent toujours l'espace de noms
+`THREE` ; `Three` (`src/common/types.ts`) est le type du build WebGPU. Les tests Node importent le
 même `three/webgpu`.
 
 ## Démarrage
@@ -25,8 +25,8 @@ renderer de la même façon. `isGpuRenderer` distingue le renderer GPU du rendu 
 ## Ce qui change pour qui écrit un effet
 
 - **Pas de `ShaderMaterial`, de `onBeforeCompile` ni de `ShaderChunk`** : un effet est un
-  `NodeMaterial` (`fragmentNode`, `colorNode`, `positionNode`…) construit avec `T.TSL`
-  (`tsl(T)` dans `src/engine/render/gpu-passes.ts`). Les matériaux Three classiques (`MeshStandard`,
+  `NodeMaterial` (`fragmentNode`, `colorNode`, `positionNode`…) construit avec `THREE.TSL`
+  (`tsl(THREE)` dans `src/engine/render/gpu-passes.ts`). Les matériaux Three classiques (`MeshStandard`,
   `MeshBasic`, `Sprite`…) sont convertis automatiquement.
 - **Les points n'ont pas de taille** : une fumée ou une étincelle de taille variable est
   un lot de quads face caméra (`SpriteNodeMaterial` instancié, `src/vehicles/engine-smoke.ts`).

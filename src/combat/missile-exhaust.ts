@@ -44,7 +44,7 @@ export const EXHAUST_PROFILES: Readonly<Record<'rocket' | 'missile', ExhaustProf
     }),
   });
 
-function haloTexture(T: Three): THREE.DataTexture {
+function haloTexture(THREE: Three): THREE.DataTexture {
   const size = 32,
     pixels = new Uint8Array(size * size * 4);
   for (let i = 0; i < size * size; i++) {
@@ -53,15 +53,15 @@ function haloTexture(T: Three): THREE.DataTexture {
     const a = Math.max(0, 1 - d) ** 2;
     pixels.set([255, 255, 255, Math.round(255 * a)], i * 4);
   }
-  const texture = new T.DataTexture(pixels, size, size);
-  texture.magFilter = T.LinearFilter;
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }
 
 // Soft, billowy smoke sprite: a round cloud made of a few overlapping lobes
 // with a deterministic ragged edge, so trails read as smoke, not as spheres.
-function smokeTexture(T: Three): THREE.DataTexture {
+function smokeTexture(THREE: Three): THREE.DataTexture {
   const size = 64,
     pixels = new Uint8Array(size * size * 4);
   const hash = (n: number): number => {
@@ -82,9 +82,9 @@ function smokeTexture(T: Three): THREE.DataTexture {
     a = a * a * (3 - 2 * a) * Math.max(0, 1 - Math.hypot(x, y) * 1.9);
     pixels.set([255, 255, 255, Math.round(255 * a)], i * 4);
   }
-  const texture = new T.DataTexture(pixels, size, size);
-  texture.magFilter = T.LinearFilter;
-  texture.minFilter = T.LinearFilter;
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }
@@ -110,7 +110,7 @@ interface ExhaustPuff {
 }
 
 export class MissileExhaust {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   maxPuffs: number;
   puffs: ExhaustPuff[];
@@ -123,39 +123,39 @@ export class MissileExhaust {
   haloMap: THREE.DataTexture;
   haloMaterials: Map<ExhaustProfile, THREE.SpriteMaterial>;
 
-  constructor(T: Three, scene: THREE.Object3D, maxPuffs = 900) {
-    this.T = T;
+  constructor(THREE: Three, scene: THREE.Object3D, maxPuffs = 900) {
+    this.THREE = THREE;
     this.scene = scene;
     this.maxPuffs = maxPuffs;
     this.puffs = [];
     this.emitters = new Map();
-    this.smokeMap = smokeTexture(T);
-    this.flameGeometry = new T.ConeGeometry(MAP.metres(0.13), MAP.metres(0.65), 7);
-    this.flameMaterial = new T.MeshBasicMaterial({
+    this.smokeMap = smokeTexture(THREE);
+    this.flameGeometry = new THREE.ConeGeometry(MAP.metres(0.13), MAP.metres(0.65), 7);
+    this.flameMaterial = new THREE.MeshBasicMaterial({
       color: 0xffa333,
       transparent: true,
       opacity: 0.94,
-      blending: T.AdditiveBlending,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    this.coreGeometry = new T.ConeGeometry(MAP.metres(0.07), MAP.metres(0.38), 7);
-    this.coreMaterial = new T.MeshBasicMaterial({
+    this.coreGeometry = new THREE.ConeGeometry(MAP.metres(0.07), MAP.metres(0.38), 7);
+    this.coreMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff,
-      blending: T.AdditiveBlending,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    this.haloMap = haloTexture(T);
+    this.haloMap = haloTexture(THREE);
     this.haloMaterials = new Map();
   }
   haloMaterial(profile: ExhaustProfile): THREE.SpriteMaterial {
     let material = this.haloMaterials.get(profile);
     if (!material) {
-      material = new this.T.SpriteMaterial({
+      material = new this.THREE.SpriteMaterial({
         map: this.haloMap,
         color: profile.haloColor,
         transparent: true,
         opacity: 0.9,
-        blending: this.T.AdditiveBlending,
+        blending: this.THREE.AdditiveBlending,
         depthWrite: false,
         sizeAttenuation: false,
       });
@@ -164,11 +164,11 @@ export class MissileExhaust {
     return material;
   }
   attach(id: string, model: THREE.Object3D, weapon: string = 'rocket'): void {
-    const T = this.T,
+    const THREE = this.THREE,
       profile: ExhaustProfile =
         EXHAUST_PROFILES[weapon as ExhaustWeapon] || EXHAUST_PROFILES.rocket;
-    const flame = new T.Mesh(this.flameGeometry, this.flameMaterial);
-    const core = new T.Mesh(this.coreGeometry, this.coreMaterial);
+    const flame = new THREE.Mesh(this.flameGeometry, this.flameMaterial);
+    const core = new THREE.Mesh(this.coreGeometry, this.coreMaterial);
     for (const mesh of [flame, core]) {
       mesh.rotation.z = Math.PI;
       mesh.userData.projectileSolid = false;
@@ -176,7 +176,7 @@ export class MissileExhaust {
     }
     flame.position.y = -MAP.metres(0.56) * profile.flame;
     core.position.y = -MAP.metres(0.53) * profile.flame;
-    const halo = new T.Sprite(this.haloMaterial(profile));
+    const halo = new THREE.Sprite(this.haloMaterial(profile));
     halo.scale.setScalar(profile.halo);
     halo.position.y = -MAP.metres(0.6) * profile.flame;
     halo.userData.projectileSolid = false;
@@ -193,12 +193,12 @@ export class MissileExhaust {
     profile: ExhaustProfile = EXHAUST_PROFILES.rocket,
   ): void {
     if (this.puffs.length >= this.maxPuffs) this.remove(this.puffs.shift()!);
-    const T = this.T;
+    const THREE = this.THREE;
     const rand = (k: number): number => {
       const v = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453;
       return v - Math.floor(v);
     };
-    const material = new T.SpriteMaterial({
+    const material = new THREE.SpriteMaterial({
       map: this.smokeMap,
       color: profile.puff[seed % 4 === 0 ? 1 : 0],
       transparent: true,
@@ -206,7 +206,7 @@ export class MissileExhaust {
       depthWrite: false,
       rotation: rand(1) * Math.PI * 2,
     });
-    const mesh = new T.Sprite(material);
+    const mesh = new THREE.Sprite(material);
     mesh.position.copy(position);
     const spread = MAP.metres(0.07);
     mesh.position.x += (rand(2) - 0.5) * spread;

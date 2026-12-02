@@ -7,19 +7,20 @@ export interface ShoulderView {
 }
 
 export function shoulderView(
-  T: Three,
+  THREE: Three,
   position: XYZ,
   yaw: number,
   pitch: number,
   distance: number,
   scale: number,
 ): ShoulderView {
-  const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-  const target = new T.Vector3(position.x, position.y + 1.55 * scale, position.z).addScaledVector(
-    right,
-    0.7 * scale,
-  );
-  const offset = new T.Vector3(
+  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const target = new THREE.Vector3(
+    position.x,
+    position.y + 1.55 * scale,
+    position.z,
+  ).addScaledVector(right, 0.7 * scale);
+  const offset = new THREE.Vector3(
     Math.sin(yaw) * Math.cos(pitch),
     Math.sin(pitch),
     Math.cos(yaw) * Math.cos(pitch),
@@ -44,15 +45,15 @@ export interface ShoulderCamera extends ShoulderView {
  * the floor and being pushed against the character.
  */
 export function shoulderCamera(
-  T: Three,
+  THREE: Three,
   position: XYZ,
   yaw: number,
   pitch: number,
   distance: number,
   scale: number,
 ): ShoulderCamera {
-  const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-  const target = new T.Vector3(
+  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const target = new THREE.Vector3(
     position.x,
     position.y + SHOULDER_HEIGHT * scale,
     position.z,
@@ -62,7 +63,7 @@ export function shoulderCamera(
   );
   const orbit = Math.max(pitch, lowest);
   const direction = (angle: number) =>
-    new T.Vector3(
+    new THREE.Vector3(
       Math.sin(yaw) * Math.cos(angle),
       Math.sin(angle),
       Math.cos(yaw) * Math.cos(angle),

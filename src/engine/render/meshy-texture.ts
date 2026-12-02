@@ -29,35 +29,37 @@ function unpack(encoded: string, signed: boolean, scale: number): Float32Array {
 }
 
 export function texturedMeshyParts<D extends MeshyTexturedData>(
-  T: Three,
+  THREE: Three,
   data: D,
 ): MeshyPartResource<D['parts'][number]>[] {
-  let byModel = caches.get(T);
+  let byModel = caches.get(THREE);
   if (!byModel) {
     byModel = new WeakMap<MeshyTexturedData, MeshyPartResource[]>();
-    caches.set(T, byModel);
+    caches.set(THREE, byModel);
   }
   let resources = byModel.get(data);
   if (!resources) {
     const texture =
-      typeof document === 'undefined' ? new T.Texture() : new T.TextureLoader().load(data.texture);
-    texture.colorSpace = T.SRGBColorSpace;
+      typeof document === 'undefined'
+        ? new THREE.Texture()
+        : new THREE.TextureLoader().load(data.texture);
+    texture.colorSpace = THREE.SRGBColorSpace;
     texture.flipY = false;
-    const material = new T.MeshStandardMaterial({
+    const material = new THREE.MeshStandardMaterial({
       map: texture,
       roughness: 0.85,
       flatShading: true,
-      side: data.doubleSided ? T.DoubleSide : T.FrontSide,
+      side: data.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
     });
     resources = data.parts.map((part) => {
-      const geometry = new T.BufferGeometry();
+      const geometry = new THREE.BufferGeometry();
       geometry.setAttribute(
         'position',
-        new T.BufferAttribute(unpack(part.positions, true, 0.0005), 3),
+        new THREE.BufferAttribute(unpack(part.positions, true, 0.0005), 3),
       );
-      geometry.setAttribute('uv', new T.BufferAttribute(unpack(part.uv, false, 1 / 65535), 2));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(unpack(part.uv, false, 1 / 65535), 2));
       const bytes = Uint8Array.from(atob(part.indices), (char) => char.charCodeAt(0));
-      geometry.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer), 1));
+      geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes.buffer), 1));
       geometry.computeVertexNormals();
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();

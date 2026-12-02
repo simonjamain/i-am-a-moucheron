@@ -136,15 +136,15 @@ export class PhysicsOverlay {
   private positions: Float32Array<ArrayBuffer> = new Float32Array(3 * 2 * 2048);
   private colors: Float32Array<ArrayBuffer> = new Float32Array(3 * 2 * 2048);
   private count = 0;
-  private T: Three;
+  private THREE: Three;
   private geometry: THREE.BufferGeometry;
 
-  constructor(T: Three, scene: THREE.Object3D) {
-    this.T = T;
-    this.geometry = new T.BufferGeometry();
-    this.lines = new T.LineSegments(
+  constructor(THREE: Three, scene: THREE.Object3D) {
+    this.THREE = THREE;
+    this.geometry = new THREE.BufferGeometry();
+    this.lines = new THREE.LineSegments(
       this.geometry,
-      new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }),
+      new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }),
     );
     this.lines.frustumCulled = false;
     this.lines.renderOrder = 999;
@@ -186,11 +186,11 @@ export class PhysicsOverlay {
     const used = this.count * 6;
     this.geometry.setAttribute(
       'position',
-      new this.T.BufferAttribute(this.positions.subarray(0, used), 3),
+      new this.THREE.BufferAttribute(this.positions.subarray(0, used), 3),
     );
     this.geometry.setAttribute(
       'color',
-      new this.T.BufferAttribute(this.colors.subarray(0, used), 3),
+      new this.THREE.BufferAttribute(this.colors.subarray(0, used), 3),
     );
     this.geometry.computeBoundingSphere();
   }

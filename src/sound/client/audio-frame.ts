@@ -2,7 +2,7 @@
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { diveIntensity } from '../../combat/combat.ts';
 import { isRotorcraft } from '../../vehicles/fleet.ts';
@@ -21,8 +21,8 @@ export function createAudioFrame(ctx: any) {
     activeCamera.updateMatrixWorld();
     ctx.sound.listener(
       activeCamera.position,
-      new T.Vector3(0, 0, -1).applyQuaternion(activeCamera.quaternion),
-      new T.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion),
+      new THREE.Vector3(0, 0, -1).applyQuaternion(activeCamera.quaternion),
+      new THREE.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion),
     );
     if (changed) {
       const pos = purg
@@ -84,7 +84,7 @@ export function createAudioFrame(ctx: any) {
             0.8 +
             Math.min(
               1.2,
-              new T.Vector3().fromArray(pilot?.state.v || [0, 0, 0]).length() / MAP.metres(50),
+              new THREE.Vector3().fromArray(pilot?.state.v || [0, 0, 0]).length() / MAP.metres(50),
             ),
           ref: 10,
         });
@@ -96,8 +96,8 @@ export function createAudioFrame(ctx: any) {
             ctx.localPlayer.vehicle?.id === v.id && ctx.localPlayer.seat === 'pilot'
               ? ctx.localMotion()
               : v.state,
-          forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
-          speed = new T.Vector3().fromArray(state.v).length() / MAP.ratio,
+          forward = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
+          speed = new THREE.Vector3().fromArray(state.v).length() / MAP.ratio,
           intensity = diveIntensity(
             speed,
             forward.y,
