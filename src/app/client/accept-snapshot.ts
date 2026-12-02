@@ -9,7 +9,7 @@ import { VEHICLES } from '../../vehicles/fleet.ts';
 import { expandQueue } from '../../purgatory/purgatory-queue.ts';
 import { insectScale } from '../../creatures/insect-status.ts';
 
-/** What these functions read from the game: $, acceptGround, aircraftFire, applyLayout, arrivalSignals, bankUI, baseArena, baseAudioSeq, baseRevision, bedUI, bloodEffects, boardingOpen, camera, clearControls, clockOffset, combatEffects, crash, crashEffects, damageSeen, deathPending, disposeCorpse, effectSeen, entryNoticeWave, fallEnemy, fallingEnemies, freezeObservation, groundDefenseUI, groundMotion, groundView, gunSalvos, heliTurretAim, hitEffects, id, insectStatus, insects, labUI, lastSnap, lastWave, localEnemyDamage, localKills, localPlayer, me, motionTracks, networkStatus, notify, omega, paperContext, paperSuppressed, peerMotion, powerText, purchaseUI, rapidImpacts, reconcileEquipment, renderCrew, renderPurgatory, renderShop, resetMouseAim, respawn, rewardQueue, scene, sentryShotVisual, serverClock, signalSince, snap, solids, soulArena, soulArenaRevision, soulBody, soulEventSeen, sound, spawnPos, spectating, stationLabel, stations, track, trails, turretAim, updateCountdown, upgradeUI, vehicleModel, vel, vipUI, waveCouncil. */
+/** What these functions read from the game: $, acceptGround, aircraftFire, applyLayout, arrivalSignals, bankUI, baseArena, baseAudioSeq, baseRevision, bedUI, bloodEffects, boardingOpen, camera, clearControls, clockOffset, combatEffects, crash, crashEffects, damageSeen, deathPending, disposeCorpse, effectSeen, entryNoticeWave, fallEnemy, fallingEnemies, fleet, freezeObservation, groundDefenseUI, groundMotion, groundView, gunSalvos, heliTurretAim, hitEffects, id, insects, insectStatus, labUI, lastSnap, lastWave, localEnemyDamage, localKills, localPlayer, me, motionTracks, networkStatus, notify, omega, paperContext, paperSuppressed, peerMotion, powerText, purchaseUI, rapidImpacts, reconcileEquipment, renderCrew, renderPurgatory, renderShop, resetMouseAim, respawn, rewardQueue, scene, sentryShotVisual, serverClock, signalSince, snap, solids, soulArena, soulArenaRevision, soulBody, soulEventSeen, sound, spawnPos, spectating, stationLabel, stations, track, trails, turretAim, updateCountdown, upgradeUI, vel, vipUI, waveCouncil. */
 export function createSnapshotAccept(ctx: any) {
   function accept(s: any, force: any = false) {
     // Every reply is a clock sample, even one too old to apply.
@@ -135,7 +135,7 @@ export function createSnapshotAccept(ctx: any) {
           previousSeat !== ctx.localPlayer.seat
         ) {
           ctx.me.visible = false;
-          ctx.me = ctx.vehicleModel(ctx.localPlayer.vehicle);
+          ctx.me = ctx.fleet.model(ctx.localPlayer.vehicle);
           ctx.me.position.fromArray(ctx.localPlayer.vehicle.state.p);
           ctx.me.quaternion.fromArray(ctx.localPlayer.vehicle.state.q);
           ctx.vel.fromArray(ctx.localPlayer.vehicle.state.v);
@@ -223,7 +223,7 @@ export function createSnapshotAccept(ctx: any) {
       if (e.kind === 'crash')
         ctx.crashEffects.add(
           e,
-          ctx.vehicleModel({ id: e.vehicle, type: e.type, supplies: { sequence: 0 } }),
+          ctx.fleet.model({ id: e.vehicle, type: e.type, supplies: { sequence: 0 } }),
           Date.now() + ctx.clockOffset,
           ctx.solids(),
         );

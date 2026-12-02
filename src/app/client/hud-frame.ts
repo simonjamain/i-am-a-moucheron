@@ -24,7 +24,7 @@ import { reserveAlerts } from '../../economy/reserve-feedback.ts';
 import { seatReloads } from '../../combat/client/reload-hud.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 
-/** What these functions read from the game: $, activeMissile, airView, aircraftFire, basePeople, camera, canCapture, canvas, castorBuilder, castorTopView, clockOffset, colliders, contextHUD, controlFocus, currentAmmoKey, groundDefenseUI, groundView, inHeaven, insects, joined, keys, localPlayer, me, mouseDirection, nextHeavyTime, others, placingEquipment, predictedReadyAt, radar, reloadHUD, reloadNow, remainingFuel, reticleKey, selfBase, setBar, setGaugeLabel, snap, spectating, stations, topCursor, turretAim, turrets, vel, walkingSight, weaponDirection. */
+/** What these functions read from the game: $, activeMissile, aircraftFire, airView, basePeople, camera, canCapture, canvas, castorBuilder, castorTopView, clockOffset, colliders, contextHUD, controlFocus, currentAmmoKey, fleet, groundDefenseUI, groundView, inHeaven, insects, joined, keys, localPlayer, me, mouseDirection, nextHeavyTime, placingEquipment, predictedReadyAt, radar, reloadHUD, reloadNow, remainingFuel, reticleKey, selfBase, setBar, setGaugeLabel, snap, spectating, stations, topCursor, turretAim, turrets, vel, walkingSight, weaponDirection. */
 export function createHudFrame(ctx: any) {
   function updateAimHUD() {
     const enabled =
@@ -145,7 +145,7 @@ export function createHudFrame(ctx: any) {
       if (inRadarCoverage(insect.position, ctx.stations)) dot(insect.position, '#efaa74', 3);
     for (const basePerson of ctx.basePeople.values())
       if (basePerson.visible) dot(basePerson.position, '#8abbb2', 2);
-    for (const other of ctx.others.values()) dot(other.position, '#8abbb2', 3);
+    for (const [, other] of ctx.fleet.models()) dot(other.position, '#8abbb2', 3);
     for (const station of ctx.stations) dot(station, '#f5da91', 2);
     const playerPosition =
       ctx.stations[ctx.localPlayer.turret] ??

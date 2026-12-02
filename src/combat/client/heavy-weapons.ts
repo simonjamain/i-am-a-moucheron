@@ -9,7 +9,7 @@ import { heavyInterval } from '../armament.ts';
 import { heavyReadyAt } from './reload-hud.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 
-/** What these functions read from the game: SHELL_COLORS, accept, api, baseArena, canCapture, clockOffset, controlFocus, currentRoster, detonateLocalMissile, displayedShots, drivenVehicle, groundMotion, gunKicks, id, joined, keys, kickSeen, localKills, localMotion, localPlayer, localShots, makeBomb, me, missileExhaust, notify, ordnanceModels, predictedReadyAt, predictedReloads, reloadKey, reloadNow, remoteMotion, rocketSides, scene, serverClock, shotSequence, snap, solids, sound, updateLocalHeavy, vel, weaponDirection. */
+/** What these functions read from the game: accept, api, baseArena, canCapture, clockOffset, controlFocus, currentRoster, detonateLocalMissile, displayedShots, fleet, groundMotion, gunKicks, id, joined, keys, kickSeen, localKills, localMotion, localPlayer, localShots, makeBomb, me, missileExhaust, notify, ordnanceModels, predictedReadyAt, predictedReloads, reloadKey, reloadNow, remoteMotion, rocketSides, scene, serverClock, SHELL_COLORS, shotSequence, snap, solids, sound, updateLocalHeavy, vel, weaponDirection. */
 export function createHeavyWeapons(ctx: any) {
   function activeMissile() {
     for (const shot of ctx.localShots.values())
@@ -73,7 +73,7 @@ export function createHeavyWeapons(ctx: any) {
     ctx.gunKicks.set(vehicleId, atMs);
     // A tank nobody drives is the server's (src/vehicles/server/ecs-host.ts): it applies the recoil itself.
     if (ctx.localPlayer.vehicle?.id === vehicleId && ctx.localPlayer.seat === 'pilot')
-      ctx.drivenVehicle?.kick(aim);
+      ctx.fleet.kick(aim);
   }
   async function fireHeavy(weapon: any = null) {
     if (

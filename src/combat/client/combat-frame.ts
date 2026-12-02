@@ -15,7 +15,7 @@ import { solidTarget } from '../../creatures/insect-hits.ts';
 import { spreadDirection } from '../combat.ts';
 import { stepHeavy } from '../heavy-sim.ts';
 
-/** What these functions read from the game: SKID_REPORT_MS, action, api, basePeople, bloodEffects, camera, combatEffects, currentRoster, effectSeen, emitBullet, fallEnemy, fleetModels, groundDefenseUI, gunKicks, heavyWorld, hitEffects, kickSeen, localShots, noteTankShot, notify, predictedReloads, rapidImpacts, recentSkids, reloadNow, remoteFlights, remoteMotion, reportSkyHits, serverClock, skyBlastHits, sound, stepProjectileSlice, turrets. */
+/** What these functions read from the game: action, api, basePeople, bloodEffects, camera, combatEffects, currentRoster, effectSeen, emitBullet, fallEnemy, fleet, groundDefenseUI, gunKicks, heavyWorld, hitEffects, kickSeen, localShots, noteTankShot, notify, predictedReloads, rapidImpacts, recentSkids, reloadNow, remoteFlights, remoteMotion, reportSkyHits, serverClock, SKID_REPORT_MS, skyBlastHits, sound, stepProjectileSlice, turrets. */
 export function createCombatFrame(ctx: any) {
   function ownMissileMotion() {
     for (const shot of ctx.localShots.values())
@@ -183,7 +183,7 @@ export function createCombatFrame(ctx: any) {
     if (ctx.frameTargets) return ctx.frameTargets;
     ctx.frameTargets = [];
     for (const v of ctx.snap?.vehicles || []) {
-      const model = ctx.fleetModels.get(v.id);
+      const model = ctx.fleet.modelOf(v.id);
       const target = model?.visible && solidTarget(THREE, model, { vehicle: v.id });
       if (target) ctx.frameTargets.push(target);
     }

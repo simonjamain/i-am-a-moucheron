@@ -11,7 +11,7 @@ export interface ExplosionContext {
   snap: any;
   insects: Map<number, THREE.Object3D>;
   localKills: Set<number>;
-  fleetModels: Map<string, THREE.Object3D>;
+  fleet: { modelOf(id: string): THREE.Object3D | undefined };
   effectSeen: Set<string>;
   sound: { play(name: string, at?: unknown, options?: object): void };
   combatEffects: { blast(point: THREE.Vector3, radius: number): void };
@@ -58,7 +58,7 @@ export function createExplosion(ctx: ExplosionContext): (b: any, point: THREE.Ve
       );
     }
     for (const v of ctx.snap?.vehicles || []) {
-      const g = ctx.fleetModels.get(v.id);
+      const g = ctx.fleet.modelOf(v.id);
       if (!g?.visible) continue;
       const damage = blastDamage(g.position.distanceTo(point), radius);
       if (damage && exposed(g.position))

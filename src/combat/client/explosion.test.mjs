@@ -18,10 +18,13 @@ function blast(wall) {
       [2, at(radius * 2)],
     ]),
     localKills: new Set(),
-    fleetModels: new Map([
-      ['v1', at(radius / 3)],
-      ['far', at(radius * 3)],
-    ]),
+    fleet: {
+      modelOf: (id) =>
+        new Map([
+          ['v1', at(radius / 3)],
+          ['far', at(radius * 3)],
+        ]).get(id),
+    },
     effectSeen: new Set(),
     sound: { play() {} },
     combatEffects: { blast() {} },
