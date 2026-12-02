@@ -1,5 +1,5 @@
 import { COMMANDS } from './commands.ts';
-import { ROOM_STEPS } from './room-schedule.ts';
+import { ROOM_SCHEDULE, closeRoomWorld, openRoomWorld } from './room-schedule.ts';
 import { purgatoryMethods } from '../../purgatory/server/purgatory-methods.ts';
 import { economyMethods } from '../../economy/server/economy-methods.ts';
 import { combatMethods } from '../../combat/server/combat-methods.ts';
@@ -193,6 +193,9 @@ function roomState(code, now, layout = DEFAULT_LAYOUT_ID) {
   return {
     code,
     layout,
+    // The room's ECS world (src/app/server/room-schedule.ts).
+    world: openRoomWorld(),
+    advancedAt: now,
     balance: { ...DEFAULT_BALANCE },
     lab: { enabled: false },
     balanceRevision: 0,
@@ -441,7 +444,7 @@ export class Game {
   sweep() {
     for (const [code, room] of this.rooms)
       if (!this.live(room).length && this.now() - room.touched > this.roomTTL) {
-        room.ecsHost?.dispose();
+        closeRoomWorld(room);
         this.rooms.delete(code);
       }
   }
@@ -546,8 +549,10 @@ export class Game {
     this.use(room);
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
     const now = this.now();
-    // The order of the room's step: src/app/server/room-schedule.ts.
-    for (const step of ROOM_STEPS) step(this, room, now);
+    // The room's systems, in order: src/app/server/room-schedule.ts.
+    const deltaSeconds = Math.max(0, now - room.advancedAt) / 1000;
+    room.advancedAt = now;
+    ROOM_SCHEDULE.run(room.world, deltaSeconds, { game: this, room, now });
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
   }
   resetRoom(room, lab = room.lab) {
@@ -557,8 +562,7 @@ export class Game {
     const balance = room.balance;
     const owner = room.balanceOwnerToken;
     const revision = room.balanceRevision;
-    room.ecsHost?.dispose();
-    room.ecsHost = null;
+    closeRoomWorld(room);
     Object.assign(room, roomState(room.code, this.now(), room.layout));
     room.balance = balance;
     room.balanceOwnerToken = owner;

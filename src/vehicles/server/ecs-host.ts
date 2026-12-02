@@ -1,6 +1,6 @@
-// The server's ECS world for the vehicles nobody drives (docs/ecs.md): one per room, with its
-// Rapier world and the decor, for every type (ground vehicles and aircraft). `sync` the hosted
-// vehicles, `step` to now, and read back the vehicles that moved.
+// The vehicles nobody drives, in the room's ECS world (docs/ecs.md), with a Rapier world and the
+// decor, for every type (ground vehicles and aircraft). `sync` the hosted vehicles, `step` to
+// now, and read back the vehicles that moved.
 import { SERVER } from '../../engine/ecs/components.ts';
 import {
   FixedStep,
@@ -35,7 +35,7 @@ export const isHosted = (type: string): boolean => ECS_HOSTED.has(type);
 
 const STEP = 1 / 60;
 const MAX_STEPS = 15; // a stalled server catches up at most a quarter of a second
-/** Slots per room: a room holds far fewer vehicles. */
+/** Slots of a world of its own (the tests'): a room holds far fewer vehicles. */
 const CAPACITY = 1024;
 
 export interface HostedVehicle {
@@ -64,8 +64,14 @@ export class EcsVehicleHost {
   private readonly side = { me: SERVER };
   private readonly entities = new Map<string, Entity>();
 
-  constructor(R: Rapier, decor: Parameters<PhysicsWorld['useDecor']>[0], solids: readonly Solid[]) {
-    this.w = createGameWorld(CAPACITY);
+  /** `w` is the room's world; without one the host has a world of its own. */
+  constructor(
+    R: Rapier,
+    decor: Parameters<PhysicsWorld['useDecor']>[0],
+    solids: readonly Solid[],
+    w: GameWorld = createGameWorld(CAPACITY),
+  ) {
+    this.w = w;
     this.physics = usePhysics(this.w, R, solids, decor);
   }
 
@@ -137,7 +143,8 @@ export class EcsVehicleHost {
   }
 
   dispose(): void {
-    this.physics.dispose();
+    for (const entity of this.entities.values()) despawnVehicle(this.w, entity);
     this.entities.clear();
+    this.physics.dispose();
   }
 }

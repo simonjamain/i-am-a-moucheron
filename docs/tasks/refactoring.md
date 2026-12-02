@@ -123,6 +123,12 @@ Prochaines tranches, dans l'ordre :
    `ctx.insects` est son index par numéro du rôle. Âmes du purgatoire (fait en 5u) :
    `src/purgatory/client/soul-view.ts`, les deux boucles d'affichage (dedans, dehors)
    deviennent deux jeux de systèmes sur les mêmes entités ; `soulMeshes` supprimé.
+   Serveur (fait en 5w) : chaque salle a son monde ECS (`room.world`) et son pas devient le
+   `Schedule` `ROOM_SCHEDULE` ; les engins hébergés y vivent ; les constructions au sol y
+   sont des entités, les tourelles automatiques tirent par le système `fireTurrets`
+   (`advanceSentries` supprimé). Une salle fermée ne rendait jamais ses emplacements d'entités
+   (fuite) : `closeRoomWorld`. Suite côté serveur, domaine par domaine : créatures au sol
+   (`groundAgents`), munitions (`ordnance`), livraisons, âmes, joueurs.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le
@@ -159,7 +165,7 @@ Prochaines tranches, dans l'ordre :
    `Object.defineProperties` (`split-class.mjs`). Restent dans `game.js` le cœur de la salle :
    `join`, `command`, `advance`, `sync`, instantanés.
 10. Fait en 5n-5o : plus aucun `@ts-nocheck` ; `Game.advance` devient la liste ordonnée
-    `ROOM_STEPS` (`src/app/server/room-schedule.ts`), avec les blocs en ligne nommés
+    `ROOM_STEPS` (`src/app/server/room-schedule.ts`, devenue `ROOM_SCHEDULE` en 5w), avec les blocs en ligne nommés
     (équipages des épaves, joueurs absents, vagues, ménage des événements…).
 11. Fait en 5p : le répartiteur `Game.command` (chaîne de `if` sur 38 chemins) devient la
     table `COMMANDS` (`src/app/server/commands.ts`) ; `game.js` : 1 351 lignes.

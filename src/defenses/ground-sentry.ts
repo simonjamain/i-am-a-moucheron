@@ -149,17 +149,18 @@ function dueShots(sentry: SentryStructure, spec: TurretSpec, now: number): numbe
   return Math.floor(elapsed / spec.intervalMs + 1e-6);
 }
 
+/** The automatic `turrets` fire at `targets`; returns the rounds fired. */
 export function fireGroundSentries<S extends SentryStructure, E extends SentryTarget>(
-  structures: Iterable<S>,
+  turrets: Iterable<S>,
   targets: Iterable<E | null | undefined>,
   now: number,
   hit: (target: E, sentry: S, damage: number) => void,
 ): number {
   const list = [...targets];
   let fired = 0;
-  for (const sentry of structures) {
-    if (!isTurret(sentry.kind) || sentry.hp <= 0 || sentry.ammo < 1) continue;
-    const spec = turretSpec(sentry.kind);
+  for (const sentry of turrets) {
+    if (sentry.hp <= 0 || sentry.ammo < 1) continue;
+    const spec = turretSpec(sentry.kind as TurretKind);
     const owed = dueShots(sentry, spec, now);
     if (!owed) continue;
     let shots = 0;

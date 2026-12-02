@@ -8,7 +8,13 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
 - les composants transverses `src/engine/ecs/components.ts` : `Transform`, `Motion`,
   `Authority` (et `SERVER`), plus leurs descripteurs de réplication `POSE` et `OWNER` ;
 - les engins sur Rapier, `src/vehicles/ecs-vehicles.ts` ; le serveur y simule tous les engins
-  sans pilote (`src/vehicles/server/ecs-host.ts`).
+  sans pilote (`src/vehicles/server/ecs-host.ts`) ;
+- le monde de chaque salle sur le serveur (`room.world`, `src/app/server/room-schedule.ts`) :
+  son pas est le `Schedule` `ROOM_SCHEDULE`, dont les systèmes reçoivent `{ game, room, now }` ;
+  il porte les engins hébergés et les défenses au sol (`src/defenses/server/structures.ts` :
+  une entité par construction, `Placed` vers son enregistrement répliqué, `AutoTurret` pour
+  celles qui tirent seules). Une salle fermée ou relancée rend ses emplacements
+  (`closeRoomWorld`, `clear`).
 
 Côté client, tous les engins de la salle sont des entités d'un monde ECS
 (`src/vehicles/client/fleet-view.ts`), avec les mêmes rigs et systèmes que le serveur, sans
@@ -26,8 +32,9 @@ type à l'engin. L'essaim aussi est un monde ECS du client
 partagée de l'essaim ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
 ailes, cycle de vol) choisit ses systèmes. Les âmes de la file de Saint Pierre de même
 (`src/purgatory/client/soul-view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
-que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied, protocole, serveur hors
-engins) est encore l'ancien code.
+que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied,
+protocole, domaines du serveur autres que les engins et les tourelles) est encore l'ancien
+code : des méthodes de `Game` appelées par un système de `ROOM_SCHEDULE`.
 
 ## Pourquoi
 
@@ -179,7 +186,7 @@ Exemple de référence : `src/vehicles/ecs-vehicles.ts` et `ecs-vehicles.test.mj
 
 ## Engins sans pilote : `src/vehicles/server/ecs-host.ts`
 
-`EcsVehicleHost` est le monde ECS d'une salle pour les engins que personne ne pilote (`sync`,
+`EcsVehicleHost` tient, dans le monde de la salle, les engins que personne ne pilote (`sync`,
 `step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les types (`ECS_HOSTED`) : les engins
 terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une table par type
 (`RIGS`, `src/vehicles/ecs-vehicles.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un

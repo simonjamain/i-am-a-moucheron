@@ -1,14 +1,39 @@
-// The order of a room's step on the server (Game.advance): one place to read it. Each step
-// is `(game, room, now)`; the domain methods it calls live in src/<domain>/server/.
+// A room's ECS world on the server and the order of its step (Game.advance): one place to read
+// it. Each system is `(world, deltaSeconds, { game, room, now })`; the domain methods and systems
+// it calls live in src/<domain>/server/. See docs/ecs.md.
 import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
 import { settleLoans } from '../../economy/bank.ts';
 import { PRESENCE_MS, RESUME_MS } from './game.js';
+import {
+  Schedule,
+  clear,
+  createGameWorld,
+  type GameWorld,
+  type System,
+} from '../../engine/ecs/ecs.ts';
+import { fireTurrets, trackStructures } from '../../defenses/server/structures.ts';
 
-type Step = (game: any, room: any, now: number) => void;
+/** What a room's systems read: the game, the room's record and the server clock (ms). */
+export interface RoomTick {
+  game: any;
+  room: any;
+  now: number;
+}
+export type RoomSystem = System<RoomTick>;
+
+/** Entities a room may hold at once (vehicles, structures). */
+const ROOM_CAPACITY = 2048;
+export const openRoomWorld = (): GameWorld => createGameWorld(ROOM_CAPACITY);
+/** A room closes or restarts: its hosted vehicles and entities leave the process. */
+export function closeRoomWorld(room: { world: GameWorld; ecsHost?: { dispose(): void } | null }) {
+  room.ecsHost?.dispose();
+  room.ecsHost = null;
+  clear(room.world);
+}
 
 /** A destroyed hull or fortification takes its crew with it, even if their client left. */
-const crewOfWrecks: Step = (game, room, now) => {
+const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   // A destroyed hull can arrive through motion before the client's death
   // command. Resolve its crew here even if that client disconnects.
   for (const pilot of room.pilots.values()) {
@@ -34,7 +59,7 @@ const crewOfWrecks: Step = (game, room, now) => {
 };
 
 /** Players silent for too long leave the room; their unplaced orders are refunded. */
-const absentPlayers: Step = (game, room, now) => {
+const absentPlayers: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const [id, pilot] of room.pilots)
     if (pilot.seen <= now - (game.resumable ? RESUME_MS : PRESENCE_MS)) {
       game.release(room, pilot);
@@ -51,7 +76,7 @@ const absentPlayers: Step = (game, room, now) => {
 };
 
 /** A transfer request whose people moved or that waited two minutes is cancelled. */
-const staleRequests: Step = (game, room, now) => {
+const staleRequests: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const request of room.requests.values())
     if (['signing', 'offered'].includes(request.status)) {
       const a = room.pilots.get(request.requester),
@@ -73,7 +98,7 @@ const staleRequests: Step = (game, room, now) => {
 };
 
 /** Wave start, then the end of a wave once every enemy is killed or escaped. */
-const waves: Step = (game, room, now) => {
+const waves: RoomSystem = (_world, _seconds, { game, room, now }) => {
   if (
     room.phase === 'prep' &&
     room.mission_started &&
@@ -115,7 +140,7 @@ const waves: Step = (game, room, now) => {
 };
 
 /** Effects and damage events older than 15 s, souls gone. */
-const pruneEvents: Step = (game, room, now) => {
+const pruneEvents: RoomSystem = (_world, _seconds, { game, room, now }) => {
   room.effects = room.effects.filter((effect: any) => effect.at > now - 15000);
   room.damageEvents = room.damageEvents
     .filter((damageEvent: any) => damageEvent.at > now - 15000)
@@ -124,7 +149,7 @@ const pruneEvents: Step = (game, room, now) => {
 };
 
 /** An empty wreck emits its crash once and leaves after 15 s. */
-const retireWrecks: Step = (game, room, now) => {
+const retireWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const [id, vehicle] of room.vehicles) {
     if (vehicle.state.hp <= 0 && !vehicle.seats.size) {
       if (!vehicle.crashEmitted) {
@@ -147,29 +172,35 @@ const retireWrecks: Step = (game, room, now) => {
 };
 
 /** Completed administrative records need no permanent archive on the server. */
-const closedRecords: Step = (game, room, now) => {
+const closedRecords: RoomSystem = (_world, _seconds, { game, room, now }) => {
   // Completed administrative records need no permanent archive on the server.
   for (const [id, request] of room.requests)
     if (!['signing', 'offered'].includes(request.status)) room.requests.delete(id);
 };
 
-export const ROOM_STEPS: readonly Step[] = [
-  (game, room, now) => game.sampleStats(room, now),
-  (game, room, now) => game.advanceGround(room, now),
-  (game, room, now) => game.advanceSentries(room, now),
-  (game, room, now) => game.expireOrdnance(room, now),
-  (game, room, now) => game.advanceParked(room, now),
-  (game, room, now) => game.vehicleContacts(room, now),
-  crewOfWrecks,
-  absentPlayers,
-  staleRequests,
-  waves,
-  (game, room, now) => game.advanceDeliveries(room, now),
-  (game, room, now) => game.advanceGroundDrops(room, now),
-  (game, room) => game.fleet(room),
-  (game, room) => game.base(room),
-  (game, room) => game.arena(room, 'purgatory'),
-  pruneEvents,
-  retireWrecks,
-  closedRecords,
-];
+const domain =
+  (method: string): RoomSystem =>
+  (_world, _seconds, { game, room, now }) =>
+    game[method](room, now);
+
+export const ROOM_SCHEDULE = new Schedule<RoomTick>()
+  .add('input', domain('sampleStats'))
+  .add('input', trackStructures)
+  .add('simulate', domain('advanceGround'))
+  .add('simulate', fireTurrets)
+  .add('simulate', domain('expireOrdnance'))
+  .add('physics', domain('advanceParked'))
+  .add('physics', domain('vehicleContacts'))
+  .add('rules', crewOfWrecks)
+  .add('rules', absentPlayers)
+  .add('rules', staleRequests)
+  .add('rules', waves)
+  .add('rules', domain('advanceDeliveries'))
+  .add('rules', domain('advanceGroundDrops'))
+  .add('replicate', (_world, _seconds, { game, room }) => game.fleet(room))
+  .add('replicate', (_world, _seconds, { game, room }) => game.base(room))
+  .add('replicate', (_world, _seconds, { game, room }) => game.arena(room, 'purgatory'))
+  // What was sent long enough ago is forgotten.
+  .add('replicate', pruneEvents)
+  .add('replicate', retireWrecks)
+  .add('replicate', closedRecords);

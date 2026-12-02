@@ -7,7 +7,6 @@ import { baseWorld } from '../../office/base.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { damageBarricade } from '../ground-defense-state.ts';
 import { feedingPoint } from '../ground-defense-state.ts';
-import { fireGroundSentries } from '../ground-sentry.ts';
 import { floorStructures } from '../ground-defense-state.ts';
 import { groundCommand } from '../ground-defense-state.ts';
 import { groundFlow } from '../ground-defense-state.ts';
@@ -15,9 +14,7 @@ import { heavyDcaMuzzle } from '../fixed-dca.ts';
 import { howitzerMuzzle } from '../howitzer-geometry.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { isFortification } from '../ground-fortifications.ts';
-import { isTurret, turretSource, turretSpec } from '../ground-sentry.ts';
 import { money } from '../../common/balance.ts';
-import { swarmFrame } from '../../waves/waves.ts';
 import { MAX_ORDNANCE, requireGame } from '../../app/server/game.js';
 
 export const groundMethods = {
@@ -61,77 +58,6 @@ export const groundMethods = {
     };
     const roster = this.plan(room).roster;
     advanceGroundCrowd(room.groundAgents, roster, room.kills, previous, elapsed, world);
-  },
-  advanceSentries(this: any, room: any, now: any) {
-    if (
-      room.phase !== 'combat' ||
-      !room.groundDefense.structures.some(
-        (structure: any) => isTurret(structure.kind) && structure.hp > 0 && structure.ammo >= 1,
-      )
-    )
-      return;
-    // Ticks at half the fastest live cadence, so that an exact cadence never falls behind.
-    const fastest = Math.min(
-      ...room.groundDefense.structures
-        .filter((structure: any) => isTurret(structure.kind))
-        .map((structure: any) => {
-          const spec = turretSpec(structure.kind);
-          return spec.exactCadence ? spec.intervalMs / 2 : spec.intervalMs;
-        }),
-    );
-    if (now - room.sentryClock < fastest) return;
-    room.sentryClock = now;
-    const plan = this.plan(room);
-    const frames = swarmFrame(plan.roster, (now - room.started) / 1000, room.groundAgents);
-    const targets = frames.map((frame: any, index: any) =>
-      frame && !room.kills.has(index) && (room.enemyDamage[index] || 0) < plan.roster[index].hp
-        ? { id: index, p: frame.p, dead: false }
-        : null,
-    );
-    // A Gatling may owe several rounds per server tick (dueShots in ground-sentry.ts):
-    // one effect per turret and tick carries the count, the client spreads them over time.
-    const bursts = new Map();
-    const fired = fireGroundSentries(
-      room.groundDefense.structures,
-      targets,
-      now,
-      (target: any, sentry: any, damage: any) => {
-        const id = target.id;
-        this.creditEnemy(
-          room,
-          turretSource(sentry.kind),
-          id,
-          plan.roster[id],
-          damage * room.balance.damage,
-        );
-        room.enemyDamage[id] = (room.enemyDamage[id] || 0) + damage * room.balance.damage;
-        if (room.enemyDamage[id] >= plan.roster[id].hp) {
-          this.defeatEnemy(room, id, target.p);
-          target.dead = true;
-        }
-        const burst = bursts.get(sentry.id);
-        if (burst) {
-          burst.shots++;
-          burst.target = target.p;
-          return;
-        }
-        const effect: Record<string, any> = {
-          id: ++room.effectSeq,
-          kind: 'sentry-shot',
-          sentry: sentry.id,
-          p: [sentry.position[0], (sentry.y || 0) + 0.03, sentry.position[1]],
-          target: target.p,
-          at: now,
-        };
-        if (turretSpec(sentry.kind).exactCadence) {
-          effect.turret = sentry.kind;
-          effect.shots = 1;
-          bursts.set(sentry.id, effect);
-        }
-        room.effects.push(effect);
-      },
-    );
-    if (fired) room.groundDefense.revision++;
   },
   groundDefenseCommand(this: any, r: any, p: any, request: any) {
     // The pilot may place a defense while driving, but the server uses only
