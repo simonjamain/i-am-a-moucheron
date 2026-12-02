@@ -1,3 +1,4 @@
+import { createGunfire } from '../../combat/client/gunfire.ts';
 import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
 import { createExplosion } from '../../combat/client/explosion.ts';
 import { createProjectileStep } from '../../combat/client/projectile-step.ts';
@@ -4379,68 +4380,69 @@ function updateOthers(dt) {
         if (key.startsWith(k + ':')) postHighlights.delete(key);
     }
 }
-function bullet(
-  pos,
-  dir,
-  color = TRACER_COLOR,
-  owned = false,
-  aa = false,
-  muzzleNode = null,
-  tag = null,
-) {
-  muzzleNode ??= owned && localPlayer.vehicle ? nearestWeaponMuzzle(T, me, pos) : null;
-  if (muzzleNode) pos = muzzleNode.getWorldPosition(new T.Vector3());
-  if (owned && !aa && localPlayer.vehicle) {
-    if (
-      aircraftFire.available(
-        localPlayer.vehicle.id,
-        localPlayer.seat,
-        localPlayer.vehicle.supplies,
-        currentAmmoKey(),
-      ) < 1
-    )
-      return;
-    const launch = {
-      vehicle: localPlayer.vehicle.id,
-      wave: snap?.wave,
-      weapon: currentAmmoKey(),
-      projectile:
-        localPlayer.vehicle.type === 'castor'
-          ? 'castorGun'
-          : localPlayer.vehicle.type === 'tank'
-            ? TANK_MG[currentAmmoKey()].projectile
-            : 'mg',
-      baseDamage:
-        localPlayer.vehicle.type === 'castor'
-          ? CASTOR_GUN_DAMAGE
-          : localPlayer.vehicle.type === 'tank'
-            ? TANK_MG[currentAmmoKey()].damage
-            : 75,
-      velocity:
-        localPlayer.seat === 'pilot'
-          ? vel.clone()
-          : new T.Vector3().fromArray(localPlayer.vehicle.state.v),
-    };
-    const vehicle = localPlayer.vehicle.id,
-      seat = localPlayer.seat,
-      origin = pos.clone(),
-      direction = dir.clone();
-    if (aircraftFire.fire(vehicle, seat, localPlayer.vehicle.supplies, currentAmmoKey()))
-      emitBullet(
-        origin,
-        direction,
-        vehicleColor(localPlayer.vehicle),
-        owned,
-        aa,
-        launch,
-        muzzleNode,
-        false,
-        tag,
-      );
-    return;
-  }
-  return emitBullet(pos, dir, color, owned, aa, null, muzzleNode, false, tag);
-}
+const { bullet, emitBullet, shoot } = createGunfire({
+  get aircraftFire() {
+    return aircraftFire;
+  },
+  get combatEffects() {
+    return combatEffects;
+  },
+  get currentAmmoKey() {
+    return currentAmmoKey;
+  },
+  get gunSalvos() {
+    return gunSalvos;
+  },
+  get id() {
+    return id;
+  },
+  get localPlayer() {
+    return localPlayer;
+  },
+  get me() {
+    return me;
+  },
+  get roundsFired() {
+    return roundsFired;
+  },
+  set roundsFired(value) {
+    roundsFired = value;
+  },
+  get scene() {
+    return scene;
+  },
+  get shotSequence() {
+    return shotSequence;
+  },
+  set shotSequence(value) {
+    shotSequence = value;
+  },
+  get snap() {
+    return snap;
+  },
+  get sound() {
+    return sound;
+  },
+  get spitSoundAt() {
+    return spitSoundAt;
+  },
+  set spitSoundAt(value) {
+    spitSoundAt = value;
+  },
+  get tracerPool() {
+    return tracerPool;
+  },
+  get trails() {
+    return trails;
+  },
+  get vehicleColor() {
+    return vehicleColor;
+  },
+  get vel() {
+    return vel;
+  },
+});
+
 // Rounds this player has fired, in the order they left (reported in the motion state).
 let roundsFired = 0;
 // Ricochets off moving surfaces (tank, beetle), reported for the other players for a short while.
@@ -4497,89 +4499,6 @@ function sentryShotVisual(sentry, target, fallback, silent) {
     emitBullet(origin, direction, TRACER_COLOR, false, false, null, null, silent);
     combatEffects.muzzle(origin, direction);
   }
-}
-function emitBullet(
-  pos,
-  dir,
-  color,
-  owned,
-  aa,
-  launch = null,
-  muzzleNode = null,
-  silent = false,
-  tag = null,
-) {
-  const stamp = performance.now(),
-    cue = stamp - spitSoundAt >= 40 || aa;
-  if (!localPlayer.respawnAt && cue && !silent) {
-    sound.play(aa ? 'flak' : 'shot', pos, { ref: aa ? 35 : 12 });
-    spitSoundAt = stamp;
-  }
-  if (trails.length >= 256) {
-    const old = trails.shift();
-    scene.remove(old.m);
-    old.m.userData.dispose();
-  }
-  const m = tracerPool.acquire(pos, dir, color, aa);
-  if (!m) return;
-  if ((owned || muzzleNode) && cue) combatEffects.muzzle(pos, dir, muzzleNode);
-  if (muzzleNode) {
-    let root = muzzleNode;
-    while (root.parent && root.parent !== scene) root = root.parent;
-    root.userData.gunFiredUntil = performance.now() + 100;
-  }
-  const typeId = launch?.projectile ?? (aa ? 'flak' : 'mg'),
-    kind = PROJECTILES[typeId];
-  const velocity = dir.clone().multiplyScalar(MAP.metres(kind.speed));
-  if (launch) velocity.add(launch.velocity);
-  else if (!aa && owned && localPlayer.vehicle)
-    velocity.add(
-      localPlayer.seat === 'pilot' ? vel : new T.Vector3().fromArray(localPlayer.vehicle.state.v),
-    );
-  trails.push({
-    m,
-    v: velocity,
-    life: kind.lifetime,
-    shell: aa,
-    travelled: 0,
-    fuse: MAP.metres(localPlayer.flakRange),
-    originVehicle: launch?.vehicle || localPlayer.vehicle?.id || null,
-    owned,
-    shot: id + (launch?.weapon === 'dcaRapid' ? ':rapid:' : ':') + ++shotSequence,
-    wave: launch?.wave ?? snap?.wave,
-    projectile: typeId,
-    bounces: 0,
-    // Own rounds are numbered (reported in `rounds`); another player's carry their number.
-    shooter: owned ? id : (tag?.shooter ?? null),
-    round: owned && !aa ? ++roundsFired : (tag?.round ?? null),
-    baseDamage: launch?.baseDamage ?? kind.damage,
-    weapon: launch?.weapon,
-    authorization: launch?.authorization,
-  });
-  if (trails.length > 256) {
-    const old = trails.shift();
-    scene.remove(old.m);
-    old.m.userData.dispose();
-  }
-  return trails.at(-1).shot;
-}
-function shoot(forward) {
-  if (localPlayer.vehicle?.type === 'spitfire') {
-    const count = Math.min(
-      6,
-      aircraftFire.available(
-        localPlayer.vehicle.id,
-        localPlayer.seat,
-        localPlayer.vehicle.supplies,
-        currentAmmoKey(),
-      ),
-    );
-    if (count)
-      gunSalvos.enqueue(localPlayer.vehicle.id + ':' + localPlayer.seat, performance.now(), count);
-    return;
-  }
-  const muzzle = nextPilotMuzzle(T, me);
-  if (muzzle) bullet(muzzle, spreadDirection(T, forward), TRACER_COLOR, true);
 }
 // Targets of shots in Saint Pierre's sky (docs/purgatory-sky.md), drawn only there.
 function purgatoryTargets() {
