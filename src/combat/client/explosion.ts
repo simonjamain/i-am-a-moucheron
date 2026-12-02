@@ -1,0 +1,74 @@
+// A shell's blast where it bursts (flak fuse or impact): its sound and flash, the damage to the
+// insects, vehicles and players it reaches in the open, and the sky's souls. The game hands its
+// state through `ExplosionContext` (src/app/client/client.js).
+import type * as THREE from 'three/webgpu';
+import type { Three } from '../../common/types.ts';
+import { FLAK, MAP } from '../../common/scale.ts';
+import { blastDamage } from '../combat.ts';
+
+export interface ExplosionContext {
+  T: Three;
+  snap: any;
+  insects: Map<number, THREE.Object3D>;
+  localKills: Set<number>;
+  fleetModels: Map<string, THREE.Object3D>;
+  effectSeen: Set<string>;
+  sound: { play(name: string, at?: unknown, options?: object): void };
+  combatEffects: { blast(point: THREE.Vector3, radius: number): void };
+  solidRayDistance(ray: THREE.Ray, far: number): number;
+  skyBlastHits(point: THREE.Vector3, radius: number): unknown[];
+  reportSkyHits(shot: string, hits: unknown[]): void;
+  action(path: string, body: object): unknown;
+  damageEnemy(...args: unknown[]): void;
+  /** Players on foot or at a turret, where a blast can reach them. */
+  pilotPositions(): { id: string; position: THREE.Vector3 }[];
+}
+
+export function createExplosion(ctx: ExplosionContext): (b: any, point: THREE.Vector3) => void {
+  function explosion(b: any, point: THREE.Vector3): void {
+    const radius = MAP.metres(FLAK.lightRadius);
+    ctx.reportSkyHits(b.shot, ctx.skyBlastHits(point, radius));
+    ctx.combatEffects.blast(point, radius);
+    ctx.effectSeen.add(b.shot);
+    ctx.sound.play('crash', point, { ref: 22 });
+    ctx.action('blast', { shot: b.shot, p: point.toArray(), radius });
+    const exposed = (position: THREE.Vector3): boolean => {
+      const delta = position.clone().sub(point),
+        length = delta.length();
+      if (length < 1e-9) return true;
+      // Ignore the surface the blast stands on (3 cm) and the target's own (2 cm).
+      const skip = MAP.metres(0.03),
+        dir = delta.normalize();
+      const ray = new ctx.T.Ray(point.clone().addScaledVector(dir, skip), dir);
+      return ctx.solidRayDistance(ray, length - skip - MAP.metres(0.02)) === Infinity;
+    };
+    for (const [enemy, g] of ctx.insects) {
+      if (
+        b.wave !== ctx.snap.wave ||
+        ctx.localKills.has(enemy) ||
+        g.position.distanceTo(point) > radius ||
+        !exposed(g.position)
+      )
+        continue;
+      ctx.damageEnemy(
+        enemy,
+        blastDamage(g.position.distanceTo(point), radius),
+        b.shot + ':' + enemy,
+        g.position,
+      );
+    }
+    for (const v of ctx.snap?.vehicles || []) {
+      const g = ctx.fleetModels.get(v.id);
+      if (!g?.visible) continue;
+      const damage = blastDamage(g.position.distanceTo(point), radius);
+      if (damage && exposed(g.position))
+        ctx.action('friendly-hit', { vehicle: v.id, shot: b.shot + ':' + v.id, amount: damage });
+    }
+    for (const { id, position } of ctx.pilotPositions()) {
+      const amount = blastDamage(position.distanceTo(point), radius);
+      if (amount && exposed(position))
+        ctx.action('friendly-hit', { target: id, shot: b.shot + ':' + id, amount });
+    }
+  }
+  return explosion;
+}

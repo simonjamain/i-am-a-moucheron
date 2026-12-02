@@ -86,7 +86,12 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
   (`src/vehicles/client/running-gear.ts`).
 - 5d : pas des projectiles (`src/combat/client/projectile-step.ts`) et rejeu des tirs des
   autres joueurs (`src/combat/client/remote-shots.ts`) sortis de `client.js`, avec un contexte
-  à accesseurs ; plus aucun test ne lit le texte de `client.js`.
+  à accesseurs ; plus aucun test ne lit le texte de `client.js`. Explosion d'obus
+  (`src/combat/client/explosion.ts`, avec test).
+- 5e : `localPlayer` regroupe l'état du joueur local (`vehicle`, `seat`, `turret`, `onFoot`,
+  `respawnAt`, `hp`, `landed`, `gas`, `wing`, `engine`, `heliCollective`, `heliRotorPower`,
+  `cooldown`, `shooting`, `damageCd`), 658 références converties par un codemod sur l'AST
+  (parseur de rolldown, `rolldown/experimental`).
 
 Prochaines tranches, dans l'ordre :
 
@@ -97,5 +102,7 @@ Prochaines tranches, dans l'ordre :
    l'engin piloté, comme sur le serveur).
 2. **Montée et descente** par `setOwner` (une seule entité qui change de propriétaire au
    lieu d'un `DrivenVehicle` à part).
-3. Reste du combat : `bullet`, `emitBullet`, `explosion`, armes lourdes (`fireHeavy`,
-   `heavyWorld`), sur le modèle de `projectile-step.ts`.
+3. Reste du combat : `bullet`, `emitBullet`, armes lourdes (`fireHeavy`, `heavyWorld`),
+   sur le modèle de `projectile-step.ts`, en passant `localPlayer`.
+4. Étendre `localPlayer` aux visées et vues du joueur (`turretAim`, `selectedSeat`,
+   `castorTacticalView`…) avec le même codemod, puis sortir `physics()` et `updateVehicles`.
