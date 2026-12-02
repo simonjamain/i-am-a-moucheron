@@ -1,3 +1,4 @@
+import { createBoarding } from '../../vehicles/client/boarding.ts';
 import { createCombatFrame } from '../../combat/client/combat-frame.ts';
 import { createDeathSequence } from '../../player/client/death-sequence.ts';
 import { createPostAim } from '../../vehicles/client/post-aim.ts';
@@ -258,6 +259,24 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game's state on this client: data for what changes, accessors for the rest. The
 // modules moved out of this file receive it as their context (docs/code-structure.md).
 const game = {
+  get castCamera() {
+    return castCamera;
+  },
+  get chooseEquipment() {
+    return chooseEquipment;
+  },
+  get interactionTiming() {
+    return interactionTiming;
+  },
+  get ownMissileMotion() {
+    return ownMissileMotion;
+  },
+  get skidReport() {
+    return skidReport;
+  },
+  get submitDeath() {
+    return submitDeath;
+  },
   get SKID_REPORT_MS() {
     return SKID_REPORT_MS;
   },
@@ -1318,45 +1337,36 @@ function baseIntent() {
 function selfBase() {
   return game.baseArena?.bodies.find((b) => b.entity === game.id && !b.gone);
 }
-function assignedBay() {
-  return aircraftBay(game.snap?.pilots.find((p) => p.id === game.id)?.bay || 0);
-}
-async function chooseVehicle(vehicle, seat = vehicle?.entrySeat || 'pilot') {
-  if (!vehicle || game.boardingBusy || game.boardingSelectionBusy) return;
-  localPlayer.selectedEquipment = null;
-  localPlayer.selectedVehicle = vehicle.id;
-  localPlayer.selectedSeat = seat;
-  game.boardingOpen = false;
-  game.boardingSelectionBusy = true;
-  const timing = beginBoardingFeedback('vehicle', seat);
-  releaseMouse();
-  renderPaper();
-  try {
-    timing.mark('request');
-    const response = await api('vehicle-select', {
-      id: game.id,
-      vehicle: vehicle.id,
-      seat,
-      ground: groundReport(),
-    });
-    timing.mark('confirmed');
-    accept(response);
-    const confirmed = game.snap.pilots.find((p) => p.id === game.id);
-    game.boardingOpen =
-      confirmed?.mode === 'foot' &&
-      confirmed.state.boarding?.vehicle === vehicle.id &&
-      confirmed.state.boarding?.seat === seat;
-    renderPaper();
-  } catch (e) {
-    game.boardingOpen = false;
-    notify(e.message, 3);
-    renderPaper();
-  } finally {
-    game.boardingSelectionBusy = false;
-    renderPaper();
-    finishBoardingFeedback(timing, game.boardingOpen ? 'ready' : 'failed');
-  }
-}
+const {
+  optimisticExit,
+  chooseVehicle,
+  vehicleAction,
+  interactVehicle,
+  useAimedPost,
+  beginBoardingFeedback,
+  finishBoardingFeedback,
+  castorBuilder,
+  localMotion,
+  remainingFuel,
+  hasAmmo,
+  currentAmmoKey,
+  crash,
+  flightPassage,
+  heliGunnerView,
+  heliAimPoint,
+  turretDirection,
+  clampTurretPitch,
+  weaponDirection,
+  airViewCamera,
+  groundCamera,
+  vehicleColor,
+  stationLabel,
+  stationSphere,
+  usableStation,
+  postHighlight,
+  installationModel,
+  assignedBay,
+} = createBoarding(game);
 
 // Shared ground camera: yaw is world-space in both scenes; baseIntent maps back to deck coordinates.
 const groundView = {
@@ -1507,37 +1517,6 @@ function walkerSteps(body, speed, at, key, ref) {
   if (footstepsAudible(body, speed, STEP_MIN_SPEED))
     sound.play('step', at, { key, cooldown: Math.max(0.18, STEP_STRIDE / speed), ref });
 }
-function groundCamera(cam, position, dt, purg = false) {
-  const name = purg ? 'purgatory' : 'base',
-    changed = groundView.scene !== name;
-  if (changed) {
-    groundView.scene = name;
-    groundView.yaw = purg ? 0 : Math.PI;
-    groundView.pitch = GROUND_VIEW_PITCH;
-  }
-  const viewScale = (purg ? WALK_WORLDS.purgatory : WALK_WORLDS.office).sceneScale;
-  const {
-    target,
-    eye: desired,
-    forward,
-    tilted,
-  } = shoulderCamera(T, position, groundView.yaw, groundView.pitch, groundView.distance, viewScale);
-  // Pull the camera in before solid office furniture instead of looking through it, also
-  // after the easing (a pulled-in camera must not glide through the obstacle).
-  const cast = castCamera();
-  desired.copy(clearEye(target, desired, cast));
-  if (changed) cam.position.copy(desired);
-  else cam.position.lerp(desired, 1 - Math.exp(-14 * dt));
-  cam.position.copy(clearEye(target, cam.position, cast));
-  cam.up.set(0, 1, 0);
-  // Looking above the reachable orbit: the camera stays low and tilts up.
-  if (tilted)
-    cam.lookAt(cam.position.clone().addScaledVector(forward, groundView.distance * viewScale));
-  else cam.lookAt(target);
-  cam.updateMatrixWorld();
-  cam.aspect = innerWidth / innerHeight;
-  cam.updateProjectionMatrix();
-}
 
 const walkRelay = { epoch: null, seq: 0, events: 0, pending: [] };
 function groundReport() {
@@ -1596,51 +1575,6 @@ function track(peer) {
   if (!motionTracks.has(peer))
     motionTracks.set(peer, new MotionTrack({ teleportDistance: MAP.metres(35) }));
   return motionTracks.get(peer);
-}
-function localMotion() {
-  const a = localPlayer.respawnAt ? game.soulArena : localPlayer.onFoot ? game.baseArena : null,
-    self = a?.bodies.find((b) => b.entity === game.id && !b.gone);
-  return {
-    p: game.me.position.toArray(),
-    q: game.me.quaternion.toArray(),
-    v: vel.toArray(),
-    hp: Math.max(0, Math.min(VEHICLES[localPlayer.vehicle?.type]?.maxHP || 100, localPlayer.hp)),
-    type: localPlayer.vehicle?.type,
-    collective:
-      isRotorcraft(localPlayer.vehicle?.type) && localPlayer.seat === 'pilot'
-        ? localPlayer.heliCollective
-        : localPlayer.vehicle?.state.collective || 0,
-    rotorPower: localPlayer.heliRotorPower,
-    wing: localPlayer.wing,
-    engine: localPlayer.engine,
-    fire: !localPlayer.respawnAt && localPlayer.shooting,
-    rounds: game.roundsFired,
-    skids: skidReport(performance.now()),
-    vehicle: localPlayer.vehicle?.id || null,
-    seat: localPlayer.seat,
-    soul: localPlayer.respawnAt ? game.soulBody : null,
-    landed: localPlayer.landed,
-    gas: localPlayer.gas,
-    trailerAngle: localPlayer.vehicle?.state.trailerAngle || 0,
-    trailerPitch: localPlayer.vehicle?.state.trailerPitch || 0,
-    steer: localPlayer.vehicle?.state.steer || 0,
-    omega: omega.toArray(),
-    turret: localPlayer.turret,
-    turretDirection: weaponDirection().toArray(),
-    aimPoint:
-      localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot'
-        ? heliAimPoint()
-        : undefined,
-    // Own guided missile, so that other players draw it where it really flies.
-    missile: ownMissileMotion(),
-    ground: self
-      ? {
-          scene: localPlayer.respawnAt ? 'soul' : 'base',
-          epoch: a.epoch,
-          body: bodyMotion(self),
-        }
-      : null,
-  };
 }
 const {
   fireRapidDca,
@@ -2222,49 +2156,6 @@ async function action(path, extra = {}) {
 }
 const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse });
 const forecastScene = new WaveForecastScene(T, scene, textLabel);
-function castorBuilder() {
-  // Castor volant: pilot and passengers drop below the helicopter.
-  if (
-    localPlayer.vehicle?.type === 'flyingcastor' &&
-    !localPlayer.respawnAt &&
-    localPlayer.vehicle.state.hp > 0
-  ) {
-    const x = game.me.position.x,
-      y = game.me.position.y - VEHICLES.flyingcastor.gear,
-      z = game.me.position.z;
-    return {
-      air: true,
-      x,
-      y,
-      z,
-      yaw: headingOf(game.me.quaternion.toArray()),
-      landingY: airdropSurface(colliders, x, z, Math.max(0, y)),
-      grounded: false,
-      parachute: false,
-    };
-  }
-  if (
-    localPlayer.vehicle?.type !== 'castor' ||
-    localPlayer.seat !== 'pilot' ||
-    localPlayer.respawnAt
-  )
-    return null;
-  const rear = new T.Vector3(0, 0, VEHICLES.castor.length * 0.5 * ACTOR_UNIT)
-    .applyQuaternion(game.me.quaternion)
-    .add(game.me.position);
-  return {
-    x: game.me.position.x,
-    y: game.me.position.y - VEHICLES.castor.gear,
-    z: game.me.position.z,
-    grounded: localPlayer.landed,
-    parachute: false,
-    rear: [rear.x, rear.z],
-    direction: new T.Vector3(0, 0, 1)
-      .applyQuaternion(game.me.quaternion)
-      .toArray()
-      .filter((_, i) => i !== 1),
-  };
-}
 const groundDefenseUI = new GroundDefenseUI({
   T,
   scene,
@@ -2657,18 +2548,6 @@ function notify(m, t = 2) {
   $('notice').textContent = m;
   game.msgUntil = performance.now() + t * 1000;
 }
-function crash() {
-  if (game.deathPending) return;
-  if (!game.spectating) freezeObservation('office');
-  localPlayer.respawnAt = 1;
-  game.deathPending = true;
-  aircraftFire.invalidate();
-  gunSalvos.clear();
-  localPlayer.hp = 0;
-  localPlayer.shooting = false;
-  game.me.visible = false;
-  submitDeath();
-}
 async function submitDeath() {
   if (!game.deathPending) return;
   try {
@@ -2858,17 +2737,6 @@ function setSkyView(on) {
 }
 // Where this player's flight came up from the office (null: it never did).
 
-/** Sky passage of the local flight: true when it was moved back over the room. */
-function flightPassage(previousY, p) {
-  const base = OFFICE_LAYOUT.base;
-  const passage = skyPassage(previousY, p, game.flightEntry, OFFICE_LAYOUT.bounds, {
-    x: base.originX,
-    z: base.originZ,
-  });
-  game.flightEntry = passage.entry;
-  if (passage.crossed === 'up') notify('Au-dessus des nuages · le ciel de Saint Pierre', 3);
-  return passage.moved;
-}
 // Saint Pierre's cloud lies in the office's world (src/office/arena-frame.ts): same camera range.
 const purgCamera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40),
   soulMeshes = new Map();
@@ -2906,141 +2774,6 @@ const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
 const turrets = [];
 
 const tankCannonSeat = () => localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon';
-function clampTurretPitch(value, min, max) {
-  const antiAir =
-    isFixedDca(game.stations[localPlayer.turret]?.kind) ||
-    (localPlayer.vehicle?.type === 'flaktruck' && localPlayer.seat === 'cannon');
-  return T.MathUtils.clamp(value, antiAir ? FLAK.minPitch : min, antiAir ? FLAK.maxPitch : max);
-}
-function turretDirection(aim = turretAim) {
-  return new T.Vector3(
-    -Math.sin(aim.yaw) * Math.cos(aim.pitch),
-    Math.sin(aim.pitch),
-    -Math.cos(aim.yaw) * Math.cos(aim.pitch),
-  );
-}
-function weaponDirection() {
-  if (localPlayer.vehicle?.type === 'castor' && localPlayer.seat === 'pilot')
-    return mouseDirection.clone();
-  if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'pilot')
-    return hullGunDirection(T, game.me.quaternion, mouseDirection);
-  if (isRotorcraft(localPlayer.vehicle?.type) && localPlayer.seat === 'pilot')
-    return new T.Vector3(0, 0, -1).applyQuaternion(game.me.quaternion);
-  const d = turretDirection(
-    localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot'
-      ? heliTurretAim
-      : turretAim,
-  );
-  return localPlayer.vehicle && localPlayer.seat !== 'pilot'
-    ? d.applyQuaternion(game.me.quaternion)
-    : d;
-}
-// Player-facing names: only real DCA posts are called DCA.
-function stationLabel(st) {
-  if (!st) return 'Poste';
-  return isFixedDca(st.kind)
-    ? SHOP[st.kind].name
-    : st.kind === 'antitank'
-      ? 'Canon lourd anti-matériel'
-      : st.name || FORTIFICATIONS[st.kind]?.name || 'Poste';
-}
-async function vehicleAction(path, extra = {}) {
-  if (game.vehicleBusy || localPlayer.respawnAt) return;
-  const exiting = path === 'vehicle-exit' || (path === 'turret' && localPlayer.turret >= 0);
-  const backup = exiting ? optimisticExit() : null;
-  game.vehicleBusy = true;
-  try {
-    const result = await api(path, {
-      id: game.id,
-      ground: groundReport(),
-      damageSince: game.damageSeen,
-      ...extra,
-    });
-    localPlayer.optimisticExitPending = false;
-    accept(result, true);
-    captureMouse();
-  } catch (e) {
-    if (backup) backup();
-    notify(e.message, 3);
-  } finally {
-    localPlayer.optimisticExitPending = false;
-    game.vehicleBusy = false;
-  }
-}
-function optimisticExit() {
-  const previous = {
-    snap: game.snap,
-    onFoot: localPlayer.onFoot,
-    myVehicle: localPlayer.vehicle,
-    crewSeat: localPlayer.seat,
-    turretIndex: localPlayer.turret,
-    landed: localPlayer.landed,
-    bodies: game.baseArena.bodies,
-  };
-  const self = game.snap.pilots.find((p) => p.id === game.id),
-    vehicle = localPlayer.vehicle,
-    pose = vehicle ? (localPlayer.seat === 'pilot' ? localMotion() : vehicle.state) : null,
-    // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
-    // that moves, on the ground or not: where it is, carrying its speed.
-    grounded = vehicle
-      ? !!(localPlayer.seat === 'pilot' ? localPlayer.landed : vehicle.state.landed) &&
-        Math.hypot(...pose.v) <= MAP.metres(3)
-      : true,
-    p = vehicle
-      ? grounded
-        ? exitSpot({ ...vehicle, state: pose }, localPlayer.seat, game.office.decor)
-        : { x: pose.p[0], y: pose.p[1], z: pose.p[2] }
-      : stationExit(game.stations[localPlayer.turret]);
-  const walkSpawn = {
-    x: (p.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
-    z: (OFFICE_LAYOUT.base.originZ - p.z) / ACTOR_UNIT,
-    y: p.y,
-    parachute: false,
-    airborne: !grounded,
-    vx: pose?.v[0] || 0,
-    vy: pose?.v[1] || 0,
-    vz: pose?.v[2] || 0,
-  };
-  const body = baseBody({ ...self, walkSpawn }, Date.now() + game.clockOffset);
-  game.baseArena.bodies = [...game.baseArena.bodies.filter((b) => b.entity !== game.id), body];
-  game.snap = structuredClone(game.snap);
-  const preview = game.snap.pilots.find((p) => p.id === game.id);
-  preview.mode = 'foot';
-  preview.vehicle_id = null;
-  preview.seat = null;
-  preview.state.turret = null;
-  for (const v of game.snap.vehicles) v.seats = v.seats.filter((s) => s.pilot !== game.id);
-  localPlayer.onFoot = true;
-  aircraftFire.invalidate();
-  localPlayer.vehicle = null;
-  localPlayer.seat = null;
-  localPlayer.turret = -1;
-  localPlayer.landed = false;
-  groundView.scene = '';
-  localPlayer.optimisticExitPending = true;
-  return () => {
-    game.snap = previous.snap;
-    localPlayer.onFoot = previous.onFoot;
-    localPlayer.vehicle = previous.myVehicle;
-    localPlayer.seat = previous.crewSeat;
-    localPlayer.turret = previous.turretIndex;
-    localPlayer.landed = previous.landed;
-    game.baseArena.bodies = previous.bodies;
-    localPlayer.optimisticExitPending = false;
-  };
-}
-function interactVehicle() {
-  if (localPlayer.vehicle) {
-    vehicleAction('vehicle-exit', { state: localMotion() });
-    return;
-  }
-  if (localPlayer.turret >= 0) {
-    vehicleAction('turret');
-    return;
-  }
-  if (useAimedPost()) return;
-  notify(game.aimedPost ? 'Ce poste est occupé.' : 'Visez le poste à occuper, puis cliquez.', 2);
-}
 $('vehicleInteract').onclick = interactVehicle;
 $('parachuteToggle').onclick = () => {
   if (toggleParachute(selfBase())) renderShop();
@@ -3051,29 +2784,6 @@ $('turretFire').onpointerdown = (e) => {
   game.uiWeaponFire = true;
 };
 $('turretFire').onpointerup = $('turretFire').onpointercancel = () => (game.uiWeaponFire = false);
-// Castor volant vertical view: straight down under the helicopter, its nose
-// at the top of the screen. The eye stays at a fixed height above the landing
-// surface (wheel: zoom), so the drop preview keeps its size at any altitude.
-function airViewCamera(dt) {
-  const yaw = headingOf(game.me.quaternion.toArray());
-  const ground = airdropSurface(
-    colliders,
-    game.me.position.x,
-    game.me.position.z,
-    Math.max(0, game.me.position.y - VEHICLES.flyingcastor.gear),
-  );
-  const eye = new T.Vector3(
-    game.me.position.x,
-    ground + localPlayer.airViewHeight,
-    game.me.position.z,
-  );
-  followMoving(camera.position, eye, new T.Vector3(vel.x, 0, vel.z), 10, dt);
-  camera.up
-    .lerp(new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), 1 - Math.exp(-10 * dt))
-    .normalize();
-  camera.lookAt(camera.position.clone().add(new T.Vector3(0, -1, 0)));
-  camera.updateMatrixWorld();
-}
 const { updateVehicles, updateOthers, vehicleModel, renderCrew } = createVehicleFrame(game);
 
 $('fuseMinus').onclick = () =>
@@ -3093,70 +2803,10 @@ const { updateBaseWorld } = createBaseWorld(game);
 
 const postHighlights = new Map();
 const postRay = new T.Raycaster();
-/** Station (fixed defence or bed) usable from where the player stands. */
-function usableStation(st, w, body) {
-  if (st.kind === 'bed') return !!body.grounded && bedAccess(w, st);
-  return (isFixedDca(st.kind) || (isFortification(st.kind) && st.hp > 0)) && stationAccess(w, st);
-}
 /** Smallest aiming sphere of a turret, in world units (its model is tiny). */
 const TURRET_AIM_RADIUS = 0.012;
-/** Aiming sphere of an installation, in world space (its bounding sphere, tightened). */
-function stationSphere(gun) {
-  if (!gun.userData.aimSphere) {
-    const box = new T.Box3();
-    gun.updateMatrixWorld(true);
-    gun.traverseVisible((o) => o.isMesh && box.expandByObject(o));
-    const sphere = box.getBoundingSphere(new T.Sphere());
-    sphere.radius *= 0.8;
-    gun.userData.aimSphere = sphere;
-  }
-  return gun.userData.aimSphere;
-}
 const { updateAimedPost } = createPostAim(game);
 
-function postHighlight(key) {
-  if (key.startsWith('turret:'))
-    return groundDefenseUI.sentries.get(key.slice(7))?.container.userData.highlight;
-  if (!key.startsWith('station:')) return postHighlights.get(key);
-  const [, index, slot] = key.split(':');
-  const gun = turrets[+index];
-  return gun && String(gun.userData.slot) === slot ? gun.userData.highlight : null;
-}
-/** Uses the aimed object when it is free (boarding form, station, bed); true when handled. */
-function useAimedPost() {
-  if (!game.aimedPost || !localPlayer.onFoot || localPlayer.vehicle || localPlayer.respawnAt)
-    return false;
-  if (game.aimedPost.turret) {
-    upgradeUI.openTurret(
-      game.aimedPost.turret,
-      game.snap.pilots.find((p) => p.id === game.id),
-    );
-    return upgradeUI.opened;
-  }
-  if (game.aimedPost.station !== undefined) {
-    const st = game.stations[game.aimedPost.station];
-    if (!st) return false;
-    if (st.kind === 'bed') {
-      bedUI.open(
-        st,
-        game.snap.pilots.find((p) => p.id === game.id),
-      );
-      return true;
-    }
-    if (
-      game.snap.pilots.some((p) => p.mode === 'turret' && p.state.turret === game.aimedPost.station)
-    )
-      return false;
-    chooseEquipment(game.aimedPost.station);
-    return true;
-  }
-  const { vehicle } = game.aimedPost;
-  const post = SEAT_POSTS[vehicle.type].find((p) => p.seats[0] === game.aimedPost.seat);
-  const seat = post && freeSeat(post, vehicle.seats);
-  if (!seat) return false;
-  chooseVehicle({ ...vehicle, entrySeat: seat }, seat);
-  return true;
-}
 function currentRoster() {
   return (
     game.snap?.roster || wavePlan(game.room, game.snap?.wave || 0, game.snap?.started || 0).roster
@@ -3559,44 +3209,8 @@ function disposeCorpse(corpse) {
   for (const m of corpse.materials) m.dispose();
 }
 
-// Issue #106: tracers no longer carry a per-vehicle colour.
-function vehicleColor() {
-  return new T.Color(TRACER_COLOR);
-}
-
 const deliveryModels = new Map();
-function remainingFuel() {
-  const supply = localPlayer.vehicle?.supplies;
-  if (!supply) return 300;
-  if (supply.servicing) return supply.fuel;
-  const age = Math.max(0, (performance.now() - (game.snap.receivedAt || performance.now())) / 1000);
-  const consumption = isRotorcraft(localPlayer.vehicle.type)
-    ? (localPlayer.seat === 'pilot' ? localPlayer.landed : localPlayer.vehicle.state.landed)
-      ? 0
-      : 1
-    : localPlayer.seat === 'pilot'
-      ? localPlayer.gas
-      : localPlayer.vehicle.state.gas || 0;
-  const powered =
-    localPlayer.seat === 'pilot' ? localPlayer.engine : localPlayer.vehicle.state.engine;
-  return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
-}
-function installationModel(st) {
-  const g = st.kind === 'bed' ? makeBed(T) : makeServiceStation(T, st.kind);
-  g.position.set(st.x, st.y, st.z);
-  g.scale.setScalar(MAP.ratio);
-  scene.add(g);
-  return g;
-}
 
-function heliAimPoint() {
-  const direction = weaponDirection(),
-    origin = camera.position.clone(),
-    ray = new T.Ray(origin, direction);
-  const reach = MAP.metres(250);
-  const distance = Math.min(reach, solidRayDistance(ray, reach));
-  return origin.addScaledVector(direction, distance).toArray();
-}
 const {
   activeMissile,
   useHeliMissile,
@@ -3609,39 +3223,6 @@ const {
   updateOrdnance,
 } = createHeavyWeapons(game);
 
-function heliGunnerView(mount, dir, up) {
-  mount.updateWorldMatrix(true, true);
-  const muzzle = mount.userData.muzzle.getWorldPosition(new T.Vector3());
-  const right = dir.clone().cross(up).normalize();
-  return {
-    eye: muzzle
-      .clone()
-      .addScaledVector(dir, -MAP.metres(0.7))
-      .addScaledVector(right, -MAP.metres(0.25))
-      .addScaledVector(up, MAP.metres(0.15)),
-    target: muzzle.clone().addScaledVector(dir, MAP.metres(250)),
-    muzzle,
-  };
-}
-function currentAmmoKey() {
-  if (localPlayer.vehicle?.type === 'helicopter')
-    return localPlayer.seat === 'pilot' ? 'rocket' : 'copilot';
-  if (localPlayer.vehicle?.type === 'flaktruck') return 'proximity';
-  return localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon'
-    ? 'coax'
-    : localPlayer.seat;
-}
-function hasAmmo() {
-  return (
-    !localPlayer.vehicle ||
-    aircraftFire.available(
-      localPlayer.vehicle.id,
-      localPlayer.seat,
-      localPlayer.vehicle.supplies,
-      currentAmmoKey(),
-    ) >= 1
-  );
-}
 const predictedReloads = new Map();
 const reloadKey = (vehicle, weapon) => vehicle.id + ':' + heavyLane(weapon);
 const reloadNow = () => serverClock.now(performance.now()) ?? Date.now() + game.clockOffset;
@@ -3895,17 +3476,6 @@ function openVipPass() {
 }
 
 const interactionTiming = new InteractionTiming();
-function beginBoardingFeedback(kind, seat) {
-  const timing = interactionTiming.begin(kind);
-  $('boardingPending').textContent = 'Préparation du dossier · ' + (SEAT_NAMES[seat] || seat) + '…';
-  $('boardingPending').classList.remove('hidden');
-  timing.mark('feedback');
-  return timing;
-}
-function finishBoardingFeedback(timing, status) {
-  $('boardingPending').classList.add('hidden');
-  timing.finish(status);
-}
 // Read-only development diagnostics; no body positions, names or credentials.
 Object.defineProperty(globalThis, 'moucheronInteractionTimings', {
   get: () => structuredClone(interactionTiming.records),

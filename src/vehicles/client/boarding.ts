@@ -1,0 +1,581 @@
+// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { ACTOR_UNIT } from '../../common/scale.ts';
+import { FLAK } from '../../common/scale.ts';
+import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
+import { GROUND_VIEW_PITCH } from '../../player/personal-aim.ts';
+import { MAP } from '../../common/scale.ts';
+import { OFFICE_LAYOUT } from '../../office/layout.ts';
+import { SEAT_NAMES } from '../fleet.ts';
+import { SEAT_POSTS } from '../seat-posts.ts';
+import { SHOP } from '../../economy/equipment.ts';
+import * as T from 'three/webgpu';
+import { TRACER_COLOR } from '../../combat/tracers.ts';
+import { VEHICLES } from '../fleet.ts';
+import { WALK_WORLDS } from '../../common/scale.ts';
+import { aircraftBay } from '../../office/base.ts';
+import { airdropSurface } from '../../economy/airdrop.ts';
+import { baseBody } from '../../office/base.ts';
+import { bedAccess } from '../../economy/beds.ts';
+import { bodyMotion } from '../../office/walk-arena.ts';
+import { clearEye } from '../../player/camera-clearance.ts';
+import { exitSpot } from '../../player/exit-spot.ts';
+import { followMoving } from '../../player/camera-follow.ts';
+import { freeSeat } from '../seat-posts.ts';
+import { headingOf } from '../../economy/airdrop.ts';
+import { hullGunDirection } from '../hull-gun.ts';
+import { isFixedDca } from '../../defenses/fixed-dca.ts';
+import { isFortification } from '../../defenses/ground-fortifications.ts';
+import { isRotorcraft } from '../fleet.ts';
+import { makeBed } from '../../economy/client/bed-model.ts';
+import { makeServiceStation } from '../../economy/client/station-model.ts';
+import { shoulderCamera } from '../../player/personal-aim.ts';
+import { skyPassage } from '../../office/sky-passage.ts';
+import { stationAccess } from '../../office/sortie.ts';
+import { stationExit } from '../../office/sortie.ts';
+
+/** What these functions read from the game: $, accept, aircraftFire, api, bedUI, camera, captureMouse, castCamera, chooseEquipment, colliders, freezeObservation, groundDefenseUI, groundReport, groundView, gunSalvos, heliTurretAim, interactionTiming, localPlayer, mouseDirection, notify, omega, ownMissileMotion, postHighlights, releaseMouse, renderPaper, scene, skidReport, solidRayDistance, submitDeath, turretAim, turrets, upgradeUI, vel. */
+export function createBoarding(ctx) {
+  function assignedBay() {
+    return aircraftBay(ctx.snap?.pilots.find((p) => p.id === ctx.id)?.bay || 0);
+  }
+  async function chooseVehicle(vehicle, seat = vehicle?.entrySeat || 'pilot') {
+    if (!vehicle || ctx.boardingBusy || ctx.boardingSelectionBusy) return;
+    ctx.localPlayer.selectedEquipment = null;
+    ctx.localPlayer.selectedVehicle = vehicle.id;
+    ctx.localPlayer.selectedSeat = seat;
+    ctx.boardingOpen = false;
+    ctx.boardingSelectionBusy = true;
+    const timing = beginBoardingFeedback('vehicle', seat);
+    ctx.releaseMouse();
+    ctx.renderPaper();
+    try {
+      timing.mark('request');
+      const response = await ctx.api('vehicle-select', {
+        id: ctx.id,
+        vehicle: vehicle.id,
+        seat,
+        ground: ctx.groundReport(),
+      });
+      timing.mark('confirmed');
+      ctx.accept(response);
+      const confirmed = ctx.snap.pilots.find((p) => p.id === ctx.id);
+      ctx.boardingOpen =
+        confirmed?.mode === 'foot' &&
+        confirmed.state.boarding?.vehicle === vehicle.id &&
+        confirmed.state.boarding?.seat === seat;
+      ctx.renderPaper();
+    } catch (e) {
+      ctx.boardingOpen = false;
+      ctx.notify(e.message, 3);
+      ctx.renderPaper();
+    } finally {
+      ctx.boardingSelectionBusy = false;
+      ctx.renderPaper();
+      finishBoardingFeedback(timing, ctx.boardingOpen ? 'ready' : 'failed');
+    }
+  }
+  function groundCamera(cam, position, dt, purg = false) {
+    const name = purg ? 'purgatory' : 'base',
+      changed = ctx.groundView.scene !== name;
+    if (changed) {
+      ctx.groundView.scene = name;
+      ctx.groundView.yaw = purg ? 0 : Math.PI;
+      ctx.groundView.pitch = GROUND_VIEW_PITCH;
+    }
+    const viewScale = (purg ? WALK_WORLDS.purgatory : WALK_WORLDS.office).sceneScale;
+    const {
+      target,
+      eye: desired,
+      forward,
+      tilted,
+    } = shoulderCamera(
+      T,
+      position,
+      ctx.groundView.yaw,
+      ctx.groundView.pitch,
+      ctx.groundView.distance,
+      viewScale,
+    );
+    // Pull the camera in before solid office furniture instead of looking through it, also
+    // after the easing (a pulled-in camera must not glide through the obstacle).
+    const cast = ctx.castCamera();
+    desired.copy(clearEye(target, desired, cast));
+    if (changed) cam.position.copy(desired);
+    else cam.position.lerp(desired, 1 - Math.exp(-14 * dt));
+    cam.position.copy(clearEye(target, cam.position, cast));
+    cam.up.set(0, 1, 0);
+    // Looking above the reachable orbit: the camera stays low and tilts up.
+    if (tilted)
+      cam.lookAt(
+        cam.position.clone().addScaledVector(forward, ctx.groundView.distance * viewScale),
+      );
+    else cam.lookAt(target);
+    cam.updateMatrixWorld();
+    cam.aspect = innerWidth / innerHeight;
+    cam.updateProjectionMatrix();
+  }
+  function localMotion() {
+    const a = ctx.localPlayer.respawnAt
+        ? ctx.soulArena
+        : ctx.localPlayer.onFoot
+          ? ctx.baseArena
+          : null,
+      self = a?.bodies.find((b) => b.entity === ctx.id && !b.gone);
+    return {
+      p: ctx.me.position.toArray(),
+      q: ctx.me.quaternion.toArray(),
+      v: ctx.vel.toArray(),
+      hp: Math.max(
+        0,
+        Math.min(VEHICLES[ctx.localPlayer.vehicle?.type]?.maxHP || 100, ctx.localPlayer.hp),
+      ),
+      type: ctx.localPlayer.vehicle?.type,
+      collective:
+        isRotorcraft(ctx.localPlayer.vehicle?.type) && ctx.localPlayer.seat === 'pilot'
+          ? ctx.localPlayer.heliCollective
+          : ctx.localPlayer.vehicle?.state.collective || 0,
+      rotorPower: ctx.localPlayer.heliRotorPower,
+      wing: ctx.localPlayer.wing,
+      engine: ctx.localPlayer.engine,
+      fire: !ctx.localPlayer.respawnAt && ctx.localPlayer.shooting,
+      rounds: ctx.roundsFired,
+      skids: ctx.skidReport(performance.now()),
+      vehicle: ctx.localPlayer.vehicle?.id || null,
+      seat: ctx.localPlayer.seat,
+      soul: ctx.localPlayer.respawnAt ? ctx.soulBody : null,
+      landed: ctx.localPlayer.landed,
+      gas: ctx.localPlayer.gas,
+      trailerAngle: ctx.localPlayer.vehicle?.state.trailerAngle || 0,
+      trailerPitch: ctx.localPlayer.vehicle?.state.trailerPitch || 0,
+      steer: ctx.localPlayer.vehicle?.state.steer || 0,
+      omega: ctx.omega.toArray(),
+      turret: ctx.localPlayer.turret,
+      turretDirection: weaponDirection().toArray(),
+      aimPoint:
+        ctx.localPlayer.vehicle?.type === 'helicopter' && ctx.localPlayer.seat === 'copilot'
+          ? heliAimPoint()
+          : undefined,
+      // Own guided missile, so that other players draw it where it really flies.
+      missile: ctx.ownMissileMotion(),
+      ground: self
+        ? {
+            scene: ctx.localPlayer.respawnAt ? 'soul' : 'base',
+            epoch: a.epoch,
+            body: bodyMotion(self),
+          }
+        : null,
+    };
+  }
+  function castorBuilder() {
+    // Castor volant: pilot and passengers drop below the helicopter.
+    if (
+      ctx.localPlayer.vehicle?.type === 'flyingcastor' &&
+      !ctx.localPlayer.respawnAt &&
+      ctx.localPlayer.vehicle.state.hp > 0
+    ) {
+      const x = ctx.me.position.x,
+        y = ctx.me.position.y - VEHICLES.flyingcastor.gear,
+        z = ctx.me.position.z;
+      return {
+        air: true,
+        x,
+        y,
+        z,
+        yaw: headingOf(ctx.me.quaternion.toArray()),
+        landingY: airdropSurface(ctx.colliders, x, z, Math.max(0, y)),
+        grounded: false,
+        parachute: false,
+      };
+    }
+    if (
+      ctx.localPlayer.vehicle?.type !== 'castor' ||
+      ctx.localPlayer.seat !== 'pilot' ||
+      ctx.localPlayer.respawnAt
+    )
+      return null;
+    const rear = new T.Vector3(0, 0, VEHICLES.castor.length * 0.5 * ACTOR_UNIT)
+      .applyQuaternion(ctx.me.quaternion)
+      .add(ctx.me.position);
+    return {
+      x: ctx.me.position.x,
+      y: ctx.me.position.y - VEHICLES.castor.gear,
+      z: ctx.me.position.z,
+      grounded: ctx.localPlayer.landed,
+      parachute: false,
+      rear: [rear.x, rear.z],
+      direction: new T.Vector3(0, 0, 1)
+        .applyQuaternion(ctx.me.quaternion)
+        .toArray()
+        .filter((_, i) => i !== 1),
+    };
+  }
+  function crash() {
+    if (ctx.deathPending) return;
+    if (!ctx.spectating) ctx.freezeObservation('office');
+    ctx.localPlayer.respawnAt = 1;
+    ctx.deathPending = true;
+    ctx.aircraftFire.invalidate();
+    ctx.gunSalvos.clear();
+    ctx.localPlayer.hp = 0;
+    ctx.localPlayer.shooting = false;
+    ctx.me.visible = false;
+    ctx.submitDeath();
+  }
+  /** Sky passage of the local flight: true when it was moved back over the room. */
+  function flightPassage(previousY, p) {
+    const base = OFFICE_LAYOUT.base;
+    const passage = skyPassage(previousY, p, ctx.flightEntry, OFFICE_LAYOUT.bounds, {
+      x: base.originX,
+      z: base.originZ,
+    });
+    ctx.flightEntry = passage.entry;
+    if (passage.crossed === 'up') ctx.notify('Au-dessus des nuages · le ciel de Saint Pierre', 3);
+    return passage.moved;
+  }
+  function clampTurretPitch(value, min, max) {
+    const antiAir =
+      isFixedDca(ctx.stations[ctx.localPlayer.turret]?.kind) ||
+      (ctx.localPlayer.vehicle?.type === 'flaktruck' && ctx.localPlayer.seat === 'cannon');
+    return T.MathUtils.clamp(value, antiAir ? FLAK.minPitch : min, antiAir ? FLAK.maxPitch : max);
+  }
+  function turretDirection(aim = ctx.turretAim) {
+    return new T.Vector3(
+      -Math.sin(aim.yaw) * Math.cos(aim.pitch),
+      Math.sin(aim.pitch),
+      -Math.cos(aim.yaw) * Math.cos(aim.pitch),
+    );
+  }
+  function weaponDirection() {
+    if (ctx.localPlayer.vehicle?.type === 'castor' && ctx.localPlayer.seat === 'pilot')
+      return ctx.mouseDirection.clone();
+    if (ctx.localPlayer.vehicle?.type === 'tank' && ctx.localPlayer.seat === 'pilot')
+      return hullGunDirection(T, ctx.me.quaternion, ctx.mouseDirection);
+    if (isRotorcraft(ctx.localPlayer.vehicle?.type) && ctx.localPlayer.seat === 'pilot')
+      return new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+    const d = turretDirection(
+      ctx.localPlayer.vehicle?.type === 'helicopter' && ctx.localPlayer.seat === 'copilot'
+        ? ctx.heliTurretAim
+        : ctx.turretAim,
+    );
+    return ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot'
+      ? d.applyQuaternion(ctx.me.quaternion)
+      : d;
+  }
+  // Player-facing names: only real DCA posts are called DCA.
+  function stationLabel(st) {
+    if (!st) return 'Poste';
+    return isFixedDca(st.kind)
+      ? SHOP[st.kind].name
+      : st.kind === 'antitank'
+        ? 'Canon lourd anti-matériel'
+        : st.name || FORTIFICATIONS[st.kind]?.name || 'Poste';
+  }
+  async function vehicleAction(path, extra = {}) {
+    if (ctx.vehicleBusy || ctx.localPlayer.respawnAt) return;
+    const exiting = path === 'vehicle-exit' || (path === 'turret' && ctx.localPlayer.turret >= 0);
+    const backup = exiting ? optimisticExit() : null;
+    ctx.vehicleBusy = true;
+    try {
+      const result = await ctx.api(path, {
+        id: ctx.id,
+        ground: ctx.groundReport(),
+        damageSince: ctx.damageSeen,
+        ...extra,
+      });
+      ctx.localPlayer.optimisticExitPending = false;
+      ctx.accept(result, true);
+      ctx.captureMouse();
+    } catch (e) {
+      if (backup) backup();
+      ctx.notify(e.message, 3);
+    } finally {
+      ctx.localPlayer.optimisticExitPending = false;
+      ctx.vehicleBusy = false;
+    }
+  }
+  function optimisticExit() {
+    const previous = {
+      snap: ctx.snap,
+      onFoot: ctx.localPlayer.onFoot,
+      myVehicle: ctx.localPlayer.vehicle,
+      crewSeat: ctx.localPlayer.seat,
+      turretIndex: ctx.localPlayer.turret,
+      landed: ctx.localPlayer.landed,
+      bodies: ctx.baseArena.bodies,
+    };
+    const self = ctx.snap.pilots.find((p) => p.id === ctx.id),
+      vehicle = ctx.localPlayer.vehicle,
+      pose = vehicle ? (ctx.localPlayer.seat === 'pilot' ? localMotion() : vehicle.state) : null,
+      // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
+      // that moves, on the ground or not: where it is, carrying its speed.
+      grounded = vehicle
+        ? !!(ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.landed : vehicle.state.landed) &&
+          Math.hypot(...pose.v) <= MAP.metres(3)
+        : true,
+      p = vehicle
+        ? grounded
+          ? exitSpot({ ...vehicle, state: pose }, ctx.localPlayer.seat, ctx.office.decor)
+          : { x: pose.p[0], y: pose.p[1], z: pose.p[2] }
+        : stationExit(ctx.stations[ctx.localPlayer.turret]);
+    const walkSpawn = {
+      x: (p.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
+      z: (OFFICE_LAYOUT.base.originZ - p.z) / ACTOR_UNIT,
+      y: p.y,
+      parachute: false,
+      airborne: !grounded,
+      vx: pose?.v[0] || 0,
+      vy: pose?.v[1] || 0,
+      vz: pose?.v[2] || 0,
+    };
+    const body = baseBody({ ...self, walkSpawn }, Date.now() + ctx.clockOffset);
+    ctx.baseArena.bodies = [...ctx.baseArena.bodies.filter((b) => b.entity !== ctx.id), body];
+    ctx.snap = structuredClone(ctx.snap);
+    const preview = ctx.snap.pilots.find((p) => p.id === ctx.id);
+    preview.mode = 'foot';
+    preview.vehicle_id = null;
+    preview.seat = null;
+    preview.state.turret = null;
+    for (const v of ctx.snap.vehicles) v.seats = v.seats.filter((s) => s.pilot !== ctx.id);
+    ctx.localPlayer.onFoot = true;
+    ctx.aircraftFire.invalidate();
+    ctx.localPlayer.vehicle = null;
+    ctx.localPlayer.seat = null;
+    ctx.localPlayer.turret = -1;
+    ctx.localPlayer.landed = false;
+    ctx.groundView.scene = '';
+    ctx.localPlayer.optimisticExitPending = true;
+    return () => {
+      ctx.snap = previous.snap;
+      ctx.localPlayer.onFoot = previous.onFoot;
+      ctx.localPlayer.vehicle = previous.myVehicle;
+      ctx.localPlayer.seat = previous.crewSeat;
+      ctx.localPlayer.turret = previous.turretIndex;
+      ctx.localPlayer.landed = previous.landed;
+      ctx.baseArena.bodies = previous.bodies;
+      ctx.localPlayer.optimisticExitPending = false;
+    };
+  }
+  function interactVehicle() {
+    if (ctx.localPlayer.vehicle) {
+      vehicleAction('vehicle-exit', { state: localMotion() });
+      return;
+    }
+    if (ctx.localPlayer.turret >= 0) {
+      vehicleAction('turret');
+      return;
+    }
+    if (useAimedPost()) return;
+    ctx.notify(
+      ctx.aimedPost ? 'Ce poste est occupé.' : 'Visez le poste à occuper, puis cliquez.',
+      2,
+    );
+  }
+  // Castor volant vertical view: straight down under the helicopter, its nose
+  // at the top of the screen. The eye stays at a fixed height above the landing
+  // surface (wheel: zoom), so the drop preview keeps its size at any altitude.
+  function airViewCamera(dt) {
+    const yaw = headingOf(ctx.me.quaternion.toArray());
+    const ground = airdropSurface(
+      ctx.colliders,
+      ctx.me.position.x,
+      ctx.me.position.z,
+      Math.max(0, ctx.me.position.y - VEHICLES.flyingcastor.gear),
+    );
+    const eye = new T.Vector3(
+      ctx.me.position.x,
+      ground + ctx.localPlayer.airViewHeight,
+      ctx.me.position.z,
+    );
+    followMoving(ctx.camera.position, eye, new T.Vector3(ctx.vel.x, 0, ctx.vel.z), 10, dt);
+    ctx.camera.up
+      .lerp(new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), 1 - Math.exp(-10 * dt))
+      .normalize();
+    ctx.camera.lookAt(ctx.camera.position.clone().add(new T.Vector3(0, -1, 0)));
+    ctx.camera.updateMatrixWorld();
+  }
+  /** Station (fixed defence or bed) usable from where the player stands. */
+  function usableStation(st, w, body) {
+    if (st.kind === 'bed') return !!body.grounded && bedAccess(w, st);
+    return (isFixedDca(st.kind) || (isFortification(st.kind) && st.hp > 0)) && stationAccess(w, st);
+  }
+  /** Aiming sphere of an installation, in world space (its bounding sphere, tightened). */
+  function stationSphere(gun) {
+    if (!gun.userData.aimSphere) {
+      const box = new T.Box3();
+      gun.updateMatrixWorld(true);
+      gun.traverseVisible((o) => o.isMesh && box.expandByObject(o));
+      const sphere = box.getBoundingSphere(new T.Sphere());
+      sphere.radius *= 0.8;
+      gun.userData.aimSphere = sphere;
+    }
+    return gun.userData.aimSphere;
+  }
+  function postHighlight(key) {
+    if (key.startsWith('turret:'))
+      return ctx.groundDefenseUI.sentries.get(key.slice(7))?.container.userData.highlight;
+    if (!key.startsWith('station:')) return ctx.postHighlights.get(key);
+    const [, index, slot] = key.split(':');
+    const gun = ctx.turrets[+index];
+    return gun && String(gun.userData.slot) === slot ? gun.userData.highlight : null;
+  }
+  /** Uses the aimed object when it is free (boarding form, station, bed); true when handled. */
+  function useAimedPost() {
+    if (
+      !ctx.aimedPost ||
+      !ctx.localPlayer.onFoot ||
+      ctx.localPlayer.vehicle ||
+      ctx.localPlayer.respawnAt
+    )
+      return false;
+    if (ctx.aimedPost.turret) {
+      ctx.upgradeUI.openTurret(
+        ctx.aimedPost.turret,
+        ctx.snap.pilots.find((p) => p.id === ctx.id),
+      );
+      return ctx.upgradeUI.opened;
+    }
+    if (ctx.aimedPost.station !== undefined) {
+      const st = ctx.stations[ctx.aimedPost.station];
+      if (!st) return false;
+      if (st.kind === 'bed') {
+        ctx.bedUI.open(
+          st,
+          ctx.snap.pilots.find((p) => p.id === ctx.id),
+        );
+        return true;
+      }
+      if (
+        ctx.snap.pilots.some((p) => p.mode === 'turret' && p.state.turret === ctx.aimedPost.station)
+      )
+        return false;
+      ctx.chooseEquipment(ctx.aimedPost.station);
+      return true;
+    }
+    const { vehicle } = ctx.aimedPost;
+    const post = SEAT_POSTS[vehicle.type].find((p) => p.seats[0] === ctx.aimedPost.seat);
+    const seat = post && freeSeat(post, vehicle.seats);
+    if (!seat) return false;
+    chooseVehicle({ ...vehicle, entrySeat: seat }, seat);
+    return true;
+  }
+  // Issue #106: tracers no longer carry a per-vehicle colour.
+  function vehicleColor() {
+    return new T.Color(TRACER_COLOR);
+  }
+  function remainingFuel() {
+    const supply = ctx.localPlayer.vehicle?.supplies;
+    if (!supply) return 300;
+    if (supply.servicing) return supply.fuel;
+    const age = Math.max(
+      0,
+      (performance.now() - (ctx.snap.receivedAt || performance.now())) / 1000,
+    );
+    const consumption = isRotorcraft(ctx.localPlayer.vehicle.type)
+      ? (
+          ctx.localPlayer.seat === 'pilot'
+            ? ctx.localPlayer.landed
+            : ctx.localPlayer.vehicle.state.landed
+        )
+        ? 0
+        : 1
+      : ctx.localPlayer.seat === 'pilot'
+        ? ctx.localPlayer.gas
+        : ctx.localPlayer.vehicle.state.gas || 0;
+    const powered =
+      ctx.localPlayer.seat === 'pilot'
+        ? ctx.localPlayer.engine
+        : ctx.localPlayer.vehicle.state.engine;
+    return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
+  }
+  function installationModel(st) {
+    const g = st.kind === 'bed' ? makeBed(T) : makeServiceStation(T, st.kind);
+    g.position.set(st.x, st.y, st.z);
+    g.scale.setScalar(MAP.ratio);
+    ctx.scene.add(g);
+    return g;
+  }
+  function heliAimPoint() {
+    const direction = weaponDirection(),
+      origin = ctx.camera.position.clone(),
+      ray = new T.Ray(origin, direction);
+    const reach = MAP.metres(250);
+    const distance = Math.min(reach, ctx.solidRayDistance(ray, reach));
+    return origin.addScaledVector(direction, distance).toArray();
+  }
+  function heliGunnerView(mount, dir, up) {
+    mount.updateWorldMatrix(true, true);
+    const muzzle = mount.userData.muzzle.getWorldPosition(new T.Vector3());
+    const right = dir.clone().cross(up).normalize();
+    return {
+      eye: muzzle
+        .clone()
+        .addScaledVector(dir, -MAP.metres(0.7))
+        .addScaledVector(right, -MAP.metres(0.25))
+        .addScaledVector(up, MAP.metres(0.15)),
+      target: muzzle.clone().addScaledVector(dir, MAP.metres(250)),
+      muzzle,
+    };
+  }
+  function currentAmmoKey() {
+    if (ctx.localPlayer.vehicle?.type === 'helicopter')
+      return ctx.localPlayer.seat === 'pilot' ? 'rocket' : 'copilot';
+    if (ctx.localPlayer.vehicle?.type === 'flaktruck') return 'proximity';
+    return ctx.localPlayer.vehicle?.type === 'tank' && ctx.localPlayer.seat === 'cannon'
+      ? 'coax'
+      : ctx.localPlayer.seat;
+  }
+  function hasAmmo() {
+    return (
+      !ctx.localPlayer.vehicle ||
+      ctx.aircraftFire.available(
+        ctx.localPlayer.vehicle.id,
+        ctx.localPlayer.seat,
+        ctx.localPlayer.vehicle.supplies,
+        currentAmmoKey(),
+      ) >= 1
+    );
+  }
+  function beginBoardingFeedback(kind, seat) {
+    const timing = ctx.interactionTiming.begin(kind);
+    ctx.$('boardingPending').textContent =
+      'Préparation du dossier · ' + (SEAT_NAMES[seat] || seat) + '…';
+    ctx.$('boardingPending').classList.remove('hidden');
+    timing.mark('feedback');
+    return timing;
+  }
+  function finishBoardingFeedback(timing, status) {
+    ctx.$('boardingPending').classList.add('hidden');
+    timing.finish(status);
+  }
+  return {
+    optimisticExit,
+    chooseVehicle,
+    vehicleAction,
+    interactVehicle,
+    useAimedPost,
+    beginBoardingFeedback,
+    finishBoardingFeedback,
+    castorBuilder,
+    localMotion,
+    remainingFuel,
+    hasAmmo,
+    currentAmmoKey,
+    crash,
+    flightPassage,
+    heliGunnerView,
+    heliAimPoint,
+    turretDirection,
+    clampTurretPitch,
+    weaponDirection,
+    airViewCamera,
+    groundCamera,
+    vehicleColor,
+    stationLabel,
+    stationSphere,
+    usableStation,
+    postHighlight,
+    installationModel,
+    assignedBay,
+  };
+}
