@@ -76,5 +76,23 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 ## État
 
-- Branche de travail : voir les PR ouvertes du dépôt.
-- Prochaine action : étape 5, engins côté client, après validation de la méthode.
+Étape 5, fait :
+
+- 5a (#391) : un seul moteur de vol, Rapier ; ancien pas de secours et 22 imports morts retirés.
+- 5b (#392) : l'engin piloté, terrestre ou aérien, est une entité du monde ECS du client
+  (`src/vehicles/client/driven-vehicle.ts`, composant `Piloting` pour les aéronefs). **À
+  essayer en jeu** : conduite, vol, sortie, réapparition.
+- 5c : animation du train roulant sortie de `updateOthers`
+  (`src/vehicles/client/running-gear.ts`).
+
+Prochaines tranches, dans l'ordre :
+
+1. **Engins distants** : une entité par engin du snapshot dans le monde ECS du client
+   (`Transform` reçu, `PoseSmoother` en `Refs`), un système de rendu qui pose les modèles ;
+   `poseSmoothers` et la partie pose de `updateOthers` quittent `client.js`. Puis les
+   engins distants en corps cinématiques dans le monde Rapier du client (collisions avec
+   l'engin piloté, comme sur le serveur).
+2. **Montée et descente** par `setOwner` (une seule entité qui change de propriétaire au
+   lieu d'un `DrivenVehicle` à part).
+3. Combat (`stepProjectileSlice`, `bullet`, `explosion`) : supprimera les deux tests qui
+   découpent le texte de `client.js` (`ricochet.test.mjs`, `wave-preparation.test.mjs`).

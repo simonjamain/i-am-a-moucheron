@@ -1,3 +1,5 @@
+import { animateRunningGear } from '../../vehicles/client/running-gear.ts';
+import { DrivenVehicle } from '../../vehicles/client/driven-vehicle.ts';
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
 import { MIDGE } from '../../creatures/client/midge-model.ts';
 import { WALKERS } from '../../creatures/walker-batch.ts';
@@ -50,7 +52,6 @@ import { TracerPool, TRACER_COLOR } from '../../combat/tracers.ts';
 import { PurchaseUI } from '../../economy/client/purchase-ui.ts';
 import { purchaseCount } from '../../economy/equipment.ts';
 import { HELI, stepHeliAim } from '../../vehicles/helicopter.ts';
-import { HeliRig } from '../../vehicles/heli-physics.ts';
 import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
 import { PoseSmoother } from '../../engine/net/pose-smoother.ts';
 import { clampProximity, MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
@@ -223,32 +224,9 @@ import {
   heavyInterval,
 } from '../../combat/armament.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
-import { CastorRig } from '../../vehicles/castor-physics.ts';
-import { TankRig } from '../../vehicles/tank-physics.ts';
-import {
-  PlaneRig,
-  PLANE_CRASH_IMPACT,
-  PLANE_TYPES,
-  planeSpec,
-} from '../../vehicles/plane-physics.ts';
+import { PLANE_CRASH_IMPACT, PLANE_TYPES, planeSpec } from '../../vehicles/plane-physics.ts';
 import { parkedCompression, poseWheels } from '../../vehicles/aircraft-wheels.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
-import { updateSuspension } from '../../vehicles/track-suspension.ts';
-import { TRACK_HALF } from '../../vehicles/tank-gear.ts';
-import {
-  PIVOT_MODEL_Z as TRUCK_STEER_PIVOT,
-  WHEELBASE_MODEL as TRUCK_WHEELBASE,
-  TRAILER_WHEEL_MODEL_RADIUS as TRAILER_WHEEL_RADIUS,
-  TruckRig,
-  WHEEL_MODEL_RADIUS as TRUCK_WHEEL_RADIUS,
-} from '../../vehicles/truck-physics.ts';
-import {
-  animateCastorWheels,
-  animateDrivenWheels,
-  animateRollingWheels,
-  animateTrackedWheels,
-  trackGroundMotion,
-} from '../../vehicles/castor-wheels.ts';
 import { ServiceZones, serviceZoneList } from '../../economy/service-zones.ts';
 import { EngineSmoke, damageRatio } from '../../vehicles/engine-smoke.ts';
 import { AirRibbons } from '../../vehicles/air-ribbons.ts';
@@ -4091,70 +4069,19 @@ function updateOthers(dt) {
       } else g.position.fromArray(smoother.update(raw, velocity, dt));
       g.quaternion.slerp(new T.Quaternion().fromArray(motion.q), 1 - Math.exp(-24 * dt));
     }
-    if (g.userData.trailer)
-      g.userData.trailer.rotation.set(motion.trailerPitch || 0, motion.trailerAngle || 0, 0, 'YXZ');
-    if (g.userData.truckWheels) {
-      const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
-      const velocity = isSelf ? vel : new T.Vector3().fromArray(motion.v);
-      const ground = trackGroundMotion(
-        (g.userData.wheelMemory ??= {}),
-        Math.atan2(-forward.x, -forward.z),
-        velocity.dot(forward),
-        dt,
-      );
-      animateDrivenWheels(
-        g.userData.truckWheels,
-        {
-          steer: isSelf ? (myVehicle?.state.steer ?? 0) : motion.steer || 0,
-          ...ground,
-        },
-        {
-          scale: ACTOR_UNIT,
-          pivotZ: TRUCK_STEER_PIVOT,
-          wheelbase: TRUCK_WHEELBASE,
-          radius: TRUCK_WHEEL_RADIUS,
-        },
-        dt,
-      );
-      animateRollingWheels(
-        g.userData.trailerWheels,
-        ground.forwardSpeed * Math.cos(motion.trailerAngle || 0),
-        { scale: ACTOR_UNIT, radius: TRAILER_WHEEL_RADIUS },
-        dt,
-      );
-    }
-    if (g.userData.suspension)
-      updateSuspension(g, g.userData.suspension, g.userData.tracks, solids(), TRACK_HALF, dt);
-    if (g.userData.runningGear) {
-      const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
-      const velocity = isSelf ? vel : new T.Vector3().fromArray(motion.v);
-      animateTrackedWheels(
-        g.userData.runningGear,
-        trackGroundMotion(
-          (g.userData.wheelMemory ??= {}),
-          Math.atan2(-forward.x, -forward.z),
-          velocity.dot(forward),
-          dt,
-        ),
-        vehicleUnit(v.type),
-        dt,
-      );
-    }
-    if (g.userData.wheels && !g.userData.fixedWheels) {
-      const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
-      const velocity = isSelf ? vel : new T.Vector3().fromArray(motion.v);
-      animateCastorWheels(
-        g.userData.wheels,
-        trackGroundMotion(
-          (g.userData.wheelMemory ??= {}),
-          Math.atan2(-forward.x, -forward.z),
-          velocity.dot(forward),
-          dt,
-        ),
-        { scale: ACTOR_UNIT, turnRate: VEHICLES[v.type].turn },
-        dt,
-      );
-    }
+    animateRunningGear(
+      T,
+      g,
+      v.type,
+      {
+        velocity: isSelf ? vel : new T.Vector3().fromArray(motion.v),
+        steer: isSelf ? (myVehicle?.state.steer ?? 0) : motion.steer || 0,
+        trailerAngle: motion.trailerAngle || 0,
+        trailerPitch: motion.trailerPitch || 0,
+      },
+      solids(),
+      dt,
+    );
     if (v.type === 'castor') {
       const mount = g.userData.turrets[0];
       aimGun(
@@ -4636,17 +4563,12 @@ function flushRapidImpacts(now) {
     else notify(error.message, 2);
   });
 }
-// The ground vehicles (Castor, medium tank, anti-air truck) are driven by the Rapier physics engine, loaded behind
-// the loading screen (see homeReady): the module, the rig of the vehicle type we drive,
-// and one rig per empty vehicle of these types that this client simulates as the room's
-// host (see docs/physics-engine.md).
+// Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
+// drives (docs/physics-engine.md).
 let rapier = null;
-const RAPIER_RIGS = { castor: CastorRig, tank: TankRig, flaktruck: TruckRig };
-// The fixed-wing aircraft (PLANE_TYPES) are flown by the same engine (src/vehicles/plane-physics.ts,
-// docs/plane-physics.md) and the helicopters by src/vehicles/heli-physics.ts.
-let planeRig = null;
-let heliRig = null;
-const drivenRigs = new Map();
+// The vehicle this client drives or flies, in its ECS world (src/vehicles/client/driven-vehicle.ts):
+// ground rigs, planes (src/vehicles/plane-physics.ts) and helicopters (src/vehicles/heli-physics.ts).
+let drivenVehicle = null;
 
 // Vehicles and pilots a shot can hit, prepared once per frame (matrices, solid
 // meshes, padded box) instead of once per projectile and per slice.
@@ -4901,15 +4823,18 @@ function physics(dt) {
       direction: active && !keyboardOnly ? mouseDirection.toArray() : null,
       yaw: keyboardOnly && active ? Number(!!keys.KeyE) - Number(!!keys.KeyA) : 0,
     };
-    // The physics engine flies it (src/vehicles/heli-physics.ts).
+    // The physics engine flies it (src/vehicles/heli-physics.ts), in the client's ECS world.
     {
-      if (heliRig?.spec.type !== myVehicle.type) {
-        heliRig?.physics.dispose();
-        heliRig = new HeliRig(rapier, myVehicle.type);
-      }
-      heliRig.physics.useDecor(office.decor);
+      drivenVehicle ??= new DrivenVehicle(rapier, colliders);
       state.omega = omega.clone().applyQuaternion(me.quaternion).toArray();
-      heliRig.step(state, heliControls, colliders, Math.min(dt, 0.1), VEHICLES[myVehicle.type]);
+      drivenVehicle.step(
+        myVehicle.id,
+        myVehicle.type,
+        state,
+        heliControls,
+        Math.min(dt, 0.1),
+        office.decor,
+      );
       omega
         .fromArray(state.omega)
         .applyQuaternion(me.quaternion.clone().fromArray(state.q).invert());
@@ -4940,10 +4865,8 @@ function physics(dt) {
       manual = flightInput(keys, active);
     const state = { ...localMotion(), fuelAvailable: remainingFuel() > 0 };
     const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
-    if (!drivenRigs.has(myVehicle.type))
-      drivenRigs.set(myVehicle.type, new RAPIER_RIGS[myVehicle.type](rapier));
-    drivenRigs.get(myVehicle.type).physics?.useDecor(office.decor);
-    drivenRigs.get(myVehicle.type).step(state, drive, colliders, dt, VEHICLES[myVehicle.type]);
+    drivenVehicle ??= new DrivenVehicle(rapier, colliders);
+    drivenVehicle.step(myVehicle.id, myVehicle.type, state, drive, dt, office.decor);
     if (state.hp <= 0) {
       crash();
       return;
@@ -4987,11 +4910,7 @@ function physics(dt) {
   const { pitch, roll, yaw } = steering;
   gas = T.MathUtils.clamp(gas + manual.throttle * dt * 0.4, 0, 1);
   let forward, stall, previousPosition, landing;
-  if (planeRig?.spec.type !== myVehicle.type) {
-    planeRig?.physics.dispose();
-    planeRig = new PlaneRig(rapier, myVehicle.type);
-  }
-  planeRig.physics.useDecor(office.decor);
+  drivenVehicle ??= new DrivenVehicle(rapier, colliders);
   const state = {
     p: me.position.toArray(),
     q: me.quaternion.toArray(),
@@ -5002,13 +4921,15 @@ function physics(dt) {
     fuelAvailable: engine && remainingFuel() > 0,
   };
   previousPosition = me.position.clone();
-  planeRig.step(
+  drivenVehicle.step(
+    myVehicle.id,
+    myVehicle.type,
     state,
     { pitch, roll, yaw },
-    colliders,
     Math.min(dt, 0.1),
-    VEHICLES[myVehicle.type],
+    office.decor,
   );
+  const planeRig = drivenVehicle.rig();
   me.position.fromArray(state.p);
   me.quaternion.fromArray(state.q);
   vel.fromArray(state.v);
@@ -6057,7 +5978,7 @@ function noteTankShot(vehicleId, shot, aim, atMs) {
   if (kickSeen.size > 400) kickSeen.delete(kickSeen.values().next().value);
   gunKicks.set(vehicleId, atMs);
   // A tank nobody drives is the server's (src/vehicles/server/ecs-host.ts): it applies the recoil itself.
-  if (myVehicle?.id === vehicleId && crewSeat === 'pilot') drivenRigs.get('tank')?.kick?.(aim);
+  if (myVehicle?.id === vehicleId && crewSeat === 'pilot') drivenVehicle?.kick(aim);
 }
 function trackTankShots() {
   const now = serverClock.now(performance.now()) ?? Date.now() + clockOffset;
@@ -6675,9 +6596,7 @@ function setupViewToggles() {
 setupViewToggles();
 function physicsRigs() {
   const rigs = [];
-  if (planeRig) rigs.push(planeRig);
-  if (heliRig) rigs.push(heliRig);
-  for (const rig of drivenRigs.values()) rigs.push(rig);
+  if (drivenVehicle?.rig()) rigs.push(drivenVehicle.rig());
   return rigs;
 }
 function updateDebugTools() {
