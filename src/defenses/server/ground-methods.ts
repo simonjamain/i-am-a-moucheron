@@ -23,60 +23,60 @@ import { swarmFrame } from '../../waves/waves.ts';
 import { GATLING_SOURCE, MAX_ORDNANCE, SENTRY_SOURCE, requireGame } from '../../app/server/game.js';
 
 export const groundMethods = {
-  advanceGround(this: any, r: any, now: any) {
+  advanceGround(this: any, room: any, now: any) {
     // Ground insects always walk the shared flow field, with or without defenses,
     // with local crowd avoidance around the preparation forecast.
-    if (r.phase !== 'combat') return;
-    const elapsed = (now - r.started) / 1000;
-    if (r.groundWave !== r.wave) {
-      r.groundAgents = {};
-      r.groundWave = r.wave;
-      r.groundAt = r.groundEnabled ? 0 : elapsed;
-      r.groundNavigation = null;
-      r.groundNavRevision = -1;
+    if (room.phase !== 'combat') return;
+    const elapsed = (now - room.started) / 1000;
+    if (room.groundWave !== room.wave) {
+      room.groundAgents = {};
+      room.groundWave = room.wave;
+      room.groundAt = room.groundEnabled ? 0 : elapsed;
+      room.groundNavigation = null;
+      room.groundNavRevision = -1;
     }
-    r.groundEnabled = true;
-    if (r.groundNavRevision !== r.groundDefense.navigationRevision) {
-      r.groundNavigation = groundFlow(r.groundDefense);
-      r.groundBaitFlows = new Map();
-      r.groundNavRevision = r.groundDefense.navigationRevision;
+    room.groundEnabled = true;
+    if (room.groundNavRevision !== room.groundDefense.navigationRevision) {
+      room.groundNavigation = groundFlow(room.groundDefense);
+      room.groundBaitFlows = new Map();
+      room.groundNavRevision = room.groundDefense.navigationRevision;
     }
-    const previous = Math.min(elapsed, r.groundAt);
-    r.groundAt = elapsed;
+    const previous = Math.min(elapsed, room.groundAt);
+    room.groundAt = elapsed;
     const baitFlow = (bait: any) => {
-      if (!r.groundBaitFlows.has(bait.id)) {
+      if (!room.groundBaitFlows.has(bait.id)) {
         let path = null;
         try {
-          path = groundFlow(r.groundDefense, feedingPoint(bait));
+          path = groundFlow(room.groundDefense, feedingPoint(bait));
         } catch {
           // An obstructed sachet cannot be reached: creatures resume their bin goal.
         }
-        r.groundBaitFlows.set(bait.id, path);
+        room.groundBaitFlows.set(bait.id, path);
       }
-      return r.groundBaitFlows.get(bait.id);
+      return room.groundBaitFlows.get(bait.id);
     };
     const world = {
-      structures: floorStructures(r.groundDefense.structures),
-      goalFlow: r.groundNavigation,
+      structures: floorStructures(room.groundDefense.structures),
+      goalFlow: room.groundNavigation,
       baitFlow,
-      damageWall: (id: any, amount: any) => damageBarricade(r.groundDefense, id, amount),
+      damageWall: (id: any, amount: any) => damageBarricade(room.groundDefense, id, amount),
     };
-    const roster = this.plan(r).roster;
-    advanceGroundCrowd(r.groundAgents, roster, r.kills, previous, elapsed, world);
+    const roster = this.plan(room).roster;
+    advanceGroundCrowd(room.groundAgents, roster, room.kills, previous, elapsed, world);
   },
-  advanceSentries(this: any, r: any, now: any) {
+  advanceSentries(this: any, room: any, now: any) {
     if (
-      r.phase !== 'combat' ||
-      !r.groundDefense.structures.some((s: any) => isTurret(s.kind) && s.hp > 0 && s.ammo >= 1)
+      room.phase !== 'combat' ||
+      !room.groundDefense.structures.some((s: any) => isTurret(s.kind) && s.hp > 0 && s.ammo >= 1)
     )
       return;
-    const gatling = r.groundDefense.structures.some((s: any) => s.kind === 'gatling');
-    if (now - r.sentryClock < (gatling ? GATLING.intervalMs / 2 : SENTRY.intervalMs)) return;
-    r.sentryClock = now;
-    const plan = this.plan(r);
-    const frames = swarmFrame(plan.roster, (now - r.started) / 1000, r.groundAgents);
+    const gatling = room.groundDefense.structures.some((s: any) => s.kind === 'gatling');
+    if (now - room.sentryClock < (gatling ? GATLING.intervalMs / 2 : SENTRY.intervalMs)) return;
+    room.sentryClock = now;
+    const plan = this.plan(room);
+    const frames = swarmFrame(plan.roster, (now - room.started) / 1000, room.groundAgents);
     const targets = frames.map((frame: any, index: any) =>
-      frame && !r.kills.has(index) && (r.enemyDamage[index] || 0) < plan.roster[index].hp
+      frame && !room.kills.has(index) && (room.enemyDamage[index] || 0) < plan.roster[index].hp
         ? { id: index, p: frame.p, dead: false }
         : null,
     );
@@ -84,21 +84,21 @@ export const groundMethods = {
     // one effect per turret and tick carries the count, the client spreads them over time.
     const bursts = new Map();
     const fired = fireGroundSentries(
-      r.groundDefense.structures,
+      room.groundDefense.structures,
       targets,
       now,
       (target: any, sentry: any, damage: any) => {
         const id = target.id;
         this.creditEnemy(
-          r,
+          room,
           sentry.kind === 'gatling' ? GATLING_SOURCE : SENTRY_SOURCE,
           id,
           plan.roster[id],
-          damage * r.balance.damage,
+          damage * room.balance.damage,
         );
-        r.enemyDamage[id] = (r.enemyDamage[id] || 0) + damage * r.balance.damage;
-        if (r.enemyDamage[id] >= plan.roster[id].hp) {
-          this.defeatEnemy(r, id, target.p);
+        room.enemyDamage[id] = (room.enemyDamage[id] || 0) + damage * room.balance.damage;
+        if (room.enemyDamage[id] >= plan.roster[id].hp) {
+          this.defeatEnemy(room, id, target.p);
           target.dead = true;
         }
         const burst = bursts.get(sentry.id);
@@ -108,7 +108,7 @@ export const groundMethods = {
           return;
         }
         const effect: Record<string, any> = {
-          id: ++r.effectSeq,
+          id: ++room.effectSeq,
           kind: 'sentry-shot',
           sentry: sentry.id,
           p: [sentry.position[0], (sentry.y || 0) + 0.03, sentry.position[1]],
@@ -120,12 +120,12 @@ export const groundMethods = {
           effect.shots = 1;
           bursts.set(sentry.id, effect);
         }
-        r.effects.push(effect);
+        room.effects.push(effect);
       },
     );
-    if (fired) r.groundDefense.revision++;
+    if (fired) room.groundDefense.revision++;
   },
-  groundDefenseCommand(this: any, r: any, p: any, b: any) {
+  groundDefenseCommand(this: any, r: any, p: any, request: any) {
     // The pilot may place a defense while driving, but the server uses only
     // its accepted vehicle position (never coordinates supplied by the client).
     const vehicle = r.vehicles.get(p.vehicle_id);
@@ -146,13 +146,13 @@ export const groundMethods = {
       (p.life === 'alive' && p.mode === 'foot') || castor || airborne,
       'Construction réservée aux joueurs à pied et aux équipages des Castor.',
     );
-    requireGame(b?.epoch === r.base.epoch, 'La partie a changé ; recommencez la pose.');
+    requireGame(request?.epoch === r.base.epoch, 'La partie a changé ; recommencez la pose.');
     // Nothing is built on Saint Pierre's cloud, nor dropped from his sky (docs/purgatory-sky.md).
     requireGame(
       !inSky(airborne ? (vehicle.state.p?.[1] ?? 0) : (this.playerPosition(r, p)?.[1] ?? 0)),
       'On ne construit rien dans le ciel de Saint Pierre.',
     );
-    const token = b.request;
+    const token = request.request;
     if (token !== undefined)
       requireGame(
         typeof token === 'string' && /^[a-zA-Z0-9:_-]{8,120}$/.test(token),
@@ -170,8 +170,8 @@ export const groundMethods = {
         'Position du Castor volant inconnue.',
       );
       w = { x: vehicle.state.p[0], z: vehicle.state.p[2] };
-      if (b.action === 'build') {
-        this.airdrop(r, vehicle, b.kind);
+      if (request.action === 'build') {
+        this.airdrop(r, vehicle, request.kind);
         this.rememberGroundOrder(r, key);
         return;
       }
@@ -181,13 +181,14 @@ export const groundMethods = {
         'Le Castor doit rouler sur le sol du bureau.',
       );
       w = { x: vehicle.state.p[0], z: vehicle.state.p[2] };
-      if (b.action === 'build' && Array.isArray(b.b) && b.b.length === 2)
+      if (request.action === 'build' && Array.isArray(request.b) && request.b.length === 2)
         requireGame(
-          b.b.every(Number.isFinite) && Math.hypot(b.b[0] - w.x, b.b[1] - w.z) <= 0.27,
+          request.b.every(Number.isFinite) &&
+            Math.hypot(request.b[0] - w.x, request.b[1] - w.z) <= 0.27,
           'Le Castor doit rester près de la construction.',
         );
     } else {
-      const body = this.base(r, p, b.ground);
+      const body = this.base(r, p, request.ground);
       requireGame(
         body && body.grounded && !body.parachute && body.y < 0.025,
         'Rejoignez le sol du bureau pour construire.',
@@ -198,7 +199,7 @@ export const groundMethods = {
     try {
       transaction = groundCommand(
         r.groundDefense,
-        { ...b, id: b.target },
+        { ...request, id: request.target },
         [w.x, w.z],
         r.dollars,
         this.now(),
@@ -209,11 +210,17 @@ export const groundMethods = {
     }
     r.dollars = money(r.dollars - transaction.price);
     if (!r.lab.enabled)
-      this.stats.purchase(r, b.action === 'upgrade' ? b.variant : b.kind, transaction.price);
-    if (b.action === 'build' && isFortification(b.kind))
+      this.stats.purchase(
+        r,
+        request.action === 'upgrade' ? request.variant : request.kind,
+        transaction.price,
+      );
+    if (request.action === 'build' && isFortification(request.kind))
       this.registerFortification(r, transaction.ids[0]);
-    if (b.action === 'remove') {
-      const station = r.equipment.find((s: any) => isFortification(s.kind) && s.id === b.target);
+    if (request.action === 'remove') {
+      const station = r.equipment.find(
+        (s: any) => isFortification(s.kind) && s.id === request.target,
+      );
       if (station) {
         for (const occupant of r.pilots.values())
           if (
@@ -233,7 +240,7 @@ export const groundMethods = {
     }
     this.rememberGroundOrder(r, key);
   },
-  rapidDcaFire(this: any, r: any, p: any, gun: any, shots: any) {
+  rapidDcaFire(this: any, room: any, player: any, gun: any, shots: any) {
     requireGame(
       Array.isArray(shots) &&
         shots.length > 0 &&
@@ -241,7 +248,9 @@ export const groundMethods = {
         new Set(shots).size === shots.length &&
         shots.every(
           (shot: any) =>
-            typeof shot === 'string' && shot.startsWith(p.id + ':rapid:') && shot.length <= 120,
+            typeof shot === 'string' &&
+            shot.startsWith(player.id + ':rapid:') &&
+            shot.length <= 120,
         ),
       'Rapport de tirs invalide.',
       400,
@@ -249,21 +258,21 @@ export const groundMethods = {
     const now = this.now();
     // Retain launch IDs beyond round flight and reliable retries. This ledger
     // cannot exhaust the permanent budget of the slower emplacements.
-    for (const [key, launchedAt] of r.rapidDcaShots) {
+    for (const [key, launchedAt] of room.rapidDcaShots) {
       if (now - launchedAt < 60000) break;
-      r.rapidDcaShots.delete(key);
+      room.rapidDcaShots.delete(key);
     }
-    const interval = (FIXED_DCA.dcaRapid.interval * 1000) / (r.balance.fireRate || 1);
+    const interval = (FIXED_DCA.dcaRapid.interval * 1000) / (room.balance.fireRate || 1);
     // Accumulate a short burst of credit so packet timing does not set the rate.
     let credit = Math.min(8, (gun.rapidCredit ?? 8) + (now - (gun.lastShotAt ?? now)) / interval);
     const accepted = [];
     for (const shot of shots) {
-      const key = p.id + ':' + p.incarnation + ':' + shot;
-      if (r.rapidDcaShots.has(key)) accepted.push(shot);
-      else if (credit >= 1 && gun.ammo >= 1 && r.rapidDcaShots.size < 128000) {
+      const key = player.id + ':' + player.incarnation + ':' + shot;
+      if (room.rapidDcaShots.has(key)) accepted.push(shot);
+      else if (credit >= 1 && gun.ammo >= 1 && room.rapidDcaShots.size < 128000) {
         credit--;
         gun.ammo--;
-        r.rapidDcaShots.set(key, now);
+        room.rapidDcaShots.set(key, now);
         accepted.push(shot);
       }
     }
@@ -273,26 +282,26 @@ export const groundMethods = {
   },
   // Issue #113: the anti-materiel howitzer fires a server-simulated shell, like
   // the tank cannon, from its real muzzle along the barrel direction.
-  fixedShellFire(this: any, r: any, p: any, b: any, weapon: any) {
-    const gun = r.equipment[b.station];
+  fixedShellFire(this: any, room: any, player: any, body: any, weapon: any) {
+    const gun = room.equipment[body.station];
     requireGame(
-      p.life === 'alive' &&
-        p.mode === 'turret' &&
-        Number.isInteger(b.station) &&
-        p.state.turret === b.station &&
+      player.life === 'alive' &&
+        player.mode === 'turret' &&
+        Number.isInteger(body.station) &&
+        player.state.turret === body.station &&
         gun?.kind === weapon &&
         (weapon !== 'antitank' || gun.hp > 0) &&
-        p.incarnation === b.incarnation,
+        player.incarnation === body.incarnation,
       'Occupez ce canon lourd pour tirer.',
     );
     requireGame(
-      typeof b.shot === 'string' && b.shot.length > 0 && b.shot.length <= 120,
+      typeof body.shot === 'string' && body.shot.length > 0 && body.shot.length <= 120,
       'Identifiant de tir invalide.',
       400,
     );
-    const key = p.id + ':' + p.incarnation + ':' + b.shot;
-    if (r.ordnanceShots.has(key)) return;
-    const direction = b.direction;
+    const key = player.id + ':' + player.incarnation + ':' + body.shot;
+    if (room.ordnanceShots.has(key)) return;
+    const direction = body.direction;
     requireGame(
       Array.isArray(direction) &&
         direction.length === 3 &&
@@ -304,7 +313,7 @@ export const groundMethods = {
     requireGame(gun.ammo >= 1, 'Ce canon est à court d’obus.');
     const profile = HEAVY[weapon as keyof typeof HEAVY];
     requireGame(
-      r.ordnance.length < MAX_ORDNANCE && r.ordnanceShots.size < 128000,
+      room.ordnance.length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
       'Trop de projectiles actifs.',
       429,
     );
@@ -312,22 +321,22 @@ export const groundMethods = {
       dir = direction.map((v: any) => v / n);
     gun.ammo -= 1;
     gun.lastShotAt = this.now();
-    r.ordnanceShots.add(key);
-    r.ordnance.push({
-      shot: b.shot,
+    room.ordnanceShots.add(key);
+    room.ordnance.push({
+      shot: body.shot,
       weapon,
       vehicle: null,
-      station: b.station,
-      shooter: p.id,
+      station: body.station,
+      shooter: player.id,
       p: weapon === 'antitank' ? howitzerMuzzle(gun, dir) : heavyDcaMuzzle(gun, dir),
-      ...(weapon === 'dcaHeavy' ? { proximity: clampProximity(b.proximity) } : {}),
+      ...(weapon === 'dcaHeavy' ? { proximity: clampProximity(body.proximity) } : {}),
       v: dir.map((v: any) => v * profile.speed),
       age: 0,
       at: this.now(),
       updated: this.now(),
-      wave: r.wave,
+      wave: room.wave,
       radiusFactor: 1,
-      bonus: r.balance.damage,
+      bonus: room.balance.damage,
     });
   },
 };
