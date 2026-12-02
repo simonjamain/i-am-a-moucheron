@@ -1,3 +1,4 @@
+import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
 import { createExplosion } from '../../combat/client/explosion.ts';
 import { createProjectileStep } from '../../combat/client/projectile-step.ts';
 import { animateRunningGear } from '../../vehicles/client/running-gear.ts';
@@ -4774,213 +4775,87 @@ const stepProjectileSlice = createProjectileStep({
   updateTracer,
 });
 
-function physics(dt) {
-  if (localPlayer.respawnAt || localPlayer.onFoot || !localPlayer.vehicle) return;
-  if (isRotorcraft(localPlayer.vehicle.type)) {
-    if (localPlayer.seat !== 'pilot') return;
-    const active = controlFocus.active && canCapture();
-    // Vertical view: keyboard only, the mouse no longer steers.
-    const keyboardOnly = airView();
-    const state = {
-      ...localMotion(),
-      collective: localPlayer.heliCollective,
-      rotorPower: localPlayer.heliRotorPower,
-      fuelAvailable: remainingFuel() > 0,
-    };
-    const collective = active
-      ? Number(!!(keys.ShiftLeft || keys.ShiftRight)) -
-        Number(!!(keys.ControlLeft || keys.ControlRight))
-      : 0;
-    // Z/S force the pitch and Q/D force the roll, each on its own: without
-    // Z/S the pitch keeps following the mouse height (orbiting a target).
-    const pitchKeys = keys.KeyS || keys.ArrowDown || keys.KeyZ || keys.ArrowUp;
-    const rollKeys = keys.KeyQ || keys.ArrowLeft || keys.KeyD || keys.ArrowRight;
-    const heliControls = {
-      collective,
-      pitch:
-        active && !pitchKeys && !keyboardOnly
-          ? undefined
-          : active
-            ? Number(!!(keys.KeyS || keys.ArrowDown)) - Number(!!(keys.KeyZ || keys.ArrowUp))
-            : 0,
-      roll:
-        active && !rollKeys && !keyboardOnly
-          ? undefined
-          : active
-            ? Number(!!(keys.KeyQ || keys.ArrowLeft)) - Number(!!(keys.KeyD || keys.ArrowRight))
-            : 0,
-      direction: active && !keyboardOnly ? mouseDirection.toArray() : null,
-      yaw: keyboardOnly && active ? Number(!!keys.KeyE) - Number(!!keys.KeyA) : 0,
-    };
-    // The physics engine flies it (src/vehicles/heli-physics.ts), in the client's ECS world.
-    {
-      drivenVehicle ??= new DrivenVehicle(rapier, colliders);
-      state.omega = omega.clone().applyQuaternion(me.quaternion).toArray();
-      drivenVehicle.step(
-        localPlayer.vehicle.id,
-        localPlayer.vehicle.type,
-        state,
-        heliControls,
-        Math.min(dt, 0.1),
-        office.decor,
-      );
-      omega
-        .fromArray(state.omega)
-        .applyQuaternion(me.quaternion.clone().fromArray(state.q).invert());
-    }
-    {
-      const at = { x: state.p[0], y: state.p[1], z: state.p[2] };
-      if (flightPassage(me.position.y, at)) state.p = [at.x, at.y, at.z];
-    }
-    if (keyboardOnly) mouseDirection.set(0, 0, -1).applyQuaternion(me.quaternion);
-    if (state.hp <= 0) {
-      crash();
-      return;
-    }
-    me.position.fromArray(state.p);
-    me.quaternion.fromArray(state.q);
-    vel.fromArray(state.v);
-    localPlayer.heliCollective = state.collective;
-    localPlayer.heliRotorPower = state.rotorPower;
-    localPlayer.vehicle.state.collective = state.collective;
-    localPlayer.landed = state.landed;
-    localPlayer.gas = state.gas;
-    localPlayer.shooting = false;
-    if (localPlayer.vehicle.type === 'helicopter' && active && !keys.KeyC && mouseFire)
-      fireHeavy('rocket');
-    return;
-  }
-  if (VEHICLES[localPlayer.vehicle.type].ground) {
-    const active = controlFocus.active && canCapture(),
-      manual = flightInput(keys, active);
-    const state = { ...localMotion(), fuelAvailable: remainingFuel() > 0 };
-    const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
-    drivenVehicle ??= new DrivenVehicle(rapier, colliders);
-    drivenVehicle.step(
-      localPlayer.vehicle.id,
-      localPlayer.vehicle.type,
-      state,
-      drive,
-      dt,
-      office.decor,
-    );
-    if (state.hp <= 0) {
-      crash();
-      return;
-    }
-    me.position.fromArray(state.p);
-    me.quaternion.fromArray(state.q);
-    vel.fromArray(state.v);
-    localPlayer.vehicle.state.trailerAngle = state.trailerAngle || 0;
-    localPlayer.vehicle.state.trailerPitch = state.trailerPitch || 0;
-    localPlayer.vehicle.state.steer = state.steer || 0;
-    me.userData.trailer?.rotation.set(state.trailerPitch || 0, state.trailerAngle || 0, 0, 'YXZ');
-    localPlayer.landed = state.landed;
-    localPlayer.gas = state.gas;
-    localPlayer.shooting =
-      ['tank', 'castor'].includes(localPlayer.vehicle.type) && active && hasAmmo() && mouseFire;
-    const burst = advanceAutomaticFire(
-      localPlayer.cooldown,
-      dt,
-      (localPlayer.vehicle.type === 'castor' ? 0.16 : TANK_MG.pilot.interval) *
-        (1 / (snap?.balance?.fireRate ?? 1)),
-      localPlayer.shooting,
-    );
-    localPlayer.cooldown = burst.cooldown;
-    for (let shot = 0; shot < burst.shots; shot++)
-      shoot(
-        localPlayer.vehicle.type === 'castor'
-          ? mouseDirection.clone()
-          : localPlayer.vehicle.type === 'tank'
-            ? hullGunDirection(T, me.quaternion, mouseDirection)
-            : new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion),
-      );
-    return;
-  }
-  const active = controlFocus.active && canCapture();
-  const manual = flightInput(keys, active);
-  if (active && keys.Space && localPlayer.vehicle.supplies.ammo.bomb !== undefined)
-    fireHeavy('bomb');
-  const assisted = active;
-  const auto = assisted
-    ? mouseFlightControls(T, { q: me.quaternion, omega, direction: mouseDirection }, flightTuning)
-    : { pitch: 0, roll: 0, yaw: 0 };
-  const steering = airplaneSteering(auto, manual);
-  const { pitch, roll, yaw } = steering;
-  localPlayer.gas = T.MathUtils.clamp(localPlayer.gas + manual.throttle * dt * 0.4, 0, 1);
-  let forward, stall, previousPosition, landing;
-  drivenVehicle ??= new DrivenVehicle(rapier, colliders);
-  const state = {
-    p: me.position.toArray(),
-    q: me.quaternion.toArray(),
-    v: vel.toArray(),
-    omega: omega.clone().applyQuaternion(me.quaternion).toArray(),
-    hp: localPlayer.hp,
-    gas: localPlayer.gas,
-    fuelAvailable: localPlayer.engine && remainingFuel() > 0,
-  };
-  previousPosition = me.position.clone();
-  drivenVehicle.step(
-    localPlayer.vehicle.id,
-    localPlayer.vehicle.type,
-    state,
-    { pitch, roll, yaw },
-    Math.min(dt, 0.1),
-    office.decor,
-  );
-  const planeRig = drivenVehicle.rig();
-  me.position.fromArray(state.p);
-  me.quaternion.fromArray(state.q);
-  vel.fromArray(state.v);
-  // The instructor reads body rates; the engine keeps the angular velocity in the world.
-  omega.fromArray(state.omega).applyQuaternion(me.quaternion.clone().invert());
-  forward = new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion);
-  // The wheels follow the springs and turn with the ground speed.
-  poseWheels(
-    me,
-    planeRig.compression,
-    state.landed ? (-vel.dot(forward) * dt) / ((me.userData.wheelRadius ?? 0.285) * ACTOR_UNIT) : 0,
-  );
-  stall = planeRig.stall;
-  landing = {
-    landed: state.landed,
-    hard: state.impact > PLANE_CRASH_IMPACT,
-    impact: state.impact,
-  };
-  localPlayer.landed = !!state.landed;
-  for (const prop of me.userData.props || [me.userData.prop])
-    prop.rotation.z += dt * localPlayer.gas * (localPlayer.engine && remainingFuel() > 0 ? 70 : 0);
-  $('stallWarning').classList.toggle('hidden', stall > 0.8);
-  localPlayer.shooting =
-    active && localPlayer.vehicle && !isBomber(localPlayer.vehicle.type) && hasAmmo() && mouseFire;
-  const burst = advanceAutomaticFire(
-    localPlayer.cooldown,
-    dt,
-    pilotFireInterval(localPlayer.vehicle?.type || 'fighter') *
-      (1 / (snap?.balance?.fireRate ?? 1)),
-    localPlayer.shooting && localPlayer.hp > 0,
-  );
-  localPlayer.cooldown = burst.cooldown;
-  for (let shot = 0; shot < burst.shots; shot++) shoot(forward);
-  localPlayer.damageCd -= dt;
-  const p = me.position;
-  // Through the clouds into Saint Pierre's sky and back (src/office/sky-passage.ts).
-  if (flightPassage(previousPosition.y, p)) previousPosition.copy(p);
-  // Only the physics engine's contacts (walls and floor included) hurt: the speed change of
-  // the contact is the damage, and nothing else moves the aircraft.
-  const collision = landing.impact > 2.5;
-  // A destroying impact never waits for the cooldown of a lighter one.
-  if (collision && (localPlayer.damageCd <= 0 || landing.hard)) {
-    const impact = landing.impact * 2;
-    sound.play(impact > 30 ? 'crash' : 'impact', p, { ref: 12 });
-    localPlayer.hp = Math.max(0, localPlayer.hp - impact * 2.1);
-    localPlayer.damageCd = 0.65;
-    if (localPlayer.hp <= 0 || impact > 30) {
-      crash();
-      return;
-    }
-  }
-}
+const { physics } = createPilotStep({
+  get $() {
+    return $;
+  },
+  get airView() {
+    return airView;
+  },
+  get canCapture() {
+    return canCapture;
+  },
+  get colliders() {
+    return colliders;
+  },
+  get controlFocus() {
+    return controlFocus;
+  },
+  get crash() {
+    return crash;
+  },
+  get drivenVehicle() {
+    return drivenVehicle;
+  },
+  set drivenVehicle(value) {
+    drivenVehicle = value;
+  },
+  get fireHeavy() {
+    return fireHeavy;
+  },
+  get flightPassage() {
+    return flightPassage;
+  },
+  get flightTuning() {
+    return flightTuning;
+  },
+  get hasAmmo() {
+    return hasAmmo;
+  },
+  get keys() {
+    return keys;
+  },
+  get localMotion() {
+    return localMotion;
+  },
+  get localPlayer() {
+    return localPlayer;
+  },
+  get me() {
+    return me;
+  },
+  get mouseDirection() {
+    return mouseDirection;
+  },
+  get mouseFire() {
+    return mouseFire;
+  },
+  get office() {
+    return office;
+  },
+  get omega() {
+    return omega;
+  },
+  get rapier() {
+    return rapier;
+  },
+  get remainingFuel() {
+    return remainingFuel;
+  },
+  get shoot() {
+    return shoot;
+  },
+  get snap() {
+    return snap;
+  },
+  get sound() {
+    return sound;
+  },
+  get vel() {
+    return vel;
+  },
+});
+
 const radar = $('radar').getContext('2d');
 function drawRadar() {
   radar.clearRect(0, 0, 220, 220);
