@@ -1,3 +1,6 @@
+import { createConnection } from './connection.ts';
+import { createPurchase } from '../../economy/client/purchase.ts';
+import { createLife } from '../../player/client/life.ts';
 import { createBoarding } from '../../vehicles/client/boarding.ts';
 import { createCombatFrame } from '../../combat/client/combat-frame.ts';
 import { createDeathSequence } from '../../player/client/death-sequence.ts';
@@ -259,6 +262,27 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game's state on this client: data for what changes, accessors for the rest. The
 // modules moved out of this file receive it as their context (docs/code-structure.md).
 const game = {
+  get UDP_OPEN_MS() {
+    return UDP_OPEN_MS;
+  },
+  get appearancePicker() {
+    return appearancePicker;
+  },
+  get ink() {
+    return ink;
+  },
+  get paperInkHint() {
+    return paperInkHint;
+  },
+  get sig() {
+    return sig;
+  },
+  get updatePlacement() {
+    return updatePlacement;
+  },
+  get lastSelfPosition() {
+    return lastSelfPosition;
+  },
   get castCamera() {
     return castCamera;
   },
@@ -1571,11 +1595,8 @@ const serverClock = new ServerClock();
 const localShots = new Map();
 
 const motionTracks = new Map();
-function track(peer) {
-  if (!motionTracks.has(peer))
-    motionTracks.set(peer, new MotionTrack({ teleportDistance: MAP.metres(35) }));
-  return motionTracks.get(peer);
-}
+const { networkStatus, api, openConnection, reconnect, action, track } = createConnection(game);
+
 const {
   fireRapidDca,
   displayedShots,
@@ -1601,55 +1622,6 @@ const {
 
 function remoteMotion(p) {
   return motionTracks.get(p.id)?.sample(performance.now()) || p.state;
-}
-function networkStatus() {
-  if (!game.snap) return;
-  if (globalThis.MOUCHERON_UDP) {
-    const s = game.peerMotion?.stats();
-    $('net').textContent =
-      (s?.udp
-        ? '● UDP'
-        : s?.tcp
-          ? '● TCP (SECOURS)'
-          : game.reconnecting
-            ? '● RECONNEXION…'
-            : '● CONNEXION INTERROMPUE') +
-      ' · ' +
-      game.snap.pilots.length +
-      ' PILOTE' +
-      (game.snap.pilots.length > 1 ? 'S' : '');
-    $('net').title =
-      (s?.tcp
-        ? 'Réseau sans UDP : partie en TCP (WebSocket), moins fluide si le réseau perd des paquets'
-        : 'Serveur en mémoire · mouvements à 20 Hz · commandes fiables sur UDP') +
-      (s?.error ? ' · ' + s.error : '');
-    return;
-  }
-  const s = game.peerMotion?.stats(),
-    peers = game.snap.pilots.length - 1,
-    active = s?.active || 0;
-  $('net').textContent =
-    (Date.now() - game.lastSnap > 2500
-      ? '● CONNEXION INSTABLE'
-      : peers === 0
-        ? '● EN LIGNE'
-        : active === peers
-          ? '● DIRECT'
-          : active
-            ? '● DIRECT + SECOURS'
-            : '● SYNCHRO SERVEUR') +
-    ' · ' +
-    game.snap.pilots.length +
-    ' PILOTE' +
-    (game.snap.pilots.length > 1 ? 'S' : '');
-  $('net').title =
-    active +
-    ' liaison(s) directe(s) à 20 Hz · ' +
-    Math.max(0, peers - active) +
-    ' en repli HTTP · affichage interpolé' +
-    (!s?.enabled ? ' · WebRTC indisponible dans ce navigateur' : '') +
-    (s?.udp ? ' · UDP confirmé sur ' + s.udp + ' liaison(s)' : '') +
-    (s?.error ? ' · RTC : ' + s.error : '');
 }
 const vel = new T.Vector3(0, 0, 0),
   omega = new T.Vector3(),
@@ -1698,12 +1670,18 @@ const controlFocus = new ControlFocus({
 function releaseMouse() {
   controlFocus.release();
 }
-// A paper document is open while shown, except a stamped sheet that is leaving the
-// screen: the game (mouse capture, controls) takes over as soon as it is done.
-function sheetOpen(name) {
-  const el = $(name);
-  return !el.classList.contains('hidden') && !el.classList.contains('leaving');
-}
+const {
+  purchase,
+  placePurchased,
+  redrawInk,
+  inkReady,
+  clearSignature,
+  signaturePoint,
+  sheetOpen,
+  renderPlanPicker,
+  openVipPass,
+} = createPurchase(game);
+
 function canCapture() {
   return (
     game.joined &&
@@ -1940,123 +1918,8 @@ const appearancePicker = createAppearancePicker(T, {
 // protocol. Once UDP has failed in this page, reconnections go straight to TCP.
 const UDP_OPEN_MS = 5000;
 
-async function openConnection() {
-  const open = async (Client, extra = {}) => {
-    const client = new Client({
-      // A stuck connection is replaced by a fresh one well before the
-      // server forgets this pilot (see reconnect()).
-      disconnectGrace: RECONNECT_AFTER_MS,
-      onMotion: (peer, state, time, seq, captured) =>
-        track(peer).push(state, time, seq, 'rtc', captured),
-      onClose: (error) => {
-        // A UDP attempt abandoned for the TCP fallback is not a lost game.
-        if (client !== game.peerMotion) return;
-        $('net').textContent = '● CONNEXION INTERROMPUE';
-        $('net').title = error.message;
-        reconnect();
-      },
-      ...extra,
-    });
-    try {
-      return await client.connect();
-    } catch (e) {
-      client.stop();
-      throw e;
-    }
-  };
-  let udpError = '';
-  if (game.transport === 'udp')
-    try {
-      return await open(UdpClient, { openTimeout: UDP_OPEN_MS });
-    } catch (e) {
-      udpError = e.message;
-    }
-  try {
-    const client = await open(WsClient);
-    game.transport = 'tcp';
-    return client;
-  } catch (e) {
-    throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + e.message);
-  }
-}
-async function api(path, body) {
-  const sent = Date.now();
-  if (globalThis.MOUCHERON_UDP) {
-    if (path === 'join') {
-      game.peerMotion?.stop();
-      game.peerMotion = null;
-      game.peerMotion = await openConnection();
-    }
-    const v = await game.peerMotion.request(
-      path,
-      path === 'sync'
-        ? {
-            ...body,
-            incarnation: game.peerMotion.incarnation,
-            occupation: game.peerMotion.occupation,
-          }
-        : body,
-    );
-    if (v.now) v.receivedAt = performance.now();
-    if (v.snapshot?.now) v.snapshot.receivedAt = performance.now();
-    const stamp = v.now || v.snapshot?.now;
-    if (stamp) {
-      const estimate = stamp - (sent + Date.now()) / 2;
-      game.clockOffset = game.lastSnap ? game.clockOffset * 0.85 + estimate * 0.15 : estimate;
-    }
-    return v;
-  }
-  const r = await fetch('/api/' + path, {
-    cache: 'no-store',
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    signal: AbortSignal.timeout(path === 'join' ? 20000 : 10000),
-    body: JSON.stringify(body),
-  });
-  const v = await r.json();
-  if (v.now) v.receivedAt = performance.now();
-  if (v.snapshot?.now) v.snapshot.receivedAt = performance.now();
-  if (v.now) {
-    const estimate = v.now - (sent + Date.now()) / 2;
-    game.clockOffset = game.lastSnap ? game.clockOffset * 0.85 + estimate * 0.15 : estimate;
-  }
-  if (!r.ok) {
-    const error = Error(v.error || 'Connexion interrompue');
-    error.status = r.status;
-    throw error;
-  }
-  return v;
-}
 const { accept } = createSnapshotAccept(game);
 
-// Plan picker: the choice previews in the background and only applies when this
-// join creates the room; an existing room keeps its own plan.
-function renderPlanPicker() {
-  const box = $('plans');
-  if (!box) return;
-  box.replaceChildren(
-    ...LAYOUTS.map((layout) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(layout.id === activeLayout().id));
-      b.title = `${layout.name} : ${layout.summary}`;
-      b.setAttribute('aria-label', layout.name);
-      b.innerHTML = layoutThumbnail(layout);
-      const name = document.createElement('span');
-      name.textContent = layout.name;
-      b.append(name);
-      b.addEventListener('click', () => {
-        applyLayout(layout.id);
-        try {
-          localStorage.setItem('moucheron-plan', layout.id);
-        } catch {}
-        renderPlanPicker();
-      });
-      return b;
-    }),
-  );
-}
 renderPlanPicker();
 $('form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -2111,49 +1974,6 @@ $('form').addEventListener('submit', async (e) => {
     $('join').disabled = false;
   }
 });
-// Lost connection: open a new one and resume the same pilot (same body, seat,
-// life and papers) while the server still holds it. Local physics keeps running
-// meanwhile. The server answers 410 when the pilot can no longer be resumed.
-async function reconnect() {
-  if (!game.joined || game.reconnecting || !globalThis.MOUCHERON_UDP || !game.identityKey) return;
-  game.reconnecting = true;
-  const deadline = performance.now() + RECONNECT_WINDOW_MS;
-  let wait = 300;
-  try {
-    while (game.joined && performance.now() < deadline) {
-      $('net').textContent = '● RECONNEXION…';
-      try {
-        const r = await api('join', {
-          name: $('name').value,
-          appearance: appearancePicker.value,
-          code: game.room,
-          resumeKey: game.identityKey,
-          resume: game.id,
-        });
-        if (r.id !== game.id) throw Object.assign(Error('Session différente.'), { status: 410 });
-        accept(r.snapshot, true);
-        notify('Connexion rétablie', 2);
-        return;
-      } catch (e) {
-        if (e.status === 410) break;
-        await new Promise((resolve) => setTimeout(resolve, wait));
-        wait = Math.min(wait * 2, 2000);
-      }
-    }
-    $('net').textContent = '● CONNEXION INTERROMPUE — RECHARGEZ';
-  } finally {
-    game.reconnecting = false;
-  }
-}
-async function action(path, extra = {}) {
-  try {
-    accept(await api(path, { id: game.id, ...extra }));
-    return true;
-  } catch (e) {
-    notify(e.message, 3);
-    return false;
-  }
-}
 const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse });
 const forecastScene = new WaveForecastScene(T, scene, textLabel);
 const groundDefenseUI = new GroundDefenseUI({
@@ -2548,95 +2368,23 @@ function notify(m, t = 2) {
   $('notice').textContent = m;
   game.msgUntil = performance.now() + t * 1000;
 }
-async function submitDeath() {
-  if (!game.deathPending) return;
-  try {
-    accept(
-      await api('death', {
-        id: game.id,
-        incarnation: game.snap?.pilots.find((p) => p.id === game.id)?.incarnation,
-        state: localMotion(),
-      }),
-    );
-  } catch (e) {
-    notify('Connexion au purgatoire…', 2);
-  }
-}
+const {
+  startDeathSequence,
+  endDeathSequence,
+  submitDeath,
+  respawn,
+  deathPoint,
+  disposeCorpse,
+  freezeObservation,
+} = createLife(game);
+
 setInterval(() => {
   if (game.deathPending) submitDeath();
 }, 1500);
-function respawn() {
-  game.me.position.copy(spawnPos);
-  game.me.quaternion.identity();
-  vel.set(0, 0, -MAP.metres(25));
-  omega.set(0, 0, 0);
-  localPlayer.hp = 100;
-  localPlayer.wing = 1;
-  localPlayer.engine = 1;
-  localPlayer.gas = 0.65;
-  localPlayer.respawnAt = 0;
-  resetMouseAim();
-  localPlayer.onFoot = true;
-  game.boardingOpen = false;
-  game.me.visible = false;
-  notify('De retour à pied à la base', 2);
-}
 // Paper dossier state.
 
 const sig = $('signature'),
   ink = sig.getContext('2d');
-function inkReady() {
-  let length = 0;
-  for (let i = 1; i < game.signaturePoints.length; i++)
-    if (game.signaturePoints[i][2])
-      length += Math.hypot(
-        game.signaturePoints[i][0] - game.signaturePoints[i - 1][0],
-        game.signaturePoints[i][1] - game.signaturePoints[i - 1][1],
-      );
-  return game.signaturePoints.length >= 2 && length > 0.12;
-}
-function clearSignature() {
-  const pointer = game.signaturePointer;
-  game.signaturePointer = null;
-  if (pointer !== null && sig.hasPointerCapture?.(pointer)) sig.releasePointerCapture(pointer);
-  game.signaturePoints = [];
-  if ($('inkState')) $('inkState').textContent = paperInkHint();
-  ink.clearRect(0, 0, sig.width, sig.height);
-  $('signSubmit').disabled = true;
-}
-function signaturePoint(e) {
-  const r = sig.getBoundingClientRect();
-  return [
-    T.MathUtils.clamp((e.clientX - r.left) / r.width, 0, 1),
-    T.MathUtils.clamp((e.clientY - r.top) / r.height, 0, 1),
-  ];
-}
-function redrawInk() {
-  ink.clearRect(0, 0, sig.width, sig.height);
-  ink.strokeStyle = '#183832';
-  ink.lineWidth = 2.8;
-  ink.lineCap = 'round';
-  ink.lineJoin = 'round';
-  ink.beginPath();
-  for (let i = 0; i < game.signaturePoints.length; i++) {
-    const p = game.signaturePoints[i],
-      x = p[0] * sig.width,
-      y = p[1] * sig.height;
-    if (!p[2]) ink.moveTo(x, y);
-    else {
-      const previous = game.signaturePoints[i - 1];
-      ink.quadraticCurveTo(
-        previous[0] * sig.width,
-        previous[1] * sig.height,
-        (previous[0] + p[0]) * 0.5 * sig.width,
-        (previous[1] + p[1]) * 0.5 * sig.height,
-      );
-    }
-  }
-  ink.stroke();
-  $('signSubmit').disabled = !inkReady() || game.boardingBusy;
-  $('inkState').textContent = inkReady() ? 'Relâchez pour signer' : paperInkHint();
-}
 sig.onpointerdown = (e) => {
   e.preventDefault();
   if (game.boardingBusy || game.boardingSelectionBusy || game.signaturePointer !== null) return;
@@ -3168,46 +2916,10 @@ function heavenRefuses() {
   return true;
 }
 
-async function purchase(item) {
-  if (game.purchaseBusy) return;
-  if (SHOP[item]?.kind === 'placement') return;
-  game.purchaseBusy = true;
-  renderShop();
-  try {
-    accept(
-      await api('buy', {
-        id: game.id,
-        item,
-        expectedPrice: shopPrice(item, purchaseCount(game.snap, item), game.snap.balance),
-        request:
-          globalThis.crypto?.randomUUID?.() ||
-          Date.now().toString(36) +
-            '-' +
-            Math.random().toString(36).slice(2) +
-            '-' +
-            Math.random().toString(36).slice(2),
-        ground: groundReport(),
-        position: game.placementCandidate,
-      }),
-    );
-    sound.play('board', camera.position, { ref: 8 });
-  } catch (e) {
-    notify(e.message, 4);
-  } finally {
-    game.purchaseBusy = false;
-    renderShop();
-  }
-}
 $('shopOpen').onclick = toggleShop;
 $('shopClose').onclick = toggleShop;
 
 const fallingEnemies = [];
-function disposeCorpse(corpse) {
-  scene.remove(corpse.g);
-  sound.endFollowing(corpse.soundKey);
-  corpse.g.traverse((o) => o.geometry?.dispose());
-  for (const m of corpse.materials) m.dispose();
-}
 
 const deliveryModels = new Map();
 
@@ -3465,15 +3177,6 @@ const upgradeUI = new UpgradeUI({
     captureMouse();
   },
 });
-function openVipPass() {
-  const body = vipSelf();
-  if (!body || body.vip || !nearVipGuard(body) || vipUI.opened) return false;
-  vipUI.open(
-    { slot: -1 },
-    game.snap.pilots.find((p) => p.id === game.id),
-  );
-  return vipUI.opened;
-}
 
 const interactionTiming = new InteractionTiming();
 // Read-only development diagnostics; no body positions, names or credentials.
@@ -3481,33 +3184,6 @@ Object.defineProperty(globalThis, 'moucheronInteractionTimings', {
   get: () => structuredClone(interactionTiming.records),
 });
 
-async function placePurchased() {
-  updatePlacement();
-  if (!game.placementCandidate || !game.placementToken || game.purchaseBusy || !canCapture())
-    return;
-  game.purchaseBusy = true;
-  const token = game.placementToken;
-  try {
-    const self = game.snap.pilots.find((p) => p.id === game.id);
-    accept(
-      await api('place-purchase', {
-        id: game.id,
-        token,
-        epoch: game.snap.base.epoch,
-        incarnation: self.incarnation,
-        ground: groundReport(),
-        position: game.placementCandidate,
-      }),
-    );
-    cancelPlacement();
-    sound.play('board', camera.position, { ref: 8 });
-  } catch (e) {
-    notify(e.message, 4);
-  } finally {
-    game.purchaseBusy = false;
-    renderShop();
-  }
-}
 const purchaseUI = new PurchaseUI({
   root: $('purchasePanel'),
   snapshot: () => game.snap,
@@ -3551,18 +3227,6 @@ function setGaugeLabel(element, label, value) {
   element.replaceChildren(label, strong);
 }
 
-function freezeObservation(realm) {
-  game.observationRealm = realm;
-  game.observationCamera = (realm === 'office' ? camera : purgCamera).clone();
-  game.observationCamera.updateMatrixWorld();
-  game.spectating = true;
-  clearControls();
-  releaseMouse();
-  gunSalvos.clear();
-  for (const name of ['papers', 'paperBackdrop', 'bank', 'bedPanel', 'purchasePanel', 'shop'])
-    $(name).classList.add('hidden');
-  startDeathSequence(realm);
-}
 // Death is a passage, not an end (docs/purgatory-sky.md): the camera stays on the
 // scene while the character, a translucent ghost, rises toward the sky; then a fade
 // to black, and the purgatory opens on the soul, by the sofa on the VIP side.
@@ -3581,40 +3245,6 @@ function trackSelfPosition() {
   const body = selfBase();
   if (localPlayer.onFoot && !localPlayer.vehicle && body) lastSelfPosition.copy(baseWorld(body));
   else if (localPlayer.vehicle) lastSelfPosition.copy(game.me.position);
-}
-function deathPoint() {
-  return lastSelfPosition.clone();
-}
-function startDeathSequence(realm) {
-  endDeathSequence();
-  const ghost = makeWalker(game.id, WALK_WORLDS.office);
-  ghost.traverse((o) => {
-    if (!o.isMesh) return;
-    const ghostly = (m) => {
-      const c = m.clone();
-      c.transparent = true;
-      c.opacity = 0.45;
-      c.depthWrite = false;
-      return c;
-    };
-    o.material = Array.isArray(o.material) ? o.material.map(ghostly) : ghostly(o.material);
-    o.castShadow = false;
-  });
-  const from = deathPoint();
-  ghost.position.copy(from);
-  scene.add(ghost);
-  game.deathSequence = { start: performance.now(), ghost, from, sent: false, arrived: 0 };
-  $('deathFade').style.opacity = 0;
-}
-function endDeathSequence() {
-  if (!game.deathSequence) return;
-  scene.remove(game.deathSequence.ghost);
-  game.deathSequence.ghost.traverse((o) => {
-    if (!o.isMesh) return;
-    for (const m of [o.material].flat()) m.dispose();
-  });
-  game.deathSequence = null;
-  $('deathFade').style.opacity = 0;
 }
 const { updateDeathSequence } = createDeathSequence(game);
 

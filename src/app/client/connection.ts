@@ -1,0 +1,197 @@
+// @ts-nocheck -- moved as is from client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { MAP } from '../../common/scale.ts';
+import { MotionTrack } from '../../engine/net/network.ts';
+import { RECONNECT_AFTER_MS } from '../../engine/net/udp-protocol.ts';
+import { RECONNECT_WINDOW_MS } from '../../engine/net/udp-protocol.ts';
+import { UdpClient } from '../../engine/net/udp-client.ts';
+import { WsClient } from '../../engine/net/ws-client.ts';
+
+/** What these functions read from the game: $, UDP_OPEN_MS, accept, appearancePicker, motionTracks, notify. */
+export function createConnection(ctx) {
+  function track(peer) {
+    if (!ctx.motionTracks.has(peer))
+      ctx.motionTracks.set(peer, new MotionTrack({ teleportDistance: MAP.metres(35) }));
+    return ctx.motionTracks.get(peer);
+  }
+  function networkStatus() {
+    if (!ctx.snap) return;
+    if (globalThis.MOUCHERON_UDP) {
+      const s = ctx.peerMotion?.stats();
+      ctx.$('net').textContent =
+        (s?.udp
+          ? '● UDP'
+          : s?.tcp
+            ? '● TCP (SECOURS)'
+            : ctx.reconnecting
+              ? '● RECONNEXION…'
+              : '● CONNEXION INTERROMPUE') +
+        ' · ' +
+        ctx.snap.pilots.length +
+        ' PILOTE' +
+        (ctx.snap.pilots.length > 1 ? 'S' : '');
+      ctx.$('net').title =
+        (s?.tcp
+          ? 'Réseau sans UDP : partie en TCP (WebSocket), moins fluide si le réseau perd des paquets'
+          : 'Serveur en mémoire · mouvements à 20 Hz · commandes fiables sur UDP') +
+        (s?.error ? ' · ' + s.error : '');
+      return;
+    }
+    const s = ctx.peerMotion?.stats(),
+      peers = ctx.snap.pilots.length - 1,
+      active = s?.active || 0;
+    ctx.$('net').textContent =
+      (Date.now() - ctx.lastSnap > 2500
+        ? '● CONNEXION INSTABLE'
+        : peers === 0
+          ? '● EN LIGNE'
+          : active === peers
+            ? '● DIRECT'
+            : active
+              ? '● DIRECT + SECOURS'
+              : '● SYNCHRO SERVEUR') +
+      ' · ' +
+      ctx.snap.pilots.length +
+      ' PILOTE' +
+      (ctx.snap.pilots.length > 1 ? 'S' : '');
+    ctx.$('net').title =
+      active +
+      ' liaison(s) directe(s) à 20 Hz · ' +
+      Math.max(0, peers - active) +
+      ' en repli HTTP · affichage interpolé' +
+      (!s?.enabled ? ' · WebRTC indisponible dans ce navigateur' : '') +
+      (s?.udp ? ' · UDP confirmé sur ' + s.udp + ' liaison(s)' : '') +
+      (s?.error ? ' · RTC : ' + s.error : '');
+  }
+  async function openConnection() {
+    const open = async (Client, extra = {}) => {
+      const client = new Client({
+        // A stuck connection is replaced by a fresh one well before the
+        // server forgets this pilot (see reconnect()).
+        disconnectGrace: RECONNECT_AFTER_MS,
+        onMotion: (peer, state, time, seq, captured) =>
+          track(peer).push(state, time, seq, 'rtc', captured),
+        onClose: (error) => {
+          // A UDP attempt abandoned for the TCP fallback is not a lost game.
+          if (client !== ctx.peerMotion) return;
+          ctx.$('net').textContent = '● CONNEXION INTERROMPUE';
+          ctx.$('net').title = error.message;
+          reconnect();
+        },
+        ...extra,
+      });
+      try {
+        return await client.connect();
+      } catch (e) {
+        client.stop();
+        throw e;
+      }
+    };
+    let udpError = '';
+    if (ctx.transport === 'udp')
+      try {
+        return await open(UdpClient, { openTimeout: ctx.UDP_OPEN_MS });
+      } catch (e) {
+        udpError = e.message;
+      }
+    try {
+      const client = await open(WsClient);
+      ctx.transport = 'tcp';
+      return client;
+    } catch (e) {
+      throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + e.message);
+    }
+  }
+  async function api(path, body) {
+    const sent = Date.now();
+    if (globalThis.MOUCHERON_UDP) {
+      if (path === 'join') {
+        ctx.peerMotion?.stop();
+        ctx.peerMotion = null;
+        ctx.peerMotion = await openConnection();
+      }
+      const v = await ctx.peerMotion.request(
+        path,
+        path === 'sync'
+          ? {
+              ...body,
+              incarnation: ctx.peerMotion.incarnation,
+              occupation: ctx.peerMotion.occupation,
+            }
+          : body,
+      );
+      if (v.now) v.receivedAt = performance.now();
+      if (v.snapshot?.now) v.snapshot.receivedAt = performance.now();
+      const stamp = v.now || v.snapshot?.now;
+      if (stamp) {
+        const estimate = stamp - (sent + Date.now()) / 2;
+        ctx.clockOffset = ctx.lastSnap ? ctx.clockOffset * 0.85 + estimate * 0.15 : estimate;
+      }
+      return v;
+    }
+    const r = await fetch('/api/' + path, {
+      cache: 'no-store',
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(path === 'join' ? 20000 : 10000),
+      body: JSON.stringify(body),
+    });
+    const v = await r.json();
+    if (v.now) v.receivedAt = performance.now();
+    if (v.snapshot?.now) v.snapshot.receivedAt = performance.now();
+    if (v.now) {
+      const estimate = v.now - (sent + Date.now()) / 2;
+      ctx.clockOffset = ctx.lastSnap ? ctx.clockOffset * 0.85 + estimate * 0.15 : estimate;
+    }
+    if (!r.ok) {
+      const error = Error(v.error || 'Connexion interrompue');
+      error.status = r.status;
+      throw error;
+    }
+    return v;
+  }
+  // Lost connection: open a new one and resume the same pilot (same body, seat,
+  // life and papers) while the server still holds it. Local physics keeps running
+  // meanwhile. The server answers 410 when the pilot can no longer be resumed.
+  async function reconnect() {
+    if (!ctx.joined || ctx.reconnecting || !globalThis.MOUCHERON_UDP || !ctx.identityKey) return;
+    ctx.reconnecting = true;
+    const deadline = performance.now() + RECONNECT_WINDOW_MS;
+    let wait = 300;
+    try {
+      while (ctx.joined && performance.now() < deadline) {
+        ctx.$('net').textContent = '● RECONNEXION…';
+        try {
+          const r = await api('join', {
+            name: ctx.$('name').value,
+            appearance: ctx.appearancePicker.value,
+            code: ctx.room,
+            resumeKey: ctx.identityKey,
+            resume: ctx.id,
+          });
+          if (r.id !== ctx.id) throw Object.assign(Error('Session différente.'), { status: 410 });
+          ctx.accept(r.snapshot, true);
+          ctx.notify('Connexion rétablie', 2);
+          return;
+        } catch (e) {
+          if (e.status === 410) break;
+          await new Promise((resolve) => setTimeout(resolve, wait));
+          wait = Math.min(wait * 2, 2000);
+        }
+      }
+      ctx.$('net').textContent = '● CONNEXION INTERROMPUE — RECHARGEZ';
+    } finally {
+      ctx.reconnecting = false;
+    }
+  }
+  async function action(path, extra = {}) {
+    try {
+      ctx.accept(await api(path, { id: ctx.id, ...extra }));
+      return true;
+    } catch (e) {
+      ctx.notify(e.message, 3);
+      return false;
+    }
+  }
+  return { networkStatus, api, openConnection, reconnect, action, track };
+}

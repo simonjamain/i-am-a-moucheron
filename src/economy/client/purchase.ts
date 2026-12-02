@@ -1,0 +1,178 @@
+// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { LAYOUTS } from '../../office/layouts.ts';
+import { SHOP } from '../equipment.ts';
+import * as T from 'three/webgpu';
+import { activeLayout } from '../../office/layouts.ts';
+import { layoutThumbnail } from '../../office/layouts.ts';
+import { nearVipGuard } from '../../purgatory/purgatory-queue.ts';
+import { purchaseCount } from '../equipment.ts';
+import { shopPrice } from '../equipment.ts';
+
+/** What these functions read from the game: $, accept, api, applyLayout, camera, canCapture, cancelPlacement, groundReport, ink, notify, paperInkHint, renderShop, sig, sound, updatePlacement, vipSelf, vipUI. */
+export function createPurchase(ctx) {
+  // A paper document is open while shown, except a stamped sheet that is leaving the
+  // screen: the game (mouse capture, controls) takes over as soon as it is done.
+  function sheetOpen(name) {
+    const el = ctx.$(name);
+    return !el.classList.contains('hidden') && !el.classList.contains('leaving');
+  }
+  // Plan picker: the choice previews in the background and only applies when this
+  // join creates the room; an existing room keeps its own plan.
+  function renderPlanPicker() {
+    const box = ctx.$('plans');
+    if (!box) return;
+    box.replaceChildren(
+      ...LAYOUTS.map((layout) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', String(layout.id === activeLayout().id));
+        b.title = `${layout.name} : ${layout.summary}`;
+        b.setAttribute('aria-label', layout.name);
+        b.innerHTML = layoutThumbnail(layout);
+        const name = document.createElement('span');
+        name.textContent = layout.name;
+        b.append(name);
+        b.addEventListener('click', () => {
+          ctx.applyLayout(layout.id);
+          try {
+            localStorage.setItem('moucheron-plan', layout.id);
+          } catch {}
+          renderPlanPicker();
+        });
+        return b;
+      }),
+    );
+  }
+  function inkReady() {
+    let length = 0;
+    for (let i = 1; i < ctx.signaturePoints.length; i++)
+      if (ctx.signaturePoints[i][2])
+        length += Math.hypot(
+          ctx.signaturePoints[i][0] - ctx.signaturePoints[i - 1][0],
+          ctx.signaturePoints[i][1] - ctx.signaturePoints[i - 1][1],
+        );
+    return ctx.signaturePoints.length >= 2 && length > 0.12;
+  }
+  function clearSignature() {
+    const pointer = ctx.signaturePointer;
+    ctx.signaturePointer = null;
+    if (pointer !== null && ctx.sig.hasPointerCapture?.(pointer))
+      ctx.sig.releasePointerCapture(pointer);
+    ctx.signaturePoints = [];
+    if (ctx.$('inkState')) ctx.$('inkState').textContent = ctx.paperInkHint();
+    ctx.ink.clearRect(0, 0, ctx.sig.width, ctx.sig.height);
+    ctx.$('signSubmit').disabled = true;
+  }
+  function signaturePoint(e) {
+    const r = ctx.sig.getBoundingClientRect();
+    return [
+      T.MathUtils.clamp((e.clientX - r.left) / r.width, 0, 1),
+      T.MathUtils.clamp((e.clientY - r.top) / r.height, 0, 1),
+    ];
+  }
+  function redrawInk() {
+    ctx.ink.clearRect(0, 0, ctx.sig.width, ctx.sig.height);
+    ctx.ink.strokeStyle = '#183832';
+    ctx.ink.lineWidth = 2.8;
+    ctx.ink.lineCap = 'round';
+    ctx.ink.lineJoin = 'round';
+    ctx.ink.beginPath();
+    for (let i = 0; i < ctx.signaturePoints.length; i++) {
+      const p = ctx.signaturePoints[i],
+        x = p[0] * ctx.sig.width,
+        y = p[1] * ctx.sig.height;
+      if (!p[2]) ctx.ink.moveTo(x, y);
+      else {
+        const previous = ctx.signaturePoints[i - 1];
+        ctx.ink.quadraticCurveTo(
+          previous[0] * ctx.sig.width,
+          previous[1] * ctx.sig.height,
+          (previous[0] + p[0]) * 0.5 * ctx.sig.width,
+          (previous[1] + p[1]) * 0.5 * ctx.sig.height,
+        );
+      }
+    }
+    ctx.ink.stroke();
+    ctx.$('signSubmit').disabled = !inkReady() || ctx.boardingBusy;
+    ctx.$('inkState').textContent = inkReady() ? 'Relâchez pour signer' : ctx.paperInkHint();
+  }
+  async function purchase(item) {
+    if (ctx.purchaseBusy) return;
+    if (SHOP[item]?.kind === 'placement') return;
+    ctx.purchaseBusy = true;
+    ctx.renderShop();
+    try {
+      ctx.accept(
+        await ctx.api('buy', {
+          id: ctx.id,
+          item,
+          expectedPrice: shopPrice(item, purchaseCount(ctx.snap, item), ctx.snap.balance),
+          request:
+            globalThis.crypto?.randomUUID?.() ||
+            Date.now().toString(36) +
+              '-' +
+              Math.random().toString(36).slice(2) +
+              '-' +
+              Math.random().toString(36).slice(2),
+          ground: ctx.groundReport(),
+          position: ctx.placementCandidate,
+        }),
+      );
+      ctx.sound.play('board', ctx.camera.position, { ref: 8 });
+    } catch (e) {
+      ctx.notify(e.message, 4);
+    } finally {
+      ctx.purchaseBusy = false;
+      ctx.renderShop();
+    }
+  }
+  function openVipPass() {
+    const body = ctx.vipSelf();
+    if (!body || body.vip || !nearVipGuard(body) || ctx.vipUI.opened) return false;
+    ctx.vipUI.open(
+      { slot: -1 },
+      ctx.snap.pilots.find((p) => p.id === ctx.id),
+    );
+    return ctx.vipUI.opened;
+  }
+  async function placePurchased() {
+    ctx.updatePlacement();
+    if (!ctx.placementCandidate || !ctx.placementToken || ctx.purchaseBusy || !ctx.canCapture())
+      return;
+    ctx.purchaseBusy = true;
+    const token = ctx.placementToken;
+    try {
+      const self = ctx.snap.pilots.find((p) => p.id === ctx.id);
+      ctx.accept(
+        await ctx.api('place-purchase', {
+          id: ctx.id,
+          token,
+          epoch: ctx.snap.base.epoch,
+          incarnation: self.incarnation,
+          ground: ctx.groundReport(),
+          position: ctx.placementCandidate,
+        }),
+      );
+      ctx.cancelPlacement();
+      ctx.sound.play('board', ctx.camera.position, { ref: 8 });
+    } catch (e) {
+      ctx.notify(e.message, 4);
+    } finally {
+      ctx.purchaseBusy = false;
+      ctx.renderShop();
+    }
+  }
+  return {
+    purchase,
+    placePurchased,
+    redrawInk,
+    inkReady,
+    clearSignature,
+    signaturePoint,
+    sheetOpen,
+    renderPlanPicker,
+    openVipPass,
+  };
+}
