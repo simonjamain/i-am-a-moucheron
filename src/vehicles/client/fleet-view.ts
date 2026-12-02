@@ -42,6 +42,8 @@ import { PLANE_TYPES, planeSpec } from '../plane-physics.ts';
 import { parkedCompression, poseWheels } from '../aircraft-wheels.ts';
 import { damageRatio } from '../engine-smoke.ts';
 import { paintVehicle, updateInscriptions } from './vehicle-livery.ts';
+import { animateRunningGear } from './running-gear.ts';
+import type { SolidProbe } from '../../engine/physics/solid-query.ts';
 
 /** A vehicle as the snapshot gives it. */
 export interface SnapshotVehicle {
@@ -104,7 +106,10 @@ export interface FleetFrame {
   airView: boolean;
   /** Vehicle this client is aboard, in any seat. */
   aboardId: string | null;
-  local: { hp: number; velocity: THREE.Vector3; landed: boolean };
+  /** The driven vehicle's own state: hit points, speed, ground contact, front wheel lock. */
+  local: { hp: number; velocity: THREE.Vector3; landed: boolean; steer: number };
+  /** The scene's solids, under the tank's suspension. */
+  solids: SolidProbe | null;
   pilots: readonly { id: string; name?: string }[];
   engineSmoke: { emit(model: THREE.Object3D, damage: number, deltaSeconds: number): void };
   airRibbons: {
@@ -196,6 +201,26 @@ export class FleetView {
       .add('render', spinPropellers)
       .add('render', settleWheels)
       .add('render', showWrecks)
+      .add('render', (world, deltaSeconds, frame) => {
+        for (const slot of slots(world, [Snapshot, Model])) {
+          const received = Snapshot.get(slot)!;
+          const { vehicle, motion } = received;
+          const driven = vehicle.id === frame.drivenId;
+          animateRunningGear(
+            THREE,
+            Model.get(slot)!,
+            vehicle.type,
+            {
+              velocity: velocityOf(received, frame),
+              steer: driven ? frame.local.steer : Number(motion.steer) || 0,
+              trailerAngle: Number(motion.trailerAngle) || 0,
+              trailerPitch: Number(motion.trailerPitch) || 0,
+            },
+            frame.solids,
+            deltaSeconds,
+          );
+        }
+      })
       .add('render', (world, deltaSeconds, frame) => {
         for (const slot of slots(world, [Snapshot, Model])) {
           const received = Snapshot.get(slot)!;
