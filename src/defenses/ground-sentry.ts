@@ -13,6 +13,8 @@ export const SENTRY = Object.freeze({
   maxPerRoom: 12,
   // Ground footprint radius used for placement spacing (scaled T-01, #110).
   footprint: 0.02,
+  // One round, then wait: its historic cadence.
+  exactCadence: false,
 });
 
 // Gatling: same behaviour and range as the T-01, 12 rounds/s from a 1000-round belt.
@@ -24,6 +26,9 @@ export const GATLING = Object.freeze({
   intervalMs: 1000 / 12,
   damage: 30,
   footprint: 0.02,
+  // An exact schedule, so that its 12 rounds/s survive the coarse server tick (a tick may owe
+  // several rounds, sent as one burst effect that the client spreads over time).
+  exactCadence: true,
 });
 
 export type TurretKind = 'sentry' | 'gatling';
@@ -35,11 +40,20 @@ interface TurretSpec {
   readonly intervalMs: number;
   readonly damage: number;
   readonly footprint: number;
+  /** Fires on an exact schedule (several rounds a tick, one burst effect) rather than one round then wait. */
+  readonly exactCadence: boolean;
 }
 export const TURRET_KINDS: readonly TurretKind[] = Object.freeze(['sentry', 'gatling']);
 export const isTurret = (kind: unknown): kind is TurretKind =>
-  kind === 'sentry' || kind === 'gatling';
-export const turretSpec = (kind: TurretKind): TurretSpec => (kind === 'gatling' ? GATLING : SENTRY);
+  typeof kind === 'string' && Object.hasOwn(TURRET_SPECS, kind);
+export const TURRET_SPECS: Readonly<Record<TurretKind, TurretSpec>> = {
+  sentry: SENTRY,
+  gatling: GATLING,
+};
+export const turretSpec = (kind: TurretKind): TurretSpec => TURRET_SPECS[kind];
+/** Where a turret's kills are credited (statistics): the turret kind as item and weapon. */
+export const turretSource = (kind: TurretKind) =>
+  Object.freeze({ item: kind, seat: 'auto', weapon: kind });
 
 /**
  * Upgrade tree of the automatic turrets: each kind lists the variants it can be
@@ -130,7 +144,7 @@ function pickTarget<E extends SentryTarget>(
 function dueShots(sentry: SentryStructure, spec: TurretSpec, now: number): number {
   const elapsed = now - (sentry.lastShotAt ?? -Infinity);
   if (elapsed < spec.intervalMs) return 0;
-  if (sentry.kind !== 'gatling' || elapsed > IDLE_RESTART_MS) return 1;
+  if (!spec.exactCadence || elapsed > IDLE_RESTART_MS) return 1;
   // The epsilon absorbs 333.33 / 166.67 = 1.9999… so no round is lost to float error.
   return Math.floor(elapsed / spec.intervalMs + 1e-6);
 }
@@ -159,9 +173,9 @@ export function fireGroundSentries<S extends SentryStructure, E extends SentryTa
       fired++;
     }
     if (!shots) continue;
-    // Gatling: advance on the schedule (no drift) unless it just restarted.
+    // An exact cadence advances on the schedule (no drift) unless it just restarted.
     sentry.lastShotAt =
-      sentry.kind === 'gatling' && now - (sentry.lastShotAt ?? -Infinity) <= IDLE_RESTART_MS
+      spec.exactCadence && now - (sentry.lastShotAt ?? -Infinity) <= IDLE_RESTART_MS
         ? (sentry.lastShotAt ?? now) + shots * spec.intervalMs
         : now;
   }

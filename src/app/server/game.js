@@ -76,7 +76,6 @@ import {
 } from '../../waves/waves.ts';
 import { SHOP, shopPrice } from '../../economy/equipment.ts';
 import { advancePaidService } from '../../economy/paid-service.ts';
-import { SENTRY, GATLING, isTurret, fireGroundSentries } from '../../defenses/ground-sentry.ts';
 import { FORTIFICATIONS, isFortification } from '../../defenses/ground-fortifications.ts';
 import {
   FIXED_DCA,
@@ -168,8 +167,6 @@ export function requireGame(ok, message, status = 409) {
 export const world = (p) =>
   p.state.awaitingPurgatory ? 'observation' : p.life === 'alive' ? 'office' : 'purgatory';
 export const signature = (s) => s === true;
-export const SENTRY_SOURCE = Object.freeze({ item: 'sentry', seat: 'auto', weapon: 'sentry' });
-export const GATLING_SOURCE = Object.freeze({ item: 'gatling', seat: 'auto', weapon: 'gatling' });
 export const initialState = () => ({
   p: [OFFICE_LAYOUT.base.originX, OFFICE_LAYOUT.base.departureY, OFFICE_LAYOUT.base.originZ - 8],
   q: [0, 0, 0, 1],
