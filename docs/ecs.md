@@ -24,7 +24,9 @@ donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `
 type à l'engin. L'essaim aussi est un monde ECS du client
 (`src/creatures/client/swarm-view.ts`) : une entité par insecte vivant, placée à l'heure
 partagée de l'essaim ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
-ailes, cycle de vol) choisit ses systèmes. Le reste (combat à pied, protocole, serveur hors
+ailes, cycle de vol) choisit ses systèmes. Les âmes de la file de Saint Pierre de même
+(`src/purgatory/client/soul-view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
+que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied, protocole, serveur hors
 engins) est encore l'ancien code.
 
 ## Pourquoi

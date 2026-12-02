@@ -1,3 +1,4 @@
+import { SoulView } from '../../purgatory/client/soul-view.ts';
 import { SwarmView } from '../../creatures/client/swarm-view.ts';
 import { createVehicleGuns, equipGuns } from '../../combat/client/vehicle-guns.ts';
 import { FleetView } from '../../vehicles/client/fleet-view.ts';
@@ -528,7 +529,7 @@ const game = {
   get purgatoryRay() { return purgatoryRay; },
   get remoteBodies() { return remoteBodies; },
   get renderPaper() { return renderPaper; },
-  get soulMeshes() { return soulMeshes; },
+  get souls() { return souls; },
   get soulStatus() { return soulStatus; },
   get staffStatus() { return staffStatus; },
   get vipSelf() { return vipSelf; },
@@ -1595,8 +1596,27 @@ function setSkyView(on) {
 // Where this player's flight came up from the office (null: it never did).
 
 // Saint Pierre's cloud lies in the office's world (src/office/arena-frame.ts): same camera range.
-const purgCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40),
-  soulMeshes = new Map();
+const purgCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
+// The queue's souls as entities of a client ECS world (src/purgatory/client/soul-view.ts).
+const souls = new SoulView(
+  (body) => {
+    const model =
+      body.kind === 'player'
+        ? makeWalker(body.entity, WALK_WORLDS.purgatory)
+        : soulInsect(body.enemyType);
+    purgScene.add(model);
+    return model;
+  },
+  (model) => {
+    purgScene.remove(model);
+    model.traverse((part) => {
+      // The player character's geometry and texture are shared by everyone.
+      if (part.userData.meshyShared) return;
+      part.geometry?.dispose();
+      part.material?.map?.dispose();
+    });
+  },
+);
 const soulStatus = new InsectStatus(THREE, purgScene, { scale: PURGATORY_FRAME.unit });
 /** World position of a point of the purgatory arena, `up` local units above its floor. */
 const purgWorld = (p, up = 0) =>

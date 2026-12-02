@@ -2,6 +2,11 @@ import { splitBarricade } from '../ground-defense.ts';
 import { createBrickWall } from '../brick-wall.ts';
 import { createSentryModel } from './sentry-model.ts';
 import { createGatlingModel } from './gatling-model.ts';
+import { isTurret, type TurretKind } from '../ground-sentry.ts';
+
+const TURRET_MODELS: Readonly<
+  Record<TurretKind, typeof createSentryModel | typeof createGatlingModel>
+> = { sentry: createSentryModel, gatling: createGatlingModel };
 import type { WallStructure } from '../brick-rules.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three, Vec2 } from '../../common/types.ts';
@@ -65,12 +70,11 @@ export function createGroundModel(THREE: Three, structure: GroundModelStructure)
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(0, 0.002, 0);
     group.add(ring);
-  } else if (structure.kind === 'sentry' || structure.kind === 'gatling') {
+  } else if (isTurret(structure.kind)) {
     const [x, z] = structure.position;
     group.position.set(x, 0, z);
     group.rotation.y = structure.angle || 0;
-    const sentry =
-      structure.kind === 'gatling' ? createGatlingModel(THREE) : createSentryModel(THREE);
+    const sentry = TURRET_MODELS[structure.kind](THREE);
     group.userData.sentry = sentry;
     group.add(sentry.group);
   } else if (structure.kind === 'barricade') {

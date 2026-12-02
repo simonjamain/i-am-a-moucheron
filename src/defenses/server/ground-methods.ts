@@ -1,8 +1,6 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { FIXED_DCA } from '../fixed-dca.ts';
-import { GATLING } from '../ground-sentry.ts';
 import { HEAVY } from '../../combat/armament.ts';
-import { SENTRY } from '../ground-sentry.ts';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { advanceGroundCrowd } from '../../creatures/ground-crowd.ts';
 import { baseWorld } from '../../office/base.ts';
@@ -17,10 +15,10 @@ import { heavyDcaMuzzle } from '../fixed-dca.ts';
 import { howitzerMuzzle } from '../howitzer-geometry.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { isFortification } from '../ground-fortifications.ts';
-import { isTurret } from '../ground-sentry.ts';
+import { isTurret, turretSource, turretSpec } from '../ground-sentry.ts';
 import { money } from '../../common/balance.ts';
 import { swarmFrame } from '../../waves/waves.ts';
-import { GATLING_SOURCE, MAX_ORDNANCE, SENTRY_SOURCE, requireGame } from '../../app/server/game.js';
+import { MAX_ORDNANCE, requireGame } from '../../app/server/game.js';
 
 export const groundMethods = {
   advanceGround(this: any, room: any, now: any) {
@@ -72,10 +70,16 @@ export const groundMethods = {
       )
     )
       return;
-    const gatling = room.groundDefense.structures.some(
-      (structure: any) => structure.kind === 'gatling',
+    // Ticks at half the fastest live cadence, so that an exact cadence never falls behind.
+    const fastest = Math.min(
+      ...room.groundDefense.structures
+        .filter((structure: any) => isTurret(structure.kind))
+        .map((structure: any) => {
+          const spec = turretSpec(structure.kind);
+          return spec.exactCadence ? spec.intervalMs / 2 : spec.intervalMs;
+        }),
     );
-    if (now - room.sentryClock < (gatling ? GATLING.intervalMs / 2 : SENTRY.intervalMs)) return;
+    if (now - room.sentryClock < fastest) return;
     room.sentryClock = now;
     const plan = this.plan(room);
     const frames = swarmFrame(plan.roster, (now - room.started) / 1000, room.groundAgents);
@@ -95,7 +99,7 @@ export const groundMethods = {
         const id = target.id;
         this.creditEnemy(
           room,
-          sentry.kind === 'gatling' ? GATLING_SOURCE : SENTRY_SOURCE,
+          turretSource(sentry.kind),
           id,
           plan.roster[id],
           damage * room.balance.damage,
@@ -119,8 +123,8 @@ export const groundMethods = {
           target: target.p,
           at: now,
         };
-        if (sentry.kind === 'gatling') {
-          effect.turret = 'gatling';
+        if (turretSpec(sentry.kind).exactCadence) {
+          effect.turret = sentry.kind;
           effect.shots = 1;
           bursts.set(sentry.id, effect);
         }

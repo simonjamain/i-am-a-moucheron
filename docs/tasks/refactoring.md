@@ -120,7 +120,9 @@ Prochaines tranches, dans l'ordre :
    `src/combat/client/vehicle-guns.ts`. Le train roulant est un système du même
    monde ; `updateOthers` ne fait plus que lancer ces systèmes.
    Essaim (fait en 5t) : `src/creatures/client/swarm-view.ts`, une entité par insecte vivant ;
-   `ctx.insects` est son index par numéro du rôle.
+   `ctx.insects` est son index par numéro du rôle. Âmes du purgatoire (fait en 5u) :
+   `src/purgatory/client/soul-view.ts`, les deux boucles d'affichage (dedans, dehors)
+   deviennent deux jeux de systèmes sur les mêmes entités ; `soulMeshes` supprimé.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le
