@@ -135,11 +135,19 @@ Prochaines tranches, dans l'ordre :
 
 ## Outillage
 
-Le codemod d'extraction n'est pas versionné (outil de chantier). Principe, à refaire au
-besoin : analyser `client.js` avec `parse` de `rolldown/experimental` (positions en unités
-JS) ; pour chaque fonction déplacée, résoudre chaque identifiant avec une pile de portées
-(fonction, bloc, boucle, `catch`) ; une référence à une liaison de haut niveau non déplacée
-devient `ctx.nom` ; les imports utilisés sont recopiés avec leur chemin réécrit ; `client.js`
-reçoit `create…({ get nom() { return nom; }, set nom(v) { nom = v; } })`. Vérifier ensuite
-que les identifiants libres du module ne sont que des globales (`Math`, `performance`…), puis
-`npm run check` et `npm run e2e`.
+Codemods sur l'AST de `scripts/codemod/` (parseur `rolldown/experimental`, positions en unités
+JS, résolution des portées : une variable locale homonyme n'est jamais réécrite) :
+
+- `extract.mjs <de> <vers.ts> <fabrique> fn…` : déplace des fonctions de haut niveau dans un
+  module `create…(ctx)` ; leurs références à l'état du fichier deviennent `ctx.nom`
+  (`game.x` devient `ctx.x`) ; les imports utiles sont recopiés ; l'objet `game` reçoit les
+  accesseurs qui lui manquent. Le dossier de destination doit exister.
+- `to-object.mjs <fichier> <objet> nom…` : des `let` de haut niveau deviennent des propriétés
+  d'un objet (créé ou complété) ; une valeur initiale non littérale reste une affectation à sa
+  place.
+- `free.mjs <module>` : identifiants libres d'un module ; après une extraction, il ne doit
+  rester que des globales (`Math`, `performance`…).
+- `lets.mjs`, `shadow.mjs`, `deps.mjs` : inventaire des `let`, des ombres et des dépendances
+  d'une fonction.
+
+Après chaque passe : `npx prettier --write`, `npm run check`, `npm run e2e`.
