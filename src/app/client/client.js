@@ -1,3 +1,4 @@
+import { createCombatFrame } from '../../combat/client/combat-frame.ts';
 import { createDeathSequence } from '../../player/client/death-sequence.ts';
 import { createPostAim } from '../../vehicles/client/post-aim.ts';
 import { createBaseWorld } from '../../office/client/base-world.ts';
@@ -257,6 +258,24 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game's state on this client: data for what changes, accessors for the rest. The
 // modules moved out of this file receive it as their context (docs/code-structure.md).
 const game = {
+  get SKID_REPORT_MS() {
+    return SKID_REPORT_MS;
+  },
+  get emitBullet() {
+    return emitBullet;
+  },
+  get heavyWorld() {
+    return heavyWorld;
+  },
+  get noteTankShot() {
+    return noteTankShot;
+  },
+  get remoteFlights() {
+    return remoteFlights;
+  },
+  get stepProjectileSlice() {
+    return stepProjectileSlice;
+  },
   get DEATH_FADE() {
     return DEATH_FADE;
   },
@@ -1623,11 +1642,29 @@ function localMotion() {
       : null,
   };
 }
-function ownMissileMotion() {
-  for (const shot of localShots.values())
-    if (shot.weapon === 'missile') return { shot: shot.shot, p: [...shot.p], v: [...shot.v] };
-  return undefined;
-}
+const {
+  fireRapidDca,
+  displayedShots,
+  finishHeavy,
+  trackTankShots,
+  showHeavyImpact,
+  flushPierces,
+  flushBounces,
+  damageEnemy,
+  solidTargets,
+  sentryShotVisual,
+  updateLocalHeavy,
+  detonateLocalMissile,
+  flushRapidImpacts,
+  queueRapidImpact,
+  stepProjectiles,
+  skidReport,
+  gunRecoilFor,
+  remoteShotCount,
+  ownMissileMotion,
+  blastPilotPositions,
+} = createCombatFrame(game);
+
 function remoteMotion(p) {
   return motionTracks.get(p.id)?.sample(performance.now()) || p.state;
 }
@@ -3039,65 +3076,6 @@ function airViewCamera(dt) {
 }
 const { updateVehicles, updateOthers, vehicleModel, renderCrew } = createVehicleFrame(game);
 
-function fireRapidDca(station, gun, direction, dt, interval, firing, owned) {
-  const state = gun.userData;
-  const queue = owned ? (state.rapidQueue ??= new Map()) : null;
-  const ammo = Math.max(
-    0,
-    Math.floor(
-      (state.rapidReserve?.at >= game.snap.now ? state.rapidReserve.ammo : station.ammo) ?? 0,
-    ) -
-      (state.pendingRounds || 0) -
-      (queue?.size || 0),
-  );
-  const burst = advanceAutomaticFire(state.rapidCooldown, dt, interval, firing && ammo > 0);
-  state.rapidCooldown = burst.cooldown;
-  state.shotAt = performance.now() + burst.cooldown * 1000;
-  for (let i = 0; i < Math.min(ammo, burst.shots, 8 - (queue?.size || 0)); i++) {
-    const muzzle = state.muzzles[state.barrel++ % state.muzzles.length];
-    const authorization = owned ? { accepted: null, impact: null } : null;
-    const shot = emitBullet(
-      muzzle.getWorldPosition(new T.Vector3()),
-      spreadDirection(T, direction),
-      TRACER_COLOR,
-      owned,
-      false,
-      {
-        velocity: new T.Vector3(),
-        weapon: 'dcaRapid',
-        projectile: 'rapidDca',
-        baseDamage: RAPID_DCA_DAMAGE,
-        authorization,
-      },
-      muzzle,
-    );
-    if (queue && shot) queue.set(shot, authorization);
-  }
-  const now = performance.now();
-  if (!queue?.size || (firing && queue.size < 8 && now < (state.nextRapidReport ?? 0))) return;
-  state.nextRapidReport = now + 50;
-  const shots = queue;
-  state.rapidQueue = new Map();
-  state.pendingRounds = (state.pendingRounds || 0) + shots.size;
-  const incarnation = game.snap.pilots.find((p) => p.id === game.id)?.incarnation;
-  const epoch = game.snap.base?.epoch;
-  function resolveRounds(accepted) {
-    for (const [shot, authorization] of shots) {
-      authorization.accepted = game.snap?.base?.epoch === epoch && accepted.includes(shot);
-      if (authorization.accepted) authorization.impact?.();
-    }
-  }
-  api('fixed-dca-fire', { station: station.slot, shots: [...shots.keys()], incarnation })
-    .then(({ accepted, ammo, at }) => {
-      if (!(state.rapidReserve?.at > at)) state.rapidReserve = { ammo, at };
-      resolveRounds(accepted);
-    })
-    .catch((error) => {
-      resolveRounds([]);
-      notify(error.message, 2);
-    })
-    .finally(() => (state.pendingRounds -= shots.size));
-}
 $('fuseMinus').onclick = () =>
   (localPlayer.flakRange = fuseRange(localPlayer.flakRange - FLAK.step));
 $('fusePlus').onclick = () =>
@@ -3184,23 +3162,6 @@ function currentRoster() {
     game.snap?.roster || wavePlan(game.room, game.snap?.wave || 0, game.snap?.started || 0).roster
   );
 }
-function damageEnemy(enemy, amount, shot, point, report = action) {
-  if (game.localKills.has(enemy)) return;
-  const profile = currentRoster()[enemy];
-  if (!profile) return;
-  const damage =
-    (game.localEnemyDamage.get(enemy) || 0) +
-    Math.max(1, Math.min(800, amount)) * (game.snap.balance?.damage ?? 1);
-  game.localEnemyDamage.set(enemy, damage);
-  bloodEffects.burst(point, { size: insectScale(profile.type, INSECT_SCALE, profile.size) });
-  report('hit', { wave: game.snap.wave, enemy, amount, shot });
-  if (damage >= profile.hp) {
-    game.localKills.add(enemy);
-    fallEnemy(enemy);
-    sound.play('confirm', point, { ref: 10, cooldown: 0.06, key: 'kill' });
-    if (profile.type !== 'midge') notify(profile.name + ' intercepté', 0.7);
-  } else sound.play('ricochet', point, { ref: 10 });
-}
 
 const { enemies, fallEnemy, updateFallingEnemies } = createEnemyFrame(game);
 
@@ -3208,17 +3169,6 @@ const { enemies, fallEnemy, updateFallingEnemies } = createEnemyFrame(game);
 // carries the counter (src/combat/remote-rounds.ts), else a local cadence with no identity (null).
 // Other players' rounds and their reported ricochets (src/combat/client/remote-shots.ts).
 const { remoteFired } = createRemoteShots(game);
-function remoteShotCount(model, role, dt, interval, firing) {
-  model.userData.remoteCooldowns ??= new Map();
-  const result = advanceAutomaticFire(
-    model.userData.remoteCooldowns.get(role) || 0,
-    dt,
-    interval,
-    firing,
-  );
-  model.userData.remoteCooldowns.set(role, result.cooldown);
-  return result.shots;
-}
 // The display of the vehicles others drive or the server keeps (src/engine/net/pose-smoother.ts).
 const poseSmoothers = new Map();
 const { bullet, emitBullet, shoot } = createGunfire(game);
@@ -3228,10 +3178,6 @@ const { bullet, emitBullet, shoot } = createGunfire(game);
 // Ricochets off moving surfaces (tank, beetle), reported for the other players for a short while.
 const recentSkids = [];
 const SKID_REPORT_MS = 600;
-function skidReport(now) {
-  while (recentSkids.length && now - recentSkids[0].at > SKID_REPORT_MS) recentSkids.shift();
-  return recentSkids.length ? recentSkids.slice(-8).map((k) => k.entry) : undefined;
-}
 const tracerPool = new TracerPool(T, scene, 256, { instanced: renderer.isWebGPURenderer === true });
 const gunSalvos = new GunSalvos();
 game.spitSoundAt = -Infinity;
@@ -3264,62 +3210,12 @@ const aircraftFire = new AircraftFire(
       Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
   },
 );
-// Tracer, muzzle flash and recoil of one automatic-turret round, from its real muzzle.
-function sentryShotVisual(sentry, target, fallback, silent) {
-  const shot = groundDefenseUI.sentryShot(sentry, target);
-  if (!shot && !fallback) return;
-  const origin = shot?.position || new T.Vector3().fromArray(fallback);
-  const direction =
-    shot?.direction ||
-    new T.Vector3()
-      .fromArray(target || fallback)
-      .sub(origin)
-      .normalize();
-  if (direction.lengthSq() > 0) {
-    emitBullet(origin, direction, TRACER_COLOR, false, false, null, null, silent);
-    combatEffects.muzzle(origin, direction);
-  }
-}
 // The sky's targets as volumes in Rapier (sky-targets.ts), brought up to date once a frame.
 
-// Where each player on foot or at a turret stands, for blasts (src/combat/client/explosion.ts).
-function blastPilotPositions() {
-  const out = [];
-  for (const p of game.snap?.pilots || []) {
-    if (p.life !== 'alive' || p.vehicle_id) continue;
-    const body = game.baseArena?.bodies.find((b) => b.entity === p.id),
-      pos =
-        p.mode === 'turret'
-          ? new T.Vector3(
-              game.stations[p.state.turret].x,
-              game.stations[p.state.turret].y + MAP.metres(1),
-              game.stations[p.state.turret].z,
-            )
-          : body
-            ? new T.Vector3(...Object.values(baseWorld(body))).add(
-                new T.Vector3(0, MAP.metres(0.9), 0),
-              )
-            : null;
-    if (pos) out.push({ id: p.id, position: pos });
-  }
-  return out;
-}
 // A shell's blast (src/combat/client/explosion.ts).
 const explosion = createExplosion(game);
 const rapidImpacts = [];
 
-function queueRapidImpact(_path, impact) {
-  rapidImpacts.push(impact);
-}
-function flushRapidImpacts(now) {
-  if (!rapidImpacts.length || now < game.nextRapidImpactReport) return;
-  game.nextRapidImpactReport = now + 50;
-  const impacts = rapidImpacts.splice(0, 16);
-  api('fixed-dca-impacts', { impacts }).catch((error) => {
-    if (error.status === 429 && rapidImpacts.length < 64) rapidImpacts.unshift(...impacts);
-    else notify(error.message, 2);
-  });
-}
 // Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
 // drives (docs/physics-engine.md).
 
@@ -3330,29 +3226,6 @@ function flushRapidImpacts(now) {
 // meshes, padded box) instead of once per projectile and per slice.
 const projectileRay = new T.Raycaster();
 
-function solidTargets() {
-  if (game.frameTargets) return game.frameTargets;
-  game.frameTargets = [];
-  for (const v of game.snap?.vehicles || []) {
-    const model = fleetModels.get(v.id);
-    const target = model?.visible && solidTarget(T, model, { vehicle: v.id });
-    if (target) game.frameTargets.push(target);
-  }
-  for (const p of game.snap?.pilots || []) {
-    if (p.id === game.id || p.life !== 'alive' || p.vehicle_id) continue;
-    const model =
-      p.mode === 'turret' ? turrets[p.state.turret]?.userData.person : basePeople.get(p.id);
-    const target = model?.visible && solidTarget(T, model, { target: p.id });
-    if (target) game.frameTargets.push(target);
-  }
-  return game.frameTargets;
-}
-function stepProjectiles(dt) {
-  game.frameTargets = null;
-  const n = Math.max(1, Math.ceil(dt * 120));
-  for (let i = 0; i < n; i++) stepProjectileSlice(dt / n);
-  game.frameTargets = null;
-}
 // The material a bullet meets and the surface normal there, for the ricochet decision.
 // One slice of every live trail (src/combat/client/projectile-step.ts).
 const stepProjectileSlice = createProjectileStep(game);
@@ -3782,162 +3655,12 @@ const rocketSides = new Map();
 // that simulates the hull (its driver, or the room host when nobody drives).
 const gunKicks = new Map(),
   kickSeen = new Set();
-function trackTankShots() {
-  const now = serverClock.now(performance.now()) ?? Date.now() + game.clockOffset;
-  for (const record of game.snap?.ordnance || []) {
-    if (kickSeen.has(record.shot)) continue;
-    const owner = game.snap.vehicles.find((v) => v.id === record.vehicle);
-    if (owner?.type !== 'tank' || !HEAVY[record.weapon] || record.weapon === 'bomb') continue;
-    const age = now - record.at;
-    if (age > 600) kickSeen.add(record.shot);
-    else {
-      const n = Math.hypot(...record.v) || 1;
-      noteTankShot(
-        record.vehicle,
-        record.shot,
-        record.v.map((x) => x / n),
-        performance.now() - Math.max(0, age),
-      );
-    }
-  }
-}
-function gunRecoilFor(vehicleId) {
-  const at = gunKicks.get(vehicleId);
-  return at === undefined ? 0 : recoilAmount((performance.now() - at) / 1000);
-}
-// Local effects of an own impact, at once; the server confirms for others.
-function showHeavyImpact(report) {
-  effectSeen.add(report.shot);
-  const point = new T.Vector3().fromArray(report.p);
-  if (report.kind === 'piercing') hitEffects.burst(point, camera);
-  else {
-    combatEffects.blast(point, report.radius);
-    sound.play('crash', point, { ref: 20 });
-  }
-  const roster = currentRoster();
-  for (const [index, amount] of report.enemies) {
-    if (game.localKills.has(index) || !roster[index]) continue;
-    const damage = (game.localEnemyDamage.get(index) || 0) + amount;
-    game.localEnemyDamage.set(index, damage);
-    if (damage >= roster[index].hp) {
-      game.localKills.add(index);
-      fallEnemy(index);
-    }
-  }
-}
-// Armour-piercing shell: each enemy crossed is hit and reported at once, the
-// shell flies on (it keeps 80 % of its damage per enemy, see stepHeavy).
-function flushPierces(projectile) {
-  const enemies = projectile.fresh;
-  if (!enemies?.length) return;
-  projectile.fresh = [];
-  const report = {
-    shot: projectile.shot,
-    weapon: 'ap',
-    partial: true,
-    kind: 'piercing',
-    p: enemies.at(-1)[2],
-    radius: 0,
-    enemies,
-    vehicles: [],
-    players: [],
-    kills: [],
-  };
-  showHeavyImpact(report);
-  action('heavy-impact', report);
-}
-// A shell that ricocheted: effect here, and the new flight for the server and the other players.
-function flushBounces(projectile) {
-  const skids = projectile.skids;
-  if (!skids?.length) return;
-  projectile.skids = [];
-  for (const skid of skids) {
-    hitEffects.burst(new T.Vector3().fromArray(skid.at), camera, {
-      key: projectile.shot + ':' + skid.bounces,
-    });
-    sound.play('ricochet', new T.Vector3().fromArray(skid.at), { ref: 20 });
-  }
-  const { p, v, age, updated, bounces } = skids.at(-1);
-  action('heavy-bounce', { shot: projectile.shot, p, v, age, updated, bounces });
-}
-function finishHeavy(projectile, impact, world) {
-  if (projectile.weapon === 'missile') {
-    predictedReloads.set(
-      projectile.vehicle + ':missile',
-      reloadNow() + 2000 / (game.snap?.balance?.fireRate ?? 1),
-    );
-  }
-  localShots.delete(projectile.shot);
-  if (!impact) {
-    action('heavy-impact', { shot: projectile.shot, fizzle: true });
-    return;
-  }
-  const report = heavyImpact(projectile, impact.hit, impact.frames, impact.point, world);
-  if (report.kind !== 'piercing')
-    reportSkyHits(
-      projectile.shot,
-      skyBlastHits(new T.Vector3(...report.p), Math.max(report.radius || 0, MAP.metres(4))),
-    );
-  showHeavyImpact(report);
-  action('heavy-impact', report);
-}
-function updateLocalHeavy() {
-  if (!localShots.size || !game.snap) return;
-  const now = serverClock.now(performance.now()) ?? Date.now() + game.clockOffset,
-    world = heavyWorld();
-  for (const projectile of [...localShots.values()]) {
-    const impact = stepHeavy(projectile, now, world);
-    flushPierces(projectile);
-    flushBounces(projectile);
-    if (impact || projectile.done) finishHeavy(projectile, impact, world);
-  }
-}
-function detonateLocalMissile(projectile) {
-  const now = serverClock.now(performance.now()) ?? Date.now() + game.clockOffset,
-    world = heavyWorld();
-  const impact = stepHeavy(projectile, now, world);
-  if (impact || projectile.done) return finishHeavy(projectile, impact, world);
-  finishHeavy(
-    projectile,
-    { hit: {}, point: projectile.p, frames: world.frames(now, projectile) },
-    world,
-  );
-}
 // Neutral shell colours by weapon, identical for every player (issue #106).
 const SHELL_COLORS = Object.fromEntries(
   Object.entries(PROJECTILES).flatMap(([name, p]) => (p.color ? [[name, p.color]] : [])),
 );
 // Other players' shells: flown here from their recorded launch, for display.
 const remoteFlights = new Map();
-function displayedShots() {
-  const shots = [...localShots.values()],
-    now = serverClock.now(performance.now()) ?? Date.now() + game.clockOffset,
-    listed = new Set();
-  for (const record of game.snap?.ordnance || []) {
-    listed.add(record.shot);
-    if (record.shooter === game.id || localShots.has(record.shot) || effectSeen.has(record.shot))
-      continue;
-    let flight = remoteFlights.get(record.shot);
-    // A ricochet reported by the shooter (heavy-bounce) replaces the flight from the new launch.
-    if (!flight || (record.bounces ?? 0) !== (flight.bounces ?? 0))
-      remoteFlights.set(record.shot, (flight = structuredClone(record)));
-    const owner = game.snap.pilots.find((p) => p.id === record.shooter);
-    const relayed = owner && remoteMotion(owner)?.missile;
-    if (record.weapon === 'missile' && relayed?.shot === record.shot) {
-      flight.p = [...relayed.p];
-      flight.v = [...relayed.v];
-      flight.updated = now;
-    } else
-      while (flight.updated < now) {
-        const dt = Math.min(1 / 60, (now - flight.updated) / 1000);
-        integrateOrdnance(flight, dt);
-        flight.updated += dt * 1000;
-      }
-    shots.push(flight);
-  }
-  for (const shot of remoteFlights.keys()) if (!listed.has(shot)) remoteFlights.delete(shot);
-  return shots;
-}
 const ordnanceModels = new Map();
 const missileExhaust = new MissileExhaust(T, scene);
 
