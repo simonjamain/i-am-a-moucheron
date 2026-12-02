@@ -6,11 +6,11 @@ import { rigWheels } from '../aircraft-wheels.ts';
 
 // Remodelled M1 light fighter: propeller and the two sculpted nose machine
 // guns as muzzles. Damage shows as engine smoke, so the wing is not separate.
-export function makeM1(T: Three, scene: THREE.Object3D): THREE.Group {
-  const { root: model, nodes, anchors } = buildMeshyRig(T, M1_DATA, 'm1');
+export function makeM1(THREE: Three, scene: THREE.Object3D): THREE.Group {
+  const { root: model, nodes, anchors } = buildMeshyRig(THREE, M1_DATA, 'm1');
   model.userData = {
     preserveTexture: true,
-    wing: new T.Object3D(),
+    wing: new THREE.Object3D(),
     prop: nodes.prop,
     gunMeshes: [],
     pilotMuzzles: anchors.gun,

@@ -2,7 +2,7 @@
 import { CASTOR_GUN_DAMAGE } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
 import { PROJECTILES } from '../projectiles.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { TANK_MG } from '../armament.ts';
 import { TRACER_COLOR } from '../tracers.ts';
 import { nearestWeaponMuzzle } from '../muzzle.ts';
@@ -20,8 +20,9 @@ export function createGunfire(ctx: any) {
     muzzleNode: any = null,
     tag: any = null,
   ) {
-    muzzleNode ??= owned && ctx.localPlayer.vehicle ? nearestWeaponMuzzle(T, ctx.me, pos) : null;
-    if (muzzleNode) pos = muzzleNode.getWorldPosition(new T.Vector3());
+    muzzleNode ??=
+      owned && ctx.localPlayer.vehicle ? nearestWeaponMuzzle(THREE, ctx.me, pos) : null;
+    if (muzzleNode) pos = muzzleNode.getWorldPosition(new THREE.Vector3());
     if (owned && !aa && ctx.localPlayer.vehicle) {
       if (
         ctx.aircraftFire.available(
@@ -51,7 +52,7 @@ export function createGunfire(ctx: any) {
         velocity:
           ctx.localPlayer.seat === 'pilot'
             ? ctx.vel.clone()
-            : new T.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
+            : new THREE.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
       };
       const vehicle = ctx.localPlayer.vehicle.id,
         seat = ctx.localPlayer.seat,
@@ -113,7 +114,7 @@ export function createGunfire(ctx: any) {
       velocity.add(
         ctx.localPlayer.seat === 'pilot'
           ? ctx.vel
-          : new T.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
+          : new THREE.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
       );
     ctx.trails.push({
       m,
@@ -161,8 +162,8 @@ export function createGunfire(ctx: any) {
         );
       return;
     }
-    const muzzle = nextPilotMuzzle(T, ctx.me);
-    if (muzzle) bullet(muzzle, spreadDirection(T, forward), TRACER_COLOR, true);
+    const muzzle = nextPilotMuzzle(THREE, ctx.me);
+    if (muzzle) bullet(muzzle, spreadDirection(THREE, forward), TRACER_COLOR, true);
   }
   return { bullet, emitBullet, shoot };
 }

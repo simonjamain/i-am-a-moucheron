@@ -55,35 +55,37 @@ export const MIDGE_BONES = Object.freeze({
 });
 
 // Presentation matrix: model metres (feet at y = 0, head +Z) -> game midge units.
-export function presentation(T: Three): THREE.Matrix4 {
+export function presentation(THREE: Three): THREE.Matrix4 {
   const [x, y, z] = MIDGE_MODEL.centre;
-  return new T.Matrix4()
+  return new THREE.Matrix4()
     .makeRotationY(Math.PI)
-    .multiply(new T.Matrix4().makeScale(MIDGE_MODEL.scale, MIDGE_MODEL.scale, MIDGE_MODEL.scale))
-    .multiply(new T.Matrix4().makeTranslation(-x, -y, -z));
+    .multiply(
+      new THREE.Matrix4().makeScale(MIDGE_MODEL.scale, MIDGE_MODEL.scale, MIDGE_MODEL.scale),
+    )
+    .multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
 }
 
 // Bind-pose span of a wing (model space): hinge -> farthest vertex of its shell.
 const spans = new WeakMap<Three, THREE.Vector3[]>();
-function wingSpan(T: Three, side: number): THREE.Vector3 {
-  let list = spans.get(T);
+function wingSpan(THREE: Three, side: number): THREE.Vector3 {
+  let list = spans.get(THREE);
   if (!list) {
-    const geometry = MIDGE.geometry(T);
+    const geometry = MIDGE.geometry(THREE);
     const p = geometry.attributes.position.array,
       j = geometry.attributes.skinIndex.array;
     list = MIDGE_BONES.wings.map((name, k) => {
       const bone = MIDGE.boneIndex(name);
-      const hinge = new T.Vector3().fromArray(D.source.addedWingBones[k].hinge);
+      const hinge = new THREE.Vector3().fromArray(D.source.addedWingBones[k].hinge);
       let tip = hinge.clone(),
         best = 0;
       for (let v = 0; v < p.length / 3; v++) {
         if (j[v * 4] !== bone) continue;
-        const d = new T.Vector3().fromArray(p, v * 3).distanceToSquared(hinge);
+        const d = new THREE.Vector3().fromArray(p, v * 3).distanceToSquared(hinge);
         if (d > best) ((best = d), tip.fromArray(p, v * 3));
       }
       return tip.sub(hinge).normalize();
     });
-    spans.set(T, list);
+    spans.set(THREE, list);
   }
   return list[side];
 }
@@ -91,9 +93,9 @@ function wingSpan(T: Three, side: number): THREE.Vector3 {
 // Model-space rotation deltas of the flight cycle at loop phase t in [0, 1).
 // The fly faces +Z, Y is up, so +X is its left side.
 export function flightPose(
-  T: Three,
+  THREE: Three,
   t: number,
-  { euler: e }: Pick<CreatureHelpers, 'euler'> = MIDGE.helpers(T),
+  { euler: e }: Pick<CreatureHelpers, 'euler'> = MIDGE.helpers(THREE),
 ): CreaturePose {
   const F = MIDGE_FLIGHT;
   const beat = TAU * F.beats * t; // wing stroke angle
@@ -109,14 +111,14 @@ export function flightPose(
   const twist = -F.wingTwist * Math.sin(beat);
   for (const [k, name] of MIDGE_BONES.wings.entries()) {
     const s = k ? -1 : 1;
-    const direction = new T.Vector3(
+    const direction = new THREE.Vector3(
       s * Math.cos(elevation) * Math.cos(sweep),
       Math.sin(elevation),
       -Math.cos(elevation) * Math.sin(sweep),
     );
-    const turn = new T.Quaternion().setFromUnitVectors(wingSpan(T, k), direction);
+    const turn = new THREE.Quaternion().setFromUnitVectors(wingSpan(THREE, k), direction);
     pose[name] = {
-      rotation: new T.Quaternion().setFromAxisAngle(direction, s * twist).multiply(turn),
+      rotation: new THREE.Quaternion().setFromAxisAngle(direction, s * twist).multiply(turn),
     };
   }
   // Body: rises on each downstroke, slow pitch and roll sway over the loop.
@@ -164,15 +166,15 @@ export const MIDGE = defineCreature(D, {
 export interface MidgeRig extends CreatureRig {
   animate(ms: number, phase?: number): CreatureRig;
 }
-export function createMidgeRig(T: Three, material?: THREE.Material | null): MidgeRig {
-  const rig = MIDGE.createRig(T, material) as MidgeRig;
+export function createMidgeRig(THREE: Three, material?: THREE.Material | null): MidgeRig {
+  const rig = MIDGE.createRig(THREE, material) as MidgeRig;
   // Flight cycle at time `ms` for a midge whose roster phase is in radians.
   rig.animate = (ms: number, phase = 0) => rig.pose(ms / 1000 / MIDGE_FLIGHT.loop + phase / TAU);
   return rig;
 }
 
-export const bakeFlight = (T: Three, frames?: number) => MIDGE.bake(T, frames);
-export const midgeTexture = (T: Three) => MIDGE.texture(T);
-export const midgeGeometry = (T: Three) => MIDGE.geometry(T);
+export const bakeFlight = (THREE: Three, frames?: number) => MIDGE.bake(THREE, frames);
+export const midgeTexture = (THREE: Three) => MIDGE.texture(THREE);
+export const midgeGeometry = (THREE: Three) => MIDGE.geometry(THREE);
 export const midgeBoneIndex = (name: string) => MIDGE.boneIndex(name);
 export const MIDGE_SOURCE = D.source;

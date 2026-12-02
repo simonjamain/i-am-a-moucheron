@@ -42,34 +42,39 @@ const view = <A>(b64: string, Type: TypedArrayType<A>): A => {
   return new Type(raw.buffer, raw.byteOffset, raw.byteLength / Type.BYTES_PER_ELEMENT);
 };
 const cache = new WeakMap<Three, HowitzerShared>();
-function shared(T: Three): HowitzerShared {
-  let s = cache.get(T);
+function shared(THREE: Three): HowitzerShared {
+  let s = cache.get(THREE);
   if (s) return s;
   const texture =
-    typeof document === 'undefined' ? new T.Texture() : new T.TextureLoader().load(D.texture);
-  texture.colorSpace = T.SRGBColorSpace;
+    typeof document === 'undefined'
+      ? new THREE.Texture()
+      : new THREE.TextureLoader().load(D.texture);
+  texture.colorSpace = THREE.SRGBColorSpace;
   texture.flipY = false;
-  const material = new T.MeshStandardMaterial({ map: texture, roughness: 0.8 });
+  const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.8 });
   const geometries: Record<string, THREE.BufferGeometry> = {};
   for (const [name, part] of Object.entries(D.parts)) {
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.BufferAttribute(view(part.positions, Float32Array), 3));
-    geometry.setAttribute('normal', new T.BufferAttribute(view(part.normals, Float32Array), 3));
-    geometry.setAttribute('uv', new T.BufferAttribute(view(part.uvs, Float32Array), 2));
-    geometry.setIndex(new T.BufferAttribute(view(part.indices, Uint16Array), 1));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      'position',
+      new THREE.BufferAttribute(view(part.positions, Float32Array), 3),
+    );
+    geometry.setAttribute('normal', new THREE.BufferAttribute(view(part.normals, Float32Array), 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(view(part.uvs, Float32Array), 2));
+    geometry.setIndex(new THREE.BufferAttribute(view(part.indices, Uint16Array), 1));
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     geometries[name] = geometry;
   }
   s = { material, geometries };
-  cache.set(T, s);
+  cache.set(THREE, s);
   return s;
 }
 
 // Model coordinates (barrel -X, axle Z) to yaw space (barrel -Z, axle X).
 const { axle, ground } = D.pivots;
-export function howitzerPoint(T: Three, p: Vec3Like): THREE.Vector3 {
-  return new T.Vector3(-p[2], p[1] - ground, p[0] - axle[0]).multiplyScalar(HOWITZER_SCALE);
+export function howitzerPoint(THREE: Three, p: Vec3Like): THREE.Vector3 {
+  return new THREE.Vector3(-p[2], p[1] - ground, p[0] - axle[0]).multiplyScalar(HOWITZER_SCALE);
 }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (from: number, to: number, step: number) =>
@@ -77,27 +82,27 @@ const toward = (from: number, to: number, step: number) =>
 
 export type Howitzer = ReturnType<typeof createHowitzer>;
 
-export function createHowitzer(T: Three) {
-  const { material, geometries } = shared(T);
+export function createHowitzer(THREE: Three) {
+  const { material, geometries } = shared(THREE);
   // A pivot group at `pivot` (model coords) whose content keeps model placement.
   function pivotGroup(
     parent: THREE.Object3D,
     pivot: Vec3Like,
     parentPivot: Vec3Like | null = null,
   ): THREE.Group {
-    const group = new T.Group();
-    group.position.copy(howitzerPoint(T, pivot));
-    if (parentPivot) group.position.sub(howitzerPoint(T, parentPivot));
+    const group = new THREE.Group();
+    group.position.copy(howitzerPoint(THREE, pivot));
+    if (parentPivot) group.position.sub(howitzerPoint(THREE, parentPivot));
     parent.add(group);
     return group;
   }
   function part(parent: THREE.Object3D, name: string, pivot?: Vec3Like): THREE.Mesh {
-    const frame = new T.Group();
+    const frame = new THREE.Group();
     frame.rotation.y = -Math.PI / 2;
     frame.scale.setScalar(HOWITZER_SCALE);
-    frame.position.copy(howitzerPoint(T, [0, 0, 0]));
-    if (pivot) frame.position.sub(howitzerPoint(T, pivot));
-    const mesh = new T.Mesh(geometries[name], material);
+    frame.position.copy(howitzerPoint(THREE, [0, 0, 0]));
+    if (pivot) frame.position.sub(howitzerPoint(THREE, pivot));
+    const mesh = new THREE.Mesh(geometries[name], material);
     mesh.name = 'howitzer-' + name;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.meshyShared = true;
@@ -105,9 +110,9 @@ export function createHowitzer(T: Three) {
     parent.add(frame);
     return mesh;
   }
-  const yaw = new T.Group();
+  const yaw = new THREE.Group();
   yaw.name = 'howitzer';
-  const body = new T.Group(); // recoil jolt of the whole carriage
+  const body = new THREE.Group(); // recoil jolt of the whole carriage
   yaw.add(body);
   part(body, 'carriage');
   const wheels = (['wheelLeft', 'wheelRight'] as const).map((name) => {
@@ -118,11 +123,13 @@ export function createHowitzer(T: Three) {
   });
   const pitch = pivotGroup(body, D.pivots.trunnion);
   part(pitch, 'cradle', D.pivots.trunnion);
-  const slide = new T.Group();
+  const slide = new THREE.Group();
   pitch.add(slide);
   part(slide, 'tube', D.pivots.trunnion);
-  const muzzle = new T.Object3D();
-  muzzle.position.copy(howitzerPoint(T, D.pivots.muzzle)).sub(howitzerPoint(T, D.pivots.trunnion));
+  const muzzle = new THREE.Object3D();
+  muzzle.position
+    .copy(howitzerPoint(THREE, D.pivots.muzzle))
+    .sub(howitzerPoint(THREE, D.pivots.trunnion));
   slide.add(muzzle);
 
   const halfTrack = Math.abs(wheels[0].group.position.x),
@@ -131,8 +138,8 @@ export function createHowitzer(T: Three) {
   let firedAt = -Infinity,
     clock = 0;
   const state = { yaw: 0, pitch: 0 };
-  const local = new T.Vector3(),
-    inverse = new T.Quaternion();
+  const local = new THREE.Vector3(),
+    inverse = new THREE.Quaternion();
   const howitzer = {
     yaw,
     pitch,
@@ -174,7 +181,7 @@ export function createHowitzer(T: Three) {
       return howitzer.direction(parentQuaternion);
     },
     direction(parentQuaternion: THREE.Quaternion | null = null): THREE.Vector3 {
-      const d = new T.Vector3(
+      const d = new THREE.Vector3(
         -Math.sin(state.yaw) * Math.cos(state.pitch),
         Math.sin(state.pitch),
         -Math.cos(state.yaw) * Math.cos(state.pitch),

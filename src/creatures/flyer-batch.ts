@@ -23,12 +23,12 @@ export const FLYERS = Object.freeze({
 export type FlyerType = keyof typeof FLYERS;
 
 export class FlyerBatch {
-  T: Three;
+  THREE: Three;
   enabled: boolean;
   batches: Partial<Record<FlyerType, CreatureBatch>>;
   matrix: THREE.Matrix4;
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     {
       enabled = true,
@@ -40,13 +40,13 @@ export class FlyerBatch {
       vats?: Partial<Record<FlyerType, CreatureVat | null>>;
     } = {},
   ) {
-    this.T = T;
+    this.THREE = THREE;
     this.enabled = enabled;
     this.batches = {};
-    this.matrix = new T.Matrix4();
+    this.matrix = new THREE.Matrix4();
     if (!enabled) return;
     for (const [type, flyer] of Object.entries(FLYERS) as [FlyerType, (typeof FLYERS)[FlyerType]][])
-      this.batches[type] = new CreatureBatch(T, scene, flyer.creature, {
+      this.batches[type] = new CreatureBatch(THREE, scene, flyer.creature, {
         name: flyer.creature.name + 's',
         shadows,
         vat: vats[type],
@@ -57,7 +57,7 @@ export class FlyerBatch {
   }
   create(type: FlyerType, phase = 0): THREE.Object3D {
     const flyer = FLYERS[type];
-    const model = new this.T.Object3D();
+    const model = new this.THREE.Object3D();
     model.userData = {
       enemyType: type,
       instancedFlyer: true,

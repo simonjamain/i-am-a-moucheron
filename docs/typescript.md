@@ -31,11 +31,12 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
    imports de types s'écrivent `import type { Vec3 } from './types.ts'`
    (`verbatimModuleSyntax`). Les URL absolues du navigateur dans `client.js`
    (`'/scale.js'`) restent en `.js`.
-3. **Three.js** : les modules reçoivent l'espace de noms injecté `T` ; le typer
-   `T: Three` (`src/common/types.ts`) et les objets avec `import type * as THREE from 'three/webgpu'`
-   (types `@types/three` alignés sur la révision embarquée r187 ; `Three` est le build WebGPU,
-   qui contient aussi les classes de base et `T.TSL`). Import
-   d'exécution : `import * as T from 'three/webgpu'` aux points d'entrée.
+3. **Three.js** : un seul nom, `THREE`, pour les valeurs et les types. Le code partagé reçoit
+   l'espace de noms en paramètre, `THREE: Three` (`src/common/types.ts`, le build WebGPU, qui
+   contient aussi les classes de base et `THREE.TSL`), car le serveur ne charge pas Three.js ;
+   ses types viennent de `import type * as THREE from 'three/webgpu'` (`@types/three` r187).
+   Le paramètre ne masque pas les types : TypeScript les cherche dans l'espace des types.
+   Import d'exécution : `import * as THREE from 'three/webgpu'` aux points d'entrée.
 4. **Champs de classe** déclarés (`samples: ClockSample[];`) avant le constructeur.
 5. **Tables exhaustives** : typer `Record<EnemyType, …>` ou `Record<VehicleType, …>`
    pour que `tsc` liste chaque table à compléter lors d'un ajout. Quand le registre

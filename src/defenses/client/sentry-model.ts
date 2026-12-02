@@ -57,7 +57,7 @@ export function sentryAngleDelta(from: number, to: number): number {
 // Geometry + materials are shared by all T-01 instances, but these groups and
 // their animated pivots are distinct for each installed sentry.
 function addMeshy(
-  T: Three,
+  THREE: Three,
   data: MeshyTexturedData,
   parent: THREE.Object3D,
   name: string,
@@ -65,10 +65,10 @@ function addMeshy(
   rotation: number,
   position: Vec3,
 ): THREE.Mesh {
-  const parts = texturedMeshyParts(T, data);
+  const parts = texturedMeshyParts(THREE, data);
   if (parts.length !== 1) throw new Error(`Unexpected Meshy T-01 part count for ${name}`);
   const { geometry, material } = parts[0];
-  const mesh = new T.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = name;
   mesh.position.set(...position);
   mesh.scale.setScalar(size);
@@ -89,50 +89,50 @@ export interface SentryModel {
   muzzle: THREE.Group;
 }
 
-export function createSentryModel(T: Three): SentryModel {
-  const group = new T.Group();
+export function createSentryModel(THREE: Three): SentryModel {
+  const group = new THREE.Group();
   group.name = 't01';
   group.scale.setScalar(SENTRY_SCALE);
   // The Meshy base lies horizontally in X/Z, and is deliberately not animated.
-  addMeshy(T, SOCLE, group, 'socle-fixe', 0.059, 0, [0, 0.0068, 0]);
+  addMeshy(THREE, SOCLE, group, 'socle-fixe', 0.059, 0, [0, 0.0068, 0]);
 
-  const yaw = new T.Group();
+  const yaw = new THREE.Group();
   yaw.name = 'rotation-horizontale';
   yaw.position.y = 0.014;
   group.add(yaw);
   // Head faces +X in the original, so +90° Y turns it toward game -Z.
-  addMeshy(T, TETE, yaw, 'tete-meshy', 0.054, Math.PI / 2, [0, 0.0162, 0]);
+  addMeshy(THREE, TETE, yaw, 'tete-meshy', 0.054, Math.PI / 2, [0, 0.0162, 0]);
 
-  const pitch = new T.Group();
+  const pitch = new THREE.Group();
   pitch.name = 'elevation-canon';
   pitch.position.set(0, 0.022, -0.005);
   yaw.add(pitch);
   // Cannon's source barrel faces -X; -90° Y makes that game -Z.
-  addMeshy(T, CANON, pitch, 'canon-unique', 0.052, -Math.PI / 2, [0, 0, -0.015]);
-  const muzzle = new T.Group();
+  addMeshy(THREE, CANON, pitch, 'canon-unique', 0.052, -Math.PI / 2, [0, 0, -0.015]);
+  const muzzle = new THREE.Group();
   muzzle.name = 'bouche-canon';
   muzzle.position.set(0, 0, -0.041);
   pitch.add(muzzle);
 
   // Separate optical/radar module faces +Z in Meshy; 180° Y makes -Z.
   // Mount to the side of the gun: at +90° elevation the barrel clears the radar.
-  const radar = new T.Group();
+  const radar = new THREE.Group();
   radar.name = 'radar-independant';
   radar.position.set(0.019, 0.042, 0.006);
   yaw.add(radar);
-  addMeshy(T, CAPTEUR, radar, 'capteur-meshy', 0.024, Math.PI, [0, 0, 0]);
+  addMeshy(THREE, CAPTEUR, radar, 'capteur-meshy', 0.024, Math.PI, [0, 0, 0]);
   // Small support under the offset sensor; not a recoloring of its Meshy atlas.
-  const support = new T.Mesh(
-    new T.BoxGeometry(0.004, 0.01, 0.004),
-    new T.MeshStandardMaterial({ color: '#35393d', roughness: 0.8 }),
+  const support = new THREE.Mesh(
+    new THREE.BoxGeometry(0.004, 0.01, 0.004),
+    new THREE.MeshStandardMaterial({ color: '#35393d', roughness: 0.8 }),
   );
   support.name = 'support-capteur';
   support.position.set(0, -0.009, 0);
   radar.add(support);
   // Ammo status is a tiny independent light; Meshy textures stay unchanged.
-  const led = new T.Mesh(
-    new T.SphereGeometry(0.0018, 6, 4),
-    new T.MeshBasicMaterial({ color: '#1ecbd9' }),
+  const led = new THREE.Mesh(
+    new THREE.SphereGeometry(0.0018, 6, 4),
+    new THREE.MeshBasicMaterial({ color: '#1ecbd9' }),
   );
   led.name = 'temoin-munitions';
   led.position.set(0.005, -0.003, -0.01);

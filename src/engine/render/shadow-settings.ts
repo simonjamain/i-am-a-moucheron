@@ -19,7 +19,7 @@ export const SHADOW_PRESETS: Readonly<Record<ShadowPresetName, Readonly<ShadowPr
     landing: Object.freeze({ filter: 'pcf', radius: 1, ambient: 1.5, sunlight: 4 }),
   });
 export function applyShadowPreset(
-  T: Three,
+  THREE: Three,
   renderer: THREE.WebGPURenderer | null | undefined,
   scene: THREE.Scene | null | undefined,
   name: string = 'landing',
@@ -30,10 +30,10 @@ export function applyShadowPreset(
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type =
       preset.filter === 'basic'
-        ? T.BasicShadowMap
+        ? THREE.BasicShadowMap
         : preset.filter === 'pcf'
-          ? T.PCFShadowMap
-          : T.PCFSoftShadowMap;
+          ? THREE.PCFShadowMap
+          : THREE.PCFSoftShadowMap;
   }
   if (scene) {
     for (const light of scene.children) {

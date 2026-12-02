@@ -34,7 +34,7 @@ type Renderable = THREE.Object3D & {
 };
 
 export class CrashEffects {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   sound: CrashEffectsOptions['sound'];
   blast: CrashEffectsOptions['blast'];
@@ -43,11 +43,11 @@ export class CrashEffects {
   seen: Set<string>;
 
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     { sound, blast, limit = 12 }: CrashEffectsOptions = {},
   ) {
-    this.T = T;
+    this.THREE = THREE;
     this.scene = scene;
     this.sound = sound;
     this.blast = blast;
@@ -64,7 +64,7 @@ export class CrashEffects {
     if (this.seen.has(event.vehicle) || now - event.at > 20000) return;
     this.seen.add(event.vehicle);
     if (this.seen.size > 1024) this.seen.delete(this.seen.values().next().value!);
-    const T = this.T,
+    const THREE = this.THREE,
       root = source.clone(true);
     root.traverse((o: Renderable) => {
       o.userData = { projectileSolid: false };
@@ -81,7 +81,7 @@ export class CrashEffects {
     this.scene.add(root);
     this.items.set(event.vehicle, {
       root,
-      v: new T.Vector3().fromArray(event.v),
+      v: new THREE.Vector3().fromArray(event.v),
       age: 0,
       impact: null,
       debris: [],
@@ -113,7 +113,7 @@ export class CrashEffects {
     only: string | null = null,
     silent = false,
   ): void {
-    const T = this.T;
+    const THREE = this.THREE;
     for (const [id, item] of this.items) {
       if (only !== null && id !== only) continue;
       item.age += deltaSeconds;
@@ -123,7 +123,7 @@ export class CrashEffects {
         item.root.position.addScaledVector(item.v, deltaSeconds);
         const delta = item.root.position.clone().sub(start),
           end = item.root.position;
-        let point: THREE.Vector3 | null = end.y <= 0 ? new T.Vector3(end.x, 0, end.z) : null;
+        let point: THREE.Vector3 | null = end.y <= 0 ? new THREE.Vector3(end.x, 0, end.z) : null;
         const wall = delta.lengthSq() > 0 ? ground?.segment(start.toArray(), end.toArray()) : null;
         if (wall) {
           const p = start.clone().addScaledVector(delta, wall.t);
@@ -139,18 +139,20 @@ export class CrashEffects {
             this.sound?.('crash', item.root.position);
           }
           for (let i = 0; i < 10; i++) {
-            const mesh = new T.Mesh(
-              new T.BoxGeometry(MAP.metres(0.5), MAP.metres(0.25), MAP.metres(1)),
-              new T.MeshStandardMaterial({ color: i % 2 ? '#6f7960' : '#c1b77b' }),
+            const mesh = new THREE.Mesh(
+              new THREE.BoxGeometry(MAP.metres(0.5), MAP.metres(0.25), MAP.metres(1)),
+              new THREE.MeshStandardMaterial({ color: i % 2 ? '#6f7960' : '#c1b77b' }),
             );
             mesh.position.copy(item.root.position);
             mesh.userData.projectileSolid = false;
             this.scene.add(mesh);
             item.debris.push({
               mesh,
-              v: new T.Vector3(Math.cos(i * 2.4), 0.7 + 0.1 * i, Math.sin(i * 2.4)).multiplyScalar(
-                MAP.metres(3),
-              ),
+              v: new THREE.Vector3(
+                Math.cos(i * 2.4),
+                0.7 + 0.1 * i,
+                Math.sin(i * 2.4),
+              ).multiplyScalar(MAP.metres(3)),
             });
           }
         }

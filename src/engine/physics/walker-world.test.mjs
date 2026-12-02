@@ -2,7 +2,7 @@
 // steps are climbed, walls slide, ledges are walked off, ceilings stop a jump, and the spawn
 // at floor level is lifted onto the surface.
 import assert from 'node:assert/strict';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { ACTOR_UNIT as U } from '../../common/scale.ts';
 import { stepWalker } from '../../office/sortie.ts';
 import { jumpWalker } from './field-physics.ts';
@@ -11,7 +11,7 @@ import { walkerWorld } from '../../../scripts/walker-harness.mjs';
 
 const f = OFFICE_FRAME;
 const box = (x0, y0, z0, x1, y1, z1) =>
-  new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1));
+  new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
 // Arena units (x right, z mirrored) <-> the world, as the frame does.
 const at = (x, z, y = 0.05 * U) => ({
   x,

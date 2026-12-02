@@ -10,26 +10,26 @@ import type * as THREE from 'three/webgpu';
 import type { Three } from '../common/types.ts';
 
 export class MidgeBatch {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   enabled: boolean;
   detail: CreatureBatch | null;
   root?: THREE.Matrix4;
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     { enabled = true, vat = null }: { enabled?: boolean; vat?: CreatureVat | null } = {},
   ) {
-    this.T = T;
+    this.THREE = THREE;
     this.scene = scene;
     this.enabled = enabled;
     this.detail = null;
     if (!enabled) return;
-    this.root = new T.Matrix4();
-    this.detail = new CreatureBatch(T, scene, MIDGE, { name: 'moucherons', vat });
+    this.root = new THREE.Matrix4();
+    this.detail = new CreatureBatch(THREE, scene, MIDGE, { name: 'moucherons', vat });
   }
   create(phase = 0): THREE.Object3D {
-    const model = new this.T.Object3D();
+    const model = new this.THREE.Object3D();
     model.userData = {
       enemyType: 'midge',
       instancedMidge: true,

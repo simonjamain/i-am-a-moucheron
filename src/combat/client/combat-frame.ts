@@ -3,7 +3,7 @@ import { HEAVY } from '../armament.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { RAPID_DCA_DAMAGE } from '../../defenses/fixed-dca.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { TRACER_COLOR } from '../tracers.ts';
 import { advanceAutomaticFire } from '../salvos.ts';
 import { baseWorld } from '../../office/base.ts';
@@ -53,13 +53,13 @@ export function createCombatFrame(ctx: any) {
       const muzzle = state.muzzles[state.barrel++ % state.muzzles.length];
       const authorization = owned ? { accepted: null, impact: null } : null;
       const shot = ctx.emitBullet(
-        muzzle.getWorldPosition(new T.Vector3()),
-        spreadDirection(T, direction),
+        muzzle.getWorldPosition(new THREE.Vector3()),
+        spreadDirection(THREE, direction),
         TRACER_COLOR,
         owned,
         false,
         {
-          velocity: new T.Vector3(),
+          velocity: new THREE.Vector3(),
           weapon: 'dcaRapid',
           projectile: 'rapidDca',
           baseDamage: RAPID_DCA_DAMAGE,
@@ -132,10 +132,10 @@ export function createCombatFrame(ctx: any) {
   function sentryShotVisual(sentry: any, target: any, fallback: any, silent: any) {
     const shot = ctx.groundDefenseUI.sentryShot(sentry, target);
     if (!shot && !fallback) return;
-    const origin = shot?.position || new T.Vector3().fromArray(fallback);
+    const origin = shot?.position || new THREE.Vector3().fromArray(fallback);
     const direction =
       shot?.direction ||
-      new T.Vector3()
+      new THREE.Vector3()
         .fromArray(target || fallback)
         .sub(origin)
         .normalize();
@@ -152,14 +152,14 @@ export function createCombatFrame(ctx: any) {
       const body = ctx.baseArena?.bodies.find((body: any) => body.entity === p.id),
         pos =
           p.mode === 'turret'
-            ? new T.Vector3(
+            ? new THREE.Vector3(
                 ctx.stations[p.state.turret].x,
                 ctx.stations[p.state.turret].y + MAP.metres(1),
                 ctx.stations[p.state.turret].z,
               )
             : body
-              ? new T.Vector3(...Object.values(baseWorld(body))).add(
-                  new T.Vector3(0, MAP.metres(0.9), 0),
+              ? new THREE.Vector3(...Object.values(baseWorld(body))).add(
+                  new THREE.Vector3(0, MAP.metres(0.9), 0),
                 )
               : null;
       if (pos) out.push({ id: p.id, position: pos });
@@ -184,7 +184,7 @@ export function createCombatFrame(ctx: any) {
     ctx.frameTargets = [];
     for (const v of ctx.snap?.vehicles || []) {
       const model = ctx.fleetModels.get(v.id);
-      const target = model?.visible && solidTarget(T, model, { vehicle: v.id });
+      const target = model?.visible && solidTarget(THREE, model, { vehicle: v.id });
       if (target) ctx.frameTargets.push(target);
     }
     for (const p of ctx.snap?.pilots || []) {
@@ -193,7 +193,7 @@ export function createCombatFrame(ctx: any) {
         p.mode === 'turret'
           ? ctx.turrets[p.state.turret]?.userData.person
           : ctx.basePeople.get(p.id);
-      const target = model?.visible && solidTarget(T, model, { target: p.id });
+      const target = model?.visible && solidTarget(THREE, model, { target: p.id });
       if (target) ctx.frameTargets.push(target);
     }
     return ctx.frameTargets;
@@ -235,7 +235,7 @@ export function createCombatFrame(ctx: any) {
   // Local effects of an own impact, at once; the server confirms for others.
   function showHeavyImpact(report: any) {
     ctx.effectSeen.add(report.shot);
-    const point = new T.Vector3().fromArray(report.p);
+    const point = new THREE.Vector3().fromArray(report.p);
     if (report.kind === 'piercing') ctx.hitEffects.burst(point, ctx.camera);
     else {
       ctx.combatEffects.blast(point, report.radius);
@@ -279,10 +279,10 @@ export function createCombatFrame(ctx: any) {
     if (!skids?.length) return;
     projectile.skids = [];
     for (const skid of skids) {
-      ctx.hitEffects.burst(new T.Vector3().fromArray(skid.at), ctx.camera, {
+      ctx.hitEffects.burst(new THREE.Vector3().fromArray(skid.at), ctx.camera, {
         key: projectile.shot + ':' + skid.bounces,
       });
-      ctx.sound.play('ricochet', new T.Vector3().fromArray(skid.at), { ref: 20 });
+      ctx.sound.play('ricochet', new THREE.Vector3().fromArray(skid.at), { ref: 20 });
     }
     const { p, v, age, updated, bounces } = skids.at(-1);
     ctx.action('heavy-bounce', { shot: projectile.shot, p, v, age, updated, bounces });
@@ -303,7 +303,10 @@ export function createCombatFrame(ctx: any) {
     if (report.kind !== 'piercing')
       ctx.reportSkyHits(
         projectile.shot,
-        ctx.skyBlastHits(new T.Vector3(...report.p), Math.max(report.radius || 0, MAP.metres(4))),
+        ctx.skyBlastHits(
+          new THREE.Vector3(...report.p),
+          Math.max(report.radius || 0, MAP.metres(4)),
+        ),
       );
     showHeavyImpact(report);
     ctx.action('heavy-impact', report);

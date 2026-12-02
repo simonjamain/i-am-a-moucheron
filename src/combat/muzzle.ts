@@ -3,7 +3,7 @@ import type { Three } from '../common/types.ts';
 // Return the world-space tip of the next visible pilot barrel.
 // Child nodes move with the gun mesh, hull transform and miniature scale.
 export function nextPilotMuzzle(
-  T: Three,
+  THREE: Three,
   model: THREE.Object3D | null | undefined,
 ): THREE.Vector3 | null {
   const muzzles: THREE.Object3D[] | undefined = model?.userData?.pilotMuzzles;
@@ -11,12 +11,12 @@ export function nextPilotMuzzle(
   const index: number = model.userData.nextPilotMuzzleIndex ?? 0;
   model.userData.nextPilotMuzzleIndex = (index + 1) % muzzles.length;
   model.updateWorldMatrix(true, true);
-  return muzzles[index].getWorldPosition(new T.Vector3());
+  return muzzles[index].getWorldPosition(new THREE.Vector3());
 }
 
 // Find the actual barrel node for an emitted shot, before applying dispersion.
 export function nearestWeaponMuzzle(
-  T: Three,
+  THREE: Three,
   model: THREE.Object3D | null | undefined,
   position: THREE.Vector3,
 ): THREE.Object3D | null {
@@ -33,7 +33,7 @@ export function nearestWeaponMuzzle(
   let nearest: THREE.Object3D | null = null,
     distance = Infinity;
   for (const node of new Set(candidates)) {
-    const d = node.getWorldPosition(new T.Vector3()).distanceToSquared(position);
+    const d = node.getWorldPosition(new THREE.Vector3()).distanceToSquared(position);
     if (d < distance) {
       nearest = node;
       distance = d;

@@ -34,11 +34,11 @@ export function fogOpticalDepth(
   return Math.max(0, distance) * average * 9;
 }
 const installed = new WeakMap<Three, { start: number; thickness: number }>();
-export function installOfficeFog(T: Three, cloudTop: number = OFFICE_CLOUD_TOP): void {
-  if (installed.has(T)) return;
+export function installOfficeFog(THREE: Three, cloudTop: number = OFFICE_CLOUD_TOP): void {
+  if (installed.has(THREE)) return;
   const start = cloudTop * FOG_START_RATIO,
     thickness = cloudTop - start;
-  installed.set(T, { start, thickness });
+  installed.set(THREE, { start, thickness });
 }
 
 /**
@@ -46,8 +46,8 @@ export function installOfficeFog(T: Three, cloudTop: number = OFFICE_CLOUD_TOP):
  * integrated along each view ray, added to the usual exponential-squared distance fog.
  * Written as the scene's fog node, evaluated per fragment from its world position.
  */
-export function applyOfficeFog(T: Three, scene: THREE.Scene): void {
-  const layer = installed.get(T),
+export function applyOfficeFog(THREE: Three, scene: THREE.Scene): void {
+  const layer = installed.get(THREE),
     fog = scene.fog as THREE.FogExp2 | null;
   if (!layer || !fog?.isFogExp2) return;
   const {
@@ -62,7 +62,7 @@ export function applyOfficeFog(T: Three, scene: THREE.Scene): void {
     length,
     exp,
     fog: fogEffect,
-  } = (T as unknown as { TSL: Record<string, any> }).TSL; // eslint-disable-line @typescript-eslint/no-explicit-any
+  } = (THREE as unknown as { TSL: Record<string, any> }).TSL; // eslint-disable-line @typescript-eslint/no-explicit-any
   const density = reference('density', 'float', fog),
     color = reference('color', 'color', fog);
   const a = max(0, cameraPosition.y.sub(layer.start)),

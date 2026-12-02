@@ -41,7 +41,7 @@ export const SPIDER_BONES = Object.freeze({
   ],
 });
 
-export function spiderWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
+export function spiderWalkPose(THREE: Three, t: number, h: WalkerHelpers): Pose {
   const e = h.euler;
   const step = TAU * 2 * t;
   const cycle = TAU * t;
@@ -49,7 +49,7 @@ export function spiderWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
   // Heavy body: a low bounce on each step and a slow roll towards the planted set.
   const body = {
     pivot: h.bind(SPIDER_BONES.root),
-    offset: new T.Vector3(0, 0.03 * (0.5 - 0.5 * Math.cos(step)), 0),
+    offset: new THREE.Vector3(0, 0.03 * (0.5 - 0.5 * Math.cos(step)), 0),
     rotation: e(0.01 * Math.sin(step + 1), 0, 0.025 * Math.sin(cycle)),
   };
   pose[SPIDER_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
@@ -71,7 +71,7 @@ export function spiderWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
 
 export const SPIDER = defineCreature(D, {
   name: 'araignee',
-  presentation: (T) => groundPresentation(T, SPIDER_MODEL.scale),
+  presentation: (THREE) => groundPresentation(THREE, SPIDER_MODEL.scale),
   pose: spiderWalkPose,
   rest: REST_PHASES[0],
   frames: SPIDER_MODEL.frames,

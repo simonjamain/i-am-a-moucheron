@@ -57,7 +57,7 @@ export function colliderContainsXZ(box: Collider, x: number, z: number, margin =
   );
 }
 export function rayCollider(
-  T: Three,
+  THREE: Three,
   ray: THREE.Ray,
   box: THREE.Box3 & { oriented?: OrientedFrame },
   target: THREE.Vector3,
@@ -66,9 +66,9 @@ export function rayCollider(
   if (!f) return ray.intersectBox(box, target);
   const p = colliderPoint(box, ray.origin.toArray());
   const d = ray.direction;
-  const localRay = new T.Ray(
-    new T.Vector3(...p),
-    new T.Vector3(f.c * d.x - f.s * d.z, d.y, f.s * d.x + f.c * d.z),
+  const localRay = new THREE.Ray(
+    new THREE.Vector3(...p),
+    new THREE.Vector3(f.c * d.x - f.s * d.z, d.y, f.s * d.x + f.c * d.z),
   );
   if (!localRay.intersectBox(f.bounds, target)) return null;
   const x = target.x,
@@ -79,20 +79,20 @@ export function rayCollider(
 }
 // Box3 adapters retain orientation through the existing clone/expand/contains
 // paths used by aircraft and vacant hulls. Ray queries explicitly use the frame.
-export function orientedBox(T: Three, broad: THREE.Box3, frame: OrientedFrame): OrientedBox3 {
+export function orientedBox(THREE: Three, broad: THREE.Box3, frame: OrientedFrame): OrientedBox3 {
   const box = broad as OrientedBox3;
   box.oriented = frame;
   box.containsPoint = function (this: OrientedBox3, p: THREE.Vector3) {
     return p.y >= this.min.y && p.y <= this.max.y && colliderContainsXZ(this, p.x, p.z);
   };
   box.clone = function (this: OrientedBox3) {
-    return orientedBox(T, new T.Box3().copy(this), {
+    return orientedBox(THREE, new THREE.Box3().copy(this), {
       ...this.oriented,
       bounds: this.oriented.bounds.clone(),
     });
   };
   box.expandByScalar = function (this: OrientedBox3, radius: number) {
-    T.Box3.prototype.expandByScalar.call(this, radius);
+    THREE.Box3.prototype.expandByScalar.call(this, radius);
     this.oriented.bounds.expandByScalar(radius);
     return this;
   };

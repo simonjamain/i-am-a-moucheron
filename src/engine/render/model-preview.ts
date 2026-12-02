@@ -17,8 +17,8 @@ export class ModelPreview {
   root: THREE.Group;
   materials: PreviewMaterial[];
   key?: string | null;
-  constructor(T: Three, scene: THREE.Object3D) {
-    this.root = new T.Group();
+  constructor(THREE: Three, scene: THREE.Object3D) {
+    this.root = new THREE.Group();
     this.root.visible = false;
     this.materials = [];
     scene.add(this.root);

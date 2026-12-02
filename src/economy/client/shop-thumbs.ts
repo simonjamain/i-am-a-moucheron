@@ -25,41 +25,41 @@ const VEHICLE_MODELS: Readonly<Record<string, keyof Graphics>> = {
   flyingcastor: 'makeFlyingCastor',
 };
 
-function installation(T: Three, kind: InstallationKind): THREE.Group {
-  if (kind === 'radar' || kind === 'refuel') return makeServiceStation(T, kind);
-  if (kind === 'bed') return makeBed(T);
-  return makeFixedDca(T, { kind });
+function installation(THREE: Three, kind: InstallationKind): THREE.Group {
+  if (kind === 'radar' || kind === 'refuel') return makeServiceStation(THREE, kind);
+  if (kind === 'bed') return makeBed(THREE);
+  return makeFixedDca(THREE, { kind });
 }
 
 export class ShopThumbnails {
-  T: Three;
+  THREE: Three;
   cache: Map<string, Promise<string | null>>;
   scene: THREE.Scene;
   renderer: THREE.WebGPURenderer;
   started: Promise<void>;
   camera: THREE.PerspectiveCamera;
   models: Map<string, THREE.Object3D>;
-  constructor(T: Three, { width = 240, height = 150 } = {}) {
-    this.T = T;
+  constructor(THREE: Three, { width = 240, height = 150 } = {}) {
+    this.THREE = THREE;
     this.cache = new Map();
-    this.scene = new T.Scene();
-    this.renderer = new T.WebGPURenderer({ alpha: true, antialias: true });
+    this.scene = new THREE.Scene();
+    this.renderer = new THREE.WebGPURenderer({ alpha: true, antialias: true });
     // WebGPU needs an asynchronous start before the first picture.
     this.started = Promise.resolve(this.renderer.init?.()).then(() => {
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(width, height);
     });
-    this.camera = new T.PerspectiveCamera(32, width / height, 0.01, 200);
-    this.scene.add(new T.HemisphereLight(0xffffff, 0x556655, 1.5));
-    const sun = new T.DirectionalLight(0xfff2d6, 2.2);
+    this.camera = new THREE.PerspectiveCamera(32, width / height, 0.01, 200);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x556655, 1.5));
+    const sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
     sun.position.set(3, 6, -2);
     this.scene.add(sun);
-    const graphics = createGraphics(T, this.scene);
+    const graphics = createGraphics(THREE, this.scene);
     this.models = new Map();
     for (const [item, make] of Object.entries(VEHICLE_MODELS))
       this.models.set(item, (graphics[make] as () => THREE.Object3D)());
     for (const kind of ['bed', 'refuel', 'radar', 'dca', 'dcaRapid', 'dcaHeavy'] as const) {
-      const model = installation(T, kind);
+      const model = installation(THREE, kind);
       this.scene.add(model);
       this.models.set(kind, model);
     }
@@ -85,21 +85,21 @@ export class ShopThumbnails {
     return ok;
   }
   render(item: string): string | null {
-    const T = this.T,
+    const THREE = this.THREE,
       model = this.models.get(item);
     if (!model) return null;
     for (const other of this.models.values()) other.visible = other === model;
     model.updateMatrixWorld(true);
-    const box = new T.Box3().setFromObject(model),
-      center = box.getCenter(new T.Vector3()),
-      radius = box.getSize(new T.Vector3()).length() / 2;
-    const distance = (radius / Math.sin(T.MathUtils.degToRad(this.camera.fov / 2))) * 0.72;
+    const box = new THREE.Box3().setFromObject(model),
+      center = box.getCenter(new THREE.Vector3()),
+      radius = box.getSize(new THREE.Vector3()).length() / 2;
+    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 0.72;
     // Front three-quarter view, slightly from above. Vehicles face -Z;
     // the supplied service stations have their front on +Z.
     this.camera.position
       .copy(center)
       .addScaledVector(
-        new T.Vector3(0.85, 0.55, item === 'radar' || item === 'refuel' ? 1 : -1).normalize(),
+        new THREE.Vector3(0.85, 0.55, item === 'radar' || item === 'refuel' ? 1 : -1).normalize(),
         distance,
       );
     this.camera.near = distance / 50;

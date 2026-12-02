@@ -28,14 +28,14 @@ export const VIP_GUARD_BONES = Object.freeze({
 });
 
 /** Idle at loop phase t in [0, 1): breath and a look to each side. */
-export function guardIdlePose(T: Three, t: number, h: CreatureHelpers): CreaturePose {
+export function guardIdlePose(THREE: Three, t: number, h: CreatureHelpers): CreaturePose {
   const breath = Math.sin(TAU * VIP_GUARD_MODEL.breaths * t);
   // Look: hold straight, turn to one side, hold, back, the other side.
   const look = Math.sin(TAU * t) * Math.min(1, Math.abs(Math.sin(TAU * t)) * 2.2);
   const B = VIP_GUARD_BONES;
   void h;
   const e = (x: number, y: number, z: number) =>
-    new T.Quaternion().setFromEuler(new T.Euler(x, y, z));
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
   return {
     [B.spine]: { rotation: e(-0.012 * breath, 0, 0) },
     [B.chest]: { rotation: e(-0.022 * breath, 0.04 * look, 0), offset: [0, 0.004 * breath, 0] },
@@ -49,8 +49,8 @@ export function guardIdlePose(T: Three, t: number, h: CreatureHelpers): Creature
 export const VIP_GUARD = defineCreature(D, {
   name: 'vigile-vip',
   // Model metres to the purgatory decor's local units (src/purgatory/client/purgatory-scene.ts), at the guard's drawn height.
-  presentation: (T) =>
-    new T.Matrix4().makeScale(
+  presentation: (THREE) =>
+    new THREE.Matrix4().makeScale(
       ...(Array(3).fill(
         (VIP_GUARD_MODEL.height / VIP_GUARD_MODEL.modelHeight) * (HUMANOID_UNITS / PERSON_HEIGHT),
       ) as [number, number, number]),

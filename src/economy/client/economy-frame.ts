@@ -4,7 +4,7 @@ import { MAP } from '../../common/scale.ts';
 import { SEAT_NAMES } from '../../vehicles/fleet.ts';
 import { SHOP } from '../equipment.ts';
 import { ShopThumbnails } from './shop-thumbs.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { baseWorld } from '../../office/base.ts';
 import { contractKey } from './contracts.ts';
@@ -33,7 +33,7 @@ export function createEconomyFrame(ctx: any) {
     if (ctx.localPlayer.respawnAt) return { x: 0, y: 1.5, z: -1 };
     return ctx.camera.position
       .clone()
-      .add(new T.Vector3(0, 0, -MAP.metres(2)).applyQuaternion(ctx.camera.quaternion));
+      .add(new THREE.Vector3(0, 0, -MAP.metres(2)).applyQuaternion(ctx.camera.quaternion));
   }
   function renderPaper() {
     if (!ctx.joined || !ctx.snap) {
@@ -289,9 +289,9 @@ export function createEconomyFrame(ctx: any) {
     for (const [i, station] of ctx.stations.entries()) {
       if (ctx.turrets[i] || station.kind === 'retired') continue;
       const gun = isFixedDca(station.kind)
-        ? makeFixedDca(T, station)
+        ? makeFixedDca(THREE, station)
         : isFortification(station.kind)
-          ? makeFortificationStation(T, station)
+          ? makeFortificationStation(THREE, station)
           : ctx.installationModel(station);
       ctx.scene.add(gun);
       gun.rotation.y = station.angle || 0;
@@ -302,12 +302,12 @@ export function createEconomyFrame(ctx: any) {
         : MAP.metres(2);
       const collider =
         station.kind === 'refuel' || station.kind === 'bed'
-          ? makeInstallationCollider(T, gun)
+          ? makeInstallationCollider(THREE, gun)
           : isFixedDca(station.kind)
-            ? makeInstallationCollider(T, gun.userData.baseMesh)
-            : new T.Box3(
-                new T.Vector3(station.x - radius, station.y, station.z - radius),
-                new T.Vector3(
+            ? makeInstallationCollider(THREE, gun.userData.baseMesh)
+            : new THREE.Box3(
+                new THREE.Vector3(station.x - radius, station.y, station.z - radius),
+                new THREE.Vector3(
                   station.x + radius,
                   station.y +
                     (station.kind === 'antitank'
@@ -418,7 +418,7 @@ export function createEconomyFrame(ctx: any) {
   }
   function shopPicture(item: any, holder: any) {
     try {
-      ctx.shopThumbs ||= new ShopThumbnails(T);
+      ctx.shopThumbs ||= new ShopThumbnails(THREE);
       ctx.shopThumbs.picture(item).then((url: any) => {
         if (!url) return;
         const img = new Image();
@@ -474,15 +474,15 @@ export function createEconomyFrame(ctx: any) {
       active.add(delivery.token);
       let model = ctx.deliveryModels.get(delivery.token);
       if (!model) {
-        model = new T.Group();
-        const crate = new T.Mesh(
-          new T.BoxGeometry(MAP.metres(4), MAP.metres(3), MAP.metres(4)),
-          new T.MeshStandardMaterial({ color: '#bb8c44' }),
+        model = new THREE.Group();
+        const crate = new THREE.Mesh(
+          new THREE.BoxGeometry(MAP.metres(4), MAP.metres(3), MAP.metres(4)),
+          new THREE.MeshStandardMaterial({ color: '#bb8c44' }),
         );
         model.add(crate);
-        const canopy = new T.Mesh(
-          new T.SphereGeometry(MAP.metres(5), 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-          new T.MeshStandardMaterial({ color: '#e2d6ad', side: T.DoubleSide }),
+        const canopy = new THREE.Mesh(
+          new THREE.SphereGeometry(MAP.metres(5), 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+          new THREE.MeshStandardMaterial({ color: '#e2d6ad', side: THREE.DoubleSide }),
         );
         canopy.position.y = MAP.metres(7);
         model.add(canopy);

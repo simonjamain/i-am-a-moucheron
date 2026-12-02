@@ -50,7 +50,7 @@ export const ROACH_BONES = Object.freeze({
   ],
 });
 
-export function roachWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
+export function roachWalkPose(THREE: Three, t: number, h: WalkerHelpers): Pose {
   const e = h.euler;
   const step = TAU * 2 * t; // two steps per cycle
   const cycle = TAU * t;
@@ -58,7 +58,7 @@ export function roachWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
   // Low body: a slight bounce on each step, roll towards the planted tripod.
   const body = {
     pivot: h.bind(ROACH_BONES.root),
-    offset: new T.Vector3(0, 0.015 * (0.5 - 0.5 * Math.cos(step)), 0),
+    offset: new THREE.Vector3(0, 0.015 * (0.5 - 0.5 * Math.cos(step)), 0),
     rotation: e(0.01 * Math.sin(step), 0, 0.025 * Math.sin(cycle)),
   };
   pose[ROACH_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
@@ -93,10 +93,10 @@ export function roachWalkPose(T: Three, t: number, h: WalkerHelpers): Pose {
 
 export const ROACH = defineCreature(D, {
   name: 'cafard',
-  presentation: (T) =>
-    new T.Matrix4()
+  presentation: (THREE) =>
+    new THREE.Matrix4()
       .makeTranslation(0, ROACH_MODEL.raise, 0)
-      .multiply(groundPresentation(T, ROACH_MODEL.scale)),
+      .multiply(groundPresentation(THREE, ROACH_MODEL.scale)),
   pose: roachWalkPose,
   rest: REST_PHASES[0],
   frames: ROACH_MODEL.frames,

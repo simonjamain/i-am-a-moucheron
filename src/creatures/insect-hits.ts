@@ -41,21 +41,21 @@ export function nearestMeshHit(
 // listed once, and a padded world box (the animated pose can leave the bind-pose
 // box) rejects the rays that cannot touch it before any triangle is tested.
 export function solidTarget<E extends object>(
-  T: Three,
+  THREE: Three,
   model: THREE.Object3D,
   extra: E,
   padding = 0.3,
 ): SolidTarget<E> | null {
   model.updateWorldMatrix(true, true);
   const meshes: THREE.Mesh[] = [],
-    box = new T.Box3();
+    box = new THREE.Box3();
   model.traverseVisible((part) => {
     if (!(part as THREE.Mesh).isMesh || part.userData.projectileSolid === false) return;
     meshes.push(part as THREE.Mesh);
-    box.union(new T.Box3().setFromObject(part));
+    box.union(new THREE.Box3().setFromObject(part));
   });
   if (!meshes.length) return null;
-  const size = box.getSize(new T.Vector3());
+  const size = box.getSize(new THREE.Vector3());
   box.expandByVector(size.multiplyScalar(padding));
   return { model, meshes, box, extra };
 }
@@ -64,12 +64,12 @@ const boxPoint: THREE.Vector3[] = [];
 // excludes the target whose extra.vehicle equals it (the shooter's own vehicle).
 // Same order and tie rule as testing each model in turn with nearestMeshHit.
 export function nearestSolidHit<E extends { vehicle?: unknown }>(
-  T: Three,
+  THREE: Three,
   ray: THREE.Raycaster,
   targets: Iterable<SolidTarget<E>>,
   skipVehicle: unknown = undefined,
 ): (THREE.Intersection & E) | null {
-  const point = (boxPoint[0] ??= new T.Vector3());
+  const point = (boxPoint[0] ??= new THREE.Vector3());
   let best: (THREE.Intersection & E) | null = null;
   for (const target of targets) {
     if (skipVehicle !== undefined && target.extra.vehicle === skipVehicle) continue;
@@ -99,7 +99,7 @@ export function hitUserData({
 }
 
 export class HitEffects {
-  T: Three;
+  THREE: Three;
   scale: number;
   scene: THREE.Object3D;
   maxBursts: number;
@@ -109,19 +109,19 @@ export class HitEffects {
   ring: THREE.TorusGeometry;
   flash: THREE.SphereGeometry;
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     { maxBursts = 16, scale = 1 }: { maxBursts?: number; scale?: number } = {},
   ) {
-    this.T = T;
+    this.THREE = THREE;
     this.scale = scale;
     this.scene = scene;
     this.maxBursts = maxBursts;
     this.active = [];
     this.seen = new Set();
-    this.spark = new T.OctahedronGeometry(0.075, 0);
-    this.ring = new T.TorusGeometry(0.3, 0.025, 4, 20);
-    this.flash = new T.SphereGeometry(0.2, 8, 6);
+    this.spark = new THREE.OctahedronGeometry(0.075, 0);
+    this.ring = new THREE.TorusGeometry(0.3, 0.025, 4, 20);
+    this.flash = new THREE.SphereGeometry(0.2, 8, 6);
   }
   burst(point: THREE.Vector3, camera: THREE.Camera, { key }: { key?: unknown } = {}): boolean {
     if (key && this.seen.has(key)) return false;
@@ -130,9 +130,9 @@ export class HitEffects {
       if (this.seen.size > 256) this.seen.delete(this.seen.values().next().value);
     }
     if (this.active.length >= this.maxBursts) this.remove(this.active[0]);
-    const T = this.T,
-      group = new T.Group(),
-      material = new T.MeshBasicMaterial({
+    const THREE = this.THREE,
+      group = new THREE.Group(),
+      material = new THREE.MeshBasicMaterial({
         color: '#ffe69a',
         transparent: true,
         opacity: 1,
@@ -141,8 +141,8 @@ export class HitEffects {
     group.position.copy(point);
     group.scale.setScalar(this.scale);
     this.scene.add(group);
-    const flash = new T.Mesh(this.flash, material),
-      ring = new T.Mesh(this.ring, material);
+    const flash = new THREE.Mesh(this.flash, material),
+      ring = new THREE.Mesh(this.ring, material);
     group.add(flash, ring);
     ring.quaternion.copy(camera.quaternion);
     const sparks: HitBurst['sparks'] = [];
@@ -150,11 +150,13 @@ export class HitEffects {
       const angle = i * 2.39996,
         y = 1 - (2 * (i + 0.5)) / 9,
         r = Math.sqrt(1 - y * y),
-        mesh = new T.Mesh(this.spark, material);
+        mesh = new THREE.Mesh(this.spark, material);
       group.add(mesh);
       sparks.push({
         mesh,
-        velocity: new T.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r).multiplyScalar(2.5),
+        velocity: new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r).multiplyScalar(
+          2.5,
+        ),
       });
     }
     this.active.push({ group, material, flash, ring, sparks, age: 0 });

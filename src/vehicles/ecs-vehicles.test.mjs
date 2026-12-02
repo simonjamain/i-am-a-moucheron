@@ -6,7 +6,7 @@
 // its own vehicles meet the others (kinematic at their received pose) and the decor.
 import { Authority, Motion, OWNER, POSE, SERVER, Transform } from '../engine/ecs/components.ts';
 import assert from 'node:assert/strict';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { MAP } from '../common/scale.ts';
 import { loadRapier } from '../engine/physics/physics-world.ts';
 import { VEHICLES } from './fleet.ts';
@@ -202,9 +202,9 @@ assert.ok(
     `it stops against the other vehicle (front at ${metres(met.ahead)} m)`,
   );
   assert.equal(Transform.pz.get(met.other), -3 * length, 'the other vehicle is not pushed');
-  const wall = new T.Box3(
-    new T.Vector3(-10 * length, 0, -3 * length - MAP.metres(0.5)),
-    new T.Vector3(10 * length, MAP.metres(3), -3 * length),
+  const wall = new THREE.Box3(
+    new THREE.Vector3(-10 * length, 0, -3 * length - MAP.metres(0.5)),
+    new THREE.Vector3(10 * length, MAP.metres(3), -3 * length),
   );
   const blocked = drive([wall], false);
   assert.ok(

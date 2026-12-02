@@ -132,14 +132,14 @@ function cssToken(name: string, fallback: string): string {
 }
 /** A board with lines of typed text, front toward +Z, centred at its base. */
 function signBoard(
-  T: Three,
+  THREE: Three,
   lines: readonly string[],
   width: number,
   height: number,
 ): { mesh: THREE.Mesh; setLines(l: readonly string[]): void } {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
-  const texture = canvas ? new T.CanvasTexture(canvas) : new T.Texture();
-  texture.colorSpace = T.SRGBColorSpace;
+  const texture = canvas ? new THREE.CanvasTexture(canvas) : new THREE.Texture();
+  texture.colorSpace = THREE.SRGBColorSpace;
   const draw = (text: readonly string[]) => {
     if (!canvas) return;
     canvas.width = 1024;
@@ -167,12 +167,12 @@ function signBoard(
     texture.needsUpdate = true;
   };
   draw(lines);
-  const face = new T.MeshStandardMaterial({ map: texture, roughness: 0.9 });
-  const edge = new T.MeshStandardMaterial({ color: PURGATORY_LOOK.board, roughness: 0.8 });
-  const geometry = new T.BoxGeometry(width, height, 0.05);
+  const face = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 });
+  const edge = new THREE.MeshStandardMaterial({ color: PURGATORY_LOOK.board, roughness: 0.8 });
+  const geometry = new THREE.BoxGeometry(width, height, 0.05);
   geometry.translate(0, height / 2, 0);
   // Box faces: +X, -X, +Y, -Y, +Z (front), -Z.
-  const mesh = new T.Mesh(geometry, [edge, edge, edge, edge, face, edge]);
+  const mesh = new THREE.Mesh(geometry, [edge, edge, edge, edge, face, edge]);
   mesh.name = 'purgatoire-panneau';
   mesh.castShadow = true;
   return { mesh, setLines: draw };
@@ -232,16 +232,16 @@ export interface PurgatoryScene {
   prerender(renderer: THREE.WebGPURenderer, camera: THREE.Camera): void;
 }
 
-export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): PurgatoryScene {
-  const world = new T.Scene();
+export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOptions): PurgatoryScene {
+  const world = new THREE.Scene();
   world.name = 'purgatoire';
-  const place = new T.Group();
+  const place = new THREE.Group();
   place.name = 'purgatoire-lieu';
   world.add(place);
   const F = PURGATORY_FRAME,
     unit = F.unit;
   // Everything below is built in local (arena) units inside this group.
-  const scene = new T.Group();
+  const scene = new THREE.Group();
   scene.name = 'purgatoire-repere';
   scene.position.set(F.originX, F.originY, F.originZ);
   scene.scale.setScalar(unit);
@@ -249,16 +249,16 @@ export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): 
   const L = PURGATORY_LOOK;
   // Sky: dome, light from the sun direction, haze far away (world distances).
   // Without shaders (software renderer) the sky is a plain colour.
-  const dome: SkyDome | null = options.shaders ? createSkyDome(T, 140 * unit) : null;
+  const dome: SkyDome | null = options.shaders ? createSkyDome(THREE, 140 * unit) : null;
   if (dome) place.add(dome.mesh);
   // The sky's haze: far enough to see Saint Pierre's cloud from the sky floor (150 m
   // below it) and aircraft around, near enough to melt what lies far away.
   const look = {
-    background: new T.Color(SKY_LOOK.horizon),
-    fog: new T.Fog(SKY_LOOK.fog, MAP.metres(400), MAP.metres(2500)),
+    background: new THREE.Color(SKY_LOOK.horizon),
+    fog: new THREE.Fog(SKY_LOOK.fog, MAP.metres(400), MAP.metres(2500)),
     fogNode: options.shaders
       ? (createSkyFog(
-          T,
+          THREE,
           MAP.metres(400),
           MAP.metres(2500),
           SKY_FLOOR,
@@ -269,30 +269,30 @@ export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): 
   world.background = look.background;
   world.fog = look.fog;
   world.fogNode = look.fogNode;
-  scene.add(new T.HemisphereLight(L.hemisphereSky, L.hemisphereGround, 1.5));
-  const sun = new T.DirectionalLight(L.sun, 1.9);
+  scene.add(new THREE.HemisphereLight(L.hemisphereSky, L.hemisphereGround, 1.5));
+  const sun = new THREE.DirectionalLight(L.sun, 1.9);
   sun.position.set(...(SUN_DIRECTION.map((v) => v * 30) as [number, number, number]));
   scene.add(sun, sun.target);
   // The ground: the cartoon cloud (flat top over the hall, puffs around), on which
   // the souls walk. With shaders, volumetric clouds float in the sky around it.
-  scene.add(createCloudFloor(T, CLOUD_FLOOR, PURGATORY_HALL));
+  scene.add(createCloudFloor(THREE, CLOUD_FLOOR, PURGATORY_HALL));
   let sky: SkyClouds | null = null;
   if (options.shaders) {
-    sky = createSkyClouds(T);
+    sky = createSkyClouds(THREE);
     // The clouds' own layer scene: the same placement as the decor.
     sky.group.position.set(F.originX, F.originY, F.originZ);
     sky.group.scale.setScalar(unit);
   }
   // Furniture of the office pack, at human scale.
-  const furniture = new T.Group();
+  const furniture = new THREE.Group();
   furniture.name = 'purgatoire-mobilier';
   furniture.scale.setScalar(U);
-  addOfficeProps(T, purgatoryProps(), furniture);
+  addOfficeProps(THREE, purgatoryProps(), furniture);
   scene.add(furniture);
   // The clipboards that open the papers: at each serving window, turned toward
   // the souls, beside the middle and overhanging the desk's front edge a little.
   const clipboard = (x: number) => {
-    const c = createClipboard(T);
+    const c = createClipboard(THREE);
     c.scale.setScalar(U * CLIPBOARD_SCALE);
     c.position.set(x + COUNTER.clipboardX, DESK_TOP, COUNTER.clipboardZ);
     c.rotation.y = COUNTER.clipboardYaw;
@@ -300,14 +300,14 @@ export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): 
   };
   const deskClipboard = clipboard(0);
   scene.add(deskClipboard);
-  const saintPierre = new SaintPierre(T),
+  const saintPierre = new SaintPierre(THREE),
     saint = saintPierre.container;
   saint.position.set(0, 0, COUNTER.saintZ);
   scene.add(saint);
   // VIP lane: ropes on brass posts from the physics' obstacles, the guard at the
   // gate. No plate nor ring: the lane says what it is, and the window's zone is
   // invisible (src/purgatory/purgatory-queue.ts, VIP_ZONE).
-  const vipDecor = new T.Group();
+  const vipDecor = new THREE.Group();
   vipDecor.name = 'purgatoire-vip';
   scene.add(vipDecor);
   let vipGate: THREE.Mesh | null = null;
@@ -340,9 +340,9 @@ export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): 
   const vipClipboard = clipboard(VIP_DESK.x);
   vipDecor.add(vipClipboard);
   // A small standing sign by the gate, on the guard's side.
-  const notice = signBoard(T, ['COUPE-FILE', 'Laissez-passer auprès du vigile'], 1.3, 0.5);
+  const notice = signBoard(THREE, ['COUPE-FILE', 'Laissez-passer auprès du vigile'], 1.3, 0.5);
   notice.mesh.position.y = 1.05;
-  const stand = new T.Group();
+  const stand = new THREE.Group();
   stand.name = 'purgatoire-pupitre';
   stand.add(notice.mesh);
   options.box(stand, 0.07, 1.1, 0.07, L.brass, 0, 0.55, -0.04);
@@ -350,7 +350,7 @@ export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): 
   stand.position.set(VIP_GUARD.x + 0.9, 0, VIP_GATE_Z + 1.4);
   stand.rotation.y = -0.35;
   vipDecor.add(stand);
-  const guard = GUARD_RIG.createRig(T);
+  const guard = GUARD_RIG.createRig(THREE);
   // Facing the lane's entrance (-X), beside the gate.
   guard.container.position.set(VIP_GUARD.x, 0, VIP_GUARD.z);
   guard.container.rotation.y = -Math.PI / 2;
@@ -364,9 +364,9 @@ export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): 
     root: scene,
     colliders: purgatorySolids().map(
       (b) =>
-        new T.Box3(
-          new T.Vector3(b.min.x, b.min.y, b.min.z),
-          new T.Vector3(b.max.x, b.max.y, b.max.z),
+        new THREE.Box3(
+          new THREE.Vector3(b.min.x, b.min.y, b.min.z),
+          new THREE.Vector3(b.max.x, b.max.y, b.max.z),
         ),
     ),
     saint,
@@ -408,7 +408,7 @@ export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): 
     prerender(renderer, camera) {
       // Follow the camera now (a matrix updated in onBeforeRender lags one frame).
       camera.updateMatrixWorld();
-      const eye = new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
+      const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
       if (dome) {
         dome.mesh.position.copy(eye);
         dome.mesh.updateMatrixWorld();

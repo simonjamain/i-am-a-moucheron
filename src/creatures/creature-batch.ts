@@ -31,10 +31,10 @@ export interface CreatureVat {
 /** The part of a rigged creature (src/engine/render/rigged-creature.ts) the batch uses. */
 export interface BatchCreature {
   name: string;
-  bake(T: Three): CreatureBake;
-  bakeSteps(T: Three): Generator<unknown, CreatureBake, unknown>;
-  geometry(T: Three): THREE.BufferGeometry;
-  texture(T: Three): THREE.Texture | null;
+  bake(THREE: Three): CreatureBake;
+  bakeSteps(THREE: Three): Generator<unknown, CreatureBake, unknown>;
+  geometry(THREE: Three): THREE.BufferGeometry;
+  texture(THREE: Three): THREE.Texture | null;
 }
 
 export interface PrepareVatOptions {
@@ -55,26 +55,32 @@ interface VatUniforms {
   vatCount: { value: number };
 }
 
-function* vatSteps(T: Three, bake: CreatureBake): Generator<undefined, CreatureVat, unknown> {
+function* vatSteps(THREE: Three, bake: CreatureBake): Generator<undefined, CreatureVat, unknown> {
   const texels = bake.frames * bake.count;
   const height = Math.ceil((2 * texels) / TEXTURE_WIDTH);
   const data = new Uint16Array(TEXTURE_WIDTH * height * 4);
   for (let i = 0; i < texels; i++) {
     for (let a = 0; a < 3; a++) {
-      data[i * 4 + a] = T.DataUtils.toHalfFloat(bake.positions[i * 3 + a]);
-      data[(texels + i) * 4 + a] = T.DataUtils.toHalfFloat(bake.normals[i * 3 + a]);
+      data[i * 4 + a] = THREE.DataUtils.toHalfFloat(bake.positions[i * 3 + a]);
+      data[(texels + i) * 4 + a] = THREE.DataUtils.toHalfFloat(bake.normals[i * 3 + a]);
     }
     if ((i + 1) % 1024 === 0) yield;
   }
-  const texture = new T.DataTexture(data, TEXTURE_WIDTH, height, T.RGBAFormat, T.HalfFloatType);
-  texture.minFilter = texture.magFilter = T.NearestFilter;
+  const texture = new THREE.DataTexture(
+    data,
+    TEXTURE_WIDTH,
+    height,
+    THREE.RGBAFormat,
+    THREE.HalfFloatType,
+  );
+  texture.minFilter = texture.magFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
   return { texture, frames: bake.frames, count: bake.count, height, bytes: data.byteLength };
 }
 
-function createVat(T: Three, creature: BatchCreature): CreatureVat {
-  const steps = vatSteps(T, creature.bake(T));
+function createVat(THREE: Three, creature: BatchCreature): CreatureVat {
+  const steps = vatSteps(THREE, creature.bake(THREE));
   let result: IteratorResult<undefined, CreatureVat>;
   do {
     result = steps.next();
@@ -84,7 +90,7 @@ function createVat(T: Three, creature: BatchCreature): CreatureVat {
 
 // Yield tasks, not just microtasks: the browser must be able to paint the loader.
 export async function prepareCreatureVat(
-  T: Three,
+  THREE: Three,
   creature: BatchCreature,
   {
     yieldControl = () => new Promise((resolve) => setTimeout(resolve, 0)),
@@ -103,9 +109,9 @@ export async function prepareCreatureVat(
     }
   }
   await yieldControl();
-  const baked = await drain(creature.bakeSteps(T));
+  const baked = await drain(creature.bakeSteps(THREE));
   await yieldControl();
-  return drain(vatSteps(T, baked));
+  return drain(vatSteps(THREE, baked));
 }
 
 /**
@@ -115,7 +121,7 @@ export async function prepareCreatureVat(
  * node material applies the instancing before `positionNode`, which replaces the position.
  */
 function vatMaterial(
-  T: Three,
+  THREE: Three,
   vat: CreatureVat,
   uniforms: VatUniforms,
   texture: THREE.Texture | null,
@@ -134,7 +140,7 @@ function vatMaterial(
     mix,
     transformNormal,
     transformNormalToView,
-  } = tsl(T);
+  } = tsl(THREE);
   const frames = uniform(vat.frames),
     count = uniform(vat.count),
     time = uniform(0);
@@ -156,10 +162,10 @@ function vatMaterial(
     return mix(fetch(a, row), fetch(mod(a.add(1), frames), row), f.sub(a));
   };
   const matrix = mat4(...[0, 1, 2, 3].map((k) => attribute('vatM' + k, 'vec4')));
-  const material = new T.MeshStandardNodeMaterial({
+  const material = new THREE.MeshStandardNodeMaterial({
     map: texture,
     roughness: 0.75,
-    side: T.DoubleSide,
+    side: THREE.DoubleSide,
   });
   material.positionNode = matrix.mul(vec4(sample(0), 1)).xyz;
   material.normalNode = transformNormalToView(transformNormal(sample(1).normalize(), matrix));
@@ -167,7 +173,7 @@ function vatMaterial(
 }
 
 export class CreatureBatch {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   creature: BatchCreature;
   name: string;
@@ -182,21 +188,21 @@ export class CreatureBatch {
   phases?: THREE.InstancedBufferAttribute;
   matrixBuffer?: THREE.InstancedInterleavedBuffer;
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     creature: BatchCreature,
     { name = creature.name, shadows = false, vat = null }: CreatureBatchOptions = {},
   ) {
-    this.T = T;
+    this.THREE = THREE;
     this.scene = scene;
     this.creature = creature;
     this.name = name;
     this.capacity = 0;
     this.count = 0;
     this.mesh = null;
-    this.vat = vat || createVat(T, creature);
-    const source = creature.geometry(T);
-    this.geometry = new T.BufferGeometry();
+    this.vat = vat || createVat(THREE, creature);
+    const source = creature.geometry(THREE);
+    this.geometry = new THREE.BufferGeometry();
     this.geometry.setIndex(source.index);
     // Position is only read for bounds; the vertex shader fetches the VAT.
     this.geometry.setAttribute('position', source.attributes.position);
@@ -204,13 +210,13 @@ export class CreatureBatch {
     this.geometry.setAttribute('uv', source.attributes.uv);
     this.geometry.setAttribute(
       'vatVertex',
-      new T.BufferAttribute(
+      new THREE.BufferAttribute(
         Float32Array.from({ length: this.vat.count }, (_, i) => i),
         1,
       ),
     );
     this.uniforms = {} as VatUniforms;
-    this.material = vatMaterial(T, this.vat, this.uniforms, creature.texture(T));
+    this.material = vatMaterial(THREE, this.vat, this.uniforms, creature.texture(THREE));
     this.shadows = shadows;
   }
   ensure(needed: number): void {
@@ -218,26 +224,26 @@ export class CreatureBatch {
     let capacity = Math.max(64, this.capacity);
     while (capacity < needed) capacity *= 2;
     if (this.mesh) this.scene.remove(this.mesh);
-    this.phases = new this.T.InstancedBufferAttribute(new Float32Array(capacity), 1);
-    this.phases.setUsage(this.T.DynamicDrawUsage);
+    this.phases = new this.THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+    this.phases.setUsage(this.THREE.DynamicDrawUsage);
     this.geometry.setAttribute('vatPhase', this.phases);
-    this.mesh = new this.T.InstancedMesh(this.geometry, this.material, capacity);
+    this.mesh = new this.THREE.InstancedMesh(this.geometry, this.material, capacity);
     this.mesh.name = this.name + '-meshy';
     this.mesh.count = 0;
-    this.mesh.instanceMatrix.setUsage(this.T.DynamicDrawUsage);
+    this.mesh.instanceMatrix.setUsage(this.THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.shadows;
     // The same instance matrices, as vertex attributes the material reads (see vatMaterial).
-    this.matrixBuffer = new this.T.InstancedInterleavedBuffer(
+    this.matrixBuffer = new this.THREE.InstancedInterleavedBuffer(
       this.mesh.instanceMatrix.array,
       16,
       1,
     );
-    this.matrixBuffer.setUsage(this.T.DynamicDrawUsage);
+    this.matrixBuffer.setUsage(this.THREE.DynamicDrawUsage);
     for (let k = 0; k < 4; k++)
       this.geometry.setAttribute(
         'vatM' + k,
-        new this.T.InterleavedBufferAttribute(this.matrixBuffer, 4, k * 4),
+        new this.THREE.InterleavedBufferAttribute(this.matrixBuffer, 4, k * 4),
       );
     this.mesh.userData.projectileSolid = false;
     this.scene.add(this.mesh);

@@ -9,7 +9,7 @@ import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SEAT_NAMES } from '../fleet.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
 import { SHOP } from '../../economy/equipment.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { TRACER_COLOR } from '../../combat/tracers.ts';
 import { VEHICLES } from '../fleet.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
@@ -90,7 +90,7 @@ export function createBoarding(ctx: any) {
       forward,
       tilted,
     } = shoulderCamera(
-      T,
+      THREE,
       position,
       ctx.groundView.yaw,
       ctx.groundView.pitch,
@@ -194,7 +194,7 @@ export function createBoarding(ctx: any) {
       ctx.localPlayer.respawnAt
     )
       return null;
-    const rear = new T.Vector3(0, 0, VEHICLES.castor.length * 0.5 * ACTOR_UNIT)
+    const rear = new THREE.Vector3(0, 0, VEHICLES.castor.length * 0.5 * ACTOR_UNIT)
       .applyQuaternion(ctx.me.quaternion)
       .add(ctx.me.position);
     return {
@@ -204,7 +204,7 @@ export function createBoarding(ctx: any) {
       grounded: ctx.localPlayer.landed,
       parachute: false,
       rear: [rear.x, rear.z],
-      direction: new T.Vector3(0, 0, 1)
+      direction: new THREE.Vector3(0, 0, 1)
         .applyQuaternion(ctx.me.quaternion)
         .toArray()
         .filter((_: any, i: any) => i !== 1),
@@ -237,10 +237,14 @@ export function createBoarding(ctx: any) {
     const antiAir =
       isFixedDca(ctx.stations[ctx.localPlayer.turret]?.kind) ||
       (ctx.localPlayer.vehicle?.type === 'flaktruck' && ctx.localPlayer.seat === 'cannon');
-    return T.MathUtils.clamp(value, antiAir ? FLAK.minPitch : min, antiAir ? FLAK.maxPitch : max);
+    return THREE.MathUtils.clamp(
+      value,
+      antiAir ? FLAK.minPitch : min,
+      antiAir ? FLAK.maxPitch : max,
+    );
   }
   function turretDirection(aim: any = ctx.turretAim) {
-    return new T.Vector3(
+    return new THREE.Vector3(
       -Math.sin(aim.yaw) * Math.cos(aim.pitch),
       Math.sin(aim.pitch),
       -Math.cos(aim.yaw) * Math.cos(aim.pitch),
@@ -250,9 +254,9 @@ export function createBoarding(ctx: any) {
     if (ctx.localPlayer.vehicle?.type === 'castor' && ctx.localPlayer.seat === 'pilot')
       return ctx.mouseDirection.clone();
     if (ctx.localPlayer.vehicle?.type === 'tank' && ctx.localPlayer.seat === 'pilot')
-      return hullGunDirection(T, ctx.me.quaternion, ctx.mouseDirection);
+      return hullGunDirection(THREE, ctx.me.quaternion, ctx.mouseDirection);
     if (isRotorcraft(ctx.localPlayer.vehicle?.type) && ctx.localPlayer.seat === 'pilot')
-      return new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+      return new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
     const d = turretDirection(
       ctx.localPlayer.vehicle?.type === 'helicopter' && ctx.localPlayer.seat === 'copilot'
         ? ctx.heliTurretAim
@@ -386,7 +390,7 @@ export function createBoarding(ctx: any) {
       ctx.me.position.z,
       Math.max(0, ctx.me.position.y - VEHICLES.flyingcastor.gear),
     );
-    const eye = new T.Vector3(
+    const eye = new THREE.Vector3(
       ctx.me.position.x,
       ground + ctx.localPlayer.airViewHeight,
       ctx.me.position.z,
@@ -394,14 +398,14 @@ export function createBoarding(ctx: any) {
     followMoving(
       ctx.camera.position,
       eye,
-      new T.Vector3(ctx.vel.x, 0, ctx.vel.z),
+      new THREE.Vector3(ctx.vel.x, 0, ctx.vel.z),
       10,
       deltaSeconds,
     );
     ctx.camera.up
-      .lerp(new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), 1 - Math.exp(-10 * deltaSeconds))
+      .lerp(new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), 1 - Math.exp(-10 * deltaSeconds))
       .normalize();
-    ctx.camera.lookAt(ctx.camera.position.clone().add(new T.Vector3(0, -1, 0)));
+    ctx.camera.lookAt(ctx.camera.position.clone().add(new THREE.Vector3(0, -1, 0)));
     ctx.camera.updateMatrixWorld();
   }
   /** Station (fixed defence or bed) usable from where the player stands. */
@@ -412,10 +416,10 @@ export function createBoarding(ctx: any) {
   /** Aiming sphere of an installation, in world space (its bounding sphere, tightened). */
   function stationSphere(gun: any) {
     if (!gun.userData.aimSphere) {
-      const box = new T.Box3();
+      const box = new THREE.Box3();
       gun.updateMatrixWorld(true);
       gun.traverseVisible((o: any) => o.isMesh && box.expandByObject(o));
-      const sphere = box.getBoundingSphere(new T.Sphere());
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
       sphere.radius *= 0.8;
       gun.userData.aimSphere = sphere;
     }
@@ -473,7 +477,7 @@ export function createBoarding(ctx: any) {
   }
   // Issue #106: tracers no longer carry a per-vehicle colour.
   function vehicleColor() {
-    return new T.Color(TRACER_COLOR);
+    return new THREE.Color(TRACER_COLOR);
   }
   function remainingFuel() {
     const supply = ctx.localPlayer.vehicle?.supplies;
@@ -501,7 +505,7 @@ export function createBoarding(ctx: any) {
     return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
   }
   function installationModel(st: any) {
-    const g = st.kind === 'bed' ? makeBed(T) : makeServiceStation(T, st.kind);
+    const g = st.kind === 'bed' ? makeBed(THREE) : makeServiceStation(THREE, st.kind);
     g.position.set(st.x, st.y, st.z);
     g.scale.setScalar(MAP.ratio);
     ctx.scene.add(g);
@@ -510,14 +514,14 @@ export function createBoarding(ctx: any) {
   function heliAimPoint() {
     const direction = weaponDirection(),
       origin = ctx.camera.position.clone(),
-      ray = new T.Ray(origin, direction);
+      ray = new THREE.Ray(origin, direction);
     const reach = MAP.metres(250);
     const distance = Math.min(reach, ctx.solidRayDistance(ray, reach));
     return origin.addScaledVector(direction, distance).toArray();
   }
   function heliGunnerView(mount: any, dir: any, up: any) {
     mount.updateWorldMatrix(true, true);
-    const muzzle = mount.userData.muzzle.getWorldPosition(new T.Vector3());
+    const muzzle = mount.userData.muzzle.getWorldPosition(new THREE.Vector3());
     const right = dir.clone().cross(up).normalize();
     return {
       eye: muzzle

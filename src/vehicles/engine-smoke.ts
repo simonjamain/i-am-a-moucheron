@@ -45,7 +45,7 @@ export function smokeLook(damage: number): SmokeLook {
 }
 
 // Where the engines are: behind each propeller, or under the main rotor.
-export function engineAnchors(T: Three, model: THREE.Object3D): THREE.Object3D[] {
+export function engineAnchors(THREE: Three, model: THREE.Object3D): THREE.Object3D[] {
   if (model.userData.engines) return model.userData.engines;
   const sources: [THREE.Object3D, [number, number, number]][] = model.userData.rotor
     ? [[model.userData.rotor, [0, -0.25, 0.8]]]
@@ -53,9 +53,9 @@ export function engineAnchors(T: Three, model: THREE.Object3D): THREE.Object3D[]
         .filter((prop: THREE.Object3D | undefined) => prop?.parent === model)
         .map((prop: THREE.Object3D) => [prop, [0, 0.12, 0.6]]);
   const engines = sources.map(([pivot, offset]) => {
-    const anchor = new T.Object3D();
+    const anchor = new THREE.Object3D();
     anchor.name = 'engine-smoke';
-    anchor.position.copy(pivot.position).add(new T.Vector3(...offset));
+    anchor.position.copy(pivot.position).add(new THREE.Vector3(...offset));
     model.add(anchor);
     return anchor;
   });
@@ -74,7 +74,7 @@ export interface EngineSmokeOptions {
 }
 
 export class EngineSmoke {
-  T: Three;
+  THREE: Three;
   capacity: number;
   random: () => number;
   puffs: SmokePuff[];
@@ -87,30 +87,30 @@ export class EngineSmoke {
   points: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.SpriteNodeMaterial>;
 
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     { capacity = SMOKE_CAPACITY, random = Math.random }: EngineSmokeOptions = {},
   ) {
-    this.T = T;
+    this.THREE = THREE;
     this.capacity = capacity;
     this.random = random;
     this.puffs = [];
-    const geometry = new T.InstancedBufferGeometry().copy(
-      new T.PlaneGeometry(1, 1) as unknown as THREE.InstancedBufferGeometry,
+    const geometry = new THREE.InstancedBufferGeometry().copy(
+      new THREE.PlaneGeometry(1, 1) as unknown as THREE.InstancedBufferGeometry,
     );
     this.positions = new Float32Array(capacity * 3);
     this.sizes = new Float32Array(capacity);
     this.alphas = new Float32Array(capacity);
     this.shades = new Float32Array(capacity);
-    geometry.setAttribute('offset', new T.InstancedBufferAttribute(this.positions, 3));
-    geometry.setAttribute('size', new T.InstancedBufferAttribute(this.sizes, 1));
-    geometry.setAttribute('alpha', new T.InstancedBufferAttribute(this.alphas, 1));
-    geometry.setAttribute('shade', new T.InstancedBufferAttribute(this.shades, 1));
+    geometry.setAttribute('offset', new THREE.InstancedBufferAttribute(this.positions, 3));
+    geometry.setAttribute('size', new THREE.InstancedBufferAttribute(this.sizes, 1));
+    geometry.setAttribute('alpha', new THREE.InstancedBufferAttribute(this.alphas, 1));
+    geometry.setAttribute('shade', new THREE.InstancedBufferAttribute(this.shades, 1));
     geometry.instanceCount = 0;
     // A grey disc, soft at the edge: the quad's own coordinates give the radius.
-    const { attribute, vec3, uv, length, float } = tsl(T);
+    const { attribute, vec3, uv, length, float } = tsl(THREE);
     const radius = length(uv().sub(0.5)).mul(2);
-    this.material = new T.SpriteNodeMaterial();
+    this.material = new THREE.SpriteNodeMaterial();
     this.material.positionNode = attribute('offset', 'vec3');
     this.material.scaleNode = attribute('size', 'float');
     this.material.colorNode = vec3(attribute('shade', 'float'));
@@ -119,7 +119,7 @@ export class EngineSmoke {
     );
     this.material.transparent = true;
     this.material.depthWrite = false;
-    this.points = new T.Mesh(geometry, this.material);
+    this.points = new THREE.Mesh(geometry, this.material);
     this.points.name = 'engine-smoke';
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;
@@ -134,7 +134,7 @@ export class EngineSmoke {
       memory.smokeCarry = 0;
       return 0;
     }
-    const engines = engineAnchors(this.T, model);
+    const engines = engineAnchors(this.THREE, model);
     if (!engines.length) return 0;
     const look = smokeLook(damage);
     memory.smokeCarry = (memory.smokeCarry || 0) + rate * deltaSeconds;
@@ -145,13 +145,13 @@ export class EngineSmoke {
       for (const engine of engines) {
         if (this.puffs.length >= this.capacity) this.puffs.shift();
         const jitter = () => (this.random() - 0.5) * 0.3 * ACTOR_UNIT;
-        const p = engine.getWorldPosition(new this.T.Vector3());
+        const p = engine.getWorldPosition(new this.THREE.Vector3());
         p.x += jitter();
         p.y += jitter();
         p.z += jitter();
         this.puffs.push({
           p,
-          v: new this.T.Vector3(jitter(), (0.6 + this.random() * 0.5) * ACTOR_UNIT, jitter()),
+          v: new this.THREE.Vector3(jitter(), (0.6 + this.random() * 0.5) * ACTOR_UNIT, jitter()),
           age: 0,
           ...look,
           life: look.life * (0.8 + this.random() * 0.4),

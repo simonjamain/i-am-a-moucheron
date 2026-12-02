@@ -2,7 +2,7 @@
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { REFERENCE } from '../../common/scale.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { entryStatus } from '../../waves/waves.ts';
 import { insectScale } from '../insect-status.ts';
 import { swarmFrame } from '../../waves/waves.ts';
@@ -69,7 +69,7 @@ export function createEnemyFrame(ctx: any) {
           dy = y - g.position.y,
           dz = z - g.position.z;
         const dt = Math.max(0.01, (now - (g.userData.lastMoveAt || now - 16)) / 1000);
-        const velocity = g.userData.velocity || (g.userData.velocity = new T.Vector3());
+        const velocity = g.userData.velocity || (g.userData.velocity = new THREE.Vector3());
         velocity.set(dx / dt, dy / dt, dz / dt);
         // Debug dummy: still, facing its placer, walking or beating its wings in place.
         if (profile.dummy) {
@@ -92,11 +92,11 @@ export function createEnemyFrame(ctx: any) {
         g.userData.hasPosition = true;
         continue;
       }
-      const next = new T.Vector3().fromArray(state.p),
+      const next = new THREE.Vector3().fromArray(state.p),
         delta = next.clone().sub(g.position);
       if (g.userData.hasPosition && delta.lengthSq() > 1e-12) {
-        const target = new T.Quaternion().setFromUnitVectors(
-          new T.Vector3(0, 0, -1),
+        const target = new THREE.Quaternion().setFromUnitVectors(
+          new THREE.Vector3(0, 0, -1),
           delta.normalize(),
         );
         g.quaternion.slerp(target, 0.25);
@@ -186,7 +186,7 @@ export function createEnemyFrame(ctx: any) {
       landed: false,
       materials: [...clones.values()],
       age: 0,
-      v: (g.userData.velocity || new T.Vector3())
+      v: (g.userData.velocity || new THREE.Vector3())
         .clone()
         .clampLength(0, MAP.metres(30))
         .multiplyScalar(0.4),

@@ -4,7 +4,7 @@ import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SEAT_NAMES } from '../../vehicles/fleet.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { expandQueue } from '../../purgatory/purgatory-queue.ts';
 import { insectScale } from '../../creatures/insect-status.ts';
@@ -227,7 +227,8 @@ export function createSnapshotAccept(ctx: any) {
           Date.now() + ctx.clockOffset,
           ctx.solids(),
         );
-      if (e.kind === 'piercing') ctx.hitEffects.burst(new T.Vector3().fromArray(e.p), ctx.camera);
+      if (e.kind === 'piercing')
+        ctx.hitEffects.burst(new THREE.Vector3().fromArray(e.p), ctx.camera);
       // Issue #108: Castor auto-turret shots are visible to everyone, from the
       // model's real muzzle: tracer, flash and recoil.
       if (
@@ -245,7 +246,7 @@ export function createSnapshotAccept(ctx: any) {
       }
       if (e.kind === 'blast') {
         ctx.combatEffects.blast(
-          new T.Vector3().fromArray(e.p),
+          new THREE.Vector3().fromArray(e.p),
           e.radius || MAP.metres(FLAK.radius),
         );
         ctx.sound.play('crash', { x: e.p[0], y: e.p[1], z: e.p[2] }, { ref: 20 });

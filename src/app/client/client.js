@@ -258,7 +258,7 @@ import {
 } from '../../vehicles/castor-top-view.ts';
 import { CrashEffects } from '../../vehicles/crash-effects.ts';
 import { MissileExhaust } from '../../combat/missile-exhaust.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game's state on this client: data for what changes, accessors for the rest. The
@@ -566,7 +566,7 @@ const game = {
   get turrets() { return turrets; },
   get $() { return $; },
   get SHELL_COLORS() { return SHELL_COLORS; },
-  get T() { return T; },
+  get THREE() { return THREE; },
   get accept() { return accept; },
   get action() { return action; },
   get airView() { return airView; },
@@ -640,11 +640,11 @@ const game = {
 };
 const $ = (id) => document.getElementById(id),
   canvas = $('view'),
-  scene = new T.Scene();
-scene.background = new T.Color(OFFICE_HAZE);
-installOfficeFog(T);
-scene.fog = new T.FogExp2(OFFICE_HAZE, 0.018);
-applyOfficeFog(T, scene);
+  scene = new THREE.Scene();
+scene.background = new THREE.Color(OFFICE_HAZE);
+installOfficeFog(THREE);
+scene.fog = new THREE.FogExp2(OFFICE_HAZE, 0.018);
+applyOfficeFog(THREE, scene);
 // Issue #104: no visible audio controls. Sound starts at the standard volume as
 // soon as the browser allows it (first user gesture); old saved settings ignored.
 const audioSettings = { volume: 0.55, muted: false };
@@ -670,10 +670,10 @@ document.addEventListener('visibilitychange', () => {
   sound.visibility(document.hidden);
 });
 addEventListener('pagehide', () => sound.close());
-const renderer = await createRenderer(T, canvas);
-const postSelection = new SelectionOutline(T, renderer);
+const renderer = await createRenderer(THREE, canvas);
+const postSelection = new SelectionOutline(THREE, renderer);
 
-const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
 const holdZoom = new HoldZoom();
 const zoomScope = () =>
   game.joined &&
@@ -688,11 +688,11 @@ const zoomScope = () =>
       ])
     : null;
 camera.position.set(-1.65, 1.05, 2.6);
-const hitEffects = new HitEffects(T, scene, { scale: ACTOR_UNIT });
-const bloodEffects = new BloodEffects(T, scene);
-const insectStatus = new InsectStatus(T, scene, { scale: INSECT_SCALE });
-const combatEffects = new CombatEffects(T, scene);
-const crashEffects = new CrashEffects(T, scene, {
+const hitEffects = new HitEffects(THREE, scene, { scale: ACTOR_UNIT });
+const bloodEffects = new BloodEffects(THREE, scene);
+const insectStatus = new InsectStatus(THREE, scene, { scale: INSECT_SCALE });
+const combatEffects = new CombatEffects(THREE, scene);
+const crashEffects = new CrashEffects(THREE, scene, {
   sound: (kind, p) => sound.play(kind, p, { ref: 30 }),
   blast: (p) => combatEffects.blast(p),
 });
@@ -717,7 +717,7 @@ const {
   insect,
   humanoid,
   pm,
-} = createGraphics(T, scene);
+} = createGraphics(THREE, scene);
 // The room's plan is fixed once it is created: `?plan=` or the last choice picks
 // the one to open; joining an existing room switches to that room's plan.
 const planParam = new URLSearchParams(location.search).get('plan');
@@ -732,7 +732,7 @@ setActiveLayout(
       ? game.storedPlan
       : DEFAULT_LAYOUT_ID,
 );
-game.office = createOffice(T, scene, { box, cyl, ball });
+game.office = createOffice(THREE, scene, { box, cyl, ball });
 game.office.bakeShadows(renderer);
 const colliders = game.office.colliders;
 // Swaps the drawn room and its colliders in place (shared arrays keep working).
@@ -740,7 +740,7 @@ function applyLayout(planId) {
   if (!isLayoutId(planId) || planId === game.office.layout.id) return;
   setActiveLayout(planId);
   game.office.dispose();
-  game.office = createOffice(T, scene, { box, cyl, ball });
+  game.office = createOffice(THREE, scene, { box, cyl, ball });
   game.office.bakeShadows(renderer);
   game.office.buildDecor(game.rapier);
   colliders.splice(0, colliders.length, ...game.office.colliders, ...purgatory.colliders);
@@ -789,7 +789,10 @@ function solidRayDistance(ray, far) {
 // the wanted eye, in the office or in the purgatory.
 function castCamera() {
   return (o, d, far) =>
-    solidRayDistance(new T.Ray(new T.Vector3(o.x, o.y, o.z), new T.Vector3(d.x, d.y, d.z)), far);
+    solidRayDistance(
+      new THREE.Ray(new THREE.Vector3(o.x, o.y, o.z), new THREE.Vector3(d.x, d.y, d.z)),
+      far,
+    );
 }
 // Chase camera: follows the wanted eye (eased), but never ends behind a solid.
 function followClear(target, wanted, velocity, deltaSeconds) {
@@ -812,36 +815,37 @@ const others = new Map(),
 // onto their models every frame (insect-hitboxes.ts); only shots look at them.
 
 function insectBoxes() {
-  if (!game.insectHitboxes && game.rapier) game.insectHitboxes = new InsectHitboxes(T, game.rapier);
+  if (!game.insectHitboxes && game.rapier)
+    game.insectHitboxes = new InsectHitboxes(THREE, game.rapier);
   return game.insectHitboxes;
 }
 const groundMotion = new GroundMotionTrack();
 // Prepare animation textures cooperatively before starting the main loop.
 // Awaiting microtasks alone would still freeze the loading screen.
-const midgeVat = renderer.isWebGPURenderer ? await prepareCreatureVat(T, MIDGE) : null;
+const midgeVat = renderer.isWebGPURenderer ? await prepareCreatureVat(THREE, MIDGE) : null;
 const walkerVats = {};
 if (renderer.isWebGPURenderer)
   for (const [type, walker] of Object.entries(WALKERS))
-    walkerVats[type] = await prepareCreatureVat(T, walker.creature);
+    walkerVats[type] = await prepareCreatureVat(THREE, walker.creature);
 const flyerVats = {};
 if (renderer.isWebGPURenderer)
   for (const [type, flyer] of Object.entries(FLYERS))
-    flyerVats[type] = await prepareCreatureVat(T, flyer.creature);
-const midgeBatch = new MidgeBatch(T, scene, {
+    flyerVats[type] = await prepareCreatureVat(THREE, flyer.creature);
+const midgeBatch = new MidgeBatch(THREE, scene, {
   enabled: !!renderer.isWebGPURenderer,
   vat: midgeVat,
 });
-const walkerBatch = new WalkerBatch(T, scene, {
+const walkerBatch = new WalkerBatch(THREE, scene, {
   enabled: !!renderer.isWebGPURenderer,
   vats: walkerVats,
 });
-const flyerBatch = new FlyerBatch(T, scene, {
+const flyerBatch = new FlyerBatch(THREE, scene, {
   enabled: !!renderer.isWebGPURenderer,
   vats: flyerVats,
 });
-const midgeForward = new T.Vector3(0, 0, -1);
-const midgeHeading = new T.Vector3();
-const midgeTarget = new T.Quaternion();
+const midgeForward = new THREE.Vector3(0, 0, -1);
+const midgeHeading = new THREE.Vector3();
+const midgeTarget = new THREE.Quaternion();
 game.me.position.fromArray(aircraftPose(0).p);
 const localPlayer = {
   selectedVehicle: null,
@@ -1033,7 +1037,7 @@ canvas.addEventListener(
   (event) => {
     if (!groundActive()) return;
     event.preventDefault();
-    groundView.distance = T.MathUtils.clamp(
+    groundView.distance = THREE.MathUtils.clamp(
       groundView.distance + Math.sign(event.deltaY) * 0.5,
       GROUND_VIEW_DISTANCE.min,
       GROUND_VIEW_DISTANCE.max,
@@ -1152,14 +1156,14 @@ const {
 function remoteMotion(p) {
   return motionTracks.get(p.id)?.sample(performance.now()) || p.state;
 }
-const vel = new T.Vector3(0, 0, 0),
-  omega = new T.Vector3(),
+const vel = new THREE.Vector3(0, 0, 0),
+  omega = new THREE.Vector3(),
   keys = {},
-  spawnPos = new T.Vector3(-48, 16, 62),
-  upWorld = new T.Vector3(0, 1, 0);
+  spawnPos = new THREE.Vector3(-48, 16, 62),
+  upWorld = new THREE.Vector3(0, 1, 0);
 
-const mouseDirection = new T.Vector3(0, 0, -1),
-  mouseCameraQ = new T.Quaternion();
+const mouseDirection = new THREE.Vector3(0, 0, -1),
+  mouseCameraQ = new THREE.Quaternion();
 function resetMouseAim() {
   mouseDirection.set(0, 0, -1).applyQuaternion(game.me.quaternion);
   mouseCameraQ.copy(game.me.quaternion);
@@ -1273,8 +1277,8 @@ $('name').value = localStorage.getItem('moucheron-name') || '';
 try {
   game.storedAppearance = localStorage.getItem('moucheron-appearance');
 } catch {}
-const fpsCounter = createFpsCounter(T);
-const appearancePicker = createAppearancePicker(T, {
+const fpsCounter = createFpsCounter(THREE);
+const appearancePicker = createAppearancePicker(THREE, {
   root: $('appearance'),
   shade: $('shade'),
   label: $('appearanceName'),
@@ -1297,9 +1301,9 @@ const { accept } = createSnapshotAccept(game);
 renderPlanPicker();
 $('form').addEventListener('submit', (event) => onFormSubmit(event));
 const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse });
-const forecastScene = new WaveForecastScene(T, scene, textLabel);
+const forecastScene = new WaveForecastScene(THREE, scene, textLabel);
 const groundDefenseUI = new GroundDefenseUI({
-  T,
+  THREE,
   scene,
   document,
   snapshot: () => game.snap,
@@ -1307,8 +1311,8 @@ const groundDefenseUI = new GroundDefenseUI({
     const builder = castorBuilder();
     if (!builder) return cameraPlacement(0.24);
     const ray = castorTopView()
-      ? topViewRay(T, camera, topCursor)
-      : { origin: camera.position, direction: camera.getWorldDirection(new T.Vector3()) };
+      ? topViewRay(THREE, camera, topCursor)
+      : { origin: camera.position, direction: camera.getWorldDirection(new THREE.Vector3()) };
     return aimPlacement(builder, ray.origin, ray.direction, 0.24);
   },
   foot: () => {
@@ -1318,7 +1322,7 @@ const groundDefenseUI = new GroundDefenseUI({
     return b && { ...b, ...baseWorld(b) };
   },
   builder: castorBuilder,
-  fortificationModel: (st) => makeFortificationStation(T, st),
+  fortificationModel: (st) => makeFortificationStation(THREE, st),
   serverNow: () => Date.now() + game.clockOffset,
   enabled: () => canCapture() && !game.placingEquipment,
   captureMouse,
@@ -1358,7 +1362,7 @@ mountChangelog({
   },
 });
 {
-  const report = renderInfo(T, renderer).join('\n');
+  const report = renderInfo(THREE, renderer).join('\n');
   $('renderInfoText').textContent = report;
   $('renderInfoCopy').onclick = async () => {
     try {
@@ -1549,7 +1553,7 @@ const documents = Object.fromEntries(
 );
 
 // The purgatory's decor: an administration on a cloud (docs/purgatory-scene.md).
-const purgatory = createPurgatoryScene(T, {
+const purgatory = createPurgatoryScene(THREE, {
   box: pm,
   shaders: !!renderer.isWebGPURenderer,
 });
@@ -1578,9 +1582,9 @@ function setSkyView(on) {
 // Where this player's flight came up from the office (null: it never did).
 
 // Saint Pierre's cloud lies in the office's world (src/office/arena-frame.ts): same camera range.
-const purgCamera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40),
+const purgCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40),
   soulMeshes = new Map();
-const soulStatus = new InsectStatus(T, purgScene, { scale: PURGATORY_FRAME.unit });
+const soulStatus = new InsectStatus(THREE, purgScene, { scale: PURGATORY_FRAME.unit });
 /** World position of a point of the purgatory arena, `up` local units above its floor. */
 const purgWorld = (p, up = 0) =>
   arenaWorld(PURGATORY_FRAME, {
@@ -1605,7 +1609,7 @@ const purgatoryPosts = [
   })),
 ];
 
-const purgatoryRay = new T.Raycaster();
+const purgatoryRay = new THREE.Raycaster();
 // An aircraft standing in Saint Pierre's sky (on the cloud), with a free seat and
 // within reach: a soul climbs aboard and lives again (docs/purgatory-sky.md).
 const boardingPosts = new Map();
@@ -1631,10 +1635,10 @@ $('fuseMinus').onclick = () =>
 $('fusePlus').onclick = () =>
   (localPlayer.flakRange = fuseRange(localPlayer.flakRange + FLAK.step));
 
-const serviceZones = new ServiceZones(T, scene);
-const engineSmoke = new EngineSmoke(T, scene);
+const serviceZones = new ServiceZones(THREE, scene);
+const engineSmoke = new EngineSmoke(THREE, scene);
 // Ribbons of air over the wings of every plane, from the approach of the stall (docs/air-ribbons.md).
-const airRibbons = new AirRibbons(T, scene);
+const airRibbons = new AirRibbons(THREE, scene);
 const { updateBaseWorld } = createBaseWorld(game);
 
 // Everything usable is used by aiming at it (src/vehicles/seat-posts.ts, docs/ui-guidelines.md):
@@ -1642,7 +1646,7 @@ const { updateBaseWorld } = createBaseWorld(game);
 // cursor) gets an outline, signal blue when free; a click or the interaction key uses it.
 
 const postHighlights = new Map();
-const postRay = new T.Raycaster();
+const postRay = new THREE.Raycaster();
 /** Smallest aiming sphere of a turret, in world units (its model is tiny). */
 const TURRET_AIM_RADIUS = 0.012;
 const { updateAimedPost } = createPostAim(game);
@@ -1668,7 +1672,9 @@ const { bullet, emitBullet, shoot } = createGunfire(game);
 // Ricochets off moving surfaces (tank, beetle), reported for the other players for a short while.
 const recentSkids = [];
 const SKID_REPORT_MS = 600;
-const tracerPool = new TracerPool(T, scene, 256, { instanced: renderer.isWebGPURenderer === true });
+const tracerPool = new TracerPool(THREE, scene, 256, {
+  instanced: renderer.isWebGPURenderer === true,
+});
 const gunSalvos = new GunSalvos();
 game.spitSoundAt = -Infinity;
 const aircraftFire = new AircraftFire(
@@ -1714,7 +1720,7 @@ const rapidImpacts = [];
 
 // Vehicles and pilots a shot can hit, prepared once per frame (matrices, solid
 // meshes, padded box) instead of once per projectile and per slice.
-const projectileRay = new T.Raycaster();
+const projectileRay = new THREE.Raycaster();
 
 // The material a bullet meets and the surface normal there, for the ricochet decision.
 // One slice of every live trail (src/combat/client/projectile-step.ts).
@@ -1770,7 +1776,9 @@ addEventListener('resize', () => {
 });
 
 const ghosts = {
-  ...Object.fromEntries(Object.keys(FIXED_DCA).map((kind) => [kind, makeFixedDca(T, { kind })])),
+  ...Object.fromEntries(
+    Object.keys(FIXED_DCA).map((kind) => [kind, makeFixedDca(THREE, { kind })]),
+  ),
   refuel: installationModel({ kind: 'refuel', x: 0, y: 0, z: 0 }),
   radar: installationModel({ kind: 'radar', x: 0, y: 0, z: 0 }),
   bed: installationModel({ kind: 'bed', x: 0, y: 0, z: 0 }),
@@ -1851,7 +1859,7 @@ const SHELL_COLORS = Object.fromEntries(
 // Other players' shells: flown here from their recorded launch, for display.
 const remoteFlights = new Map();
 const ordnanceModels = new Map();
-const missileExhaust = new MissileExhaust(T, scene);
+const missileExhaust = new MissileExhaust(THREE, scene);
 
 const contextHUD = new ContextHUD($('contextHUD'));
 const reloadHUD = new ReloadHUD($('reloadArcs'));
@@ -1890,7 +1898,7 @@ $('flightSettingsOpen').onclick = () => {
   flightTuningUI.open();
 };
 const debugTools = new DebugTools({
-  T,
+  THREE,
   scene,
   document,
   camera,
@@ -1905,14 +1913,14 @@ const debugTools = new DebugTools({
   },
   notify,
   aimSurface: () => {
-    const origin = camera.getWorldPosition(new T.Vector3());
+    const origin = camera.getWorldPosition(new THREE.Vector3());
     const point = aimPlacement(
       origin,
       origin,
-      camera.getWorldDirection(new T.Vector3()),
+      camera.getWorldDirection(new THREE.Vector3()),
       MAP.metres(1000),
     );
-    return point && new T.Vector3(point.x, point.y, point.z);
+    return point && new THREE.Vector3(point.x, point.y, point.z);
   },
   closeShop: () => {
     $('shop').classList.add('hidden');
@@ -1928,9 +1936,9 @@ const debugTools = new DebugTools({
 // Two local views, independent of the room's debug mode (which restarts the game): the
 // volumes (hit boxes, collision boxes, ranges) and the physics (rigid bodies, springs,
 // forces, see physics-debug.ts). Each button remembers its state in this browser.
-const physicsOverlay = new PhysicsOverlay(T, scene);
+const physicsOverlay = new PhysicsOverlay(THREE, scene);
 // The enemies' hit volumes ("Volumes" view), drawn from their Rapier world.
-const hitVolumesOverlay = new PhysicsOverlay(T, scene);
+const hitVolumesOverlay = new PhysicsOverlay(THREE, scene);
 const views = { volumes: false, physics: false };
 function setupViewToggles() {
   for (const [key, id] of [
@@ -2131,7 +2139,7 @@ const DEATH_RISE = 2.6, // seconds of rising
   DEATH_FADE = 0.7; // seconds of each fade
 
 // Where this player was at the last frame (bodies are gone once the death is known).
-const lastSelfPosition = new T.Vector3();
+const lastSelfPosition = new THREE.Vector3();
 function trackSelfPosition() {
   if (game.spectating) return;
   if (localPlayer.respawnAt) {
@@ -2168,7 +2176,7 @@ function staffStatus(arena, view, now, keep) {
 // the canvas; then expire them. Nothing else is touched: no sound, no network.
 function warmShaders() {
   if (!renderer.isWebGPURenderer) return;
-  const forward = new T.Vector3(0, 0, -1).applyQuaternion(camera.quaternion),
+  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion),
     at = camera.position.clone().addScaledVector(forward, 2);
   const tracers = [false, true].map((shell) => tracerPool.acquire(at, forward, '#ffffff', shell));
   tracerPool.flush();

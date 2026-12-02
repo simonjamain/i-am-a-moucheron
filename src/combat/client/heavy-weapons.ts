@@ -1,7 +1,7 @@
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { HEAVY } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { availableShell } from '../armament.ts';
 import { baseWorld } from '../../office/base.ts';
 import { createOrdnance } from '../ordnance.ts';
@@ -237,11 +237,16 @@ export function createHeavyWeapons(ctx: any) {
         model =
           shot.weapon === 'bomb'
             ? ctx.makeBomb()
-            : new T.Mesh(
+            : new THREE.Mesh(
                 shot.weapon === 'ap'
-                  ? new T.ConeGeometry(MAP.metres(0.22), MAP.metres(1.8), 8)
-                  : new T.CylinderGeometry(MAP.metres(0.16), MAP.metres(0.32), MAP.metres(1.2), 8),
-                new T.MeshBasicMaterial({
+                  ? new THREE.ConeGeometry(MAP.metres(0.22), MAP.metres(1.8), 8)
+                  : new THREE.CylinderGeometry(
+                      MAP.metres(0.16),
+                      MAP.metres(0.32),
+                      MAP.metres(1.2),
+                      8,
+                    ),
+                new THREE.MeshBasicMaterial({
                   color: ctx.SHELL_COLORS[shot.weapon] || ctx.SHELL_COLORS.he,
                 }),
               );
@@ -257,8 +262,8 @@ export function createHeavyWeapons(ctx: any) {
         exhaustPositions.set(shot.shot, model.position);
       if (Math.hypot(...shot.v) > 1e-8)
         model.quaternion.setFromUnitVectors(
-          shot.weapon === 'bomb' ? new T.Vector3(0, 0, -1) : new T.Vector3(0, 1, 0),
-          new T.Vector3().fromArray(shot.v).normalize(),
+          shot.weapon === 'bomb' ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3().fromArray(shot.v).normalize(),
         );
     }
     ctx.missileExhaust.update(deltaSeconds, exhaustPositions);

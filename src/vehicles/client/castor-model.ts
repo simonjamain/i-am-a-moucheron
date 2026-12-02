@@ -6,10 +6,10 @@ import type { Three } from '../../common/types.ts';
 // The remodelled Castor is one Meshy mesh whose movable pieces are separate
 // islands; scripts/import-meshy-castor.py stores each piece around its pivot.
 // Geometry, material and atlas are shared between Castors; pivots are per vehicle.
-function piece(T: Three, name: string): { mesh: THREE.Mesh; pivot: readonly number[] } {
-  const found = texturedMeshyParts(T, MODEL_DATA).find(({ part }) => part.part === name);
+function piece(THREE: Three, name: string): { mesh: THREE.Mesh; pivot: readonly number[] } {
+  const found = texturedMeshyParts(THREE, MODEL_DATA).find(({ part }) => part.part === name);
   if (!found) throw Error('Missing Castor piece ' + name);
-  const mesh = new T.Mesh(found.geometry, found.material);
+  const mesh = new THREE.Mesh(found.geometry, found.material);
   mesh.name = 'meshy-castor-' + name;
   mesh.userData.meshyShared = true;
   mesh.castShadow = mesh.receiveShadow = true;
@@ -17,13 +17,13 @@ function piece(T: Three, name: string): { mesh: THREE.Mesh; pivot: readonly numb
 }
 
 function pivotGroup(
-  T: Three,
+  THREE: Three,
   parent: THREE.Object3D,
   name: string,
   origin: readonly number[] = [0, 0, 0],
 ): { group: THREE.Group; pivot: readonly number[] } {
-  const { mesh, pivot } = piece(T, name);
-  const group = new T.Group();
+  const { mesh, pivot } = piece(THREE, name);
+  const group = new THREE.Group();
   group.position.set(pivot[0] - origin[0], pivot[1] - origin[1], pivot[2] - origin[2]);
   group.add(mesh);
   parent.add(group);
@@ -32,14 +32,15 @@ function pivotGroup(
 
 export const CASTOR_WHEEL_COUNT = 6;
 
-export function makeCastorMeshy(T: Three, scene: THREE.Object3D): THREE.Group {
-  const model = new T.Group();
-  model.add(piece(T, 'body').mesh);
+export function makeCastorMeshy(THREE: Three, scene: THREE.Object3D): THREE.Group {
+  const model = new THREE.Group();
+  model.add(piece(THREE, 'body').mesh);
   const wheels: THREE.Group[] = [];
-  for (let i = 0; i < CASTOR_WHEEL_COUNT; i++) wheels.push(pivotGroup(T, model, 'wheel' + i).group);
-  const { group: turret, pivot: yawPivot } = pivotGroup(T, model, 'turret');
-  const { group: pitch } = pivotGroup(T, turret, 'gun', yawPivot);
-  const muzzle = new T.Object3D();
+  for (let i = 0; i < CASTOR_WHEEL_COUNT; i++)
+    wheels.push(pivotGroup(THREE, model, 'wheel' + i).group);
+  const { group: turret, pivot: yawPivot } = pivotGroup(THREE, model, 'turret');
+  const { group: pitch } = pivotGroup(THREE, turret, 'gun', yawPivot);
+  const muzzle = new THREE.Object3D();
   muzzle.position.fromArray(MODEL_DATA.muzzle);
   pitch.add(muzzle);
   turret.userData = { pitch, muzzle, coaxMuzzle: muzzle };
@@ -49,8 +50,8 @@ export function makeCastorMeshy(T: Three, scene: THREE.Object3D): THREE.Group {
     turrets: [turret],
     pilotMuzzles: [muzzle],
     muzzles: [muzzle],
-    prop: new T.Object3D(),
-    wing: new T.Object3D(),
+    prop: new THREE.Object3D(),
+    wing: new THREE.Object3D(),
   };
   scene.add(model);
   return model;

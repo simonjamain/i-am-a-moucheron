@@ -1,7 +1,7 @@
 // The biplane as a Rapier rigid body flown with forces (src/vehicles/plane-physics.ts),
 // headless against the vendor Rapier the browser loads. Feel still needs a real flight.
 import assert from 'node:assert/strict';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { mouseFlightControls } from './mouse-flight.ts';
 import { MAP } from '../common/scale.ts';
 import { VEHICLES } from './fleet.ts';
@@ -160,23 +160,23 @@ for (const [name, yawDeg, pitchDeg] of [
   ['left and down', -90, -10],
 ]) {
   const s = fresh({ y: 80, speed: 40, gas: 0.8 });
-  const target = new T.Vector3(0, 0, -1).applyEuler(
-    new T.Euler((pitchDeg * Math.PI) / 180, (-yawDeg * Math.PI) / 180, 0, 'YXZ'),
+  const target = new THREE.Vector3(0, 0, -1).applyEuler(
+    new THREE.Euler((pitchDeg * Math.PI) / 180, (-yawDeg * Math.PI) / 180, 0, 'YXZ'),
   );
   let slowest = Infinity,
     best = Infinity;
   fly(
     s,
     (t, state) => {
-      const q = new T.Quaternion(...state.q),
-        w = new T.Vector3(...state.omega).applyQuaternion(q.clone().invert());
-      return mouseFlightControls(T, { q, omega: w, direction: target });
+      const q = new THREE.Quaternion(...state.q),
+        w = new THREE.Vector3(...state.omega).applyQuaternion(q.clone().invert());
+      return mouseFlightControls(THREE, { q, omega: w, direction: target });
     },
     14,
     new PlaneRig(RAPIER),
     (state) => {
       slowest = Math.min(slowest, speedOf(state));
-      const f = new T.Vector3(0, 0, -1).applyQuaternion(new T.Quaternion(...state.q));
+      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...state.q));
       best = Math.min(best, f.angleTo(target));
     },
   );
@@ -191,7 +191,8 @@ for (const [name, yawDeg, pitchDeg] of [
 // nothing: no roll, no pitch, no turn. With a little power the propeller blows over the
 // rudder, so the aircraft can be pointed once it moves; the ailerons stay dead.
 {
-  const euler = (state) => new T.Euler().setFromQuaternion(new T.Quaternion(...state.q), 'YXZ');
+  const euler = (state) =>
+    new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
   const idle = fresh({ y: 1.85, gas: 0 });
   fly(idle, { pitch: 1, roll: 1, yaw: 1 }, 3);
   const e = euler(idle);
@@ -247,7 +248,7 @@ for (const [name, yawDeg, pitchDeg] of [
     'main springs sag about their static value',
   );
   assert.ok(rig.compression[2] <= fighterGears[2].rest, 'the tail spring stays within its travel');
-  const e = new T.Euler().setFromQuaternion(new T.Quaternion(...parked.q), 'YXZ');
+  const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...parked.q), 'YXZ');
   assert.ok(e.x > 0.15 && e.x < 0.35, `three-point attitude, nose up (${e.x.toFixed(2)} rad)`);
 }
 // 10. Every aircraft flown by the engine: it has wheel parts that match its springs, rests
@@ -300,7 +301,7 @@ for (const type of PLANE_TYPES) {
       rig.compression.every((c) => c > 0),
       type + ': rests on its three wheels',
     );
-    const e = new T.Euler().setFromQuaternion(new T.Quaternion(...state.q), 'YXZ');
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
     assert.ok(e.x > 0.05 && e.x < 0.45, `${type}: nose-up rest attitude (${e.x.toFixed(2)} rad)`);
     assert.ok(speedOf(state) < 0.5, type + ': stays put');
   }
@@ -346,17 +347,17 @@ for (const type of PLANE_TYPES) {
   // Mouse aim: right and up by 60° and 15°, without stalling.
   {
     const state = fresh({ y: 90, speed: 2.34 * vs, gas: 0.8 });
-    const target = new T.Vector3(0, 0, -1).applyEuler(
-      new T.Euler((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
+    const target = new THREE.Vector3(0, 0, -1).applyEuler(
+      new THREE.Euler((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
     );
     let best = Infinity,
       slowest = Infinity;
     fly(
       state,
       (t, s) => {
-        const q = new T.Quaternion(...s.q),
-          w = new T.Vector3(...s.omega).applyQuaternion(q.clone().invert());
-        return mouseFlightControls(T, { q, omega: w, direction: target }, {});
+        const q = new THREE.Quaternion(...s.q),
+          w = new THREE.Vector3(...s.omega).applyQuaternion(q.clone().invert());
+        return mouseFlightControls(THREE, { q, omega: w, direction: target }, {});
       },
       18,
       new PlaneRig(RAPIER, type),
@@ -364,7 +365,7 @@ for (const type of PLANE_TYPES) {
         slowest = Math.min(slowest, speedOf(s));
         best = Math.min(
           best,
-          new T.Vector3(0, 0, -1).applyQuaternion(new T.Quaternion(...s.q)).angleTo(target),
+          new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...s.q)).angleTo(target),
         );
       },
     );

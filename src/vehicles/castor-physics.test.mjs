@@ -2,7 +2,7 @@
 // room's solids, run headless against the same vendor/rapier.compat.mjs the
 // browser loads (?rapier). Feel still needs a real drive, see docs/physics-engine.md.
 import assert from 'node:assert/strict';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { VEHICLES } from './fleet.ts';
 import {
@@ -89,7 +89,8 @@ const run = (rig, state, controls, seconds, solids = [], each) => {
     each?.(i);
   }
 };
-const up = (s) => new T.Vector3(0, 1, 0).applyQuaternion(new T.Quaternion().fromArray(s.q)).y;
+const up = (s) =>
+  new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion().fromArray(s.q)).y;
 
 // Rest: on its springs at the model's ride height, all wheels on the floor.
 {
@@ -190,9 +191,9 @@ const up = (s) => new T.Vector3(0, 1, 0).applyQuaternion(new T.Quaternion().from
 }
 
 const box = (x0, y0, z0, x1, y1, z1) =>
-  new T.Box3(
-    new T.Vector3(toWorld(x0), y0, toWorld(z0)),
-    new T.Vector3(toWorld(x1), y1, toWorld(z1)),
+  new THREE.Box3(
+    new THREE.Vector3(toWorld(x0), y0, toWorld(z0)),
+    new THREE.Vector3(toWorld(x1), y1, toWorld(z1)),
   );
 
 // A wall stops it without tunnelling or bouncing back; removing the wall from
@@ -219,14 +220,14 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 // A rotated box blocks along its own faces: Rapier's solids give the same ray
 // hits as the game's rayCollider for every kind of box.
 {
-  const rotated = orientedBox(T, box(-30, 0, -22, 30, toWorld(3), -18), {
+  const rotated = orientedBox(THREE, box(-30, 0, -22, 30, toWorld(3), -18), {
     x: 0,
     z: toWorld(-20),
     c: Math.cos(0.5),
     s: Math.sin(0.5),
-    bounds: new T.Box3(
-      new T.Vector3(toWorld(-12), 0, toWorld(-1.5)),
-      new T.Vector3(toWorld(20), toWorld(3), toWorld(1.5)),
+    bounds: new THREE.Box3(
+      new THREE.Vector3(toWorld(-12), 0, toWorld(-1.5)),
+      new THREE.Vector3(toWorld(20), toWorld(3), toWorld(1.5)),
     ),
   });
   const plain = box(5, 0, -8, 9, toWorld(3), -3);
@@ -237,18 +238,23 @@ const box = (x0, y0, z0, x1, y1, z1) =>
     seed = 3;
   const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
   for (let n = 0; n < 400; n++) {
-    const origin = new T.Vector3(
+    const origin = new THREE.Vector3(
         toWorld((random() - 0.5) * 60),
         toWorld(1),
         toWorld((random() - 0.5) * 60),
       ),
       angle = random() * Math.PI * 2,
-      direction = new T.Vector3(Math.cos(angle), 0, Math.sin(angle));
+      direction = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     for (const [candidate, index] of [
       [rotated, 0],
       [plain, 1],
     ]) {
-      const expected = rayCollider(T, new T.Ray(origin, direction), candidate, new T.Vector3());
+      const expected = rayCollider(
+        THREE,
+        new THREE.Ray(origin, direction),
+        candidate,
+        new THREE.Vector3(),
+      );
       const hit = world.world.castRay(
         new RAPIER.Ray(
           { x: toPhysics(origin.x), y: toPhysics(origin.y), z: toPhysics(origin.z) },

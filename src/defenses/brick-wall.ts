@@ -24,21 +24,21 @@ export const BRICK_HEIGHT = BRICK_ROW / BODY_SHARE;
 // Normalize one brick to a unit box resting on y = 0, studs up.
 // Built once per Three build and shared by every wall: it is never disposed (`userData.shared`).
 const brickCache = new WeakMap<object, THREE.BufferGeometry>();
-export function brickGeometry(T: Three): THREE.BufferGeometry {
-  let cached = brickCache.get(T);
-  if (!cached) brickCache.set(T, (cached = buildBrickGeometry(T)));
+export function brickGeometry(THREE: Three): THREE.BufferGeometry {
+  let cached = brickCache.get(THREE);
+  if (!cached) brickCache.set(THREE, (cached = buildBrickGeometry(THREE)));
   return cached;
 }
 
-function buildBrickGeometry(T: Three): THREE.BufferGeometry {
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(BRICK_POSITIONS, 3));
+function buildBrickGeometry(THREE: Three): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(BRICK_POSITIONS, 3));
   geometry.setIndex(BRICK_INDICES);
   if (BRICK_SOURCE?.up !== 'y') geometry.rotateX(-Math.PI / 2);
   geometry.computeBoundingBox();
   const box = geometry.boundingBox!;
-  const size = box.getSize(new T.Vector3());
-  const center = box.getCenter(new T.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
   geometry.translate(-center.x, -box.min.y, -center.z);
   geometry.scale(1 / size.x, 1 / size.y, 1 / size.z);
   geometry.computeVertexNormals();
@@ -65,31 +65,31 @@ export function brickLayout(length: number): BrickPlacement[] {
   return bricks;
 }
 const brickMaterials = new WeakMap<object, THREE.MeshLambertMaterial>();
-function brickMaterial(T: Three): THREE.MeshLambertMaterial {
-  let m = brickMaterials.get(T);
+function brickMaterial(THREE: Three): THREE.MeshLambertMaterial {
+  let m = brickMaterials.get(THREE);
   if (!m) {
-    m = new T.MeshLambertMaterial();
+    m = new THREE.MeshLambertMaterial();
     m.userData.sharedMaterial = true;
-    brickMaterials.set(T, m);
+    brickMaterials.set(THREE, m);
   }
   return m;
 }
 
 export function createBrickWall(
-  T: Three,
+  THREE: Three,
   structure: Pick<WallStructure, 'a' | 'b' | 'hp'>,
 ): THREE.InstancedMesh {
   const length = Math.hypot(structure.b[0] - structure.a[0], structure.b[1] - structure.a[1]);
   const bricks = brickLayout(length);
-  const mesh = new T.InstancedMesh(brickGeometry(T), brickMaterial(T), bricks.length);
-  const transform = new T.Object3D();
+  const mesh = new THREE.InstancedMesh(brickGeometry(THREE), brickMaterial(THREE), bricks.length);
+  const transform = new THREE.Object3D();
   const palette = ['#cc4938', '#e5b63e', '#417dab', '#609254'];
   bricks.forEach((brick, i) => {
     transform.position.set(brick.x, brick.y, 0);
     transform.scale.set(brick.width, BRICK_HEIGHT, BRICK_DEPTH);
     transform.updateMatrix();
     mesh.setMatrixAt(i, transform.matrix);
-    mesh.setColorAt(i, new T.Color(palette[brick.color]));
+    mesh.setColorAt(i, new THREE.Color(palette[brick.color]));
   });
   mesh.position.set(
     (structure.a[0] + structure.b[0]) / 2,

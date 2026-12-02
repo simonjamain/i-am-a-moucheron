@@ -60,10 +60,10 @@ export interface SaintMotion {
 // so the rest of his state is read here (there is one Saint Pierre per scene).
 const motion: SaintMotion = { time: 0, walk: 0, step: 0, look: 0, stamping: 0, stamp: 0 };
 
-export function saintPose(T: Three, _t: number): CreaturePose {
+export function saintPose(THREE: Three, _t: number): CreaturePose {
   const B = SAINT_PIERRE_BONES;
   const e = (x: number, y: number, z: number) =>
-    new T.Quaternion().setFromEuler(new T.Euler(x, y, z));
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
   const breath = Math.sin((TAU * motion.time) / SAINT_PIERRE_MODEL.breath);
   const swing = Math.sin(TAU * motion.step) * motion.walk;
   const lift = Math.max(0, Math.sin(TAU * motion.step)) * motion.walk,
@@ -101,8 +101,8 @@ export function saintPose(T: Three, _t: number): CreaturePose {
 export const SAINT_PIERRE = defineCreature(D, {
   name: 'saint-pierre',
   // Model metres to the purgatory decor's local units (src/purgatory/client/purgatory-scene.ts), at his drawn height.
-  presentation: (T) =>
-    new T.Matrix4().makeScale(
+  presentation: (THREE) =>
+    new THREE.Matrix4().makeScale(
       ...(Array(3).fill(
         (SAINT_PIERRE_MODEL.height / SAINT_PIERRE_MODEL.modelHeight) *
           (HUMANOID_UNITS / PERSON_HEIGHT),
@@ -129,8 +129,8 @@ export class SaintPierre {
   readonly rig: CreatureRig;
   readonly container: THREE.Group;
   private readonly motion = { walk: 0, step: 0, look: 0, stamping: 0, stamp: 0 };
-  constructor(T: Three) {
-    this.rig = SAINT_PIERRE.createRig(T);
+  constructor(THREE: Three) {
+    this.rig = SAINT_PIERRE.createRig(THREE);
     this.container = this.rig.container;
     this.rig.mesh.castShadow = true;
   }

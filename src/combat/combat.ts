@@ -3,13 +3,13 @@ import type * as THREE from 'three/webgpu';
 import type { Three } from '../common/types.ts';
 
 export function spreadDirection(
-  T: Three,
+  THREE: Three,
   direction: THREE.Vector3,
   random: () => number = Math.random,
   angle = 0.003,
 ): THREE.Vector3 {
   const n = direction.clone().normalize(),
-    right = new T.Vector3(0, 1, 0).cross(n);
+    right = new THREE.Vector3(0, 1, 0).cross(n);
   if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
   right.normalize();
   const up = n.clone().cross(right),
@@ -73,11 +73,11 @@ interface BlastEffect {
 }
 type Effect = MuzzleEffect | BlastEffect;
 export class CombatEffects {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   items: Effect[];
-  constructor(T: Three, scene: THREE.Object3D) {
-    this.T = T;
+  constructor(THREE: Three, scene: THREE.Object3D) {
+    this.THREE = THREE;
     this.scene = scene;
     this.items = [];
   }
@@ -86,21 +86,21 @@ export class CombatEffects {
     direction: THREE.Vector3,
     anchor: THREE.Object3D | null = null,
   ): void {
-    const T = this.T,
-      g = new T.Group(),
-      m = new T.MeshBasicMaterial({
+    const THREE = this.THREE,
+      g = new THREE.Group(),
+      m = new THREE.MeshBasicMaterial({
         color: '#fff1a5',
         transparent: true,
         opacity: 0.95,
         depthWrite: false,
       });
-    g.add(new T.Mesh(new T.OctahedronGeometry(MAP.metres(0.3), 0), m));
-    const flame = new T.Mesh(new T.ConeGeometry(MAP.metres(0.12), MAP.metres(0.8), 6), m);
+    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(MAP.metres(0.3), 0), m));
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(MAP.metres(0.12), MAP.metres(0.8), 6), m);
     flame.rotation.x = -Math.PI / 2;
     flame.position.z = -MAP.metres(0.3);
     g.add(flame);
     g.position.copy(position);
-    g.quaternion.setFromUnitVectors(new T.Vector3(0, 0, -1), direction);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), direction);
     this.scene.add(g);
     this.items.push({
       g,
@@ -120,37 +120,40 @@ export class CombatEffects {
     e.anchor.getWorldPosition(e.g.position);
     // The flame leaves along the shot, not along the model node's own axes: a
     // gunner's barrel node is not always oriented like its aim.
-    e.g.quaternion.setFromUnitVectors(new this.T.Vector3(0, 0, -1), e.direction);
+    e.g.quaternion.setFromUnitVectors(new this.THREE.Vector3(0, 0, -1), e.direction);
   }
   blast(position: THREE.Vector3, radius = MAP.metres(FLAK.radius)): void {
-    const T = this.T,
-      g = new T.Group(),
-      flash = new T.MeshBasicMaterial({
+    const THREE = this.THREE,
+      g = new THREE.Group(),
+      flash = new THREE.MeshBasicMaterial({
         color: '#ffd497',
         transparent: true,
         opacity: 1,
         depthWrite: false,
       }),
-      m = new T.MeshStandardMaterial({
+      m = new THREE.MeshStandardMaterial({
         color: '#20251f',
         roughness: 1,
         transparent: true,
         opacity: 0.85,
         depthWrite: false,
       });
-    const core = new T.Mesh(new T.IcosahedronGeometry(radius * 0.3, 1), flash);
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 0.3, 1), flash);
     g.add(core);
     const smoke: Particle[] = [];
     for (let i = 0; i < 11; i++) {
       const a = i * 2.39996,
-        v = new T.Vector3(Math.cos(a), Math.sin(i * 1.71) * 0.6, Math.sin(a)).normalize();
-      const puff = new T.Mesh(new T.IcosahedronGeometry(radius * (0.24 + (i % 3) * 0.06), 1), m);
+        v = new THREE.Vector3(Math.cos(a), Math.sin(i * 1.71) * 0.6, Math.sin(a)).normalize();
+      const puff = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(radius * (0.24 + (i % 3) * 0.06), 1),
+        m,
+      );
       puff.position.copy(v).multiplyScalar(radius * 0.15);
       g.add(puff);
       smoke.push({ p: puff, v: v.multiplyScalar(radius * 0.28) });
     }
     const shards: Particle[] = [],
-      metal = new T.MeshBasicMaterial({
+      metal = new THREE.MeshBasicMaterial({
         color: '#414437',
         transparent: true,
         opacity: 0.9,
@@ -158,10 +161,10 @@ export class CombatEffects {
       });
     for (let i = 0; i < 20; i++) {
       const a = i * 2.39996,
-        v = new T.Vector3(Math.cos(a), Math.sin(i * 1.37), Math.sin(a))
+        v = new THREE.Vector3(Math.cos(a), Math.sin(i * 1.37), Math.sin(a))
           .normalize()
           .multiplyScalar(radius * (1.5 + (i % 4) * 0.3)),
-        p = new T.Mesh(new T.OctahedronGeometry(radius * 0.025, 0), metal);
+        p = new THREE.Mesh(new THREE.OctahedronGeometry(radius * 0.025, 0), metal);
       g.add(p);
       shards.push({ p, v });
     }

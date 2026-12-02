@@ -372,13 +372,13 @@ function roomShell(
       props.push({ model: 'Wall_Vent', x: -X, y, z: vent.z, yaw: FACE.east });
     else props.push({ model: 'Wall_Vent', x: X, y, z: vent.z, yaw: FACE.west });
   }
-  const T = 2 * WALL_BODY,
+  const THREE = 2 * WALL_BODY,
     H = WALL_HEIGHT;
   const solids = [
-    box(-X - T, 0, -Z - T, X + T, H, -Z),
-    box(-X - T, 0, -Z, -X, H, Z),
-    box(X, 0, -Z, X + T, H, Z),
-    box(-X - T, 0, Z, X + T, H, Z + T),
+    box(-X - THREE, 0, -Z - THREE, X + THREE, H, -Z),
+    box(-X - THREE, 0, -Z, -X, H, Z),
+    box(X, 0, -Z, X + THREE, H, Z),
+    box(-X - THREE, 0, Z, X + THREE, H, Z + THREE),
     box(-X, 0, -Z, X, SKIRTING_H, -Z + SKIRTING),
     box(-X, 0, Z - SKIRTING, X, SKIRTING_H, Z),
     box(-X, 0, -Z + SKIRTING, -X + SKIRTING, SKIRTING_H, Z - SKIRTING),

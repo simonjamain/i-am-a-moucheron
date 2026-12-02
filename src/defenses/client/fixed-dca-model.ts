@@ -29,26 +29,31 @@ function typed<A>(encoded: string, Type: new (buffer: ArrayBufferLike) => A): A 
   return new Type(bytes.buffer);
 }
 
-function shared(T: Three, kind: FixedDcaModelKind): DcaShared {
-  if (!cache.has(T)) cache.set(T, new Map());
-  const models = cache.get(T)!;
+function shared(THREE: Three, kind: FixedDcaModelKind): DcaShared {
+  if (!cache.has(THREE)) cache.set(THREE, new Map());
+  const models = cache.get(THREE)!;
   if (models.has(kind)) return models.get(kind)!;
   const model = data[kind];
   const texture =
-    typeof document === 'undefined' ? new T.Texture() : new T.TextureLoader().load(model.texture);
-  texture.colorSpace = T.SRGBColorSpace;
+    typeof document === 'undefined'
+      ? new THREE.Texture()
+      : new THREE.TextureLoader().load(model.texture);
+  texture.colorSpace = THREE.SRGBColorSpace;
   texture.flipY = false;
-  const material = new T.MeshStandardMaterial({ map: texture, roughness: 0.85 });
+  const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.85 });
   const geometries: Record<string, THREE.BufferGeometry> = {};
   for (const [name, part] of Object.entries(model.parts)) {
-    const geometry = new T.BufferGeometry();
+    const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       'position',
-      new T.BufferAttribute(typed(part.positions, Float32Array), 3),
+      new THREE.BufferAttribute(typed(part.positions, Float32Array), 3),
     );
-    geometry.setAttribute('normal', new T.BufferAttribute(typed(part.normals, Float32Array), 3));
-    geometry.setAttribute('uv', new T.BufferAttribute(typed(part.uvs, Float32Array), 2));
-    geometry.setIndex(new T.BufferAttribute(typed(part.indices, Uint16Array), 1));
+    geometry.setAttribute(
+      'normal',
+      new THREE.BufferAttribute(typed(part.normals, Float32Array), 3),
+    );
+    geometry.setAttribute('uv', new THREE.BufferAttribute(typed(part.uvs, Float32Array), 2));
+    geometry.setIndex(new THREE.BufferAttribute(typed(part.indices, Uint16Array), 1));
     geometries[name] = geometry;
   }
   const result = { material, geometries };
@@ -56,14 +61,14 @@ function shared(T: Three, kind: FixedDcaModelKind): DcaShared {
   return result;
 }
 
-export function makeFixedDca(T: Three, station: FixedDcaStation): THREE.Group {
+export function makeFixedDca(THREE: Three, station: FixedDcaStation): THREE.Group {
   const { kind, x = 0, y = 0, z = 0 } = station;
-  const { material, geometries } = shared(T, kind);
-  const root = new T.Group();
+  const { material, geometries } = shared(THREE, kind);
+  const root = new THREE.Group();
   root.position.set(x, y, z);
   root.scale.setScalar(MAP.ratio);
-  const yaw = new T.Group();
-  const pitch = new T.Group();
+  const yaw = new THREE.Group();
+  const pitch = new THREE.Group();
   root.add(yaw);
   yaw.add(pitch);
   pitch.position.fromArray(data[kind].pivot);
@@ -72,14 +77,14 @@ export function makeFixedDca(T: Three, station: FixedDcaStation): THREE.Group {
     ['mount', yaw],
     ['barrels', pitch],
   ] as const) {
-    const mesh = new T.Mesh(geometries[name], material);
+    const mesh = new THREE.Mesh(geometries[name], material);
     mesh.userData.meshyShared = true;
     mesh.castShadow = mesh.receiveShadow = true;
     parent.add(mesh);
     if (name === 'base') root.userData.baseMesh = mesh;
   }
   const muzzles = data[kind].muzzles.map((point) => {
-    const muzzle = new T.Object3D();
+    const muzzle = new THREE.Object3D();
     muzzle.position.fromArray(point);
     pitch.add(muzzle);
     return muzzle;
@@ -99,9 +104,13 @@ export function makeFixedDca(T: Three, station: FixedDcaStation): THREE.Group {
 
 // Keep the sight just past the large tube so it cannot obstruct the view,
 // even at vertical elevation. Copy the orientation to preserve azimuth there.
-export function positionHeavyFlakSight(T: Three, camera: THREE.Camera, gun: THREE.Object3D): void {
+export function positionHeavyFlakSight(
+  THREE: Three,
+  camera: THREE.Camera,
+  gun: THREE.Object3D,
+): void {
   gun.userData.pitch.getWorldQuaternion(camera.quaternion);
-  const ahead = new T.Vector3(0, 0, -MAP.metres(0.15)).applyQuaternion(camera.quaternion);
+  const ahead = new THREE.Vector3(0, 0, -MAP.metres(0.15)).applyQuaternion(camera.quaternion);
   gun.userData.muzzles[0].getWorldPosition(camera.position).add(ahead);
   camera.updateMatrixWorld();
 }

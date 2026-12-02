@@ -5,7 +5,7 @@ import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
 import { PostHighlight } from '../../vehicles/post-highlight.ts';
 import { STAFF_ROLES } from '../purgatory-queue.ts';
 import { SkyTargets } from '../../combat/sky-targets.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
 import { advancePurgatory } from '../purgatory-queue.ts';
@@ -83,7 +83,7 @@ export function createPurgatoryFrame(ctx: any) {
     return true;
   }
   function soulBoardingPosts(body: any) {
-    const at = new T.Vector3().copy(ctx.purgWorld(body));
+    const at = new THREE.Vector3().copy(ctx.purgWorld(body));
     const posts = [];
     for (const v of ctx.snap?.vehicles || []) {
       const model = ctx.fleetModels.get(v.id);
@@ -91,7 +91,7 @@ export function createPurgatoryFrame(ctx: any) {
       const taken = new Set((v.seats || []).map((s: any) => s.seat));
       if (!VEHICLES[v.type as keyof typeof VEHICLES]?.seats.some((seat: any) => !taken.has(seat)))
         continue;
-      if (at.distanceTo(new T.Vector3().fromArray(v.state.p)) > MAP.metres(8)) continue;
+      if (at.distanceTo(new THREE.Vector3().fromArray(v.state.p)) > MAP.metres(8)) continue;
       let post = ctx.boardingPosts.get(v.id);
       if (!post || post.object !== model) {
         post = {
@@ -119,7 +119,7 @@ export function createPurgatoryFrame(ctx: any) {
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
       ctx.purgCamera.updateMatrixWorld();
       ctx.purgatoryRay.setFromCamera(
-        new T.Vector2(
+        new THREE.Vector2(
           free ? ((ctx.aimMouse[0] - rect.left) / rect.width) * 2 - 1 : 0,
           free ? 1 - ((ctx.aimMouse[1] - rect.top) / rect.height) * 2 : 0,
         ),
@@ -134,7 +134,7 @@ export function createPurgatoryFrame(ctx: any) {
     if (next !== ctx.aimedPurgatory) {
       ctx.aimedPurgatory?.highlight.hide();
       if (next) {
-        next.highlight ??= new PostHighlight(T, next.object, {
+        next.highlight ??= new PostHighlight(THREE, next.object, {
           seats: [],
           local: [0, 0, 0],
           radius: 0,
@@ -259,7 +259,7 @@ export function createPurgatoryFrame(ctx: any) {
         ctx.soulMeshes.delete(k);
       }
     const rendered =
-      ctx.soulMeshes.get(self.id)?.position || new T.Vector3().copy(ctx.purgWorld(self));
+      ctx.soulMeshes.get(self.id)?.position || new THREE.Vector3().copy(ctx.purgWorld(self));
     ctx.groundCamera(ctx.purgCamera, rendered, deltaSeconds, true);
     renderPurgatory();
   }
@@ -273,15 +273,15 @@ export function createPurgatoryFrame(ctx: any) {
       const g = ctx.soulMeshes.get(body.id);
       const c = g
         ? g.position
-        : new T.Vector3().copy(ctx.purgWorld(body)).setY(ctx.purgatory.hover);
+        : new THREE.Vector3().copy(ctx.purgWorld(body)).setY(ctx.purgatory.hover);
       out.push({ kind: 'soul', key: body.id, center: c.toArray(), radius: 0.8 * u, staff: false });
     }
     for (const role of STAFF_ROLES) {
       const soul = ctx.snap.arena.bodies.find((body: any) => !body.gone && body.enemyType === role);
       if (!soul && ctx.snap.staff?.[role]?.down) continue;
       const c = (role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard)
-        .getWorldPosition(new T.Vector3())
-        .add(new T.Vector3(0, 1.3 * u, 0));
+        .getWorldPosition(new THREE.Vector3())
+        .add(new THREE.Vector3(0, 1.3 * u, 0));
       out.push(
         soul
           ? { kind: 'soul', key: soul.id, center: c.toArray(), radius: 0.9 * u, staff: true }
@@ -291,7 +291,7 @@ export function createPurgatoryFrame(ctx: any) {
     return out;
   }
   function skyBoxes() {
-    if (!ctx.skyTargets && ctx.rapier) ctx.skyTargets = new SkyTargets(T, ctx.rapier);
+    if (!ctx.skyTargets && ctx.rapier) ctx.skyTargets = new SkyTargets(THREE, ctx.rapier);
     if (ctx.skyTargets && ctx.skyTargetsFrame !== ctx.frameIndex) {
       ctx.skyTargetsFrame = ctx.frameIndex;
       ctx.skyTargets.sync(purgatoryTargets());
@@ -325,12 +325,12 @@ export function createPurgatoryFrame(ctx: any) {
   // soul's size (the office scale would make a rat fill the room).
   function soulInsect(type: any = 'midge') {
     if (!ENEMY_TYPES[type as keyof typeof ENEMY_TYPES]) type = 'midge';
-    const outer = new T.Group(),
+    const outer = new THREE.Group(),
       model = ctx.insect(type);
     model.rotation.y = Math.PI;
     outer.add(model);
     outer.updateMatrixWorld(true);
-    const size = new T.Box3().setFromObject(model).getSize(new T.Vector3()),
+    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()),
       longest = Math.max(size.x, size.z, 1e-6),
       wanted = Math.min(
         1.9,

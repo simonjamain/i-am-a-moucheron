@@ -41,7 +41,7 @@ export const walkerStride = (type: WalkerType, scale = 1): number =>
 export const SETTLE_RATE = 6; // 1/s towards the nearest planted pose when stopped
 
 export class WalkerBatch {
-  T: Three;
+  THREE: Three;
   scene: THREE.Object3D;
   enabled: boolean;
   batches: Partial<Record<WalkerType, CreatureBatch>>;
@@ -51,7 +51,7 @@ export class WalkerBatch {
   target!: THREE.Quaternion;
   matrix!: THREE.Matrix4;
   constructor(
-    T: Three,
+    THREE: Three,
     scene: THREE.Object3D,
     {
       enabled = true,
@@ -63,7 +63,7 @@ export class WalkerBatch {
       vats?: Partial<Record<WalkerType, CreatureVat | null>>;
     } = {},
   ) {
-    this.T = T;
+    this.THREE = THREE;
     this.scene = scene;
     this.enabled = enabled;
     this.batches = {};
@@ -72,22 +72,22 @@ export class WalkerBatch {
       WalkerType,
       (typeof WALKERS)[WalkerType],
     ][])
-      this.batches[type] = new CreatureBatch(T, scene, walker.creature, {
+      this.batches[type] = new CreatureBatch(THREE, scene, walker.creature, {
         name: walker.creature.name + 's',
         shadows,
         vat: vats[type],
       });
-    this.forward = new T.Vector3(0, 0, -1);
-    this.heading = new T.Vector3();
-    this.target = new T.Quaternion();
-    this.matrix = new T.Matrix4();
+    this.forward = new THREE.Vector3(0, 0, -1);
+    this.heading = new THREE.Vector3();
+    this.target = new THREE.Quaternion();
+    this.matrix = new THREE.Matrix4();
   }
   handles(type: string): type is WalkerType {
     return !!WALKERS[type as WalkerType];
   }
   create(type: WalkerType, phase = 0): THREE.Object3D {
     const walker = WALKERS[type];
-    const model = new this.T.Object3D();
+    const model = new this.THREE.Object3D();
     model.userData = {
       enemyType: type,
       instancedWalker: true,

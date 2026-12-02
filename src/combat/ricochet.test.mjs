@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { loadRapier } from '../engine/physics/physics-world.ts';
 import { SolidQuery } from '../engine/physics/solid-query.ts';
 import { nearestSolidHit } from '../creatures/insect-hits.ts';
@@ -116,13 +116,13 @@ console.log(
 
 // The live projectile step: a shallow bullet skids off the floor, a steep one hits it.
 function fly(angle, bounces = 0, slices = 1, owned = true) {
-  const model = new T.Object3D();
+  const model = new THREE.Object3D();
   model.userData.dispose = () => {};
   model.position.set(0, 0.5, 0);
   const speed = 100;
   const trail = {
     m: model,
-    v: new T.Vector3(0, -Math.sin(deg(angle)) * speed, -Math.cos(deg(angle)) * speed),
+    v: new THREE.Vector3(0, -Math.sin(deg(angle)) * speed, -Math.cos(deg(angle)) * speed),
     life: 3,
     owned,
     projectile: 'mg',
@@ -136,7 +136,9 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
     sounds = 0;
   const trails = [trail];
   // Hit-test a floor (top at y = 0) along the first slices only.
-  const colliders = [new T.Box3(new T.Vector3(-50, -2, -500), new T.Vector3(50, 0, 500))];
+  const colliders = [
+    new THREE.Box3(new THREE.Vector3(-50, -2, -500), new THREE.Vector3(50, 0, 500)),
+  ];
   const stepSlice = createProjectileStep({
     nearestSkyHit: () => null,
     reportSkyHits() {},
@@ -144,17 +146,17 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
     queueRapidImpact() {},
     recentSkids: [],
 
-    T,
+    THREE,
     // Saint Pierre's sky is not drawn in this test: nothing to hit there.
     nearestSkyHit: () => null,
     purgatoryTargets: () => [],
     reportSkyHits: () => {},
     solidRayHit: boxHitter(colliders),
     nearestSolidHit,
-    projectileRay: new T.Raycaster(),
+    projectileRay: new THREE.Raycaster(),
     office: { decor: null },
     solidTargets: () => [],
-    scene: new T.Scene(),
+    scene: new THREE.Scene(),
     trails,
     colliders,
     insects: new Map(),
@@ -216,20 +218,20 @@ assert.equal(remoteStop.trails.length, 0, 'a steep remote tracer ends on the flo
 assert.equal(remoteStop.bursts, 1, 'with the impact flash');
 assert.equal(remoteStop.hits, 0, 'and no damage');
 // A round the shooter reports against a moving surface turns the matching remote tracer.
-const model = new T.Object3D();
+const model = new THREE.Object3D();
 const mine = {
   m: model,
-  v: new T.Vector3(0, 0, -50),
+  v: new THREE.Vector3(0, 0, -50),
   shooter: 'alice',
   round: 7,
   owned: false,
   bounces: 0,
 };
-const other = { ...mine, m: new T.Object3D(), v: new T.Vector3(0, 0, -50), round: 8 };
+const other = { ...mine, m: new THREE.Object3D(), v: new THREE.Vector3(0, 0, -50), round: 8 };
 let flashes = 0;
 const skidContext = {
   trails: [mine, other],
-  T,
+  THREE,
   updateTracer() {},
   camera: null,
   hitEffects: { burst: () => flashes++ },

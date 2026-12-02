@@ -38,11 +38,11 @@ export interface PostMaskMaterial extends THREE.NodeMaterial {
   uniforms: { clipCentre: { value: THREE.Vector3 }; clipRadius: { value: number } };
 }
 
-export function postMaskMaterial(T: Three): PostMaskMaterial {
-  const { uniform, vec4, positionWorld, Discard, If, Fn } = tsl(T);
-  const uniforms = { clipCentre: uniform(new T.Vector3()), clipRadius: uniform(0) };
+export function postMaskMaterial(THREE: Three): PostMaskMaterial {
+  const { uniform, vec4, positionWorld, Discard, If, Fn } = tsl(THREE);
+  const uniforms = { clipCentre: uniform(new THREE.Vector3()), clipRadius: uniform(0) };
   // Skinning is added by the node material itself: the mask follows the animated model.
-  const material = new T.NodeMaterial() as PostMaskMaterial;
+  const material = new THREE.NodeMaterial() as PostMaskMaterial;
   const fragment = Fn(() => {
     If(
       uniforms.clipRadius
@@ -56,7 +56,7 @@ export function postMaskMaterial(T: Three): PostMaskMaterial {
   });
   material.fragmentNode = fragment();
   material.uniforms = uniforms;
-  material.side = T.DoubleSide;
+  material.side = THREE.DoubleSide;
   material.depthTest = false;
   material.depthWrite = false;
   return material;
@@ -68,13 +68,13 @@ const shown = new Set<THREE.Mesh>();
 /** Mask meshes of one post of one vehicle model, created hidden. */
 export class PostHighlight {
   readonly post: SeatPost;
-  private readonly T: Three;
+  private readonly THREE: Three;
   private readonly model: THREE.Object3D;
   private readonly parts: { mesh: THREE.Mesh; material: PostMaskMaterial }[] = [];
 
-  constructor(T: Three, model: THREE.Object3D, post: SeatPost) {
+  constructor(THREE: Three, model: THREE.Object3D, post: SeatPost) {
     this.post = post;
-    this.T = T;
+    this.THREE = THREE;
     this.model = model;
     // No mesh names: every visible part of the model (an installation), except the
     // crew figure it may carry.
@@ -93,16 +93,16 @@ export class PostHighlight {
         sources.push(mesh);
       });
     for (const source of sources) {
-      const material = postMaskMaterial(T);
+      const material = postMaskMaterial(THREE);
       const skinned = source as THREE.SkinnedMesh;
       let mesh: THREE.Mesh;
       if (skinned.isSkinnedMesh) {
         // Same skeleton and bind matrix: the mask moves with the animated model.
-        const mask = new T.SkinnedMesh(source.geometry, material);
+        const mask = new THREE.SkinnedMesh(source.geometry, material);
         mask.bind(skinned.skeleton, skinned.bindMatrix);
         mask.frustumCulled = false;
         mesh = mask;
-      } else mesh = new T.Mesh(source.geometry, material);
+      } else mesh = new THREE.Mesh(source.geometry, material);
       mesh.name = 'post-outline';
       mesh.visible = false;
       mesh.castShadow = mesh.receiveShadow = false;
@@ -117,8 +117,8 @@ export class PostHighlight {
   /** Put the post in the selection mask; the clip sphere follows the vehicle. */
   show(): void {
     this.model.updateMatrixWorld(true);
-    const centre = this.model.localToWorld(new this.T.Vector3(...this.post.local));
-    const scale = this.model.getWorldScale(new this.T.Vector3()).x;
+    const centre = this.model.localToWorld(new this.THREE.Vector3(...this.post.local));
+    const scale = this.model.getWorldScale(new this.THREE.Vector3()).x;
     for (const { mesh, material } of this.parts) {
       material.uniforms.clipCentre.value.copy(centre);
       material.uniforms.clipRadius.value = (this.post.outline.clipRadius || 0) * scale;
@@ -150,7 +150,7 @@ export class PostHighlight {
  * camera; null when nothing is shown or everything is off screen.
  */
 export function selectionRect(
-  T: Three,
+  THREE: Three,
   camera: THREE.Camera,
   size: { x: number; y: number },
   margin: number,
@@ -160,9 +160,9 @@ export function selectionRect(
     y0 = Infinity,
     x1 = -Infinity,
     y1 = -Infinity;
-  const corner = new T.Vector3(),
-    clip = new T.Vector4();
-  const viewProjection = new T.Matrix4().multiplyMatrices(
+  const corner = new THREE.Vector3(),
+    clip = new THREE.Vector4();
+  const viewProjection = new THREE.Matrix4().multiplyMatrices(
     camera.projectionMatrix,
     camera.matrixWorldInverse,
   );
@@ -202,7 +202,7 @@ export function selectionRect(
 export class SelectionOutline {
   /** Line colour, or null when nothing is selected. */
   color: string | null = null;
-  private readonly T: Three;
+  private readonly THREE: Three;
   private readonly renderer: THREE.WebGPURenderer;
   private target: THREE.RenderTarget | null = null;
   private material: THREE.NodeMaterial;
@@ -214,19 +214,19 @@ export class SelectionOutline {
   /** Half-width of the unrolled search square (grows with the line width). */
   private reach = 0;
 
-  constructor(T: Three, renderer: THREE.WebGPURenderer) {
-    this.T = T;
+  constructor(THREE: Three, renderer: THREE.WebGPURenderer) {
+    this.THREE = THREE;
     this.renderer = renderer;
-    this.size = new T.Vector2();
-    const { uniform, texture } = tsl(T);
+    this.size = new THREE.Vector2();
+    const { uniform, texture } = tsl(THREE);
     this.uniforms = {
-      texel: uniform(new T.Vector2()),
+      texel: uniform(new THREE.Vector2()),
       radius: uniform(SELECTION_WIDTH),
-      lineColor: uniform(new T.Color()),
+      lineColor: uniform(new THREE.Color()),
     };
-    this.maskTexture = texture(new T.Texture());
+    this.maskTexture = texture(new THREE.Texture());
     this.material = this.build(MAX_RADIUS);
-    const { scene, camera } = fullscreenScene(T, this.material);
+    const { scene, camera } = fullscreenScene(THREE, this.material);
     this.quad = scene;
     this.camera = camera;
     this.reach = MAX_RADIUS;
@@ -237,9 +237,9 @@ export class SelectionOutline {
    * width inside it): the loops are unrolled, so the reach is fixed per material.
    */
   private build(reach: number): THREE.NodeMaterial {
-    const { vec2, vec4, float, select, min, max } = tsl(this.T);
+    const { vec2, vec4, float, select, min, max } = tsl(this.THREE);
     const { texel, radius, lineColor } = this.uniforms;
-    const coord = targetUv(this.T);
+    const coord = targetUv(this.THREE);
     const inside = this.maskTexture.sample(coord).r.greaterThan(0.5);
     let nearest = float(1e3);
     for (let y = -reach; y <= reach; y++)
@@ -254,7 +254,10 @@ export class SelectionOutline {
       }
     const alpha = max(radius.add(0.5).sub(nearest), 0).clamp(0, 1);
     // Display colours: tone mapping is switched off while this pass draws.
-    const material = fullscreenMaterial(this.T, vec4(lineColor, select(inside, float(0), alpha)));
+    const material = fullscreenMaterial(
+      this.THREE,
+      vec4(lineColor, select(inside, float(0), alpha)),
+    );
     material.transparent = true;
     return material;
   }
@@ -262,18 +265,18 @@ export class SelectionOutline {
   /** Draw the outline of the selected parts of `scene` over the current frame. */
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     if (!this.color) return;
-    const T = this.T,
+    const THREE = this.THREE,
       renderer = this.renderer,
       size = renderer.getDrawingBufferSize(this.size);
     if (!this.target || this.target.width !== size.x || this.target.height !== size.y) {
       this.target?.dispose();
-      this.target = new T.RenderTarget(size.x, size.y, { depthBuffer: false });
+      this.target = new THREE.RenderTarget(size.x, size.y, { depthBuffer: false });
     }
     // Mask pass: only the selection layer, no background, no shadow update.
     const layers = camera.layers.mask,
       background = scene.background,
       restoreShadows = freezeShadows(scene),
-      clearColor = renderer.getClearColor(new T.Color()),
+      clearColor = renderer.getClearColor(new THREE.Color()),
       clearAlpha = renderer.getClearAlpha(),
       autoClear = renderer.autoClear;
     camera.layers.set(SELECTION_LAYER);
@@ -293,7 +296,7 @@ export class SelectionOutline {
     uniforms.radius.value = Math.min(MAX_RADIUS, SELECTION_WIDTH * (size.y / 900));
     uniforms.lineColor.value.set(this.color);
     renderer.setRenderTarget(null);
-    const rect = selectionRect(T, camera, size, uniforms.radius.value + 2);
+    const rect = selectionRect(THREE, camera, size, uniforms.radius.value + 2);
     if (!rect) return;
     // The search square follows the line width (unrolled loops: fixed per material).
     const reach = Math.min(MAX_RADIUS, Math.ceil(uniforms.radius.value + 1));
@@ -317,7 +320,7 @@ export class SelectionOutline {
       rect.h / ratio,
     );
     renderer.autoClear = false;
-    withoutToneMapping(T, renderer, () => renderer.render(this.quad, this.camera));
+    withoutToneMapping(THREE, renderer, () => renderer.render(this.quad, this.camera));
     renderer.autoClear = autoClear;
     renderer.setScissorTest(scissor);
     renderer.setScissor(0, 0, size.x / ratio, size.y / ratio);

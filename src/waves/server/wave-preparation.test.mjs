@@ -148,7 +148,7 @@ console.log(
 
 // Use the live projectile step against three aligned sphere hitboxes: a round
 // stops at the first insect (no piercing bonus any more).
-const T = await import('three/webgpu');
+const THREE = await import('three/webgpu');
 const { loadRapier } = await import('../../engine/physics/physics-world.ts');
 const { SolidQuery } = await import('../../engine/physics/solid-query.ts');
 // What the client's solidRayHit does for boxes: Rapier ray queries (src/engine/physics/solid-query.ts).
@@ -165,22 +165,22 @@ const { vehicleMaterial, insectMaterial } = await import('../../engine/render/ma
 const { MAP } = await import('../../common/scale.ts');
 const { createProjectileStep } = await import('../../combat/client/projectile-step.ts');
 for (const wall of [false, true]) {
-  const scene = new T.Scene(),
+  const scene = new THREE.Scene(),
     insects = new Map(),
     hits = [];
   for (let index = 0; index < 3; index++) {
-    const object = new T.Object3D();
+    const object = new THREE.Object3D();
     object.userData.sphereRadius = 0.12;
     object.position.x = index + 0.5;
     scene.add(object);
     insects.set(index, object);
   }
-  const model = new T.Object3D();
+  const model = new THREE.Object3D();
   model.userData.dispose = () => {};
   const trails = [
     {
       m: model,
-      v: new T.Vector3(1, 0, 0),
+      v: new THREE.Vector3(1, 0, 0),
       life: 5,
       owned: true,
       projectile: 'mg',
@@ -190,20 +190,22 @@ for (const wall of [false, true]) {
       travelled: 0,
     },
   ];
-  const colliders = wall ? [new T.Box3(new T.Vector3(1.8, -1, -1), new T.Vector3(1.9, 1, 1))] : [];
+  const colliders = wall
+    ? [new THREE.Box3(new THREE.Vector3(1.8, -1, -1), new THREE.Vector3(1.9, 1, 1))]
+    : [];
   const stepSlice = createProjectileStep({
     explosion() {},
     queueRapidImpact() {},
     recentSkids: [],
 
-    T,
+    THREE,
     // Saint Pierre's sky is not drawn in this test: nothing to hit there.
     nearestSkyHit: () => null,
     purgatoryTargets: () => [],
     reportSkyHits: () => {},
     solidRayHit: boxHitter(colliders),
     nearestSolidHit,
-    projectileRay: new T.Raycaster(),
+    projectileRay: new THREE.Raycaster(),
     office: { decor: null },
     solidTargets: () => [],
     scene,

@@ -67,7 +67,7 @@ export function officeLamps(props: readonly Prop[]): Lamp[] {
 
 /** Adds the lamps' lights to `parent`; returns the shadow-casting cones. */
 export function addOfficeLights(
-  T: Three,
+  THREE: Three,
   lamps: readonly Lamp[],
   parent: THREE.Object3D,
 ): THREE.SpotLight[] {
@@ -75,12 +75,12 @@ export function addOfficeLights(
   const { fan, desk } = LAMP_LOOK;
   for (const lamp of lamps) {
     if (lamp.kind === 'desk') {
-      const bulb = new T.PointLight(desk.color, desk.power, 0, 2);
+      const bulb = new THREE.PointLight(desk.color, desk.power, 0, 2);
       bulb.position.set(lamp.x, lamp.y, lamp.z);
       parent.add(bulb);
       continue;
     }
-    const cone = new T.SpotLight(fan.color, fan.cone, 0, fan.angle, fan.penumbra, 2);
+    const cone = new THREE.SpotLight(fan.color, fan.cone, 0, fan.angle, fan.penumbra, 2);
     cone.name = 'lamp-cone';
     cone.position.set(lamp.x, lamp.y, lamp.z);
     cone.target.position.set(lamp.x, 0, lamp.z);
@@ -102,14 +102,14 @@ export function addOfficeLights(
  * Sky and sun for the room (they belong to the scene): dim sky and sun from
  * above when the room has lamps, otherwise the legacy slanted sun.
  */
-export function lightRoom(T: Three, scene: THREE.Scene, lit: boolean): void {
+export function lightRoom(THREE: Three, scene: THREE.Scene, lit: boolean): void {
   let sky = scene.children.find((child) => (child as THREE.HemisphereLight).isHemisphereLight) as
     THREE.HemisphereLight | undefined;
   let sun = scene.children.find((child) => (child as THREE.DirectionalLight).isDirectionalLight) as
     THREE.DirectionalLight | undefined;
   if (!sky || !sun) {
-    sky = new T.HemisphereLight();
-    sun = new T.DirectionalLight();
+    sky = new THREE.HemisphereLight();
+    sun = new THREE.DirectionalLight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, {
@@ -123,7 +123,7 @@ export function lightRoom(T: Three, scene: THREE.Scene, lit: boolean): void {
     sun.shadow.bias = -0.00001;
     scene.add(sky, sun);
   }
-  applyShadowPreset(T, null, scene);
+  applyShadowPreset(THREE, null, scene);
   const look = LAMP_LOOK;
   if (lit) {
     sky.color.set(look.sky.color);
@@ -148,7 +148,7 @@ export function lightRoom(T: Three, scene: THREE.Scene, lit: boolean): void {
  * keeps only the moving things. Returns false when there is nothing to bake.
  */
 export function bakeOfficeShadows(
-  T: Three,
+  THREE: Three,
   renderer: THREE.WebGPURenderer | null | undefined,
   root: THREE.Object3D,
 ): boolean {
@@ -160,9 +160,9 @@ export function bakeOfficeShadows(
     return false;
   if (!renderer) return false;
   const parent = root.parent;
-  const stage = new T.Scene();
+  const stage = new THREE.Scene();
   stage.add(root);
-  const target = new T.RenderTarget(1, 1);
+  const target = new THREE.RenderTarget(1, 1);
   const previous = renderer.getRenderTarget();
   // One update now, then never again: the lamps' maps keep the room as it is.
   for (const cone of cones) {
@@ -170,7 +170,7 @@ export function bakeOfficeShadows(
     cone.shadow.needsUpdate = true;
   }
   renderer.setRenderTarget(target);
-  renderer.render(stage, new T.PerspectiveCamera());
+  renderer.render(stage, new THREE.PerspectiveCamera());
   renderer.setRenderTarget(previous);
   target.dispose();
   if (parent) parent.add(root);

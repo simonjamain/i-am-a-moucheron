@@ -1,6 +1,6 @@
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { MAP } from '../../common/scale.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 
 /** What these functions read from the game: $, DEATH_FADE, DEATH_RISE, endDeathSequence, enterPurgatory, localPlayer. */
 export function createDeathSequence(ctx: any) {
@@ -12,13 +12,13 @@ export function createDeathSequence(ctx: any) {
     d.ghost.position.y = d.from.y + MAP.metres(1.2) * t * t;
     d.ghost.userData.animate?.(deltaSeconds, { speed: 0, falling: true, vy: 2 });
     if (ctx.spectating && ctx.observationCamera) {
-      const look = new T.Matrix4().lookAt(
+      const look = new THREE.Matrix4().lookAt(
         ctx.observationCamera.position,
         d.ghost.position,
-        T.Object3D.DEFAULT_UP,
+        THREE.Object3D.DEFAULT_UP,
       );
       ctx.observationCamera.quaternion.slerp(
-        new T.Quaternion().setFromRotationMatrix(look),
+        new THREE.Quaternion().setFromRotationMatrix(look),
         1 - Math.exp(-3 * deltaSeconds),
       );
       ctx.observationCamera.updateMatrixWorld();

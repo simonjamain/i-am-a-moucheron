@@ -4,7 +4,7 @@ import { FLAK } from '../../common/scale.ts';
 import { HELI } from '../../vehicles/helicopter.ts';
 import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
 import { PeerMotion } from '../../engine/net/network.ts';
-import * as T from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { TANK_GUN_MAX_PITCH } from '../../combat/armament.ts';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { activeLayout } from '../../office/layouts.ts';
@@ -67,7 +67,7 @@ export function createInput(ctx: any) {
       return;
     }
     ctx.groundView.yaw -= (e.clientX - ctx.groundView.x) * 0.005;
-    ctx.groundView.pitch = T.MathUtils.clamp(
+    ctx.groundView.pitch = THREE.MathUtils.clamp(
       ctx.groundView.pitch + (e.clientY - ctx.groundView.y) * 0.004,
       -1.52,
       1.52,
@@ -126,7 +126,7 @@ export function createInput(ctx: any) {
     }
     if (ctx.localPlayer.onFoot || ctx.localPlayer.respawnAt) {
       ctx.groundView.yaw -= dx * 0.005 * scale;
-      ctx.groundView.pitch = T.MathUtils.clamp(
+      ctx.groundView.pitch = THREE.MathUtils.clamp(
         ctx.groundView.pitch + dy * 0.004 * scale,
         -1.52,
         1.52,
@@ -147,7 +147,7 @@ export function createInput(ctx: any) {
     }
     {
       rotateMouseAim(
-        T,
+        THREE,
         ctx.mouseDirection,
         ctx.camera.quaternion,
         dx,
@@ -244,7 +244,11 @@ export function createInput(ctx: any) {
     )
       return;
     e.preventDefault();
-    ctx.localPlayer.gas = T.MathUtils.clamp(ctx.localPlayer.gas - Math.sign(e.deltaY) * 0.05, 0, 1);
+    ctx.localPlayer.gas = THREE.MathUtils.clamp(
+      ctx.localPlayer.gas - Math.sign(e.deltaY) * 0.05,
+      0,
+      1,
+    );
   }
   async function onFormSubmit(e: any) {
     e.preventDefault();
@@ -294,7 +298,7 @@ export function createInput(ctx: any) {
       history.replaceState({}, '', '?room=' + ctx.room);
       ctx.camera.position
         .copy(ctx.me.position)
-        .add(new T.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
+        .add(new THREE.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
       ctx.captureMouse();
     } catch (err: any) {
       ctx.$('error').textContent = err.message;
