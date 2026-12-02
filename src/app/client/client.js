@@ -1,3 +1,4 @@
+import { createEnemyFrame } from '../../creatures/client/enemy-frame.ts';
 import { createHudFrame } from './hud-frame.ts';
 import { createHeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import { createGunfire } from '../../combat/client/gunfire.ts';
@@ -247,6 +248,45 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game state the modules moved out of this file read, one accessor per name
 // (docs/code-structure.md).
 const clientState = {
+  get disposeCorpse() {
+    return disposeCorpse;
+  },
+  get entryNoticeWave() {
+    return entryNoticeWave;
+  },
+  set entryNoticeWave(value) {
+    entryNoticeWave = value;
+  },
+  get fallingEnemies() {
+    return fallingEnemies;
+  },
+  get flyerBatch() {
+    return flyerBatch;
+  },
+  get insect() {
+    return insect;
+  },
+  get insectStatus() {
+    return insectStatus;
+  },
+  get localEnemyDamage() {
+    return localEnemyDamage;
+  },
+  get midgeBatch() {
+    return midgeBatch;
+  },
+  get midgeForward() {
+    return midgeForward;
+  },
+  get midgeHeading() {
+    return midgeHeading;
+  },
+  get midgeTarget() {
+    return midgeTarget;
+  },
+  get walkerBatch() {
+    return walkerBatch;
+  },
   get activeMissile() {
     return activeMissile;
   },
@@ -4234,139 +4274,8 @@ function damageEnemy(enemy, amount, shot, point, report = action) {
   } else sound.play('ricochet', point, { ref: 10 });
 }
 let entryNoticeWave = -1;
-function enemies(now) {
-  if (!snap) return;
-  // Smoothed, monotonic server time: re-anchoring on each reply made swarms
-  // jump by the variation of its transit time (see server-clock.js).
-  const serverNow =
-    serverClock.now(performance.now()) ??
-    (snap.sentAt ? snap.sentAt + performance.now() - snap.receivedAt : now + clockOffset);
-  const active = new Set(),
-    t = (serverNow - snap.started) / 1000,
-    roster = currentRoster(),
-    frame = snap.phase === 'combat' ? swarmFrame(roster, t, groundMotion.sample(serverNow)) : [];
-  for (let i = 0; i < frame.length; i++) {
-    const state = frame[i];
-    if (!state || localKills.has(i)) continue;
-    active.add(i);
-    const profile = roster[i];
-    let g = insects.get(i);
-    if (g && (g.userData.enemyWave !== snap.wave || g.userData.enemyType !== profile.type)) {
-      scene.remove(g);
-      g.traverse((o) => o.geometry?.dispose());
-      for (const material of g.userData.disposables || []) material.dispose();
-      insects.delete(i);
-      g = null;
-    }
-    if (!g) {
-      g =
-        profile.type === 'midge' && midgeBatch.enabled
-          ? midgeBatch.create(profile.phase)
-          : walkerBatch.enabled && walkerBatch.handles(profile.type)
-            ? walkerBatch.create(profile.type, profile.phase)
-            : flyerBatch.handles(profile.type)
-              ? flyerBatch.create(profile.type, profile.phase)
-              : insect(profile.type);
-      g.userData.enemyWave = snap.wave;
-      g.userData.enemyType = profile.type;
-      g.userData.entryStatus = entryStatus(profile, t);
-      if (
-        g.userData.entryStatus === 'in-flight' &&
-        !profile.debug &&
-        entryNoticeWave !== snap.wave
-      ) {
-        entryNoticeWave = snap.wave;
-        notify('Ennemis déjà en route · découverte tardive de la vague', 4);
-      }
-      g.scale.setScalar(insectScale(profile.type, INSECT_SCALE, profile.size));
-      insects.set(i, g);
-    }
-    // An instanced midge has no meshes or animation hierarchy in the scene.
-    // Update only its inexpensive logical transform used by impacts, audio and HUD.
-    if (g.userData.instancedMidge || g.userData.instancedWalker || g.userData.instancedFlyer) {
-      const [x, y, z] = state.p;
-      const dx = x - g.position.x,
-        dy = y - g.position.y,
-        dz = z - g.position.z;
-      const dt = Math.max(0.01, (now - (g.userData.lastMoveAt || now - 16)) / 1000);
-      const velocity = g.userData.velocity || (g.userData.velocity = new T.Vector3());
-      velocity.set(dx / dt, dy / dt, dz / dt);
-      // Debug dummy: still, facing its placer, walking or beating its wings in place.
-      if (profile.dummy) {
-        if (g.userData.instancedWalker)
-          walkerBatch.treadmill(g, state.dir, profile.travelSpeed || profile.speedMps, dt);
-        else {
-          midgeHeading.fromArray(state.dir).normalize();
-          g.quaternion.setFromUnitVectors(midgeForward, midgeHeading);
-        }
-      }
-      // Walkers turn on the floor plane and step with the distance covered.
-      else if (g.userData.instancedWalker) walkerBatch.step(g, dx, dz, dt);
-      else if (g.userData.hasPosition && dx * dx + dy * dy + dz * dz > 1e-12) {
-        midgeHeading.set(dx, dy, dz).normalize();
-        midgeTarget.setFromUnitVectors(midgeForward, midgeHeading);
-        g.quaternion.slerp(midgeTarget, 0.25);
-      }
-      g.position.set(x, y, z);
-      g.userData.lastMoveAt = now;
-      g.userData.hasPosition = true;
-      continue;
-    }
-    const next = new T.Vector3().fromArray(state.p),
-      delta = next.clone().sub(g.position);
-    if (g.userData.hasPosition && delta.lengthSq() > 1e-12) {
-      const target = new T.Quaternion().setFromUnitVectors(
-        new T.Vector3(0, 0, -1),
-        delta.normalize(),
-      );
-      g.quaternion.slerp(target, 0.25);
-    }
-    g.userData.velocity = next
-      .clone()
-      .sub(g.position)
-      .divideScalar(Math.max(0.01, (now - (g.userData.lastMoveAt || now - 16)) / 1000));
-    g.userData.lastMoveAt = now;
-    g.position.copy(next);
-    if (profile.ground) {
-      g.rotation.x = 0;
-      g.rotation.z = 0;
-    }
-    for (const [j, leg] of (g.userData.legs || []).entries())
-      leg.rotation.y = Math.sin(now * 0.025 + profile.phase + j) * 0.3;
-    g.userData.hasPosition = true;
-    // Rigged midge outside the GPU batch (no WebGL): pose its flight cycle.
-    g.userData.flight?.animate(now, profile.phase);
-    g.userData.wings.forEach(
-      (w, j) => (w.rotation.z = Math.sin(now * 0.065 + profile.phase) * (j ? 1 : -1) * 0.65),
-    );
-  }
-  for (const [i, g] of insects)
-    if (active.has(i) && !roster[i].dummy) {
-      const profile = roster[i];
-      insectStatus.update(
-        i,
-        g,
-        profile.hp - (localEnemyDamage.get(i) || 0),
-        profile.hp,
-        camera,
-        performance.now() / 1000,
-        insectScale(profile.type, 1, profile.size),
-      );
-    }
-  insectStatus.keep(new Set([...active].filter((i) => !roster[i].dummy)));
-  for (const [i, g] of insects)
-    if (!active.has(i)) {
-      scene.remove(g);
-      g.traverse((o) => o.geometry?.dispose());
-      for (const material of g.userData.disposables || []) material.dispose();
-      insects.delete(i);
-    }
-  insectBoxes()?.sync(insects, localKills);
-  $('enemies').textContent =
-    snap.phase === 'combat' && snap.total > snap.kills.length + snap.leaked
-      ? 'Ennemis restants'
-      : 'Aucun ennemi restant';
-}
+const { enemies, fallEnemy, updateFallingEnemies } = createEnemyFrame(clientState);
+
 function vehicleModel(v) {
   let g = fleetModels.get(v.id);
   if (!g) {
@@ -5469,91 +5378,6 @@ function disposeCorpse(corpse) {
   sound.endFollowing(corpse.soundKey);
   corpse.g.traverse((o) => o.geometry?.dispose());
   for (const m of corpse.materials) m.dispose();
-}
-function fallEnemy(enemy) {
-  let g = insects.get(enemy);
-  if (!g) return;
-  insects.delete(enemy);
-  insectStatus.remove(enemy);
-  if (g.userData.instancedMidge || g.userData.instancedWalker || g.userData.instancedFlyer) {
-    // Only up to 80 fallen bodies need real meshes; living insects stay batched.
-    const corpse = insect(g.userData.enemyType);
-    // A walker falls in the stride it was taking.
-    if (g.userData.instancedWalker) corpse.userData.walk.pose(g.userData.walkPhase);
-    corpse.position.copy(g.position);
-    corpse.quaternion.copy(g.quaternion);
-    corpse.scale.copy(g.scale);
-    corpse.userData.velocity = g.userData.velocity;
-    g = corpse;
-  }
-  const clones = new Map();
-  g.traverse((o) => {
-    if (o.isMesh) {
-      if (!clones.has(o.material)) {
-        const m = o.material.clone();
-        m.transparent = true;
-        m.userData.fadeBase = m.opacity;
-        m.depthWrite = false;
-        clones.set(o.material, m);
-      }
-      o.material = clones.get(o.material);
-    }
-  });
-  for (const material of g.userData.disposables || []) material.dispose();
-  fallingEnemies.push({
-    g,
-    ground: !!currentRoster()[enemy]?.ground,
-    soundKey: 'fall:' + snap.wave + ':' + enemy,
-    sounded: false,
-    landed: false,
-    materials: [...clones.values()],
-    age: 0,
-    v: (g.userData.velocity || new T.Vector3())
-      .clone()
-      .clampLength(0, MAP.metres(30))
-      .multiplyScalar(0.4),
-  });
-  while (fallingEnemies.length > 80) disposeCorpse(fallingEnemies.shift());
-}
-function updateFallingEnemies(dt) {
-  for (let i = fallingEnemies.length - 1; i >= 0; i--) {
-    const c = fallingEnemies[i];
-    c.age += dt;
-    if (!c.ground && !c.sounded) {
-      c.sounded = true;
-      if (!localPlayer.respawnAt) sound.followOnce(c.soundKey, 'fall', c.g.position, { ref: 18 });
-    }
-    if (!c.ground && c.sounded && !localPlayer.respawnAt)
-      sound.moveFollowing(c.soundKey, c.g.position);
-
-    const previous = c.g.position.y;
-    c.v.y -= MAP.metres(REFERENCE.gravity) * dt;
-    c.v.multiplyScalar(Math.exp(-0.35 * dt));
-    c.g.position.addScaledVector(c.v, dt);
-    // The top of whatever it falls onto, from just above where it was.
-    const from = previous + INSECT_SCALE;
-    const floor = Math.max(
-      0,
-      solids()?.surfaceBelow(c.g.position.x, from, c.g.position.z, from + 1, 0) ?? 0,
-    );
-    if (c.g.position.y < floor + INSECT_SCALE * 0.25) {
-      c.g.position.y = floor + INSECT_SCALE * 0.25;
-      c.v.set(0, 0, 0);
-      if (!c.landed) {
-        c.landed = true;
-        sound.endFollowing(c.soundKey);
-      }
-    } else {
-      c.g.rotation.x += dt * 2.6;
-      c.g.rotation.z += dt * 1.7;
-    }
-    const opacity = Math.max(0, 1 - c.age / 4);
-    for (const m of c.materials) m.opacity = (m.userData.fadeBase ?? 1) * opacity;
-    if (c.age >= 4) {
-      disposeCorpse(c);
-      fallingEnemies.splice(i, 1);
-    }
-  }
 }
 
 // Issue #106: tracers no longer carry a per-vehicle colour.
