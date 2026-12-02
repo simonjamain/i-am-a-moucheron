@@ -116,8 +116,9 @@ Prochaines tranches, dans l'ordre :
 1. **Engins distants** (fait en 5q) : une entité par engin du snapshot dans le monde
    d'affichage du client (`src/vehicles/client/fleet-view.ts`), composants choisis d'après ce
    que le modèle possède ; `poseSmoothers`, `others`, `fleetModels` et `vehicleModel`
-   supprimés. Restent dans `updateOthers` les armes et le train roulant (à faire avec le
-   combat).
+   supprimés. Armes des engins (fait en 5s) : table `VEHICLE_GUNS` et composants dans
+   `src/combat/client/vehicle-guns.ts`. Reste dans `updateOthers` le train roulant
+   (`running-gear.ts`, encore par type).
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

@@ -64,7 +64,16 @@ export interface Received {
   motion: VehicleMotion;
   /** Someone sits in the pilot's seat (the motion is theirs, not the server's). */
   piloted: boolean;
+  /** The player in the pilot's seat. */
+  pilot?: { id: string };
 }
+/** Gives a new vehicle entity the components of other domains (its guns…), from its type and model. */
+export type Equip = (
+  world: GameWorld,
+  entity: Entity,
+  type: VehicleType,
+  model: THREE.Object3D,
+) => void;
 
 export const Model = new Refs<THREE.Object3D>();
 export const Snapshot = new Refs<Received>();
@@ -151,6 +160,7 @@ export class FleetView {
   private readonly THREE: Three;
   private readonly makeModel: (type: VehicleType, colour: string) => THREE.Object3D;
   private readonly onRemove: (id: string, model: THREE.Object3D) => void;
+  private readonly equip: Equip;
 
   /**
    * `makeModel` builds and adds to the scene the model of a vehicle type, in a body colour;
@@ -160,10 +170,12 @@ export class FleetView {
     THREE: Three,
     makeModel: (type: VehicleType, colour: string) => THREE.Object3D,
     onRemove: (id: string, model: THREE.Object3D) => void,
+    equip: Equip = () => {},
   ) {
     this.THREE = THREE;
     this.makeModel = makeModel;
     this.onRemove = onRemove;
+    this.equip = equip;
     const scratch = {
       position: new THREE.Vector3(),
       target: new THREE.Vector3(),
@@ -386,6 +398,7 @@ export class FleetView {
     if (parts.wheels) tag(this.world, entity, ParkedWheels);
     if (!VEHICLE_PROFILES[vehicle.type].ground) tag(this.world, entity, SmokesWhenDamaged);
     if (PLANE_TYPES.has(vehicle.type)) tag(this.world, entity, WingRibbons);
+    this.equip(this.world, entity, vehicle.type, model);
     this.ids.set(vehicle.id, entity);
     return entity;
   }

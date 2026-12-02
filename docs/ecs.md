@@ -17,8 +17,11 @@ serveur à la descente) et y est simulé ; un aéronef reçoit les commandes de 
 `Piloting`. Les autres sont des corps cinématiques à leur pose reçue. Composants d'affichage :
 modèle (`Model`), dernier état reçu (`Snapshot`), pose suivie et lissée (`Follower`, absent sur
 l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
-`ParkedWheels`, `SmokesWhenDamaged`, `WingRibbons`) décide des systèmes qui l'animent. Le
-reste (armes des engins, créatures, combat, protocole) est encore l'ancien code.
+`ParkedWheels`, `SmokesWhenDamaged`, `WingRibbons`) décide des systèmes qui l'animent. Les
+armes viennent d'une table par type (`VEHICLE_GUNS`, `src/combat/client/vehicle-guns.ts`),
+donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `GunRecoil`,
+`AnimatedGun`) : les systèmes visent et rejouent les tirs des autres joueurs sans demander son
+type à l'engin. Le reste (créatures, combat à pied, protocole) est encore l'ancien code.
 
 ## Pourquoi
 

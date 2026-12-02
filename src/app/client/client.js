@@ -1,3 +1,4 @@
+import { createVehicleGuns, equipGuns } from '../../combat/client/vehicle-guns.ts';
 import { FleetView } from '../../vehicles/client/fleet-view.ts';
 import { createInput } from './input.ts';
 import { createFrame } from './frame.ts';
@@ -583,6 +584,7 @@ const game = {
   get explosion() { return explosion; },
   get fireHeavy() { return fireHeavy; },
   get fleet() { return fleet; },
+  get vehicleGuns() { return vehicleGuns; },
   get flightPassage() { return flightPassage; },
   get groundMotion() { return groundMotion; },
   get gunKicks() { return gunKicks; },
@@ -1654,6 +1656,8 @@ const VEHICLE_MODEL_MAKERS = {
   tank: makeTank,
   spitfire: makeSpitfire,
 };
+// Turrets, recoil and the rounds others fire from the room's vehicles.
+const vehicleGuns = createVehicleGuns(THREE);
 const fleet = new FleetView(
   THREE,
   (type, colour) => (VEHICLE_MODEL_MAKERS[type] ?? makePlane)(colour),
@@ -1668,6 +1672,7 @@ const fleet = new FleetView(
     for (const key of [...postHighlights.keys()])
       if (key.startsWith(id + ':')) postHighlights.delete(key);
   },
+  equipGuns,
 );
 const postRay = new THREE.Raycaster();
 /** Smallest aiming sphere of a turret, in world units (its model is tiny). */

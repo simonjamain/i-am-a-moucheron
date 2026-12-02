@@ -1,15 +1,11 @@
-import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
-import { GunSalvos } from '../../combat/salvos.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { HELI } from '../helicopter.ts';
 import { HOWITZER } from '../../defenses/client/howitzer-model.ts';
 import { MAP } from '../../common/scale.ts';
-import { PLANE_TYPES } from '../plane-physics.ts';
-import { PoseSmoother } from '../../engine/net/pose-smoother.ts';
 import { SEAT_NAMES } from '../fleet.ts';
 import * as THREE from 'three/webgpu';
 import { TANK_GUN_MAX_PITCH } from '../../combat/armament.ts';
@@ -22,31 +18,19 @@ import { aimGun } from '../../office/sortie.ts';
 import { animateRunningGear } from './running-gear.ts';
 import { applyGunRecoil } from '../tank-recoil.ts';
 import { availableShell } from '../../combat/armament.ts';
-import { damageRatio } from '../engine-smoke.ts';
 import { formatDistance } from '../../common/units.ts';
 import { gunnerView } from '../../office/sortie.ts';
 import { headingOf } from '../../economy/airdrop.ts';
 import { heavyDcaMuzzle } from '../../defenses/fixed-dca.ts';
 import { howitzerMuzzle } from '../../defenses/howitzer-geometry.ts';
-import { hullGunDirection } from '../hull-gun.ts';
-import { isBomber } from '../fleet.ts';
 import { isFixedDca } from '../../defenses/fixed-dca.ts';
 import { isPassengerSeat } from '../fleet.ts';
-import { nearestWeaponMuzzle } from '../../combat/muzzle.ts';
-import { nextPilotMuzzle } from '../../combat/muzzle.ts';
-import { paintVehicle } from './vehicle-livery.ts';
-import { parkedCompression } from '../aircraft-wheels.ts';
-import { pilotFireInterval } from '../fleet.ts';
-import { planeSpec } from '../plane-physics.ts';
-import { poseWheels } from '../aircraft-wheels.ts';
 import { positionHeavyFlakSight } from '../../defenses/client/fixed-dca-model.ts';
 import { rangeReadout } from '../../combat/equipment-controls.ts';
 import { serviceZoneList } from '../../economy/service-zones.ts';
 import { spreadDirection } from '../../combat/combat.ts';
 import { stepHeliAim } from '../helicopter.ts';
 import { tankSight } from '../tank-view.ts';
-import { updateInscriptions } from './vehicle-livery.ts';
-import { vehicleUnit } from '../fleet.ts';
 
 /** What these functions read from the game: $, accept, action, activeTransfer, aircraftFire, airRibbons, airView, airViewCamera, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleet, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, paperContext, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, tankCannonSeat, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
 export function createVehicleFrame(ctx: any) {
@@ -420,9 +404,14 @@ export function createVehicleFrame(ctx: any) {
   }
   /** A snapshot vehicle with the motion it is shown with: its pilot's relayed motion, or the server's state. */
   function receivedOf(v: any) {
-    const pilot = v.seats.find((seat: any) => seat.seat === 'pilot'),
-      p = ctx.snap.pilots.find((p: any) => p.id === pilot?.pilot);
-    return { vehicle: v, motion: p ? ctx.remoteMotion(p) : v.state, piloted: !!p, p };
+    const seat = v.seats.find((seat: any) => seat.seat === 'pilot'),
+      pilot = ctx.snap.pilots.find((player: any) => player.id === seat?.pilot);
+    return {
+      vehicle: v,
+      motion: pilot ? ctx.remoteMotion(pilot) : v.state,
+      piloted: !!pilot,
+      pilot,
+    };
   }
   function updateOthers(deltaSeconds: any) {
     if (!ctx.snap) return;
@@ -441,15 +430,12 @@ export function createVehicleFrame(ctx: any) {
       engineSmoke: ctx.engineSmoke,
       airRibbons: ctx.airRibbons,
     });
-    // Weapons and running gear: still per vehicle type, until the combat slice.
     for (const v of ctx.snap.vehicles || []) {
-      const g = ctx.fleet.modelOf(v.id),
-        { motion, p } = receivedOf(v),
+      const { motion } = receivedOf(v),
         isSelf = v.id === drivenId;
-      g.userData.animateGun?.(deltaSeconds, performance.now() < (g.userData.gunFiredUntil || 0));
       animateRunningGear(
         THREE,
-        g,
+        ctx.fleet.modelOf(v.id),
         v.type,
         {
           velocity: isSelf ? ctx.vel : new THREE.Vector3().fromArray(motion.v),
@@ -460,143 +446,23 @@ export function createVehicleFrame(ctx: any) {
         ctx.solids(),
         deltaSeconds,
       );
-      if (v.type === 'castor') {
-        const mount = g.userData.turrets[0];
-        aimGun(
-          THREE,
-          mount,
-          isSelf
-            ? ctx.mouseDirection.clone()
-            : new THREE.Vector3().fromArray(motion.turretDirection || [0, 0, -1]),
-          mount.parent.getWorldQuaternion(new THREE.Quaternion()),
-        );
-      }
-      if (v.type === 'tank') {
-        ctx.trackTankShots();
-        applyGunRecoil(g.userData.turrets[0].userData.barrel, ctx.gunRecoilFor(v.id));
-      }
-      if (['bomber', 'medbomber', 'tank', 'flaktruck', 'helicopter'].includes(v.type))
-        for (const [i, seat] of (v.type === 'helicopter'
-          ? ['copilot']
-          : v.type === 'flaktruck'
-            ? ['cannon']
-            : v.type === 'tank'
-              ? ['cannon', 'top']
-              : v.type === 'medbomber'
-                ? ['dorsal', 'tail', 'ventral']
-                : ['dorsal']
-        ).entries()) {
-          const occ = v.seats.find((s: any) => s.seat === seat),
-            gunner = ctx.snap.pilots.find((pilot: any) => pilot.id === occ?.pilot);
-          if (!gunner) continue;
-          const m = gunner.id === ctx.id ? ctx.localMotion() : ctx.remoteMotion(gunner);
-          const mount = g.userData.turrets[i];
-          aimGun(
-            THREE,
-            mount,
-            new THREE.Vector3().fromArray(m.turretDirection || [0, 0, -1]),
-            mount.parent.getWorldQuaternion(new THREE.Quaternion()),
-          );
-          const remoteRoundList =
-            gunner.id === ctx.id
-              ? []
-              : ctx.remoteFired(
-                  g,
-                  seat + ':' + gunner.id,
-                  gunner.id,
-                  m,
-                  deltaSeconds,
-                  (v.type === 'helicopter'
-                    ? HELI.gunInterval
-                    : v.type === 'tank'
-                      ? TANK_MG[seat === 'cannon' ? 'coax' : (seat as keyof typeof TANK_MG)]
-                          .interval
-                      : 0.09) *
-                    (1 / (ctx.snap?.balance?.fireRate ?? 1)),
-                  !!m.fire &&
-                    v.supplies?.ammo[v.type === 'tank' && seat === 'cannon' ? 'coax' : seat] >= 1,
-                );
-          for (const round of remoteRoundList) {
-            const o = (
-              v.type === 'tank' && seat === 'cannon'
-                ? mount.userData.coaxMuzzle
-                : mount.userData.muzzle
-            ).getWorldPosition(new THREE.Vector3());
-            ctx.bullet(
-              o,
-              new THREE.Vector3().fromArray(m.turretDirection || [0, 0, -1]),
-              ctx.vehicleColor(v),
-              false,
-              false,
-              v.type === 'tank' && seat === 'cannon'
-                ? mount.userData.coaxMuzzle
-                : mount.userData.muzzles?.[0] || mount.userData.muzzle,
-              { shooter: gunner.id, round },
-            );
-          }
-        }
-      const remotePilotRounds =
-        !isSelf && !isBomber(v.type)
-          ? ctx.remoteFired(
-              g,
-              'pilot:' + (p?.id || ''),
-              // The Spitfire's rounds are six-gun salvos on a cadence of their own.
-              v.type === 'spitfire' ? null : p?.id,
-              motion,
-              deltaSeconds,
-              (v.type === 'castor' ? 0.16 : pilotFireInterval(v.type)) *
-                (1 / (ctx.snap?.balance?.fireRate ?? 1)),
-              !!motion.fire && v.supplies?.ammo.pilot >= 1,
-            )
-          : [];
-      for (const round of remotePilotRounds) {
-        const direction =
-          v.type === 'castor'
-            ? new THREE.Vector3().fromArray(motion.turretDirection || [0, 0, -1]).normalize()
-            : v.type === 'tank' && motion.turretDirection
-              ? hullGunDirection(
-                  THREE,
-                  g.quaternion,
-                  new THREE.Vector3().fromArray(motion.turretDirection),
-                )
-              : new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
-        if (v.type === 'spitfire') {
-          g.updateWorldMatrix(true, true);
-          g.userData.remoteSalvos ??= new GunSalvos();
-          g.userData.remoteSalvos.enqueue(
-            v.id,
-            performance.now(),
-            Math.min(6, Math.floor(v.supplies.ammo.pilot)),
-          );
-        } else {
-          const muzzle = nextPilotMuzzle(THREE, g);
-          if (muzzle)
-            ctx.bullet(
-              muzzle,
-              direction,
-              ctx.vehicleColor(v),
-              false,
-              false,
-              nearestWeaponMuzzle(THREE, g, muzzle),
-              { shooter: p?.id, round },
-            );
-        }
-      }
-      if (v.type === 'spitfire' && g.userData.remoteSalvos)
-        g.userData.remoteSalvos.update(
-          !isSelf && motion.fire ? v.id : null,
-          performance.now(),
-          (index: any) =>
-            ctx.bullet(
-              g.userData.muzzles[index].getWorldPosition(new THREE.Vector3()),
-              new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
-              ctx.vehicleColor(v),
-              false,
-              false,
-              g.userData.muzzles[index],
-            ),
-        );
     }
+    // Turrets, recoil and the rounds the other players fire (src/combat/client/vehicle-guns.ts).
+    ctx.vehicleGuns(ctx.fleet.world, deltaSeconds, {
+      now: performance.now(),
+      localId: ctx.id,
+      drivenId,
+      fireRate: ctx.snap?.balance?.fireRate ?? 1,
+      pilots: ctx.snap.pilots,
+      mouseDirection: ctx.mouseDirection,
+      localMotion: ctx.localMotion,
+      remoteMotion: ctx.remoteMotion,
+      remoteFired: ctx.remoteFired,
+      bullet: ctx.bullet,
+      vehicleColor: ctx.vehicleColor,
+      gunRecoilFor: ctx.gunRecoilFor,
+      trackTankShots: ctx.trackTankShots,
+    });
     ctx.serviceZones.update(serviceZoneList(ctx.stations, ctx.snap.vehicles || []), (zone: any) =>
       zone.vehicle !== undefined ? ctx.fleet.modelOf(zone.vehicle)?.position : null,
     );
