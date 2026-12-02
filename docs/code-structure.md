@@ -40,3 +40,15 @@ Un morceau en sort vers `src/<domaine>/client/` sous forme de fabrique `create�
 reçoit `game` comme contexte et le lit à chaque appel (`ctx.snap`, `ctx.localPlayer`). Le
 test du module passe un contexte en valeurs simples. Exemples :
 `src/combat/client/projectile-step.ts`, `explosion.ts`, `src/vehicles/client/vehicle-frame.ts`.
+
+## Qui fait autorité
+
+| Acteur               | Responsabilités                                                                                                                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Navigateur du joueur | Sa physique (corps, engin piloté), ses visées, ses tirs (prédits, débités par lots) et les impacts qu'il déclare, y compris ceux des armes lourdes qu'il simule. Le joueur désigné simule les PNJ du purgatoire.           |
+| Serveur              | Règles partagées : salles, vagues, sièges, argent, achats, contrats, stocks, dégâts appliqués, réapparition. Il simule aussi les insectes au sol, les tourelles automatiques, les engins sans pilote et les PNJ sans hôte. |
+| Aucun anti-triche    | Voir [confiance envers les clients](trust-model.md).                                                                                                                                                                       |
+
+Détails : [autorité et corps partagés](walking-network.md), [transport](udp-server.md).
+Le serveur n'a ni base de données ni accès disque en jeu (seules les
+[statistiques](stats.md) sont écrites périodiquement).
