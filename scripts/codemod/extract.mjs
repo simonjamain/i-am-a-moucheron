@@ -209,9 +209,10 @@ writeFileSync(to, module_);
 // accessors it lacks; without one, the call carries its own.
 const SHARED = 'game';
 const sharedAt = src.indexOf(`const ${SHARED} = {\n`);
+// One line per accessor: the shared object is a generated table (`// prettier-ignore`).
 const accessor = (n) =>
-  `  get ${n}() {\n    return ${n};\n  },` +
-  (ctxNames.get(n).assigned ? `\n  set ${n}(value) {\n    ${n} = value;\n  },` : '');
+  `  get ${n}() { return ${n}; },` +
+  (ctxNames.get(n).assigned ? `\n  set ${n}(value) { ${n} = value; },` : '');
 let call,
   sharedText = '',
   addSetters = [];
@@ -245,12 +246,12 @@ for (const fn of [...fns].sort((a, b) => b.start - a.start)) {
 if (sharedText || addSetters.length) {
   if (sharedAt > first) throw Error(`${SHARED} comes after the moved functions`);
   for (const n of addSetters) {
-    const getter = `  get ${n}() {\n    return ${n};\n  },\n`;
+    const getter = `  get ${n}() { return ${n}; },\n`;
     const at = out.indexOf(getter, sharedAt);
     if (at < 0) throw Error(`${n}: getter not in the expected form`);
     out =
       out.slice(0, at + getter.length) +
-      `  set ${n}(value) {\n    ${n} = value;\n  },\n` +
+      `  set ${n}(value) { ${n} = value; },\n` +
       out.slice(at + getter.length);
   }
   const at = sharedAt + `const ${SHARED} = {\n`.length;

@@ -262,196 +262,71 @@ import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game's state on this client: data for what changes, accessors for the rest. The
 // modules moved out of this file receive it as their context (docs/code-structure.md).
+// prettier-ignore
 const game = {
-  get drawRadar() {
-    return drawRadar;
-  },
-  get enemies() {
-    return enemies;
-  },
-  get flushRapidImpacts() {
-    return flushRapidImpacts;
-  },
-  get forecastScene() {
-    return forecastScene;
-  },
-  get fpsCounter() {
-    return fpsCounter;
-  },
-  get holdZoom() {
-    return holdZoom;
-  },
-  get meTarget() {
-    return meTarget;
-  },
-  get meView() {
-    return meView;
-  },
-  get mouseCameraQ() {
-    return mouseCameraQ;
-  },
-  get observedPurgatory() {
-    return observedPurgatory;
-  },
-  get physicalPurgatory() {
-    return physicalPurgatory;
-  },
-  get physics() {
-    return physics;
-  },
-  get renderDeliveries() {
-    return renderDeliveries;
-  },
-  get renderer() {
-    return renderer;
-  },
-  get setSkyView() {
-    return setSkyView;
-  },
-  get stepProjectiles() {
-    return stepProjectiles;
-  },
-  get trackSelfPosition() {
-    return trackSelfPosition;
-  },
-  get updateAimHUD() {
-    return updateAimHUD;
-  },
-  get updateAimedPurgatory() {
-    return updateAimedPurgatory;
-  },
-  get updateAudio() {
-    return updateAudio;
-  },
-  get updateBaseWorld() {
-    return updateBaseWorld;
-  },
-  get updateContextHUD() {
-    return updateContextHUD;
-  },
-  get updateDeathSequence() {
-    return updateDeathSequence;
-  },
-  get updateDebugTools() {
-    return updateDebugTools;
-  },
-  get updateFallingEnemies() {
-    return updateFallingEnemies;
-  },
-  get updateOrdnance() {
-    return updateOrdnance;
-  },
-  get updateOthers() {
-    return updateOthers;
-  },
-  get updateTankReticle() {
-    return updateTankReticle;
-  },
-  get updateVehicles() {
-    return updateVehicles;
-  },
-  get zoomScope() {
-    return zoomScope;
-  },
-  get UDP_OPEN_MS() {
-    return UDP_OPEN_MS;
-  },
-  get appearancePicker() {
-    return appearancePicker;
-  },
-  get ink() {
-    return ink;
-  },
-  get paperInkHint() {
-    return paperInkHint;
-  },
-  get sig() {
-    return sig;
-  },
-  get updatePlacement() {
-    return updatePlacement;
-  },
-  get lastSelfPosition() {
-    return lastSelfPosition;
-  },
-  get castCamera() {
-    return castCamera;
-  },
-  get chooseEquipment() {
-    return chooseEquipment;
-  },
-  get interactionTiming() {
-    return interactionTiming;
-  },
-  get ownMissileMotion() {
-    return ownMissileMotion;
-  },
-  get skidReport() {
-    return skidReport;
-  },
-  get submitDeath() {
-    return submitDeath;
-  },
-  get SKID_REPORT_MS() {
-    return SKID_REPORT_MS;
-  },
-  get emitBullet() {
-    return emitBullet;
-  },
-  get heavyWorld() {
-    return heavyWorld;
-  },
-  get noteTankShot() {
-    return noteTankShot;
-  },
-  get remoteFlights() {
-    return remoteFlights;
-  },
-  get stepProjectileSlice() {
-    return stepProjectileSlice;
-  },
-  get DEATH_FADE() {
-    return DEATH_FADE;
-  },
-  get DEATH_RISE() {
-    return DEATH_RISE;
-  },
-  get endDeathSequence() {
-    return endDeathSequence;
-  },
-  get enterPurgatory() {
-    return enterPurgatory;
-  },
-  get TURRET_AIM_RADIUS() {
-    return TURRET_AIM_RADIUS;
-  },
-  get postHighlight() {
-    return postHighlight;
-  },
-  get postRay() {
-    return postRay;
-  },
-  get postSelection() {
-    return postSelection;
-  },
-  get stationSphere() {
-    return stationSphere;
-  },
-  get usableStation() {
-    return usableStation;
-  },
-  get baseIntent() {
-    return baseIntent;
-  },
-  get mat() {
-    return mat;
-  },
-  get updateAimedPost() {
-    return updateAimedPost;
-  },
-  get walkerYaw() {
-    return walkerYaw;
-  },
+  get drawRadar() { return drawRadar; },
+  get enemies() { return enemies; },
+  get flushRapidImpacts() { return flushRapidImpacts; },
+  get forecastScene() { return forecastScene; },
+  get fpsCounter() { return fpsCounter; },
+  get holdZoom() { return holdZoom; },
+  get meTarget() { return meTarget; },
+  get meView() { return meView; },
+  get mouseCameraQ() { return mouseCameraQ; },
+  get observedPurgatory() { return observedPurgatory; },
+  get physicalPurgatory() { return physicalPurgatory; },
+  get physics() { return physics; },
+  get renderDeliveries() { return renderDeliveries; },
+  get renderer() { return renderer; },
+  get setSkyView() { return setSkyView; },
+  get stepProjectiles() { return stepProjectiles; },
+  get trackSelfPosition() { return trackSelfPosition; },
+  get updateAimHUD() { return updateAimHUD; },
+  get updateAimedPurgatory() { return updateAimedPurgatory; },
+  get updateAudio() { return updateAudio; },
+  get updateBaseWorld() { return updateBaseWorld; },
+  get updateContextHUD() { return updateContextHUD; },
+  get updateDeathSequence() { return updateDeathSequence; },
+  get updateDebugTools() { return updateDebugTools; },
+  get updateFallingEnemies() { return updateFallingEnemies; },
+  get updateOrdnance() { return updateOrdnance; },
+  get updateOthers() { return updateOthers; },
+  get updateTankReticle() { return updateTankReticle; },
+  get updateVehicles() { return updateVehicles; },
+  get zoomScope() { return zoomScope; },
+  get UDP_OPEN_MS() { return UDP_OPEN_MS; },
+  get appearancePicker() { return appearancePicker; },
+  get ink() { return ink; },
+  get paperInkHint() { return paperInkHint; },
+  get sig() { return sig; },
+  get updatePlacement() { return updatePlacement; },
+  get lastSelfPosition() { return lastSelfPosition; },
+  get castCamera() { return castCamera; },
+  get chooseEquipment() { return chooseEquipment; },
+  get interactionTiming() { return interactionTiming; },
+  get ownMissileMotion() { return ownMissileMotion; },
+  get skidReport() { return skidReport; },
+  get submitDeath() { return submitDeath; },
+  get SKID_REPORT_MS() { return SKID_REPORT_MS; },
+  get emitBullet() { return emitBullet; },
+  get heavyWorld() { return heavyWorld; },
+  get noteTankShot() { return noteTankShot; },
+  get remoteFlights() { return remoteFlights; },
+  get stepProjectileSlice() { return stepProjectileSlice; },
+  get DEATH_FADE() { return DEATH_FADE; },
+  get DEATH_RISE() { return DEATH_RISE; },
+  get endDeathSequence() { return endDeathSequence; },
+  get enterPurgatory() { return enterPurgatory; },
+  get TURRET_AIM_RADIUS() { return TURRET_AIM_RADIUS; },
+  get postHighlight() { return postHighlight; },
+  get postRay() { return postRay; },
+  get postSelection() { return postSelection; },
+  get stationSphere() { return stationSphere; },
+  get usableStation() { return usableStation; },
+  get baseIntent() { return baseIntent; },
+  get mat() { return mat; },
+  get updateAimedPost() { return updateAimedPost; },
+  get walkerYaw() { return walkerYaw; },
   flightStorage: undefined,
   flightTuning: undefined,
   storedPlan: null,
@@ -547,627 +422,213 @@ const game = {
   reticleKey: '',
   deathSequence: null,
   enteringPurgatory: false,
-  get acceptGround() {
-    return acceptGround;
-  },
-  get applyLayout() {
-    return applyLayout;
-  },
-  get arrivalSignals() {
-    return arrivalSignals;
-  },
-  get bloodEffects() {
-    return bloodEffects;
-  },
-  get clearControls() {
-    return clearControls;
-  },
-  get crashEffects() {
-    return crashEffects;
-  },
-  get fallEnemy() {
-    return fallEnemy;
-  },
-  get freezeObservation() {
-    return freezeObservation;
-  },
-  get labUI() {
-    return labUI;
-  },
-  get motionTracks() {
-    return motionTracks;
-  },
-  get networkStatus() {
-    return networkStatus;
-  },
-  get powerText() {
-    return powerText;
-  },
-  get rapidImpacts() {
-    return rapidImpacts;
-  },
-  get reconcileEquipment() {
-    return reconcileEquipment;
-  },
-  get renderCrew() {
-    return renderCrew;
-  },
-  get renderPurgatory() {
-    return renderPurgatory;
-  },
-  get renderShop() {
-    return renderShop;
-  },
-  get resetMouseAim() {
-    return resetMouseAim;
-  },
-  get respawn() {
-    return respawn;
-  },
-  get rewardQueue() {
-    return rewardQueue;
-  },
-  get sentryShotVisual() {
-    return sentryShotVisual;
-  },
-  get spawnPos() {
-    return spawnPos;
-  },
-  get track() {
-    return track;
-  },
-  get updateCountdown() {
-    return updateCountdown;
-  },
-  get vehicleModel() {
-    return vehicleModel;
-  },
-  get waveCouncil() {
-    return waveCouncil;
-  },
-  get airRibbons() {
-    return airRibbons;
-  },
-  get airViewCamera() {
-    return airViewCamera;
-  },
-  get bullet() {
-    return bullet;
-  },
-  get clampTurretPitch() {
-    return clampTurretPitch;
-  },
-  get engineSmoke() {
-    return engineSmoke;
-  },
-  get fireRapidDca() {
-    return fireRapidDca;
-  },
-  get followClear() {
-    return followClear;
-  },
-  get freeLook() {
-    return freeLook;
-  },
-  get gunRecoilFor() {
-    return gunRecoilFor;
-  },
-  get heliGunnerView() {
-    return heliGunnerView;
-  },
-  get heliTurretAim() {
-    return heliTurretAim;
-  },
-  get launchLocal() {
-    return launchLocal;
-  },
-  get makeBomber() {
-    return makeBomber;
-  },
-  get makeCastor() {
-    return makeCastor;
-  },
-  get makeFlakTruck() {
-    return makeFlakTruck;
-  },
-  get makeFlyingCastor() {
-    return makeFlyingCastor;
-  },
-  get makeHelicopter() {
-    return makeHelicopter;
-  },
-  get makeLightFighter() {
-    return makeLightFighter;
-  },
-  get makeMediumBomber() {
-    return makeMediumBomber;
-  },
-  get makePlane() {
-    return makePlane;
-  },
-  get makeSpitfire() {
-    return makeSpitfire;
-  },
-  get makeStuka() {
-    return makeStuka;
-  },
-  get makeTank() {
-    return makeTank;
-  },
-  get poseSmoothers() {
-    return poseSmoothers;
-  },
-  get postHighlights() {
-    return postHighlights;
-  },
-  get remoteFired() {
-    return remoteFired;
-  },
-  get serviceZones() {
-    return serviceZones;
-  },
-  get tankCannonSeat() {
-    return tankCannonSeat;
-  },
-  get trackTankShots() {
-    return trackTankShots;
-  },
-  get turretDirection() {
-    return turretDirection;
-  },
-  get useHeliMissile() {
-    return useHeliMissile;
-  },
-  get wearAppearance() {
-    return wearAppearance;
-  },
-  get ghosts() {
-    return ghosts;
-  },
-  get bankUI() {
-    return bankUI;
-  },
-  get bedUI() {
-    return bedUI;
-  },
-  get beginBoardingFeedback() {
-    return beginBoardingFeedback;
-  },
-  get beginPlacement() {
-    return beginPlacement;
-  },
-  get cancelPlacement() {
-    return cancelPlacement;
-  },
-  get captureMouse() {
-    return captureMouse;
-  },
-  get clearSignature() {
-    return clearSignature;
-  },
-  get contractBook() {
-    return contractBook;
-  },
-  get debugTools() {
-    return debugTools;
-  },
-  get deliveryModels() {
-    return deliveryModels;
-  },
-  get documents() {
-    return documents;
-  },
-  get finishBoardingFeedback() {
-    return finishBoardingFeedback;
-  },
-  get flightTuningUI() {
-    return flightTuningUI;
-  },
-  get groundReport() {
-    return groundReport;
-  },
-  get heavenRefuses() {
-    return heavenRefuses;
-  },
-  get humanoid() {
-    return humanoid;
-  },
-  get inkReady() {
-    return inkReady;
-  },
-  get installationModel() {
-    return installationModel;
-  },
-  get purchase() {
-    return purchase;
-  },
-  get purchaseUI() {
-    return purchaseUI;
-  },
-  get redrawInk() {
-    return redrawInk;
-  },
-  get releaseMouse() {
-    return releaseMouse;
-  },
-  get sheetOpen() {
-    return sheetOpen;
-  },
-  get stationLabel() {
-    return stationLabel;
-  },
-  get upgradeUI() {
-    return upgradeUI;
-  },
-  get vipUI() {
-    return vipUI;
-  },
-  get ANIMATED_QUEUE() {
-    return ANIMATED_QUEUE;
-  },
-  get boardingPosts() {
-    return boardingPosts;
-  },
-  get groundActive() {
-    return groundActive;
-  },
-  get groundCamera() {
-    return groundCamera;
-  },
-  get makeWalker() {
-    return makeWalker;
-  },
-  get poseWalker() {
-    return poseWalker;
-  },
-  get purgCamera() {
-    return purgCamera;
-  },
-  get purgScene() {
-    return purgScene;
-  },
-  get purgWorld() {
-    return purgWorld;
-  },
-  get purgatory() {
-    return purgatory;
-  },
-  get purgatoryPosts() {
-    return purgatoryPosts;
-  },
-  get purgatoryRay() {
-    return purgatoryRay;
-  },
-  get remoteBodies() {
-    return remoteBodies;
-  },
-  get renderPaper() {
-    return renderPaper;
-  },
-  get soulMeshes() {
-    return soulMeshes;
-  },
-  get soulStatus() {
-    return soulStatus;
-  },
-  get staffStatus() {
-    return staffStatus;
-  },
-  get vipSelf() {
-    return vipSelf;
-  },
-  get walkerSteps() {
-    return walkerSteps;
-  },
-  get walkers() {
-    return walkers;
-  },
-  get disposeCorpse() {
-    return disposeCorpse;
-  },
-  get fallingEnemies() {
-    return fallingEnemies;
-  },
-  get flyerBatch() {
-    return flyerBatch;
-  },
-  get insect() {
-    return insect;
-  },
-  get insectStatus() {
-    return insectStatus;
-  },
-  get midgeBatch() {
-    return midgeBatch;
-  },
-  get midgeForward() {
-    return midgeForward;
-  },
-  get midgeHeading() {
-    return midgeHeading;
-  },
-  get midgeTarget() {
-    return midgeTarget;
-  },
-  get walkerBatch() {
-    return walkerBatch;
-  },
-  get activeMissile() {
-    return activeMissile;
-  },
-  get basePeople() {
-    return basePeople;
-  },
-  get canvas() {
-    return canvas;
-  },
-  get castorBuilder() {
-    return castorBuilder;
-  },
-  get castorTopView() {
-    return castorTopView;
-  },
-  get contextHUD() {
-    return contextHUD;
-  },
-  get groundDefenseUI() {
-    return groundDefenseUI;
-  },
-  get groundView() {
-    return groundView;
-  },
-  get inHeaven() {
-    return inHeaven;
-  },
-  get nextHeavyTime() {
-    return nextHeavyTime;
-  },
-  get others() {
-    return others;
-  },
-  get radar() {
-    return radar;
-  },
-  get reloadHUD() {
-    return reloadHUD;
-  },
-  get selfBase() {
-    return selfBase;
-  },
-  get setBar() {
-    return setBar;
-  },
-  get setGaugeLabel() {
-    return setGaugeLabel;
-  },
-  get topCursor() {
-    return topCursor;
-  },
-  get turretAim() {
-    return turretAim;
-  },
-  get turrets() {
-    return turrets;
-  },
-  get $() {
-    return $;
-  },
-  get SHELL_COLORS() {
-    return SHELL_COLORS;
-  },
-  get T() {
-    return T;
-  },
-  get accept() {
-    return accept;
-  },
-  get action() {
-    return action;
-  },
-  get airView() {
-    return airView;
-  },
-  get aircraftFire() {
-    return aircraftFire;
-  },
-  get api() {
-    return api;
-  },
-  get camera() {
-    return camera;
-  },
-  get canCapture() {
-    return canCapture;
-  },
-  get colliders() {
-    return colliders;
-  },
-  get combatEffects() {
-    return combatEffects;
-  },
-  get controlFocus() {
-    return controlFocus;
-  },
-  get crash() {
-    return crash;
-  },
-  get currentAmmoKey() {
-    return currentAmmoKey;
-  },
-  get currentRoster() {
-    return currentRoster;
-  },
-  get damageEnemy() {
-    return damageEnemy;
-  },
-  get detonateLocalMissile() {
-    return detonateLocalMissile;
-  },
-  get displayedShots() {
-    return displayedShots;
-  },
-  get effectSeen() {
-    return effectSeen;
-  },
-  get explosion() {
-    return explosion;
-  },
-  get fireHeavy() {
-    return fireHeavy;
-  },
-  get fleetModels() {
-    return fleetModels;
-  },
-  get flightPassage() {
-    return flightPassage;
-  },
-  get groundMotion() {
-    return groundMotion;
-  },
-  get gunKicks() {
-    return gunKicks;
-  },
-  get gunSalvos() {
-    return gunSalvos;
-  },
-  get hasAmmo() {
-    return hasAmmo;
-  },
-  get hitEffects() {
-    return hitEffects;
-  },
-  get insectBoxes() {
-    return insectBoxes;
-  },
-  get insects() {
-    return insects;
-  },
-  get keys() {
-    return keys;
-  },
-  get kickSeen() {
-    return kickSeen;
-  },
-  get localMotion() {
-    return localMotion;
-  },
-  get localPlayer() {
-    return localPlayer;
-  },
-  get localShots() {
-    return localShots;
-  },
-  get makeBomb() {
-    return makeBomb;
-  },
-  get missileExhaust() {
-    return missileExhaust;
-  },
-  get mouseDirection() {
-    return mouseDirection;
-  },
-  get nearestSkyHit() {
-    return nearestSkyHit;
-  },
-  get notify() {
-    return notify;
-  },
-  get omega() {
-    return omega;
-  },
-  get ordnanceModels() {
-    return ordnanceModels;
-  },
-  get pilotPositions() {
-    return blastPilotPositions;
-  },
-  get predictedReadyAt() {
-    return predictedReadyAt;
-  },
-  get predictedReloads() {
-    return predictedReloads;
-  },
-  get queueRapidImpact() {
-    return queueRapidImpact;
-  },
-  get recentSkids() {
-    return recentSkids;
-  },
-  get reloadKey() {
-    return reloadKey;
-  },
-  get reloadNow() {
-    return reloadNow;
-  },
-  get remainingFuel() {
-    return remainingFuel;
-  },
-  get remoteMotion() {
-    return remoteMotion;
-  },
-  get remoteShotCount() {
-    return remoteShotCount;
-  },
-  get reportSkyHits() {
-    return reportSkyHits;
-  },
-  get respawnAt() {
-    return localPlayer.respawnAt;
-  },
-  get rocketSides() {
-    return rocketSides;
-  },
-  get scene() {
-    return scene;
-  },
-  get serverClock() {
-    return serverClock;
-  },
-  get shoot() {
-    return shoot;
-  },
-  get skyBlastHits() {
-    return skyBlastHits;
-  },
-  get solidRayDistance() {
-    return solidRayDistance;
-  },
-  get solidRayHit() {
-    return solidRayHit;
-  },
-  get solidTargets() {
-    return solidTargets;
-  },
-  get solids() {
-    return solids;
-  },
-  get sound() {
-    return sound;
-  },
-  get stepBallisticVelocity() {
-    return stepBallisticVelocity;
-  },
-  get tracerPool() {
-    return tracerPool;
-  },
-  get trails() {
-    return trails;
-  },
-  get updateLocalHeavy() {
-    return updateLocalHeavy;
-  },
-  get updateTracer() {
-    return updateTracer;
-  },
-  get vehicleColor() {
-    return vehicleColor;
-  },
-  get vel() {
-    return vel;
-  },
-  get weaponDirection() {
-    return weaponDirection;
-  },
+  get acceptGround() { return acceptGround; },
+  get applyLayout() { return applyLayout; },
+  get arrivalSignals() { return arrivalSignals; },
+  get bloodEffects() { return bloodEffects; },
+  get clearControls() { return clearControls; },
+  get crashEffects() { return crashEffects; },
+  get fallEnemy() { return fallEnemy; },
+  get freezeObservation() { return freezeObservation; },
+  get labUI() { return labUI; },
+  get motionTracks() { return motionTracks; },
+  get networkStatus() { return networkStatus; },
+  get powerText() { return powerText; },
+  get rapidImpacts() { return rapidImpacts; },
+  get reconcileEquipment() { return reconcileEquipment; },
+  get renderCrew() { return renderCrew; },
+  get renderPurgatory() { return renderPurgatory; },
+  get renderShop() { return renderShop; },
+  get resetMouseAim() { return resetMouseAim; },
+  get respawn() { return respawn; },
+  get rewardQueue() { return rewardQueue; },
+  get sentryShotVisual() { return sentryShotVisual; },
+  get spawnPos() { return spawnPos; },
+  get track() { return track; },
+  get updateCountdown() { return updateCountdown; },
+  get vehicleModel() { return vehicleModel; },
+  get waveCouncil() { return waveCouncil; },
+  get airRibbons() { return airRibbons; },
+  get airViewCamera() { return airViewCamera; },
+  get bullet() { return bullet; },
+  get clampTurretPitch() { return clampTurretPitch; },
+  get engineSmoke() { return engineSmoke; },
+  get fireRapidDca() { return fireRapidDca; },
+  get followClear() { return followClear; },
+  get freeLook() { return freeLook; },
+  get gunRecoilFor() { return gunRecoilFor; },
+  get heliGunnerView() { return heliGunnerView; },
+  get heliTurretAim() { return heliTurretAim; },
+  get launchLocal() { return launchLocal; },
+  get makeBomber() { return makeBomber; },
+  get makeCastor() { return makeCastor; },
+  get makeFlakTruck() { return makeFlakTruck; },
+  get makeFlyingCastor() { return makeFlyingCastor; },
+  get makeHelicopter() { return makeHelicopter; },
+  get makeLightFighter() { return makeLightFighter; },
+  get makeMediumBomber() { return makeMediumBomber; },
+  get makePlane() { return makePlane; },
+  get makeSpitfire() { return makeSpitfire; },
+  get makeStuka() { return makeStuka; },
+  get makeTank() { return makeTank; },
+  get poseSmoothers() { return poseSmoothers; },
+  get postHighlights() { return postHighlights; },
+  get remoteFired() { return remoteFired; },
+  get serviceZones() { return serviceZones; },
+  get tankCannonSeat() { return tankCannonSeat; },
+  get trackTankShots() { return trackTankShots; },
+  get turretDirection() { return turretDirection; },
+  get useHeliMissile() { return useHeliMissile; },
+  get wearAppearance() { return wearAppearance; },
+  get ghosts() { return ghosts; },
+  get bankUI() { return bankUI; },
+  get bedUI() { return bedUI; },
+  get beginBoardingFeedback() { return beginBoardingFeedback; },
+  get beginPlacement() { return beginPlacement; },
+  get cancelPlacement() { return cancelPlacement; },
+  get captureMouse() { return captureMouse; },
+  get clearSignature() { return clearSignature; },
+  get contractBook() { return contractBook; },
+  get debugTools() { return debugTools; },
+  get deliveryModels() { return deliveryModels; },
+  get documents() { return documents; },
+  get finishBoardingFeedback() { return finishBoardingFeedback; },
+  get flightTuningUI() { return flightTuningUI; },
+  get groundReport() { return groundReport; },
+  get heavenRefuses() { return heavenRefuses; },
+  get humanoid() { return humanoid; },
+  get inkReady() { return inkReady; },
+  get installationModel() { return installationModel; },
+  get purchase() { return purchase; },
+  get purchaseUI() { return purchaseUI; },
+  get redrawInk() { return redrawInk; },
+  get releaseMouse() { return releaseMouse; },
+  get sheetOpen() { return sheetOpen; },
+  get stationLabel() { return stationLabel; },
+  get upgradeUI() { return upgradeUI; },
+  get vipUI() { return vipUI; },
+  get ANIMATED_QUEUE() { return ANIMATED_QUEUE; },
+  get boardingPosts() { return boardingPosts; },
+  get groundActive() { return groundActive; },
+  get groundCamera() { return groundCamera; },
+  get makeWalker() { return makeWalker; },
+  get poseWalker() { return poseWalker; },
+  get purgCamera() { return purgCamera; },
+  get purgScene() { return purgScene; },
+  get purgWorld() { return purgWorld; },
+  get purgatory() { return purgatory; },
+  get purgatoryPosts() { return purgatoryPosts; },
+  get purgatoryRay() { return purgatoryRay; },
+  get remoteBodies() { return remoteBodies; },
+  get renderPaper() { return renderPaper; },
+  get soulMeshes() { return soulMeshes; },
+  get soulStatus() { return soulStatus; },
+  get staffStatus() { return staffStatus; },
+  get vipSelf() { return vipSelf; },
+  get walkerSteps() { return walkerSteps; },
+  get walkers() { return walkers; },
+  get disposeCorpse() { return disposeCorpse; },
+  get fallingEnemies() { return fallingEnemies; },
+  get flyerBatch() { return flyerBatch; },
+  get insect() { return insect; },
+  get insectStatus() { return insectStatus; },
+  get midgeBatch() { return midgeBatch; },
+  get midgeForward() { return midgeForward; },
+  get midgeHeading() { return midgeHeading; },
+  get midgeTarget() { return midgeTarget; },
+  get walkerBatch() { return walkerBatch; },
+  get activeMissile() { return activeMissile; },
+  get basePeople() { return basePeople; },
+  get canvas() { return canvas; },
+  get castorBuilder() { return castorBuilder; },
+  get castorTopView() { return castorTopView; },
+  get contextHUD() { return contextHUD; },
+  get groundDefenseUI() { return groundDefenseUI; },
+  get groundView() { return groundView; },
+  get inHeaven() { return inHeaven; },
+  get nextHeavyTime() { return nextHeavyTime; },
+  get others() { return others; },
+  get radar() { return radar; },
+  get reloadHUD() { return reloadHUD; },
+  get selfBase() { return selfBase; },
+  get setBar() { return setBar; },
+  get setGaugeLabel() { return setGaugeLabel; },
+  get topCursor() { return topCursor; },
+  get turretAim() { return turretAim; },
+  get turrets() { return turrets; },
+  get $() { return $; },
+  get SHELL_COLORS() { return SHELL_COLORS; },
+  get T() { return T; },
+  get accept() { return accept; },
+  get action() { return action; },
+  get airView() { return airView; },
+  get aircraftFire() { return aircraftFire; },
+  get api() { return api; },
+  get camera() { return camera; },
+  get canCapture() { return canCapture; },
+  get colliders() { return colliders; },
+  get combatEffects() { return combatEffects; },
+  get controlFocus() { return controlFocus; },
+  get crash() { return crash; },
+  get currentAmmoKey() { return currentAmmoKey; },
+  get currentRoster() { return currentRoster; },
+  get damageEnemy() { return damageEnemy; },
+  get detonateLocalMissile() { return detonateLocalMissile; },
+  get displayedShots() { return displayedShots; },
+  get effectSeen() { return effectSeen; },
+  get explosion() { return explosion; },
+  get fireHeavy() { return fireHeavy; },
+  get fleetModels() { return fleetModels; },
+  get flightPassage() { return flightPassage; },
+  get groundMotion() { return groundMotion; },
+  get gunKicks() { return gunKicks; },
+  get gunSalvos() { return gunSalvos; },
+  get hasAmmo() { return hasAmmo; },
+  get hitEffects() { return hitEffects; },
+  get insectBoxes() { return insectBoxes; },
+  get insects() { return insects; },
+  get keys() { return keys; },
+  get kickSeen() { return kickSeen; },
+  get localMotion() { return localMotion; },
+  get localPlayer() { return localPlayer; },
+  get localShots() { return localShots; },
+  get makeBomb() { return makeBomb; },
+  get missileExhaust() { return missileExhaust; },
+  get mouseDirection() { return mouseDirection; },
+  get nearestSkyHit() { return nearestSkyHit; },
+  get notify() { return notify; },
+  get omega() { return omega; },
+  get ordnanceModels() { return ordnanceModels; },
+  get pilotPositions() { return blastPilotPositions; },
+  get predictedReadyAt() { return predictedReadyAt; },
+  get predictedReloads() { return predictedReloads; },
+  get queueRapidImpact() { return queueRapidImpact; },
+  get recentSkids() { return recentSkids; },
+  get reloadKey() { return reloadKey; },
+  get reloadNow() { return reloadNow; },
+  get remainingFuel() { return remainingFuel; },
+  get remoteMotion() { return remoteMotion; },
+  get remoteShotCount() { return remoteShotCount; },
+  get reportSkyHits() { return reportSkyHits; },
+  get respawnAt() { return localPlayer.respawnAt; },
+  get rocketSides() { return rocketSides; },
+  get scene() { return scene; },
+  get serverClock() { return serverClock; },
+  get shoot() { return shoot; },
+  get skyBlastHits() { return skyBlastHits; },
+  get solidRayDistance() { return solidRayDistance; },
+  get solidRayHit() { return solidRayHit; },
+  get solidTargets() { return solidTargets; },
+  get solids() { return solids; },
+  get sound() { return sound; },
+  get stepBallisticVelocity() { return stepBallisticVelocity; },
+  get tracerPool() { return tracerPool; },
+  get trails() { return trails; },
+  get updateLocalHeavy() { return updateLocalHeavy; },
+  get updateTracer() { return updateTracer; },
+  get vehicleColor() { return vehicleColor; },
+  get vel() { return vel; },
+  get weaponDirection() { return weaponDirection; },
 };
 const $ = (id) => document.getElementById(id),
   canvas = $('view'),
