@@ -49,8 +49,8 @@ import { HOWITZER } from '../../defenses/client/howitzer-model.ts';
 import { TracerPool, TRACER_COLOR } from '../../combat/tracers.ts';
 import { PurchaseUI } from '../../economy/client/purchase-ui.ts';
 import { purchaseCount } from '../../economy/equipment.ts';
-import { HELI, stepHeliAim, stepHelicopter } from '../../vehicles/helicopter.ts';
-import { HeliRig, HELI_TYPES } from '../../vehicles/heli-physics.ts';
+import { HELI, stepHeliAim } from '../../vehicles/helicopter.ts';
+import { HeliRig } from '../../vehicles/heli-physics.ts';
 import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
 import { PoseSmoother } from '../../engine/net/pose-smoother.ts';
 import { clampProximity, MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
@@ -90,9 +90,9 @@ import {
 import { stepBallisticVelocity, toggleParachute } from '../../combat/ballistics.ts';
 import { jumpWalker } from '../../engine/physics/field-physics.ts';
 import { PURGATORY_FRAME, arenaWorld } from '../../office/arena-frame.ts';
-import { inSky, outOfFlight, passageWhiteness, skyPassage } from '../../office/sky-passage.ts';
+import { inSky, passageWhiteness, skyPassage } from '../../office/sky-passage.ts';
 import { SkyTargets } from '../../combat/sky-targets.ts';
-import { makeTracer, updateTracer } from '../../combat/tracers.ts';
+import { updateTracer } from '../../combat/tracers.ts';
 import { wavePlan, swarmFrame, entryStatus, ENEMY_TYPES } from '../../waves/waves.ts';
 import {
   MAP,
@@ -107,7 +107,6 @@ import {
 import {
   VEHICLES,
   SEAT_NAMES,
-  vehiclePad,
   vehicleAccess,
   pilotFireInterval,
   isRotorcraft,
@@ -125,7 +124,7 @@ import {
   diveIntensity,
   CombatEffects,
 } from '../../combat/combat.ts';
-import { OFFICE_LAYOUT, ROOM_SCALE } from '../../office/layout.ts';
+import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import {
   LAYOUTS,
   DEFAULT_LAYOUT_ID,
@@ -134,16 +133,7 @@ import {
   isLayoutId,
   layoutThumbnail,
 } from '../../office/layouts.ts';
-import {
-  aimGun,
-  gunnerView,
-  BULLET_SPEED,
-  stationAccess,
-  stationExit,
-  resolveLanding,
-  stepWalker,
-  GEAR_HEIGHT,
-} from '../../office/sortie.ts';
+import { aimGun, gunnerView, stationAccess, stationExit, stepWalker } from '../../office/sortie.ts';
 import { nearestSolidHit, solidTarget, HitEffects } from '../../creatures/insect-hits.ts';
 import { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
 import {
@@ -179,7 +169,6 @@ import {
   aircraftBay,
   baseBody,
   baseWorld,
-  baseAccess,
   advanceBase,
   aircraftPose,
   footstepsAudible,
@@ -277,7 +266,6 @@ import {
 import { CrashEffects } from '../../vehicles/crash-effects.ts';
 import { MissileExhaust } from '../../combat/missile-exhaust.ts';
 import * as T from 'three/webgpu';
-import { stepFlight, ROLLING_FRICTION, LIFTOFF_SPEED } from '../../vehicles/flight.ts';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 const $ = (id) => document.getElementById(id),
@@ -4875,7 +4863,6 @@ function stepProjectileSlice(dt) {
   }
 }
 
-// Fixed timestep flight: thrust, quadratic drag, gravity, angle-of-attack lift, wind-relative velocity.
 function physics(dt) {
   if (respawnAt || onFoot || !myVehicle) return;
   if (isRotorcraft(myVehicle.type)) {
@@ -4914,8 +4901,8 @@ function physics(dt) {
       direction: active && !keyboardOnly ? mouseDirection.toArray() : null,
       yaw: keyboardOnly && active ? Number(!!keys.KeyE) - Number(!!keys.KeyA) : 0,
     };
-    if (rapier && HELI_TYPES.has(myVehicle.type)) {
-      // The physics engine flies it (src/vehicles/heli-physics.ts); before the engine has loaded, the old step.
+    // The physics engine flies it (src/vehicles/heli-physics.ts).
+    {
       if (heliRig?.spec.type !== myVehicle.type) {
         heliRig?.physics.dispose();
         heliRig = new HeliRig(rapier, myVehicle.type);
@@ -4926,7 +4913,7 @@ function physics(dt) {
       omega
         .fromArray(state.omega)
         .applyQuaternion(me.quaternion.clone().fromArray(state.q).invert());
-    } else stepHelicopter(T, state, heliControls, solids(), dt, VEHICLES[myVehicle.type]);
+    }
     {
       const at = { x: state.p[0], y: state.p[1], z: state.p[2] };
       if (flightPassage(me.position.y, at)) state.p = [at.x, at.y, at.z];
@@ -4999,105 +4986,48 @@ function physics(dt) {
   const steering = airplaneSteering(auto, manual);
   const { pitch, roll, yaw } = steering;
   gas = T.MathUtils.clamp(gas + manual.throttle * dt * 0.4, 0, 1);
-  const wind = new T.Vector3();
-  const usePlane = !!rapier && PLANE_TYPES.has(myVehicle.type);
   let forward, stall, previousPosition, landing;
-  if (usePlane) {
-    if (planeRig?.spec.type !== myVehicle.type) {
-      planeRig?.physics.dispose();
-      planeRig = new PlaneRig(rapier, myVehicle.type);
-    }
-    planeRig.physics.useDecor(office.decor);
-    const state = {
-      p: me.position.toArray(),
-      q: me.quaternion.toArray(),
-      v: vel.toArray(),
-      omega: omega.clone().applyQuaternion(me.quaternion).toArray(),
-      hp,
-      gas,
-      fuelAvailable: engine && remainingFuel() > 0,
-    };
-    previousPosition = me.position.clone();
-    planeRig.step(
-      state,
-      { pitch, roll, yaw },
-      colliders,
-      Math.min(dt, 0.1),
-      VEHICLES[myVehicle.type],
-    );
-    me.position.fromArray(state.p);
-    me.quaternion.fromArray(state.q);
-    vel.fromArray(state.v);
-    // The instructor reads body rates; the engine keeps the angular velocity in the world.
-    omega.fromArray(state.omega).applyQuaternion(me.quaternion.clone().invert());
-    forward = new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion);
-    // The wheels follow the springs and turn with the ground speed.
-    poseWheels(
-      me,
-      planeRig.compression,
-      state.landed
-        ? (-vel.dot(forward) * dt) / ((me.userData.wheelRadius ?? 0.285) * ACTOR_UNIT)
-        : 0,
-    );
-    stall = planeRig.stall;
-    landing = {
-      landed: state.landed,
-      hard: state.impact > PLANE_CRASH_IMPACT,
-      impact: state.impact,
-    };
-    landed = !!state.landed;
-  } else {
-    ({ forward, stall } = stepFlight(
-      T,
-      {
-        q: me.quaternion,
-        vel,
-        omega,
-        wind,
-        gas,
-        wing,
-        engine: engine && remainingFuel() > 0,
-        pitch,
-        roll,
-        yaw,
-        scale: MAP.ratio,
-        profile: VEHICLES[myVehicle?.type || 'fighter'],
-      },
-      dt,
-    ));
-    previousPosition = me.position.clone();
-    me.position.addScaledVector(vel, dt);
-    landing = resolveLanding(
-      T,
-      {
-        position: me.position,
-        vel,
-        q: me.quaternion,
-        omega,
-        gear: VEHICLES[myVehicle?.type || 'fighter'].gear,
-      },
-      previousPosition,
-      solids(),
-      dt,
-    );
-    landed = landing.landed;
-    if (landed) {
-      // Rolling friction and rudder/taxi steering. Pull back with enough airspeed to lift off.
-      vel.x *= Math.exp(-dt * ROLLING_FRICTION);
-      vel.z *= Math.exp(-dt * ROLLING_FRICTION);
-      if (gas < 0.12) {
-        const speed = vel.length();
-        vel.multiplyScalar(Math.max(0, 1 - (MAP.metres(6) * dt) / Math.max(1e-9, speed)));
-      }
-      me.rotateY(-yaw * dt * 0.7);
-      if (pitch > 0 && vel.length() > MAP.metres(LIFTOFF_SPEED)) {
-        me.rotateX(dt * 0.7);
-        vel.y = MAP.metres(2);
-        me.position.y += 0.16 * ACTOR_UNIT;
-        landed = false;
-      }
-    }
+  if (planeRig?.spec.type !== myVehicle.type) {
+    planeRig?.physics.dispose();
+    planeRig = new PlaneRig(rapier, myVehicle.type);
   }
+  planeRig.physics.useDecor(office.decor);
+  const state = {
+    p: me.position.toArray(),
+    q: me.quaternion.toArray(),
+    v: vel.toArray(),
+    omega: omega.clone().applyQuaternion(me.quaternion).toArray(),
+    hp,
+    gas,
+    fuelAvailable: engine && remainingFuel() > 0,
+  };
+  previousPosition = me.position.clone();
+  planeRig.step(
+    state,
+    { pitch, roll, yaw },
+    colliders,
+    Math.min(dt, 0.1),
+    VEHICLES[myVehicle.type],
+  );
+  me.position.fromArray(state.p);
+  me.quaternion.fromArray(state.q);
+  vel.fromArray(state.v);
+  // The instructor reads body rates; the engine keeps the angular velocity in the world.
+  omega.fromArray(state.omega).applyQuaternion(me.quaternion.clone().invert());
+  forward = new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion);
+  // The wheels follow the springs and turn with the ground speed.
+  poseWheels(
+    me,
+    planeRig.compression,
+    state.landed ? (-vel.dot(forward) * dt) / ((me.userData.wheelRadius ?? 0.285) * ACTOR_UNIT) : 0,
+  );
+  stall = planeRig.stall;
+  landing = {
+    landed: state.landed,
+    hard: state.impact > PLANE_CRASH_IMPACT,
+    impact: state.impact,
+  };
+  landed = !!state.landed;
   for (const prop of me.userData.props || [me.userData.prop])
     prop.rotation.z += dt * gas * (engine && remainingFuel() > 0 ? 70 : 0);
   $('stallWarning').classList.toggle('hidden', stall > 0.8);
@@ -5114,35 +5044,18 @@ function physics(dt) {
   const p = me.position;
   // Through the clouds into Saint Pierre's sky and back (src/office/sky-passage.ts).
   if (flightPassage(previousPosition.y, p)) previousPosition.copy(p);
-  // With the physics engine, only its contacts (walls and floor included) hurt: the speed
-  // change of the contact is the damage, and nothing else moves the aircraft. The old step
-  // (before the engine has loaded) keeps its own rules.
-  let collision = usePlane
-    ? landing.impact > 2.5
-    : !!landing.hard || p.y < 0.4 * ACTOR_UNIT || outOfFlight(p, OFFICE_LAYOUT.bounds);
-  // Anything solid (boxes, props' triangles) within 0.3 of the point, or crossed by the step; the
-  // surface it has just landed on is below that padding.
-  if (!collision && !usePlane) {
-    const ground = solids();
-    const pad = 0.3 * ACTOR_UNIT,
-      lift = landed ? 0.2 * ACTOR_UNIT : 0;
-    collision =
-      !!ground?.segment(previousPosition.toArray(), p.toArray()) ||
-      ground?.nearest([p.x, p.y + lift, p.z], pad) != null;
-  }
+  // Only the physics engine's contacts (walls and floor included) hurt: the speed change of
+  // the contact is the damage, and nothing else moves the aircraft.
+  const collision = landing.impact > 2.5;
   // A destroying impact never waits for the cooldown of a lighter one.
-  if (collision && (damageCd <= 0 || (usePlane && landing.hard))) {
-    const impact = usePlane ? landing.impact * 2 : vel.length() / MAP.ratio;
+  if (collision && (damageCd <= 0 || landing.hard)) {
+    const impact = landing.impact * 2;
     sound.play(impact > 30 ? 'crash' : 'impact', p, { ref: 12 });
     hp = Math.max(0, hp - impact * 2.1);
     damageCd = 0.65;
     if (hp <= 0 || impact > 30) {
       crash();
       return;
-    }
-    if (!usePlane) {
-      vel.multiplyScalar(-0.45);
-      p.addScaledVector(vel, 0.2);
     }
   }
 }

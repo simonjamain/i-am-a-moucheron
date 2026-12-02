@@ -161,10 +161,7 @@ const { bounce } = await import('../../combat/ricochet.ts');
 const { vehicleMaterial, insectMaterial } = await import('../../engine/render/materials.ts');
 const { MAP } = await import('../../common/scale.ts');
 const src = readFileSync('src/app/client/client.js', 'utf8');
-const step = src.slice(
-  src.indexOf('function contactOf('),
-  src.indexOf('// Fixed timestep flight:'),
-);
+const step = src.slice(src.indexOf('function contactOf('), src.indexOf('function physics(dt)'));
 for (const wall of [false, true]) {
   const scene = new T.Scene(),
     insects = new Map(),

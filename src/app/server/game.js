@@ -37,7 +37,6 @@ import {
   vehiclePad,
   vehicleEntry,
   vehicleAccess,
-  leftVehiclePad,
   vehicleMaxHP,
   TRAILER_LIMITS,
 } from '../../vehicles/fleet.ts';
@@ -78,13 +77,7 @@ import {
   heavyDcaMuzzle,
   isFixedDca,
 } from '../../defenses/fixed-dca.ts';
-import {
-  fullAmmo,
-  ammoCapacity,
-  burnFuel,
-  FUEL_SECONDS,
-  installationCount,
-} from '../../economy/logistics.ts';
+import { fullAmmo, ammoCapacity, burnFuel, FUEL_SECONDS } from '../../economy/logistics.ts';
 import { stationAccess, stationExit } from '../../office/sortie.ts';
 import { howitzerMuzzle } from '../../defenses/howitzer-geometry.ts';
 import { validMotion } from '../../engine/net/network.ts';

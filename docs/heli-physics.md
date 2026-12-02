@@ -4,7 +4,6 @@ L'hélicoptère d'attaque et le Castor volant (`HELI_TYPES`) sont des corps rigi
 (`src/vehicles/heli-physics.ts`, classe `HeliRig`), sur le même schéma que les avions
 ([plane-physics.md](plane-physics.md)) : unités « mètres de référence », monde partagé du serveur
 pour les engins vides ([engins sans pilote](physics-engine.md#engins-sans-pilote--le-serveur)), train à ressorts par rayons, volumes mesurés sur le modèle.
-Le pas `stepHelicopter` (`src/vehicles/helicopter.ts`) ne sert que tant que Rapier n'est pas chargé.
 
 ## Pilotage
 

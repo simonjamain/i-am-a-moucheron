@@ -6,7 +6,7 @@ import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { EcsVehicleHost, isHosted } from './ecs-host.ts';
 import { AIR_TYPES } from '../ecs-vehicles.ts';
 import { PLANE_TYPES } from '../plane-physics.ts';
-import { VEHICLES, vehiclePad } from '../fleet.ts';
+import { VEHICLES } from '../fleet.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const m = (v) => MAP.metres(v);

@@ -69,9 +69,8 @@ dès que le monde du décor existe.
   par plan, pour les largages du Castor volant (`airdropSurface`) et l'atterrissage des
   colis (`deliveryLanding`).
 - **Débris et chenilles** : les débris d'un avion écrasé (`CrashEffects`) et la suspension
-  cosmétique des chenilles (`updateSuspension`) lisent `SolidQuery`. Les pas de vol de secours
-  d'avant le chargement de Rapier (`stepFlight` avec `resolveLanding`, `stepHelicopter`)
-  aussi ; en jeu, avions et hélicoptères volent dans leur monde Rapier (dernier point).
+  cosmétique des chenilles (`updateSuspension`) lisent `SolidQuery` ; avions et
+  hélicoptères volent dans leur monde Rapier (dernier point).
 - **Marche** (`stepWalker`) : le **contrôleur de personnage de Rapier** déplace une
   capsule dans `WalkerWorld` (`src/engine/physics/walker-world.ts` : sol, boîtes de la coque et des
   constructions, triangles du décor). Il glisse le long des murs, monte les marches

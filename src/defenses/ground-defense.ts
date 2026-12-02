@@ -1,4 +1,4 @@
-import { WALL_SEGMENT, HALF_BRICK, wallLength } from './brick-rules.ts';
+import { WALL_SEGMENT, wallLength } from './brick-rules.ts';
 import { activeLayout, layoutSolids } from '../office/layouts.ts';
 import type { Collider } from '../engine/physics/oriented-collider.ts';
 

@@ -98,7 +98,7 @@ s’achètent et leur destruction est définitive. Sièges exclusifs. Prix :
 | Spitfire                     | six MG, 1 000 balles, vitesse +75 %, rotation +45 %    |
 
 Les avions ont cinq minutes de carburant à plein gaz (`FUEL_SECONDS`) et des
-munitions limitées ; ils roulent, décollent dès `LIFTOFF_SPEED` (`src/vehicles/flight.ts`)
+munitions limitées ; ils roulent, décollent quand la portance l'emporte
 et se posent si vitesse, descente et attitude le permettent. Détails :
 [pilotage et véhicules](scale-fleet-weapons.md), [hélicoptère et DCA mobile](support-vehicles.md),
 [commandes du H2](support-vehicles.md#h2--pilotage), [biplans](models.md),
