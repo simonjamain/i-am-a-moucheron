@@ -1,3 +1,4 @@
+import { createHeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import { createGunfire } from '../../combat/client/gunfire.ts';
 import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
 import { createExplosion } from '../../combat/client/explosion.ts';
@@ -5707,19 +5708,145 @@ function heliAimPoint() {
   const distance = Math.min(reach, solidRayDistance(ray, reach));
   return origin.addScaledVector(direction, distance).toArray();
 }
-function activeMissile() {
-  for (const shot of localShots.values())
-    if (shot.weapon === 'missile' && shot.vehicle === localPlayer.vehicle?.id) return shot;
-  return snap?.ordnance?.find(
-    (s) => s.weapon === 'missile' && s.vehicle === localPlayer.vehicle?.id,
-  );
-}
-function useHeliMissile() {
-  const missile = activeMissile();
-  if (!missile) return fireHeavy('missile');
-  // Only its shooter detonates a missile, where it is now.
-  if (localShots.get(missile.shot) === missile) detonateLocalMissile(missile);
-}
+const {
+  activeMissile,
+  useHeliMissile,
+  nextHeavyTime,
+  launchVehicle,
+  launchLocal,
+  noteTankShot,
+  fireHeavy,
+  heavyWorld,
+  updateOrdnance,
+} = createHeavyWeapons({
+  get SHELL_COLORS() {
+    return SHELL_COLORS;
+  },
+  get accept() {
+    return accept;
+  },
+  get api() {
+    return api;
+  },
+  get baseArena() {
+    return baseArena;
+  },
+  get canCapture() {
+    return canCapture;
+  },
+  get clockOffset() {
+    return clockOffset;
+  },
+  get controlFocus() {
+    return controlFocus;
+  },
+  get currentRoster() {
+    return currentRoster;
+  },
+  get detonateLocalMissile() {
+    return detonateLocalMissile;
+  },
+  get displayedShots() {
+    return displayedShots;
+  },
+  get drivenVehicle() {
+    return drivenVehicle;
+  },
+  get groundMotion() {
+    return groundMotion;
+  },
+  get gunKicks() {
+    return gunKicks;
+  },
+  get id() {
+    return id;
+  },
+  get joined() {
+    return joined;
+  },
+  get keys() {
+    return keys;
+  },
+  get kickSeen() {
+    return kickSeen;
+  },
+  get localKills() {
+    return localKills;
+  },
+  get localMotion() {
+    return localMotion;
+  },
+  get localPlayer() {
+    return localPlayer;
+  },
+  get localShots() {
+    return localShots;
+  },
+  get makeBomb() {
+    return makeBomb;
+  },
+  get me() {
+    return me;
+  },
+  get missileExhaust() {
+    return missileExhaust;
+  },
+  get notify() {
+    return notify;
+  },
+  get ordnanceModels() {
+    return ordnanceModels;
+  },
+  get predictedReadyAt() {
+    return predictedReadyAt;
+  },
+  get predictedReloads() {
+    return predictedReloads;
+  },
+  get reloadKey() {
+    return reloadKey;
+  },
+  get reloadNow() {
+    return reloadNow;
+  },
+  get remoteMotion() {
+    return remoteMotion;
+  },
+  get rocketSides() {
+    return rocketSides;
+  },
+  get scene() {
+    return scene;
+  },
+  get serverClock() {
+    return serverClock;
+  },
+  get shotSequence() {
+    return shotSequence;
+  },
+  set shotSequence(value) {
+    shotSequence = value;
+  },
+  get snap() {
+    return snap;
+  },
+  get solids() {
+    return solids;
+  },
+  get sound() {
+    return sound;
+  },
+  get updateLocalHeavy() {
+    return updateLocalHeavy;
+  },
+  get vel() {
+    return vel;
+  },
+  get weaponDirection() {
+    return weaponDirection;
+  },
+});
+
 function heliGunnerView(mount, dir, up) {
   mount.updateWorldMatrix(true, true);
   const muzzle = mount.userData.muzzle.getWorldPosition(new T.Vector3());
@@ -5757,59 +5884,15 @@ const predictedReloads = new Map();
 const reloadKey = (vehicle, weapon) => vehicle.id + ':' + heavyLane(weapon);
 const reloadNow = () => serverClock.now(performance.now()) ?? Date.now() + clockOffset;
 const predictedReadyAt = (vehicle, weapon) => predictedReloads.get(reloadKey(vehicle, weapon)) || 0;
-function nextHeavyTime(vehicle, weapon) {
-  return heavyReadyAt(
-    vehicle,
-    weapon,
-    snap?.balance?.fireRate ?? 1,
-    predictedReadyAt(vehicle, weapon),
-  );
-}
 // Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the shell
 // leaves the displayed muzzle at once, flies and collides in this browser, and
 // its impact (damage included, friends too) is reported to the server, which
 // only debits ammunition and cadence and informs the other players.
 const rocketSides = new Map();
-function launchVehicle() {
-  // The pose the shooter sees: its own aircraft, or the pilot's as displayed.
-  const pilot = localPlayer.vehicle.seats?.find?.((s) => s.seat === 'pilot')?.pilot;
-  const motion =
-    localPlayer.seat === 'pilot'
-      ? { p: me.position.toArray(), q: me.quaternion.toArray(), v: vel.toArray() }
-      : pilot && pilot !== id
-        ? remoteMotion(
-            snap.pilots.find((p) => p.id === pilot) || {
-              id: pilot,
-              state: localPlayer.vehicle.state,
-            },
-          )
-        : localPlayer.vehicle.state;
-  const side = -(rocketSides.get(localPlayer.vehicle.id) || -1);
-  return {
-    ...localPlayer.vehicle,
-    state: { ...localPlayer.vehicle.state, p: [...motion.p], q: [...motion.q], v: [...motion.v] },
-    rocketSide: side,
-    proximity: localPlayer.mobileProximity,
-  };
-}
-function launchLocal(projectile) {
-  projectile.bonus *= snap?.balance?.damage ?? 1;
-  localShots.set(projectile.shot, projectile);
-  return projectile;
-}
 // Main-gun recoil: seen on every client from the shell's launch record, felt by the machine
 // that simulates the hull (its driver, or the room host when nobody drives).
 const gunKicks = new Map(),
   kickSeen = new Set();
-function noteTankShot(vehicleId, shot, aim, atMs) {
-  if (kickSeen.has(shot)) return;
-  kickSeen.add(shot);
-  if (kickSeen.size > 400) kickSeen.delete(kickSeen.values().next().value);
-  gunKicks.set(vehicleId, atMs);
-  // A tank nobody drives is the server's (src/vehicles/server/ecs-host.ts): it applies the recoil itself.
-  if (localPlayer.vehicle?.id === vehicleId && localPlayer.seat === 'pilot')
-    drivenVehicle?.kick(aim);
-}
 function trackTankShots() {
   const now = serverClock.now(performance.now()) ?? Date.now() + clockOffset;
   for (const record of snap?.ordnance || []) {
@@ -5832,130 +5915,6 @@ function trackTankShots() {
 function gunRecoilFor(vehicleId) {
   const at = gunKicks.get(vehicleId);
   return at === undefined ? 0 : recoilAmount((performance.now() - at) / 1000);
-}
-async function fireHeavy(weapon = null) {
-  if (
-    !joined ||
-    localPlayer.respawnAt ||
-    !localPlayer.vehicle ||
-    !controlFocus.active ||
-    !canCapture() ||
-    (localPlayer.vehicle.type === 'helicopter' && localPlayer.seat === 'pilot' && keys.KeyC) ||
-    (localPlayer.vehicle.type === 'tank' && localPlayer.seat === 'cannon' && keys.KeyC)
-  )
-    return;
-  weapon ??=
-    localPlayer.vehicle.type === 'flaktruck' && localPlayer.seat === 'cannon'
-      ? 'proximity'
-      : localPlayer.vehicle.type === 'tank' && localPlayer.seat === 'cannon'
-        ? availableShell(localPlayer.vehicle.supplies.ammo, localPlayer.selectedShell)
-        : localPlayer.seat === 'pilot'
-          ? 'bomb'
-          : null;
-  if (!weapon || !HEAVY[weapon] || (localPlayer.vehicle.supplies.ammo[weapon] || 0) < 1) return;
-  if (reloadNow() < nextHeavyTime(localPlayer.vehicle, weapon)) return;
-  if (weapon === 'missile' && activeMissile()) return;
-  const state = localMotion(),
-    shot = id + ':heavy:' + ++shotSequence,
-    direction = weaponDirection().toArray(),
-    occupation = snap.pilots.find((p) => p.id === id).occupation,
-    now = serverClock.now(performance.now()) ?? Date.now() + clockOffset;
-  predictedReloads.set(
-    reloadKey(localPlayer.vehicle, weapon),
-    now + (heavyInterval(weapon, localPlayer.vehicle.type) * 1000) / (snap?.balance?.fireRate ?? 1),
-  );
-  const vehicle = launchVehicle();
-  if (weapon === 'rocket') rocketSides.set(localPlayer.vehicle.id, vehicle.rocketSide);
-  if (localPlayer.vehicle.type === 'tank' && localPlayer.seat === 'cannon')
-    noteTankShot(localPlayer.vehicle.id, shot, direction, performance.now());
-  const projectile = launchLocal(
-    createOrdnance({ shot, weapon, vehicle, shooter: id, direction, now, wave: snap.wave }),
-  );
-  if (weapon === 'missile') projectile.occupation = occupation;
-  localPlayer.vehicle.supplies.ammo[weapon] = Math.max(
-    0,
-    (localPlayer.vehicle.supplies.ammo[weapon] || 0) - 1,
-  );
-  sound.play(weapon === 'bomb' ? 'exit' : 'flak', me.position, { ref: 25 });
-  try {
-    accept(
-      await api('heavy-fire', {
-        id,
-        vehicle: localPlayer.vehicle.id,
-        occupation,
-        state,
-        weapon,
-        proximity: localPlayer.mobileProximity,
-        shot,
-        direction,
-      }),
-    );
-    localPlayer.selectedShell =
-      availableShell(localPlayer.vehicle?.supplies?.ammo || {}, localPlayer.selectedShell) ||
-      localPlayer.selectedShell;
-  } catch (e) {
-    // Refused (stock, cadence, seat): this shell never existed.
-    localShots.delete(shot);
-    notify(e.message, 2);
-  }
-}
-// What this shooter's browser sees, for its own shells.
-function heavyWorld() {
-  const kills = new Set(snap?.kills || []);
-  for (const k of localKills) kills.add(k);
-  const roster = currentRoster(),
-    cache = new Map();
-  const pose = (v) => {
-    const pilot = v.seats?.find?.((s) => s.seat === 'pilot')?.pilot;
-    const motion =
-      pilot === id && localPlayer.seat === 'pilot'
-        ? { p: me.position.toArray(), q: me.quaternion.toArray() }
-        : pilot
-          ? remoteMotion(snap.pilots.find((p) => p.id === pilot) || { id: pilot, state: v.state })
-          : v.state;
-    return { id: v.id, type: v.type, state: { p: motion.p, q: motion.q, hp: v.state.hp } };
-  };
-  const players = [];
-  for (const p of snap?.pilots || []) {
-    if (p.life !== 'alive' || p.vehicle_id) continue;
-    if (p.mode === 'turret') {
-      const station = snap.equipment?.[p.state?.turret];
-      if (station) players.push({ id: p.id, p: [station.x, station.y + MAP.metres(1), station.z] });
-      continue;
-    }
-    const body = baseArena?.bodies.find((b) => b.entity === p.id && !b.gone);
-    if (!body) continue;
-    const w = baseWorld(body);
-    players.push({ id: p.id, p: [w.x, w.y + MAP.metres(0.9), w.z] });
-  }
-  return {
-    // Boxes and props (their triangles once the decor world exists), in Rapier (solid-query.ts).
-    solidSegment: (a, b) => solids()?.segment(a, b) ?? null,
-    solidNearest: (point, radius) => solids()?.nearest(point, radius) ?? null,
-    roster,
-    killed: (i) => kills.has(i),
-    frames: (time, projectile) => {
-      if (snap?.phase !== 'combat' || projectile.wave !== snap.wave) return [];
-      const at = Math.round(time / 50) * 50;
-      if (!cache.has(at))
-        cache.set(at, swarmFrame(roster, (at - snap.started) / 1000, groundMotion.sample(at)));
-      return cache.get(at);
-    },
-    vehicles: (snap?.vehicles || []).map(pose),
-    players,
-    equipment: snap?.equipment || [],
-    guidance: (projectile) =>
-      projectile.shooter === id &&
-      localPlayer.vehicle?.id === projectile.vehicle &&
-      localPlayer.seat === 'copilot' &&
-      !localPlayer.respawnAt
-        ? weaponDirection().toArray()
-        : null,
-    missileLost: (projectile) => {
-      const v = snap?.vehicles.find((x) => x.id === projectile.vehicle);
-      return !v || v.state.hp <= 0;
-    },
-  };
 }
 // Local effects of an own impact, at once; the server confirms for others.
 function showHeavyImpact(report) {
@@ -6092,54 +6051,6 @@ function displayedShots() {
 }
 const ordnanceModels = new Map();
 const missileExhaust = new MissileExhaust(T, scene);
-function updateOrdnance(dt) {
-  const active = new Set();
-  const exhaustPositions = new Map();
-  updateLocalHeavy();
-  for (const shot of displayedShots()) {
-    active.add(shot.shot);
-    let model = ordnanceModels.get(shot.shot);
-    if (!model) {
-      model =
-        shot.weapon === 'bomb'
-          ? makeBomb()
-          : new T.Mesh(
-              shot.weapon === 'ap'
-                ? new T.ConeGeometry(MAP.metres(0.22), MAP.metres(1.8), 8)
-                : new T.CylinderGeometry(MAP.metres(0.16), MAP.metres(0.32), MAP.metres(1.2), 8),
-              new T.MeshBasicMaterial({ color: SHELL_COLORS[shot.weapon] || SHELL_COLORS.he }),
-            );
-      if (shot.weapon === 'bomb') model.scale.setScalar(MAP.metres(0.8));
-      model.userData.projectileSolid = false;
-      scene.add(model);
-      ordnanceModels.set(shot.shot, model);
-      if (shot.weapon === 'rocket' || shot.weapon === 'missile')
-        missileExhaust.attach(shot.shot, model, shot.weapon);
-    }
-    model.position.fromArray(shot.p);
-    if (shot.weapon === 'rocket' || shot.weapon === 'missile')
-      exhaustPositions.set(shot.shot, model.position);
-    if (Math.hypot(...shot.v) > 1e-8)
-      model.quaternion.setFromUnitVectors(
-        shot.weapon === 'bomb' ? new T.Vector3(0, 0, -1) : new T.Vector3(0, 1, 0),
-        new T.Vector3().fromArray(shot.v).normalize(),
-      );
-  }
-  missileExhaust.update(dt, exhaustPositions);
-  for (const [id, model] of ordnanceModels)
-    if (!active.has(id)) {
-      const hasExhaust = missileExhaust.emitters.has(id);
-      missileExhaust.detach(id);
-      scene.remove(model);
-      model.traverse((o) => {
-        if (!hasExhaust || o === model) {
-          o.geometry?.dispose();
-          o.material?.dispose();
-        }
-      });
-      ordnanceModels.delete(id);
-    }
-}
 
 const contextHUD = new ContextHUD($('contextHUD'));
 const reloadHUD = new ReloadHUD($('reloadArcs'));
