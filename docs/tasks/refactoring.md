@@ -69,6 +69,10 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 ## Dette connue
 
+- `src/app/server/udp-native.test.mjs` a échoué une fois sur la suite complète en local, sans
+  trace (le reporter `dot` masque la sortie), puis est passé seul trois fois et dans deux
+  suites complètes : à surveiller.
+
 - Les pages de `docs/` citent encore environ 90 scripts de test supprimés à l'étape 1 (texte,
   pas des liens) : à reprendre page par page au fil du découpage par domaine.
 - Défauts révélés par le typage, non corrigés (`PurchaseUI.open`…) : historique Git de
@@ -108,8 +112,13 @@ Prochaines tranches, dans l'ordre :
    `shoot` → `src/combat/client/gunfire.ts` ; armes lourdes (`fireHeavy`, `heavyWorld`,
    `updateOrdnance`…) → `src/combat/client/heavy-weapons.ts`. Extraits par un codemod sur
    l'AST (voir « Outillage ») ; ces modules portent `// @ts-nocheck` en attendant d'être typés.
-5. Suite : `updateVehicles`, `updateOthers`, HUD (`updateContextHUD`, `updateAimHUD`,
-   `drawRadar`), créatures (`enemies`, chutes), purgatoire, papier et livraisons, `accept`.
+5. Fait en 5g : un seul objet d'accès `clientState` pour tous les modules sortis ; HUD
+   (`updateContextHUD`, `updateAimHUD`, `drawRadar`, `updateTankReticle`) →
+   `src/app/client/hud-frame.ts` ; créatures (`enemies`, chutes) →
+   `src/creatures/client/enemy-frame.ts` ; purgatoire et ciel (18 fonctions) →
+   `src/purgatory/client/purgatory-frame.ts`.
+6. Suite : économie (papier, livraisons, équipement, boutique, placement, banque),
+   `updateVehicles`, `updateOthers`, `accept`, puis `frame`.
 
 ## Outillage
 

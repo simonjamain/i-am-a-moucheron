@@ -1,3 +1,6 @@
+import { createPurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
+import { createEnemyFrame } from '../../creatures/client/enemy-frame.ts';
+import { createHudFrame } from './hud-frame.ts';
 import { createHeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import { createGunfire } from '../../combat/client/gunfire.ts';
 import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
@@ -243,6 +246,523 @@ import { MissileExhaust } from '../../combat/missile-exhaust.ts';
 import * as T from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
+// The game state the modules moved out of this file read, one accessor per name
+// (docs/code-structure.md).
+const clientState = {
+  get ANIMATED_QUEUE() {
+    return ANIMATED_QUEUE;
+  },
+  get aimMouse() {
+    return aimMouse;
+  },
+  get aimedPurgatory() {
+    return aimedPurgatory;
+  },
+  set aimedPurgatory(value) {
+    aimedPurgatory = value;
+  },
+  get boardingPosts() {
+    return boardingPosts;
+  },
+  get deathSequence() {
+    return deathSequence;
+  },
+  get enteringPurgatory() {
+    return enteringPurgatory;
+  },
+  set enteringPurgatory(value) {
+    enteringPurgatory = value;
+  },
+  get frameIndex() {
+    return frameIndex;
+  },
+  get groundActive() {
+    return groundActive;
+  },
+  get groundCamera() {
+    return groundCamera;
+  },
+  get makeWalker() {
+    return makeWalker;
+  },
+  get observationCamera() {
+    return observationCamera;
+  },
+  get paperSuppressed() {
+    return paperSuppressed;
+  },
+  set paperSuppressed(value) {
+    paperSuppressed = value;
+  },
+  get poseWalker() {
+    return poseWalker;
+  },
+  get purgCamera() {
+    return purgCamera;
+  },
+  get purgScene() {
+    return purgScene;
+  },
+  get purgWorld() {
+    return purgWorld;
+  },
+  get purgatory() {
+    return purgatory;
+  },
+  get purgatoryPosts() {
+    return purgatoryPosts;
+  },
+  get purgatoryRay() {
+    return purgatoryRay;
+  },
+  get remoteBodies() {
+    return remoteBodies;
+  },
+  get renderPaper() {
+    return renderPaper;
+  },
+  get skyTargets() {
+    return skyTargets;
+  },
+  set skyTargets(value) {
+    skyTargets = value;
+  },
+  get skyTargetsFrame() {
+    return skyTargetsFrame;
+  },
+  set skyTargetsFrame(value) {
+    skyTargetsFrame = value;
+  },
+  get skyView() {
+    return skyView;
+  },
+  get soulArena() {
+    return soulArena;
+  },
+  get soulBody() {
+    return soulBody;
+  },
+  set soulBody(value) {
+    soulBody = value;
+  },
+  get soulEventSeen() {
+    return soulEventSeen;
+  },
+  set soulEventSeen(value) {
+    soulEventSeen = value;
+  },
+  get soulMeshes() {
+    return soulMeshes;
+  },
+  get soulStatus() {
+    return soulStatus;
+  },
+  get staffStatus() {
+    return staffStatus;
+  },
+  get vipSelf() {
+    return vipSelf;
+  },
+  get walkerSteps() {
+    return walkerSteps;
+  },
+  get walkers() {
+    return walkers;
+  },
+  get disposeCorpse() {
+    return disposeCorpse;
+  },
+  get entryNoticeWave() {
+    return entryNoticeWave;
+  },
+  set entryNoticeWave(value) {
+    entryNoticeWave = value;
+  },
+  get fallingEnemies() {
+    return fallingEnemies;
+  },
+  get flyerBatch() {
+    return flyerBatch;
+  },
+  get insect() {
+    return insect;
+  },
+  get insectStatus() {
+    return insectStatus;
+  },
+  get localEnemyDamage() {
+    return localEnemyDamage;
+  },
+  get midgeBatch() {
+    return midgeBatch;
+  },
+  get midgeForward() {
+    return midgeForward;
+  },
+  get midgeHeading() {
+    return midgeHeading;
+  },
+  get midgeTarget() {
+    return midgeTarget;
+  },
+  get walkerBatch() {
+    return walkerBatch;
+  },
+  get activeMissile() {
+    return activeMissile;
+  },
+  get basePeople() {
+    return basePeople;
+  },
+  get canvas() {
+    return canvas;
+  },
+  get castorBuilder() {
+    return castorBuilder;
+  },
+  get castorTopView() {
+    return castorTopView;
+  },
+  get contextHUD() {
+    return contextHUD;
+  },
+  get groundDefenseUI() {
+    return groundDefenseUI;
+  },
+  get groundView() {
+    return groundView;
+  },
+  get inHeaven() {
+    return inHeaven;
+  },
+  get nextHeavyTime() {
+    return nextHeavyTime;
+  },
+  get others() {
+    return others;
+  },
+  get placingEquipment() {
+    return placingEquipment;
+  },
+  get radar() {
+    return radar;
+  },
+  get reloadHUD() {
+    return reloadHUD;
+  },
+  get reticleKey() {
+    return reticleKey;
+  },
+  set reticleKey(value) {
+    reticleKey = value;
+  },
+  get selfBase() {
+    return selfBase;
+  },
+  get setBar() {
+    return setBar;
+  },
+  get setGaugeLabel() {
+    return setGaugeLabel;
+  },
+  get spectating() {
+    return spectating;
+  },
+  get stations() {
+    return stations;
+  },
+  get topCursor() {
+    return topCursor;
+  },
+  get turretAim() {
+    return turretAim;
+  },
+  get turrets() {
+    return turrets;
+  },
+  get walkingSight() {
+    return walkingSight;
+  },
+  set walkingSight(value) {
+    walkingSight = value;
+  },
+  get $() {
+    return $;
+  },
+  get SHELL_COLORS() {
+    return SHELL_COLORS;
+  },
+  get T() {
+    return T;
+  },
+  get accept() {
+    return accept;
+  },
+  get action() {
+    return action;
+  },
+  get airView() {
+    return airView;
+  },
+  get aircraftFire() {
+    return aircraftFire;
+  },
+  get api() {
+    return api;
+  },
+  get baseArena() {
+    return baseArena;
+  },
+  get camera() {
+    return camera;
+  },
+  get canCapture() {
+    return canCapture;
+  },
+  get clockOffset() {
+    return clockOffset;
+  },
+  get colliders() {
+    return colliders;
+  },
+  get combatEffects() {
+    return combatEffects;
+  },
+  get controlFocus() {
+    return controlFocus;
+  },
+  get crash() {
+    return crash;
+  },
+  get currentAmmoKey() {
+    return currentAmmoKey;
+  },
+  get currentRoster() {
+    return currentRoster;
+  },
+  get damageEnemy() {
+    return damageEnemy;
+  },
+  get detonateLocalMissile() {
+    return detonateLocalMissile;
+  },
+  get displayedShots() {
+    return displayedShots;
+  },
+  get drivenVehicle() {
+    return drivenVehicle;
+  },
+  set drivenVehicle(value) {
+    drivenVehicle = value;
+  },
+  get effectSeen() {
+    return effectSeen;
+  },
+  get explosion() {
+    return explosion;
+  },
+  get fireHeavy() {
+    return fireHeavy;
+  },
+  get fleetModels() {
+    return fleetModels;
+  },
+  get flightPassage() {
+    return flightPassage;
+  },
+  get flightTuning() {
+    return flightTuning;
+  },
+  get groundMotion() {
+    return groundMotion;
+  },
+  get gunKicks() {
+    return gunKicks;
+  },
+  get gunSalvos() {
+    return gunSalvos;
+  },
+  get hasAmmo() {
+    return hasAmmo;
+  },
+  get hitEffects() {
+    return hitEffects;
+  },
+  get id() {
+    return id;
+  },
+  get insectBoxes() {
+    return insectBoxes;
+  },
+  get insects() {
+    return insects;
+  },
+  get joined() {
+    return joined;
+  },
+  get keys() {
+    return keys;
+  },
+  get kickSeen() {
+    return kickSeen;
+  },
+  get localKills() {
+    return localKills;
+  },
+  get localMotion() {
+    return localMotion;
+  },
+  get localPlayer() {
+    return localPlayer;
+  },
+  get localShots() {
+    return localShots;
+  },
+  get makeBomb() {
+    return makeBomb;
+  },
+  get me() {
+    return me;
+  },
+  get missileExhaust() {
+    return missileExhaust;
+  },
+  get mouseDirection() {
+    return mouseDirection;
+  },
+  get mouseFire() {
+    return mouseFire;
+  },
+  get nearestSkyHit() {
+    return nearestSkyHit;
+  },
+  get notify() {
+    return notify;
+  },
+  get office() {
+    return office;
+  },
+  get omega() {
+    return omega;
+  },
+  get ordnanceModels() {
+    return ordnanceModels;
+  },
+  get pilotPositions() {
+    return blastPilotPositions;
+  },
+  get predictedReadyAt() {
+    return predictedReadyAt;
+  },
+  get predictedReloads() {
+    return predictedReloads;
+  },
+  get queueRapidImpact() {
+    return queueRapidImpact;
+  },
+  get rapier() {
+    return rapier;
+  },
+  get recentSkids() {
+    return recentSkids;
+  },
+  get reloadKey() {
+    return reloadKey;
+  },
+  get reloadNow() {
+    return reloadNow;
+  },
+  get remainingFuel() {
+    return remainingFuel;
+  },
+  get remoteMotion() {
+    return remoteMotion;
+  },
+  get remoteShotCount() {
+    return remoteShotCount;
+  },
+  get reportSkyHits() {
+    return reportSkyHits;
+  },
+  get respawnAt() {
+    return localPlayer.respawnAt;
+  },
+  get rocketSides() {
+    return rocketSides;
+  },
+  get roundsFired() {
+    return roundsFired;
+  },
+  set roundsFired(value) {
+    roundsFired = value;
+  },
+  get scene() {
+    return scene;
+  },
+  get serverClock() {
+    return serverClock;
+  },
+  get shoot() {
+    return shoot;
+  },
+  get shotSequence() {
+    return shotSequence;
+  },
+  set shotSequence(value) {
+    shotSequence = value;
+  },
+  get skyBlastHits() {
+    return skyBlastHits;
+  },
+  get snap() {
+    return snap;
+  },
+  get solidRayDistance() {
+    return solidRayDistance;
+  },
+  get solidRayHit() {
+    return solidRayHit;
+  },
+  get solidTargets() {
+    return solidTargets;
+  },
+  get solids() {
+    return solids;
+  },
+  get sound() {
+    return sound;
+  },
+  get spitSoundAt() {
+    return spitSoundAt;
+  },
+  set spitSoundAt(value) {
+    spitSoundAt = value;
+  },
+  get stepBallisticVelocity() {
+    return stepBallisticVelocity;
+  },
+  get tracerPool() {
+    return tracerPool;
+  },
+  get trails() {
+    return trails;
+  },
+  get updateLocalHeavy() {
+    return updateLocalHeavy;
+  },
+  get updateTracer() {
+    return updateTracer;
+  },
+  get vehicleColor() {
+    return vehicleColor;
+  },
+  get vel() {
+    return vel;
+  },
+  get weaponDirection() {
+    return weaponDirection;
+  },
+};
 const $ = (id) => document.getElementById(id),
   canvas = $('view'),
   scene = new T.Scene();
@@ -617,21 +1137,27 @@ function groundActive() {
     controlFocus.active
   );
 }
-function soulIntent() {
-  if (!groundActive() || spectating) return { x: 0, z: 0 };
-  let x =
-      Number(!!(keys.ArrowRight || keys.KeyD)) -
-      Number(!!(keys.ArrowLeft || keys.KeyA || keys.KeyQ)),
-    z =
-      Number(!!(keys.ArrowDown || keys.KeyS)) - Number(!!(keys.ArrowUp || keys.KeyW || keys.KeyZ));
-  const n = Math.max(1, Math.hypot(x, z)),
-    c = Math.cos(groundView.yaw),
-    sn = Math.sin(groundView.yaw);
-  return {
-    x: (x * c + z * sn) / n,
-    z: (z * c - x * sn) / n,
-  };
-}
+const {
+  soulIntent,
+  renderPurgatory,
+  openPurgatoryPapers,
+  soulBoardingPosts,
+  updateAimedPurgatory,
+  soulSlot,
+  soulImpact,
+  jumpPurgatory,
+  physicalPurgatory,
+  purgatoryTargets,
+  skyBoxes,
+  nearestSkyHit,
+  skyBlastHits,
+  reportSkyHits,
+  enterPurgatory,
+  soulInsect,
+  staffSouls,
+  observedPurgatory,
+} = createPurgatoryFrame(clientState);
+
 canvas.style.touchAction = 'none';
 addEventListener('blur', () => groundDefenseUI.cancel());
 canvas.addEventListener('contextmenu', (e) => {
@@ -1179,79 +1705,9 @@ canvas.addEventListener(
 );
 addEventListener('blur', releaseMouse);
 let walkingSight = false;
-function updateAimHUD() {
-  const enabled =
-    joined &&
-    !spectating &&
-    !localPlayer.respawnAt &&
-    !localPlayer.onFoot &&
-    localPlayer.turret < 0 &&
-    controlFocus.active &&
-    !isPassengerSeat(localPlayer.seat);
-  const aim = $('mouseAim'),
-    gun = $('crosshair');
-  // On foot the single sight is the main one (the dot), as in every vehicle.
-  const walking =
-    joined &&
-    !spectating &&
-    !localPlayer.respawnAt &&
-    localPlayer.onFoot &&
-    !localPlayer.vehicle &&
-    localPlayer.turret < 0;
-  if (walking !== walkingSight) {
-    walkingSight = walking;
-    if (!walking) gun.classList.remove('hidden');
-  }
-  if (walking) {
-    aim.classList.remove('hidden', 'offscreen');
-    aim.style.left = '50%';
-    aim.style.top = '50%';
-    gun.classList.add('hidden');
-    $('mouseHint').classList.add('hidden');
-    return;
-  }
-  // Vertical view: no mouse steering; the gun sight marks the drop point.
-  aim.classList.toggle('hidden', !enabled || airView());
-  $('mouseHint').classList.toggle('hidden', !enabled);
-  canvas.classList.toggle('mouseFlight', document.pointerLockElement === canvas);
-  if (!enabled) {
-    gun.style.left = '50%';
-    gun.style.top = '50%';
-    return;
-  }
-  function place(el, direction) {
-    if (airView()) {
-      el.classList.remove('offscreen');
-      el.style.left = '50%';
-      el.style.top = '50%';
-      return;
-    }
-    if (castorTopView()) {
-      el.classList.remove('offscreen');
-      el.style.left = (topCursor.x * 0.5 + 0.5) * innerWidth + 'px';
-      el.style.top = (-0.5 * topCursor.y + 0.5) * innerHeight + 'px';
-      return;
-    }
-    const point = me.position.clone().addScaledVector(direction, 100);
-    const front = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0;
-    point.project(camera);
-    el.classList.toggle('offscreen', !front || Math.abs(point.x) > 1 || Math.abs(point.y) > 1);
-    el.style.left =
-      T.MathUtils.clamp((point.x * 0.5 + 0.5) * innerWidth, 18, innerWidth - 18) + 'px';
-    el.style.top =
-      T.MathUtils.clamp((-0.5 * point.y + 0.5) * innerHeight, 80, innerHeight - 18) + 'px';
-  }
-  camera.updateMatrixWorld();
-  place(aim, mouseDirection);
-  place(
-    gun,
-    localPlayer.vehicle?.type === 'castor'
-      ? mouseDirection
-      : localPlayer.vehicle?.type === 'tank'
-        ? hullGunDirection(T, me.quaternion, mouseDirection)
-        : new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion),
-  );
-}
+const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } =
+  createHudFrame(clientState);
+
 updateControlHUD();
 const params = new URLSearchParams(location.search);
 if (params.has('room'))
@@ -2334,41 +2790,6 @@ function respawn() {
   me.visible = false;
   notify('De retour à pied à la base', 2);
 }
-function renderPurgatory() {
-  const dead = !!localPlayer.respawnAt && !spectating;
-  if (dead || localPlayer.onFoot) $('crosshair').classList.remove('hidden');
-  document.querySelector('.bottomkeys').classList.toggle('hidden', dead || localPlayer.onFoot);
-  for (const x of ['crosshair', 'flight', 'radar'])
-    $(x).classList.toggle(
-      'hidden',
-      spectating ||
-        (x === 'crosshair'
-          ? false
-          : dead ||
-            (x !== 'radar' &&
-              localPlayer.onFoot &&
-              localPlayer.turret < 0 &&
-              !localPlayer.vehicle)),
-    );
-  if (localPlayer.turret >= 0 || (localPlayer.vehicle && localPlayer.seat !== 'pilot'))
-    $('flight').classList.add('hidden');
-  for (const x of ['phaseBox', 'actions', 'players'])
-    $(x).classList.toggle('hidden', dead || (localPlayer.onFoot && x === 'actions'));
-  if (!dead) {
-    soulStatus.clear();
-    soulBody = null;
-    renderPaper();
-    return;
-  }
-  const q = snap?.souls || [],
-    i = q.findIndex((x) => x.entity === id && x.kind === 'player'),
-    self = q[i];
-  if (self && !soulBody) {
-    const p = self.body || soulSlot(i);
-    soulBody = { x: p.x, z: p.z, vx: p.vx || 0, vz: p.vz || 0, face: p.face ?? Math.PI };
-  }
-  renderPaper();
-}
 // Paper dossier state.
 let paperShown = false,
   paperLingerUntil = 0,
@@ -2790,174 +3211,9 @@ const purgatoryPosts = [
 ];
 let aimedPurgatory = null;
 const purgatoryRay = new T.Raycaster();
-function openPurgatoryPapers() {
-  paperSuppressed = false;
-  renderPaper();
-  return true;
-}
 // An aircraft standing in Saint Pierre's sky (on the cloud), with a free seat and
 // within reach: a soul climbs aboard and lives again (docs/purgatory-sky.md).
 const boardingPosts = new Map();
-function soulBoardingPosts(body) {
-  const at = new T.Vector3().copy(purgWorld(body));
-  const posts = [];
-  for (const v of snap?.vehicles || []) {
-    const model = fleetModels.get(v.id);
-    if (!model?.visible || !(v.state.hp > 0) || !inSky(v.state.p?.[1] ?? 0)) continue;
-    const taken = new Set((v.seats || []).map((s) => s.seat));
-    if (!VEHICLES[v.type]?.seats.some((seat) => !taken.has(seat))) continue;
-    if (at.distanceTo(new T.Vector3().fromArray(v.state.p)) > MAP.metres(8)) continue;
-    let post = boardingPosts.get(v.id);
-    if (!post || post.object !== model) {
-      post = {
-        object: model,
-        usable: () => true,
-        use: () => {
-          action('soul-board', { vehicle: v.id });
-          return true;
-        },
-      };
-      boardingPosts.set(v.id, post);
-    }
-    posts.push(post);
-  }
-  return posts;
-}
-function updateAimedPurgatory() {
-  const body = vipSelf();
-  let next = null;
-  const usable = body
-    ? [...purgatoryPosts.filter((post) => post.usable(body)), ...soulBoardingPosts(body)]
-    : [];
-  if (usable.length) {
-    const rect = canvas.getBoundingClientRect();
-    const free = document.pointerLockElement !== canvas && aimMouse;
-    purgCamera.updateMatrixWorld();
-    purgatoryRay.setFromCamera(
-      new T.Vector2(
-        free ? ((aimMouse[0] - rect.left) / rect.width) * 2 - 1 : 0,
-        free ? 1 - ((aimMouse[1] - rect.top) / rect.height) * 2 : 0,
-      ),
-      purgCamera,
-    );
-    const hit = purgatoryRay.intersectObjects(
-      usable.map((post) => post.object),
-      true,
-    )[0];
-    next = hit ? usable.find((post) => post.object.getObjectById(hit.object.id)) : null;
-  }
-  if (next !== aimedPurgatory) {
-    aimedPurgatory?.highlight.hide();
-    if (next) {
-      next.highlight ??= new PostHighlight(T, next.object, {
-        seats: [],
-        local: [0, 0, 0],
-        radius: 0,
-        outline: { meshes: [] },
-      });
-      next.highlight.show();
-    }
-  }
-  aimedPurgatory = next;
-}
-function soulSlot(i) {
-  return { x: i % 2 ? 1.1 : -1.1, z: 3 + Math.floor(i / 2) * 2.8 };
-}
-function soulImpact(e) {
-  if (e.kind === 'stamp') sound.play('stamp', purgWorld(e, 1.2), { ref: 7 });
-}
-// The soul jumps and walks exactly like the office walker (src/office/sortie.ts stepWalker).
-function jumpPurgatory() {
-  const self = soulArena?.bodies.find((b) => b.kind === 'player' && b.entity === id && !b.gone);
-  return !!self && jumpWalker(self);
-}
-function physicalPurgatory(dt, now) {
-  if (!soulArena || !snap) return;
-  const self = soulArena.bodies.find((b) => b.kind === 'player' && b.entity === id && !b.gone);
-  if (!self) return;
-  self.input = soulIntent();
-  self.inputAt = soulArena.time;
-  remoteBodies(soulArena, 'soul');
-  advancePurgatory(soulArena, soulArena.time + dt * 1000, id);
-  stepWalker(self, dt, walkers(), PURGATORY_FRAME);
-
-  soulBody = { x: self.x, z: self.z, vx: self.vx, vz: self.vz, face: self.face };
-  for (const event of snap.arena?.events || [])
-    if (event.id > soulEventSeen) {
-      soulEventSeen = event.id;
-      if (event.origin !== id && Date.now() + clockOffset - event.at < 1000) soulImpact(event);
-    }
-  // Saint Pierre walks behind the counter to the window he serves.
-  const served = deskOccupant(soulArena);
-  purgatory.update(dt, now, {
-    saintX: saintWindowX(served),
-    vip: !!self.vip,
-    servedAt: served ? { x: served.x, z: served.z } : null,
-    stamping: served?.kind === 'enemy' && served.served > 0,
-    ...staffSouls(soulArena),
-  });
-  const active = new Set();
-  for (const b of soulArena.bodies) {
-    if (b.gone || isStaff(b.enemyType)) continue;
-    active.add(b.id);
-    let g = soulMeshes.get(b.id);
-    if (!g) {
-      g =
-        b.kind === 'player' ? makeWalker(b.entity, WALK_WORLDS.purgatory) : soulInsect(b.enemyType);
-      g.position.copy(purgWorld(b));
-      purgScene.add(g);
-      soulMeshes.set(b.id, g);
-    }
-    const floorY = b.y ?? PURGATORY_FRAME.originY;
-    const at = purgWorld(b);
-    g.position.x += (at.x - g.position.x) * (1 - Math.exp(-20 * dt));
-    g.position.z += (at.z - g.position.z) * (1 - Math.exp(-20 * dt));
-    // Height is not eased for our own body (it is simulated every frame): a jump keeps its apex.
-    if (b.kind === 'player')
-      g.position.y =
-        b.entity === id
-          ? floorY
-          : g.position.y + (floorY - g.position.y) * (1 - Math.exp(-30 * dt));
-    if (b.kind === 'player') {
-      const speed = poseWalker(g, b, dt, {
-        falling: b.grounded === false,
-        vy: (b.vy || 0) / MAP.ratio,
-      });
-      if (b.grounded !== false) walkerSteps(b, speed, purgWorld(b, 0.1), 'step:' + b.id, 6);
-    } else {
-      // Insects hover in the queue.
-      g.rotation.x = Math.sin(now * 0.009 + b.id) * 0.06;
-      g.position.y = purgatory.hover + Math.sin(now * 0.008 + b.id) * 0.08 * PURGATORY_FRAME.unit;
-    }
-  }
-  for (const b of soulArena.bodies)
-    if (b.kind === 'enemy' && !b.gone && !isStaff(b.enemyType)) {
-      const g = soulMeshes.get(b.id);
-      // A long queue stands still beyond the first places, which are the ones in view.
-      if (b.z < ANIMATED_QUEUE)
-        g?.userData.animate?.(dt, { speed: walkSpeed(WALK_WORLDS.purgatory, b) });
-      if (g) soulStatus.update(b.id, g, b.health, b.maxHealth || 100, purgCamera, now / 1000);
-    }
-  const statusKeep = new Set(
-    soulArena.bodies.filter((b) => b.kind === 'enemy' && !b.gone).map((b) => b.id),
-  );
-  staffStatus(soulArena, purgCamera, now, statusKeep);
-  soulStatus.keep(statusKeep);
-  for (const [k, g] of soulMeshes)
-    if (!active.has(k)) {
-      purgScene.remove(g);
-      g.traverse((o) => {
-        // The player character's geometry and texture are shared by everyone.
-        if (o.userData.meshyShared) return;
-        o.geometry?.dispose();
-        if (o.material?.map) o.material.map.dispose();
-      });
-      soulMeshes.delete(k);
-    }
-  const rendered = soulMeshes.get(self.id)?.position || new T.Vector3().copy(purgWorld(self));
-  groundCamera(purgCamera, rendered, dt, true);
-  renderPurgatory();
-}
 // The queue's places that are animated (arena units from the desk): the rest stand still.
 const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
 const turrets = [];
@@ -3945,139 +4201,8 @@ function damageEnemy(enemy, amount, shot, point, report = action) {
   } else sound.play('ricochet', point, { ref: 10 });
 }
 let entryNoticeWave = -1;
-function enemies(now) {
-  if (!snap) return;
-  // Smoothed, monotonic server time: re-anchoring on each reply made swarms
-  // jump by the variation of its transit time (see server-clock.js).
-  const serverNow =
-    serverClock.now(performance.now()) ??
-    (snap.sentAt ? snap.sentAt + performance.now() - snap.receivedAt : now + clockOffset);
-  const active = new Set(),
-    t = (serverNow - snap.started) / 1000,
-    roster = currentRoster(),
-    frame = snap.phase === 'combat' ? swarmFrame(roster, t, groundMotion.sample(serverNow)) : [];
-  for (let i = 0; i < frame.length; i++) {
-    const state = frame[i];
-    if (!state || localKills.has(i)) continue;
-    active.add(i);
-    const profile = roster[i];
-    let g = insects.get(i);
-    if (g && (g.userData.enemyWave !== snap.wave || g.userData.enemyType !== profile.type)) {
-      scene.remove(g);
-      g.traverse((o) => o.geometry?.dispose());
-      for (const material of g.userData.disposables || []) material.dispose();
-      insects.delete(i);
-      g = null;
-    }
-    if (!g) {
-      g =
-        profile.type === 'midge' && midgeBatch.enabled
-          ? midgeBatch.create(profile.phase)
-          : walkerBatch.enabled && walkerBatch.handles(profile.type)
-            ? walkerBatch.create(profile.type, profile.phase)
-            : flyerBatch.handles(profile.type)
-              ? flyerBatch.create(profile.type, profile.phase)
-              : insect(profile.type);
-      g.userData.enemyWave = snap.wave;
-      g.userData.enemyType = profile.type;
-      g.userData.entryStatus = entryStatus(profile, t);
-      if (
-        g.userData.entryStatus === 'in-flight' &&
-        !profile.debug &&
-        entryNoticeWave !== snap.wave
-      ) {
-        entryNoticeWave = snap.wave;
-        notify('Ennemis déjà en route · découverte tardive de la vague', 4);
-      }
-      g.scale.setScalar(insectScale(profile.type, INSECT_SCALE, profile.size));
-      insects.set(i, g);
-    }
-    // An instanced midge has no meshes or animation hierarchy in the scene.
-    // Update only its inexpensive logical transform used by impacts, audio and HUD.
-    if (g.userData.instancedMidge || g.userData.instancedWalker || g.userData.instancedFlyer) {
-      const [x, y, z] = state.p;
-      const dx = x - g.position.x,
-        dy = y - g.position.y,
-        dz = z - g.position.z;
-      const dt = Math.max(0.01, (now - (g.userData.lastMoveAt || now - 16)) / 1000);
-      const velocity = g.userData.velocity || (g.userData.velocity = new T.Vector3());
-      velocity.set(dx / dt, dy / dt, dz / dt);
-      // Debug dummy: still, facing its placer, walking or beating its wings in place.
-      if (profile.dummy) {
-        if (g.userData.instancedWalker)
-          walkerBatch.treadmill(g, state.dir, profile.travelSpeed || profile.speedMps, dt);
-        else {
-          midgeHeading.fromArray(state.dir).normalize();
-          g.quaternion.setFromUnitVectors(midgeForward, midgeHeading);
-        }
-      }
-      // Walkers turn on the floor plane and step with the distance covered.
-      else if (g.userData.instancedWalker) walkerBatch.step(g, dx, dz, dt);
-      else if (g.userData.hasPosition && dx * dx + dy * dy + dz * dz > 1e-12) {
-        midgeHeading.set(dx, dy, dz).normalize();
-        midgeTarget.setFromUnitVectors(midgeForward, midgeHeading);
-        g.quaternion.slerp(midgeTarget, 0.25);
-      }
-      g.position.set(x, y, z);
-      g.userData.lastMoveAt = now;
-      g.userData.hasPosition = true;
-      continue;
-    }
-    const next = new T.Vector3().fromArray(state.p),
-      delta = next.clone().sub(g.position);
-    if (g.userData.hasPosition && delta.lengthSq() > 1e-12) {
-      const target = new T.Quaternion().setFromUnitVectors(
-        new T.Vector3(0, 0, -1),
-        delta.normalize(),
-      );
-      g.quaternion.slerp(target, 0.25);
-    }
-    g.userData.velocity = next
-      .clone()
-      .sub(g.position)
-      .divideScalar(Math.max(0.01, (now - (g.userData.lastMoveAt || now - 16)) / 1000));
-    g.userData.lastMoveAt = now;
-    g.position.copy(next);
-    if (profile.ground) {
-      g.rotation.x = 0;
-      g.rotation.z = 0;
-    }
-    for (const [j, leg] of (g.userData.legs || []).entries())
-      leg.rotation.y = Math.sin(now * 0.025 + profile.phase + j) * 0.3;
-    g.userData.hasPosition = true;
-    // Rigged midge outside the GPU batch (no WebGL): pose its flight cycle.
-    g.userData.flight?.animate(now, profile.phase);
-    g.userData.wings.forEach(
-      (w, j) => (w.rotation.z = Math.sin(now * 0.065 + profile.phase) * (j ? 1 : -1) * 0.65),
-    );
-  }
-  for (const [i, g] of insects)
-    if (active.has(i) && !roster[i].dummy) {
-      const profile = roster[i];
-      insectStatus.update(
-        i,
-        g,
-        profile.hp - (localEnemyDamage.get(i) || 0),
-        profile.hp,
-        camera,
-        performance.now() / 1000,
-        insectScale(profile.type, 1, profile.size),
-      );
-    }
-  insectStatus.keep(new Set([...active].filter((i) => !roster[i].dummy)));
-  for (const [i, g] of insects)
-    if (!active.has(i)) {
-      scene.remove(g);
-      g.traverse((o) => o.geometry?.dispose());
-      for (const material of g.userData.disposables || []) material.dispose();
-      insects.delete(i);
-    }
-  insectBoxes()?.sync(insects, localKills);
-  $('enemies').textContent =
-    snap.phase === 'combat' && snap.total > snap.kills.length + snap.leaked
-      ? 'Ennemis restants'
-      : 'Aucun ennemi restant';
-}
+const { enemies, fallEnemy, updateFallingEnemies } = createEnemyFrame(clientState);
+
 function vehicleModel(v) {
   let g = fleetModels.get(v.id);
   if (!g) {
@@ -4124,20 +4249,7 @@ function vehicleModel(v) {
 // The rounds another player fired since last frame: their own round numbers when their motion
 // carries the counter (src/combat/remote-rounds.ts), else a local cadence with no identity (null).
 // Other players' rounds and their reported ricochets (src/combat/client/remote-shots.ts).
-const { remoteFired } = createRemoteShots({
-  T,
-  get trails() {
-    return trails;
-  },
-  get camera() {
-    return camera;
-  },
-  get hitEffects() {
-    return hitEffects;
-  },
-  updateTracer,
-  remoteShotCount,
-});
+const { remoteFired } = createRemoteShots(clientState);
 function remoteShotCount(model, role, dt, interval, firing) {
   model.userData.remoteCooldowns ??= new Map();
   const result = advanceAutomaticFire(
@@ -4381,68 +4493,7 @@ function updateOthers(dt) {
         if (key.startsWith(k + ':')) postHighlights.delete(key);
     }
 }
-const { bullet, emitBullet, shoot } = createGunfire({
-  get aircraftFire() {
-    return aircraftFire;
-  },
-  get combatEffects() {
-    return combatEffects;
-  },
-  get currentAmmoKey() {
-    return currentAmmoKey;
-  },
-  get gunSalvos() {
-    return gunSalvos;
-  },
-  get id() {
-    return id;
-  },
-  get localPlayer() {
-    return localPlayer;
-  },
-  get me() {
-    return me;
-  },
-  get roundsFired() {
-    return roundsFired;
-  },
-  set roundsFired(value) {
-    roundsFired = value;
-  },
-  get scene() {
-    return scene;
-  },
-  get shotSequence() {
-    return shotSequence;
-  },
-  set shotSequence(value) {
-    shotSequence = value;
-  },
-  get snap() {
-    return snap;
-  },
-  get sound() {
-    return sound;
-  },
-  get spitSoundAt() {
-    return spitSoundAt;
-  },
-  set spitSoundAt(value) {
-    spitSoundAt = value;
-  },
-  get tracerPool() {
-    return tracerPool;
-  },
-  get trails() {
-    return trails;
-  },
-  get vehicleColor() {
-    return vehicleColor;
-  },
-  get vel() {
-    return vel;
-  },
-});
+const { bullet, emitBullet, shoot } = createGunfire(clientState);
 
 // Rounds this player has fired, in the order they left (reported in the motion state).
 let roundsFired = 0;
@@ -4501,51 +4552,9 @@ function sentryShotVisual(sentry, target, fallback, silent) {
     combatEffects.muzzle(origin, direction);
   }
 }
-// Targets of shots in Saint Pierre's sky (docs/purgatory-sky.md), drawn only there.
-function purgatoryTargets() {
-  if (!skyView || !snap?.arena) return [];
-  const u = PURGATORY_FRAME.unit,
-    out = [];
-  for (const b of snap.arena.bodies) {
-    if (b.gone || b.kind !== 'enemy' || isStaff(b.enemyType)) continue;
-    const g = soulMeshes.get(b.id);
-    const c = g ? g.position : new T.Vector3().copy(purgWorld(b)).setY(purgatory.hover);
-    out.push({ kind: 'soul', key: b.id, center: c.toArray(), radius: 0.8 * u, staff: false });
-  }
-  for (const role of STAFF_ROLES) {
-    const soul = snap.arena.bodies.find((b) => !b.gone && b.enemyType === role);
-    if (!soul && snap.staff?.[role]?.down) continue;
-    const c = (role === 'saint' ? purgatory.saint : purgatory.guard)
-      .getWorldPosition(new T.Vector3())
-      .add(new T.Vector3(0, 1.3 * u, 0));
-    out.push(
-      soul
-        ? { kind: 'soul', key: soul.id, center: c.toArray(), radius: 0.9 * u, staff: true }
-        : { kind: 'staff', key: role, center: c.toArray(), radius: 0.9 * u, staff: true },
-    );
-  }
-  return out;
-}
 // The sky's targets as volumes in Rapier (sky-targets.ts), brought up to date once a frame.
 let skyTargets = null,
   skyTargetsFrame = -1;
-function skyBoxes() {
-  if (!skyTargets && rapier) skyTargets = new SkyTargets(T, rapier);
-  if (skyTargets && skyTargetsFrame !== frameIndex) {
-    skyTargetsFrame = frameIndex;
-    skyTargets.sync(purgatoryTargets());
-  }
-  return skyTargets;
-}
-function nearestSkyHit(origin, dir, far) {
-  return skyBoxes()?.nearest(origin, dir, far) ?? null;
-}
-function skyBlastHits(point, radius) {
-  return skyBoxes()?.blast(point, radius) ?? [];
-}
-function reportSkyHits(shot, targets) {
-  if (targets.length) action('purgatory-hit', { shot, targets });
-}
 // Where each player on foot or at a turret stands, for blasts (src/combat/client/explosion.ts).
 function blastPilotPositions() {
   const out = [];
@@ -4569,36 +4578,7 @@ function blastPilotPositions() {
   return out;
 }
 // A shell's blast (src/combat/client/explosion.ts).
-const explosion = createExplosion({
-  T,
-  get snap() {
-    return snap;
-  },
-  get insects() {
-    return insects;
-  },
-  get localKills() {
-    return localKills;
-  },
-  get fleetModels() {
-    return fleetModels;
-  },
-  get effectSeen() {
-    return effectSeen;
-  },
-  get sound() {
-    return sound;
-  },
-  get combatEffects() {
-    return combatEffects;
-  },
-  solidRayDistance,
-  skyBlastHits,
-  reportSkyHits,
-  action,
-  damageEnemy,
-  pilotPositions: blastPilotPositions,
-});
+const explosion = createExplosion(clientState);
 const rapidImpacts = [];
 let nextRapidImpactReport = 0;
 function queueRapidImpact(_path, impact) {
@@ -4649,202 +4629,11 @@ function stepProjectiles(dt) {
 }
 // The material a bullet meets and the surface normal there, for the ricochet decision.
 // One slice of every live trail (src/combat/client/projectile-step.ts).
-const stepProjectileSlice = createProjectileStep({
-  T,
-  get trails() {
-    return trails;
-  },
-  get scene() {
-    return scene;
-  },
-  get camera() {
-    return camera;
-  },
-  get snap() {
-    return snap;
-  },
-  get respawnAt() {
-    return localPlayer.respawnAt;
-  },
-  get insects() {
-    return insects;
-  },
-  get localKills() {
-    return localKills;
-  },
-  get recentSkids() {
-    return recentSkids;
-  },
-  get hitEffects() {
-    return hitEffects;
-  },
-  get sound() {
-    return sound;
-  },
-  currentRoster,
-  solidTargets,
-  solidRayHit,
-  insectBoxes,
-  nearestSkyHit,
-  reportSkyHits,
-  explosion,
-  action,
-  damageEnemy,
-  queueRapidImpact,
-  stepBallisticVelocity,
-  updateTracer,
-});
+const stepProjectileSlice = createProjectileStep(clientState);
 
-const { physics } = createPilotStep({
-  get $() {
-    return $;
-  },
-  get airView() {
-    return airView;
-  },
-  get canCapture() {
-    return canCapture;
-  },
-  get colliders() {
-    return colliders;
-  },
-  get controlFocus() {
-    return controlFocus;
-  },
-  get crash() {
-    return crash;
-  },
-  get drivenVehicle() {
-    return drivenVehicle;
-  },
-  set drivenVehicle(value) {
-    drivenVehicle = value;
-  },
-  get fireHeavy() {
-    return fireHeavy;
-  },
-  get flightPassage() {
-    return flightPassage;
-  },
-  get flightTuning() {
-    return flightTuning;
-  },
-  get hasAmmo() {
-    return hasAmmo;
-  },
-  get keys() {
-    return keys;
-  },
-  get localMotion() {
-    return localMotion;
-  },
-  get localPlayer() {
-    return localPlayer;
-  },
-  get me() {
-    return me;
-  },
-  get mouseDirection() {
-    return mouseDirection;
-  },
-  get mouseFire() {
-    return mouseFire;
-  },
-  get office() {
-    return office;
-  },
-  get omega() {
-    return omega;
-  },
-  get rapier() {
-    return rapier;
-  },
-  get remainingFuel() {
-    return remainingFuel;
-  },
-  get shoot() {
-    return shoot;
-  },
-  get snap() {
-    return snap;
-  },
-  get sound() {
-    return sound;
-  },
-  get vel() {
-    return vel;
-  },
-});
+const { physics } = createPilotStep(clientState);
 
 const radar = $('radar').getContext('2d');
-function drawRadar() {
-  radar.clearRect(0, 0, 220, 220);
-  radar.fillStyle = '#54766640';
-  for (const box of colliders)
-    if (box.max.y > 0.01 && box.max.y < OFFICE_LAYOUT.bounds.ceiling * 0.9)
-      radar.fillRect(
-        110 + box.min.x / 0.04,
-        110 + (box.min.z / 0.04) * 0.88,
-        (box.max.x - box.min.x) / 0.04,
-        ((box.max.z - box.min.z) / 0.04) * 0.88,
-      );
-  groundDefenseUI.drawRadar(radar, snap?.groundDefense);
-  radar.strokeStyle = '#77988740';
-  radar.lineWidth = 1;
-  for (let i = 22; i < 220; i += 44) {
-    radar.beginPath();
-    radar.moveTo(i, 0);
-    radar.lineTo(i, 220);
-    radar.moveTo(0, i);
-    radar.lineTo(220, i);
-    radar.stroke();
-  }
-  function dot(p, c, r) {
-    radar.fillStyle = c;
-    radar.beginPath();
-    radar.arc(110 + p.x / 0.04, 110 + (p.z / 0.04) * 0.88, r, 0, Math.PI * 2);
-    radar.fill();
-  }
-  for (const station of stations.filter((s) => s.kind === 'radar')) {
-    const x = 110 + station.x / 0.04,
-      z = 110 + (station.z / 0.04) * 0.88;
-    radar.strokeStyle = '#a1d7bd65';
-    radar.beginPath();
-    radar.ellipse(x, z, 2 / 0.04, (2 / 0.04) * 0.88, 0, 0, Math.PI * 2);
-    radar.stroke();
-    const angle = performance.now() * 0.0006;
-    radar.beginPath();
-    radar.moveTo(x, z);
-    radar.lineTo(x + Math.cos(angle) * 50, z + Math.sin(angle) * 44);
-    radar.stroke();
-  }
-  dot(new T.Vector3(OFFICE_LAYOUT.bin.x, 0, OFFICE_LAYOUT.bin.z), '#eee5ae', 5);
-  for (const g of insects.values())
-    if (inRadarCoverage(g.position, stations)) dot(g.position, '#efaa74', 3);
-  for (const g of basePeople.values()) if (g.visible) dot(g.position, '#8abbb2', 2);
-  for (const g of others.values()) dot(g.position, '#8abbb2', 3);
-  for (const st of stations) dot(st, '#f5da91', 2);
-  const playerPosition =
-    stations[localPlayer.turret] ??
-    (localPlayer.onFoot && selfBase() ? baseWorld(selfBase()) : me.position);
-  dot(playerPosition, '#d5ef73', 4);
-  const heading =
-    localPlayer.turret >= 0
-      ? turretAim.yaw
-      : localPlayer.onFoot
-        ? groundView.yaw
-        : new T.Euler().setFromQuaternion(me.quaternion, 'YXZ').y;
-  const px = 110 + playerPosition.x / 0.04,
-    pz = 110 + (playerPosition.z / 0.04) * 0.88;
-  radar.strokeStyle = '#d5ef73';
-  radar.beginPath();
-  radar.moveTo(px, pz);
-  radar.lineTo(px - Math.sin(heading) * 10, pz - Math.cos(heading) * 10);
-  radar.stroke();
-  radar.font = '10px sans-serif';
-  radar.fillStyle = '#9fb9a5';
-  radar.fillText('RADAR / BUREAU 01', 9, 15);
-}
 let lastCountdownTick = null;
 let lastSwarmAudioAt = -Infinity;
 let activeSwarmAudioKeys = new Set();
@@ -5475,91 +5264,6 @@ function disposeCorpse(corpse) {
   corpse.g.traverse((o) => o.geometry?.dispose());
   for (const m of corpse.materials) m.dispose();
 }
-function fallEnemy(enemy) {
-  let g = insects.get(enemy);
-  if (!g) return;
-  insects.delete(enemy);
-  insectStatus.remove(enemy);
-  if (g.userData.instancedMidge || g.userData.instancedWalker || g.userData.instancedFlyer) {
-    // Only up to 80 fallen bodies need real meshes; living insects stay batched.
-    const corpse = insect(g.userData.enemyType);
-    // A walker falls in the stride it was taking.
-    if (g.userData.instancedWalker) corpse.userData.walk.pose(g.userData.walkPhase);
-    corpse.position.copy(g.position);
-    corpse.quaternion.copy(g.quaternion);
-    corpse.scale.copy(g.scale);
-    corpse.userData.velocity = g.userData.velocity;
-    g = corpse;
-  }
-  const clones = new Map();
-  g.traverse((o) => {
-    if (o.isMesh) {
-      if (!clones.has(o.material)) {
-        const m = o.material.clone();
-        m.transparent = true;
-        m.userData.fadeBase = m.opacity;
-        m.depthWrite = false;
-        clones.set(o.material, m);
-      }
-      o.material = clones.get(o.material);
-    }
-  });
-  for (const material of g.userData.disposables || []) material.dispose();
-  fallingEnemies.push({
-    g,
-    ground: !!currentRoster()[enemy]?.ground,
-    soundKey: 'fall:' + snap.wave + ':' + enemy,
-    sounded: false,
-    landed: false,
-    materials: [...clones.values()],
-    age: 0,
-    v: (g.userData.velocity || new T.Vector3())
-      .clone()
-      .clampLength(0, MAP.metres(30))
-      .multiplyScalar(0.4),
-  });
-  while (fallingEnemies.length > 80) disposeCorpse(fallingEnemies.shift());
-}
-function updateFallingEnemies(dt) {
-  for (let i = fallingEnemies.length - 1; i >= 0; i--) {
-    const c = fallingEnemies[i];
-    c.age += dt;
-    if (!c.ground && !c.sounded) {
-      c.sounded = true;
-      if (!localPlayer.respawnAt) sound.followOnce(c.soundKey, 'fall', c.g.position, { ref: 18 });
-    }
-    if (!c.ground && c.sounded && !localPlayer.respawnAt)
-      sound.moveFollowing(c.soundKey, c.g.position);
-
-    const previous = c.g.position.y;
-    c.v.y -= MAP.metres(REFERENCE.gravity) * dt;
-    c.v.multiplyScalar(Math.exp(-0.35 * dt));
-    c.g.position.addScaledVector(c.v, dt);
-    // The top of whatever it falls onto, from just above where it was.
-    const from = previous + INSECT_SCALE;
-    const floor = Math.max(
-      0,
-      solids()?.surfaceBelow(c.g.position.x, from, c.g.position.z, from + 1, 0) ?? 0,
-    );
-    if (c.g.position.y < floor + INSECT_SCALE * 0.25) {
-      c.g.position.y = floor + INSECT_SCALE * 0.25;
-      c.v.set(0, 0, 0);
-      if (!c.landed) {
-        c.landed = true;
-        sound.endFollowing(c.soundKey);
-      }
-    } else {
-      c.g.rotation.x += dt * 2.6;
-      c.g.rotation.z += dt * 1.7;
-    }
-    const opacity = Math.max(0, 1 - c.age / 4);
-    for (const m of c.materials) m.opacity = (m.userData.fadeBase ?? 1) * opacity;
-    if (c.age >= 4) {
-      disposeCorpse(c);
-      fallingEnemies.splice(i, 1);
-    }
-  }
-}
 
 // Issue #106: tracers no longer carry a per-vehicle colour.
 function vehicleColor() {
@@ -5718,134 +5422,7 @@ const {
   fireHeavy,
   heavyWorld,
   updateOrdnance,
-} = createHeavyWeapons({
-  get SHELL_COLORS() {
-    return SHELL_COLORS;
-  },
-  get accept() {
-    return accept;
-  },
-  get api() {
-    return api;
-  },
-  get baseArena() {
-    return baseArena;
-  },
-  get canCapture() {
-    return canCapture;
-  },
-  get clockOffset() {
-    return clockOffset;
-  },
-  get controlFocus() {
-    return controlFocus;
-  },
-  get currentRoster() {
-    return currentRoster;
-  },
-  get detonateLocalMissile() {
-    return detonateLocalMissile;
-  },
-  get displayedShots() {
-    return displayedShots;
-  },
-  get drivenVehicle() {
-    return drivenVehicle;
-  },
-  get groundMotion() {
-    return groundMotion;
-  },
-  get gunKicks() {
-    return gunKicks;
-  },
-  get id() {
-    return id;
-  },
-  get joined() {
-    return joined;
-  },
-  get keys() {
-    return keys;
-  },
-  get kickSeen() {
-    return kickSeen;
-  },
-  get localKills() {
-    return localKills;
-  },
-  get localMotion() {
-    return localMotion;
-  },
-  get localPlayer() {
-    return localPlayer;
-  },
-  get localShots() {
-    return localShots;
-  },
-  get makeBomb() {
-    return makeBomb;
-  },
-  get me() {
-    return me;
-  },
-  get missileExhaust() {
-    return missileExhaust;
-  },
-  get notify() {
-    return notify;
-  },
-  get ordnanceModels() {
-    return ordnanceModels;
-  },
-  get predictedReadyAt() {
-    return predictedReadyAt;
-  },
-  get predictedReloads() {
-    return predictedReloads;
-  },
-  get reloadKey() {
-    return reloadKey;
-  },
-  get reloadNow() {
-    return reloadNow;
-  },
-  get remoteMotion() {
-    return remoteMotion;
-  },
-  get rocketSides() {
-    return rocketSides;
-  },
-  get scene() {
-    return scene;
-  },
-  get serverClock() {
-    return serverClock;
-  },
-  get shotSequence() {
-    return shotSequence;
-  },
-  set shotSequence(value) {
-    shotSequence = value;
-  },
-  get snap() {
-    return snap;
-  },
-  get solids() {
-    return solids;
-  },
-  get sound() {
-    return sound;
-  },
-  get updateLocalHeavy() {
-    return updateLocalHeavy;
-  },
-  get vel() {
-    return vel;
-  },
-  get weaponDirection() {
-    return weaponDirection;
-  },
-});
+} = createHeavyWeapons(clientState);
 
 function heliGunnerView(mount, dir, up) {
   mount.updateWorldMatrix(true, true);
@@ -6054,212 +5631,6 @@ const missileExhaust = new MissileExhaust(T, scene);
 
 const contextHUD = new ContextHUD($('contextHUD'));
 const reloadHUD = new ReloadHUD($('reloadArcs'));
-function updateContextHUD() {
-  const modal = !canCapture();
-  const model =
-    joined && !modal
-      ? equipmentHUD({
-          vehicle: localPlayer.vehicle,
-          seat: localPlayer.seat,
-          turret: localPlayer.turret >= 0,
-          station: stations[localPlayer.turret]?.kind || 'dca',
-          stationAmmo: stations[localPlayer.turret]?.ammo ?? 0,
-          dead: !!localPlayer.respawnAt,
-          hp:
-            localPlayer.seat === 'pilot'
-              ? localPlayer.hp
-              : (localPlayer.vehicle?.state.hp ?? localPlayer.hp),
-          speed: vel.length(),
-          altitude: Math.max(0, me.position.y),
-          gas: localPlayer.gas,
-          fuel: remainingFuel(),
-          ammo: localPlayer.vehicle
-            ? aircraftFire.available(
-                localPlayer.vehicle.id,
-                localPlayer.seat,
-                localPlayer.vehicle.supplies,
-                currentAmmoKey(),
-              )
-            : 0,
-          shell: localPlayer.selectedShell,
-          range: localPlayer.flakRange,
-          proximity: localPlayer.mobileProximity,
-          ready:
-            localPlayer.turret >= 0
-              ? performance.now() >= (turrets[localPlayer.turret]?.userData.shotAt ?? 0)
-              : !localPlayer.vehicle ||
-                reloadNow() >=
-                  nextHeavyTime(
-                    localPlayer.vehicle,
-                    localPlayer.vehicle.type === 'tank'
-                      ? localPlayer.selectedShell
-                      : currentAmmoKey() === 'rocket'
-                        ? 'rocket'
-                        : currentAmmoKey() === 'missile'
-                          ? 'missile'
-                          : 'bomb',
-                  ),
-          stall: !$('stallWarning').classList.contains('hidden'),
-        })
-      : null;
-  contextHUD.update(model);
-  let arcs =
-    !modal && !localPlayer.respawnAt
-      ? seatReloads({
-          vehicle: localPlayer.vehicle,
-          seat: localPlayer.seat,
-          now: reloadNow(),
-          fireRate: snap?.balance?.fireRate ?? 1,
-          automaticCooldown: localPlayer.cooldown,
-          predicted: (weapon) => predictedReadyAt(localPlayer.vehicle, weapon),
-          missileInFlight: !!activeMissile(),
-        })
-      : [];
-  if (!modal && !localPlayer.respawnAt && localPlayer.turret >= 0) {
-    const station = stations[localPlayer.turret],
-      gun = turrets[localPlayer.turret];
-    const duration =
-      ((station?.kind === 'antitank'
-        ? HEAVY.antitank.interval
-        : (FIXED_DCA[station?.kind]?.interval ?? FORTIFICATIONS[station?.kind]?.interval ?? 0.09)) *
-        1000) /
-      (snap?.balance?.fireRate ?? 1);
-    arcs = [
-      {
-        weapon: station?.kind || 'dca',
-        progress: reloadProgress(performance.now(), gun?.userData.shotAt || 0, duration),
-      },
-    ];
-  }
-  reloadHUD.update(arcs);
-  const stats =
-    !modal && !localPlayer.respawnAt
-      ? cursorStats({
-          vehicle: localPlayer.vehicle,
-          seat: localPlayer.seat,
-          hp:
-            localPlayer.seat === 'pilot'
-              ? Math.min(localPlayer.hp, localPlayer.vehicle?.state.hp ?? localPlayer.hp)
-              : (localPlayer.vehicle?.state.hp ?? localPlayer.hp),
-          speed: Math.hypot(
-            ...(localPlayer.seat === 'pilot'
-              ? vel.toArray()
-              : localPlayer.vehicle?.state.v || [0, 0, 0]),
-          ),
-          ammo: localPlayer.vehicle
-            ? aircraftFire.available(
-                localPlayer.vehicle.id,
-                localPlayer.seat,
-                localPlayer.vehicle.supplies,
-                currentAmmoKey(),
-              )
-            : 0,
-        })
-      : null;
-  const alerts =
-    localPlayer.vehicle && !localPlayer.respawnAt
-      ? reserveAlerts({
-          ...localPlayer.vehicle,
-          state: { ...localPlayer.vehicle.state, hp: stats?.hp ?? localPlayer.vehicle.state.hp },
-          supplies: { ...localPlayer.vehicle.supplies, fuel: remainingFuel() },
-        })
-      : [];
-  if (localPlayer.turret >= 0 && !localPlayer.respawnAt)
-    alerts.push(
-      ...reserveAlerts({
-        type: 'dca',
-        state: { hp: localPlayer.hp },
-        supplies: { ammo: { cannon: stations[localPlayer.turret]?.ammo ?? 0 } },
-      }),
-    );
-  if (localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot') {
-    const status = missileStatus(
-      localPlayer.vehicle,
-      snap?.ordnance || [],
-      Date.now() + clockOffset,
-    );
-    if (status) alerts.push(status);
-  }
-  $('reserveAlerts').replaceChildren(
-    ...alerts.map((text) => {
-      const line = document.createElement('div');
-      line.textContent = text;
-      return line;
-    }),
-  );
-  $('cursorStats').classList.toggle('hidden', !stats);
-  if (stats) {
-    $('cursorSpeed').textContent = formatSpeed(stats.speed);
-    $('cursorHealth').textContent = Math.ceil(stats.hp) + ' PV';
-    $('cursorAmmo').textContent = cursorAmmoText({
-      vehicle: localPlayer.vehicle,
-      seat: localPlayer.seat,
-      ammo: stats.ammo,
-      proximity: localPlayer.mobileProximity,
-      guiding: !!activeMissile(),
-    });
-    setBar($('cursorHPbar'), stats.hp, vehicleMaxHP(localPlayer.vehicle?.type));
-    setBar(
-      $('cursorAmmoBar'),
-      stats.ammo,
-      Math.max(1, ammoCapacity(localPlayer.vehicle.type, currentAmmoKey(), snap.balance)),
-    );
-    $('cursorAmmoBar').classList.toggle(
-      'hidden',
-      ammoCapacity(localPlayer.vehicle.type, currentAmmoKey(), snap.balance) <= 0,
-    );
-    const fuelPercent = Math.max(
-      0,
-      Math.min(100, (remainingFuel() / (300 * (snap.balance?.fuel ?? 1))) * 100),
-    );
-    const power = Math.max(
-      0,
-      Math.min(
-        100,
-        (localPlayer.seat === 'pilot' ? localPlayer.gas : localPlayer.vehicle.state.gas || 0) * 100,
-      ),
-    );
-    setBar($('cursorFuel'), fuelPercent, 100);
-    setGaugeLabel($('cursorFuelLabel'), 'Carburant ', Math.round(fuelPercent) + ' %');
-    setBar($('cursorGas'), power, 100);
-    setGaugeLabel($('cursorGasLabel'), 'Gaz ', Math.round(power) + ' %');
-    $('cursorStats').style.left = 'calc(' + ($('crosshair').style.left || '50%') + ' + 30px)';
-    $('cursorStats').style.top = 'calc(' + ($('crosshair').style.top || '50%') + ' + 22px)';
-  }
-  $('commandHelp').classList.toggle('hidden', !joined);
-  // No bank nor workshop in Saint Pierre's sky (docs/purgatory-sky.md).
-  for (const button of ['shopOpen', 'bankOpen']) $(button).hidden = inHeaven();
-  const builder = castorBuilder(),
-    castorBuilding = !!builder;
-  $('commandHelp').textContent = controlHints({
-    vehicle: localPlayer.vehicle,
-    seat: localPlayer.seat,
-    station: localPlayer.turret >= 0 ? stations[localPlayer.turret]?.kind || 'dca' : null,
-    dead: !!localPlayer.respawnAt,
-    heaven: inHeaven(),
-    airborne: selfBase()?.grounded === false,
-    placing: placingEquipment,
-    observing: spectating,
-    build: groundDefenseUI.available(),
-    wheel: !!groundDefenseUI.radial,
-    building: groundDefenseUI.active
-      ? {
-          mode: groundDefenseUI.mode,
-          castor: castorBuilding,
-          air: !!builder?.air,
-          anchored: !!(castorBuilding ? groundDefenseUI.trailAnchor : groundDefenseUI.anchor),
-        }
-      : null,
-  });
-  const range = model?.readout;
-  $('aimRange').classList.toggle('hidden', !range);
-  if (range) {
-    $('aimDistance').textContent = formatDistance(MAP.metres(range.metres));
-    $('aimGauge').value = range.fraction;
-    $('aimRange').style.left = `calc(${$('crosshair').style.left || '50%'} + 25px)`;
-    $('aimRange').style.top = `calc(${$('crosshair').style.top || '50%'} + 18px)`;
-  }
-}
 const flightTuningUI = new FlightTuningUI({
   root: $('flightSettingsPanel'),
   document,
@@ -6594,49 +5965,6 @@ function setGaugeLabel(element, label, value) {
   strong.textContent = value;
   element.replaceChildren(label, strong);
 }
-function updateTankReticle() {
-  const shown =
-    joined &&
-    !spectating &&
-    localPlayer.vehicle?.type === 'tank' &&
-    localPlayer.seat === 'cannon' &&
-    !keys.KeyC &&
-    !localPlayer.respawnAt &&
-    canCapture();
-  const root = $('tankReticle');
-  root.classList.toggle('hidden', !shown);
-  if (!shown) return;
-  const direction = weaponDirection(),
-    weapon =
-      availableShell(localPlayer.vehicle.supplies.ammo, localPlayer.selectedShell) ||
-      localPlayer.selectedShell;
-  const carrier = localPlayer.vehicle.state.v,
-    key = JSON.stringify([
-      weapon,
-      direction.toArray().map((n) => Math.round(n * 100)),
-      carrier.map((n) => Math.round(n * 1000)),
-      camera.fov,
-      innerWidth,
-      innerHeight,
-    ]);
-  if (reticleKey === key) return;
-  reticleKey = key;
-  root.replaceChildren();
-  const origin = me.userData.turrets[0].userData.muzzle.getWorldPosition(new T.Vector3());
-  let previousLabelY = -Infinity;
-  for (const mark of ballisticMarks(weapon, direction.toArray(), carrier)) {
-    const projected = origin.clone().add(new T.Vector3().fromArray(mark.point)).project(camera);
-    if (Math.abs(projected.y) > 0.9 || Math.abs(projected.x) > 0.9 || projected.z > 1) continue;
-    const pixelY = ((50 - projected.y * 50) * innerHeight) / 100;
-    if (Math.abs(pixelY - innerHeight / 2) < 12 || Math.abs(pixelY - previousLabelY) < 14) continue;
-    previousLabelY = pixelY;
-    const tick = document.createElement('span');
-    tick.textContent = '— ' + formatDistance(mark.metres);
-    tick.style.left = 'calc(' + (50 + projected.x * 50) + '% + 12px)';
-    tick.style.top = 50 - projected.y * 50 + '%';
-    root.append(tick);
-  }
-}
 
 function freezeObservation(realm) {
   observationRealm = realm;
@@ -6704,19 +6032,6 @@ function endDeathSequence() {
   deathSequence = null;
   $('deathFade').style.opacity = 0;
 }
-async function enterPurgatory() {
-  const self = snap?.pilots.find((p) => p.id === id);
-  if (enteringPurgatory || !self?.state.awaitingPurgatory) return;
-  enteringPurgatory = true;
-  try {
-    accept(await api('enter-purgatory', { id, incarnation: self.incarnation }));
-  } catch (e) {
-    notify(e.message, 3);
-    if (deathSequence) deathSequence.sent = false; // tried again next frame
-  } finally {
-    enteringPurgatory = false;
-  }
-}
 function updateDeathSequence(dt) {
   const d = deathSequence;
   if (!d) return;
@@ -6749,26 +6064,6 @@ function updateDeathSequence(dt) {
   }
   $('deathFade').style.opacity = String(Math.max(0, Math.min(1, black)));
 }
-// The real insect model, standing in the purgatory queue: the rig faces -Z, the
-// soul's heading is +Z, so it sits in a turned pivot, and it is fitted to the
-// soul's size (the office scale would make a rat fill the room).
-function soulInsect(type = 'midge') {
-  if (!ENEMY_TYPES[type]) type = 'midge';
-  const outer = new T.Group(),
-    model = insect(type);
-  model.rotation.y = Math.PI;
-  outer.add(model);
-  outer.updateMatrixWorld(true);
-  const size = new T.Box3().setFromObject(model).getSize(new T.Vector3()),
-    longest = Math.max(size.x, size.z, 1e-6),
-    wanted = Math.min(1.9, Math.max(0.45, 0.8 * Math.sqrt(ENEMY_TYPES[type].size)));
-  model.scale.multiplyScalar(wanted / longest);
-  // Sized in the purgatory's local units, drawn in the world.
-  outer.scale.setScalar(PURGATORY_FRAME.unit);
-  outer.userData.disposables = model.userData.disposables;
-  outer.userData.animate = (dt, info) => model.userData.animate?.(dt, info);
-  return outer;
-}
 
 // Life bars of Saint Pierre and the guard: hurt at their posts, or as souls in the queue.
 function staffStatus(arena, view, now, keep) {
@@ -6784,62 +6079,6 @@ function staffStatus(arena, view, now, keep) {
       keep.add('staff:' + role);
     }
   }
-}
-/** Saint Pierre's and the guard's souls in the queue, when killed (docs/purgatory-sky.md). */
-function staffSouls(arena) {
-  const soul = (role) => {
-    const b = arena?.bodies.find((b) => !b.gone && b.enemyType === role);
-    return b ? { x: b.x, z: b.z, face: b.face } : null;
-  };
-  return { saintSoul: soul('saint'), guardSoul: soul('vipGuard') };
-}
-function observedPurgatory(dt) {
-  const arena = snap?.arena;
-  const served = arena ? deskOccupant(arena) : null;
-  purgatory.update(dt, performance.now(), {
-    saintX: saintWindowX(served),
-    vip: false,
-    servedAt: served ? { x: served.x, z: served.z } : null,
-    stamping: served?.kind === 'enemy' && served.served > 0,
-    ...staffSouls(arena),
-  });
-  const active = new Set();
-  for (const body of arena?.bodies || []) {
-    // Saint Pierre and the guard walk as themselves (purgatory.update).
-    if (body.entity === id || body.gone || isStaff(body.enemyType)) continue;
-    active.add(body.id);
-    let model = soulMeshes.get(body.id);
-    if (!model) {
-      model =
-        body.kind === 'player'
-          ? makeWalker(body.entity, WALK_WORLDS.purgatory)
-          : soulInsect(body.enemyType);
-      purgScene.add(model);
-      soulMeshes.set(body.id, model);
-      model.rotation.y = body.face || 0;
-    }
-    model.position.copy(purgWorld(body));
-    if (body.kind === 'player') model.position.y = body.y ?? PURGATORY_FRAME.originY;
-    else model.position.y = purgatory.hover;
-    if (body.kind === 'player') poseWalker(model, body, dt);
-    else model.userData.animate?.(dt, { speed: walkSpeed(WALK_WORLDS.purgatory, body) });
-  }
-  for (const [key, model] of soulMeshes)
-    if (!active.has(key)) {
-      purgScene.remove(model);
-      soulMeshes.delete(key);
-    }
-  const keep = new Set(
-    (arena?.bodies || []).filter((b) => b.kind === 'enemy' && !b.gone).map((b) => b.id),
-  );
-  const view = spectating && observationCamera ? observationCamera : camera;
-  for (const b of arena?.bodies || []) {
-    const g = soulMeshes.get(b.id);
-    if (g && b.kind === 'enemy' && !b.gone)
-      soulStatus.update(b.id, g, b.health, b.maxHealth || 100, view, performance.now() / 1000);
-  }
-  staffStatus(arena, view, performance.now(), keep);
-  soulStatus.keep(keep);
 }
 
 // Shader programs are compiled the first time a material is drawn, which froze

@@ -1,0 +1,445 @@
+// @ts-nocheck -- moved as is from client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
+import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
+import { HEAVY } from '../../combat/armament.ts';
+import { MAP } from '../../common/scale.ts';
+import { OFFICE_LAYOUT } from '../../office/layout.ts';
+import * as T from 'three/webgpu';
+import { ammoCapacity } from '../../economy/logistics.ts';
+import { availableShell } from '../../combat/armament.ts';
+import { ballisticMarks } from '../../combat/tank-reticle.ts';
+import { baseWorld } from '../../office/base.ts';
+import { controlHints } from './live-hud.ts';
+import { cursorAmmoText } from './live-hud.ts';
+import { cursorStats } from './live-hud.ts';
+import { equipmentHUD } from './hud.ts';
+import { formatDistance } from '../../common/units.ts';
+import { formatSpeed } from '../../common/units.ts';
+import { hullGunDirection } from '../../vehicles/hull-gun.ts';
+import { inRadarCoverage } from '../../economy/logistics.ts';
+import { isPassengerSeat } from '../../vehicles/fleet.ts';
+import { missileStatus } from '../../economy/reserve-feedback.ts';
+import { reloadProgress } from '../../combat/client/reload-hud.ts';
+import { reserveAlerts } from '../../economy/reserve-feedback.ts';
+import { seatReloads } from '../../combat/client/reload-hud.ts';
+import { vehicleMaxHP } from '../../vehicles/fleet.ts';
+
+/** What these functions read from the game: $, activeMissile, airView, aircraftFire, basePeople, camera, canCapture, canvas, castorBuilder, castorTopView, clockOffset, colliders, contextHUD, controlFocus, currentAmmoKey, groundDefenseUI, groundView, inHeaven, insects, joined, keys, localPlayer, me, mouseDirection, nextHeavyTime, others, placingEquipment, predictedReadyAt, radar, reloadHUD, reloadNow, remainingFuel, reticleKey, selfBase, setBar, setGaugeLabel, snap, spectating, stations, topCursor, turretAim, turrets, vel, walkingSight, weaponDirection. */
+export function createHudFrame(ctx) {
+  function updateAimHUD() {
+    const enabled =
+      ctx.joined &&
+      !ctx.spectating &&
+      !ctx.localPlayer.respawnAt &&
+      !ctx.localPlayer.onFoot &&
+      ctx.localPlayer.turret < 0 &&
+      ctx.controlFocus.active &&
+      !isPassengerSeat(ctx.localPlayer.seat);
+    const aim = ctx.$('mouseAim'),
+      gun = ctx.$('crosshair');
+    // On foot the single sight is the main one (the dot), as in every vehicle.
+    const walking =
+      ctx.joined &&
+      !ctx.spectating &&
+      !ctx.localPlayer.respawnAt &&
+      ctx.localPlayer.onFoot &&
+      !ctx.localPlayer.vehicle &&
+      ctx.localPlayer.turret < 0;
+    if (walking !== ctx.walkingSight) {
+      ctx.walkingSight = walking;
+      if (!walking) gun.classList.remove('hidden');
+    }
+    if (walking) {
+      aim.classList.remove('hidden', 'offscreen');
+      aim.style.left = '50%';
+      aim.style.top = '50%';
+      gun.classList.add('hidden');
+      ctx.$('mouseHint').classList.add('hidden');
+      return;
+    }
+    // Vertical view: no mouse steering; the gun sight marks the drop point.
+    aim.classList.toggle('hidden', !enabled || ctx.airView());
+    ctx.$('mouseHint').classList.toggle('hidden', !enabled);
+    ctx.canvas.classList.toggle('mouseFlight', document.pointerLockElement === ctx.canvas);
+    if (!enabled) {
+      gun.style.left = '50%';
+      gun.style.top = '50%';
+      return;
+    }
+    function place(el, direction) {
+      if (ctx.airView()) {
+        el.classList.remove('offscreen');
+        el.style.left = '50%';
+        el.style.top = '50%';
+        return;
+      }
+      if (ctx.castorTopView()) {
+        el.classList.remove('offscreen');
+        el.style.left = (ctx.topCursor.x * 0.5 + 0.5) * innerWidth + 'px';
+        el.style.top = (-0.5 * ctx.topCursor.y + 0.5) * innerHeight + 'px';
+        return;
+      }
+      const point = ctx.me.position.clone().addScaledVector(direction, 100);
+      const front = point.clone().applyMatrix4(ctx.camera.matrixWorldInverse).z < 0;
+      point.project(ctx.camera);
+      el.classList.toggle('offscreen', !front || Math.abs(point.x) > 1 || Math.abs(point.y) > 1);
+      el.style.left =
+        T.MathUtils.clamp((point.x * 0.5 + 0.5) * innerWidth, 18, innerWidth - 18) + 'px';
+      el.style.top =
+        T.MathUtils.clamp((-0.5 * point.y + 0.5) * innerHeight, 80, innerHeight - 18) + 'px';
+    }
+    ctx.camera.updateMatrixWorld();
+    place(aim, ctx.mouseDirection);
+    place(
+      gun,
+      ctx.localPlayer.vehicle?.type === 'castor'
+        ? ctx.mouseDirection
+        : ctx.localPlayer.vehicle?.type === 'tank'
+          ? hullGunDirection(T, ctx.me.quaternion, ctx.mouseDirection)
+          : new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion),
+    );
+  }
+  function drawRadar() {
+    ctx.radar.clearRect(0, 0, 220, 220);
+    ctx.radar.fillStyle = '#54766640';
+    for (const box of ctx.colliders)
+      if (box.max.y > 0.01 && box.max.y < OFFICE_LAYOUT.bounds.ceiling * 0.9)
+        ctx.radar.fillRect(
+          110 + box.min.x / 0.04,
+          110 + (box.min.z / 0.04) * 0.88,
+          (box.max.x - box.min.x) / 0.04,
+          ((box.max.z - box.min.z) / 0.04) * 0.88,
+        );
+    ctx.groundDefenseUI.drawRadar(ctx.radar, ctx.snap?.groundDefense);
+    ctx.radar.strokeStyle = '#77988740';
+    ctx.radar.lineWidth = 1;
+    for (let i = 22; i < 220; i += 44) {
+      ctx.radar.beginPath();
+      ctx.radar.moveTo(i, 0);
+      ctx.radar.lineTo(i, 220);
+      ctx.radar.moveTo(0, i);
+      ctx.radar.lineTo(220, i);
+      ctx.radar.stroke();
+    }
+    function dot(p, c, r) {
+      ctx.radar.fillStyle = c;
+      ctx.radar.beginPath();
+      ctx.radar.arc(110 + p.x / 0.04, 110 + (p.z / 0.04) * 0.88, r, 0, Math.PI * 2);
+      ctx.radar.fill();
+    }
+    for (const station of ctx.stations.filter((s) => s.kind === 'radar')) {
+      const x = 110 + station.x / 0.04,
+        z = 110 + (station.z / 0.04) * 0.88;
+      ctx.radar.strokeStyle = '#a1d7bd65';
+      ctx.radar.beginPath();
+      ctx.radar.ellipse(x, z, 2 / 0.04, (2 / 0.04) * 0.88, 0, 0, Math.PI * 2);
+      ctx.radar.stroke();
+      const angle = performance.now() * 0.0006;
+      ctx.radar.beginPath();
+      ctx.radar.moveTo(x, z);
+      ctx.radar.lineTo(x + Math.cos(angle) * 50, z + Math.sin(angle) * 44);
+      ctx.radar.stroke();
+    }
+    dot(new T.Vector3(OFFICE_LAYOUT.bin.x, 0, OFFICE_LAYOUT.bin.z), '#eee5ae', 5);
+    for (const g of ctx.insects.values())
+      if (inRadarCoverage(g.position, ctx.stations)) dot(g.position, '#efaa74', 3);
+    for (const g of ctx.basePeople.values()) if (g.visible) dot(g.position, '#8abbb2', 2);
+    for (const g of ctx.others.values()) dot(g.position, '#8abbb2', 3);
+    for (const st of ctx.stations) dot(st, '#f5da91', 2);
+    const playerPosition =
+      ctx.stations[ctx.localPlayer.turret] ??
+      (ctx.localPlayer.onFoot && ctx.selfBase() ? baseWorld(ctx.selfBase()) : ctx.me.position);
+    dot(playerPosition, '#d5ef73', 4);
+    const heading =
+      ctx.localPlayer.turret >= 0
+        ? ctx.turretAim.yaw
+        : ctx.localPlayer.onFoot
+          ? ctx.groundView.yaw
+          : new T.Euler().setFromQuaternion(ctx.me.quaternion, 'YXZ').y;
+    const px = 110 + playerPosition.x / 0.04,
+      pz = 110 + (playerPosition.z / 0.04) * 0.88;
+    ctx.radar.strokeStyle = '#d5ef73';
+    ctx.radar.beginPath();
+    ctx.radar.moveTo(px, pz);
+    ctx.radar.lineTo(px - Math.sin(heading) * 10, pz - Math.cos(heading) * 10);
+    ctx.radar.stroke();
+    ctx.radar.font = '10px sans-serif';
+    ctx.radar.fillStyle = '#9fb9a5';
+    ctx.radar.fillText('RADAR / BUREAU 01', 9, 15);
+  }
+  function updateContextHUD() {
+    const modal = !ctx.canCapture();
+    const model =
+      ctx.joined && !modal
+        ? equipmentHUD({
+            vehicle: ctx.localPlayer.vehicle,
+            seat: ctx.localPlayer.seat,
+            turret: ctx.localPlayer.turret >= 0,
+            station: ctx.stations[ctx.localPlayer.turret]?.kind || 'dca',
+            stationAmmo: ctx.stations[ctx.localPlayer.turret]?.ammo ?? 0,
+            dead: !!ctx.localPlayer.respawnAt,
+            hp:
+              ctx.localPlayer.seat === 'pilot'
+                ? ctx.localPlayer.hp
+                : (ctx.localPlayer.vehicle?.state.hp ?? ctx.localPlayer.hp),
+            speed: ctx.vel.length(),
+            altitude: Math.max(0, ctx.me.position.y),
+            gas: ctx.localPlayer.gas,
+            fuel: ctx.remainingFuel(),
+            ammo: ctx.localPlayer.vehicle
+              ? ctx.aircraftFire.available(
+                  ctx.localPlayer.vehicle.id,
+                  ctx.localPlayer.seat,
+                  ctx.localPlayer.vehicle.supplies,
+                  ctx.currentAmmoKey(),
+                )
+              : 0,
+            shell: ctx.localPlayer.selectedShell,
+            range: ctx.localPlayer.flakRange,
+            proximity: ctx.localPlayer.mobileProximity,
+            ready:
+              ctx.localPlayer.turret >= 0
+                ? performance.now() >= (ctx.turrets[ctx.localPlayer.turret]?.userData.shotAt ?? 0)
+                : !ctx.localPlayer.vehicle ||
+                  ctx.reloadNow() >=
+                    ctx.nextHeavyTime(
+                      ctx.localPlayer.vehicle,
+                      ctx.localPlayer.vehicle.type === 'tank'
+                        ? ctx.localPlayer.selectedShell
+                        : ctx.currentAmmoKey() === 'rocket'
+                          ? 'rocket'
+                          : ctx.currentAmmoKey() === 'missile'
+                            ? 'missile'
+                            : 'bomb',
+                    ),
+            stall: !ctx.$('stallWarning').classList.contains('hidden'),
+          })
+        : null;
+    ctx.contextHUD.update(model);
+    let arcs =
+      !modal && !ctx.localPlayer.respawnAt
+        ? seatReloads({
+            vehicle: ctx.localPlayer.vehicle,
+            seat: ctx.localPlayer.seat,
+            now: ctx.reloadNow(),
+            fireRate: ctx.snap?.balance?.fireRate ?? 1,
+            automaticCooldown: ctx.localPlayer.cooldown,
+            predicted: (weapon) => ctx.predictedReadyAt(ctx.localPlayer.vehicle, weapon),
+            missileInFlight: !!ctx.activeMissile(),
+          })
+        : [];
+    if (!modal && !ctx.localPlayer.respawnAt && ctx.localPlayer.turret >= 0) {
+      const station = ctx.stations[ctx.localPlayer.turret],
+        gun = ctx.turrets[ctx.localPlayer.turret];
+      const duration =
+        ((station?.kind === 'antitank'
+          ? HEAVY.antitank.interval
+          : (FIXED_DCA[station?.kind]?.interval ??
+            FORTIFICATIONS[station?.kind]?.interval ??
+            0.09)) *
+          1000) /
+        (ctx.snap?.balance?.fireRate ?? 1);
+      arcs = [
+        {
+          weapon: station?.kind || 'dca',
+          progress: reloadProgress(performance.now(), gun?.userData.shotAt || 0, duration),
+        },
+      ];
+    }
+    ctx.reloadHUD.update(arcs);
+    const stats =
+      !modal && !ctx.localPlayer.respawnAt
+        ? cursorStats({
+            vehicle: ctx.localPlayer.vehicle,
+            seat: ctx.localPlayer.seat,
+            hp:
+              ctx.localPlayer.seat === 'pilot'
+                ? Math.min(
+                    ctx.localPlayer.hp,
+                    ctx.localPlayer.vehicle?.state.hp ?? ctx.localPlayer.hp,
+                  )
+                : (ctx.localPlayer.vehicle?.state.hp ?? ctx.localPlayer.hp),
+            speed: Math.hypot(
+              ...(ctx.localPlayer.seat === 'pilot'
+                ? ctx.vel.toArray()
+                : ctx.localPlayer.vehicle?.state.v || [0, 0, 0]),
+            ),
+            ammo: ctx.localPlayer.vehicle
+              ? ctx.aircraftFire.available(
+                  ctx.localPlayer.vehicle.id,
+                  ctx.localPlayer.seat,
+                  ctx.localPlayer.vehicle.supplies,
+                  ctx.currentAmmoKey(),
+                )
+              : 0,
+          })
+        : null;
+    const alerts =
+      ctx.localPlayer.vehicle && !ctx.localPlayer.respawnAt
+        ? reserveAlerts({
+            ...ctx.localPlayer.vehicle,
+            state: {
+              ...ctx.localPlayer.vehicle.state,
+              hp: stats?.hp ?? ctx.localPlayer.vehicle.state.hp,
+            },
+            supplies: { ...ctx.localPlayer.vehicle.supplies, fuel: ctx.remainingFuel() },
+          })
+        : [];
+    if (ctx.localPlayer.turret >= 0 && !ctx.localPlayer.respawnAt)
+      alerts.push(
+        ...reserveAlerts({
+          type: 'dca',
+          state: { hp: ctx.localPlayer.hp },
+          supplies: { ammo: { cannon: ctx.stations[ctx.localPlayer.turret]?.ammo ?? 0 } },
+        }),
+      );
+    if (ctx.localPlayer.vehicle?.type === 'helicopter' && ctx.localPlayer.seat === 'copilot') {
+      const status = missileStatus(
+        ctx.localPlayer.vehicle,
+        ctx.snap?.ordnance || [],
+        Date.now() + ctx.clockOffset,
+      );
+      if (status) alerts.push(status);
+    }
+    ctx.$('reserveAlerts').replaceChildren(
+      ...alerts.map((text) => {
+        const line = document.createElement('div');
+        line.textContent = text;
+        return line;
+      }),
+    );
+    ctx.$('cursorStats').classList.toggle('hidden', !stats);
+    if (stats) {
+      ctx.$('cursorSpeed').textContent = formatSpeed(stats.speed);
+      ctx.$('cursorHealth').textContent = Math.ceil(stats.hp) + ' PV';
+      ctx.$('cursorAmmo').textContent = cursorAmmoText({
+        vehicle: ctx.localPlayer.vehicle,
+        seat: ctx.localPlayer.seat,
+        ammo: stats.ammo,
+        proximity: ctx.localPlayer.mobileProximity,
+        guiding: !!ctx.activeMissile(),
+      });
+      ctx.setBar(ctx.$('cursorHPbar'), stats.hp, vehicleMaxHP(ctx.localPlayer.vehicle?.type));
+      ctx.setBar(
+        ctx.$('cursorAmmoBar'),
+        stats.ammo,
+        Math.max(
+          1,
+          ammoCapacity(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey(), ctx.snap.balance),
+        ),
+      );
+      ctx
+        .$('cursorAmmoBar')
+        .classList.toggle(
+          'hidden',
+          ammoCapacity(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey(), ctx.snap.balance) <= 0,
+        );
+      const fuelPercent = Math.max(
+        0,
+        Math.min(100, (ctx.remainingFuel() / (300 * (ctx.snap.balance?.fuel ?? 1))) * 100),
+      );
+      const power = Math.max(
+        0,
+        Math.min(
+          100,
+          (ctx.localPlayer.seat === 'pilot'
+            ? ctx.localPlayer.gas
+            : ctx.localPlayer.vehicle.state.gas || 0) * 100,
+        ),
+      );
+      ctx.setBar(ctx.$('cursorFuel'), fuelPercent, 100);
+      ctx.setGaugeLabel(ctx.$('cursorFuelLabel'), 'Carburant ', Math.round(fuelPercent) + ' %');
+      ctx.setBar(ctx.$('cursorGas'), power, 100);
+      ctx.setGaugeLabel(ctx.$('cursorGasLabel'), 'Gaz ', Math.round(power) + ' %');
+      ctx.$('cursorStats').style.left =
+        'calc(' + (ctx.$('crosshair').style.left || '50%') + ' + 30px)';
+      ctx.$('cursorStats').style.top =
+        'calc(' + (ctx.$('crosshair').style.top || '50%') + ' + 22px)';
+    }
+    ctx.$('commandHelp').classList.toggle('hidden', !ctx.joined);
+    // No bank nor workshop in Saint Pierre's sky (docs/purgatory-sky.md).
+    for (const button of ['shopOpen', 'bankOpen']) ctx.$(button).hidden = ctx.inHeaven();
+    const builder = ctx.castorBuilder(),
+      castorBuilding = !!builder;
+    ctx.$('commandHelp').textContent = controlHints({
+      vehicle: ctx.localPlayer.vehicle,
+      seat: ctx.localPlayer.seat,
+      station:
+        ctx.localPlayer.turret >= 0 ? ctx.stations[ctx.localPlayer.turret]?.kind || 'dca' : null,
+      dead: !!ctx.localPlayer.respawnAt,
+      heaven: ctx.inHeaven(),
+      airborne: ctx.selfBase()?.grounded === false,
+      placing: ctx.placingEquipment,
+      observing: ctx.spectating,
+      build: ctx.groundDefenseUI.available(),
+      wheel: !!ctx.groundDefenseUI.radial,
+      building: ctx.groundDefenseUI.active
+        ? {
+            mode: ctx.groundDefenseUI.mode,
+            castor: castorBuilding,
+            air: !!builder?.air,
+            anchored: !!(castorBuilding
+              ? ctx.groundDefenseUI.trailAnchor
+              : ctx.groundDefenseUI.anchor),
+          }
+        : null,
+    });
+    const range = model?.readout;
+    ctx.$('aimRange').classList.toggle('hidden', !range);
+    if (range) {
+      ctx.$('aimDistance').textContent = formatDistance(MAP.metres(range.metres));
+      ctx.$('aimGauge').value = range.fraction;
+      ctx.$('aimRange').style.left = `calc(${ctx.$('crosshair').style.left || '50%'} + 25px)`;
+      ctx.$('aimRange').style.top = `calc(${ctx.$('crosshair').style.top || '50%'} + 18px)`;
+    }
+  }
+  function updateTankReticle() {
+    const shown =
+      ctx.joined &&
+      !ctx.spectating &&
+      ctx.localPlayer.vehicle?.type === 'tank' &&
+      ctx.localPlayer.seat === 'cannon' &&
+      !ctx.keys.KeyC &&
+      !ctx.localPlayer.respawnAt &&
+      ctx.canCapture();
+    const root = ctx.$('tankReticle');
+    root.classList.toggle('hidden', !shown);
+    if (!shown) return;
+    const direction = ctx.weaponDirection(),
+      weapon =
+        availableShell(ctx.localPlayer.vehicle.supplies.ammo, ctx.localPlayer.selectedShell) ||
+        ctx.localPlayer.selectedShell;
+    const carrier = ctx.localPlayer.vehicle.state.v,
+      key = JSON.stringify([
+        weapon,
+        direction.toArray().map((n) => Math.round(n * 100)),
+        carrier.map((n) => Math.round(n * 1000)),
+        ctx.camera.fov,
+        innerWidth,
+        innerHeight,
+      ]);
+    if (ctx.reticleKey === key) return;
+    ctx.reticleKey = key;
+    root.replaceChildren();
+    const origin = ctx.me.userData.turrets[0].userData.muzzle.getWorldPosition(new T.Vector3());
+    let previousLabelY = -Infinity;
+    for (const mark of ballisticMarks(weapon, direction.toArray(), carrier)) {
+      const projected = origin
+        .clone()
+        .add(new T.Vector3().fromArray(mark.point))
+        .project(ctx.camera);
+      if (Math.abs(projected.y) > 0.9 || Math.abs(projected.x) > 0.9 || projected.z > 1) continue;
+      const pixelY = ((50 - projected.y * 50) * innerHeight) / 100;
+      if (Math.abs(pixelY - innerHeight / 2) < 12 || Math.abs(pixelY - previousLabelY) < 14)
+        continue;
+      previousLabelY = pixelY;
+      const tick = document.createElement('span');
+      tick.textContent = '— ' + formatDistance(mark.metres);
+      tick.style.left = 'calc(' + (50 + projected.x * 50) + '% + 12px)';
+      tick.style.top = 50 - projected.y * 50 + '%';
+      root.append(tick);
+    }
+  }
+  return { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle };
+}
