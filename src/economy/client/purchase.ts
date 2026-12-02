@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { LAYOUTS } from '../../office/layouts.ts';
 import { SHOP } from '../equipment.ts';
@@ -100,7 +99,7 @@ export function createPurchase(ctx: any) {
   }
   async function purchase(item: any) {
     if (ctx.purchaseBusy) return;
-    if (SHOP[item]?.kind === 'placement') return;
+    if (SHOP[item as keyof typeof SHOP]?.kind === 'placement') return;
     ctx.purchaseBusy = true;
     ctx.renderShop();
     try {
@@ -122,7 +121,7 @@ export function createPurchase(ctx: any) {
       );
       ctx.sound.play('board', ctx.camera.position, { ref: 8 });
     } catch (e) {
-      ctx.notify(e.message, 4);
+      ctx.notify((e as Error).message, 4);
     } finally {
       ctx.purchaseBusy = false;
       ctx.renderShop();
@@ -158,7 +157,7 @@ export function createPurchase(ctx: any) {
       ctx.cancelPlacement();
       ctx.sound.play('board', ctx.camera.position, { ref: 8 });
     } catch (e) {
-      ctx.notify(e.message, 4);
+      ctx.notify((e as Error).message, 4);
     } finally {
       ctx.purchaseBusy = false;
       ctx.renderShop();

@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -39,7 +38,7 @@ export function createAudioFrame(ctx: any) {
         ctx.snap?.phase === 'prep' && ctx.snap.next_wave_at > 0
           ? Math.ceil((ctx.snap.next_wave_at - Date.now() - ctx.clockOffset) / 1000)
           : null;
-      if (seconds !== ctx.lastCountdownTick && seconds > 0 && seconds <= 3)
+      if (seconds !== null && seconds !== ctx.lastCountdownTick && seconds > 0 && seconds <= 3)
         ctx.sound.play('tick', ctx.camera.position, { ref: 8 });
       ctx.lastCountdownTick = seconds;
       if (
@@ -99,7 +98,11 @@ export function createAudioFrame(ctx: any) {
               : v.state,
           forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
           speed = new T.Vector3().fromArray(state.v).length() / MAP.ratio,
-          intensity = diveIntensity(speed, forward.y, VEHICLES[v.type].maxSpeed);
+          intensity = diveIntensity(
+            speed,
+            forward.y,
+            VEHICLES[v.type as keyof typeof VEHICLES].maxSpeed,
+          );
         if (v.type === 'interceptor' && v.seats.length && intensity > 0.01) {
           const key = 'dive-' + v.id;
           keep.add(key);

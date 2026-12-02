@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { HEAVY } from '../armament.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
@@ -205,7 +204,12 @@ export function createCombatFrame(ctx: any) {
     for (const record of ctx.snap?.ordnance || []) {
       if (ctx.kickSeen.has(record.shot)) continue;
       const owner = ctx.snap.vehicles.find((v: any) => v.id === record.vehicle);
-      if (owner?.type !== 'tank' || !HEAVY[record.weapon] || record.weapon === 'bomb') continue;
+      if (
+        owner?.type !== 'tank' ||
+        !HEAVY[record.weapon as keyof typeof HEAVY] ||
+        record.weapon === 'bomb'
+      )
+        continue;
       const age = now - record.at;
       if (age > 600) ctx.kickSeen.add(record.shot);
       else {

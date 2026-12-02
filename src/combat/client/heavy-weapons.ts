@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { HEAVY } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
@@ -97,7 +96,11 @@ export function createHeavyWeapons(ctx: any) {
           : ctx.localPlayer.seat === 'pilot'
             ? 'bomb'
             : null;
-    if (!weapon || !HEAVY[weapon] || (ctx.localPlayer.vehicle.supplies.ammo[weapon] || 0) < 1)
+    if (
+      !weapon ||
+      !HEAVY[weapon as keyof typeof HEAVY] ||
+      (ctx.localPlayer.vehicle.supplies.ammo[weapon] || 0) < 1
+    )
       return;
     if (ctx.reloadNow() < nextHeavyTime(ctx.localPlayer.vehicle, weapon)) return;
     if (weapon === 'missile' && activeMissile()) return;
@@ -154,7 +157,7 @@ export function createHeavyWeapons(ctx: any) {
     } catch (e) {
       // Refused (stock, cadence, seat): this shell never existed.
       ctx.localShots.delete(shot);
-      ctx.notify(e.message, 2);
+      ctx.notify((e as Error).message, 2);
     }
   }
   // What this shooter's browser sees, for its own shells.

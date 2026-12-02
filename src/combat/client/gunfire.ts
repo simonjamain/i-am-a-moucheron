@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { CASTOR_GUN_DAMAGE } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
@@ -41,13 +40,13 @@ export function createGunfire(ctx: any) {
           ctx.localPlayer.vehicle.type === 'castor'
             ? 'castorGun'
             : ctx.localPlayer.vehicle.type === 'tank'
-              ? TANK_MG[ctx.currentAmmoKey()].projectile
+              ? TANK_MG[ctx.currentAmmoKey() as keyof typeof TANK_MG].projectile
               : 'mg',
         baseDamage:
           ctx.localPlayer.vehicle.type === 'castor'
             ? CASTOR_GUN_DAMAGE
             : ctx.localPlayer.vehicle.type === 'tank'
-              ? TANK_MG[ctx.currentAmmoKey()].damage
+              ? TANK_MG[ctx.currentAmmoKey() as keyof typeof TANK_MG].damage
               : 75,
         velocity:
           ctx.localPlayer.seat === 'pilot'
@@ -107,7 +106,7 @@ export function createGunfire(ctx: any) {
       root.userData.gunFiredUntil = performance.now() + 100;
     }
     const typeId = launch?.projectile ?? (aa ? 'flak' : 'mg'),
-      kind = PROJECTILES[typeId];
+      kind = PROJECTILES[typeId as keyof typeof PROJECTILES];
     const velocity = dir.clone().multiplyScalar(MAP.metres(kind.speed));
     if (launch) velocity.add(launch.velocity);
     else if (!aa && owned && ctx.localPlayer.vehicle)

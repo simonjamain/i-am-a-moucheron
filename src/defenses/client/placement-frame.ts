@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLACEMENT_PREVIEW_FRACTION } from '../../economy/equipment.ts';
@@ -71,7 +70,7 @@ export function createPlacementFrame(ctx: any) {
                     x: v.state.p[0],
                     y: v.state.p[1],
                     z: v.state.p[2],
-                    clearance: (VEHICLES[v.type].span * ACTOR_UNIT) / 2,
+                    clearance: (VEHICLES[v.type as keyof typeof VEHICLES].span * ACTOR_UNIT) / 2,
                   })),
               ],
               ctx.placementKind,
@@ -83,7 +82,7 @@ export function createPlacementFrame(ctx: any) {
     if (p)
       ctx.ghost.position.set(
         p.x,
-        (candidate?.y ?? w.y) + (VEHICLES[ctx.placementKind]?.gear || 0),
+        (candidate?.y ?? w.y) + (VEHICLES[ctx.placementKind as keyof typeof VEHICLES]?.gear || 0),
         p.z,
       );
     ctx.ghost.traverse((o: any) => {

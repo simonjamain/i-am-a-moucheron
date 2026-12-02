@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
@@ -235,8 +234,8 @@ export function createHudFrame(ctx: any) {
       const duration =
         ((station?.kind === 'antitank'
           ? HEAVY.antitank.interval
-          : (FIXED_DCA[station?.kind]?.interval ??
-            FORTIFICATIONS[station?.kind]?.interval ??
+          : (FIXED_DCA[station?.kind as keyof typeof FIXED_DCA]?.interval ??
+            FORTIFICATIONS[station?.kind as keyof typeof FORTIFICATIONS]?.interval ??
             0.09)) *
           1000) /
         (ctx.snap?.balance?.fireRate ?? 1);
