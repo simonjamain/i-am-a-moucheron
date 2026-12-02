@@ -26,6 +26,8 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 - **Dépendances** : `engine` n'importe rien du jeu ; un domaine importe `engine`, `common`
   et, pour l'instant, d'autres domaines (à réduire au fil du découpage) ; rien n'importe
   `app/`. Le code partagé n'importe jamais un dossier `client/` : le serveur l'exécute.
+- **Ordre d'un pas** : côté serveur, `src/app/server/room-schedule.ts` (`ROOM_STEPS`) liste dans
+  l'ordre les étapes du pas d'une salle ; côté client, `src/app/client/frame.ts`.
 - **Tests** : `<module>.test.mjs` à côté du module testé, trouvé par `node --test`.
 - **Un petit domaine** peut tenir dans un seul fichier : pas de découpage par principe.
 

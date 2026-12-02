@@ -1,3 +1,4 @@
+import { ROOM_STEPS } from './room-schedule.ts';
 import { purgatoryMethods } from '../../purgatory/server/purgatory-methods.ts';
 import { economyMethods } from '../../economy/server/economy-methods.ts';
 import { combatMethods } from '../../combat/server/combat-methods.ts';
@@ -547,119 +548,8 @@ export class Game {
     this.use(r);
     if (r.lab.enabled) r.dollars = LAB_FUNDS;
     const now = this.now();
-    this.sampleStats(r, now);
-    this.advanceGround(r, now);
-    this.advanceSentries(r, now);
-    this.expireOrdnance(r, now);
-    this.advanceParked(r, now);
-    this.vehicleContacts(r, now);
-    // A destroyed hull can arrive through motion before the client's death
-    // command. Resolve its crew here even if that client disconnects.
-    for (const p of r.pilots.values()) {
-      if (p.mode !== 'turret' || p.life !== 'alive') continue;
-      const station = r.equipment[p.state.turret];
-      if (isFortification(station?.kind) && station.hp <= 0) this.kill(r, p, p.incarnation);
-    }
-    for (const v of r.vehicles.values())
-      if (v.state.hp <= 0) {
-        if (!v.statLost && !r.lab.enabled) {
-          v.statLost = true;
-          this.stats.loss(r, v.type);
-        }
-        for (const id of [...v.seats.values()]) {
-          const mate = r.pilots.get(id);
-          if (mate) this.kill(r, mate, mate.incarnation);
-          else for (const [seat, occupant] of v.seats) if (occupant === id) v.seats.delete(seat);
-        }
-      }
-    for (const [id, p] of r.pilots)
-      if (p.seen <= now - (this.resumable ? RESUME_MS : PRESENCE_MS)) {
-        this.release(r, p);
-        for (const s of r.souls.values())
-          if (s.kind === 'player' && s.entity === id) s.status = 'gone';
-        r.pilots.delete(id);
-        r.identityTokens.delete(id);
-        for (const [token, order] of r.purchases)
-          if (order.owner === id && !order.placed) {
-            r.dollars += order.price;
-            r.purchases.delete(token);
-          }
-      }
-    for (const q of r.requests.values())
-      if (['signing', 'offered'].includes(q.status)) {
-        const a = r.pilots.get(q.requester),
-          b = r.pilots.get(q.recipient);
-        if (
-          now - q.created > 120000 ||
-          !a ||
-          a.life !== 'alive' ||
-          a.vehicle_id !== q.vehicle ||
-          a.seat !== q.from_seat ||
-          (q.recipient &&
-            (!b || b.life !== 'alive' || b.vehicle_id !== q.vehicle || b.seat !== q.to_seat))
-        )
-          q.status = 'cancelled';
-      }
-    if (r.phase === 'prep' && r.mission_started && r.next_wave_at && now >= r.next_wave_at)
-      this.startWave(r);
-    const plan = this.plan(r);
-    const escaped = plan.roster.filter(
-      (e, i) =>
-        !r.kills.has(i) &&
-        (e.ground && r.groundEnabled
-          ? r.groundAgents[e.id]?.arrived === true
-          : (now - r.started) / 1000 >= e.spawn + e.duration),
-    );
-    if (r.phase === 'combat' && r.kills.size + escaped.length >= plan.roster.length) {
-      const leaked = escaped.reduce((n, e) => n + e.power, 0);
-      r.infestation = money(r.infestation + leaked);
-      if (!r.lab.enabled)
-        this.stats.flush(r, {
-          wave: r.wave,
-          n: r.pilots.size,
-          power: plan.roster.reduce((n, e) => n + e.power, 0),
-          killed: plan.roster.reduce((n, e, i) => n + (r.kills.has(i) ? e.power : 0), 0),
-          leaked,
-          lost: r.infestation >= 20,
-        });
-      // Debug mode: bin damage keeps counting, but the room cannot be lost.
-      r.phase = r.infestation >= 20 && !r.lab.enabled ? 'lost' : 'prep';
-      r.next_wave_at = now + r.balance.pause * 1000;
-      if (r.phase === 'prep') {
-        this.prepareWave(r);
-      }
-      r.dollars = Math.round(r.dollars * 100 - settleLoans(r.bank, r.wave)) / 100;
-    }
-    this.advanceDeliveries(r, now);
-    this.advanceGroundDrops(r, now);
-    this.fleet(r);
-    this.base(r);
-    this.arena(r, 'purgatory');
-    r.effects = r.effects.filter((e) => e.at > now - 15000);
-    r.damageEvents = r.damageEvents.filter((e) => e.at > now - 15000).slice(-256);
-    for (const [id, s] of r.souls) if (s.status === 'gone') r.souls.delete(id);
-    for (const [id, v] of r.vehicles) {
-      if (v.state.hp <= 0 && !v.seats.size) {
-        if (!v.crashEmitted) {
-          v.crashEmitted = true;
-          r.effects.push({
-            id: ++r.effectSeq,
-            kind: 'crash',
-            vehicle: v.id,
-            type: v.type,
-            p: v.state.p,
-            q: v.state.q,
-            v: v.state.v,
-            at: now,
-          });
-        }
-        v.retiredAt ??= now;
-        if (now - v.retiredAt > 15000) r.vehicles.delete(id);
-      }
-    }
-    // Completed administrative records need no permanent archive on the server.
-    for (const [id, q] of r.requests)
-      if (!['signing', 'offered'].includes(q.status)) r.requests.delete(id);
+    // The order of the room's step: src/app/server/room-schedule.ts.
+    for (const step of ROOM_STEPS) step(this, r, now);
     if (r.lab.enabled) r.dollars = LAB_FUNDS;
   }
   resetRoom(r, lab = r.lab) {
