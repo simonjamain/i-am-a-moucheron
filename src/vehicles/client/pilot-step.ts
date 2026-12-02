@@ -1,7 +1,6 @@
 import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { DrivenVehicle } from './driven-vehicle.ts';
 import { PLANE_CRASH_IMPACT } from '../plane-physics.ts';
 import * as THREE from 'three/webgpu';
 import { TANK_MG } from '../../combat/armament.ts';
@@ -16,7 +15,7 @@ import { mouseFlightControls } from '../mouse-flight.ts';
 import { pilotFireInterval } from '../fleet.ts';
 import { poseWheels } from '../aircraft-wheels.ts';
 
-/** What these functions read from the game: $, airView, canCapture, colliders, controlFocus, crash, drivenVehicle, fireHeavy, flightPassage, flightTuning, hasAmmo, keys, localMotion, localPlayer, me, mouseDirection, mouseFire, office, omega, rapier, remainingFuel, shoot, snap, sound, vel. */
+/** What these functions read from the game: $, airView, canCapture, colliders, controlFocus, crash, fireHeavy, fleet, flightPassage, flightTuning, hasAmmo, keys, localMotion, localPlayer, me, mouseDirection, mouseFire, office, omega, rapier, remainingFuel, shoot, snap, sound, vel. */
 export function createPilotStep(ctx: any) {
   function physics(deltaSeconds: any) {
     if (ctx.localPlayer.respawnAt || ctx.localPlayer.onFoot || !ctx.localPlayer.vehicle) return;
@@ -60,11 +59,10 @@ export function createPilotStep(ctx: any) {
       };
       // The physics engine flies it (src/vehicles/heli-physics.ts), in the client's ECS world.
       {
-        ctx.drivenVehicle ??= new DrivenVehicle(ctx.rapier, ctx.colliders);
+        ctx.fleet.usePhysics(ctx.rapier, ctx.colliders);
         state.omega = ctx.omega.clone().applyQuaternion(ctx.me.quaternion).toArray();
-        ctx.drivenVehicle.step(
-          ctx.localPlayer.vehicle.id,
-          ctx.localPlayer.vehicle.type,
+        ctx.fleet.drive(
+          ctx.localPlayer.vehicle,
           state,
           heliControls,
           Math.min(deltaSeconds, 0.1),
@@ -106,15 +104,8 @@ export function createPilotStep(ctx: any) {
         manual = flightInput(ctx.keys, active);
       const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };
       const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
-      ctx.drivenVehicle ??= new DrivenVehicle(ctx.rapier, ctx.colliders);
-      ctx.drivenVehicle.step(
-        ctx.localPlayer.vehicle.id,
-        ctx.localPlayer.vehicle.type,
-        state,
-        drive,
-        deltaSeconds,
-        ctx.office.decor,
-      );
+      ctx.fleet.usePhysics(ctx.rapier, ctx.colliders);
+      ctx.fleet.drive(ctx.localPlayer.vehicle, state, drive, deltaSeconds, ctx.office.decor);
       if (state.hp <= 0) {
         ctx.crash();
         return;
@@ -176,7 +167,7 @@ export function createPilotStep(ctx: any) {
       1,
     );
     let forward, stall, previousPosition, landing;
-    ctx.drivenVehicle ??= new DrivenVehicle(ctx.rapier, ctx.colliders);
+    ctx.fleet.usePhysics(ctx.rapier, ctx.colliders);
     const state: Record<string, any> = {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
@@ -187,15 +178,14 @@ export function createPilotStep(ctx: any) {
       fuelAvailable: ctx.localPlayer.engine && ctx.remainingFuel() > 0,
     };
     previousPosition = ctx.me.position.clone();
-    ctx.drivenVehicle.step(
-      ctx.localPlayer.vehicle.id,
-      ctx.localPlayer.vehicle.type,
+    ctx.fleet.drive(
+      ctx.localPlayer.vehicle,
       state,
       { pitch, roll, yaw },
       Math.min(deltaSeconds, 0.1),
       ctx.office.decor,
     );
-    const planeRig = ctx.drivenVehicle.rig();
+    const planeRig = ctx.fleet.drivenRig();
     ctx.me.position.fromArray(state.p);
     ctx.me.quaternion.fromArray(state.q);
     ctx.vel.fromArray(state.v);

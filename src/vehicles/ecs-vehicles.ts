@@ -137,12 +137,14 @@ export interface Pose {
   type?: string;
   /** The game's whole state of the vehicle (fields a rig reads beyond the pose). */
   state?: Readonly<Record<string, unknown>>;
+  /** No body in the Rapier world (a model shown without a pose of its own). */
+  bodiless?: boolean;
 }
 
 /** A vehicle entity at its pose; with a rig in the world's Rapier world, if it has one. */
 export function spawnVehicle(
   w: GameWorld,
-  { p, q = [0, 0, 0, 1], v = [0, 0, 0], omega, type = 'castor', state = {} }: Pose,
+  { p, q = [0, 0, 0, 1], v = [0, 0, 0], omega, type = 'castor', state = {}, bodiless }: Pose,
 ): Entity {
   const e = spawn(w);
   attach(w, e, Transform, { px: p[0], py: p[1], pz: p[2], qx: q[0], qy: q[1], qz: q[2], qw: q[3] });
@@ -158,17 +160,29 @@ export function spawnVehicle(
   attach(w, e, Drive);
   attach(w, e, Rest);
   attach(w, e, Crash);
-  const physics = physicsOf.get(w);
-  if (physics) {
-    const rig = makeRig(type, physics.R, physics.world);
-    const rigState: RigState = { hp: 100, ...state, ...poseOf(e) };
-    // At its pose at once: every rig is built at the origin, and two bodies overlapping there
-    // during the first step throw each other out (the kinematic one only moves at the step).
-    rig.adopt((isAir(rig) ? { ...rigState, gas: 0 } : rigState) as never);
-    Rig.set(e, { rig, type, state: rigState });
-    tag(w, e, Rig);
-  }
+  if (!bodiless) rigVehicle(w, e, type, state);
   return e;
+}
+
+/**
+ * Gives a vehicle entity its rig in the world's Rapier world, at the entity's pose (a client
+ * whose physics loads after the vehicles appeared rigs them then). No physics: nothing to do.
+ */
+export function rigVehicle(
+  w: GameWorld,
+  e: Entity,
+  type: string,
+  state: Readonly<Record<string, unknown>> = {},
+): void {
+  const physics = physicsOf.get(w);
+  if (!physics || Rig.get(e)) return;
+  const rig = makeRig(type, physics.R, physics.world);
+  const rigState: RigState = { hp: 100, ...state, ...poseOf(e) };
+  // At its pose at once: every rig is built at the origin, and two bodies overlapping there
+  // during the first step throw each other out (the kinematic one only moves at the step).
+  rig.adopt((isAir(rig) ? { ...rigState, gas: 0 } : rigState) as never);
+  Rig.set(e, { rig, type, state: rigState });
+  tag(w, e, Rig);
 }
 
 /** The pose and speeds of the arrays, in the rig's state form (hit points stay the game's). */

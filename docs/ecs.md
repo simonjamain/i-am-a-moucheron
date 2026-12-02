@@ -10,12 +10,13 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
 - les engins sur Rapier, `src/vehicles/ecs-vehicles.ts` ; le serveur y simule tous les engins
   sans pilote (`src/vehicles/server/ecs-host.ts`).
 
-Côté client, l'engin piloté (terrestre ou aérien) est une entité du monde ECS du client
-(`src/vehicles/client/driven-vehicle.ts`, mêmes rigs et systèmes, sans règle de repos ; un
-aéronef reçoit les commandes de son pilote par `Piloting`). Tous les engins de la salle sont
-aussi des entités d'un monde d'affichage (`src/vehicles/client/fleet-view.ts`) : modèle
-(`Model`), dernier état reçu (`Snapshot`), pose suivie et lissée (`Follower`, absent sur
-l'engin que ce client pilote), et ce que le modèle possède (`Rotors`, `Propellers`,
+Côté client, tous les engins de la salle sont des entités d'un monde ECS
+(`src/vehicles/client/fleet-view.ts`), avec les mêmes rigs et systèmes que le serveur, sans
+règle de repos. L'engin que ce client pilote lui appartient (`setOwner` à la montée, rendu au
+serveur à la descente) et y est simulé ; un aéronef reçoit les commandes de son pilote par
+`Piloting`. Les autres sont des corps cinématiques à leur pose reçue. Composants d'affichage :
+modèle (`Model`), dernier état reçu (`Snapshot`), pose suivie et lissée (`Follower`, absent sur
+l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
 `ParkedWheels`, `SmokesWhenDamaged`, `WingRibbons`) décide des systèmes qui l'animent. Le
 reste (armes des engins, créatures, combat, protocole) est encore l'ancien code.
 

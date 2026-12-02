@@ -99,8 +99,7 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 - 5a (#391) : un seul moteur de vol, Rapier ; ancien pas de secours et 22 imports morts retirés.
 - 5b (#392) : l'engin piloté, terrestre ou aérien, est une entité du monde ECS du client
-  (`src/vehicles/client/driven-vehicle.ts`, composant `Piloting` pour les aéronefs). **À
-  essayer en jeu** : conduite, vol, sortie, réapparition.
+  (composant `Piloting` pour les aéronefs), aujourd'hui dans `FleetView` (5r).
 - 5c : animation du train roulant sortie de `updateOthers`
   (`src/vehicles/client/running-gear.ts`).
 - 5d : pas des projectiles (`src/combat/client/projectile-step.ts`) et rejeu des tirs des
@@ -118,9 +117,11 @@ Prochaines tranches, dans l'ordre :
    d'affichage du client (`src/vehicles/client/fleet-view.ts`), composants choisis d'après ce
    que le modèle possède ; `poseSmoothers`, `others`, `fleetModels` et `vehicleModel`
    supprimés. Restent dans `updateOthers` les armes et le train roulant (à faire avec le
-   combat), puis les engins distants en corps cinématiques dans le monde Rapier du client.
-2. **Montée et descente** par `setOwner` (une seule entité qui change de propriétaire au
-   lieu d'un `DrivenVehicle` à part).
+   combat).
+2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
+   `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
+   des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le
+   serveur). **À essayer en jeu** : conduite et vol près des autres engins, montée, descente.
 3. Reste du combat : `bullet`, `emitBullet`, armes lourdes (`fireHeavy`, `heavyWorld`),
    sur le modèle de `projectile-step.ts`, en passant `localPlayer`.
 4. Fait en 5f : `physics()` → `src/vehicles/client/pilot-step.ts` ; `bullet`, `emitBullet`,

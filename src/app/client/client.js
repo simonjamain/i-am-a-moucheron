@@ -23,7 +23,6 @@ import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
 import { createExplosion } from '../../combat/client/explosion.ts';
 import { createProjectileStep } from '../../combat/client/projectile-step.ts';
 import { animateRunningGear } from '../../vehicles/client/running-gear.ts';
-import { DrivenVehicle } from '../../vehicles/client/driven-vehicle.ts';
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
 import { MIDGE } from '../../creatures/client/midge-model.ts';
 import { WALKERS } from '../../creatures/walker-batch.ts';
@@ -413,7 +412,6 @@ const game = {
   skyTargetsFrame: -1,
   nextRapidImpactReport: 0,
   rapier: null,
-  drivenVehicle: null,
   frameTargets: null,
   lastCountdownTick: null,
   lastSwarmAudioAt: undefined,
@@ -1738,7 +1736,7 @@ const rapidImpacts = [];
 // Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
 // drives (docs/physics-engine.md).
 
-// The vehicle this client drives or flies, in its ECS world (src/vehicles/client/driven-vehicle.ts):
+// The vehicle this client drives or flies is an entity of `fleet` (src/vehicles/client/fleet-view.ts):
 // ground rigs, planes (src/vehicles/plane-physics.ts) and helicopters (src/vehicles/heli-physics.ts).
 
 // Vehicles and pilots a shot can hit, prepared once per frame (matrices, solid
@@ -1982,7 +1980,7 @@ function setupViewToggles() {
 setupViewToggles();
 function physicsRigs() {
   const rigs = [];
-  if (game.drivenVehicle?.rig()) rigs.push(game.drivenVehicle.rig());
+  if (fleet.drivenRig()) rigs.push(fleet.drivenRig());
   return rigs;
 }
 function updateDebugTools() {

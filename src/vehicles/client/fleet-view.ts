@@ -1,24 +1,39 @@
 // The room's vehicles as entities of a client ECS world (docs/ecs.md): one entity per vehicle
 // of the snapshot, with its model and what its model has (rotors, propellers, wheels…) as
-// components. The vehicle this client pilots is posed by its own physics (driven-vehicle.ts);
-// every other one follows the pose it receives (`Follower`).
+// components. Every vehicle has its rig in the world's Rapier world (src/vehicles/ecs-vehicles.ts):
+// the one this client pilots is owned by this side and simulated (`drive`); every other one
+// follows the pose it receives (`Follower`) as a kinematic body the driven one collides with.
 import type * as THREE from 'three/webgpu';
 import {
   Refs,
   Schedule,
-  attach,
   createGameWorld,
-  despawn,
   detach,
   has,
   slots,
-  spawn,
   tag,
   defineTag,
   type Entity,
   type GameWorld,
 } from '../../engine/ecs/ecs.ts';
-import { Transform } from '../../engine/ecs/components.ts';
+import { Motion, SERVER, Transform } from '../../engine/ecs/components.ts';
+import type { Rapier, Solid } from '../../engine/physics/physics-world.ts';
+import {
+  Drive,
+  Piloting,
+  Rig,
+  despawnVehicle,
+  driveRigs,
+  isGroundType,
+  kickVehicle,
+  physicsWorld,
+  rigVehicle,
+  setOwner,
+  spawnVehicle,
+  stepWorld,
+  usePhysics,
+  type Side,
+} from '../ecs-vehicles.ts';
 import { PoseSmoother } from '../../engine/net/pose-smoother.ts';
 import { MAP } from '../../common/scale.ts';
 import type { Three } from '../../common/types.ts';
@@ -106,11 +121,33 @@ const LIVERY_COLOUR: Partial<Record<VehicleType, string>> = {
   tank: '#8eb7c6',
 };
 const MAX_GAP_METRES = 30;
+/** Owner id of this client in its own world; every other vehicle is the server's (`SERVER`). */
+const ME = 1;
+type Decor = Parameters<typeof usePhysics>[3];
+
+/**
+ * What the driver or pilot asks: `forward` and `turn` for a ground vehicle; `pitch`, `roll`,
+ * `yaw` for a plane; a rotorcraft adds `collective` and its aim (`direction`).
+ */
+export type Controls = Record<string, unknown>;
+/** The game's state of the driven vehicle: pose, speeds and what the rig reads or writes. */
+export type DrivenState = Record<string, unknown> & {
+  p: number[];
+  q: number[];
+  v: number[];
+  hp: number;
+};
 
 export class FleetView {
   readonly world: GameWorld = createGameWorld(128);
   private readonly ids = new Map<string, Entity>();
   private readonly schedule: Schedule<FleetFrame>;
+  private readonly side: Side = { me: ME };
+  // No rest rule: a driver's vehicle is never put to sleep under them.
+  private readonly physicsSteps = new Schedule<Side>()
+    .add('simulate', driveRigs)
+    .add('physics', stepWorld);
+  private driven: Entity | null = null;
   private readonly THREE: Three;
   private readonly makeModel: (type: VehicleType, colour: string) => THREE.Object3D;
   private readonly onRemove: (id: string, model: THREE.Object3D) => void;
@@ -190,6 +227,64 @@ export class FleetView {
     return Model.get(this.entityOf(vehicle))!;
   }
 
+  /**
+   * Gives the world its Rapier world once Rapier has loaded, and every vehicle its rig.
+   * `solids` is the game's collider list, edited in place as stations come and go.
+   */
+  usePhysics(R: Rapier, solids: readonly Solid[]): void {
+    if (physicsWorld(this.world)) return;
+    usePhysics(this.world, R, solids);
+    // One simulated vehicle: its rig steps at once and writes back the stepped pose.
+    physicsWorld(this.world)!.deferred = false;
+    for (const entity of this.ids.values())
+      if (has(this.world, entity, Snapshot))
+        rigVehicle(this.world, entity, Model.get(entity)!.userData.vehicleType);
+  }
+
+  /**
+   * Advances the vehicle this client pilots by dt with the pilot's controls and writes `state`
+   * back; the rig adopts the state when the game moved it (respawn, server correction). The
+   * vehicle becomes this side's (`setOwner`) on its first step.
+   */
+  drive(
+    vehicle: { id: string; type: VehicleType },
+    state: DrivenState,
+    controls: Controls,
+    deltaSeconds: number,
+    decor: Decor,
+  ): void {
+    const world = this.world;
+    // The office's triangles arrive with its models, after the world was made.
+    physicsWorld(world)?.useDecor(decor);
+    const entity = this.entityOf({ ...vehicle, state });
+    if (this.driven !== entity) {
+      if (this.driven !== null) setOwner(world, this.driven, SERVER);
+      writePose(entity, state);
+      setOwner(world, entity, ME);
+      this.driven = entity;
+    }
+    const entry = Rig.get(entity);
+    if (!entry) return;
+    Object.assign(entry.state, state);
+    if (isGroundType(vehicle.type)) {
+      Drive.forward.set(entity, Number(controls.forward) || 0);
+      Drive.turn.set(entity, Number(controls.turn) || 0);
+    } else Piloting.set(entity, controls);
+    this.physicsSteps.run(world, deltaSeconds, this.side);
+    Object.assign(state, entry.state);
+    writePose(entity, state);
+  }
+
+  /** Recoil of the driven tank's gun. */
+  kick(aim: readonly number[]): void {
+    if (this.driven !== null) kickVehicle(this.world, this.driven, aim);
+  }
+
+  /** The driven vehicle's rig: debug view, and what a plane reports (wheel compression, stall). */
+  drivenRig(): any {
+    return this.driven === null ? null : (Rig.get(this.driven)?.rig ?? null);
+  }
+
   /** The model of a vehicle on the scene, if any. */
   modelOf(id: string): THREE.Object3D | undefined {
     const entity = this.ids.get(id);
@@ -220,6 +315,11 @@ export class FleetView {
         Follower.set(entity, new PoseSmoother());
         tag(this.world, entity, Follower);
         this.copyModelPose(entity);
+        // Left (or never driven here): the server's, a kinematic body at its received pose.
+        if (this.driven === entity) {
+          setOwner(this.world, entity, SERVER);
+          this.driven = null;
+        }
       }
     }
     for (const [id, entity] of this.ids)
@@ -230,18 +330,30 @@ export class FleetView {
         Follower.set(entity, undefined);
         Rotors.set(entity, undefined);
         Propellers.set(entity, undefined);
-        despawn(this.world, entity);
+        if (this.driven === entity) this.driven = null;
+        despawnVehicle(this.world, entity);
         this.ids.delete(id);
         this.onRemove(id, model);
       }
     this.schedule.run(this.world, deltaSeconds, frame);
   }
 
-  private entityOf(vehicle: Pick<SnapshotVehicle, 'id' | 'type' | 'supplies'>): Entity {
+  private entityOf(
+    vehicle: Pick<SnapshotVehicle, 'id' | 'type' | 'supplies'> & { state?: VehicleMotion },
+  ): Entity {
     const known = this.ids.get(vehicle.id);
     if (known !== undefined) return known;
     const { THREE } = this;
-    const entity = spawn(this.world);
+    const pose = vehicle.state ?? { p: [0, 0, 0], q: [0, 0, 0, 1] };
+    const entity = spawnVehicle(this.world, {
+      p: pose.p,
+      q: pose.q,
+      v: pose.v,
+      type: vehicle.type,
+      state: vehicle.state,
+      // A crash replays with the model of a vehicle the snapshot no longer has.
+      bodiless: !vehicle.state,
+    });
     const model = this.makeModel(vehicle.type, BODY_COLOUR[vehicle.type] ?? '#7b8155');
     paintVehicle(
       THREE,
@@ -251,10 +363,10 @@ export class FleetView {
     );
     model.scale.setScalar(vehicleUnit(vehicle.type));
     model.userData.vehicleType = vehicle.type;
+    model.position.fromArray(pose.p);
+    model.quaternion.fromArray(pose.q);
     Model.set(entity, model);
     tag(this.world, entity, Model);
-    attach(this.world, entity, Transform);
-    this.copyModelPose(entity);
     // What the model has decides what animates it.
     const parts = model.userData;
     if (parts.rotor) {
@@ -288,6 +400,20 @@ export class FleetView {
     Transform.qz.set(entity, quaternion.z);
     Transform.qw.set(entity, quaternion.w);
   }
+}
+
+function writePose(entity: Entity, state: { p: number[]; q: number[]; v?: number[] }): void {
+  const velocity = state.v ?? [0, 0, 0];
+  Motion.vx.set(entity, velocity[0]);
+  Motion.vy.set(entity, velocity[1]);
+  Motion.vz.set(entity, velocity[2]);
+  Transform.px.set(entity, state.p[0]);
+  Transform.py.set(entity, state.p[1]);
+  Transform.pz.set(entity, state.p[2]);
+  Transform.qx.set(entity, state.q[0]);
+  Transform.qy.set(entity, state.q[1]);
+  Transform.qz.set(entity, state.q[2]);
+  Transform.qw.set(entity, state.q[3]);
 }
 
 /**

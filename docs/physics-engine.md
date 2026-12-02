@@ -48,18 +48,20 @@ de la pièce, `FALL_KILL_SPEED`), indépendante de la gravité.
 
 ## Modules
 
-| Module                                  | Rôle                                                                                                                                                                                                      |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/engine/physics/physics-world.ts`   | Unités, `loadRapier`, `PhysicsWorld` : sol et boîtes `colliders` du jeu en solides fixes (boîtes orientées en cuboïdes tournés, liste comparée à chaque pas) ; `useDecor` y copie les triangles du décor. |
-| `src/vehicles/castor-physics.ts`        | `CastorRig` : châssis, six roues à rayon et ressort (positions et rayon tirés du modèle), conduite. Réglages : `CASTOR_PHYSICS`.                                                                          |
-| `src/vehicles/tank-physics.ts`          | `TankRig` : coque sur douze ressorts (un par galet), chenilles. Réglages : `TANK_PHYSICS`.                                                                                                                |
-| `src/vehicles/truck-physics.ts`         | `TruckRig` : tracteur 6x4 et remorque sur une rotule, roues à ressort. Réglages : `TRUCK_PHYSICS`.                                                                                                        |
-| `src/vehicles/client/driven-vehicle.ts` | `DrivenVehicle` : l'engin que ce client conduit ou pilote, dans son monde ECS ([ECS](ecs.md)).                                                                                                            |
-| `src/vehicles/server/ecs-host.ts`       | `EcsVehicleHost` : monde ECS du serveur pour les engins sans pilote ([ECS](ecs.md)).                                                                                                                      |
+| Module                                | Rôle                                                                                                                                                                                                      |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/engine/physics/physics-world.ts` | Unités, `loadRapier`, `PhysicsWorld` : sol et boîtes `colliders` du jeu en solides fixes (boîtes orientées en cuboïdes tournés, liste comparée à chaque pas) ; `useDecor` y copie les triangles du décor. |
+| `src/vehicles/castor-physics.ts`      | `CastorRig` : châssis, six roues à rayon et ressort (positions et rayon tirés du modèle), conduite. Réglages : `CASTOR_PHYSICS`.                                                                          |
+| `src/vehicles/tank-physics.ts`        | `TankRig` : coque sur douze ressorts (un par galet), chenilles. Réglages : `TANK_PHYSICS`.                                                                                                                |
+| `src/vehicles/truck-physics.ts`       | `TruckRig` : tracteur 6x4 et remorque sur une rotule, roues à ressort. Réglages : `TRUCK_PHYSICS`.                                                                                                        |
+| `src/vehicles/client/fleet-view.ts`   | `FleetView` : les engins de la salle dans le monde ECS du client ; celui qu'il conduit ou pilote y est simulé, les autres y sont des obstacles cinématiques ([ECS](ecs.md)).                              |
+| `src/vehicles/server/ecs-host.ts`     | `EcsVehicleHost` : monde ECS du serveur pour les engins sans pilote ([ECS](ecs.md)).                                                                                                                      |
 
 Chaque rig lit et écrit le contrat d'état commun (`p`, `q`, `v`, `omega`) ;
-l'engin piloté, terrestre ou aérien, avance dans le monde ECS du client (`DrivenVehicle`,
-`src/vehicles/client/driven-vehicle.ts`) ; `physics()` de `client.js` lui passe les commandes. Le quaternion
+l'engin piloté, terrestre ou aérien, avance dans le monde ECS du client (`FleetView.drive`,
+`src/vehicles/client/fleet-view.ts`) ; `src/vehicles/client/pilot-step.ts` lui passe les commandes.
+Les autres engins de la salle y sont des corps cinématiques à leur pose reçue : l'engin piloté
+les heurte, comme sur le serveur. Le quaternion
 envoyé aux autres contient roulis et tangage ; les caméras de conduite suivent la
 souris, pas le châssis.
 
