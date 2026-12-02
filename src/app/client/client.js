@@ -1,3 +1,4 @@
+import { createFrame } from './frame.ts';
 import { createConnection } from './connection.ts';
 import { createPurchase } from '../../economy/client/purchase.ts';
 import { createLife } from '../../player/client/life.ts';
@@ -262,6 +263,96 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game's state on this client: data for what changes, accessors for the rest. The
 // modules moved out of this file receive it as their context (docs/code-structure.md).
 const game = {
+  get drawRadar() {
+    return drawRadar;
+  },
+  get enemies() {
+    return enemies;
+  },
+  get flushRapidImpacts() {
+    return flushRapidImpacts;
+  },
+  get forecastScene() {
+    return forecastScene;
+  },
+  get fpsCounter() {
+    return fpsCounter;
+  },
+  get holdZoom() {
+    return holdZoom;
+  },
+  get meTarget() {
+    return meTarget;
+  },
+  get meView() {
+    return meView;
+  },
+  get mouseCameraQ() {
+    return mouseCameraQ;
+  },
+  get observedPurgatory() {
+    return observedPurgatory;
+  },
+  get physicalPurgatory() {
+    return physicalPurgatory;
+  },
+  get physics() {
+    return physics;
+  },
+  get renderDeliveries() {
+    return renderDeliveries;
+  },
+  get renderer() {
+    return renderer;
+  },
+  get setSkyView() {
+    return setSkyView;
+  },
+  get stepProjectiles() {
+    return stepProjectiles;
+  },
+  get trackSelfPosition() {
+    return trackSelfPosition;
+  },
+  get updateAimHUD() {
+    return updateAimHUD;
+  },
+  get updateAimedPurgatory() {
+    return updateAimedPurgatory;
+  },
+  get updateAudio() {
+    return updateAudio;
+  },
+  get updateBaseWorld() {
+    return updateBaseWorld;
+  },
+  get updateContextHUD() {
+    return updateContextHUD;
+  },
+  get updateDeathSequence() {
+    return updateDeathSequence;
+  },
+  get updateDebugTools() {
+    return updateDebugTools;
+  },
+  get updateFallingEnemies() {
+    return updateFallingEnemies;
+  },
+  get updateOrdnance() {
+    return updateOrdnance;
+  },
+  get updateOthers() {
+    return updateOthers;
+  },
+  get updateTankReticle() {
+    return updateTankReticle;
+  },
+  get updateVehicles() {
+    return updateVehicles;
+  },
+  get zoomScope() {
+    return zoomScope;
+  },
   get UDP_OPEN_MS() {
     return UDP_OPEN_MS;
   },
@@ -2664,204 +2755,8 @@ const meTarget = {
     game.me.quaternion.set(p[3], p[4], p[5], p[6]);
   },
 };
-function frame(now) {
-  requestAnimationFrame(frame);
-  game.frameIndex++;
-  const dt = Math.min(Math.max(0, (now - game.prev) / 1000), 0.25);
-  game.prev = now;
-  const zoomFov = holdZoom.fov(zoomScope());
-  if (camera.fov !== zoomFov) {
-    camera.fov = zoomFov;
-    camera.updateProjectionMatrix();
-  }
-  groundDefenseUI.update();
-  if (!localPlayer.respawnAt)
-    for (const round of groundDefenseUI.takeGatlingShots())
-      sentryShotVisual(round.id, round.target, null, true);
-  forecastScene.update(
-    game.snap,
-    groundDefenseUI.active && groundDefenseUI.enabled() ? groundDefenseUI.candidate : null,
-    now,
-  );
-  hitEffects.update(dt, camera);
-  bloodEffects.update(dt);
-  combatEffects.update(dt, camera);
-  crashEffects.update(dt, solids());
-  if (game.joined) {
-    renderDeliveries();
-    enemies(Date.now());
-    updateOthers(dt);
-    engineSmoke.update(dt);
-    airRibbons.update(dt, camera);
-    updateOrdnance(dt);
-    game.acc += dt;
-    // The vehicle I drive is shown between its last two physics steps (src/engine/net/render-interpolation.ts):
-    // the screen's frames and the 120 Hz steps do not line up, and the raw last step stutters.
-    meView.restore(meTarget);
-    const smooth =
-      !!localPlayer.vehicle &&
-      !localPlayer.onFoot &&
-      !localPlayer.respawnAt &&
-      localPlayer.seat === 'pilot';
-    if (!smooth) meView.reset();
-    while (game.acc >= 1 / 120) {
-      if (smooth) meView.step(meTarget, () => physics(1 / 120));
-      else physics(1 / 120);
-      game.acc -= 1 / 120;
-    }
-    if (smooth && !localPlayer.onFoot && !localPlayer.respawnAt && localPlayer.vehicle)
-      meView.show(meTarget, game.acc * 120);
-    if (localPlayer.turret >= 0) {
-      $('crosshair').classList.remove('hidden');
-      $('crosshair').classList.remove('offscreen');
-    }
-    if (!localPlayer.respawnAt && now > game.msgUntil)
-      $('notice').textContent = controlFocus.active
-        ? ''
-        : 'Curseur libre · Cliquez dans le décor pour reprendre';
-    if (localPlayer.vehicle && !localPlayer.onFoot && !localPlayer.respawnAt) {
-      const assisted = true;
-      if (assisted) mouseCameraRotation(T, mouseDirection, mouseCameraQ, dt);
-      else if (controlFocus.active && !keys.KeyC) {
-        mouseDirection.set(0, 0, -1).applyQuaternion(game.me.quaternion);
-        mouseCameraQ.copy(game.me.quaternion);
-      }
-      if (!keys.KeyC || !controlFocus.active) {
-        freeLook.yaw *= Math.exp(-12 * dt);
-        freeLook.pitch *= Math.exp(-12 * dt);
-      }
-      const baseQ = assisted ? mouseCameraQ : game.me.quaternion;
-      const orbit = baseQ
-        .clone()
-        .multiply(
-          new T.Quaternion().setFromEuler(new T.Euler(freeLook.pitch, freeLook.yaw, 0, 'YXZ')),
-        );
-      if (airView()) airViewCamera(dt);
-      else if (castorTopView()) {
-        const pose = topViewPose(T, game.me.position, localPlayer.topViewHeight);
-        followMoving(camera.position, pose.eye, new T.Vector3(vel.x, 0, vel.z), 10, dt);
-        camera.up.lerp(pose.up, 1 - Math.exp(-10 * dt)).normalize();
-        camera.lookAt(pose.target);
-        camera.updateMatrixWorld();
-        // The light machine gun fires at the floor point under the cursor.
-        const ground = topViewGroundPoint(
-          T,
-          camera,
-          topCursor,
-          game.me.position.y - VEHICLES.castor.gear,
-        );
-        if (ground) {
-          ground.y += MAP.metres(0.5);
-          const from = game.me.position.clone().add(new T.Vector3(0, 2 * ACTOR_UNIT, 0));
-          if (ground.distanceToSquared(from) > 1e-10)
-            mouseDirection.copy(ground.sub(from).normalize());
-        }
-      } else {
-        const offset = (
-          localPlayer.vehicle?.type === 'flyingcastor'
-            ? new T.Vector3(0, 7, 21)
-            : new T.Vector3(0, localPlayer.vehicle?.type === 'castor' ? 6 : 3.5, 11)
-        )
-          .multiplyScalar(ACTOR_UNIT)
-          .applyQuaternion(orbit);
-        followClear(game.me.position, game.me.position.clone().add(offset), vel, dt);
-        camera.up.set(0, 1, 0).applyQuaternion(orbit);
-        camera.lookAt(
-          game.me.position
-            .clone()
-            .add(new T.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
-        );
-      }
-    }
-    updateAimHUD();
-    $('speed').textContent = formatSpeed(vel.length());
-    $('alt').textContent = formatDistance(game.me.position.y);
-    $('gas').textContent = Math.round(localPlayer.gas * 100);
-    $('health').textContent = Math.max(0, Math.round(localPlayer.hp)) + ' PV';
-    $('hpbar').style.width = (localPlayer.hp / vehicleMaxHP(localPlayer.vehicle?.type)) * 100 + '%';
-    networkStatus();
-    drawRadar();
-    updateCountdown();
-  } else {
-    $('altitudeFog').style.opacity = 0;
-    serviceZones.update([]);
-    engineSmoke.clear();
-    airRibbons.clear();
-    const lobbyBase = OFFICE_LAYOUT.base;
-    camera.position.set(
-      lobbyBase.originX + 0.15 + Math.sin(now * 0.00008) * 0.08,
-      lobbyBase.deckY + 0.18,
-      lobbyBase.originZ + 0.47,
-    );
-    camera.lookAt(lobbyBase.originX, lobbyBase.deckY + 0.01, lobbyBase.originZ - 0.08);
-    game.me.userData.prop.rotation.z += dt * 15;
-  }
-  stepProjectiles(dt);
-  flushRapidImpacts(now);
-  if (localPlayer.respawnAt) {
-    $('mouseAim').classList.add('hidden');
-    $('mouseHint').classList.add('hidden');
-    canvas.classList.remove('mouseFlight');
-  }
-  if (game.joined) updateBaseWorld(dt, now);
-  updateVehicles(dt);
-  updatePlacement();
-  updateDebugTools();
-  for (const model of turrets) if (model?.userData.dish) animateRadar(model, dt, game.joined);
-  updateFallingEnemies(dt);
-  updateContextHUD();
-  midgeBatch.flush(insects, now);
-  walkerBatch.flush(insects);
-  flyerBatch.flush(insects, now);
-  tracerPool.flush();
-  // One world, one scene (src/office/arena-frame.ts): the camera's altitude chooses whether
-  // the office or Saint Pierre's sky is drawn (src/office/sky-passage.ts).
-  trackSelfPosition();
-  updateDeathSequence(dt);
-  const dead = !!localPlayer.respawnAt && !!game.soulBody && !game.spectating;
-  if (dead) {
-    physicalPurgatory(dt, now);
-    updateAimedPurgatory();
-  }
-  const view =
-    game.spectating && game.observationCamera ? game.observationCamera : dead ? purgCamera : camera;
-  const sky = game.joined && inSky(view.position.y);
-  setSkyView(sky);
-  // The queue's souls, Saint Pierre and the guard, seen from the sky by the living.
-  if (sky && !dead) observedPurgatory(dt);
-  $('altitudeFog').style.opacity = game.joined && !dead ? passageWhiteness(view.position.y) : 0;
-  if (sky) purgatory.prerender(renderer, view);
-  renderer.render(scene, view);
-  if (dead) {
-    postSelection.color = game.aimedPurgatory ? SIGNAL_COLOR : null;
-    postSelection.render(scene, view);
-  }
-  appearancePicker.draw(renderer, dt);
-  // Outline of the aimed post, over the office frame only (src/vehicles/post-highlight.ts).
-  if (!game.spectating && !localPlayer.respawnAt) postSelection.render(scene, camera);
-  fpsCounter.draw(renderer, dt);
-  updateAudio();
-  gunSalvos.update(
-    !game.spectating &&
-      canCapture() &&
-      localPlayer.vehicle?.type === 'spitfire' &&
-      !localPlayer.respawnAt
-      ? localPlayer.vehicle.id + ':' + localPlayer.seat
-      : null,
-    now,
-    (index) => {
-      const node = game.me.userData.muzzles[index];
-      game.me.updateWorldMatrix(true, true);
-      bullet(
-        node.getWorldPosition(new T.Vector3()),
-        spreadDirection(T, new T.Vector3(0, 0, -1).applyQuaternion(game.me.quaternion)),
-        vehicleColor(localPlayer.vehicle),
-        true,
-      );
-    },
-  );
-  updateTankReticle();
-}
+const { frame } = createFrame(game);
+
 requestAnimationFrame(frame);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
