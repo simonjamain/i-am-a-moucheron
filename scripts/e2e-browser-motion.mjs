@@ -17,7 +17,7 @@ try {
   ));
 }
 const bindAddress = process.argv[2] || '127.0.0.1';
-const app = createGameServer({ portBegin: 43100, portEnd: 43199, bindAddress });
+const app = createGameServer({ portBegin: 23100, portEnd: 23199, bindAddress });
 await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
 const url = 'http://127.0.0.1:' + app.server.address().port + '/';
 const browser = await chromium.launch({

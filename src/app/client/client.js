@@ -1,3 +1,5 @@
+import { createPlacementFrame } from '../../defenses/client/placement-frame.ts';
+import { createEconomyFrame } from '../../economy/client/economy-frame.ts';
 import { createPurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
 import { createEnemyFrame } from '../../creatures/client/enemy-frame.ts';
 import { createHudFrame } from './hud-frame.ts';
@@ -249,6 +251,183 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game state the modules moved out of this file read, one accessor per name
 // (docs/code-structure.md).
 const clientState = {
+  get ghost() {
+    return ghost;
+  },
+  set ghost(value) {
+    ghost = value;
+  },
+  get ghosts() {
+    return ghosts;
+  },
+  get placementCandidate() {
+    return placementCandidate;
+  },
+  set placementCandidate(value) {
+    placementCandidate = value;
+  },
+  get placementKind() {
+    return placementKind;
+  },
+  set placementKind(value) {
+    placementKind = value;
+  },
+  get placementToken() {
+    return placementToken;
+  },
+  set placementToken(value) {
+    placementToken = value;
+  },
+  get activeTransfer() {
+    return activeTransfer;
+  },
+  get bankUI() {
+    return bankUI;
+  },
+  get bedUI() {
+    return bedUI;
+  },
+  get beginBoardingFeedback() {
+    return beginBoardingFeedback;
+  },
+  get beginPlacement() {
+    return beginPlacement;
+  },
+  get boardingBusy() {
+    return boardingBusy;
+  },
+  set boardingBusy(value) {
+    boardingBusy = value;
+  },
+  get boardingOpen() {
+    return boardingOpen;
+  },
+  set boardingOpen(value) {
+    boardingOpen = value;
+  },
+  get boardingSelectionBusy() {
+    return boardingSelectionBusy;
+  },
+  set boardingSelectionBusy(value) {
+    boardingSelectionBusy = value;
+  },
+  get cancelPlacement() {
+    return cancelPlacement;
+  },
+  get captureMouse() {
+    return captureMouse;
+  },
+  get clearSignature() {
+    return clearSignature;
+  },
+  get contractBook() {
+    return contractBook;
+  },
+  get debugTools() {
+    return debugTools;
+  },
+  get deliveryModels() {
+    return deliveryModels;
+  },
+  get documents() {
+    return documents;
+  },
+  get finishBoardingFeedback() {
+    return finishBoardingFeedback;
+  },
+  get flightTuningUI() {
+    return flightTuningUI;
+  },
+  get groundReport() {
+    return groundReport;
+  },
+  get heavenRefuses() {
+    return heavenRefuses;
+  },
+  get humanoid() {
+    return humanoid;
+  },
+  get inkReady() {
+    return inkReady;
+  },
+  get installationModel() {
+    return installationModel;
+  },
+  get paperContext() {
+    return paperContext;
+  },
+  set paperContext(value) {
+    paperContext = value;
+  },
+  get paperLingerTimer() {
+    return paperLingerTimer;
+  },
+  set paperLingerTimer(value) {
+    paperLingerTimer = value;
+  },
+  get paperLingerUntil() {
+    return paperLingerUntil;
+  },
+  set paperLingerUntil(value) {
+    paperLingerUntil = value;
+  },
+  get paperShown() {
+    return paperShown;
+  },
+  set paperShown(value) {
+    paperShown = value;
+  },
+  get paperSubmission() {
+    return paperSubmission;
+  },
+  set paperSubmission(value) {
+    paperSubmission = value;
+  },
+  get purchase() {
+    return purchase;
+  },
+  get purchaseBusy() {
+    return purchaseBusy;
+  },
+  get purchaseUI() {
+    return purchaseUI;
+  },
+  get redrawInk() {
+    return redrawInk;
+  },
+  get releaseMouse() {
+    return releaseMouse;
+  },
+  get room() {
+    return room;
+  },
+  get sheetOpen() {
+    return sheetOpen;
+  },
+  get shopThumbs() {
+    return shopThumbs;
+  },
+  set shopThumbs(value) {
+    shopThumbs = value;
+  },
+  get signatureForm() {
+    return signatureForm;
+  },
+  set signatureForm(value) {
+    signatureForm = value;
+  },
+  get stationLabel() {
+    return stationLabel;
+  },
+  get upgradeUI() {
+    return upgradeUI;
+  },
+  get vehicleBusy() {
+    return vehicleBusy;
+  },
+  get vipUI() {
+    return vipUI;
+  },
   get ANIMATED_QUEUE() {
     return ANIMATED_QUEUE;
   },
@@ -444,6 +623,9 @@ const clientState = {
   get placingEquipment() {
     return placingEquipment;
   },
+  set placingEquipment(value) {
+    placingEquipment = value;
+  },
   get radar() {
     return radar;
   },
@@ -470,6 +652,9 @@ const clientState = {
   },
   get stations() {
     return stations;
+  },
+  set stations(value) {
+    stations = value;
   },
   get topCursor() {
     return topCursor;
@@ -925,11 +1110,9 @@ function followClear(target, wanted, velocity, dt) {
   const safe = clearEye(target, camera.position, cast);
   camera.position.set(safe.x, safe.y, safe.z);
 }
-// Placement aim on top faces (placement-aim.ts): the boxes and, once the decor world is
-// built, the props' real triangles (solid-query.ts).
-function aimPlacement(body, origin, direction, reach) {
-  return placementAim(body, origin, direction, solids(), reach);
-}
+const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPlacement } =
+  createPlacementFrame(clientState);
+
 let me = makePlane('#e3ebc0');
 me.scale.setScalar(ACTOR_UNIT);
 me.visible = false;
@@ -2902,11 +3085,21 @@ $('paperClose').onclick = (event) => {
 $('signSubmit').onclick = submitPaper;
 let paperSuppressed = true;
 let paperSubmission = null;
-// Paper dossier (docs/ui-guidelines.md): every document is signed as it is; only
-// workshop orders ask for a motive.
-function paperInkHint() {
-  return 'Signez librement dans le cadre';
-}
+const {
+  paperInkHint,
+  paperSource,
+  renderPaper,
+  submitPaper,
+  reconcileEquipment,
+  chooseEquipment,
+  toggleShop,
+  renderShop,
+  shopPicture,
+  shopCard,
+  renderDeliveries,
+  toggleBank,
+} = createEconomyFrame(clientState);
+
 const contractBook = new ContractBook();
 const documents = Object.fromEntries(
   ['equipment', 'boarding', 'purgatory', 'change', 'exchange-request', 'exchange-accept'].map(
@@ -2915,233 +3108,6 @@ const documents = Object.fromEntries(
 );
 let activeTransfer = null;
 
-function paperSource() {
-  if (localPlayer.respawnAt) return { x: 0, y: 1.5, z: -1 };
-  return camera.position
-    .clone()
-    .add(new T.Vector3(0, 0, -MAP.metres(2)).applyQuaternion(camera.quaternion));
-}
-function renderPaper() {
-  if (!joined || !snap) {
-    $('papers').classList.add('hidden');
-    $('paperBackdrop').classList.add('hidden');
-    return;
-  }
-  let context = '',
-    index = 0,
-    eligible = false;
-  const pilot = snap.pilots.find((p) => p.id === id);
-  if (activeTransfer) {
-    context = activeTransfer.recipient
-      ? activeTransfer.status === 'offered'
-        ? 'exchange-accept'
-        : 'exchange-request'
-      : 'change';
-    eligible = boardingOpen;
-    index = 0;
-  } else if (localPlayer.respawnAt) {
-    const body = soulArena?.bodies.find((b) => b.entity === id && !b.gone);
-    const owner = soulArena && deskOccupant(soulArena);
-    eligible = !!body && owner?.id === body.id;
-    // The papers open only from the clipboard (openPurgatoryPapers), never by
-    // walking into the window's zone.
-    if (!eligible) paperSuppressed = true;
-    context = 'purgatory';
-    index = body?.paper || 0;
-    eligible = eligible && !paperSuppressed;
-  } else if (localPlayer.onFoot && !localPlayer.vehicle && localPlayer.turret < 0) {
-    if (localPlayer.selectedEquipment !== null) {
-      context = 'equipment';
-      index = pilot?.state.equipmentBoarding?.paper || 0;
-      eligible =
-        boardingOpen &&
-        pilot?.state.equipmentBoarding?.station === localPlayer.selectedEquipment &&
-        stationAccess(
-          baseWorld(selfBase() || { x: 1e6, z: 1e6 }),
-          stations[localPlayer.selectedEquipment],
-        );
-    } else {
-      context = 'boarding';
-      index = pilot?.board_paper || 0;
-      const v = snap.vehicles?.find((v) => v.id === localPlayer.selectedVehicle);
-      eligible =
-        boardingOpen &&
-        !!v &&
-        vehicleAccess(baseWorld(selfBase() || { x: 1e6, z: 1e6 }), v, localPlayer.selectedSeat);
-    }
-  }
-  if (boardingBusy && paperSubmission) {
-    context = paperSubmission.context;
-    index = paperSubmission.index;
-    eligible = true;
-  }
-  const visible =
-    !bankUI.opened &&
-    !bedUI.opened &&
-    !purchaseUI.opened &&
-    !vipUI.opened &&
-    !upgradeUI.opened &&
-    !boardingSelectionBusy &&
-    eligible &&
-    index < documents[context]?.length;
-  $('paperClose').disabled = boardingBusy;
-  paperShown = visible;
-  // A stamped or refused sheet stays a moment on screen while the game goes on.
-  const lingering = !visible && performance.now() < paperLingerUntil;
-  $('papers').classList.toggle('hidden', !visible && !lingering);
-  $('papers').classList.toggle('leaving', lingering);
-  if (!visible) {
-    if (lingering && !paperLingerTimer)
-      paperLingerTimer = setTimeout(
-        () => {
-          paperLingerTimer = 0;
-          renderPaper();
-        },
-        paperLingerUntil - performance.now() + 20,
-      );
-    if (!boardingBusy && !lingering) $('paperStamp').classList.remove('printed', 'refused');
-    return;
-  }
-  if (controlFocus.active || document.pointerLockElement === canvas) releaseMouse();
-  const key =
-    boardingBusy && paperSubmission
-      ? paperSubmission.key
-      : context +
-        ':' +
-        index +
-        ':' +
-        id +
-        ':' +
-        (activeTransfer?.id ||
-          (context === 'equipment' ? localPlayer.selectedEquipment : localPlayer.selectedVehicle)) +
-        ':' +
-        (pilot?.incarnation || 0) +
-        ':' +
-        (pilot?.board_paper || 0) +
-        ':' +
-        (pilot?.state.boarding?.token || pilot?.state.equipmentBoarding?.token || '');
-  if (paperContext !== key) {
-    $('paperStamp').classList.remove('printed', 'refused');
-    paperContext = key;
-    signatureForm = index;
-    $('paperMessage').textContent = '';
-    clearSignature();
-    redrawInk();
-  }
-  const doc = contractBook.get(
-      contractKey(
-        context,
-        activeTransfer
-          ? activeTransfer.requester === id
-            ? activeTransfer.to_seat
-            : activeTransfer.from_seat
-          : localPlayer.selectedSeat,
-        context === 'equipment'
-          ? stations[localPlayer.selectedEquipment]?.kind
-          : snap?.vehicles.find(
-              (v) => v.id === (activeTransfer?.vehicle || localPlayer.selectedVehicle),
-            )?.type,
-      ),
-      index,
-      key,
-    ),
-    total = documents[context].length;
-  $('paperTitle').textContent = doc.title;
-  $('paperCode').textContent = doc.code + ' / ' + room;
-  $('paperIssuer').textContent =
-    context !== 'purgatory'
-      ? 'Base Alpha · Service des mini-pilotes'
-      : 'Guichet de Saint Pierre · Service des âmes';
-  $('paperBody').textContent = doc.text;
-  $('paperOwner').textContent = pilot?.name || 'Pilote';
-  $('paperVehicle').textContent = activeTransfer
-    ? SEAT_NAMES[activeTransfer.from_seat] + ' ↔ ' + SEAT_NAMES[activeTransfer.to_seat]
-    : context === 'equipment'
-      ? stationLabel(stations[localPlayer.selectedEquipment])
-      : context === 'boarding'
-        ? (VEHICLES[snap.vehicles?.find((v) => v.id === localPlayer.selectedVehicle)?.type]?.name ||
-            'Appareil') +
-          ' · ' +
-          SEAT_NAMES[localPlayer.selectedSeat]
-        : 'Retour à la base Alpha';
-  $('paperProgress').textContent = `${index + 1} sur ${total}`;
-
-  $('signSubmit').disabled = !inkReady() || boardingBusy;
-  $('signSubmit').textContent = boardingBusy
-    ? 'Signature apposée…'
-    : context !== 'purgatory' && index === 1
-      ? 'Signer et monter à bord →'
-      : context === 'purgatory' && index === 2
-        ? 'Signer et revenir à la base →'
-        : 'Déposer le document signé →';
-}
-async function submitPaper() {
-  if (boardingBusy || !inkReady()) return;
-  const signature = true;
-  paperSubmission = {
-    context: activeTransfer
-      ? activeTransfer.recipient
-        ? activeTransfer.status === 'offered'
-          ? 'exchange-accept'
-          : 'exchange-request'
-        : 'change'
-      : localPlayer.respawnAt
-        ? 'purgatory'
-        : localPlayer.selectedEquipment !== null
-          ? 'equipment'
-          : 'boarding',
-    index: signatureForm,
-    key: paperContext,
-    vehicle: localPlayer.selectedVehicle,
-    seat: localPlayer.selectedSeat,
-    station: localPlayer.selectedEquipment,
-    request: activeTransfer?.id,
-  };
-  boardingBusy = true;
-  $('paperMessage').textContent = 'Signature apposée · Transmission du document';
-  stamp($('paperStamp'), 'APPROUVÉ');
-  sound.play('stamp', paperSource(), { ref: 8 });
-  renderPaper();
-  try {
-    const response = api(
-      activeTransfer
-        ? 'seat-sign'
-        : localPlayer.respawnAt
-          ? 'sign'
-          : localPlayer.selectedEquipment !== null
-            ? 'equipment-sign'
-            : 'vehicle-sign',
-      {
-        id,
-        form: paperSubmission.index + 1,
-        signature,
-        ground: groundReport(),
-        vehicle: paperSubmission.vehicle,
-        seat: paperSubmission.seat,
-        station: paperSubmission.station,
-        request: paperSubmission.request,
-      },
-    );
-    const result = await response;
-    paperSubmission = null;
-    if (activeTransfer) boardingOpen = false;
-    accept(result);
-    $('paperMessage').textContent = 'Document validé · Classé dans votre dossier';
-    paperLingerUntil = performance.now() + 900;
-  } catch (e) {
-    clearSignature();
-    $('paperStamp').classList.remove('printed', 'refused');
-    $('paperMessage').textContent = e.message;
-  } finally {
-    boardingBusy = false;
-    paperSubmission = null;
-
-    renderPaper();
-    // The dossier is done (boarded, seat changed, back from the purgatory): the
-    // mouse is captured again even while the stamped sheet is still leaving.
-    if (!paperShown) captureMouse();
-  }
-}
 // The purgatory's decor: an administration on a cloud (docs/purgatory-scene.md).
 const purgatory = createPurgatoryScene(T, {
   box: pm,
@@ -3219,68 +3185,6 @@ const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
 const turrets = [];
 let stations = [];
 
-function reconcileEquipment(next) {
-  // Stable slot indices are assigned transactionally by the shared room.
-  for (let i = 0; i < turrets.length; i++)
-    if (
-      !next[i] ||
-      next[i].kind !== turrets[i]?.userData.kind ||
-      next[i].slot !== turrets[i]?.userData.slot
-    ) {
-      const gun = turrets[i];
-      if (!gun) continue;
-      scene.remove(gun);
-      // Meshy geometry (howitzer, Castor parts) is shared by every instance.
-      gun.traverse((o) => o.userData.meshyShared || o.geometry?.dispose());
-      const at = colliders.indexOf(gun.userData.collider);
-      if (at >= 0) colliders.splice(at, 1);
-      gun.userData.highlight?.dispose();
-      turrets[i] = null;
-    }
-  stations = next;
-  for (const [i, st] of stations.entries()) {
-    if (turrets[i] || st.kind === 'retired') continue;
-    const gun = isFixedDca(st.kind)
-      ? makeFixedDca(T, st)
-      : isFortification(st.kind)
-        ? makeFortificationStation(T, st)
-        : installationModel(st);
-    scene.add(gun);
-    gun.rotation.y = st.angle || 0;
-    gun.userData.kind = st.kind;
-    gun.userData.slot = st.slot;
-    const radius = isFortification(st.kind) ? FORTIFICATIONS.antitank.footprint : MAP.metres(2);
-    const collider =
-      st.kind === 'refuel' || st.kind === 'bed'
-        ? makeInstallationCollider(T, gun)
-        : isFixedDca(st.kind)
-          ? makeInstallationCollider(T, gun.userData.baseMesh)
-          : new T.Box3(
-              new T.Vector3(st.x - radius, st.y, st.z - radius),
-              new T.Vector3(
-                st.x + radius,
-                st.y +
-                  (st.kind === 'antitank'
-                    ? MAP.metres(2.2)
-                    : isFortification(st.kind)
-                      ? 0.04
-                      : MAP.metres(0.8)),
-                st.z + radius,
-              ),
-            );
-    colliders.push(collider);
-    gun.userData.collider = collider;
-    const person = humanoid('#91b4a0');
-    person.scale.setScalar(1.8 / 2.46);
-    person.position.fromArray(gun.userData.seat || [0, -0.75, 1]);
-    person.rotation.y = Math.PI;
-    (gun.userData.yaw || gun).add(person);
-    person.visible = false;
-    gun.userData.person = person;
-    gun.userData.shotAt = 0;
-    turrets[i] = gun;
-  }
-}
 const tankCannonSeat = () => localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon';
 function clampTurretPitch(value, min, max) {
   const antiAir =
@@ -3414,31 +3318,6 @@ function interactVehicle() {
   }
   if (useAimedPost()) return;
   notify(aimedPost ? 'Ce poste est occupé.' : 'Visez le poste à occuper, puis cliquez.', 2);
-}
-async function chooseEquipment(index) {
-  if (vehicleBusy || boardingBusy || boardingSelectionBusy) return;
-  localPlayer.selectedEquipment = index;
-  boardingOpen = false;
-  boardingSelectionBusy = true;
-  const timing = beginBoardingFeedback('dca', stationLabel(stations[index]));
-  releaseMouse();
-  renderPaper();
-  try {
-    timing.mark('request');
-    const response = await api('equipment-select', { id, station: index, ground: groundReport() });
-    timing.mark('confirmed');
-    accept(response);
-    boardingOpen = snap.pilots.find((p) => p.id === id)?.state.equipmentBoarding?.station === index;
-    renderPaper();
-  } catch (e) {
-    boardingOpen = false;
-    notify(e.message, 3);
-    renderPaper();
-  } finally {
-    boardingSelectionBusy = false;
-    renderPaper();
-    finishBoardingFeedback(timing, boardingOpen ? 'ready' : 'failed');
-  }
 }
 $('vehicleInteract').onclick = interactVehicle;
 $('parachuteToggle').onclick = () => {
@@ -5064,109 +4943,7 @@ function heavenRefuses() {
   notify('Ni banque, ni atelier, ni construction dans le ciel de Saint Pierre', 2);
   return true;
 }
-function toggleShop() {
-  if ($('shop').classList.contains('hidden') && heavenRefuses()) return;
-  if (
-    flightTuningUI.opened ||
-    bankUI.opened ||
-    bedUI.opened ||
-    purchaseUI.opened ||
-    vipUI.opened ||
-    upgradeUI.opened
-  )
-    return;
-  if (!joined || localPlayer.respawnAt || sheetOpen('papers')) return;
-  if (placingEquipment) cancelPlacement();
-  debugTools.cancel();
-  const open = $('shop').classList.contains('hidden');
-  $('shop').classList.toggle('hidden', !open);
-  if (open) {
-    releaseMouse();
-    renderShop();
-  } else captureMouse();
-}
-function renderShop() {
-  if (!snap) return;
-  $('wallet').textContent = snap.lab?.enabled ? '∞ $ · LAB' : snap.dollars + ' $';
-  $('shopBalance').textContent = snap.lab?.enabled
-    ? 'Ressources illimitées · Laboratoire'
-    : snap.dollars + ' $ · Caisse commune';
-  const key = JSON.stringify([
-    snap.dollars,
-    snap.lab?.enabled,
-    snap.equipment?.length,
-    snap.purchases,
-    !!localPlayer.vehicle,
-    localPlayer.turret,
-    selfBase()?.grounded,
-    purchaseBusy,
-  ]);
-  if ($('shopItems').dataset.key === key) return;
-  $('shopItems').dataset.key = key;
-  $('shopItems').replaceChildren();
-  for (const column of shopColumns()) {
-    const section = document.createElement('section'),
-      heading = document.createElement('h3');
-    heading.textContent = column.title;
-    section.append(heading);
-    for (const item of column.items)
-      if (globalThis.MOUCHERON_UDP || !['dcaRapid', 'dcaHeavy'].includes(item))
-        section.append(shopCard(item));
-    $('shopItems').append(section);
-  }
-  // Debug mode: dummies and live enemies to place (debug-tools.ts).
-  $('shopItems').classList.toggle('debugShop', !!snap.lab?.enabled);
-  if (snap.lab?.enabled) $('shopItems').append(...debugTools.shopSections());
-}
 let shopThumbs;
-function shopPicture(item, holder) {
-  try {
-    shopThumbs ||= new ShopThumbnails(T);
-    shopThumbs.picture(item).then((url) => {
-      if (!url) return;
-      const img = new Image();
-      img.alt = '';
-      img.src = url;
-      holder.replaceChildren(img);
-    });
-  } catch {
-    // No second GPU context available: the card simply has no picture.
-  }
-}
-function shopCard(item) {
-  const profile = SHOP[item],
-    card = document.createElement('button'),
-    picture = document.createElement('div'),
-    title = document.createElement('h4'),
-    cost = document.createElement('strong'),
-    owned = !localPlayer.vehicle && snap.purchases?.find((o) => o.owner === id && o.item === item),
-    price = shopPrice(item, purchaseCount(snap, item), snap.balance);
-  card.type = 'button';
-  card.className = 'shopCard';
-  card.dataset.item = item;
-  picture.className = 'shopPicture';
-  shopPicture(item, picture);
-  title.textContent = profile.name;
-  cost.textContent = owned ? 'Déjà payé · Reprendre la pose' : price + ' $';
-  card.disabled =
-    purchaseBusy ||
-    (!owned && snap.dollars < price) ||
-    (['placement', 'vehicle'].includes(profile.kind) &&
-      !localPlayer.vehicle &&
-      (localPlayer.turret >= 0 || selfBase()?.grounded === false));
-  card.onclick = () => {
-    if (['placement', 'vehicle'].includes(profile.kind)) {
-      if (owned) beginPlacement(owned);
-      else
-        purchaseUI.open(
-          item,
-          snap.pilots.find((p) => p.id === id),
-        );
-    } else purchase(item);
-  };
-  card.append(picture, title, cost);
-  return card;
-}
 async function purchase(item) {
   if (purchaseBusy) return;
   if (SHOP[item]?.kind === 'placement') return;
@@ -5196,63 +4973,6 @@ async function purchase(item) {
     purchaseBusy = false;
     renderShop();
   }
-}
-function cancelPlacement() {
-  placingEquipment = false;
-  placementCandidate = null;
-  placementToken = null;
-  ghost.visible = false;
-}
-function cameraPlacement(reach) {
-  const b = selfBase();
-  return (
-    b &&
-    aimPlacement(baseWorld(b), camera.position, camera.getWorldDirection(new T.Vector3()), reach)
-  );
-}
-function updatePlacement() {
-  if (!placingEquipment) return;
-  const body = selfBase();
-  if (!body || localPlayer.vehicle || localPlayer.turret >= 0 || localPlayer.respawnAt) {
-    cancelPlacement();
-    return;
-  }
-  const w = { ...baseWorld(body), face: body.face };
-  const reach = PLACEMENT_REACH;
-  const p = reachClampedPlacement(
-      w,
-      camera.position,
-      camera.getWorldDirection(new T.Vector3()),
-      reach * PLACEMENT_PREVIEW_FRACTION,
-      (origin, direction) => aimPlacement(w, origin, direction, reach),
-      (x, y, z) => new T.Vector3(x, y, z),
-    ),
-    candidate =
-      body.grounded !== false && p
-        ? supportedPlacement(
-            { ...p, angle: placementFacing(w, p) },
-            solids(),
-            [
-              ...stations,
-              ...(snap?.vehicles || [])
-                .filter((v) => v.state.landed)
-                .map((v) => ({
-                  x: v.state.p[0],
-                  y: v.state.p[1],
-                  z: v.state.p[2],
-                  clearance: (VEHICLES[v.type].span * ACTOR_UNIT) / 2,
-                })),
-            ],
-            placementKind,
-          )
-        : null;
-  placementCandidate = candidate;
-  ghost.visible = !!p;
-  if (p) ghost.rotation.y = candidate?.angle ?? placementFacing(w, p);
-  if (p) ghost.position.set(p.x, (candidate?.y ?? w.y) + (VEHICLES[placementKind]?.gear || 0), p.z);
-  ghost.traverse((o) => {
-    if (o.isMesh) o.material.color.set(candidate ? '#badb84' : '#e87b68');
-  });
 }
 $('shopOpen').onclick = toggleShop;
 $('shopClose').onclick = toggleShop;
@@ -5343,43 +5063,6 @@ function renderCrew() {
 }
 
 const deliveryModels = new Map();
-function renderDeliveries() {
-  const active = new Set();
-  for (const delivery of snap?.deliveries || []) {
-    active.add(delivery.token);
-    let model = deliveryModels.get(delivery.token);
-    if (!model) {
-      model = new T.Group();
-      const crate = new T.Mesh(
-        new T.BoxGeometry(MAP.metres(4), MAP.metres(3), MAP.metres(4)),
-        new T.MeshStandardMaterial({ color: '#bb8c44' }),
-      );
-      model.add(crate);
-      const canopy = new T.Mesh(
-        new T.SphereGeometry(MAP.metres(5), 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-        new T.MeshStandardMaterial({ color: '#e2d6ad', side: T.DoubleSide }),
-      );
-      canopy.position.y = MAP.metres(7);
-      model.add(canopy);
-      scene.add(model);
-      deliveryModels.set(delivery.token, model);
-    }
-    model.position.set(
-      delivery.x,
-      deliveryHeightAt(delivery, Date.now() + clockOffset),
-      delivery.z,
-    );
-  }
-  for (const [token, model] of deliveryModels)
-    if (!active.has(token)) {
-      scene.remove(model);
-      model.traverse((o) => {
-        o.geometry?.dispose();
-        o.material?.dispose();
-      });
-      deliveryModels.delete(token);
-    }
-}
 function remainingFuel() {
   const supply = localPlayer.vehicle?.supplies;
   if (!supply) return 300;
@@ -5781,21 +5464,6 @@ const bankUI = new BankUI({
   },
   onSigned: () => sound.play('stamp', paperSource(), { ref: 6 }),
 });
-function toggleBank() {
-  if (spectating) return;
-  if (!bankUI.opened && heavenRefuses()) return;
-  if (
-    flightTuningUI.opened ||
-    bedUI.opened ||
-    purchaseUI.opened ||
-    vipUI.opened ||
-    upgradeUI.opened
-  )
-    return;
-  if (!joined || boardingBusy || boardingSelectionBusy) return;
-  if (bankUI.opened) bankUI.close();
-  else bankUI.open();
-}
 $('bankOpen').onclick = toggleBank;
 
 const bedUI = new BedUI({
@@ -5888,16 +5556,6 @@ Object.defineProperty(globalThis, 'moucheronInteractionTimings', {
   get: () => structuredClone(interactionTiming.records),
 });
 
-function beginPlacement(order) {
-  cancelPlacement();
-  placementToken = order.token;
-  placementKind = order.item;
-  ghost = ghosts[order.item];
-  placingEquipment = true;
-  $('shop').classList.add('hidden');
-  notify('Achat payé · clic gauche : poser · clic droit ou Échap : conserver', 4);
-  captureMouse();
-}
 async function placePurchased() {
   updatePlacement();
   if (!placementCandidate || !placementToken || purchaseBusy || !canCapture()) return;

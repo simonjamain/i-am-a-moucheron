@@ -25,8 +25,8 @@ async function offer(base, index) {
     iceServers: [],
     enableIceTcp: false,
     bindAddress: '127.0.0.1',
-    portRangeBegin: 45100,
-    portRangeEnd: 45199,
+    portRangeBegin: 25100,
+    portRangeEnd: 25199,
   });
   peers.push(pc);
   const commands = pc.createDataChannel(COMMAND_CHANNEL, { unordered: false });
@@ -44,16 +44,16 @@ async function offer(base, index) {
 const ports = (sdp) =>
   [...sdp.matchAll(/^a=candidate:\S+\s+\d+\s+UDP\s+\d+\s+\S+\s+(\d+)/gim)].map((m) => +m[1]);
 
-const app = createGameServer({ muxPort: 45000, bindAddress: '127.0.0.1' });
+const app = createGameServer({ muxPort: 25000, bindAddress: '127.0.0.1' });
 await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
 try {
   const base = 'http://127.0.0.1:' + app.server.address().port;
   for (let index = 0; index < 3; index++) {
     const peer = await offer(base, index);
-    assert.deepEqual(ports(peer.sdp), [45000], 'answer announces only the shared port');
+    assert.deepEqual(ports(peer.sdp), [25000], 'answer announces only the shared port');
     peer.pc.setRemoteDescription(peer.sdp, 'answer');
     await until(() => peer.commands.isOpen() && peer.motion.isOpen());
-    assert.equal(peer.pc.getSelectedCandidatePair().remote.port, 45000);
+    assert.equal(peer.pc.getSelectedCandidatePair().remote.port, 25000);
     const assembler = new ReplyAssembler();
     let reply;
     peer.commands.onMessage((raw) => (reply = assembler.receive(JSON.parse(String(raw))) || reply));
@@ -75,9 +75,9 @@ try {
   await app.close();
 }
 
-// Docker remap (-p 3478:45000/udp): the browser must be told the public port.
+// Docker remap (-p 3478:25000/udp): the browser must be told the public port.
 const remapped = createGameServer({
-  muxPort: 45000,
+  muxPort: 25000,
   advertisePort: 3478,
   advertiseAddress: '203.0.113.10',
   bindAddress: '127.0.0.1',

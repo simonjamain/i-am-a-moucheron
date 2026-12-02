@@ -32,7 +32,9 @@ Le serveur sert `dist/` depuis la mémoire (`src/app/server/client-assets.ts`) :
 `npm test` construit le client puis lance `node --test` sur `src/**/*.test.mjs`, chaque fichier dans
 son propre processus. `node --test src/engine/ecs/ecs.test.mjs` en lance un seul. Les tests
 couvrent ce qu'on ne voit pas en jouant : ECS, réseau, physique, règles ([AGENTS](../AGENTS.md#tests)).
-Un test qui ouvre un port prend le port 0 ou une plage UDP qui lui est propre.
+Un test qui ouvre un port prend le port 0 ou une plage UDP qui lui est propre, sous 32768 :
+au-dessus, la plage éphémère de Linux (32768-60999) peut la donner à un socket client d'un
+autre test en parallèle.
 
 `npm run e2e` fait rejoindre une même salle à deux pages Chromium sur un serveur UDP local
 (`scripts/e2e-browser-motion.mjs`) ; il exige Playwright, installé à la volée par la CI.
