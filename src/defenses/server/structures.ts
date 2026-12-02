@@ -11,7 +11,10 @@ import {
   idOf,
   type Entity,
 } from '../../engine/ecs/ecs.ts';
-import type { GroundStructure } from '../ground-defense-state.ts';
+import { groundCommand, type GroundStructure } from '../ground-defense-state.ts';
+import { deliveryHeightAt } from '../../economy/delivery.ts';
+import { isFortification } from '../ground-fortifications.ts';
+import { money } from '../../common/balance.ts';
 import { fireGroundSentries, isTurret, turretSource, turretSpec } from '../ground-sentry.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 import type { RoomSystem } from '../../app/server/room-schedule.ts';
@@ -100,4 +103,28 @@ export const fireTurrets: RoomSystem = (world, _seconds, { game, room, now }) =>
     room.effects.push(effect);
   });
   if (fired) room.groundDefense.revision++;
+};
+
+/** A construction dropped by a Castor volant is built where it lands. */
+export const landGroundDrops: RoomSystem = (_world, _seconds, { game, room, now }) => {
+  const drops = room.groundDefense.drops;
+  if (!drops?.length) return;
+  for (const drop of [...drops]) {
+    if (deliveryHeightAt(drop, now) > drop.landingY) continue;
+    drops.splice(drops.indexOf(drop), 1);
+    try {
+      const { ids } = groundCommand(
+        room.groundDefense,
+        drop.command,
+        [drop.x, drop.z],
+        drop.price,
+        now,
+        { castor: true, y: drop.landingY },
+      );
+      if (isFortification(drop.kind)) game.registerFortification(room, ids[0]);
+    } catch {
+      room.dollars = money(room.dollars + drop.price); // the spot was taken meanwhile
+    }
+    room.groundDefense.revision++;
+  }
 };

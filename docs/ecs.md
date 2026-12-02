@@ -33,8 +33,10 @@ partagée de l'essaim ; ce qu'est son modèle (lot GPU ou maillage, marcheur, ma
 ailes, cycle de vol) choisit ses systèmes. Les âmes de la file de Saint Pierre de même
 (`src/purgatory/client/soul-view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
 que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied,
-protocole, domaines du serveur autres que les engins et les tourelles) est encore l'ancien
-code : des méthodes de `Game` appelées par un système de `ROOM_SCHEDULE`.
+protocole, état des salles du serveur hors engins et constructions) est encore l'ancien code.
+Chaque étape du pas d'une salle est déjà un système de son domaine (`src/<domaine>/server/`),
+mais la plupart lisent et écrivent encore les enregistrements de la salle plutôt que des
+entités.
 
 ## Pourquoi
 

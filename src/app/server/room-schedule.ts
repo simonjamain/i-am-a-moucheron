@@ -5,6 +5,7 @@ import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
 import { settleLoans } from '../../economy/bank.ts';
 import { PRESENCE_MS, RESUME_MS } from './game.js';
+import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
 import {
   Schedule,
   clear,
@@ -12,7 +13,11 @@ import {
   type GameWorld,
   type System,
 } from '../../engine/ecs/ecs.ts';
-import { fireTurrets, trackStructures } from '../../defenses/server/structures.ts';
+import { fireTurrets, landGroundDrops, trackStructures } from '../../defenses/server/structures.ts';
+import { walkGroundCreatures } from '../../creatures/server/ground-walk.ts';
+import { expireOrdnance } from '../../combat/server/ordnance.ts';
+import { hostParked, vehicleContacts } from '../../vehicles/server/vehicle-systems.ts';
+import { landDeliveries } from '../../economy/server/deliveries.ts';
 
 /** What a room's systems read: the game, the room's record and the server clock (ms). */
 export interface RoomTick {
@@ -178,25 +183,38 @@ const closedRecords: RoomSystem = (_world, _seconds, { game, room, now }) => {
     if (!['signing', 'offered'].includes(request.status)) room.requests.delete(id);
 };
 
-const domain =
-  (method: string): RoomSystem =>
-  (_world, _seconds, { game, room, now }) =>
-    game[method](room, now);
+// Seat-seconds of the crews in combat; the clock only runs during a wave.
+export const sampleStats: RoomSystem = (_world, _seconds, { game, room, now }) => {
+  const dt = game.stats.step(room, now, room.phase === 'combat' && !room.lab.enabled);
+  if (!dt) return;
+  for (const pilot of room.pilots.values()) {
+    const seat = game.statSeat(room, pilot);
+    if (seat) game.stats.occupy(room, seat.item, seat.seat, dt);
+  }
+  for (const vehicle of room.vehicles.values())
+    if (vehicle.seats.size && vehicle.state.hp > 0)
+      game.stats.vehicleTime(
+        room,
+        vehicle.type,
+        VEHICLES[vehicle.type as VehicleType].seats.length,
+        dt,
+      );
+};
 
 export const ROOM_SCHEDULE = new Schedule<RoomTick>()
-  .add('input', domain('sampleStats'))
+  .add('input', sampleStats)
   .add('input', trackStructures)
-  .add('simulate', domain('advanceGround'))
+  .add('simulate', walkGroundCreatures)
   .add('simulate', fireTurrets)
-  .add('simulate', domain('expireOrdnance'))
-  .add('physics', domain('advanceParked'))
-  .add('physics', domain('vehicleContacts'))
+  .add('simulate', expireOrdnance)
+  .add('physics', hostParked)
+  .add('physics', vehicleContacts)
   .add('rules', crewOfWrecks)
   .add('rules', absentPlayers)
   .add('rules', staleRequests)
   .add('rules', waves)
-  .add('rules', domain('advanceDeliveries'))
-  .add('rules', domain('advanceGroundDrops'))
+  .add('rules', landDeliveries)
+  .add('rules', landGroundDrops)
   .add('replicate', (_world, _seconds, { game, room }) => game.fleet(room))
   .add('replicate', (_world, _seconds, { game, room }) => game.base(room))
   .add('replicate', (_world, _seconds, { game, room }) => game.arena(room, 'purgatory'))

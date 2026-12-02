@@ -7,25 +7,10 @@ import { vehicleMethods } from '../../vehicles/server/vehicle-methods.ts';
 import { groundMethods } from '../../defenses/server/ground-methods.ts';
 import { appearanceId } from '../../characters/character-appearances.ts';
 import { prepareRoster, forecast } from '../../waves/server/wave-preparation.ts';
-import { feedingPoint } from '../../defenses/ground-defense-state.ts';
 import { DEFAULT_BALANCE, money } from '../../common/balance.ts';
-import { deliveryStart, deliveryLanding, deliveryHeightAt } from '../../economy/delivery.ts';
-import {
-  newGroundDefense,
-  groundCommand,
-  groundSnapshot,
-  groundFlow,
-  damageBarricade,
-  floorStructures,
-} from '../../defenses/ground-defense-state.ts';
-import { advanceGroundCrowd } from '../../creatures/ground-crowd.ts';
-import { clampProximity } from '../../vehicles/mobile-flak.ts';
-import { collisionDamage } from '../../vehicles/vehicle-care.ts';
-import { purchaseCount } from '../../economy/equipment.ts';
-import { bedAccess, bedSpawn } from '../../economy/beds.ts';
-import { impactDamage } from '../../engine/physics/field-physics.ts';
+import { newGroundDefense, groundSnapshot } from '../../defenses/ground-defense-state.ts';
 import { randomUUID } from 'node:crypto';
-import { MAP, ACTOR_UNIT, FLAK, enemySizeFactor } from '../../common/scale.ts';
+import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import {
   setActiveLayout,
@@ -35,36 +20,14 @@ import {
   LAYOUTS,
 } from '../../office/layouts.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
-import { EcsVehicleHost, isHosted } from '../../vehicles/server/ecs-host.ts';
-import { exitSpot } from '../../player/exit-spot.ts';
 import { DecorCollision } from '../../office/office-collision.ts';
 import { MODEL_DATA } from '../../office/office-pack-data.ts';
-import {
-  VEHICLES,
-  vehiclePad,
-  vehicleEntry,
-  vehicleAccess,
-  vehicleMaxHP,
-  TRAILER_LIMITS,
-} from '../../vehicles/fleet.ts';
-import { AIRDROP_KINDS, airdropCommand, airdropSurface, headingOf } from '../../economy/airdrop.ts';
-import { baseWorld, baseBody, reconcileBase } from '../../office/base.ts';
+import { VEHICLES, vehicleMaxHP, TRAILER_LIMITS } from '../../vehicles/fleet.ts';
+import { baseWorld, reconcileBase } from '../../office/base.ts';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { relayBodyReport } from '../../office/walk-arena.ts';
-import {
-  createSoul,
-  queueView,
-  advancePurgatory,
-  deskOccupant,
-  inVipDesk,
-  isStaff,
-  SOUL_ENTRANCE,
-  STAFF_HP,
-  STAFF_ROLES,
-  VIP_LANE,
-  vipPrice,
-} from '../../purgatory/purgatory-queue.ts';
-import { inSky, purgatorySolids } from '../../office/sky-passage.ts';
+import { queueView, isStaff, STAFF_HP, vipPrice } from '../../purgatory/purgatory-queue.ts';
+import { inSky } from '../../office/sky-passage.ts';
 import { PURGATORY_FRAME, worldArena } from '../../office/arena-frame.ts';
 import {
   wavePlan,
@@ -74,26 +37,14 @@ import {
   assignMidgeSwarmSizes,
   MAX_OFFSPRING_ROSTER,
 } from '../../waves/waves.ts';
-import { SHOP, shopPrice } from '../../economy/equipment.ts';
-import { advancePaidService } from '../../economy/paid-service.ts';
+import { SHOP } from '../../economy/equipment.ts';
 import { FORTIFICATIONS, isFortification } from '../../defenses/ground-fortifications.ts';
-import {
-  FIXED_DCA,
-  RAPID_DCA_DAMAGE,
-  heavyDcaMuzzle,
-  isFixedDca,
-} from '../../defenses/fixed-dca.ts';
-import { fullAmmo, ammoCapacity, burnFuel, FUEL_SECONDS } from '../../economy/logistics.ts';
-import { stationAccess, stationExit } from '../../office/sortie.ts';
-import { howitzerMuzzle } from '../../defenses/howitzer-geometry.ts';
+import { FIXED_DCA, RAPID_DCA_DAMAGE, isFixedDca } from '../../defenses/fixed-dca.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot-wire.ts';
 import { appendDebugEnemy, debugPlacement, standingDummies } from '../client/debug-enemies.ts';
-import { newBank, signLoan, settleLoans } from '../../economy/bank.ts';
-import { canUseWeapon, HEAVY, TANK_MG, availableShell } from '../../combat/armament.ts';
+import { newBank } from '../../economy/bank.ts';
 import { PROJECTILES } from '../../combat/projectiles.ts';
-import { sweptSphereMayTouch } from '../../engine/physics/swept-broadphase.ts';
-import { createOrdnance, segmentSphere } from '../../combat/ordnance.ts';
 import { StatsLedger } from './stats.ts';
 
 export const uid = () => randomUUID();
@@ -532,18 +483,6 @@ export class Game {
         (effective / enemy.hp) * enemy.power,
         enemy.ground ? 'ground' : 'air',
       );
-  }
-  // Seat-seconds of the crews in combat; the clock only runs during a wave.
-  sampleStats(room, now) {
-    const dt = this.stats.step(room, now, room.phase === 'combat' && !room.lab.enabled);
-    if (!dt) return;
-    for (const pilot of room.pilots.values()) {
-      const seat = this.statSeat(room, pilot);
-      if (seat) this.stats.occupy(room, seat.item, seat.seat, dt);
-    }
-    for (const vehicle of room.vehicles.values())
-      if (vehicle.seats.size && vehicle.state.hp > 0)
-        this.stats.vehicleTime(room, vehicle.type, VEHICLES[vehicle.type].seats.length, dt);
   }
   advance(room) {
     this.use(room);
@@ -995,29 +934,6 @@ export class Game {
     room.equipment.push(structure);
   }
 
-  advanceGroundDrops(room, now) {
-    const drops = room.groundDefense.drops;
-    if (!drops?.length) return;
-    for (const drop of [...drops]) {
-      if (deliveryHeightAt(drop, now) > drop.landingY) continue;
-      drops.splice(drops.indexOf(drop), 1);
-      try {
-        const { ids } = groundCommand(
-          room.groundDefense,
-          drop.command,
-          [drop.x, drop.z],
-          drop.price,
-          now,
-          { castor: true, y: drop.landingY },
-        );
-        if (isFortification(drop.kind)) this.registerFortification(room, ids[0]);
-      } catch {
-        room.dollars = money(room.dollars + drop.price); // the spot was taken meanwhile
-      }
-      room.groundDefense.revision++;
-    }
-  }
-
   fixedDcaFire(room, player, body) {
     const gun = room.equipment[body.station];
     requireGame(
@@ -1059,36 +975,6 @@ export class Game {
     };
   }
 
-  advanceDeliveries(room, now) {
-    for (const delivery of room.deliveries) {
-      const landing = deliveryLanding(delivery, groundFor(room.layout, this.solids), [
-        ...room.equipment,
-        initialStation(),
-        ...values(room.vehicles)
-          .filter((v) => v.state.landed)
-          .map((v) => ({
-            x: v.state.p[0],
-            y: v.state.p[1],
-            z: v.state.p[2],
-            clearance: (VEHICLES[v.type].span * ACTOR_UNIT) / 2,
-          })),
-      ]);
-      delivery.fromY ??= delivery.y;
-      delivery.startedAt ??= delivery.at;
-      delivery.landingY = landing?.y ?? 0.00005;
-      delivery.y = deliveryHeightAt(delivery, now);
-      delivery.at = now;
-      if (!landing) {
-        delivery.y = Math.max(0.00005, delivery.y);
-        continue;
-      }
-      if (delivery.y > landing.y) continue;
-      if (VEHICLES[delivery.item]) this.createVehicle(room, delivery.item, 'purchase', landing);
-      else this.installEquipment(room, delivery.item, landing);
-      delivery.done = true;
-    }
-    room.deliveries = room.deliveries.filter((delivery) => !delivery.done);
-  }
   placePurchase(room, player, body) {
     const order = room.purchases.get(body.token);
     requireGame(order && order.owner === player.id, 'Cet achat ne vous appartient pas.');
@@ -1106,38 +992,6 @@ export class Game {
     this.buy(room, player, { ...body, item: order.item, request: 'place:' + body.token }, order);
     order.placed = true;
   }
-  // Enemy positions for vehicle contacts. advance() runs on every command of
-  // every player (twice per sync); recomputing the whole swarm each time made
-  // server cost grow as players × enemies. Positions are reused for at most
-  // CONTACT_FRAME_MS, and recomputed at once if the roster, wave or clock
-  // goes back. Vehicle segments are still swept exactly on every call.
-  contactFrames(room, plan, now) {
-    const c = room.contactFrameCache;
-    if (
-      c &&
-      c.roster === plan.roster &&
-      c.revision === room.rosterRevision &&
-      c.wave === room.wave &&
-      c.started === room.started &&
-      c.ground === room.groundAgents &&
-      c.agents === Object.keys(room.groundAgents).length &&
-      now >= c.at &&
-      now - c.at < CONTACT_FRAME_MS
-    )
-      return c.frames;
-    const frames = swarmFrame(plan.roster, (now - room.started) / 1000, room.groundAgents);
-    room.contactFrameCache = {
-      roster: plan.roster,
-      revision: room.rosterRevision,
-      wave: room.wave,
-      started: room.started,
-      ground: room.groundAgents,
-      agents: Object.keys(room.groundAgents).length,
-      at: now,
-      frames,
-    };
-    return frames;
-  }
 
   installEquipment(room, kind, placement) {
     room.equipment.push({
@@ -1149,14 +1003,6 @@ export class Game {
     });
   }
 
-  expireOrdnance(room, now) {
-    if (!room.ordnance.length) return;
-    room.ordnance = room.ordnance.filter((shot) => {
-      const alive = now <= shot.at + HEAVY[shot.weapon].lifetime * 1000 + IMPACT_GRACE_MS;
-      if (!alive) this.endOrdnance(room, shot, now);
-      return alive;
-    });
-  }
   endOrdnance(room, shot, now) {
     if (shot.weapon !== 'missile') return;
     const v = room.vehicles.get(shot.vehicle);

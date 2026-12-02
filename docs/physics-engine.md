@@ -188,7 +188,7 @@ freins serrés. Aucun client ne simule d'engin vide.
   naissance, un engin ne peut pas être « parti du pont » ; il ne l'est qu'après
   1,5 s continues en l'air ; un remplaçant naît décalé si un engin du même type
   occupe le pont, et pas moins de 10 s après le précédent s'il n'a jamais été
-  piloté (`Game.fleet`, `advanceParked`).
+  piloté (`Game.fleet`, système `hostParked` de `src/vehicles/server/vehicle-systems.ts`).
 - Le recul d'un char garé qui tire est appliqué par `EcsVehicleHost.kick`.
 - Un choc au-delà du seuil de l'engin, une chute mortelle ou une sortie de la
   pièce le détruit (`hp = 0`). Les constructions des joueurs ne sont pas dans ce
