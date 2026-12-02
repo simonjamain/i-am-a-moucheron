@@ -2,14 +2,9 @@
 import { FIXED_DCA } from '../fixed-dca.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { VEHICLES } from '../../vehicles/fleet.ts';
-import { advanceGroundCrowd } from '../../creatures/ground-crowd.ts';
 import { baseWorld } from '../../office/base.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
-import { damageBarricade } from '../ground-defense-state.ts';
-import { feedingPoint } from '../ground-defense-state.ts';
-import { floorStructures } from '../ground-defense-state.ts';
 import { groundCommand } from '../ground-defense-state.ts';
-import { groundFlow } from '../ground-defense-state.ts';
 import { heavyDcaMuzzle } from '../fixed-dca.ts';
 import { howitzerMuzzle } from '../howitzer-geometry.ts';
 import { inSky } from '../../office/sky-passage.ts';
@@ -18,47 +13,6 @@ import { money } from '../../common/balance.ts';
 import { MAX_ORDNANCE, requireGame } from '../../app/server/game.js';
 
 export const groundMethods = {
-  advanceGround(this: any, room: any, now: any) {
-    // Ground insects always walk the shared flow field, with or without defenses,
-    // with local crowd avoidance around the preparation forecast.
-    if (room.phase !== 'combat') return;
-    const elapsed = (now - room.started) / 1000;
-    if (room.groundWave !== room.wave) {
-      room.groundAgents = {};
-      room.groundWave = room.wave;
-      room.groundAt = room.groundEnabled ? 0 : elapsed;
-      room.groundNavigation = null;
-      room.groundNavRevision = -1;
-    }
-    room.groundEnabled = true;
-    if (room.groundNavRevision !== room.groundDefense.navigationRevision) {
-      room.groundNavigation = groundFlow(room.groundDefense);
-      room.groundBaitFlows = new Map();
-      room.groundNavRevision = room.groundDefense.navigationRevision;
-    }
-    const previous = Math.min(elapsed, room.groundAt);
-    room.groundAt = elapsed;
-    const baitFlow = (bait: any) => {
-      if (!room.groundBaitFlows.has(bait.id)) {
-        let path = null;
-        try {
-          path = groundFlow(room.groundDefense, feedingPoint(bait));
-        } catch {
-          // An obstructed sachet cannot be reached: creatures resume their bin goal.
-        }
-        room.groundBaitFlows.set(bait.id, path);
-      }
-      return room.groundBaitFlows.get(bait.id);
-    };
-    const world = {
-      structures: floorStructures(room.groundDefense.structures),
-      goalFlow: room.groundNavigation,
-      baitFlow,
-      damageWall: (id: any, amount: any) => damageBarricade(room.groundDefense, id, amount),
-    };
-    const roster = this.plan(room).roster;
-    advanceGroundCrowd(room.groundAgents, roster, room.kills, previous, elapsed, world);
-  },
   groundDefenseCommand(this: any, r: any, p: any, request: any) {
     // The pilot may place a defense while driving, but the server uses only
     // its accepted vehicle position (never coordinates supplied by the client).

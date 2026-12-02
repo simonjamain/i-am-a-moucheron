@@ -127,7 +127,10 @@ Prochaines tranches, dans l'ordre :
    `Schedule` `ROOM_SCHEDULE` ; les engins hébergés y vivent ; les constructions au sol y
    sont des entités, les tourelles automatiques tirent par le système `fireTurrets`
    (`advanceSentries` supprimé). Une salle fermée ne rendait jamais ses emplacements d'entités
-   (fuite) : `closeRoomWorld`. Suite côté serveur, domaine par domaine : créatures au sol
+   (fuite) : `closeRoomWorld`. En 5x, les autres étapes du pas quittent `Game` pour devenir des
+   systèmes de leur domaine (`walkGroundCreatures`, `expireOrdnance`, `hostParked`,
+   `vehicleContacts`, `landDeliveries`, `landGroundDrops`, `sampleStats`) ; 56 imports morts
+   retirés de `game.js`. Suite côté serveur, domaine par domaine : créatures au sol
    (`groundAgents`), munitions (`ordnance`), livraisons, âmes, joueurs.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont

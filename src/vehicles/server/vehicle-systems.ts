@@ -1,0 +1,130 @@
+// The room's vehicles on the server, as systems of its step (src/app/server/room-schedule.ts).
+import { MAP, enemySizeFactor } from '../../common/scale.ts';
+import { EcsVehicleHost } from './ecs-host.ts';
+import { collisionDamage } from '../vehicle-care.ts';
+import { layoutSolids } from '../../office/layouts.ts';
+import { purgatorySolids } from '../../office/sky-passage.ts';
+import { segmentSphere } from '../../combat/ordnance.ts';
+import { sweptSphereMayTouch } from '../../engine/physics/swept-broadphase.ts';
+import { swarmFrame } from '../../waves/waves.ts';
+import { AIRBORNE_MS, CONTACT_FRAME_MS, decorFor, physicsEngine } from '../../app/server/game.js';
+import type { RoomSystem } from '../../app/server/room-schedule.ts';
+// Parked vehicles (the pilot left them): the room's physics world brings them to rest
+// where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
+// a pilot are simulated; the others keep their state without any computation.
+export const hostParked: RoomSystem = (_world, _seconds, { game, room, now }) => {
+  const hosted = [];
+  for (const vehicle of room.vehicles.values()) {
+    if (!vehicle.hosted) continue;
+    if (vehicle.seats.has('pilot') || vehicle.state.hp <= 0) {
+      vehicle.hosted = false;
+      continue;
+    }
+    hosted.push({ id: vehicle.id, type: vehicle.type, state: vehicle.state });
+  }
+  if (!hosted.length) {
+    room.ecsHost?.sync([]);
+    return;
+  }
+  const R = physicsEngine();
+  if (!R) return; // still loading: the vehicle stays where it was left
+  // The room's hosted vehicles (src/vehicles/server/ecs-host.ts). Vacant aircraft also rest on Saint Pierre's
+  // cloud (docs/purgatory-sky.md).
+  room.ecsHost ??= new EcsVehicleHost(
+    R,
+    decorFor(room.layout),
+    [...(game.fixedSolids ?? layoutSolids()), ...purgatorySolids()],
+    room.world,
+  );
+  room.ecsHost.sync(hosted);
+  const updates = room.ecsHost.step(now);
+  for (const update of updates) {
+    const v = room.vehicles.get(update.id);
+    if (!v) continue;
+    v.state = { ...v.state, ...update.state, ...(update.destroyed ? { hp: 0 } : {}) };
+    if (update.destroyed) v.hosted = false;
+    // Left the pad: dead, or in the air for a while once it has settled (a bounce or a
+    // gust on the pad is not leaving it).
+    if (v.state.landed || now < (v.settleUntil ?? 0)) v.airSince = null;
+    else v.airSince ??= now;
+    if (v.state.hp <= 0 || (v.airSince !== null && now - v.airSince >= AIRBORNE_MS)) v.ready = 0;
+  }
+};
+
+/** The insects a flying vehicle runs into wear it down, once per contact. */
+export const vehicleContacts: RoomSystem = (_world, _seconds, { game, room, now }) => {
+  if (room.phase !== 'combat') {
+    for (const vehicle of room.vehicles.values()) {
+      vehicle.contacts = [];
+      vehicle.contactWave = room.wave;
+      vehicle.contactPosition = [...vehicle.state.p];
+    }
+    return;
+  }
+  const plan = game.plan(room),
+    frames = contactFrames(room, plan, now);
+  for (const vehicle of room.vehicles.values()) {
+    if (vehicle.state.hp <= 0) continue;
+    const previous =
+      vehicle.contactWave === room.wave
+        ? vehicle.contactPosition || vehicle.state.p
+        : vehicle.state.p;
+    const contacts: any[] = [],
+      latched = new Set(vehicle.contactWave === room.wave ? vehicle.contacts : []);
+    frames.forEach((frame: any, i: any) => {
+      // Debug dummies never wear vehicles down (their HP is symbolic).
+      if (!frame || room.kills.has(i) || plan.roster[i].dummy) return;
+      const radius = MAP.metres(
+        plan.roster[i].size * 0.7 * enemySizeFactor(plan.roster[i].type) + 0.3,
+      );
+      // Fast conservative swept AABB reject; never skip an exact contact.
+      if (!sweptSphereMayTouch(previous, vehicle.state.p, frame.p, radius)) return;
+      const touching =
+        Math.hypot(...vehicle.state.p.map((n: any, j: any) => n - frame.p[j])) <= radius;
+      const impact = touching || segmentSphere(previous, vehicle.state.p, frame.p, radius) !== null;
+      if (impact && !latched.has(i)) {
+        vehicle.state.hp = Math.max(
+          0,
+          vehicle.state.hp - collisionDamage(plan.roster[i].hp, room.enemyDamage[i] || 0),
+        );
+      }
+      if (impact) contacts.push(i);
+    });
+    vehicle.contacts = contacts;
+    vehicle.contactWave = room.wave;
+    vehicle.contactPosition = [...vehicle.state.p];
+  }
+};
+
+// Enemy positions for vehicle contacts. advance() runs on every command of
+// every player (twice per sync); recomputing the whole swarm each time made
+// server cost grow as players × enemies. Positions are reused for at most
+// CONTACT_FRAME_MS, and recomputed at once if the roster, wave or clock
+// goes back. Vehicle segments are still swept exactly on every call.
+function contactFrames(room: any, plan: any, now: any) {
+  const c = room.contactFrameCache;
+  if (
+    c &&
+    c.roster === plan.roster &&
+    c.revision === room.rosterRevision &&
+    c.wave === room.wave &&
+    c.started === room.started &&
+    c.ground === room.groundAgents &&
+    c.agents === Object.keys(room.groundAgents).length &&
+    now >= c.at &&
+    now - c.at < CONTACT_FRAME_MS
+  )
+    return c.frames;
+  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, room.groundAgents);
+  room.contactFrameCache = {
+    roster: plan.roster,
+    revision: room.rosterRevision,
+    wave: room.wave,
+    started: room.started,
+    ground: room.groundAgents,
+    agents: Object.keys(room.groundAgents).length,
+    at: now,
+    frames,
+  };
+  return frames;
+}
