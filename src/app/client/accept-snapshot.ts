@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
@@ -269,7 +268,7 @@ export function createSnapshotAccept(ctx: any) {
       s.wave === previous.wave &&
       s.base?.epoch === previous.base?.epoch
     )
-      for (const [enemy, damage] of Object.entries(s.enemyDamage || {})) {
+      for (const [enemy, damage] of Object.entries(s.enemyDamage || {}) as [string, number][]) {
         const index = Number(enemy);
         if (
           damage <= (previous.enemyDamage?.[enemy] || 0) ||
@@ -357,7 +356,7 @@ export function createSnapshotAccept(ctx: any) {
       ctx.lastWave = s.wave;
     }
     s.kills.forEach((k: any) => ctx.localKills.add(k));
-    for (const [enemy, damage] of Object.entries(s.enemyDamage || {}))
+    for (const [enemy, damage] of Object.entries(s.enemyDamage || {}) as [string, number][])
       ctx.localEnemyDamage.set(
         Number(enemy),
         Math.max(ctx.localEnemyDamage.get(Number(enemy)) || 0, damage),

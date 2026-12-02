@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -745,7 +744,10 @@ export function createVehicleFrame(ctx: any) {
           button = document.createElement('button');
         button.textContent =
           '[' +
-          (VEHICLES[vehicle.type as keyof typeof VEHICLES].seats.indexOf(seat) + 1) +
+          ((VEHICLES[vehicle.type as keyof typeof VEHICLES].seats as readonly string[]).indexOf(
+            seat,
+          ) +
+            1) +
           '] ' +
           SEAT_NAMES[seat as keyof typeof SEAT_NAMES] +
           (occupant

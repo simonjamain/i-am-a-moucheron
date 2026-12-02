@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import { MAP } from '../../common/scale.ts';
@@ -40,7 +39,7 @@ export function createPurgatoryFrame(ctx: any) {
     const dead = !!ctx.localPlayer.respawnAt && !ctx.spectating;
     if (dead || ctx.localPlayer.onFoot) ctx.$('crosshair').classList.remove('hidden');
     document
-      .querySelector('.bottomkeys')
+      .querySelector('.bottomkeys')!
       .classList.toggle('hidden', dead || ctx.localPlayer.onFoot);
     for (const x of ['crosshair', 'flight', 'radar'])
       ctx
