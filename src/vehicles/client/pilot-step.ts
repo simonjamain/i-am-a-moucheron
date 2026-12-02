@@ -1,0 +1,255 @@
+// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { ACTOR_UNIT } from '../../common/scale.ts';
+import { DrivenVehicle } from './driven-vehicle.ts';
+import { PLANE_CRASH_IMPACT } from '../plane-physics.ts';
+import * as T from 'three/webgpu';
+import { TANK_MG } from '../../combat/armament.ts';
+import { VEHICLES } from '../fleet.ts';
+import { advanceAutomaticFire } from '../../combat/salvos.ts';
+import { airplaneSteering } from '../../common/control-focus.ts';
+import { flightInput } from '../../common/control-focus.ts';
+import { hullGunDirection } from '../hull-gun.ts';
+import { isBomber } from '../fleet.ts';
+import { isRotorcraft } from '../fleet.ts';
+import { mouseFlightControls } from '../mouse-flight.ts';
+import { pilotFireInterval } from '../fleet.ts';
+import { poseWheels } from '../aircraft-wheels.ts';
+
+/** What these functions read from the game: $, airView, canCapture, colliders, controlFocus, crash, drivenVehicle, fireHeavy, flightPassage, flightTuning, hasAmmo, keys, localMotion, localPlayer, me, mouseDirection, mouseFire, office, omega, rapier, remainingFuel, shoot, snap, sound, vel. */
+export function createPilotStep(ctx) {
+  function physics(dt) {
+    if (ctx.localPlayer.respawnAt || ctx.localPlayer.onFoot || !ctx.localPlayer.vehicle) return;
+    if (isRotorcraft(ctx.localPlayer.vehicle.type)) {
+      if (ctx.localPlayer.seat !== 'pilot') return;
+      const active = ctx.controlFocus.active && ctx.canCapture();
+      // Vertical view: keyboard only, the mouse no longer steers.
+      const keyboardOnly = ctx.airView();
+      const state = {
+        ...ctx.localMotion(),
+        collective: ctx.localPlayer.heliCollective,
+        rotorPower: ctx.localPlayer.heliRotorPower,
+        fuelAvailable: ctx.remainingFuel() > 0,
+      };
+      const collective = active
+        ? Number(!!(ctx.keys.ShiftLeft || ctx.keys.ShiftRight)) -
+          Number(!!(ctx.keys.ControlLeft || ctx.keys.ControlRight))
+        : 0;
+      // Z/S force the pitch and Q/D force the roll, each on its own: without
+      // Z/S the pitch keeps following the mouse height (orbiting a target).
+      const pitchKeys = ctx.keys.KeyS || ctx.keys.ArrowDown || ctx.keys.KeyZ || ctx.keys.ArrowUp;
+      const rollKeys = ctx.keys.KeyQ || ctx.keys.ArrowLeft || ctx.keys.KeyD || ctx.keys.ArrowRight;
+      const heliControls = {
+        collective,
+        pitch:
+          active && !pitchKeys && !keyboardOnly
+            ? undefined
+            : active
+              ? Number(!!(ctx.keys.KeyS || ctx.keys.ArrowDown)) -
+                Number(!!(ctx.keys.KeyZ || ctx.keys.ArrowUp))
+              : 0,
+        roll:
+          active && !rollKeys && !keyboardOnly
+            ? undefined
+            : active
+              ? Number(!!(ctx.keys.KeyQ || ctx.keys.ArrowLeft)) -
+                Number(!!(ctx.keys.KeyD || ctx.keys.ArrowRight))
+              : 0,
+        direction: active && !keyboardOnly ? ctx.mouseDirection.toArray() : null,
+        yaw: keyboardOnly && active ? Number(!!ctx.keys.KeyE) - Number(!!ctx.keys.KeyA) : 0,
+      };
+      // The physics engine flies it (src/vehicles/heli-physics.ts), in the client's ECS world.
+      {
+        ctx.drivenVehicle ??= new DrivenVehicle(ctx.rapier, ctx.colliders);
+        state.omega = ctx.omega.clone().applyQuaternion(ctx.me.quaternion).toArray();
+        ctx.drivenVehicle.step(
+          ctx.localPlayer.vehicle.id,
+          ctx.localPlayer.vehicle.type,
+          state,
+          heliControls,
+          Math.min(dt, 0.1),
+          ctx.office.decor,
+        );
+        ctx.omega
+          .fromArray(state.omega)
+          .applyQuaternion(ctx.me.quaternion.clone().fromArray(state.q).invert());
+      }
+      {
+        const at = { x: state.p[0], y: state.p[1], z: state.p[2] };
+        if (ctx.flightPassage(ctx.me.position.y, at)) state.p = [at.x, at.y, at.z];
+      }
+      if (keyboardOnly) ctx.mouseDirection.set(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+      if (state.hp <= 0) {
+        ctx.crash();
+        return;
+      }
+      ctx.me.position.fromArray(state.p);
+      ctx.me.quaternion.fromArray(state.q);
+      ctx.vel.fromArray(state.v);
+      ctx.localPlayer.heliCollective = state.collective;
+      ctx.localPlayer.heliRotorPower = state.rotorPower;
+      ctx.localPlayer.vehicle.state.collective = state.collective;
+      ctx.localPlayer.landed = state.landed;
+      ctx.localPlayer.gas = state.gas;
+      ctx.localPlayer.shooting = false;
+      if (
+        ctx.localPlayer.vehicle.type === 'helicopter' &&
+        active &&
+        !ctx.keys.KeyC &&
+        ctx.mouseFire
+      )
+        ctx.fireHeavy('rocket');
+      return;
+    }
+    if (VEHICLES[ctx.localPlayer.vehicle.type].ground) {
+      const active = ctx.controlFocus.active && ctx.canCapture(),
+        manual = flightInput(ctx.keys, active);
+      const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };
+      const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
+      ctx.drivenVehicle ??= new DrivenVehicle(ctx.rapier, ctx.colliders);
+      ctx.drivenVehicle.step(
+        ctx.localPlayer.vehicle.id,
+        ctx.localPlayer.vehicle.type,
+        state,
+        drive,
+        dt,
+        ctx.office.decor,
+      );
+      if (state.hp <= 0) {
+        ctx.crash();
+        return;
+      }
+      ctx.me.position.fromArray(state.p);
+      ctx.me.quaternion.fromArray(state.q);
+      ctx.vel.fromArray(state.v);
+      ctx.localPlayer.vehicle.state.trailerAngle = state.trailerAngle || 0;
+      ctx.localPlayer.vehicle.state.trailerPitch = state.trailerPitch || 0;
+      ctx.localPlayer.vehicle.state.steer = state.steer || 0;
+      ctx.me.userData.trailer?.rotation.set(
+        state.trailerPitch || 0,
+        state.trailerAngle || 0,
+        0,
+        'YXZ',
+      );
+      ctx.localPlayer.landed = state.landed;
+      ctx.localPlayer.gas = state.gas;
+      ctx.localPlayer.shooting =
+        ['tank', 'castor'].includes(ctx.localPlayer.vehicle.type) &&
+        active &&
+        ctx.hasAmmo() &&
+        ctx.mouseFire;
+      const burst = advanceAutomaticFire(
+        ctx.localPlayer.cooldown,
+        dt,
+        (ctx.localPlayer.vehicle.type === 'castor' ? 0.16 : TANK_MG.pilot.interval) *
+          (1 / (ctx.snap?.balance?.fireRate ?? 1)),
+        ctx.localPlayer.shooting,
+      );
+      ctx.localPlayer.cooldown = burst.cooldown;
+      for (let shot = 0; shot < burst.shots; shot++)
+        ctx.shoot(
+          ctx.localPlayer.vehicle.type === 'castor'
+            ? ctx.mouseDirection.clone()
+            : ctx.localPlayer.vehicle.type === 'tank'
+              ? hullGunDirection(T, ctx.me.quaternion, ctx.mouseDirection)
+              : new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion),
+        );
+      return;
+    }
+    const active = ctx.controlFocus.active && ctx.canCapture();
+    const manual = flightInput(ctx.keys, active);
+    if (active && ctx.keys.Space && ctx.localPlayer.vehicle.supplies.ammo.bomb !== undefined)
+      ctx.fireHeavy('bomb');
+    const assisted = active;
+    const auto = assisted
+      ? mouseFlightControls(
+          T,
+          { q: ctx.me.quaternion, omega: ctx.omega, direction: ctx.mouseDirection },
+          ctx.flightTuning,
+        )
+      : { pitch: 0, roll: 0, yaw: 0 };
+    const steering = airplaneSteering(auto, manual);
+    const { pitch, roll, yaw } = steering;
+    ctx.localPlayer.gas = T.MathUtils.clamp(ctx.localPlayer.gas + manual.throttle * dt * 0.4, 0, 1);
+    let forward, stall, previousPosition, landing;
+    ctx.drivenVehicle ??= new DrivenVehicle(ctx.rapier, ctx.colliders);
+    const state = {
+      p: ctx.me.position.toArray(),
+      q: ctx.me.quaternion.toArray(),
+      v: ctx.vel.toArray(),
+      omega: ctx.omega.clone().applyQuaternion(ctx.me.quaternion).toArray(),
+      hp: ctx.localPlayer.hp,
+      gas: ctx.localPlayer.gas,
+      fuelAvailable: ctx.localPlayer.engine && ctx.remainingFuel() > 0,
+    };
+    previousPosition = ctx.me.position.clone();
+    ctx.drivenVehicle.step(
+      ctx.localPlayer.vehicle.id,
+      ctx.localPlayer.vehicle.type,
+      state,
+      { pitch, roll, yaw },
+      Math.min(dt, 0.1),
+      ctx.office.decor,
+    );
+    const planeRig = ctx.drivenVehicle.rig();
+    ctx.me.position.fromArray(state.p);
+    ctx.me.quaternion.fromArray(state.q);
+    ctx.vel.fromArray(state.v);
+    // The instructor reads body rates; the engine keeps the angular velocity in the world.
+    ctx.omega.fromArray(state.omega).applyQuaternion(ctx.me.quaternion.clone().invert());
+    forward = new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+    // The wheels follow the springs and turn with the ground speed.
+    poseWheels(
+      ctx.me,
+      planeRig.compression,
+      state.landed
+        ? (-ctx.vel.dot(forward) * dt) / ((ctx.me.userData.wheelRadius ?? 0.285) * ACTOR_UNIT)
+        : 0,
+    );
+    stall = planeRig.stall;
+    landing = {
+      landed: state.landed,
+      hard: state.impact > PLANE_CRASH_IMPACT,
+      impact: state.impact,
+    };
+    ctx.localPlayer.landed = !!state.landed;
+    for (const prop of ctx.me.userData.props || [ctx.me.userData.prop])
+      prop.rotation.z +=
+        dt * ctx.localPlayer.gas * (ctx.localPlayer.engine && ctx.remainingFuel() > 0 ? 70 : 0);
+    ctx.$('stallWarning').classList.toggle('hidden', stall > 0.8);
+    ctx.localPlayer.shooting =
+      active &&
+      ctx.localPlayer.vehicle &&
+      !isBomber(ctx.localPlayer.vehicle.type) &&
+      ctx.hasAmmo() &&
+      ctx.mouseFire;
+    const burst = advanceAutomaticFire(
+      ctx.localPlayer.cooldown,
+      dt,
+      pilotFireInterval(ctx.localPlayer.vehicle?.type || 'fighter') *
+        (1 / (ctx.snap?.balance?.fireRate ?? 1)),
+      ctx.localPlayer.shooting && ctx.localPlayer.hp > 0,
+    );
+    ctx.localPlayer.cooldown = burst.cooldown;
+    for (let shot = 0; shot < burst.shots; shot++) ctx.shoot(forward);
+    ctx.localPlayer.damageCd -= dt;
+    const p = ctx.me.position;
+    // Through the clouds into Saint Pierre's sky and back (src/office/sky-passage.ts).
+    if (ctx.flightPassage(previousPosition.y, p)) previousPosition.copy(p);
+    // Only the physics engine's contacts (walls and floor included) hurt: the speed change of
+    // the contact is the damage, and nothing else moves the aircraft.
+    const collision = landing.impact > 2.5;
+    // A destroying impact never waits for the cooldown of a lighter one.
+    if (collision && (ctx.localPlayer.damageCd <= 0 || landing.hard)) {
+      const impact = landing.impact * 2;
+      ctx.sound.play(impact > 30 ? 'crash' : 'impact', p, { ref: 12 });
+      ctx.localPlayer.hp = Math.max(0, ctx.localPlayer.hp - impact * 2.1);
+      ctx.localPlayer.damageCd = 0.65;
+      if (ctx.localPlayer.hp <= 0 || impact > 30) {
+        ctx.crash();
+        return;
+      }
+    }
+  }
+  return { physics };
+}
