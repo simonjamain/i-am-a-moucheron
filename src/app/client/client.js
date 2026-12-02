@@ -1,3 +1,4 @@
+import { createExplosion } from '../../combat/client/explosion.ts';
 import { createProjectileStep } from '../../combat/client/projectile-step.ts';
 import { animateRunningGear } from '../../vehicles/client/running-gear.ts';
 import { DrivenVehicle } from '../../vehicles/client/driven-vehicle.ts';
@@ -118,13 +119,7 @@ import {
   vehicleUnit,
 } from '../../vehicles/fleet.ts';
 import { headingOf, airdropSurface, AIR_VIEW_HEIGHT, zoomAirView } from '../../economy/airdrop.ts';
-import {
-  spreadDirection,
-  fuseRange,
-  blastDamage,
-  diveIntensity,
-  CombatEffects,
-} from '../../combat/combat.ts';
+import { spreadDirection, fuseRange, diveIntensity, CombatEffects } from '../../combat/combat.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import {
   LAYOUTS,
@@ -4475,45 +4470,9 @@ function skyBlastHits(point, radius) {
 function reportSkyHits(shot, targets) {
   if (targets.length) action('purgatory-hit', { shot, targets });
 }
-function explosion(b, point) {
-  const radius = MAP.metres(FLAK.lightRadius);
-  reportSkyHits(b.shot, skyBlastHits(point, radius));
-  combatEffects.blast(point, radius);
-  effectSeen.add(b.shot);
-  sound.play('crash', point, { ref: 22 });
-  action('blast', { shot: b.shot, p: point.toArray(), radius });
-  const exposed = (position) => {
-    const delta = position.clone().sub(point),
-      length = delta.length();
-    if (length < 1e-9) return true;
-    // Ignore the surface the blast stands on (3 cm) and the target's own (2 cm).
-    const skip = MAP.metres(0.03),
-      dir = delta.normalize();
-    const ray = new T.Ray(point.clone().addScaledVector(dir, skip), dir);
-    return solidRayDistance(ray, length - skip - MAP.metres(0.02)) === Infinity;
-  };
-  for (const [enemy, g] of insects) {
-    if (
-      b.wave !== snap.wave ||
-      localKills.has(enemy) ||
-      g.position.distanceTo(point) > radius ||
-      !exposed(g.position)
-    )
-      continue;
-    damageEnemy(
-      enemy,
-      blastDamage(g.position.distanceTo(point), radius),
-      b.shot + ':' + enemy,
-      g.position,
-    );
-  }
-  for (const v of snap?.vehicles || []) {
-    const g = fleetModels.get(v.id);
-    if (!g?.visible) continue;
-    const damage = blastDamage(g.position.distanceTo(point), radius);
-    if (damage && exposed(g.position))
-      action('friendly-hit', { vehicle: v.id, shot: b.shot + ':' + v.id, amount: damage });
-  }
+// Where each player on foot or at a turret stands, for blasts (src/combat/client/explosion.ts).
+function blastPilotPositions() {
+  const out = [];
   for (const p of snap?.pilots || []) {
     if (p.life !== 'alive' || p.vehicle_id) continue;
     const body = baseArena?.bodies.find((b) => b.entity === p.id),
@@ -4529,12 +4488,41 @@ function explosion(b, point) {
                 new T.Vector3(0, MAP.metres(0.9), 0),
               )
             : null;
-    if (!pos) continue;
-    const amount = blastDamage(pos.distanceTo(point), radius);
-    if (amount && exposed(pos))
-      action('friendly-hit', { target: p.id, shot: b.shot + ':' + p.id, amount });
+    if (pos) out.push({ id: p.id, position: pos });
   }
+  return out;
 }
+// A shell's blast (src/combat/client/explosion.ts).
+const explosion = createExplosion({
+  T,
+  get snap() {
+    return snap;
+  },
+  get insects() {
+    return insects;
+  },
+  get localKills() {
+    return localKills;
+  },
+  get fleetModels() {
+    return fleetModels;
+  },
+  get effectSeen() {
+    return effectSeen;
+  },
+  get sound() {
+    return sound;
+  },
+  get combatEffects() {
+    return combatEffects;
+  },
+  solidRayDistance,
+  skyBlastHits,
+  reportSkyHits,
+  action,
+  damageEnemy,
+  pilotPositions: blastPilotPositions,
+});
 const rapidImpacts = [];
 let nextRapidImpactReport = 0;
 function queueRapidImpact(_path, impact) {
