@@ -93,10 +93,10 @@ export class BedUI {
       this.pointer = null;
       this.draw();
       let d = 0;
-      for (let i = 1; i < this.points.length; i++)
+      for (let pointIndex = 1; pointIndex < this.points.length; pointIndex++)
         d += Math.hypot(
-          this.points[i][0] - this.points[i - 1][0],
-          this.points[i][1] - this.points[i - 1][1],
+          this.points[pointIndex][0] - this.points[pointIndex - 1][0],
+          this.points[pointIndex][1] - this.points[pointIndex - 1][1],
         );
       if (d > 0.12) this.submit();
       else this.clear();
@@ -166,7 +166,7 @@ export class BedUI {
     );
     this.ink.stroke();
     if (this.points.length > 300)
-      this.points = this.points.filter((_, i, a) => i % 2 === 0 || i === a.length - 1);
+      this.points = this.points.filter((point, i, a) => i % 2 === 0 || i === a.length - 1);
   }
   open(bed: { slot: number }, self: BedSelf): void {
     if (this.busy) return;
@@ -267,8 +267,8 @@ export class BedUI {
       this.keepInk = true;
       this.stamped = true;
       success = true;
-    } catch (e) {
-      this.status((e as Error).message);
+    } catch (error) {
+      this.status((error as Error).message);
       this.clear();
     } finally {
       this.busy = false;

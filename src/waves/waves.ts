@@ -626,24 +626,24 @@ export function swarmFrame(
   const radius = MAP.metres(24),
     buckets = new Map<string, number[]>();
   const cell = (p: readonly number[]) => p.map((v) => Math.floor(v / radius));
-  for (let i = 0; i < samples.length; i++) {
+  for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
     if (
-      !samples[i] ||
-      ['midge', 'spiderling', 'mosquito'].includes(roster[i].type) ||
-      roster[i].debugFlock
+      !samples[sampleIndex] ||
+      ['midge', 'spiderling', 'mosquito'].includes(roster[sampleIndex].type) ||
+      roster[sampleIndex].debugFlock
     )
       continue;
-    const key = cell(samples[i]!.p).join(':');
+    const key = cell(samples[sampleIndex]!.p).join(':');
     if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key)!.push(i);
+    buckets.get(key)!.push(sampleIndex);
   }
-  return samples.map((s, i) => {
-    if (!s) return null;
-    if (s.authoritative || roster[i].type === 'midge' || roster[i].debugFlock)
-      return { p: s.p, dir: s.dir };
+  return samples.map((sample, i) => {
+    if (!sample) return null;
+    if (sample.authoritative || roster[i].type === 'midge' || roster[i].debugFlock)
+      return { p: sample.p, dir: sample.dir };
     const correction = [0, 0, 0];
     let neighbours = 0;
-    const [cx, cy, cz] = cell(s.p),
+    const [cx, cy, cz] = cell(sample.p),
       candidates: number[] = [];
     for (let dx = -1; dx <= 1; dx++)
       for (let dy = -1; dy <= 1; dy++)
@@ -651,29 +651,29 @@ export function swarmFrame(
           candidates.push(...(buckets.get([cx + dx, cy + dy, cz + dz].join(':')) || []));
     // Preserve summation order across clients and relative to the former scan.
     candidates.sort((a, b) => a - b);
-    for (const j of candidates) {
-      const b = samples[j];
-      if (!b || j === i) continue;
-      const delta = s.p.map((v, k) => v - b.p[k]),
+    for (const candidate of candidates) {
+      const b = samples[candidate];
+      if (!b || candidate === i) continue;
+      const delta = sample.p.map((v, k) => v - b.p[k]),
         d = Math.hypot(...delta);
       if (d > MAP.metres(24) || d < 1e-9) continue;
       neighbours++;
       for (let k = 0; k < 3; k++) {
-        correction[k] += -delta[k] * 0.035 + (b.dir[k] - s.dir[k]) * MAP.metres(0.15);
+        correction[k] += -delta[k] * 0.035 + (b.dir[k] - sample.dir[k]) * MAP.metres(0.15);
         if (d < MAP.metres(2.8)) correction[k] += (delta[k] / d) * (MAP.metres(2.8) - d) * 0.7;
       }
     }
     const norm = Math.hypot(...correction),
-      limit = MAP.metres(2) * s.envelope,
+      limit = MAP.metres(2) * sample.envelope,
       factor = norm > limit ? limit / norm : 1;
     return {
-      p: s.p.map(
+      p: sample.p.map(
         (v, k) =>
           v +
           (roster[i].ground && k === 1 ? 0 : correction[k] * factor) /
             Math.max(1, Math.sqrt(neighbours)),
       ),
-      dir: s.dir,
+      dir: sample.dir,
     };
   });
 }

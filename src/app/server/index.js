@@ -330,10 +330,10 @@ export function createGameServer({
                 head + (advertiseAddress || address) + space + (advertisePort || port),
             );
           json(res, 200, { v: PROTOCOL, sdp });
-        } catch (e) {
+        } catch (error) {
           connection?.close();
           if (!res.headersSent)
-            json(res, 400, { error: 'Connexion UDP impossible : ' + e.message });
+            json(res, 400, { error: 'Connexion UDP impossible : ' + error.message });
         } finally {
           negotiating--;
         }
@@ -409,12 +409,12 @@ export function createGameServer({
   motionTimer.unref();
   const tick = setInterval(() => {
     const rooms = new Set();
-    for (const c of connections) {
+    for (const connection of connections) {
       try {
-        if (Date.now() - c.session.lastAt > 15000) c.close();
-        else if (c.session.player) rooms.add(c.session.player.code);
+        if (Date.now() - connection.session.lastAt > 15000) connection.close();
+        else if (connection.session.player) rooms.add(connection.session.player.code);
       } catch {
-        c.close();
+        connection.close();
       }
     }
     for (const code of rooms) {

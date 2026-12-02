@@ -55,15 +55,15 @@ function airPoints(portal: number): RoutePoint[] {
 }
 // Raise detours above static furniture; final descent is next to the bin.
 function liftOverFurniture(points: RoutePoint[]): RoutePoint[] {
-  for (let i = 1; i < points.length; i++)
-    if (blockedSegment(points[i - 1], points[i])) {
+  for (let pointIndex = 1; pointIndex < points.length; pointIndex++)
+    if (blockedSegment(points[pointIndex - 1], points[pointIndex])) {
       points.splice(
-        i,
+        pointIndex,
         0,
-        [points[i - 1][0], 2.1, points[i - 1][2]],
-        [points[i][0], 2.1, points[i][2]],
+        [points[pointIndex - 1][0], 2.1, points[pointIndex - 1][2]],
+        [points[pointIndex][0], 2.1, points[pointIndex][2]],
       );
-      i += 2;
+      pointIndex += 2;
     }
   return points;
 }
@@ -90,9 +90,10 @@ function joinCorridor(start: readonly number[]): { portal: number; points: Route
   for (let portal = 0; portal < PORTALS.air.length; portal++) {
     const points = airPoints(portal),
       { samples } = sampleRoute(points, portal);
-    for (let k = 1; k < samples.length; k++) {
-      const d = Math.hypot(...samples[k].p.map((v, j) => v - start[j]));
-      if (!best || d < best.d) best = { d, portal, points, k, p: samples[k].p };
+    for (let sampleIndex = 1; sampleIndex < samples.length; sampleIndex++) {
+      const d = Math.hypot(...samples[sampleIndex].p.map((v, j) => v - start[j]));
+      if (!best || d < best.d)
+        best = { d, portal, points, k: sampleIndex, p: samples[sampleIndex].p };
     }
   }
   const segment = Math.ceil(best!.k / SEGMENT_SAMPLES) - 1;

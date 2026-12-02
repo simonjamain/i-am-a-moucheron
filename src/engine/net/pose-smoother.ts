@@ -18,13 +18,13 @@ export class PoseSmoother {
   }
 
   /** `raw`: the target position; `v`: its velocity (same units per second). Returns the display. */
-  update(raw: readonly number[], v: readonly number[], dt: number): number[] {
+  update(raw: readonly number[], v: readonly number[], deltaSeconds: number): number[] {
     const out = [0, 0, 0];
     if (!this.last) {
       this.last = [raw[0], raw[1], raw[2]];
       return [raw[0], raw[1], raw[2]];
     }
-    const step = Math.max(0, dt);
+    const step = Math.max(0, deltaSeconds);
     // Absorb the deviation from "the target carried on at its own velocity".
     for (let i = 0; i < 3; i++) this.offset[i] += this.last[i] + v[i] * step - raw[i];
     // Decay, but never faster along the direction of travel than half the distance covered

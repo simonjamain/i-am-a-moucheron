@@ -38,16 +38,21 @@ for (const wave of [1, 2, 5, 10, 15, 100])
           e.spawn >= group.spawn,
       );
       assert.ok(members.length >= group.count);
-      assert.equal(members.find((e) => e.spawn === group.spawn).spawn, group.spawn);
+      assert.equal(members.find((member) => member.spawn === group.spawn).spawn, group.spawn);
     }
     // Crowds are big, strong species walk alone, and nobody leaves on top of a packmate.
     const groups = forecast(plan.roster);
-    for (const g of groups) {
-      if (g.type === 'midge') assert.ok(g.count >= PACKS.midge.min, 'midge swarm ' + g.count);
-      if (g.type === 'ant') assert.ok(g.count >= PACKS.ant.min, 'ant pack ' + g.count);
-      if (['spider', 'rat'].includes(g.type)) assert.equal(g.count, 1, g.type + ' alone');
-      if (g.type === 'brute') assert.ok(g.count <= 2);
-      assert.ok(g.count <= PACKS[g.type].max + PACKS[g.type].min, g.type + ' pack size');
+    for (const group of groups) {
+      if (group.type === 'midge')
+        assert.ok(group.count >= PACKS.midge.min, 'midge swarm ' + group.count);
+      if (group.type === 'ant') assert.ok(group.count >= PACKS.ant.min, 'ant pack ' + group.count);
+      if (['spider', 'rat'].includes(group.type))
+        assert.equal(group.count, 1, group.type + ' alone');
+      if (group.type === 'brute') assert.ok(group.count <= 2);
+      assert.ok(
+        group.count <= PACKS[group.type].max + PACKS[group.type].min,
+        group.type + ' pack size',
+      );
     }
     // The 900-enemy ceiling is reached around wave 9 (growth 1.5): beyond it the
     // frise is not meant to stay short, strong species keep their small packs.
@@ -86,7 +91,7 @@ const game = new Game({ now: () => now }),
   b = game.join({ code: 'PREP' });
 const room = game.rooms.get('PREP');
 const request = (id, path, body = {}) => {
-  for (const p of room.pilots.values()) p.seen = now;
+  for (const pilot of room.pilots.values()) pilot.seen = now;
   return game.command(room.code, id, path, body);
 };
 let snap = request(a.id, 'start'),

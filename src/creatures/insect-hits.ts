@@ -160,9 +160,9 @@ export class HitEffects {
     this.active.push({ group, material, flash, ring, sparks, age: 0 });
     return true;
   }
-  update(dt: number, camera: THREE.Camera): void {
+  update(deltaSeconds: number, camera: THREE.Camera): void {
     for (const effect of [...this.active]) {
-      effect.age += dt;
+      effect.age += deltaSeconds;
       const progress = effect.age / 0.45;
       if (progress >= 1) {
         this.remove(effect);
@@ -173,8 +173,8 @@ export class HitEffects {
       effect.ring.quaternion.copy(camera.quaternion);
       effect.ring.scale.setScalar(0.5 + progress * 3);
       for (const spark of effect.sparks) {
-        spark.mesh.position.addScaledVector(spark.velocity, dt);
-        spark.velocity.multiplyScalar(Math.exp(-3 * dt));
+        spark.mesh.position.addScaledVector(spark.velocity, deltaSeconds);
+        spark.velocity.multiplyScalar(Math.exp(-3 * deltaSeconds));
         spark.mesh.scale.setScalar(1 - progress);
       }
     }

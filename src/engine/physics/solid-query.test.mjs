@@ -48,7 +48,7 @@ for (let n = 0; n < 600; n++) {
   // Slightly slanted rays; starts inside a box are left out (the exit rule is tested below).
   const angle = random() * Math.PI * 2,
     dir = new T.Vector3(Math.cos(angle), (random() - 0.5) * 0.3, Math.sin(angle)).normalize();
-  if (solids.some((s) => s.containsPoint(origin))) continue;
+  if (solids.some((solid) => solid.containsPoint(origin))) continue;
   const far = toWorld(40),
     expected = reference(origin, dir, far),
     got = query.hit(origin.toArray(), dir.toArray(), far);

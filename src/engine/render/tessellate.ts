@@ -47,8 +47,8 @@ export function tessellate(
     };
     const out: number[] = [];
     let changed = false;
-    for (let t = 0; t < indices.length; t += 3) {
-      const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
+    for (let indexIndex = 0; indexIndex < indices.length; indexIndex += 3) {
+      const [a, b, c] = [indices[indexIndex], indices[indexIndex + 1], indices[indexIndex + 2]];
       const ab = length(a, b) > maxEdge,
         bc = length(b, c) > maxEdge,
         ca = length(c, a) > maxEdge;

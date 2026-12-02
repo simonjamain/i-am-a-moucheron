@@ -28,12 +28,12 @@ export function clampHeliAim<A extends HeliAim>(aim: A): A {
 }
 // Pending relative input is consumed once. Excess mouse motion is discarded,
 // never carried as a target to chase after the pointer stops.
-export function stepHeliAim(actual: HeliAim, pending: HeliAim, dt: number): HeliAim {
+export function stepHeliAim(actual: HeliAim, pending: HeliAim, deltaSeconds: number): HeliAim {
   const yaw = pending.yaw - actual.yaw;
   const pitch = Math.max(HELI.minPitch, Math.min(HELI.maxPitch, pending.pitch)) - actual.pitch;
   const distance = Math.hypot(yaw, pitch);
   if (distance > 0) {
-    const fraction = Math.min(1, (HELI.turretSpeed * Math.max(0, dt)) / distance);
+    const fraction = Math.min(1, (HELI.turretSpeed * Math.max(0, deltaSeconds)) / distance);
     actual.yaw += yaw * fraction;
     actual.pitch += pitch * fraction;
     clampHeliAim(actual);
@@ -70,7 +70,7 @@ export function heliWeaponOrigin(
 export function steerMissile(
   projectile: { p: readonly number[]; v: number[] },
   target: readonly number[],
-  dt: number,
+  deltaSeconds: number,
 ): void {
   const speed = Math.hypot(...projectile.v),
     desired = target.map((v, i) => v - projectile.p[i]);
@@ -86,7 +86,7 @@ export function steerMissile(
       ),
     ),
     angle = Math.acos(dot),
-    step = Math.min(angle, HELI.missileTurn * dt);
+    step = Math.min(angle, HELI.missileTurn * deltaSeconds);
   if (angle < 1e-8) return;
   let ortho = b.map((v, i) => v - a[i] * dot),
     length = Math.hypot(...ortho);

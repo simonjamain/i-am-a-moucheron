@@ -47,14 +47,19 @@ export interface Lamp {
 /** Lamps of a layout, from its props: lit ceiling fans and desk lamps. */
 export function officeLamps(props: readonly Prop[]): Lamp[] {
   const lamps: Lamp[] = [];
-  for (const p of props) {
-    if (p.model === 'Ceiling_Fan')
-      lamps.push({ kind: 'fan', x: p.x, y: p.y - LAMP_LOOK.fan.globe, z: p.z });
-    else if (p.model === 'Desk_Lamp') {
+  for (const prop of props) {
+    if (prop.model === 'Ceiling_Fan')
+      lamps.push({ kind: 'fan', x: prop.x, y: prop.y - LAMP_LOOK.fan.globe, z: prop.z });
+    else if (prop.model === 'Desk_Lamp') {
       const [u, h, v] = LAMP_LOOK.desk.head;
-      const c = Math.cos(p.yaw),
-        s = Math.sin(p.yaw);
-      lamps.push({ kind: 'desk', x: p.x + c * u + s * v, y: p.y + h, z: p.z - s * u + c * v });
+      const c = Math.cos(prop.yaw),
+        s = Math.sin(prop.yaw);
+      lamps.push({
+        kind: 'desk',
+        x: prop.x + c * u + s * v,
+        y: prop.y + h,
+        z: prop.z - s * u + c * v,
+      });
     }
   }
   return lamps;
@@ -68,17 +73,17 @@ export function addOfficeLights(
 ): THREE.SpotLight[] {
   const cones: THREE.SpotLight[] = [];
   const { fan, desk } = LAMP_LOOK;
-  for (const l of lamps) {
-    if (l.kind === 'desk') {
+  for (const lamp of lamps) {
+    if (lamp.kind === 'desk') {
       const bulb = new T.PointLight(desk.color, desk.power, 0, 2);
-      bulb.position.set(l.x, l.y, l.z);
+      bulb.position.set(lamp.x, lamp.y, lamp.z);
       parent.add(bulb);
       continue;
     }
     const cone = new T.SpotLight(fan.color, fan.cone, 0, fan.angle, fan.penumbra, 2);
     cone.name = 'lamp-cone';
-    cone.position.set(l.x, l.y, l.z);
-    cone.target.position.set(l.x, 0, l.z);
+    cone.position.set(lamp.x, lamp.y, lamp.z);
+    cone.target.position.set(lamp.x, 0, lamp.z);
     cone.castShadow = true;
     cone.shadow.mapSize.set(fan.shadowMap, fan.shadowMap);
     cone.shadow.radius = fan.blur;
@@ -98,9 +103,9 @@ export function addOfficeLights(
  * above when the room has lamps, otherwise the legacy slanted sun.
  */
 export function lightRoom(T: Three, scene: THREE.Scene, lit: boolean): void {
-  let sky = scene.children.find((o) => (o as THREE.HemisphereLight).isHemisphereLight) as
+  let sky = scene.children.find((child) => (child as THREE.HemisphereLight).isHemisphereLight) as
     THREE.HemisphereLight | undefined;
-  let sun = scene.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight) as
+  let sun = scene.children.find((child) => (child as THREE.DirectionalLight).isDirectionalLight) as
     THREE.DirectionalLight | undefined;
   if (!sky || !sun) {
     sky = new T.HemisphereLight();
@@ -160,9 +165,9 @@ export function bakeOfficeShadows(
   const target = new T.RenderTarget(1, 1);
   const previous = renderer.getRenderTarget();
   // One update now, then never again: the lamps' maps keep the room as it is.
-  for (const c of cones) {
-    c.shadow.autoUpdate = false;
-    c.shadow.needsUpdate = true;
+  for (const cone of cones) {
+    cone.shadow.autoUpdate = false;
+    cone.shadow.needsUpdate = true;
   }
   renderer.setRenderTarget(target);
   renderer.render(stage, new T.PerspectiveCamera());

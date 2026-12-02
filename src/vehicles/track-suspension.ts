@@ -80,7 +80,7 @@ export interface BeltState {
 /** Give each belt a geometry of its own, finely cut so that it can bend. */
 export function prepareBelts(T: typeof THREE, tracks: readonly THREE.Object3D[]): void {
   for (const node of tracks) {
-    const mesh = node.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh;
+    const mesh = node.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
     const source = mesh.geometry;
     const position = source.getAttribute('position'),
       uv = source.getAttribute('uv'),
@@ -113,7 +113,8 @@ export function prepareBelts(T: typeof THREE, tracks: readonly THREE.Object3D[])
 /** Bend a belt to the axle offsets (model units). */
 export function bendBelt(node: THREE.Object3D, offsets: readonly number[]): void {
   const belt = node.userData.belt as BeltState | undefined;
-  const mesh = node.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined;
+  const mesh = node.children.find((child) => (child as THREE.Mesh).isMesh) as
+    THREE.Mesh | undefined;
   if (!belt || !mesh) return;
   const attribute = mesh.geometry.getAttribute('position');
   const array = attribute.array as Float32Array;
@@ -158,7 +159,7 @@ export function updateSuspension(
   tracks: readonly THREE.Object3D[],
   ground: SolidProbe | null,
   trackX: number,
-  dt: number,
+  deltaSeconds: number,
 ): void {
   const unit = g.scale.x,
     yaw = Math.atan2(
@@ -166,7 +167,7 @@ export function updateSuspension(
       1 - 2 * (g.quaternion.y * g.quaternion.y + g.quaternion.x * g.quaternion.x),
     );
   const position = [g.position.x, g.position.y, g.position.z];
-  const k = Math.min(1, dt * RESPONSE);
+  const k = Math.min(1, deltaSeconds * RESPONSE);
   const raw: number[] = [];
   ([-1, 1] as const).forEach((side, s) => {
     axleOffsets(ground, position, yaw, side, trackX, unit, -GROUND_Y, raw);

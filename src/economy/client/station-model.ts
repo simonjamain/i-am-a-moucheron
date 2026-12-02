@@ -30,9 +30,10 @@ export function makeServiceStation(T: Three, kind: ServiceStationKind): THREE.Gr
   }
   return model;
 }
-export function animateRadar(model: THREE.Object3D, dt: number, active = true): void {
+export function animateRadar(model: THREE.Object3D, deltaSeconds: number, active = true): void {
   if (active && model.userData.dish)
-    model.userData.dish.rotation.y = (model.userData.dish.rotation.y + dt) % (2 * Math.PI);
+    model.userData.dish.rotation.y =
+      (model.userData.dish.rotation.y + deltaSeconds) % (2 * Math.PI);
 }
 
 export function makeInstallationCollider(T: Three, model: THREE.Object3D): OrientedBox3 {

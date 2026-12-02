@@ -94,7 +94,7 @@ export function modelTriangles(data: PackData, model: OfficeModel): Float32Array
   const shape = collisionShape(model);
   if (shape === 'proxy') for (const b of modelBoxes(model)) out.push(...boxTriangles(b));
   else if (shape === 'mesh') {
-    const part = data.parts.find((p) => p.part === model);
+    const part = data.parts.find((part) => part.part === model);
     if (!part) throw Error('office pack model missing: ' + model);
     const p = bytes(part.positions),
       positions = new Int16Array(p.buffer, p.byteOffset, p.byteLength / 2);
@@ -149,21 +149,28 @@ export class DecorCollision {
     this.R = R;
     this.world = new R.World({ x: 0, y: 0, z: 0 });
     const shapes = this.shapes;
-    for (const p of props) {
-      if (p.ghost || collisionShape(p.model) === 'none') continue;
-      let shape = shapes.get(p.model);
+    for (const prop of props) {
+      if (prop.ghost || collisionShape(prop.model) === 'none') continue;
+      let shape = shapes.get(prop.model);
       if (!shape) {
-        const t = modelTriangles(data, p.model);
+        const t = modelTriangles(data, prop.model);
         const vertices = new Float32Array(t.length);
         for (let i = 0; i < t.length; i++) vertices[i] = toPhysics(t[i]);
         const indices = new Uint32Array(t.length / 3);
-        for (let i = 0; i < indices.length; i++) indices[i] = i;
-        shapes.set(p.model, (shape = { vertices, indices }));
+        for (let indexIndex = 0; indexIndex < indices.length; indexIndex++)
+          indices[indexIndex] = indexIndex;
+        shapes.set(prop.model, (shape = { vertices, indices }));
       }
       if (!shape.indices.length) continue;
-      const frame = { x: p.x, y: p.y, z: p.z, c: Math.cos(p.yaw), s: Math.sin(p.yaw) };
-      const collider = this.world.createCollider(this.desc(p.model, frame));
-      const solid: DecorSolid = { model: p.model, frame, collider };
+      const frame = {
+        x: prop.x,
+        y: prop.y,
+        z: prop.z,
+        c: Math.cos(prop.yaw),
+        s: Math.sin(prop.yaw),
+      };
+      const collider = this.world.createCollider(this.desc(prop.model, frame));
+      const solid: DecorSolid = { model: prop.model, frame, collider };
       this.solids.push(solid);
       this.byHandle.set(collider.handle, solid);
       this.triangleCount += shape.indices.length / 3;
@@ -184,7 +191,7 @@ export class DecorCollision {
 
   /** Copies the decor's colliders into another Rapier world (a vehicle's). */
   addTo(world: World): RapierCollider[] {
-    return this.solids.map((s) => world.createCollider(this.desc(s.model, s.frame)));
+    return this.solids.map((solid) => world.createCollider(this.desc(solid.model, solid.frame)));
   }
 
   /**

@@ -661,7 +661,7 @@ setInterval(() => rewardQueue.tick(performance.now()), 40);
 for (const event of ['pointerdown', 'keydown'])
   addEventListener(
     event,
-    (e) => {
+    (event) => {
       if (!document.hidden) sound.unlock();
     },
     { capture: true },
@@ -684,7 +684,7 @@ const zoomScope = () =>
         localPlayer.vehicle?.id,
         localPlayer.seat,
         localPlayer.turret,
-        game.snap?.pilots.find((p) => p.id === game.id)?.occupation,
+        game.snap?.pilots.find((pilot) => pilot.id === game.id)?.occupation,
       ])
     : null;
 camera.position.set(-1.65, 1.05, 2.6);
@@ -792,10 +792,10 @@ function castCamera() {
     solidRayDistance(new T.Ray(new T.Vector3(o.x, o.y, o.z), new T.Vector3(d.x, d.y, d.z)), far);
 }
 // Chase camera: follows the wanted eye (eased), but never ends behind a solid.
-function followClear(target, wanted, velocity, dt) {
+function followClear(target, wanted, velocity, deltaSeconds) {
   const cast = castCamera();
   const eye = clearEye(target, wanted, cast);
-  followMoving(camera.position, eye, velocity, 10, dt);
+  followMoving(camera.position, eye, velocity, 10, deltaSeconds);
   const safe = clearEye(target, camera.position, cast);
   camera.position.set(safe.x, safe.y, safe.z);
 }
@@ -919,7 +919,7 @@ function baseIntent() {
   return { x: i.x, z: -i.z };
 }
 function selfBase() {
-  return game.baseArena?.bodies.find((b) => b.entity === game.id && !b.gone);
+  return game.baseArena?.bodies.find((body) => body.entity === game.id && !body.gone);
 }
 const {
   optimisticExit,
@@ -1003,16 +1003,16 @@ const {
 
 canvas.style.touchAction = 'none';
 addEventListener('blur', () => groundDefenseUI.cancel());
-canvas.addEventListener('contextmenu', (e) => {
-  if (game.joined && (localPlayer.onFoot || localPlayer.respawnAt)) e.preventDefault();
+canvas.addEventListener('contextmenu', (event) => {
+  if (game.joined && (localPlayer.onFoot || localPlayer.respawnAt)) event.preventDefault();
 });
-canvas.addEventListener('pointerdown', (e) => {
-  if (!groundActive() || e.pointerType === 'mouse') return;
-  groundView.pointer = e.pointerId;
-  groundView.x = e.clientX;
-  groundView.y = e.clientY;
-  canvas.setPointerCapture(e.pointerId);
-  e.preventDefault();
+canvas.addEventListener('pointerdown', (event) => {
+  if (!groundActive() || event.pointerType === 'mouse') return;
+  groundView.pointer = event.pointerId;
+  groundView.x = event.clientX;
+  groundView.y = event.clientY;
+  canvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
 });
 canvas.addEventListener('pointermove', (event) => onCanvasPointermove(event));
 const {
@@ -1025,16 +1025,16 @@ const {
 } = createInput(game);
 
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
-  canvas.addEventListener(type, (e) => {
-    if (groundView.pointer === e.pointerId) groundView.pointer = null;
+  canvas.addEventListener(type, (event) => {
+    if (groundView.pointer === event.pointerId) groundView.pointer = null;
   });
 canvas.addEventListener(
   'wheel',
-  (e) => {
+  (event) => {
     if (!groundActive()) return;
-    e.preventDefault();
+    event.preventDefault();
     groundView.distance = T.MathUtils.clamp(
-      groundView.distance + Math.sign(e.deltaY) * 0.5,
+      groundView.distance + Math.sign(event.deltaY) * 0.5,
       GROUND_VIEW_DISTANCE.min,
       GROUND_VIEW_DISTANCE.max,
     );
@@ -1054,12 +1054,12 @@ function walkerYaw(world, face) {
 }
 // Turns the model toward the body's facing and plays its animation; returns the
 // ground speed in m/s. `state`: { falling, parachute } (character-model.ts).
-function poseWalker(g, body, dt, state = {}) {
+function poseWalker(g, body, deltaSeconds, state = {}) {
   const world = g.userData.walkWorld;
   wearAppearance(g, body.entity);
-  g.rotation.y = turnToward(g.rotation.y, walkerYaw(world, body.face || 0), dt);
+  g.rotation.y = turnToward(g.rotation.y, walkerYaw(world, body.face || 0), deltaSeconds);
   const speed = walkSpeed(world, body);
-  g.userData.animate?.(dt, { speed, ...state });
+  g.userData.animate?.(deltaSeconds, { speed, ...state });
   return speed;
 }
 const STEP_MIN_SPEED = 1.1, // m/s
@@ -1073,7 +1073,7 @@ const walkRelay = { epoch: null, seq: 0, events: 0, pending: [] };
 function groundReport() {
   const a = localPlayer.respawnAt ? game.soulArena : localPlayer.onFoot ? game.baseArena : null;
   if (!a) return null;
-  const self = a.bodies.find((b) => b.entity === game.id && !b.gone);
+  const self = a.bodies.find((body) => body.entity === game.id && !body.gone);
   if (!self) return null;
   return {
     epoch: a.epoch,
@@ -1082,7 +1082,9 @@ function groundReport() {
     // gone are news.
     npcs:
       a.host === game.id
-        ? a.bodies.filter((b) => b.kind === 'enemy' && (b.served > 0 || b.gone)).map(bodyMotion)
+        ? a.bodies
+            .filter((body) => body.kind === 'enemy' && (body.served > 0 || body.gone))
+            .map(bodyMotion)
         : [],
   };
 }
@@ -1095,23 +1097,23 @@ function acceptGround(snapshot, previous, purg = false) {
       walkRelay.events = Math.max(0, ...(snapshot.events || []).map((e) => e.id));
       walkRelay.pending = [];
     }
-    const actor = snapshot.bodies.find((b) => b.entity === game.id);
+    const actor = snapshot.bodies.find((body) => body.entity === game.id);
     walkRelay.pending = walkRelay.pending.filter((e) => e.seq > (actor?.impactSeq || 0));
   }
   return a;
 }
 function remoteBodies(a, scene) {
-  for (const b of a.bodies) {
-    if (b.kind !== 'player' || b.entity === game.id) continue;
-    const state = remoteMotion({ id: b.entity, state: null }),
+  for (const body of a.bodies) {
+    if (body.kind !== 'player' || body.entity === game.id) continue;
+    const state = remoteMotion({ id: body.entity, state: null }),
       ground = state?.ground;
-    if (ground?.scene === scene && ground.epoch === a.epoch && ground.body?.id === b.id) {
+    if (ground?.scene === scene && ground.epoch === a.epoch && ground.body?.id === body.id) {
       const m = ground.body;
       for (const k of ['x', 'z', 'vx', 'vz', 'face', 'y', 'vy'])
-        if (Number.isFinite(m[k])) b[k] = m[k];
-      b.input = m.input || b.input;
-      b.parachute = !!m.parachute;
-      b.grounded = m.grounded !== false;
+        if (Number.isFinite(m[k])) body[k] = m[k];
+      body.input = m.input || body.input;
+      body.parachute = !!m.parachute;
+      body.grounded = m.grounded !== false;
     }
   }
 }
@@ -1241,16 +1243,16 @@ canvas.addEventListener('pointerleave', () => {
 });
 // Free-cursor position, for aiming at posts (updateAimedPost).
 
-canvas.addEventListener('mousemove', (e) => {
-  game.aimMouse = [e.clientX, e.clientY];
+canvas.addEventListener('mousemove', (event) => {
+  game.aimMouse = [event.clientX, event.clientY];
 });
 canvas.addEventListener('mousedown', (event) => onCanvasMousedown(event));
-addEventListener('mouseup', (e) => {
-  if (e.button === 0) {
+addEventListener('mouseup', (event) => {
+  if (event.button === 0) {
     game.mouseFire = false;
   }
-  if (e.button === 1 && groundDefenseUI.radial) groundDefenseUI.finishWheel();
-  if (e.button === 2) holdZoom.reset();
+  if (event.button === 1 && groundDefenseUI.radial) groundDefenseUI.finishWheel();
+  if (event.button === 2) holdZoom.reset();
 });
 addEventListener('blur', () => groundDefenseUI.cancel());
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -1429,9 +1431,9 @@ setInterval(async () => {
         ground: groundReport(),
       }),
     );
-  } catch (e) {
+  } catch (error) {
     // A refused burst (429) is not a lost connection: the next sync retries.
-    if (e.status === 429 || game.reconnecting) return;
+    if (error.status === 429 || game.reconnecting) return;
     $('net').textContent = globalThis.MOUCHERON_UDP
       ? '● CONNEXION INTERROMPUE — RECHARGEZ'
       : '● RECONNEXION…';
@@ -1493,7 +1495,7 @@ sig.onpointermove = (e) => {
   game.signaturePoints.push([...p, 1]);
   if (game.signaturePoints.length > 180)
     game.signaturePoints = game.signaturePoints.filter(
-      (p, i, a) => !p[2] || i % 2 === 0 || i === a.length - 1,
+      (signaturePoint, i, a) => !signaturePoint[2] || i % 2 === 0 || i === a.length - 1,
     );
   sound.play('paper', paperSource(), { key: 'pen', cooldown: 0.09, level: 0.45, ref: 6 });
   redrawInk();
@@ -1680,7 +1682,7 @@ const aircraftFire = new AircraftFire(
       localPlayer.vehicle.state.hp <= 0
     )
       return null;
-    const self = game.snap?.pilots.find((p) => p.id === game.id);
+    const self = game.snap?.pilots.find((pilot) => pilot.id === game.id);
     if (self?.life !== 'alive') return null;
     return JSON.stringify([
       game.room,
@@ -2041,8 +2043,9 @@ const vipUI = new VipPassUI({
 function vipSelf() {
   if (!localPlayer.respawnAt || game.spectating) return null;
   return (
-    game.soulArena?.bodies.find((b) => b.kind === 'player' && b.entity === game.id && !b.gone) ||
-    null
+    game.soulArena?.bodies.find(
+      (body) => body.kind === 'player' && body.entity === game.id && !body.gone,
+    ) || null
   );
 }
 // Refit order of an automatic turret (docs/gatling-turret.md): signed on paper, paid
@@ -2099,7 +2102,7 @@ const purchaseUI = new PurchaseUI({
   onClose: () => {
     renderPaper();
     const order = game.snap?.purchases?.find(
-      (o) => o.token === purchaseUI.request && o.owner === game.id,
+      (purchase) => purchase.token === purchaseUI.request && purchase.owner === game.id,
     );
     if (order && !purchaseUI.invalidated) beginPlacement(order);
     else {
@@ -2132,7 +2135,7 @@ const lastSelfPosition = new T.Vector3();
 function trackSelfPosition() {
   if (game.spectating) return;
   if (localPlayer.respawnAt) {
-    const b = game.soulArena?.bodies.find((b) => b.entity === game.id && !b.gone);
+    const b = game.soulArena?.bodies.find((body) => body.entity === game.id && !body.gone);
     if (b) lastSelfPosition.copy(purgWorld(b)).setY(b.y ?? PURGATORY_FRAME.originY);
     return;
   }
@@ -2146,7 +2149,7 @@ const { updateDeathSequence } = createDeathSequence(game);
 function staffStatus(arena, view, now, keep) {
   for (const role of STAFF_ROLES) {
     const anchor = role === 'saint' ? purgatory.saint : purgatory.guard;
-    const soul = arena?.bodies.find((b) => !b.gone && b.enemyType === role);
+    const soul = arena?.bodies.find((body) => !body.gone && body.enemyType === role);
     const staff = game.snap?.staff?.[role];
     if (soul) {
       soulStatus.update(soul.id, anchor, soul.health, STAFF_HP, view, now / 1000);

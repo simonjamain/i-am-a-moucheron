@@ -105,14 +105,14 @@ const receiver = () => {
     },
     take(chunks) {
       for (const chunk of chunks)
-        for (const e of decodeMotionBatch(chunk).entries) {
-          if (e.key) keys.set(e.peer, { id: e.keyId, state: e.state });
-          const key = keys.get(e.peer);
-          if (!e.key && key?.id !== e.keyId) {
+        for (const entry of decodeMotionBatch(chunk).entries) {
+          if (entry.key) keys.set(entry.peer, { id: entry.keyId, state: entry.state });
+          const key = keys.get(entry.peer);
+          if (!entry.key && key?.id !== entry.keyId) {
             skipped++;
             continue;
           }
-          states.set(e.peer, e.key ? e.state : mergeMotion(key.state, e.state));
+          states.set(entry.peer, entry.key ? entry.state : mergeMotion(key.state, entry.state));
         }
     },
   };
@@ -194,12 +194,12 @@ const receiver = () => {
     wholeBytes = 0;
   for (let t = 0; t < 5000; t += 50) {
     const entries = [];
-    for (const [i, p] of players.entries()) {
+    for (const [i, player] of players.entries()) {
       const phase = t / 1000 + i;
-      const state = p.flying ? pilot(phase, p.vehicle) : walker(phase, p.epoch);
-      relay.push('R', { peer: p.peer, seq: t, at: t, state });
+      const state = player.flying ? pilot(phase, player.vehicle) : walker(phase, player.epoch);
+      relay.push('R', { peer: player.peer, seq: t, at: t, state });
       entries.push({
-        peer: p.peer,
+        peer: player.peer,
         seq: t,
         at: t,
         key: true,

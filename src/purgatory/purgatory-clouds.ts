@@ -268,9 +268,12 @@ export function createCloudFloor(
     q = new T.Quaternion(),
     p = new T.Vector3(),
     s = new T.Vector3();
-  puffs.forEach((b, i) => {
+  puffs.forEach((puff, i) => {
     q.setFromAxisAngle(new T.Vector3(0, 1, 0), seeded(i + 50) * Math.PI);
-    mesh.setMatrixAt(i, m.compose(p.set(b.x, b.y, b.z), q, s.set(b.r, b.r * b.squash, b.r)));
+    mesh.setMatrixAt(
+      i,
+      m.compose(p.set(puff.x, puff.y, puff.z), q, s.set(puff.r, puff.r * puff.squash, puff.r)),
+    );
   });
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();
@@ -440,18 +443,18 @@ export function createSkyClouds(T: Three, specs: readonly SkyCloudSpec[] = SKY_C
     shade: uniform(new T.Color(SKY_LOOK.shade)),
     tint: uniform(new T.Color(SKY_LOOK.cloud)),
   };
-  specs.forEach((c, i) => {
+  specs.forEach((spec, i) => {
     // The box is only scaled: the sun direction in its frame.
     const material = cloudMaterial(
       T,
       shared,
       i * 1.37 + 0.5,
-      new T.Vector3(sun.x * c.w, sun.y * c.h, sun.z * c.d).normalize(),
+      new T.Vector3(sun.x * spec.w, sun.y * spec.h, sun.z * spec.d).normalize(),
     );
     const mesh = new T.Mesh(box, material);
     mesh.name = 'purgatoire-nuage-ciel-' + i;
-    mesh.position.set(c.x, c.y, c.z);
-    mesh.scale.set(c.w, c.h, c.d);
+    mesh.position.set(spec.x, spec.y, spec.z);
+    mesh.scale.set(spec.w, spec.h, spec.d);
     mesh.userData.base = mesh.position.clone();
     mesh.renderOrder = -5;
     group.add(mesh);

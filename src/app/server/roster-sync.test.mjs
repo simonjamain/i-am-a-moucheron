@@ -25,7 +25,7 @@ function command(path, body = {}) {
 }
 const joined = command('join', { code: 'ROSTERBCH', name: 'Test' });
 assert.ok(joined.snapshot.roster?.length > 0, 'join sends canonical roster');
-const state = joined.snapshot.pilots.find((p) => p.id === joined.id).state;
+const state = joined.snapshot.pilots.find((pilot) => pilot.id === joined.id).state;
 const sync = () => command('sync', { state, mode: 'foot' });
 const first = sync();
 assert.ok(!Object.hasOwn(first, 'roster'), 'join established roster baseline');

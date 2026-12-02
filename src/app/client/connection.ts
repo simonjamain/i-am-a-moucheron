@@ -81,24 +81,24 @@ export function createConnection(ctx: any) {
       });
       try {
         return await client.connect();
-      } catch (e: any) {
+      } catch (error: any) {
         client.stop();
-        throw e;
+        throw error;
       }
     };
     let udpError = '';
     if (ctx.transport === 'udp')
       try {
         return await open(UdpClient, { openTimeout: ctx.UDP_OPEN_MS });
-      } catch (e: any) {
-        udpError = e.message;
+      } catch (error: any) {
+        udpError = error.message;
       }
     try {
       const client = await open(WsClient);
       ctx.transport = 'tcp';
       return client;
-    } catch (e: any) {
-      throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + e.message);
+    } catch (error: any) {
+      throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + error.message);
     }
   }
   async function api(path: any, body: any) {
@@ -173,8 +173,8 @@ export function createConnection(ctx: any) {
           ctx.accept(r.snapshot, true);
           ctx.notify('Connexion rétablie', 2);
           return;
-        } catch (e: any) {
-          if (e.status === 410) break;
+        } catch (error: any) {
+          if (error.status === 410) break;
           await new Promise((resolve: any) => setTimeout(resolve, wait));
           wait = Math.min(wait * 2, 2000);
         }
@@ -188,8 +188,8 @@ export function createConnection(ctx: any) {
     try {
       ctx.accept(await api(path, { id: ctx.id, ...extra }));
       return true;
-    } catch (e: any) {
-      ctx.notify(e.message, 3);
+    } catch (error: any) {
+      ctx.notify(error.message, 3);
       return false;
     }
   }

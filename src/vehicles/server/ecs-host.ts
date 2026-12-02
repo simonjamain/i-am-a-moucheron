@@ -103,9 +103,9 @@ export class EcsVehicleHost {
       });
       this.entities.set(vehicle.id, e);
     }
-    for (const [id, e] of this.entities)
+    for (const [id, entity] of this.entities)
       if (!ids.has(id)) {
-        despawnVehicle(this.w, e);
+        despawnVehicle(this.w, entity);
         this.entities.delete(id);
       }
   }
@@ -128,10 +128,10 @@ export class EcsVehicleHost {
     // The poses are read once per call, not at every step (Rapier calls are the cost).
     syncPoses(this.w, STEP, this.side);
     const updates: HostUpdate[] = [];
-    for (const [id, e] of this.entities) {
-      if (!Rest.moved.array[slotOf(e)]) continue;
-      Rest.moved.set(e, 0);
-      updates.push({ id, state: vehicleState(e), destroyed: wrecked(e) });
+    for (const [id, entity] of this.entities) {
+      if (!Rest.moved.array[slotOf(entity)]) continue;
+      Rest.moved.set(entity, 0);
+      updates.push({ id, state: vehicleState(entity), destroyed: wrecked(entity) });
     }
     return updates;
   }

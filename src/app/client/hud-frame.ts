@@ -127,7 +127,7 @@ export function createHudFrame(ctx: any) {
       ctx.radar.arc(110 + p.x / 0.04, 110 + (p.z / 0.04) * 0.88, r, 0, Math.PI * 2);
       ctx.radar.fill();
     }
-    for (const station of ctx.stations.filter((s: any) => s.kind === 'radar')) {
+    for (const station of ctx.stations.filter((station: any) => station.kind === 'radar')) {
       const x = 110 + station.x / 0.04,
         z = 110 + (station.z / 0.04) * 0.88;
       ctx.radar.strokeStyle = '#a1d7bd65';
@@ -141,11 +141,12 @@ export function createHudFrame(ctx: any) {
       ctx.radar.stroke();
     }
     dot(new T.Vector3(OFFICE_LAYOUT.bin.x, 0, OFFICE_LAYOUT.bin.z), '#eee5ae', 5);
-    for (const g of ctx.insects.values())
-      if (inRadarCoverage(g.position, ctx.stations)) dot(g.position, '#efaa74', 3);
-    for (const g of ctx.basePeople.values()) if (g.visible) dot(g.position, '#8abbb2', 2);
-    for (const g of ctx.others.values()) dot(g.position, '#8abbb2', 3);
-    for (const st of ctx.stations) dot(st, '#f5da91', 2);
+    for (const insect of ctx.insects.values())
+      if (inRadarCoverage(insect.position, ctx.stations)) dot(insect.position, '#efaa74', 3);
+    for (const basePerson of ctx.basePeople.values())
+      if (basePerson.visible) dot(basePerson.position, '#8abbb2', 2);
+    for (const other of ctx.others.values()) dot(other.position, '#8abbb2', 3);
+    for (const station of ctx.stations) dot(station, '#f5da91', 2);
     const playerPosition =
       ctx.stations[ctx.localPlayer.turret] ??
       (ctx.localPlayer.onFoot && ctx.selfBase() ? baseWorld(ctx.selfBase()) : ctx.me.position);

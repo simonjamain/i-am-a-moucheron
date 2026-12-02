@@ -78,7 +78,7 @@ export function mouseCameraRotation(
   T: Three,
   direction: THREE.Vector3,
   previous: THREE.Quaternion,
-  dt: number,
+  deltaSeconds: number,
 ): THREE.Quaternion {
   // At the poles retain the rig's up direction instead of flipping the horizon.
   const up =
@@ -87,7 +87,7 @@ export function mouseCameraRotation(
       : new T.Vector3(0, 1, 0);
   const matrix = new T.Matrix4().lookAt(new T.Vector3(), direction, up);
   const target = new T.Quaternion().setFromRotationMatrix(matrix);
-  return previous.slerp(target, 1 - Math.exp(-6 * Math.max(0, dt))).normalize();
+  return previous.slerp(target, 1 - Math.exp(-6 * Math.max(0, deltaSeconds))).normalize();
 }
 
 // Keep pointer decisions independent from DOM state and pointer-lock side effects.

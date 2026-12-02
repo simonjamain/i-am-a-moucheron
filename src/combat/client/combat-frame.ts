@@ -26,7 +26,7 @@ export function createCombatFrame(ctx: any) {
     station: any,
     gun: any,
     direction: any,
-    dt: any,
+    deltaSeconds: any,
     interval: any,
     firing: any,
     owned: any,
@@ -41,7 +41,12 @@ export function createCombatFrame(ctx: any) {
         (state.pendingRounds || 0) -
         (queue?.size || 0),
     );
-    const burst = advanceAutomaticFire(state.rapidCooldown, dt, interval, firing && ammo > 0);
+    const burst = advanceAutomaticFire(
+      state.rapidCooldown,
+      deltaSeconds,
+      interval,
+      firing && ammo > 0,
+    );
     state.rapidCooldown = burst.cooldown;
     state.shotAt = performance.now() + burst.cooldown * 1000;
     for (let i = 0; i < Math.min(ammo, burst.shots, 8 - (queue?.size || 0)); i++) {
@@ -70,7 +75,7 @@ export function createCombatFrame(ctx: any) {
     const shots = queue;
     state.rapidQueue = new Map();
     state.pendingRounds = (state.pendingRounds || 0) + shots.size;
-    const incarnation = ctx.snap.pilots.find((p: any) => p.id === ctx.id)?.incarnation;
+    const incarnation = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id)?.incarnation;
     const epoch = ctx.snap.base?.epoch;
     function resolveRounds(accepted: any) {
       for (const [shot, authorization] of shots) {
@@ -107,11 +112,11 @@ export function createCombatFrame(ctx: any) {
       if (profile.type !== 'midge') ctx.notify(profile.name + ' intercepté', 0.7);
     } else ctx.sound.play('ricochet', point, { ref: 10 });
   }
-  function remoteShotCount(model: any, role: any, dt: any, interval: any, firing: any) {
+  function remoteShotCount(model: any, role: any, deltaSeconds: any, interval: any, firing: any) {
     model.userData.remoteCooldowns ??= new Map();
     const result = advanceAutomaticFire(
       model.userData.remoteCooldowns.get(role) || 0,
-      dt,
+      deltaSeconds,
       interval,
       firing,
     );
@@ -144,7 +149,7 @@ export function createCombatFrame(ctx: any) {
     const out = [];
     for (const p of ctx.snap?.pilots || []) {
       if (p.life !== 'alive' || p.vehicle_id) continue;
-      const body = ctx.baseArena?.bodies.find((b: any) => b.entity === p.id),
+      const body = ctx.baseArena?.bodies.find((body: any) => body.entity === p.id),
         pos =
           p.mode === 'turret'
             ? new T.Vector3(
@@ -193,17 +198,17 @@ export function createCombatFrame(ctx: any) {
     }
     return ctx.frameTargets;
   }
-  function stepProjectiles(dt: any) {
+  function stepProjectiles(deltaSeconds: any) {
     ctx.frameTargets = null;
-    const n = Math.max(1, Math.ceil(dt * 120));
-    for (let i = 0; i < n; i++) ctx.stepProjectileSlice(dt / n);
+    const n = Math.max(1, Math.ceil(deltaSeconds * 120));
+    for (let i = 0; i < n; i++) ctx.stepProjectileSlice(deltaSeconds / n);
     ctx.frameTargets = null;
   }
   function trackTankShots() {
     const now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
     for (const record of ctx.snap?.ordnance || []) {
       if (ctx.kickSeen.has(record.shot)) continue;
-      const owner = ctx.snap.vehicles.find((v: any) => v.id === record.vehicle);
+      const owner = ctx.snap.vehicles.find((vehicle: any) => vehicle.id === record.vehicle);
       if (
         owner?.type !== 'tank' ||
         !HEAVY[record.weapon as keyof typeof HEAVY] ||
@@ -341,7 +346,7 @@ export function createCombatFrame(ctx: any) {
       // A ricochet reported by the shooter (heavy-bounce) replaces the flight from the new launch.
       if (!flight || (record.bounces ?? 0) !== (flight.bounces ?? 0))
         ctx.remoteFlights.set(record.shot, (flight = structuredClone(record)));
-      const owner = ctx.snap.pilots.find((p: any) => p.id === record.shooter);
+      const owner = ctx.snap.pilots.find((pilot: any) => pilot.id === record.shooter);
       const relayed = owner && ctx.remoteMotion(owner)?.missile;
       if (record.weapon === 'missile' && relayed?.shot === record.shot) {
         flight.p = [...relayed.p];

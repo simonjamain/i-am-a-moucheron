@@ -127,17 +127,17 @@ export class EngineSmoke {
   }
 
   // Emit for one aircraft this frame, according to its damage ratio.
-  emit(model: THREE.Object3D, damage: number, dt: number): number {
+  emit(model: THREE.Object3D, damage: number, deltaSeconds: number): number {
     const rate = smokeRate(damage);
     const memory = model.userData;
-    if (!rate || !(dt > 0)) {
+    if (!rate || !(deltaSeconds > 0)) {
       memory.smokeCarry = 0;
       return 0;
     }
     const engines = engineAnchors(this.T, model);
     if (!engines.length) return 0;
     const look = smokeLook(damage);
-    memory.smokeCarry = (memory.smokeCarry || 0) + rate * dt;
+    memory.smokeCarry = (memory.smokeCarry || 0) + rate * deltaSeconds;
     let emitted = 0;
     model.updateWorldMatrix(true, false);
     while (memory.smokeCarry >= 1) {
@@ -163,10 +163,10 @@ export class EngineSmoke {
   }
 
   // Age, drift and upload every puff (sizes are world units: the quads face the camera).
-  update(dt: number): number {
-    this.puffs = this.puffs.filter((puff) => (puff.age += dt) < puff.life);
+  update(deltaSeconds: number): number {
+    this.puffs = this.puffs.filter((puff) => (puff.age += deltaSeconds) < puff.life);
     this.puffs.forEach((puff, i) => {
-      puff.p.addScaledVector(puff.v, dt);
+      puff.p.addScaledVector(puff.v, deltaSeconds);
       const t = puff.age / puff.life;
       this.positions.set([puff.p.x, puff.p.y, puff.p.z], i * 3);
       this.sizes[i] = (puff.startSize + (puff.endSize - puff.startSize) * t) * ACTOR_UNIT;

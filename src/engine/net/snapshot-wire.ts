@@ -283,33 +283,35 @@ export function holdRemoteMotion(
   if (!previous) return fields;
   const out: WireSnapshot = { ...fields };
   if (Array.isArray(fields.pilots) && Array.isArray(previous.pilots)) {
-    const before = new Map(previous.pilots.map((p) => [p?.id, p]));
-    out.pilots = fields.pilots.map((p): WirePilot => {
-      const old = before.get(p?.id);
+    const before = new Map(previous.pilots.map((pilot) => [pilot?.id, pilot]));
+    out.pilots = fields.pilots.map((pilot): WirePilot => {
+      const old = before.get(pilot?.id);
       // A new life, seat or mode is a discontinuity: send it at once.
       if (
         !old ||
-        p.id === self ||
-        old.incarnation !== p.incarnation ||
-        old.occupation !== p.occupation ||
-        old.mode !== p.mode ||
-        old.vehicle_id !== p.vehicle_id ||
+        pilot.id === self ||
+        old.incarnation !== pilot.incarnation ||
+        old.occupation !== pilot.occupation ||
+        old.mode !== pilot.mode ||
+        old.vehicle_id !== pilot.vehicle_id ||
         !old.state ||
-        !p.state
+        !pilot.state
       )
-        return p;
-      const state = holdKeys(p.state, old.state, PILOT_MOTION);
-      return state === p.state && old.seen === p.seen ? p : { ...p, state, seen: old.seen };
+        return pilot;
+      const state = holdKeys(pilot.state, old.state, PILOT_MOTION);
+      return state === pilot.state && old.seen === pilot.seen
+        ? pilot
+        : { ...pilot, state, seen: old.seen };
     });
   }
   if (Array.isArray(fields.vehicles) && Array.isArray(previous.vehicles)) {
-    const before = new Map(previous.vehicles.map((v) => [v?.id, v]));
-    out.vehicles = fields.vehicles.map((v): WireVehicle => {
-      const old = before.get(v?.id);
-      const crew = Array.isArray(v?.seats) ? v.seats.map((seat) => seat.pilot) : [];
-      if (!old?.state || !v.state || !crew.length || crew.includes(self)) return v;
-      const state = holdKeys(v.state, old.state, PILOT_MOTION);
-      return state === v.state ? v : { ...v, state };
+    const before = new Map(previous.vehicles.map((vehicle) => [vehicle?.id, vehicle]));
+    out.vehicles = fields.vehicles.map((vehicle): WireVehicle => {
+      const old = before.get(vehicle?.id);
+      const crew = Array.isArray(vehicle?.seats) ? vehicle.seats.map((seat) => seat.pilot) : [];
+      if (!old?.state || !vehicle.state || !crew.length || crew.includes(self)) return vehicle;
+      const state = holdKeys(vehicle.state, old.state, PILOT_MOTION);
+      return state === vehicle.state ? vehicle : { ...vehicle, state };
     });
   }
   if (Array.isArray(fields.base?.bodies) && Array.isArray(previous.base?.bodies)) {

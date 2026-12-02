@@ -119,10 +119,10 @@ export async function createRenderer(
             .map((p) => p.clone().applyMatrix4(proj))
             .map((p): [number, number] => [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h]);
           if (
-            points.every((p) => p[0] < 0) ||
-            points.every((p) => p[0] > w) ||
-            points.every((p) => p[1] < 0) ||
-            points.every((p) => p[1] > h)
+            points.every((point) => point[0] < 0) ||
+            points.every((point) => point[0] > w) ||
+            points.every((point) => point[1] < 0) ||
+            points.every((point) => point[1] > h)
           )
             continue;
           faces.push({
@@ -134,18 +134,18 @@ export async function createRenderer(
         }
       });
       faces.sort((a, b) => b.distance - a.distance);
-      for (const f of faces) {
-        if (f.dot) {
-          ctx.fillStyle = f.color;
-          ctx.globalAlpha = f.alpha;
-          ctx.fillRect(f.dot[0], f.dot[1], 2, 2);
+      for (const face of faces) {
+        if (face.dot) {
+          ctx.fillStyle = face.color;
+          ctx.globalAlpha = face.alpha;
+          ctx.fillRect(face.dot[0], face.dot[1], 2, 2);
           continue;
         }
         ctx.beginPath();
-        f.points!.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+        face.points!.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
         ctx.closePath();
-        ctx.fillStyle = f.color;
-        ctx.globalAlpha = f.alpha;
+        ctx.fillStyle = face.color;
+        ctx.globalAlpha = face.alpha;
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -156,7 +156,7 @@ export async function createRenderer(
     // WebGPU where the browser has it, else the same renderer's WebGL 2 backend.
     renderer = new T.WebGPURenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
     await renderer.init();
-  } catch (e) {
+  } catch (error) {
     // Duck-typed stand-in: callers only use the subset SoftwareRenderer implements.
     renderer = new SoftwareRenderer(canvas) as unknown as THREE.WebGPURenderer;
   }

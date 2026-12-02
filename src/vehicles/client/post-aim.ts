@@ -64,9 +64,9 @@ export function createPostAim(ctx: any) {
         if (!hit || (next && hit.distance >= next.distance)) continue;
         next = { ...hit, vehicle: v };
       }
-      for (const [index, st] of ctx.stations.entries()) {
+      for (const [index, station] of ctx.stations.entries()) {
         const gun = ctx.turrets[index];
-        if (!gun || !ctx.usableStation(st, w, body)) continue;
+        if (!gun || !ctx.usableStation(station, w, body)) continue;
         const sphere = ctx.stationSphere(gun);
         const hit = pickPost(origin, direction, [
           { seat: 'station', centre: sphere.center.toArray(), radius: sphere.radius },
@@ -127,8 +127,8 @@ export function createPostAim(ctx: any) {
       names = freeSeat(highlight.post, next.vehicle.seats)
         ? []
         : next.vehicle.seats
-            .filter((s: any) => highlight.post.seats.includes(s.seat))
-            .map((s: any) => ctx.snap.pilots.find((p: any) => p.id === s.pilot)?.name);
+            .filter((seat: any) => highlight.post.seats.includes(seat.seat))
+            .map((s: any) => ctx.snap.pilots.find((pilot: any) => pilot.id === s.pilot)?.name);
     } else {
       const gun = ctx.turrets[next.station];
       // The whole installation is outlined (no mesh names: every visible part).
@@ -140,7 +140,7 @@ export function createPostAim(ctx: any) {
       });
       highlight = gun.userData.highlight;
       const occupant = ctx.snap.pilots.find(
-        (p: any) => p.mode === 'turret' && p.state.turret === next.station,
+        (pilot: any) => pilot.mode === 'turret' && pilot.state.turret === next.station,
       );
       names = occupant ? [occupant.name] : [];
     }

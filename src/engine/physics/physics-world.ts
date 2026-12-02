@@ -155,7 +155,8 @@ export class PhysicsWorld {
    */
   useDecor(decor: { addTo(world: World): RapierCollider[] } | null | undefined): void {
     if ((decor ?? null) === this.decor) return;
-    for (const c of this.decorColliders) this.world.removeCollider(c, false);
+    for (const decorCollider of this.decorColliders)
+      this.world.removeCollider(decorCollider, false);
     this.decor = decor ?? null;
     this.decorColliders = decor ? decor.addTo(this.world) : [];
   }
@@ -189,7 +190,7 @@ export class PhysicsWorld {
   sync(allColliders: readonly Solid[]): boolean {
     // With the decor's triangles here, the pack props' boxes are left out.
     const colliders = this.decor
-      ? allColliders.filter((b) => !(b as Solid & { decor?: boolean }).decor)
+      ? allColliders.filter((allCollider) => !(allCollider as Solid & { decor?: boolean }).decor)
       : allColliders;
     let changed = false;
     {
@@ -212,12 +213,12 @@ export class PhysicsWorld {
     return changed;
   }
 
-  step(dt: number): void {
+  step(deltaSeconds: number): void {
     if (this.deferred) {
-      this.requested = dt;
+      this.requested = deltaSeconds;
       return;
     }
-    this.world.timestep = dt;
+    this.world.timestep = deltaSeconds;
     this.world.step();
   }
 

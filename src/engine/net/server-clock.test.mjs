@@ -37,9 +37,9 @@ function simulate(method) {
   }
   const frame = 1000 / 60;
   return {
-    backwards: steps.filter((s) => s < 0).length,
-    jumps: steps.filter((s) => Math.abs(s - frame) > 4).length,
-    worstStep: Math.max(...steps.map((s) => Math.abs(s - frame))),
+    backwards: steps.filter((step) => step < 0).length,
+    jumps: steps.filter((step) => Math.abs(step - frame) > 4).length,
+    worstStep: Math.max(...steps.map((step) => Math.abs(step - frame))),
     lag: [Math.min(...errors), Math.max(...errors)],
   };
 }

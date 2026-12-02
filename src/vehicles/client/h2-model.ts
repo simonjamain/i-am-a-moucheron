@@ -33,9 +33,11 @@ export function makeH2(T: Three, scene: THREE.Object3D): THREE.Group {
     prop: new T.Object3D(),
     wing: new T.Object3D(),
     gunSpin: spin,
-    animateGun(dt: number, firing: boolean): number {
-      speed += ((firing ? 60 : 0) - speed) * (1 - Math.exp(-Math.max(0, dt) * (firing ? 12 : 7)));
-      spin.rotation.z = (spin.rotation.z + speed * Math.max(0, dt)) % (2 * Math.PI);
+    animateGun(deltaSeconds: number, firing: boolean): number {
+      speed +=
+        ((firing ? 60 : 0) - speed) *
+        (1 - Math.exp(-Math.max(0, deltaSeconds) * (firing ? 12 : 7)));
+      spin.rotation.z = (spin.rotation.z + speed * Math.max(0, deltaSeconds)) % (2 * Math.PI);
       return speed;
     },
   };

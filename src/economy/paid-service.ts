@@ -70,7 +70,7 @@ function serviceSources(
 ): ServiceSource[] {
   return [
     ...installations
-      .filter((s) => s.kind === 'refuel')
+      .filter((installation) => installation.kind === 'refuel')
       .map((s) => ({ p: [s.x, s.y, s.z], radius: SERVICE_RADIUS })),
     ...fleet
       .filter((s) => isSupportVehicle(s.type) && s.state.hp > 0)

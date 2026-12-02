@@ -55,24 +55,24 @@ export function segmentSphere(a: Vec, b: Vec, centre: Vec, radius: number): numb
     );
   return Math.hypot(...sub(p, centre)) <= radius ? t : null;
 }
-export function integrateOrdnance(projectile: OrdnanceState, dt: number): number[] {
+export function integrateOrdnance(projectile: OrdnanceState, deltaSeconds: number): number[] {
   const before = [...projectile.p];
   if (projectile.weapon === 'rocket' || projectile.weapon === 'missile') {
     projectile.p = add(
       projectile.p,
-      projectile.v.map((v) => v * dt),
+      projectile.v.map((v) => v * deltaSeconds),
     );
-    projectile.age += dt;
+    projectile.age += deltaSeconds;
     return before;
   }
-  projectile.v[1] -= MAP.metres(9.81) * dt;
-  const drag = 1 / (1 + ((Math.hypot(...projectile.v) * 0.00015) / MAP.ratio) * dt);
+  projectile.v[1] -= MAP.metres(9.81) * deltaSeconds;
+  const drag = 1 / (1 + ((Math.hypot(...projectile.v) * 0.00015) / MAP.ratio) * deltaSeconds);
   projectile.v = projectile.v.map((v) => v * drag);
   projectile.p = add(
     projectile.p,
-    projectile.v.map((v) => v * dt),
+    projectile.v.map((v) => v * deltaSeconds),
   );
-  projectile.age += dt;
+  projectile.age += deltaSeconds;
   return before;
 }
 export function createOrdnance({

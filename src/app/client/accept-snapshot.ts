@@ -16,7 +16,7 @@ export function createSnapshotAccept(ctx: any) {
     if (Number.isFinite(s.receivedAt)) ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
     if (ctx.localPlayer.optimisticExitPending && !force) return;
     if (s.signals?.length) {
-      ctx.signalSince = Math.max(ctx.signalSince, ...s.signals.map((m: any) => m.id));
+      ctx.signalSince = Math.max(ctx.signalSince, ...s.signals.map((signal: any) => signal.id));
       ctx.peerMotion?.receive(s.signals);
     }
     if (
@@ -42,9 +42,9 @@ export function createSnapshotAccept(ctx: any) {
     if (previous && previous.base?.epoch !== s.base?.epoch) {
       ctx.gunSalvos.clear();
       ctx.clearControls();
-      for (const b of ctx.trails) {
-        ctx.scene.remove(b.m);
-        b.m.userData.dispose();
+      for (const trail of ctx.trails) {
+        ctx.scene.remove(trail.m);
+        trail.m.userData.dispose();
       }
       ctx.trails.length = 0;
       ctx.rapidImpacts.length = 0;
@@ -52,8 +52,8 @@ export function createSnapshotAccept(ctx: any) {
       ctx.entryNoticeWave = -1;
     }
     const wasDead = !!ctx.localPlayer.respawnAt;
-    const self = s.pilots.find((p: any) => p.id === ctx.id);
-    const previousSelf = previous?.pilots.find((p: any) => p.id === ctx.id);
+    const self = s.pilots.find((pilot: any) => pilot.id === ctx.id);
+    const previousSelf = previous?.pilots.find((pilot: any) => pilot.id === ctx.id);
     const worldChanged = previousSelf?.incarnation !== self?.incarnation;
     if (
       worldChanged ||
@@ -125,7 +125,8 @@ export function createSnapshotAccept(ctx: any) {
         previousSeat = ctx.localPlayer.seat,
         foot = self.mode !== 'flight' && self.mode !== 'turret',
         oldTurret = ctx.localPlayer.turret;
-      ctx.localPlayer.vehicle = s.vehicles?.find((v: any) => v.id === self.vehicle_id) || null;
+      ctx.localPlayer.vehicle =
+        s.vehicles?.find((vehicle: any) => vehicle.id === self.vehicle_id) || null;
       ctx.localPlayer.seat = self.seat || null;
       ctx.localPlayer.turret = self.mode === 'turret' ? self.state.turret : -1;
       if (ctx.localPlayer.vehicle) {
@@ -328,15 +329,20 @@ export function createSnapshotAccept(ctx: any) {
     // The UDP client also takes the motion indexes: its batches name pilots by them
     // (src/engine/net/motion-wire.ts). The browser mesh (PeerMotion) only takes ids.
     ctx.peerMotion?.reconcile(
-      (globalThis as any).MOUCHERON_UDP ? s.pilots : s.pilots.map((p: any) => p.id),
+      (globalThis as any).MOUCHERON_UDP ? s.pilots : s.pilots.map((pilot: any) => pilot.id),
     );
-    const active = new Set(s.pilots.map((p: any) => p.id));
+    const active = new Set(s.pilots.map((pilot: any) => pilot.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);
-    for (const p of s.pilots)
-      if (p.id !== ctx.id && !ctx.peerMotion?.fresh(p.id))
+    for (const pilot of s.pilots)
+      if (pilot.id !== ctx.id && !ctx.peerMotion?.fresh(pilot.id))
         ctx
-          .track(p.id)
-          .push(p.state, performance.now() - Math.max(0, s.now - p.seen), p.seen, 'http');
+          .track(pilot.id)
+          .push(
+            pilot.state,
+            performance.now() - Math.max(0, s.now - pilot.seen),
+            pilot.seen,
+            'http',
+          );
     ctx.renderPurgatory();
     ctx.lastSnap = Date.now();
     if (
@@ -349,13 +355,13 @@ export function createSnapshotAccept(ctx: any) {
       ctx.hitEffects.clear();
       ctx.bloodEffects.clear();
       ctx.insectStatus.clear();
-      for (const c of ctx.fallingEnemies) ctx.disposeCorpse(c);
+      for (const fallingEnemy of ctx.fallingEnemies) ctx.disposeCorpse(fallingEnemy);
       ctx.fallingEnemies.length = 0;
       ctx.localKills.clear();
       ctx.localEnemyDamage.clear();
       ctx.lastWave = s.wave;
     }
-    s.kills.forEach((k: any) => ctx.localKills.add(k));
+    s.kills.forEach((kill: any) => ctx.localKills.add(kill));
     for (const [enemy, damage] of Object.entries(s.enemyDamage || {}) as [string, number][])
       ctx.localEnemyDamage.set(
         Number(enemy),
@@ -380,9 +386,9 @@ export function createSnapshotAccept(ctx: any) {
         key: 'arrival:' + s.wave + ':' + arrived,
       });
     ctx.$('players').replaceChildren(
-      ...s.pilots.map((p: any) => {
+      ...s.pilots.map((pilot: any) => {
         const e = document.createElement('div');
-        e.textContent = (p.id === ctx.id ? '● Vous · ' : '○ ') + p.name;
+        e.textContent = (pilot.id === ctx.id ? '● Vous · ' : '○ ') + pilot.name;
         return e;
       }),
     );

@@ -74,7 +74,7 @@ const other = g.join({ code: 'HOLD', name: 'Other' });
 const room = g.rooms.get('HOLD');
 const mine = room.pilots.get(me.id),
   theirs = room.pilots.get(other.id);
-const view = (s) => s.pilots.find((p) => p.id === other.id);
+const view = (s) => s.pilots.find((pilot) => pilot.id === other.id);
 now += 1000;
 const base = call('sync', { state: mine.state, mode: 'foot' });
 const startP = view(base).state.p;
@@ -86,7 +86,11 @@ const held = call('sync', { state: { ...mine.state, hp: 77 }, mode: 'foot' });
 assert.deepEqual(view(held).state.p, startP, 'another player position is held under 1 s');
 assert.equal(view(held).seen, view(base).seen, 'its timestamp is held with it');
 assert.equal(view(held).state.hp, 40, 'gameplay fields are never held');
-assert.equal(held.pilots.find((p) => p.id === me.id).state.hp, 77, 'own data is never held');
+assert.equal(
+  held.pilots.find((pilot) => pilot.id === me.id).state.hp,
+  77,
+  'own data is never held',
+);
 const body = (s) => s.base.bodies.find((x) => x.entity === other.id);
 const bodyBefore = body(held).x;
 room.base.bodies.find((x) => x.entity === other.id).x += 3;

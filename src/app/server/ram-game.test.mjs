@@ -64,7 +64,7 @@ assert.equal(new Game().rooms.size, 0, 'restarting has no state to restore');
 let s = call(a.id, 'start');
 assert.equal(s.next_wave_at, now + 60000);
 now += 60000;
-for (const p of room.pilots.values()) p.seen = now;
+for (const pilot of room.pilots.values()) pilot.seen = now;
 s = call(a.id, 'sync', { state: a.state, mode: 'foot' });
 assert.equal(s.phase, 'combat');
 assert.equal(s.wave, 1);
@@ -190,7 +190,7 @@ assert.equal(room.pilots.get(b.id).incarnation, 2, 'old death discarded');
 function signAll(id, realm, count) {
   for (let form = 1; form <= count; form++) {
     game.arena(room, realm);
-    const body = room[realm].bodies.find((b) => b.entity === id && b.kind === 'player');
+    const body = room[realm].bodies.find((body) => body.entity === id && body.kind === 'player');
     for (const other of room[realm].bodies)
       if (other !== body) Object.assign(other, { x: 8, z: 40 });
     Object.assign(body, { x: 0, z: 1.1, vx: 0, vz: 0 });

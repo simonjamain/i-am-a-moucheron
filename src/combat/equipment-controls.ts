@@ -20,11 +20,11 @@ export function contextKey(
 // Fixed DCA fuse: Shift/Ctrl held sweeps the distance continuously; releasing
 // stops at once, both held cancel out. Full 100–1200 m span in about 3 s.
 export const FUSE_RATE = 360;
-export function advanceFuse(range: number, keys: HeldKeys, dt: number): number {
+export function advanceFuse(range: number, keys: HeldKeys, deltaSeconds: number): number {
   const direction =
     (keys.ShiftLeft || keys.ShiftRight ? 1 : 0) - (keys.ControlLeft || keys.ControlRight ? 1 : 0);
-  if (!direction || !(dt > 0)) return fuseRange(range);
-  return fuseRange(range + direction * FUSE_RATE * Math.min(dt, 0.1));
+  if (!direction || !(deltaSeconds > 0)) return fuseRange(range);
+  return fuseRange(range + direction * FUSE_RATE * Math.min(deltaSeconds, 0.1));
 }
 export function rangeReadout(range: number): { metres: number; fraction: number } {
   return {

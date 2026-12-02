@@ -40,10 +40,10 @@ export class RemoteRounds {
   }
 
   /** Round numbers that leave the barrel during `dt` seconds, one per `interval`. */
-  release(shooter: string, dt: number, interval: number): number[] {
+  release(shooter: string, deltaSeconds: number, interval: number): number[] {
     const entry = this.shooters.get(shooter);
     if (!entry) return [];
-    entry.cooldown -= dt;
+    entry.cooldown -= deltaSeconds;
     const out: number[] = [];
     while (entry.pending.length && entry.cooldown <= 0) {
       out.push(entry.pending.shift() as number);

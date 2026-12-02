@@ -96,17 +96,17 @@ export class BloodEffects {
     return true;
   }
 
-  update(dt: number): void {
-    if (!Number.isFinite(dt) || dt <= 0) return;
+  update(deltaSeconds: number): void {
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const drop = this.drops[i];
-      drop.age += dt;
+      drop.age += deltaSeconds;
       if (drop.age >= drop.lifetime) {
         this.drops.splice(i, 1);
         continue;
       }
-      drop.velocity.y -= this.scale * 14 * dt;
-      drop.position.addScaledVector(drop.velocity, dt);
+      drop.velocity.y -= this.scale * 14 * deltaSeconds;
+      drop.position.addScaledVector(drop.velocity, deltaSeconds);
       const floor = drop.radius * 0.65;
       if (drop.position.y < floor) {
         drop.position.y = floor;

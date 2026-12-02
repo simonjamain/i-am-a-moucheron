@@ -242,16 +242,16 @@ export class GameSession {
           body: m.path === 'join' ? { ...body, snapshot } : snapshot,
         };
       }
-    } catch (e) {
+    } catch (error) {
       reply = {
-        status: (e as StatusError).status || 500,
+        status: (error as StatusError).status || 500,
         body: {
-          error: (e as StatusError).status
-            ? (e as StatusError).message
+          error: (error as StatusError).status
+            ? (error as StatusError).message
             : 'Erreur du serveur de jeu.',
         },
       };
-      if (!(e as StatusError).status) console.error(e);
+      if (!(error as StatusError).status) console.error(error);
     }
     // Cache JSON strings, not references to mutable domain state.
     const encoded = JSON.stringify(reply);
@@ -315,8 +315,8 @@ export class GameSession {
           captured: Number.isFinite(m.at) ? m.at : undefined,
           state: { ...m.state, fire: p.state.fire },
         });
-    } catch (e) {
-      if ((e as StatusError).status === 401) this.stop();
+    } catch (error) {
+      if ((error as StatusError).status === 401) this.stop();
     }
   }
   stop(): void {

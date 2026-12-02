@@ -144,7 +144,8 @@ export function createHowitzer(T: Three) {
     // Set the angles directly (placement preview, tests); wheels follow.
     pose(yawAngle: number, pitchAngle: number): void {
       const turn = wrap(yawAngle - state.yaw);
-      for (const w of wheels) w.group.rotation.x -= (w.side * turn * halfTrack) / radius;
+      for (const wheel of wheels)
+        wheel.group.rotation.x -= (wheel.side * turn * halfTrack) / radius;
       state.yaw = wrap(yawAngle);
       state.pitch = Math.max(HOWITZER.minPitch, Math.min(HOWITZER.maxPitch, pitchAngle));
       yaw.rotation.set(0, state.yaw, 0);
@@ -153,7 +154,7 @@ export function createHowitzer(T: Three) {
     // Slew toward a world direction at the traverse/elevation rates and return
     // the direction the barrel really points to (world space).
     aim(
-      dt: number,
+      deltaSeconds: number,
       worldDirection: THREE.Vector3,
       parentQuaternion: THREE.Quaternion | null = null,
     ): THREE.Vector3 {
@@ -161,7 +162,7 @@ export function createHowitzer(T: Three) {
       if (parentQuaternion) local.applyQuaternion(inverse.copy(parentQuaternion).invert());
       const targetYaw = Math.atan2(-local.x, -local.z),
         targetPitch = Math.asin(Math.max(-1, Math.min(1, local.y))),
-        step = Math.max(0, dt || 0);
+        step = Math.max(0, deltaSeconds || 0);
       howitzer.pose(
         state.yaw + toward(0, wrap(targetYaw - state.yaw), HOWITZER.traverseRate * step),
         toward(
@@ -184,8 +185,8 @@ export function createHowitzer(T: Three) {
       firedAt = clock;
     },
     // Recoil: tube back along the bore, then return to battery; carriage jolt.
-    tick(dt: number): number {
-      clock += Math.max(0, dt || 0);
+    tick(deltaSeconds: number): number {
+      clock += Math.max(0, deltaSeconds || 0);
       const t = clock - firedAt;
       let back = 0;
       if (t >= 0 && t < HOWITZER.recoilBack) back = t / HOWITZER.recoilBack;

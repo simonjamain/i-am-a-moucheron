@@ -119,22 +119,22 @@ export function reconcileBase(a: Partial<Arena>, pilots: BasePilot[], now: numbe
     minZ: (OFFICE_LAYOUT.base.originZ - OFFICE_LAYOUT.bounds.z) / ACTOR_UNIT + 1,
     maxZ: (OFFICE_LAYOUT.base.originZ + OFFICE_LAYOUT.bounds.z) / ACTOR_UNIT - 1,
   };
-  const walkers = pilots.filter((p) => p.life === 'alive' && p.mode === 'foot'),
-    ids = new Set<WalkEntity>(walkers.map((p) => p.id));
-  a.bodies = a.bodies.filter((b) => ids.has(b.entity));
-  for (const p of walkers) {
-    let b = a.bodies.find((b) => b.entity === p.id);
+  const walkers = pilots.filter((pilot) => pilot.life === 'alive' && pilot.mode === 'foot'),
+    ids = new Set<WalkEntity>(walkers.map((walker) => walker.id));
+  a.bodies = a.bodies.filter((body) => ids.has(body.entity));
+  for (const walker of walkers) {
+    let b = a.bodies.find((body) => body.entity === walker.id);
     if (!b) {
-      b = baseBody({ ...p, walkSpawn: pilotState(p).walkSpawn ?? null }, now);
+      b = baseBody({ ...walker, walkSpawn: pilotState(walker).walkSpawn ?? null }, now);
       a.bodies.push(b);
     }
-    b.paper = p.board_paper;
+    b.paper = walker.board_paper;
     b.r = BASE_WALK_RADIUS; // bodies created before an update keep walking freely
   }
   // Legacy parked bodies still support old clients. Shared fleet hulls are
   // supplied by the scene, instead of creating one invisible hull per player.
-  a.obstacles = pilots.flatMap((p) => {
-    const state = pilotState(p);
+  a.obstacles = pilots.flatMap((pilot) => {
+    const state = pilotState(pilot);
     if (!state.parked) return [];
     const pose = state.parked,
       x = (pose.p[0] - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,

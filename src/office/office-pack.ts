@@ -73,10 +73,10 @@ export function addOfficeProps(
 ): THREE.InstancedMesh[] {
   const parts = new Map(texturedMeshyParts(T, DATA).map((r) => [r.part.part as string, r]));
   const byModel = new Map<string, Prop[]>();
-  for (const p of props) {
-    let list = byModel.get(p.model);
-    if (!list) byModel.set(p.model, (list = []));
-    list.push(p);
+  for (const prop of props) {
+    let list = byModel.get(prop.model);
+    if (!list) byModel.set(prop.model, (list = []));
+    list.push(prop);
   }
   const meshes: THREE.InstancedMesh[] = [];
   const matrix = new T.Matrix4(),

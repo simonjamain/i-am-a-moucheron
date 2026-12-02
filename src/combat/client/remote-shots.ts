@@ -34,7 +34,9 @@ export function createRemoteShots(ctx: RemoteShotsContext) {
       if (appliedSkids.has(key) || !entry.every?.(Number.isFinite)) continue;
       appliedSkids.add(key);
       if (appliedSkids.size > 512) appliedSkids.delete(appliedSkids.values().next().value!);
-      const b = ctx.trails.find((t) => !t.owned && t.shooter === shooter && t.round === round);
+      const b = ctx.trails.find(
+        (trail) => !trail.owned && trail.shooter === shooter && trail.round === round,
+      );
       if (!b || b.bounces >= bounces) continue;
       b.m.position.set(px, py, pz);
       b.v.set(vx, vy, vz);
@@ -50,17 +52,17 @@ export function createRemoteShots(ctx: RemoteShotsContext) {
     role: string,
     shooter: string | null,
     motion: { rounds?: unknown; skids?: unknown },
-    dt: number,
+    deltaSeconds: number,
     interval: number,
     firing: boolean,
   ): (number | null)[] {
     if (shooter && Number.isInteger(motion.rounds)) {
       remoteRounds.observe(shooter, motion.rounds as number);
       applyRemoteSkids(shooter, motion);
-      return remoteRounds.release(shooter, dt, interval);
+      return remoteRounds.release(shooter, deltaSeconds, interval);
     }
     return Array.from(
-      { length: ctx.remoteShotCount(model, role, dt, interval, firing) },
+      { length: ctx.remoteShotCount(model, role, deltaSeconds, interval, firing) },
       () => null,
     );
   }

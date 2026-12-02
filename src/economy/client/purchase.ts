@@ -46,11 +46,17 @@ export function createPurchase(ctx: any) {
   }
   function inkReady() {
     let length = 0;
-    for (let i = 1; i < ctx.signaturePoints.length; i++)
-      if (ctx.signaturePoints[i][2])
+    for (
+      let signaturePointIndex = 1;
+      signaturePointIndex < ctx.signaturePoints.length;
+      signaturePointIndex++
+    )
+      if (ctx.signaturePoints[signaturePointIndex][2])
         length += Math.hypot(
-          ctx.signaturePoints[i][0] - ctx.signaturePoints[i - 1][0],
-          ctx.signaturePoints[i][1] - ctx.signaturePoints[i - 1][1],
+          ctx.signaturePoints[signaturePointIndex][0] -
+            ctx.signaturePoints[signaturePointIndex - 1][0],
+          ctx.signaturePoints[signaturePointIndex][1] -
+            ctx.signaturePoints[signaturePointIndex - 1][1],
         );
     return ctx.signaturePoints.length >= 2 && length > 0.12;
   }
@@ -78,13 +84,17 @@ export function createPurchase(ctx: any) {
     ctx.ink.lineCap = 'round';
     ctx.ink.lineJoin = 'round';
     ctx.ink.beginPath();
-    for (let i = 0; i < ctx.signaturePoints.length; i++) {
-      const p = ctx.signaturePoints[i],
+    for (
+      let signaturePointIndex = 0;
+      signaturePointIndex < ctx.signaturePoints.length;
+      signaturePointIndex++
+    ) {
+      const p = ctx.signaturePoints[signaturePointIndex],
         x = p[0] * ctx.sig.width,
         y = p[1] * ctx.sig.height;
       if (!p[2]) ctx.ink.moveTo(x, y);
       else {
-        const previous = ctx.signaturePoints[i - 1];
+        const previous = ctx.signaturePoints[signaturePointIndex - 1];
         ctx.ink.quadraticCurveTo(
           previous[0] * ctx.sig.width,
           previous[1] * ctx.sig.height,
@@ -120,8 +130,8 @@ export function createPurchase(ctx: any) {
         }),
       );
       ctx.sound.play('board', ctx.camera.position, { ref: 8 });
-    } catch (e) {
-      ctx.notify((e as Error).message, 4);
+    } catch (error) {
+      ctx.notify((error as Error).message, 4);
     } finally {
       ctx.purchaseBusy = false;
       ctx.renderShop();
@@ -132,7 +142,7 @@ export function createPurchase(ctx: any) {
     if (!body || body.vip || !nearVipGuard(body) || ctx.vipUI.opened) return false;
     ctx.vipUI.open(
       { slot: -1 },
-      ctx.snap.pilots.find((p: any) => p.id === ctx.id),
+      ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id),
     );
     return ctx.vipUI.opened;
   }
@@ -143,7 +153,7 @@ export function createPurchase(ctx: any) {
     ctx.purchaseBusy = true;
     const token = ctx.placementToken;
     try {
-      const self = ctx.snap.pilots.find((p: any) => p.id === ctx.id);
+      const self = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id);
       ctx.accept(
         await ctx.api('place-purchase', {
           id: ctx.id,
@@ -156,8 +166,8 @@ export function createPurchase(ctx: any) {
       );
       ctx.cancelPlacement();
       ctx.sound.play('board', ctx.camera.position, { ref: 8 });
-    } catch (e) {
-      ctx.notify((e as Error).message, 4);
+    } catch (error) {
+      ctx.notify((error as Error).message, 4);
     } finally {
       ctx.purchaseBusy = false;
       ctx.renderShop();

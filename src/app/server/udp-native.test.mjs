@@ -127,16 +127,19 @@ try {
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(b.packets.length, 1, 'stale motion discarded');
   const dead = await a.request('death', { incarnation: 0 });
-  assert.equal(dead.body.pilots.find((p) => p.id === aj.body.id).life, 'dead');
-  assert.equal(dead.body.pilots.find((p) => p.id === aj.body.id).state.awaitingPurgatory, true);
-  assert.ok(!dead.body.souls.some((s) => s.entity === aj.body.id));
+  assert.equal(dead.body.pilots.find((pilot) => pilot.id === aj.body.id).life, 'dead');
+  assert.equal(
+    dead.body.pilots.find((pilot) => pilot.id === aj.body.id).state.awaitingPurgatory,
+    true,
+  );
+  assert.ok(!dead.body.souls.some((soul) => soul.entity === aj.body.id));
   assert.equal((await a.request('fan')).status, 409);
   const entry = await a.request('enter-purgatory', { incarnation: 1 });
   assert.equal(entry.status, 200);
   const repeatEntry = await a.request('enter-purgatory', { incarnation: 1 });
-  assert.equal(repeatEntry.body.souls.filter((s) => s.entity === aj.body.id).length, 1);
+  assert.equal(repeatEntry.body.souls.filter((soul) => soul.entity === aj.body.id).length, 1);
   const snap = await b.request('sync', { mode: 'foot', state });
-  assert.equal(snap.body.pilots.find((p) => p.id === aj.body.id).life, 'dead');
+  assert.equal(snap.body.pilots.find((pilot) => pilot.id === aj.body.id).life, 'dead');
   const gameRoom = app.game.rooms.get('NATIVE'),
     bomber = [...gameRoom.vehicles.values()].find((v) => v.type === 'bomber');
   app.game.assign(gameRoom, gameRoom.pilots.get(bj.body.id), bomber, 'pilot', null);
@@ -150,7 +153,10 @@ try {
     direction: [0, 0, -1],
   });
   assert.equal(bomb.status, 200);
-  assert.equal(bomb.body.vehicles.find((v) => v.id === bomber.id).supplies.ammo.bomb, 29);
+  assert.equal(
+    bomb.body.vehicles.find((vehicle) => vehicle.id === bomber.id).supplies.ammo.bomb,
+    29,
+  );
   assert.ok(bomb.body.ordnance.some((p) => p.shot === 'native-bomb'));
   const person = gameRoom.pilots.get(bj.body.id);
   app.game.release(gameRoom, person);
@@ -167,7 +173,11 @@ try {
   assert.equal(sign.status, 200);
   assert.equal(sign.body.dollars, 90);
   const observedOrder = await a.request('sync', { mode: 'foot', state });
-  assert.ok(observedOrder.body.purchases.some((o) => o.owner === person.id && o.item === 'radar'));
+  assert.ok(
+    observedOrder.body.purchases.some(
+      (purchase) => purchase.owner === person.id && purchase.item === 'radar',
+    ),
+  );
   const purchased = await b.request('purchase-sign', {
     item: 'spitfire',
     request: 'native-spit-order',
@@ -274,7 +284,10 @@ try {
     direction: [0, 0, -1],
   });
   assert.equal(rocket.status, 200);
-  assert.equal(rocket.body.vehicles.find((v) => v.id === helicopter.id).supplies.ammo.rocket, 29);
+  assert.equal(
+    rocket.body.vehicles.find((vehicle) => vehicle.id === helicopter.id).supplies.ammo.rocket,
+    29,
+  );
   const launch = await b.request('heavy-fire', {
     weapon: 'missile',
     shot: 'udp-missile',
@@ -289,7 +302,10 @@ try {
     state: { ...helicopter.state, vehicle: helicopter.id, seat: 'pilot' },
   });
   assert.equal(observer.status, 200);
-  assert.equal(observer.body.vehicles.find((v) => v.id === helicopter.id).state.hp, 200);
+  assert.equal(
+    observer.body.vehicles.find((vehicle) => vehicle.id === helicopter.id).state.hp,
+    200,
+  );
   assert.ok(observer.body.ordnance.some((s) => s.shot === 'udp-missile'));
   // The copilot's browser detonates its missile and reports the impact.
   const detonation = await b.request('heavy-impact', {
@@ -303,7 +319,11 @@ try {
   });
   assert.equal(detonation.status, 200);
   assert.ok(!detonation.body.ordnance.some((s) => s.shot === 'udp-missile'));
-  assert.ok(detonation.body.effects.some((e) => e.shot === 'udp-missile' && e.kind === 'blast'));
+  assert.ok(
+    detonation.body.effects.some(
+      (effect) => effect.shot === 'udp-missile' && effect.kind === 'blast',
+    ),
+  );
   const truck = app.game.createVehicle(gameRoom, 'flaktruck');
   truck.state.p = [-2, 2, 2];
   truck.state.q = [0, 0, 0, 1];
@@ -323,7 +343,10 @@ try {
     occupation: driver.occupation,
     state: { ...truck.state, vehicle: truck.id, seat: 'pilot' },
   });
-  assert.equal(view.body.vehicles.find((v) => v.id === truck.id).supplies.ammo.proximity, 99);
+  assert.equal(
+    view.body.vehicles.find((vehicle) => vehicle.id === truck.id).supplies.ammo.proximity,
+    99,
+  );
   assert.ok(view.body.ordnance.some((s) => s.shot === 'udp-proximity' && s.proximity === 12.5));
   assert.equal(
     (
@@ -365,7 +388,7 @@ try {
     await failing.close();
   }
 } finally {
-  for (const pc of clients) pc.close();
+  for (const client of clients) client.close();
   await app.close();
   cleanup();
 }

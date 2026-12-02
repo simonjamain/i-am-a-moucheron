@@ -233,7 +233,7 @@ export class TankRig implements DebugRig {
     state: TankState,
     controls: TankControls,
     colliders: readonly Solid[],
-    dt: number,
+    deltaSeconds: number,
     profile: VehicleProfile,
   ): void {
     const params = this.params,
@@ -372,7 +372,7 @@ export class TankRig implements DebugRig {
         true,
       );
     }
-    this.physics.step(dt);
+    this.physics.step(deltaSeconds);
 
     // Write back (world units).
     const t = body.translation(),

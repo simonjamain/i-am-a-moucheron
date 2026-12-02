@@ -49,7 +49,7 @@ export interface CastorControls {
 // All values are physics units (metres, kilograms, seconds, 9.81 m/s²), see
 // physics-world.js; wheel positions come from the vehicle model.
 const MU = MODEL_UNIT;
-const wheelParts = MODEL_DATA.parts.filter((p) => /^wheel\d+$/.test(p.part));
+const wheelParts = MODEL_DATA.parts.filter((part) => /^wheel\d+$/.test(part.part));
 export const WHEELS: readonly Wheel[] = wheelParts.map(({ pivot }) => ({
   x: pivot[0] * MU,
   y: pivot[1] * MU,
@@ -229,7 +229,7 @@ export class CastorRig implements DebugRig {
     state: CastorState,
     controls: CastorControls,
     colliders: readonly Solid[],
-    dt: number,
+    deltaSeconds: number,
     profile: VehicleProfile,
   ): void {
     const params = this.params,
@@ -247,7 +247,7 @@ export class CastorRig implements DebugRig {
     // Steering: the wheel is turned at a limited rate, and the lock closes with
     // speed so that the tyres keep their grip. Reversing flips the yaw naturally.
     const target = (controls.turn || 0) * steerLimit(Math.abs(along), params);
-    const rate = params.steerRate * dt;
+    const rate = params.steerRate * deltaSeconds;
     this.steer += Math.max(-rate, Math.min(rate, target - this.steer));
     this.steer = Math.max(
       -steerLimit(Math.abs(along), params),
@@ -271,8 +271,8 @@ export class CastorRig implements DebugRig {
       vehicle.setWheelBrake(i, brake * BRAKE_PER_DECEL);
       vehicle.setWheelSteering(i, wheelSteering(this.steer, WHEELS[i]));
     }
-    if (this.stepped) vehicle.updateVehicle(dt);
-    this.physics.step(dt);
+    if (this.stepped) vehicle.updateVehicle(deltaSeconds);
+    this.physics.step(deltaSeconds);
     this.stepped = true;
 
     // Write back (world units). Landing: three wheels on the ground.

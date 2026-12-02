@@ -72,14 +72,14 @@ export function createAudioFrame(ctx: any) {
         ([key, g]: any) =>
           g.visible &&
           key !== ctx.localPlayer.vehicle?.id &&
-          ctx.snap?.vehicles.find((v: any) => v.id === key)?.seats.length > 0,
+          ctx.snap?.vehicles.find((vehicle: any) => vehicle.id === key)?.seats.length > 0,
       );
-      for (const [id, g] of planes) {
-        const pilot = ctx.snap?.vehicles.find((p: any) => p.id === id);
+      for (const [id, plane] of planes) {
+        const pilot = ctx.snap?.vehicles.find((vehicle: any) => vehicle.id === id);
         if (pilot?.state.engine === 0 || pilot?.supplies?.fuel <= 0) continue;
         const key = 'engine-' + id;
         keep.add(key);
-        ctx.sound.loop(key, 'engine', g.position, {
+        ctx.sound.loop(key, 'engine', plane.position, {
           rate:
             0.8 +
             Math.min(

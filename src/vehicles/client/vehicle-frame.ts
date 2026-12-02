@@ -50,7 +50,7 @@ import { vehicleUnit } from '../fleet.ts';
 
 /** What these functions read from the game: $, accept, action, activeTransfer, airRibbons, airView, airViewCamera, aircraftFire, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleetModels, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, others, paperContext, poseSmoothers, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, tankCannonSeat, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
 export function createVehicleFrame(ctx: any) {
-  function updateVehicles(dt: any) {
+  function updateVehicles(deltaSeconds: any) {
     const visible = ctx.joined && !ctx.localPlayer.respawnAt,
       crew = !!ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot';
     ctx.$('sortieControls').classList.toggle('hidden', !visible);
@@ -139,7 +139,7 @@ export function createVehicleFrame(ctx: any) {
     if (crew && isPassengerSeat(ctx.localPlayer.seat)) {
       ctx.me.visible = true;
       ctx.$('crosshair').classList.toggle('hidden', !ctx.airView());
-      if (ctx.airView()) ctx.airViewCamera(dt);
+      if (ctx.airView()) ctx.airViewCamera(deltaSeconds);
       else {
         const orbit = new T.Quaternion()
           .setFromAxisAngle(new T.Vector3(0, 1, 0), headingOf(ctx.me.quaternion.toArray()))
@@ -159,7 +159,7 @@ export function createVehicleFrame(ctx: any) {
             .clone()
             .add(new T.Vector3(0, 7, 21).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
           ctx.vel,
-          dt,
+          deltaSeconds,
         );
         ctx.camera.up.set(0, 1, 0);
         ctx.camera.lookAt(
@@ -209,7 +209,7 @@ export function createVehicleFrame(ctx: any) {
       }
       if (ctx.localPlayer.vehicle.type === 'helicopter' && ctx.localPlayer.seat === 'copilot') {
         if (ctx.controlFocus.active && ctx.canCapture())
-          stepHeliAim(ctx.heliTurretAim, ctx.turretAim, dt);
+          stepHeliAim(ctx.heliTurretAim, ctx.turretAim, deltaSeconds);
         else Object.assign(ctx.turretAim, ctx.heliTurretAim);
       }
       const dir = ctx.weaponDirection(),
@@ -255,7 +255,7 @@ export function createVehicleFrame(ctx: any) {
         ctx.hasAmmo();
       const burst = advanceAutomaticFire(
         ctx.localPlayer.cooldown,
-        dt,
+        deltaSeconds,
         (ctx.localPlayer.vehicle.type === 'helicopter'
           ? HELI.gunInterval
           : ctx.localPlayer.vehicle.type === 'tank'
@@ -273,17 +273,18 @@ export function createVehicleFrame(ctx: any) {
       if (!gun) continue;
       const station = ctx.stations[index],
         occupant = ctx.snap?.pilots.find(
-          (p: any) => p.life === 'alive' && p.mode === 'turret' && p.state.turret === index,
+          (pilot: any) =>
+            pilot.life === 'alive' && pilot.mode === 'turret' && pilot.state.turret === index,
         );
       const heavyDca = station.kind === 'dcaHeavy';
       const self = index === ctx.localPlayer.turret;
       gun.userData.person.visible = !!occupant && isFixedDca(station.kind) && !(self && heavyDca);
       if (gun.userData.person.visible) {
         ctx.wearAppearance(gun.userData.person, occupant.id);
-        gun.userData.person.userData.animate?.(dt, { seated: true });
+        gun.userData.person.userData.animate?.(deltaSeconds, { seated: true });
       }
       const howitzer = gun.userData.howitzer;
-      howitzer?.tick(dt); // recoil keeps returning to battery after the gunner leaves
+      howitzer?.tick(deltaSeconds); // recoil keeps returning to battery after the gunner leaves
       if (!self && !occupant) {
         gun.userData.rapidCooldown = 0;
         gun.userData.rapidQueue?.clear();
@@ -295,7 +296,7 @@ export function createVehicleFrame(ctx: any) {
         : new T.Vector3().fromArray(motion.turretDirection || [0, 0.3, -1]).normalize();
       // Issue #113: the howitzer slews at its traverse/elevation rates and fires
       // where its barrel really points; other guns follow the aim directly.
-      if (howitzer) dir = howitzer.aim(dt, dir, gun.quaternion);
+      if (howitzer) dir = howitzer.aim(deltaSeconds, dir, gun.quaternion);
       else {
         gun.userData.yaw.userData.pitch = gun.userData.pitch;
         aimGun(T, gun.userData.yaw, dir, gun.quaternion);
@@ -310,7 +311,11 @@ export function createVehicleFrame(ctx: any) {
       if (self) {
         if (ctx.controlFocus.active) {
           if (station.kind === 'dca')
-            ctx.localPlayer.flakRange = advanceFuse(ctx.localPlayer.flakRange, ctx.keys, dt);
+            ctx.localPlayer.flakRange = advanceFuse(
+              ctx.localPlayer.flakRange,
+              ctx.keys,
+              deltaSeconds,
+            );
           ctx.turretAim.pitch = ctx.clampTurretPitch(
             ctx.turretAim.pitch,
             howitzer ? HOWITZER.minPitch : -0.1,
@@ -338,11 +343,21 @@ export function createVehicleFrame(ctx: any) {
           ((ctx.controlFocus.active && ctx.mouseFire) || ctx.uiWeaponFire) &&
           (station.ammo ?? 0) >= 1;
         if (station.kind === 'dcaRapid') {
-          ctx.fireRapidDca(station, gun, dir, dt, interval, ctx.localPlayer.shooting, true);
+          ctx.fireRapidDca(
+            station,
+            gun,
+            dir,
+            deltaSeconds,
+            interval,
+            ctx.localPlayer.shooting,
+            true,
+          );
         } else if (ctx.localPlayer.shooting && performance.now() > gun.userData.shotAt) {
           gun.userData.shotAt = performance.now() + interval * 1000;
           gun.userData.barrel++;
-          const incarnation = ctx.snap.pilots.find((p: any) => p.id === ctx.id)?.incarnation;
+          const incarnation = ctx.snap.pilots.find(
+            (pilot: any) => pilot.id === ctx.id,
+          )?.incarnation;
           if (howitzer || heavyDca) {
             howitzer?.fire();
             const weapon = heavyDca ? 'dcaHeavy' : 'antitank';
@@ -386,7 +401,7 @@ export function createVehicleFrame(ctx: any) {
           }
         }
       } else if (station.kind === 'dcaRapid') {
-        ctx.fireRapidDca(station, gun, dir, dt, interval, motion.fire, false);
+        ctx.fireRapidDca(station, gun, dir, deltaSeconds, interval, motion.fire, false);
       } else if (
         motion.fire &&
         (station.ammo ?? 0) >= 1 &&
@@ -446,13 +461,13 @@ export function createVehicleFrame(ctx: any) {
     }
     return g;
   }
-  function updateOthers(dt: any) {
+  function updateOthers(deltaSeconds: any) {
     if (!ctx.snap) return;
     const active = new Set();
     for (const v of ctx.snap.vehicles || []) {
       active.add(v.id);
       const g = vehicleModel(v),
-        pilot = v.seats.find((s: any) => s.seat === 'pilot'),
+        pilot = v.seats.find((seat: any) => seat.seat === 'pilot'),
         p = ctx.snap.pilots.find((p: any) => p.id === pilot?.pilot),
         motion = p ? ctx.remoteMotion(p) : v.state,
         isSelf = ctx.localPlayer.vehicle?.id === v.id && ctx.localPlayer.seat === 'pilot';
@@ -469,8 +484,11 @@ export function createVehicleFrame(ctx: any) {
         if (g.position.distanceTo(pos) > MAP.metres(30)) {
           g.position.copy(pos);
           smoother.reset();
-        } else g.position.fromArray(smoother.update(raw, velocity, dt));
-        g.quaternion.slerp(new T.Quaternion().fromArray(motion.q), 1 - Math.exp(-24 * dt));
+        } else g.position.fromArray(smoother.update(raw, velocity, deltaSeconds));
+        g.quaternion.slerp(
+          new T.Quaternion().fromArray(motion.q),
+          1 - Math.exp(-24 * deltaSeconds),
+        );
       }
       animateRunningGear(
         T,
@@ -483,7 +501,7 @@ export function createVehicleFrame(ctx: any) {
           trailerPitch: motion.trailerPitch || 0,
         },
         ctx.solids(),
-        dt,
+        deltaSeconds,
       );
       if (v.type === 'castor') {
         const mount = g.userData.turrets[0];
@@ -498,7 +516,8 @@ export function createVehicleFrame(ctx: any) {
       }
       if (g.userData.rotor) {
         const rotation =
-          dt * (v.state.engine && v.supplies.fuel > 0 ? 35 * (motion.rotorPower ?? 1) : 0);
+          deltaSeconds *
+          (v.state.engine && v.supplies.fuel > 0 ? 35 * (motion.rotorPower ?? 1) : 0);
         g.userData.rotor.rotation.y += rotation;
         if (g.userData.counterRotor) g.userData.counterRotor.rotation.y -= rotation;
         // Own Castor volant in the vertical view: hide the hull over the drop point.
@@ -510,7 +529,7 @@ export function createVehicleFrame(ctx: any) {
         ctx.trackTankShots();
         applyGunRecoil(g.userData.turrets[0].userData.barrel, ctx.gunRecoilFor(v.id));
       }
-      g.userData.animateGun?.(dt, performance.now() < (g.userData.gunFiredUntil || 0));
+      g.userData.animateGun?.(deltaSeconds, performance.now() < (g.userData.gunFiredUntil || 0));
       updateInscriptions(T, g, v, ctx.snap.pilots);
       g.visible = v.state.hp > 0;
       if (!isSelf && g.userData.wheels) poseWheels(g, parkedCompression(g, !!v.state.landed));
@@ -522,7 +541,7 @@ export function createVehicleFrame(ctx: any) {
             isSelf ? ctx.localPlayer.hp : v.state.hp,
             VEHICLE_PROFILES[v.type].maxHP || 100,
           ),
-          dt,
+          deltaSeconds,
         );
       if (PLANE_TYPES.has(v.type))
         ctx.airRibbons.emit(
@@ -534,13 +553,15 @@ export function createVehicleFrame(ctx: any) {
           g.visible &&
             v.state.hp > 0 &&
             !(isSelf ? ctx.localPlayer.landed : (motion.landed ?? v.state.landed)),
-          dt,
+          deltaSeconds,
         );
       for (const prop of g.userData.props || [g.userData.prop])
         if (!isSelf)
           prop.rotation.z +=
-            dt *
-            (v.state.engine && v.supplies?.fuel > 0 && v.seats.some((s: any) => s.seat === 'pilot')
+            deltaSeconds *
+            (v.state.engine &&
+            v.supplies?.fuel > 0 &&
+            v.seats.some((seat: any) => seat.seat === 'pilot')
               ? 45
               : 0);
       if (['bomber', 'medbomber', 'tank', 'flaktruck', 'helicopter'].includes(v.type))
@@ -555,7 +576,7 @@ export function createVehicleFrame(ctx: any) {
                 : ['dorsal']
         ).entries()) {
           const occ = v.seats.find((s: any) => s.seat === seat),
-            gunner = ctx.snap.pilots.find((p: any) => p.id === occ?.pilot);
+            gunner = ctx.snap.pilots.find((pilot: any) => pilot.id === occ?.pilot);
           if (!gunner) continue;
           const m = gunner.id === ctx.id ? ctx.localMotion() : ctx.remoteMotion(gunner);
           const mount = g.userData.turrets[i];
@@ -573,7 +594,7 @@ export function createVehicleFrame(ctx: any) {
                   seat + ':' + gunner.id,
                   gunner.id,
                   m,
-                  dt,
+                  deltaSeconds,
                   (v.type === 'helicopter'
                     ? HELI.gunInterval
                     : v.type === 'tank'
@@ -611,7 +632,7 @@ export function createVehicleFrame(ctx: any) {
               // The Spitfire's rounds are six-gun salvos on a cadence of their own.
               v.type === 'spitfire' ? null : p?.id,
               motion,
-              dt,
+              deltaSeconds,
               (v.type === 'castor' ? 0.16 : pilotFireInterval(v.type)) *
                 (1 / (ctx.snap?.balance?.fireRate ?? 1)),
               !!motion.fire && v.supplies?.ammo.pilot >= 1,
@@ -664,10 +685,10 @@ export function createVehicleFrame(ctx: any) {
     ctx.serviceZones.update(serviceZoneList(ctx.stations, ctx.snap.vehicles || []), (zone: any) =>
       zone.vehicle !== undefined ? ctx.fleetModels.get(zone.vehicle)?.position : null,
     );
-    for (const [k, g] of ctx.fleetModels)
+    for (const [k, fleetModel] of ctx.fleetModels)
       if (!active.has(k)) {
-        ctx.scene.remove(g);
-        g.traverse((o: any) => {
+        ctx.scene.remove(fleetModel);
+        fleetModel.traverse((o: any) => {
           o.geometry?.dispose();
           o.material?.map?.dispose();
           o.material?.dispose?.();
@@ -681,16 +702,16 @@ export function createVehicleFrame(ctx: any) {
       }
   }
   function renderCrew() {
-    const self = ctx.snap?.pilots.find((p: any) => p.id === ctx.id),
+    const self = ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id),
       panel = ctx.$('crewPanel');
     if (!panel) return;
-    const vehicle = ctx.snap?.vehicles.find((v: any) => v.id === self?.vehicle_id);
+    const vehicle = ctx.snap?.vehicles.find((vehicle: any) => vehicle.id === self?.vehicle_id);
     const previous = ctx.activeTransfer?.id;
     ctx.activeTransfer =
       ctx.snap?.seatRequests?.find(
-        (r: any) =>
-          (r.requester === ctx.id && r.status === 'signing') ||
-          (r.recipient === ctx.id && r.status === 'offered'),
+        (seatRequest: any) =>
+          (seatRequest.requester === ctx.id && seatRequest.status === 'signing') ||
+          (seatRequest.recipient === ctx.id && seatRequest.status === 'offered'),
       ) || null;
     if (ctx.activeTransfer && ctx.activeTransfer.id !== previous) {
       ctx.boardingOpen = true;
@@ -715,7 +736,7 @@ export function createVehicleFrame(ctx: any) {
     title.textContent = 'Postes du ' + VEHICLES[vehicle.type as keyof typeof VEHICLES].name;
     panel.append(title);
     const pending = ctx.snap.seatRequests?.find(
-      (r: any) => r.requester === ctx.id || r.recipient === ctx.id,
+      (seatRequest: any) => seatRequest.requester === ctx.id || seatRequest.recipient === ctx.id,
     );
     if (pending) {
       const status = document.createElement('p');
@@ -751,7 +772,8 @@ export function createVehicleFrame(ctx: any) {
           '] ' +
           SEAT_NAMES[seat as keyof typeof SEAT_NAMES] +
           (occupant
-            ? ' · ' + (ctx.snap.pilots.find((p: any) => p.id === occupant.pilot)?.name || 'Occupé')
+            ? ' · ' +
+              (ctx.snap.pilots.find((pilot: any) => pilot.id === occupant.pilot)?.name || 'Occupé')
             : ' · Libre') +
           (seat === self.seat ? ' · Vous' : '');
         button.disabled = seat === self.seat;

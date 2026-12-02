@@ -18,7 +18,7 @@ import { poseWheels } from '../aircraft-wheels.ts';
 
 /** What these functions read from the game: $, airView, canCapture, colliders, controlFocus, crash, drivenVehicle, fireHeavy, flightPassage, flightTuning, hasAmmo, keys, localMotion, localPlayer, me, mouseDirection, mouseFire, office, omega, rapier, remainingFuel, shoot, snap, sound, vel. */
 export function createPilotStep(ctx: any) {
-  function physics(dt: any) {
+  function physics(deltaSeconds: any) {
     if (ctx.localPlayer.respawnAt || ctx.localPlayer.onFoot || !ctx.localPlayer.vehicle) return;
     if (isRotorcraft(ctx.localPlayer.vehicle.type)) {
       if (ctx.localPlayer.seat !== 'pilot') return;
@@ -67,7 +67,7 @@ export function createPilotStep(ctx: any) {
           ctx.localPlayer.vehicle.type,
           state,
           heliControls,
-          Math.min(dt, 0.1),
+          Math.min(deltaSeconds, 0.1),
           ctx.office.decor,
         );
         ctx.omega
@@ -112,7 +112,7 @@ export function createPilotStep(ctx: any) {
         ctx.localPlayer.vehicle.type,
         state,
         drive,
-        dt,
+        deltaSeconds,
         ctx.office.decor,
       );
       if (state.hp <= 0) {
@@ -140,7 +140,7 @@ export function createPilotStep(ctx: any) {
         ctx.mouseFire;
       const burst = advanceAutomaticFire(
         ctx.localPlayer.cooldown,
-        dt,
+        deltaSeconds,
         (ctx.localPlayer.vehicle.type === 'castor' ? 0.16 : TANK_MG.pilot.interval) *
           (1 / (ctx.snap?.balance?.fireRate ?? 1)),
         ctx.localPlayer.shooting,
@@ -170,7 +170,11 @@ export function createPilotStep(ctx: any) {
       : { pitch: 0, roll: 0, yaw: 0 };
     const steering = airplaneSteering(auto, manual);
     const { pitch, roll, yaw } = steering;
-    ctx.localPlayer.gas = T.MathUtils.clamp(ctx.localPlayer.gas + manual.throttle * dt * 0.4, 0, 1);
+    ctx.localPlayer.gas = T.MathUtils.clamp(
+      ctx.localPlayer.gas + manual.throttle * deltaSeconds * 0.4,
+      0,
+      1,
+    );
     let forward, stall, previousPosition, landing;
     ctx.drivenVehicle ??= new DrivenVehicle(ctx.rapier, ctx.colliders);
     const state: Record<string, any> = {
@@ -188,7 +192,7 @@ export function createPilotStep(ctx: any) {
       ctx.localPlayer.vehicle.type,
       state,
       { pitch, roll, yaw },
-      Math.min(dt, 0.1),
+      Math.min(deltaSeconds, 0.1),
       ctx.office.decor,
     );
     const planeRig = ctx.drivenVehicle.rig();
@@ -203,7 +207,8 @@ export function createPilotStep(ctx: any) {
       ctx.me,
       planeRig.compression,
       state.landed
-        ? (-ctx.vel.dot(forward) * dt) / ((ctx.me.userData.wheelRadius ?? 0.285) * ACTOR_UNIT)
+        ? (-ctx.vel.dot(forward) * deltaSeconds) /
+            ((ctx.me.userData.wheelRadius ?? 0.285) * ACTOR_UNIT)
         : 0,
     );
     stall = planeRig.stall;
@@ -215,7 +220,9 @@ export function createPilotStep(ctx: any) {
     ctx.localPlayer.landed = !!state.landed;
     for (const prop of ctx.me.userData.props || [ctx.me.userData.prop])
       prop.rotation.z +=
-        dt * ctx.localPlayer.gas * (ctx.localPlayer.engine && ctx.remainingFuel() > 0 ? 70 : 0);
+        deltaSeconds *
+        ctx.localPlayer.gas *
+        (ctx.localPlayer.engine && ctx.remainingFuel() > 0 ? 70 : 0);
     ctx.$('stallWarning').classList.toggle('hidden', stall > 0.8);
     ctx.localPlayer.shooting =
       active &&
@@ -225,14 +232,14 @@ export function createPilotStep(ctx: any) {
       ctx.mouseFire;
     const burst = advanceAutomaticFire(
       ctx.localPlayer.cooldown,
-      dt,
+      deltaSeconds,
       pilotFireInterval(ctx.localPlayer.vehicle?.type || 'fighter') *
         (1 / (ctx.snap?.balance?.fireRate ?? 1)),
       ctx.localPlayer.shooting && ctx.localPlayer.hp > 0,
     );
     ctx.localPlayer.cooldown = burst.cooldown;
     for (let shot = 0; shot < burst.shots; shot++) ctx.shoot(forward);
-    ctx.localPlayer.damageCd -= dt;
+    ctx.localPlayer.damageCd -= deltaSeconds;
     const p = ctx.me.position;
     // Through the clouds into Saint Pierre's sky and back (src/office/sky-passage.ts).
     if (ctx.flightPassage(previousPosition.y, p)) previousPosition.copy(p);

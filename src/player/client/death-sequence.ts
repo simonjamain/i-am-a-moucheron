@@ -4,13 +4,13 @@ import * as T from 'three/webgpu';
 
 /** What these functions read from the game: $, DEATH_FADE, DEATH_RISE, endDeathSequence, enterPurgatory, localPlayer. */
 export function createDeathSequence(ctx: any) {
-  function updateDeathSequence(dt: any) {
+  function updateDeathSequence(deltaSeconds: any) {
     const d = ctx.deathSequence;
     if (!d) return;
     const t = (performance.now() - d.start) / 1000;
     // Rising faster and faster, fading a little, the camera following it.
     d.ghost.position.y = d.from.y + MAP.metres(1.2) * t * t;
-    d.ghost.userData.animate?.(dt, { speed: 0, falling: true, vy: 2 });
+    d.ghost.userData.animate?.(deltaSeconds, { speed: 0, falling: true, vy: 2 });
     if (ctx.spectating && ctx.observationCamera) {
       const look = new T.Matrix4().lookAt(
         ctx.observationCamera.position,
@@ -19,7 +19,7 @@ export function createDeathSequence(ctx: any) {
       );
       ctx.observationCamera.quaternion.slerp(
         new T.Quaternion().setFromRotationMatrix(look),
-        1 - Math.exp(-3 * dt),
+        1 - Math.exp(-3 * deltaSeconds),
       );
       ctx.observationCamera.updateMatrixWorld();
     }

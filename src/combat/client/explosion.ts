@@ -42,19 +42,19 @@ export function createExplosion(ctx: ExplosionContext): (b: any, point: THREE.Ve
       const ray = new ctx.T.Ray(point.clone().addScaledVector(dir, skip), dir);
       return ctx.solidRayDistance(ray, length - skip - MAP.metres(0.02)) === Infinity;
     };
-    for (const [enemy, g] of ctx.insects) {
+    for (const [enemy, insect] of ctx.insects) {
       if (
         b.wave !== ctx.snap.wave ||
         ctx.localKills.has(enemy) ||
-        g.position.distanceTo(point) > radius ||
-        !exposed(g.position)
+        insect.position.distanceTo(point) > radius ||
+        !exposed(insect.position)
       )
         continue;
       ctx.damageEnemy(
         enemy,
-        blastDamage(g.position.distanceTo(point), radius),
+        blastDamage(insect.position.distanceTo(point), radius),
         b.shot + ':' + enemy,
-        g.position,
+        insect.position,
       );
     }
     for (const v of ctx.snap?.vehicles || []) {

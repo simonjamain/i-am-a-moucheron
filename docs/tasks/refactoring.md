@@ -69,13 +69,15 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 ## Dette connue
 
-- **Noms d'une lettre** (règle « Noms parlants » d'`AGENTS.md`) : 30 % des déclarations de
-  `src/` en avaient une ou deux. Serveur : `r`, `p`, `b` des fonctions de salle sont devenus
-  `room`, `player`, `body` (`request` là où `body` désigne déjà le corps du joueur) par
-  `rename-params.mjs` ; reste surtout les variables de boucle et de rappel. Champs du protocole
-  (`p`, `q`, `v`…) : à renommer en dernier, en une PR qui mesure la taille des messages JSON
-  avant et après (le relais binaire des mouvements n'envoie pas les noms).
-
+- **Noms d'une lettre** (règle « Noms parlants » d'`AGENTS.md`) : 32 % des déclarations de
+  `src/` en avaient une ou deux ; 27 % après les passes automatiques : `r`/`p`/`b` des fonctions
+  de salle → `room`/`player`/`body` (ou `request`), variables de boucle et de rappel nommées
+  d'après leur collection (`pilot`, `vehicle`, `structure`…, `pilotIndex`), `catch` → `error`,
+  écouteurs → `event`, paramètres `dt` → `deltaSeconds`. Le reste (index de boucles comptées,
+  `v`, `a`, `s`, `T`…) demande de lire le code : à renommer module par module, avec son typage.
+  `x`, `y`, `z` restent (convention universelle). Champs du protocole (`p`, `q`, `v`…) : en
+  dernier, en une PR qui mesure la taille des messages JSON avant et après (le relais binaire
+  des mouvements n'envoie pas les noms).
 - **Typage des modules extraits** : tous passent `tsc`, mais lâchement : paramètres et
   contexte `ctx` en `any` (`annotate-any.mjs`), `this: any` sur les méthodes de `Game`
   déplacées, quelques objets littéraux en `Record<string, any>`. Les vrais types viendront
@@ -184,6 +186,8 @@ JS, résolution des portées : une variable locale homonyme n'est jamais réécr
   `table[k as keyof typeof table]`.
 - `rename-params.mjs [--when r] r=room … -- fichiers` : renomme des paramètres en respectant
   les portées ; saute une fonction où le nouveau nom est déjà pris.
+- `name-from-collection.mjs fichiers` : nomme une variable de boucle ou de rappel d'après sa
+  collection, un index d'après ce qu'il parcourt, `catch` → `error`, écouteur → `event`.
 - `lets.mjs`, `shadow.mjs`, `deps.mjs` : inventaire des `let`, des ombres et des dépendances
   d'une fonction.
 

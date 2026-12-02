@@ -41,9 +41,9 @@ export function synthesize(kind: SoundKind, sampleRate = 24000): Float32Array<Ar
   const samples = new Float32Array(Math.round(p.duration * sampleRate));
   let seed = 12345,
     low = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const t = i / sampleRate,
-      u = i / samples.length;
+  for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
+    const t = sampleIndex / sampleRate,
+      u = sampleIndex / samples.length;
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const noise = seed / 2147483648 - 1;
     low += 0.08 * (noise - low);
@@ -136,7 +136,7 @@ export function synthesize(kind: SoundKind, sampleRate = 24000): Float32Array<Ar
           Math.sin(t * (kind === 'spawn' ? 260 + 140 * t : 220) * Math.PI * 2) * 0.3 +
           Math.sin(t * 330 * Math.PI * 2) * 0.18;
     }
-    samples[i] = clamp(v * env, -0.95, 0.95);
+    samples[sampleIndex] = clamp(v * env, -0.95, 0.95);
   }
   return samples;
 }

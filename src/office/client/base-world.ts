@@ -11,7 +11,7 @@ import { stepWalker } from '../sortie.ts';
 
 /** What these functions read from the game: action, baseIntent, basePeople, camera, groundCamera, localPlayer, makeWalker, mat, notify, poseWalker, remoteBodies, renderPaper, scene, selfBase, sound, updateAimedPost, walkerSteps, walkerYaw, walkers. */
 export function createBaseWorld(ctx: any) {
-  function updateBaseWorld(dt: any, now: any) {
+  function updateBaseWorld(deltaSeconds: any, now: any) {
     if (!ctx.baseArena || !ctx.snap) return;
     for (const event of ctx.snap.base?.events || [])
       if (event.id > ctx.baseAudioSeq) {
@@ -36,7 +36,7 @@ export function createBaseWorld(ctx: any) {
       body.inputAt = ctx.baseArena.time;
     }
     ctx.remoteBodies(ctx.baseArena, 'base');
-    advanceBase(ctx.baseArena, ctx.baseArena.time + dt * 1000, ctx.id);
+    advanceBase(ctx.baseArena, ctx.baseArena.time + deltaSeconds * 1000, ctx.id);
     if (
       body &&
       ctx.localPlayer.onFoot &&
@@ -44,7 +44,7 @@ export function createBaseWorld(ctx: any) {
       ctx.localPlayer.turret < 0
     ) {
       const fromY = body.y ?? OFFICE_LAYOUT.base.deckY;
-      const impact = stepWalker(body, dt, ctx.walkers());
+      const impact = stepWalker(body, deltaSeconds, ctx.walkers());
       // Off the edge of Saint Pierre's cloud: the fall leads back into the office,
       // above the base (src/office/sky-passage.ts).
       const w = baseWorld(body),
@@ -64,26 +64,26 @@ export function createBaseWorld(ctx: any) {
         ctx.action('fall-impact', {
           speed: impact.speed,
           shot: ctx.id + ':fall:' + ++ctx.shotSequence,
-          incarnation: ctx.snap.pilots.find((p: any) => p.id === ctx.id)?.incarnation,
+          incarnation: ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id)?.incarnation,
         });
     }
     const active = new Set();
-    for (const b of ctx.baseArena.bodies) {
-      if (b.gone || (b.entity === ctx.id && ctx.localPlayer.turret >= 0)) continue;
-      active.add(b.entity);
-      let g = ctx.basePeople.get(b.entity);
+    for (const body of ctx.baseArena.bodies) {
+      if (body.gone || (body.entity === ctx.id && ctx.localPlayer.turret >= 0)) continue;
+      active.add(body.entity);
+      let g = ctx.basePeople.get(body.entity);
       if (!g) {
-        g = ctx.makeWalker(b.entity, WALK_WORLDS.office);
+        g = ctx.makeWalker(body.entity, WALK_WORLDS.office);
         ctx.scene.add(g);
-        ctx.basePeople.set(b.entity, g);
-        const w = baseWorld(b);
+        ctx.basePeople.set(body.entity, g);
+        const w = baseWorld(body);
         g.position.set(w.x, w.y, w.z);
-        g.rotation.y = ctx.walkerYaw(WALK_WORLDS.office, b.face);
+        g.rotation.y = ctx.walkerYaw(WALK_WORLDS.office, body.face);
       }
-      const w = baseWorld(b);
-      g.position.lerp(new T.Vector3(w.x, w.y, w.z), 1 - Math.exp(-20 * dt));
+      const w = baseWorld(body);
+      g.position.lerp(new T.Vector3(w.x, w.y, w.z), 1 - Math.exp(-20 * deltaSeconds));
       // Our own body is simulated every frame: its height is not eased, so a jump keeps its apex.
-      if (b.entity === ctx.id) g.position.y = w.y;
+      if (body.entity === ctx.id) g.position.y = w.y;
       if (!g.userData.chute) {
         const chute = new T.Group();
         const canopy = new T.Mesh(
@@ -106,18 +106,19 @@ export function createBaseWorld(ctx: any) {
         g.add(chute);
         g.userData.chute = chute;
       }
-      g.userData.chute.visible = !!b.parachute;
+      g.userData.chute.visible = !!body.parachute;
       // The facing snaps to the input; the model turns toward it smoothly.
-      const speed = ctx.poseWalker(g, b, dt, {
-        falling: b.grounded === false,
-        parachute: !!b.parachute,
-        vy: (b.vy || 0) / MAP.ratio,
+      const speed = ctx.poseWalker(g, body, deltaSeconds, {
+        falling: body.grounded === false,
+        parachute: !!body.parachute,
+        vy: (body.vy || 0) / MAP.ratio,
       });
-      if (!ctx.localPlayer.respawnAt) ctx.walkerSteps(b, speed, w, 'base-step:' + b.entity, 7);
+      if (!ctx.localPlayer.respawnAt)
+        ctx.walkerSteps(body, speed, w, 'base-step:' + body.entity, 7);
     }
-    for (const [id, g] of ctx.basePeople)
+    for (const [id, basePerson] of ctx.basePeople)
       if (!active.has(id)) {
-        ctx.scene.remove(g);
+        ctx.scene.remove(basePerson);
         ctx.basePeople.delete(id);
       }
     if (
@@ -129,7 +130,7 @@ export function createBaseWorld(ctx: any) {
     ) {
       const g = ctx.basePeople.get(ctx.id),
         w = g?.position || baseWorld(body);
-      ctx.groundCamera(ctx.camera, w, dt);
+      ctx.groundCamera(ctx.camera, w, deltaSeconds);
       ctx.renderPaper();
     }
     ctx.updateAimedPost();

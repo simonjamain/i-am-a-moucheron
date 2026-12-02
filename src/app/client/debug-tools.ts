@@ -84,7 +84,7 @@ export class DamageMeter {
       changed = true;
     }
     const before = this.hits.length;
-    this.hits = this.hits.filter((h) => now - h.at <= DAMAGE_WINDOW_S);
+    this.hits = this.hits.filter((hit) => now - hit.at <= DAMAGE_WINDOW_S);
     if (this.hits.length !== before) changed = true;
     this.total = this.hits.reduce((n, h) => n + h.amount, 0);
     return changed;
@@ -270,9 +270,16 @@ export class DebugTools {
     let key = '';
     if (enabled) {
       let sum = 0;
-      for (const b of boxes)
-        sum += b.min.x + 3 * b.min.y + 7 * b.min.z + 11 * b.max.x + 13 * b.max.y + 17 * b.max.z;
-      for (const t of meshes) sum += t.length + (t[0] ?? 0) + 3 * (t[t.length - 1] ?? 0);
+      for (const box of boxes)
+        sum +=
+          box.min.x +
+          3 * box.min.y +
+          7 * box.min.z +
+          11 * box.max.x +
+          13 * box.max.y +
+          17 * box.max.z;
+      for (const mesh of meshes)
+        sum += mesh.length + (mesh[0] ?? 0) + 3 * (mesh[mesh.length - 1] ?? 0);
       key = boxes.length + '/' + meshes.length + ':' + sum.toFixed(5);
     }
     if (key === this.colliderKey) return;
@@ -287,20 +294,20 @@ export class DebugTools {
     if (!enabled) return;
     if (meshes.length) {
       const segments: number[] = [];
-      for (const t of meshes) {
-        for (let i = 0; i < t.length; i += 9)
+      for (const mesh of meshes) {
+        for (let i = 0; i < mesh.length; i += 9)
           for (const [a, b] of [
             [0, 3],
             [3, 6],
             [6, 0],
           ])
             segments.push(
-              t[i + a],
-              t[i + a + 1],
-              t[i + a + 2],
-              t[i + b],
-              t[i + b + 1],
-              t[i + b + 2],
+              mesh[i + a],
+              mesh[i + a + 1],
+              mesh[i + a + 2],
+              mesh[i + b],
+              mesh[i + b + 1],
+              mesh[i + b + 2],
             );
       }
       const geometry = new T.BufferGeometry();
@@ -325,13 +332,13 @@ export class DebugTools {
     const size = new T.Vector3(),
       centre = new T.Vector3(),
       matrix = new T.Matrix4();
-    boxes.forEach((b, i) => {
-      b.getSize(size).max(new T.Vector3(1e-4, 1e-4, 1e-4));
-      b.getCenter(centre);
+    boxes.forEach((box, i) => {
+      box.getSize(size).max(new T.Vector3(1e-4, 1e-4, 1e-4));
+      box.getCenter(centre);
       faces.setMatrixAt(i, matrix.makeScale(size.x, size.y, size.z).setPosition(centre));
-      const x = [b.min.x, b.max.x],
-        y = [b.min.y, b.max.y],
-        z = [b.min.z, b.max.z];
+      const x = [box.min.x, box.max.x],
+        y = [box.min.y, box.max.y],
+        z = [box.min.z, box.max.z];
       for (const j of [0, 1])
         for (const k of [0, 1]) {
           corners.push(x[0], y[j], z[k], x[1], y[j], z[k]);

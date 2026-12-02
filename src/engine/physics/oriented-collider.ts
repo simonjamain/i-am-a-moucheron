@@ -150,8 +150,8 @@ export function footprintOverlapsCollider(
     [bc, -bs],
     [bs, bc],
   ]) {
-    const a = aPoints.map((p) => p[0] * ax + p[1] * az),
-      v = bPoints.map((p) => p[0] * ax + p[1] * az);
+    const a = aPoints.map((aPoint) => aPoint[0] * ax + aPoint[1] * az),
+      v = bPoints.map((bPoint) => bPoint[0] * ax + bPoint[1] * az);
     if (Math.max(...a) <= Math.min(...v) || Math.max(...v) <= Math.min(...a)) return false;
   }
   return true;

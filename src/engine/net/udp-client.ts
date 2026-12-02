@@ -204,9 +204,9 @@ export class UdpClient {
       });
       await this.measure();
       if (this.protocol !== 'udp') throw Error('Transport UDP non confirmé : connexion refusée.');
-    } catch (e) {
+    } catch (error) {
       this.stop();
-      throw e;
+      throw error;
     }
     return this;
   }
@@ -228,8 +228,8 @@ export class UdpClient {
           Object.assign(Error((reply.body as { error?: string }).error), { status: reply.status }),
         );
       else pending.resolve(reply.body);
-    } catch (e) {
-      this.fail(e as Error);
+    } catch (error) {
+      this.fail(error as Error);
     }
   }
   // Transport hooks, replaced by WsClient (TCP fallback).
@@ -288,8 +288,8 @@ export class UdpClient {
       this.pending.set(id, { resolve, reject, timer });
       try {
         this.transmit(data);
-      } catch (e) {
-        this.fail(e as Error);
+      } catch (error) {
+        this.fail(error as Error);
       }
     });
   }
@@ -346,7 +346,7 @@ export class UdpClient {
   }
   observe(snapshot: UdpObservedSnapshot | null | undefined, self: string): void {
     this.self = self;
-    const p = snapshot?.pilots?.find((p) => p.id === self);
+    const p = snapshot?.pilots?.find((pilot) => pilot.id === self);
     if (p) {
       this.incarnation = p.incarnation;
       this.occupation = p.occupation;
@@ -368,8 +368,8 @@ export class UdpClient {
     if (data.length > 4096) return;
     try {
       this.transmitMotion(data);
-    } catch (e) {
-      this.fail(e as Error);
+    } catch (error) {
+      this.fail(error as Error);
     }
   }
   /** The room's pilots (snapshot `pilots`): ids, and their motion index in the batches. */
@@ -378,8 +378,8 @@ export class UdpClient {
     this.members = new Set(list.map((p) => p.id));
     for (const p of list)
       if (Number.isInteger(p.motionIndex)) this.peerIds.set(p.motionIndex as number, p.id);
-    for (const [index, id] of this.peerIds)
-      if (!this.members.has(id)) {
+    for (const [index, peerId] of this.peerIds)
+      if (!this.members.has(peerId)) {
         this.peerIds.delete(index);
         this.keyFrames.delete(index);
       }

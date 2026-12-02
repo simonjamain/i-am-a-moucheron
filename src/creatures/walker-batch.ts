@@ -106,7 +106,7 @@ export class WalkerBatch {
   }
   // Horizontal move (dx, dz) since the previous frame: turn towards it and
   // advance the gait by the distance covered; ease to a planted pose at rest.
-  step(model: THREE.Object3D, dx: number, dz: number, dt: number): void {
+  step(model: THREE.Object3D, dx: number, dz: number, deltaSeconds: number): void {
     const u = model.userData;
     const moved = Math.hypot(dx, dz);
     if (u.hasPosition && moved > 1e-9) {
@@ -115,24 +115,33 @@ export class WalkerBatch {
       model.quaternion.slerp(this.target, 0.25);
       const cycles = moved / walkerStride(u.enemyType, model.scale.x);
       u.walkPhase =
-        (u.walkPhase + Math.min(cycles, WALKERS[u.enemyType as WalkerType].model.maxRate * dt)) % 1;
+        (u.walkPhase +
+          Math.min(cycles, WALKERS[u.enemyType as WalkerType].model.maxRate * deltaSeconds)) %
+        1;
     } else if (u.hasPosition) {
       const rest = nearestRest(u.walkPhase);
-      u.walkPhase += (rest - u.walkPhase) * Math.min(1, dt * SETTLE_RATE);
+      u.walkPhase += (rest - u.walkPhase) * Math.min(1, deltaSeconds * SETTLE_RATE);
       u.walkPhase = ((u.walkPhase % 1) + 1) % 1;
     }
   }
   // Debug dummy (debug-enemies.ts): stays put facing `dir`, walking in place at
   // `speed` (metres per second) as if it covered that distance.
-  treadmill(model: THREE.Object3D, dir: readonly number[], speed: number, dt: number): void {
+  treadmill(
+    model: THREE.Object3D,
+    dir: readonly number[],
+    speed: number,
+    deltaSeconds: number,
+  ): void {
     const u = model.userData;
     if (Math.hypot(dir[0], dir[2]) > 1e-9) {
       this.heading.set(dir[0], 0, dir[2]).normalize();
       model.quaternion.setFromUnitVectors(this.forward, this.heading);
     }
-    const cycles = (speed * dt) / walkerStride(u.enemyType, model.scale.x);
+    const cycles = (speed * deltaSeconds) / walkerStride(u.enemyType, model.scale.x);
     u.walkPhase =
-      (u.walkPhase + Math.min(cycles, WALKERS[u.enemyType as WalkerType].model.maxRate * dt)) % 1;
+      (u.walkPhase +
+        Math.min(cycles, WALKERS[u.enemyType as WalkerType].model.maxRate * deltaSeconds)) %
+      1;
   }
   flush(insects: ReadonlyMap<unknown, THREE.Object3D>): void {
     if (!this.enabled) return;

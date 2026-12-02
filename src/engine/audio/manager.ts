@@ -110,8 +110,8 @@ export function createAudioManager<const C extends Catalog>(
       preloadUrls.map(async (url) => {
         try {
           buffers.set(url, await context.decodeAudioData(await load(url)));
-        } catch (e) {
-          warn('cannot load ' + url + ': ' + ((e as Error)?.message ?? e));
+        } catch (error) {
+          warn('cannot load ' + url + ': ' + ((error as Error)?.message ?? error));
         }
       }),
     ).then(() => {
@@ -145,9 +145,9 @@ export function createAudioManager<const C extends Catalog>(
         ctx = new Context({ latencyHint: 'interactive' });
         ownsContext = true;
       }
-    } catch (e) {
+    } catch (error) {
       unavailable = true;
-      warn('no audio context: ' + ((e as Error)?.message ?? e));
+      warn('no audio context: ' + ((error as Error)?.message ?? error));
       return null;
     }
     master = ctx.createGain();
@@ -184,8 +184,8 @@ export function createAudioManager<const C extends Catalog>(
   function notifyEnded(options: PlayOptions<any>, name: string) {
     try {
       options.onEnded?.();
-    } catch (e) {
-      warn('onEnded of ' + name + ' threw: ' + ((e as Error)?.message ?? e));
+    } catch (error) {
+      warn('onEnded of ' + name + ' threw: ' + ((error as Error)?.message ?? error));
     }
   }
 
@@ -209,8 +209,8 @@ export function createAudioManager<const C extends Catalog>(
           placePanner(voice.panner, sound.last, ctx.currentTime, immediate);
       }
       if (voice.output.update) voice.update(readParams(sound));
-    } catch (e) {
-      if (!sound.failed) warn('update of ' + sound.name + ' failed: ' + (e as Error)?.message);
+    } catch (error) {
+      if (!sound.failed) warn('update of ' + sound.name + ' failed: ' + (error as Error)?.message);
       sound.failed = true;
     }
   }
@@ -232,8 +232,8 @@ export function createAudioManager<const C extends Catalog>(
         elapsed: now - (sound.start ?? now),
         fadeIn: resuming ? defaultFade : 0,
       });
-    } catch (e) {
-      warn('cannot create ' + sound.name + ': ' + ((e as Error)?.message ?? e));
+    } catch (error) {
+      warn('cannot create ' + sound.name + ': ' + ((error as Error)?.message ?? error));
       end(sound, 0);
       return;
     }
@@ -246,8 +246,11 @@ export function createAudioManager<const C extends Catalog>(
     try {
       const value = sound.options.score();
       return typeof value === 'number' ? value : NaN;
-    } catch (e) {
-      warnOnce('score:' + sound.id, 'score of ' + sound.name + ' threw: ' + (e as Error)?.message);
+    } catch (error) {
+      warnOnce(
+        'score:' + sound.id,
+        'score of ' + sound.name + ' threw: ' + (error as Error)?.message,
+      );
       return 0;
     }
   }
@@ -357,8 +360,8 @@ export function createAudioManager<const C extends Catalog>(
       const context = ctx!;
       try {
         if (context.state !== 'running' && context.state !== 'closed') await context.resume();
-      } catch (e) {
-        warn('cannot resume: ' + ((e as Error)?.message ?? e));
+      } catch (error) {
+        warn('cannot resume: ' + ((error as Error)?.message ?? error));
       }
       scheduleTick();
       return context.state === 'running';

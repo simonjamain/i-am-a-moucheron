@@ -135,7 +135,7 @@ export function solveLeg(
 //   phase t in [0, 1); rest: phase of the bind-like resting pose; frames: VAT
 //   frames per cycle.
 export function defineCreature<Data extends CreatureData>(D: Data, config: CreatureConfig) {
-  const index = Object.fromEntries(D.bones.map((b, i) => [b.name, i]));
+  const index = Object.fromEntries(D.bones.map((bone, i) => [bone.name, i]));
   const cache = new WeakMap<Three, CreatureShared>();
   function shared(T: Three): CreatureShared {
     let s = cache.get(T);
@@ -159,11 +159,15 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
     texture.colorSpace = T.SRGBColorSpace;
     texture.flipY = false;
     const inverses = view(D.inverseBindMatrices, Float32Array);
-    const boneInverses = D.bones.map((_, i) => new T.Matrix4().fromArray(inverses, i * 16));
-    const bindMatrices = boneInverses.map((m) => m.clone().invert());
+    const boneInverses = D.bones.map((bone, i) => new T.Matrix4().fromArray(inverses, i * 16));
+    const bindMatrices = boneInverses.map((boneInverse) => boneInverse.clone().invert());
     // Bind-pose world rotations and positions (model space).
-    const bindWorld = bindMatrices.map((m) => new T.Quaternion().setFromRotationMatrix(m));
-    const bindPosition = bindMatrices.map((m) => new T.Vector3().setFromMatrixPosition(m));
+    const bindWorld = bindMatrices.map((bindMatrix) =>
+      new T.Quaternion().setFromRotationMatrix(bindMatrix),
+    );
+    const bindPosition = bindMatrices.map((bindMatrix) =>
+      new T.Vector3().setFromMatrixPosition(bindMatrix),
+    );
     s = { geometry, texture, boneInverses, bindWorld, bindPosition };
     cache.set(T, s);
     return s;
@@ -202,10 +206,10 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
       bone.quaternion.fromArray(b.r);
       return bone;
     });
-    const rest = bones.map((b) => ({ p: b.position.clone(), q: b.quaternion.clone() }));
+    const rest = bones.map((bone) => ({ p: bone.position.clone(), q: bone.quaternion.clone() }));
     const rig = new T.Group();
     rig.name = config.name + '-squelette';
-    D.bones.forEach((b, i) => (b.parent >= 0 ? bones[b.parent] : rig).add(bones[i]));
+    D.bones.forEach((bone, i) => (bone.parent >= 0 ? bones[bone.parent] : rig).add(bones[i]));
     const mesh = new T.SkinnedMesh(
       geometry,
       material || new T.MeshStandardMaterial({ map: texture, roughness: 0.75, side: T.DoubleSide }),
@@ -228,7 +232,7 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
       rig,
       mesh,
       skeleton,
-      bones: Object.fromEntries(bones.map((b) => [b.name, b])),
+      bones: Object.fromEntries(bones.map((bone) => [bone.name, bone])),
       phase: config.rest,
       pose(t) {
         instance.phase = ((t % 1) + 1) % 1;

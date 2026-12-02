@@ -234,10 +234,10 @@ export function planeSpec(type: string): PlaneSpec {
     type,
     params,
     gears,
-    parts: geometry.boxes.map((b) => ({
-      name: b.name,
-      half: b.half.map((v) => v * M),
-      at: b.at.map((v) => v * M),
+    parts: geometry.boxes.map((box) => ({
+      name: box.name,
+      half: box.half.map((v) => v * M),
+      at: box.at.map((v) => v * M),
     })),
     com: geometry.com.map((v) => v * M),
     size: { span: profile.span, length: profile.length, height: 2.4 * (profile.span / 10.4) },
@@ -342,13 +342,13 @@ export class PlaneRig implements DebugRig {
     state: PlaneState,
     controls: PlaneControls,
     colliders: readonly Solid[],
-    dt: number,
+    deltaSeconds: number,
     profile?: Partial<VehicleProfile> | null,
   ): void {
     this.adopt(state);
     this.physics.sync(colliders);
-    const n = Math.max(1, Math.ceil(dt * 120)),
-      h = dt / n;
+    const n = Math.max(1, Math.ceil(deltaSeconds * 120)),
+      h = deltaSeconds / n;
     let impact = 0,
       grounded = false;
     for (let i = 0; i < n; i++) {
@@ -406,7 +406,7 @@ export class PlaneRig implements DebugRig {
   forces(
     state: PlaneState,
     controls: PlaneControls,
-    dt: number,
+    deltaSeconds: number,
     profile?: Partial<VehicleProfile> | null,
     parked = false,
   ): { grounded: boolean } {
@@ -484,7 +484,7 @@ export class PlaneRig implements DebugRig {
     // flight path and drops the nose in a stall.
     const auth = controlAuthority(speed, gas, engine, profile, params),
       turn = profile?.turn ?? 1,
-      response = 1 - Math.exp(-9 * dt);
+      response = 1 - Math.exp(-9 * deltaSeconds);
     const wl = rotate(inverse, wp);
     const q2 = Math.min(3, (speed / params.stallSpeed) ** 2);
     // On its wheels, the pitch and roll commands are set rates that would override the
@@ -517,11 +517,11 @@ export class PlaneRig implements DebugRig {
     let rx = settling ? wl.x : wl.x + (target.x - wl.x) * response,
       ry = wl.y + (target.y - wl.y) * response,
       rz = settling ? wl.z : wl.z + (target.z - wl.z) * response;
-    rx += -2.2 * q2 * alpha * dt;
-    ry += -2.0 * q2 * beta * dt;
+    rx += -2.2 * q2 * alpha * deltaSeconds;
+    ry += -2.0 * q2 * beta * deltaSeconds;
     const effective = alpha + params.zeroLift;
     const over = Math.min(1, Math.max(0, (Math.abs(effective) - params.stallAngle) / 0.2));
-    rx += -Math.sign(effective) * 2.5 * over * dt;
+    rx += -Math.sign(effective) * 2.5 * over * deltaSeconds;
 
     // Landing gear: a ray and a spring per wheel (static load = its share of the weight).
     const up = rotate(q, { x: 0, y: 1, z: 0 });

@@ -113,7 +113,11 @@ function closestWall(
   p: GroundPoint,
   structures: readonly GroundStructure[],
 ): { item: Segment; d: number } | undefined {
-  return (structures.filter((s) => s.kind === 'barricade' && s.hp! > 0) as Segment[])
+  return (
+    structures.filter(
+      (structure) => structure.kind === 'barricade' && structure.hp! > 0,
+    ) as Segment[]
+  )
     .map((s) => ({ item: s, d: distanceToSegment(p, s.a, s.b) }))
     .sort((a, b) => a.d - b.d || (a.item.id < b.item.id ? -1 : 1))[0];
 }
@@ -121,18 +125,18 @@ export function advanceGroundUnit(
   unit: GroundUnit,
   enemy: GroundEnemy,
   elapsed: number,
-  dt: number,
+  deltaSeconds: number,
   world: GroundWorld,
 ): GroundUnit {
-  if (unit.arrived || dt <= 0) return unit;
+  if (unit.arrived || deltaSeconds <= 0) return unit;
   const speed = enemy.travelSpeed ?? enemy.speedMps;
   if (!Number.isFinite(speed) || speed <= 0) throw Error('Invalid ground speed');
   const structures = world.structures;
-  const baits = structures.filter((s) => s.kind === 'sugar') as Bait[];
-  const tapes = structures.filter((s) => s.kind === 'sticky') as Tape[];
+  const baits = structures.filter((structure) => structure.kind === 'sugar') as Bait[];
+  const tapes = structures.filter((structure) => structure.kind === 'sticky') as Tape[];
   const size = GROUND_BODY_SIZES[enemy.type];
   if (!size) throw Error('Unsupported ground species');
-  let remaining = dt;
+  let remaining = deltaSeconds;
   let hops = 0;
   while (remaining > 0.000001 && hops++ < 1024 && !unit.arrived) {
     const time = elapsed - remaining;

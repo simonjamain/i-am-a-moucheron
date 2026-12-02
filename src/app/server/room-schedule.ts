@@ -11,32 +11,35 @@ type Step = (game: any, room: any, now: number) => void;
 const crewOfWrecks: Step = (game, room, now) => {
   // A destroyed hull can arrive through motion before the client's death
   // command. Resolve its crew here even if that client disconnects.
-  for (const p of room.pilots.values()) {
-    if (p.mode !== 'turret' || p.life !== 'alive') continue;
-    const station = room.equipment[p.state.turret];
-    if (isFortification(station?.kind) && station.hp <= 0) game.kill(room, p, p.incarnation);
+  for (const pilot of room.pilots.values()) {
+    if (pilot.mode !== 'turret' || pilot.life !== 'alive') continue;
+    const station = room.equipment[pilot.state.turret];
+    if (isFortification(station?.kind) && station.hp <= 0)
+      game.kill(room, pilot, pilot.incarnation);
   }
-  for (const v of room.vehicles.values())
-    if (v.state.hp <= 0) {
-      if (!v.statLost && !room.lab.enabled) {
-        v.statLost = true;
-        game.stats.loss(room, v.type);
+  for (const vehicle of room.vehicles.values())
+    if (vehicle.state.hp <= 0) {
+      if (!vehicle.statLost && !room.lab.enabled) {
+        vehicle.statLost = true;
+        game.stats.loss(room, vehicle.type);
       }
-      for (const id of [...v.seats.values()]) {
+      for (const id of [...vehicle.seats.values()]) {
         const mate = room.pilots.get(id);
         if (mate) game.kill(room, mate, mate.incarnation);
-        else for (const [seat, occupant] of v.seats) if (occupant === id) v.seats.delete(seat);
+        else
+          for (const [seat, occupant] of vehicle.seats)
+            if (occupant === id) vehicle.seats.delete(seat);
       }
     }
 };
 
 /** Players silent for too long leave the room; their unplaced orders are refunded. */
 const absentPlayers: Step = (game, room, now) => {
-  for (const [id, p] of room.pilots)
-    if (p.seen <= now - (game.resumable ? RESUME_MS : PRESENCE_MS)) {
-      game.release(room, p);
-      for (const s of room.souls.values())
-        if (s.kind === 'player' && s.entity === id) s.status = 'gone';
+  for (const [id, pilot] of room.pilots)
+    if (pilot.seen <= now - (game.resumable ? RESUME_MS : PRESENCE_MS)) {
+      game.release(room, pilot);
+      for (const soul of room.souls.values())
+        if (soul.kind === 'player' && soul.entity === id) soul.status = 'gone';
       room.pilots.delete(id);
       room.identityTokens.delete(id);
       for (const [token, order] of room.purchases)
@@ -49,20 +52,23 @@ const absentPlayers: Step = (game, room, now) => {
 
 /** A transfer request whose people moved or that waited two minutes is cancelled. */
 const staleRequests: Step = (game, room, now) => {
-  for (const q of room.requests.values())
-    if (['signing', 'offered'].includes(q.status)) {
-      const a = room.pilots.get(q.requester),
-        b = room.pilots.get(q.recipient);
+  for (const request of room.requests.values())
+    if (['signing', 'offered'].includes(request.status)) {
+      const a = room.pilots.get(request.requester),
+        b = room.pilots.get(request.recipient);
       if (
-        now - q.created > 120000 ||
+        now - request.created > 120000 ||
         !a ||
         a.life !== 'alive' ||
-        a.vehicle_id !== q.vehicle ||
-        a.seat !== q.from_seat ||
-        (q.recipient &&
-          (!b || b.life !== 'alive' || b.vehicle_id !== q.vehicle || b.seat !== q.to_seat))
+        a.vehicle_id !== request.vehicle ||
+        a.seat !== request.from_seat ||
+        (request.recipient &&
+          (!b ||
+            b.life !== 'alive' ||
+            b.vehicle_id !== request.vehicle ||
+            b.seat !== request.to_seat))
       )
-        q.status = 'cancelled';
+        request.status = 'cancelled';
     }
 };
 
@@ -110,30 +116,32 @@ const waves: Step = (game, room, now) => {
 
 /** Effects and damage events older than 15 s, souls gone. */
 const pruneEvents: Step = (game, room, now) => {
-  room.effects = room.effects.filter((e: any) => e.at > now - 15000);
-  room.damageEvents = room.damageEvents.filter((e: any) => e.at > now - 15000).slice(-256);
-  for (const [id, s] of room.souls) if (s.status === 'gone') room.souls.delete(id);
+  room.effects = room.effects.filter((effect: any) => effect.at > now - 15000);
+  room.damageEvents = room.damageEvents
+    .filter((damageEvent: any) => damageEvent.at > now - 15000)
+    .slice(-256);
+  for (const [id, soul] of room.souls) if (soul.status === 'gone') room.souls.delete(id);
 };
 
 /** An empty wreck emits its crash once and leaves after 15 s. */
 const retireWrecks: Step = (game, room, now) => {
-  for (const [id, v] of room.vehicles) {
-    if (v.state.hp <= 0 && !v.seats.size) {
-      if (!v.crashEmitted) {
-        v.crashEmitted = true;
+  for (const [id, vehicle] of room.vehicles) {
+    if (vehicle.state.hp <= 0 && !vehicle.seats.size) {
+      if (!vehicle.crashEmitted) {
+        vehicle.crashEmitted = true;
         room.effects.push({
           id: ++room.effectSeq,
           kind: 'crash',
-          vehicle: v.id,
-          type: v.type,
-          p: v.state.p,
-          q: v.state.q,
-          v: v.state.v,
+          vehicle: vehicle.id,
+          type: vehicle.type,
+          p: vehicle.state.p,
+          q: vehicle.state.q,
+          v: vehicle.state.v,
           at: now,
         });
       }
-      v.retiredAt ??= now;
-      if (now - v.retiredAt > 15000) room.vehicles.delete(id);
+      vehicle.retiredAt ??= now;
+      if (now - vehicle.retiredAt > 15000) room.vehicles.delete(id);
     }
   }
 };
@@ -141,8 +149,8 @@ const retireWrecks: Step = (game, room, now) => {
 /** Completed administrative records need no permanent archive on the server. */
 const closedRecords: Step = (game, room, now) => {
   // Completed administrative records need no permanent archive on the server.
-  for (const [id, q] of room.requests)
-    if (!['signing', 'offered'].includes(q.status)) room.requests.delete(id);
+  for (const [id, request] of room.requests)
+    if (!['signing', 'offered'].includes(request.status)) room.requests.delete(id);
 };
 
 export const ROOM_STEPS: readonly Step[] = [

@@ -117,16 +117,16 @@ export function createEnemyFrame(ctx: any) {
       // Rigged midge outside the GPU batch (no WebGL): pose its flight cycle.
       g.userData.flight?.animate(now, profile.phase);
       g.userData.wings.forEach(
-        (w: any, j: any) =>
-          (w.rotation.z = Math.sin(now * 0.065 + profile.phase) * (j ? 1 : -1) * 0.65),
+        (wing: any, j: any) =>
+          (wing.rotation.z = Math.sin(now * 0.065 + profile.phase) * (j ? 1 : -1) * 0.65),
       );
     }
-    for (const [i, g] of ctx.insects)
+    for (const [i, insect] of ctx.insects)
       if (active.has(i) && !roster[i].dummy) {
         const profile = roster[i];
         ctx.insectStatus.update(
           i,
-          g,
+          insect,
           profile.hp - (ctx.localEnemyDamage.get(i) || 0),
           profile.hp,
           ctx.camera,
@@ -135,11 +135,11 @@ export function createEnemyFrame(ctx: any) {
         );
       }
     ctx.insectStatus.keep(new Set([...active].filter((i: any) => !roster[i].dummy)));
-    for (const [i, g] of ctx.insects)
+    for (const [i, insect] of ctx.insects)
       if (!active.has(i)) {
-        ctx.scene.remove(g);
-        g.traverse((o: any) => o.geometry?.dispose());
-        for (const material of g.userData.disposables || []) material.dispose();
+        ctx.scene.remove(insect);
+        insect.traverse((o: any) => o.geometry?.dispose());
+        for (const material of insect.userData.disposables || []) material.dispose();
         ctx.insects.delete(i);
       }
     ctx.insectBoxes()?.sync(ctx.insects, ctx.localKills);
@@ -193,10 +193,10 @@ export function createEnemyFrame(ctx: any) {
     });
     while (ctx.fallingEnemies.length > 80) ctx.disposeCorpse(ctx.fallingEnemies.shift());
   }
-  function updateFallingEnemies(dt: any) {
+  function updateFallingEnemies(deltaSeconds: any) {
     for (let i = ctx.fallingEnemies.length - 1; i >= 0; i--) {
       const c = ctx.fallingEnemies[i];
-      c.age += dt;
+      c.age += deltaSeconds;
       if (!c.ground && !c.sounded) {
         c.sounded = true;
         if (!ctx.localPlayer.respawnAt)
@@ -206,9 +206,9 @@ export function createEnemyFrame(ctx: any) {
         ctx.sound.moveFollowing(c.soundKey, c.g.position);
 
       const previous = c.g.position.y;
-      c.v.y -= MAP.metres(REFERENCE.gravity) * dt;
-      c.v.multiplyScalar(Math.exp(-0.35 * dt));
-      c.g.position.addScaledVector(c.v, dt);
+      c.v.y -= MAP.metres(REFERENCE.gravity) * deltaSeconds;
+      c.v.multiplyScalar(Math.exp(-0.35 * deltaSeconds));
+      c.g.position.addScaledVector(c.v, deltaSeconds);
       // The top of whatever it falls onto, from just above where it was.
       const from = previous + INSECT_SCALE;
       const floor = Math.max(
@@ -223,11 +223,12 @@ export function createEnemyFrame(ctx: any) {
           ctx.sound.endFollowing(c.soundKey);
         }
       } else {
-        c.g.rotation.x += dt * 2.6;
-        c.g.rotation.z += dt * 1.7;
+        c.g.rotation.x += deltaSeconds * 2.6;
+        c.g.rotation.z += deltaSeconds * 1.7;
       }
       const opacity = Math.max(0, 1 - c.age / 4);
-      for (const m of c.materials) m.opacity = (m.userData.fadeBase ?? 1) * opacity;
+      for (const material of c.materials)
+        material.opacity = (material.userData.fadeBase ?? 1) * opacity;
       if (c.age >= 4) {
         ctx.disposeCorpse(c);
         ctx.fallingEnemies.splice(i, 1);

@@ -373,22 +373,22 @@ export function createPurgatoryScene(T: Three, options: PurgatorySceneOptions): 
     guard: guard.container,
     clipboards: { desk: deskClipboard, vip: vipClipboard },
     hover: F.originY,
-    update(dt, now, state) {
+    update(deltaSeconds, now, state) {
       const before = saint.position.clone();
-      const ease = 1 - Math.exp(-12 * dt);
+      const ease = 1 - Math.exp(-12 * deltaSeconds);
       if (state.saintSoul) {
         // Killed: his soul walks the queue like the others (it waits to be killed again).
         saint.position.x += (state.saintSoul.x - saint.position.x) * ease;
         saint.position.z += (state.saintSoul.z - saint.position.z) * ease;
         saint.rotation.y = state.saintSoul.face ?? Math.PI;
       } else {
-        saint.position.x += (state.saintX - saint.position.x) * (1 - Math.exp(-3 * dt));
+        saint.position.x += (state.saintX - saint.position.x) * (1 - Math.exp(-3 * deltaSeconds));
         saint.position.z = COUNTER.saintZ;
         saint.rotation.y = 0;
       }
       const at = state.saintSoul ? null : state.servedAt;
-      saintPierre.update(dt, now / 1000, {
-        speed: dt > 0 ? before.distanceTo(saint.position) / dt : 0,
+      saintPierre.update(deltaSeconds, now / 1000, {
+        speed: deltaSeconds > 0 ? before.distanceTo(saint.position) / deltaSeconds : 0,
         // Model facing +Z: a yaw toward the served soul, from where he stands.
         look: at ? Math.atan2(at.x - saint.position.x, at.z - saint.position.z) : 0,
         stamping: !!state.stamping && !state.saintSoul,

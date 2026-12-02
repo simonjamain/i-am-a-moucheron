@@ -241,15 +241,15 @@ export class StatsLedger {
       const [low, high] = bucket.split('-').map(Number);
       return wave >= low && wave <= (high || Infinity);
     };
-    const seats = data.seats.filter((s) => inN(s.n) && inWave(s.wave)),
-      items = data.items.filter((s) => inN(s.n) && inWave(s.wave)),
-      waves = data.waves.filter((s) => inN(s.n) && inWave(s.wave));
+    const seats = data.seats.filter((seat) => inN(seat.n) && inWave(seat.wave)),
+      items = data.items.filter((item) => inN(item.n) && inWave(item.wave)),
+      waves = data.waves.filter((wave) => inN(wave.n) && inWave(wave.wave));
 
     // Poste par poste : puissance par minute de joueur, pondérée et dispersée.
     const bySeat = new Map<string, SeatSample[]>();
-    for (const s of seats) {
-      const key = SEAT_KEY(s.item, s.seat);
-      bySeat.set(key, [...(bySeat.get(key) || []), s]);
+    for (const seat of seats) {
+      const key = SEAT_KEY(seat.item, seat.seat);
+      bySeat.set(key, [...(bySeat.get(key) || []), seat]);
     }
     const rows = [...bySeat.entries()].map(([key, list]) => {
       const [item, seat] = key.split('|');
@@ -286,7 +286,7 @@ export class StatsLedger {
 
     // Équipement par équipement : coût réel, occupation et efficacité par dollar.
     const byItem = new Map<string, ItemSample[]>();
-    for (const s of items) byItem.set(s.item, [...(byItem.get(s.item) || []), s]);
+    for (const item of items) byItem.set(item.item, [...(byItem.get(item.item) || []), item]);
     const itemRows = [...new Set([...byItem.keys(), ...rows.map((x) => x.item)])].map((item) => {
       const list = byItem.get(item) || [],
         mine = rows.filter((x) => x.item === item);
@@ -388,7 +388,7 @@ export class StatsLedger {
           waves.reduce((n, w) => n + w.leaked, 0),
           1,
         ),
-        lost: waves.filter((w) => w.lost).length,
+        lost: waves.filter((wave) => wave.lost).length,
       },
       rows: rowsOut,
       items: itemsOut,

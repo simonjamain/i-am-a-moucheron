@@ -1224,7 +1224,7 @@ export class ContractBook {
     const choices = CONTRACTS[key]?.[index];
     if (!choices) throw Error('Contrat inconnu: ' + key + ':' + index);
     const previous = this.last.get(key + ':' + index),
-      eligible = choices.map((_, i) => i).filter((i) => i !== previous);
+      eligible = choices.map((choice, i) => i).filter((i) => i !== previous);
     const pick =
       eligible[Math.min(eligible.length - 1, Math.floor(this.random() * eligible.length))];
     this.last.set(key + ':' + index, pick);

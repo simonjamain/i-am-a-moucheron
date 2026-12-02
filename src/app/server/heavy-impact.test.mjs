@@ -38,7 +38,7 @@ assert.deepEqual(
   launch,
   'the server does not fly it',
 );
-assert.equal(r.effects.filter((e) => e.shot === 'one').length, 0);
+assert.equal(r.effects.filter((effect) => effect.shot === 'one').length, 0);
 // 1b. A ricochet reported by the shooter restarts the recorded flight; nobody else can, and an
 // older report never overwrites a newer one.
 const bounced = {
@@ -93,29 +93,32 @@ command(friend, 'heavy-impact', report);
 assert.ok(r.ordnance.includes(record), "only the shooter's report counts");
 command(shooter, 'heavy-impact', report);
 assert.ok(!r.ordnance.includes(record), 'the launch ends with its impact');
-assert.equal(r.effects.filter((e) => e.shot === 'one' && e.kind === 'blast').length, 1);
+assert.equal(
+  r.effects.filter((effect) => effect.shot === 'one' && effect.kind === 'blast').length,
+  1,
+);
 // The shooter's report is trusted as is: no cap, no cheat control.
 assert.equal(r.enemyDamage[0], 99999, 'reported damage is applied as is');
 assert.equal(vehicle.state.hp, 70, 'friendly hull damage is applied');
 assert.equal(friend.health, 75, 'friendly blast damage is applied');
 assert.equal(friend.life, 'alive', 'only an armour-piercing shell kills outright');
 command(shooter, 'heavy-impact', report);
-assert.equal(r.effects.filter((e) => e.shot === 'one').length, 1, 'applied once');
+assert.equal(r.effects.filter((effect) => effect.shot === 'one').length, 1, 'applied once');
 assert.equal(vehicle.state.hp, 70);
 // 3. Fizzle: removed without blast.
 now += 5000;
 fire('two');
 command(shooter, 'heavy-impact', { shot: 'two', fizzle: true });
 assert.ok(!r.ordnance.some((s) => s.shot === 'two'));
-assert.equal(r.effects.filter((e) => e.shot === 'two').length, 0);
+assert.equal(r.effects.filter((effect) => effect.shot === 'two').length, 0);
 // 4. Forgotten launch: expires after its lifetime plus a delay, without effect.
 now += 5000;
 fire('three');
 now += HEAVY.antitank.lifetime * 500;
 // Players stay connected during the long flight.
-for (const p of r.pilots.values()) p.seen = now;
+for (const pilot of r.pilots.values()) pilot.seen = now;
 now += HEAVY.antitank.lifetime * 500 + IMPACT_GRACE_MS - 10;
-for (const p of r.pilots.values()) p.seen = now;
+for (const pilot of r.pilots.values()) pilot.seen = now;
 game.advance(r);
 assert.ok(
   r.ordnance.some((s) => s.shot === 'three'),

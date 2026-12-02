@@ -83,8 +83,8 @@ export const COMMANDS = {
     try {
       const cents = Math.round(room.dollars * 100);
       room.dollars = (cents + signLoan(room.bank, body.slot, body.serial, cents, room.wave)) / 100;
-    } catch (e: any) {
-      requireGame(false, e.message);
+    } catch (error: any) {
+      requireGame(false, error.message);
     }
   },
   'bed-contract'(game: any, r: any, p: any, request: any, options: any, path: any) {
@@ -206,7 +206,7 @@ export const COMMANDS = {
       'Explosion invalide.',
       400,
     );
-    if (!room.effects.some((e: any) => e.shot === body.shot))
+    if (!room.effects.some((effect: any) => effect.shot === body.shot))
       room.effects.push({
         id: ++room.effectSeq,
         kind: 'blast',

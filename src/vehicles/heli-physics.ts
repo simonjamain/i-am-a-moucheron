@@ -131,21 +131,21 @@ export function heliSpec(type: string): HeliSpec {
   spec = {
     type,
     mass: 80,
-    gears: g.gears.map((p) => ({
-      x: p.x * u,
+    gears: g.gears.map((gear) => ({
+      x: gear.x * u,
       y: g.ground * u + rest,
-      z: p.z * u,
+      z: gear.z * u,
       rest,
       sag,
-      share: p.share,
-      grip: p.grip,
+      share: gear.share,
+      grip: gear.grip,
     })),
-    parts: g.boxes.map((b) => ({
-      name: b.name,
-      half: b.half.map((v) => v * u),
-      at: b.at.map((v) => v * u),
+    parts: g.boxes.map((box) => ({
+      name: box.name,
+      half: box.half.map((v) => v * u),
+      at: box.at.map((v) => v * u),
     })),
-    discs: g.discs.map((d) => ({ at: d.at.map((v) => v * u), r: d.r * u })),
+    discs: g.discs.map((disc) => ({ at: disc.at.map((v) => v * u), r: disc.r * u })),
     com: g.com.map((v) => v * u),
     size: {
       span: g.size.span * u,
@@ -293,14 +293,14 @@ export class HeliRig implements DebugRig {
     state: HeliState,
     controls: HeliControls,
     colliders: readonly Solid[],
-    dt: number,
+    deltaSeconds: number,
     profile?: Partial<VehicleProfile> | null,
   ): void {
     if (state.hp <= 0) return;
     this.adopt(state);
     this.physics.sync(colliders);
-    const n = Math.max(1, Math.ceil(dt * 120)),
-      h = dt / n;
+    const n = Math.max(1, Math.ceil(deltaSeconds * 120)),
+      h = deltaSeconds / n;
     let impact = 0,
       grounded = false;
     for (let i = 0; i < n; i++) {
@@ -364,7 +364,7 @@ export class HeliRig implements DebugRig {
   forces(
     state: HeliState,
     controls: HeliControls,
-    dt: number,
+    deltaSeconds: number,
     profile?: Partial<VehicleProfile> | null,
     parked = false,
   ): { grounded: boolean } {
@@ -387,9 +387,9 @@ export class HeliRig implements DebugRig {
       !parked && state.engine !== 0 && state.engine !== false && state.fuelAvailable !== false;
     const rotorTarget = powered && controls.occupied !== false ? 1 : 0;
     this.rotorPower +=
-      (rotorTarget - this.rotorPower) * (1 - Math.exp(-dt * (rotorTarget ? 2 : 0.8)));
+      (rotorTarget - this.rotorPower) * (1 - Math.exp(-deltaSeconds * (rotorTarget ? 2 : 0.8)));
     const input = powered ? clamp(controls.collective ?? 0, -1, 1) : 0;
-    this.collective += (input - this.collective) * (1 - Math.exp(-dt * 2.5));
+    this.collective += (input - this.collective) * (1 - Math.exp(-deltaSeconds * 2.5));
 
     const up = rotate(q, { x: 0, y: 1, z: 0 });
     // Vertical speed the pilot asks for; the rotor's thrust is whatever holds it (hover at
@@ -445,7 +445,7 @@ export class HeliRig implements DebugRig {
     const error = rotationBetween(q, target);
     const wanted = { x: 2 * error.x, y: 2 * error.y, z: 2 * error.z };
     if (!dir) wanted.y += -clamp(controls.yaw ?? 0, -1, 1) * YAW_RATE;
-    const response = 1 - Math.exp(-12 * dt);
+    const response = 1 - Math.exp(-12 * deltaSeconds);
 
     // Landing gear: a ray and a spring per wheel or skid (static load = its share of the weight).
     const down = { x: -up.x, y: -up.y, z: -up.z };

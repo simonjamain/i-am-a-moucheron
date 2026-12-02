@@ -40,13 +40,13 @@ export class SkyTargets {
   sync(targets: readonly SkyTarget[]): void {
     this.byKey.clear();
     const models = new Map<string, THREE.Object3D>();
-    for (const t of targets) {
-      const key = t.kind + ':' + t.key;
-      this.byKey.set(key, t);
+    for (const target of targets) {
+      const key = target.kind + ':' + target.key;
+      this.byKey.set(key, target);
       let proxy = this.proxies.get(key);
       if (!proxy) this.proxies.set(key, (proxy = new this.T.Object3D()));
-      proxy.userData.hitEllipsoid = [t.radius, t.radius, t.radius];
-      proxy.position.set(t.center[0], t.center[1], t.center[2]);
+      proxy.userData.hitEllipsoid = [target.radius, target.radius, target.radius];
+      proxy.position.set(target.center[0], target.center[1], target.center[2]);
       models.set(key, proxy);
     }
     for (const key of this.proxies.keys()) if (!models.has(key)) this.proxies.delete(key);

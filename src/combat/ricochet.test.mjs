@@ -250,7 +250,8 @@ assert.equal(flashes, 1, 'the same report, repeated in later motion states, appl
 apply({ skids: [[7, 1, 9, 9, 9, 9, 9, 9]] });
 assert.deepEqual(mine.m.position.toArray(), [1, 2, 3], 'an older bounce never overwrites');
 const { remoteFired } = createRemoteShots({ ...skidContext });
-const fired = (shooter, motion, dt) => remoteFired({}, 'pilot', shooter, motion, dt, 0.05, true);
+const fired = (shooter, motion, deltaSeconds) =>
+  remoteFired({}, 'pilot', shooter, motion, deltaSeconds, 0.05, true);
 assert.deepEqual(fired('bob', { rounds: 5 }, 0.016), [], 'first sight only syncs');
 assert.deepEqual(fired('bob', { rounds: 7 }, 0.016), [6], 'new numbers leave one by one');
 assert.deepEqual(fired('bob', { rounds: 7 }, 0.06), [7]);

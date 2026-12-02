@@ -442,9 +442,9 @@ export class Game {
     p.seen = this.now() - (PRESENCE_MS + 1);
   }
   sweep() {
-    for (const [code, r] of this.rooms)
-      if (!this.live(r).length && this.now() - r.touched > this.roomTTL) {
-        r.ecsHost?.dispose();
+    for (const [code, room] of this.rooms)
+      if (!this.live(room).length && this.now() - room.touched > this.roomTTL) {
+        room.ecsHost?.dispose();
         this.rooms.delete(code);
       }
   }
@@ -454,7 +454,7 @@ export class Game {
     reconcileBase(room.base, this.live(room), this.now());
     room.base.time = this.now();
     room.base.revision = (room.base.revision || 0) + 1;
-    const body = player && room.base.bodies.find((b) => b.entity === player.id);
+    const body = player && room.base.bodies.find((body) => body.entity === player.id);
     if (body) relayBodyReport(room.base, body, report, this.now());
     return body;
   }
@@ -537,13 +537,13 @@ export class Game {
   sampleStats(room, now) {
     const dt = this.stats.step(room, now, room.phase === 'combat' && !room.lab.enabled);
     if (!dt) return;
-    for (const p of room.pilots.values()) {
-      const seat = this.statSeat(room, p);
+    for (const pilot of room.pilots.values()) {
+      const seat = this.statSeat(room, pilot);
       if (seat) this.stats.occupy(room, seat.item, seat.seat, dt);
     }
-    for (const v of room.vehicles.values())
-      if (v.seats.size && v.state.hp > 0)
-        this.stats.vehicleTime(room, v.type, VEHICLES[v.type].seats.length, dt);
+    for (const vehicle of room.vehicles.values())
+      if (vehicle.seats.size && vehicle.state.hp > 0)
+        this.stats.vehicleTime(room, vehicle.type, VEHICLES[vehicle.type].seats.length, dt);
   }
   advance(room) {
     this.use(room);
@@ -740,7 +740,7 @@ export class Game {
         const { token, item, owner, price } = order;
         purchases.push({ token, item, owner, price });
       }
-    const bodies = new Map(room.purgatory.bodies.map((b) => [b.id, b]));
+    const bodies = new Map(room.purgatory.bodies.map((body) => [body.id, body]));
     const souls = [];
     for (const soul of room.souls.values()) {
       // The queue's insects travel as short rows in the arena (queueView): only the people here.
@@ -770,7 +770,7 @@ export class Game {
       balanceRevision: room.balanceRevision,
       rosterRevision: room.rosterRevision,
       balanceOwner: activePilots
-        .filter((p) => room.identityTokens.get(p.id) === room.balanceOwnerToken)
+        .filter((activePilot) => room.identityTokens.get(activePilot.id) === room.balanceOwnerToken)
         .map((p) => p.id),
       wave: room.wave,
       started: room.started,
@@ -848,9 +848,9 @@ export class Game {
     const deathPosition = this.playerPosition(room, player) || player.state.p;
     this.release(room, player);
     for (const arena of [room.base, room.purgatory])
-      if (arena.bodies) arena.bodies = arena.bodies.filter((b) => b.entity !== player.id);
-    for (const s of room.souls.values())
-      if (s.kind === 'player' && s.entity === player.id) s.status = 'gone';
+      if (arena.bodies) arena.bodies = arena.bodies.filter((body) => body.entity !== player.id);
+    for (const soul of room.souls.values())
+      if (soul.kind === 'player' && soul.entity === player.id) soul.status = 'gone';
     player.life = 'dead';
     player.health = 100;
     player.incarnation++;
@@ -892,7 +892,9 @@ export class Game {
       rounds: Number.isInteger(s.rounds) && s.rounds >= 0 ? Math.min(s.rounds, 2 ** 31 - 1) : 0,
       skids: Array.isArray(s.skids)
         ? s.skids
-            .filter((k) => Array.isArray(k) && k.length === 8 && k.every(Number.isFinite))
+            .filter(
+              (skid) => Array.isArray(skid) && skid.length === 8 && skid.every(Number.isFinite),
+            )
             .slice(0, 8)
         : undefined,
       ground: s.ground || null,
@@ -967,8 +969,9 @@ export class Game {
     const result = this.snapshot(r, { ...options, share: path === 'sync' });
     result.damage = clone(
       r.damageEvents.filter(
-        (e) =>
-          e.target === p.id && e.id > (Number.isSafeInteger(b.damageSince) ? b.damageSince : 0),
+        (damageEvent) =>
+          damageEvent.target === p.id &&
+          damageEvent.id > (Number.isSafeInteger(b.damageSince) ? b.damageSince : 0),
       ),
     );
     return result;
@@ -982,7 +985,7 @@ export class Game {
   }
   // Occupiable posts are also equipment slots (signatures, seats, refills).
   registerFortification(room, id) {
-    const structure = room.groundDefense.structures.find((s) => s.id === id);
+    const structure = room.groundDefense.structures.find((structure) => structure.id === id);
     structure.slot = room.equipment.length;
     structure.x = structure.position[0];
     structure.y = Math.max(0.00005, structure.y || 0);
@@ -1083,7 +1086,7 @@ export class Game {
       else this.installEquipment(room, delivery.item, landing);
       delivery.done = true;
     }
-    room.deliveries = room.deliveries.filter((d) => !d.done);
+    room.deliveries = room.deliveries.filter((delivery) => !delivery.done);
   }
   placePurchase(room, player, body) {
     const order = room.purchases.get(body.token);
@@ -1190,7 +1193,7 @@ export class Game {
       const s = room.equipment[player.state.turret];
       return s ? [s.x, s.y + MAP.metres(1), s.z] : null;
     }
-    const body = room.base.bodies?.find((b) => b.entity === player.id),
+    const body = room.base.bodies?.find((body) => body.entity === player.id),
       position = body && baseWorld(body);
     return position ? [position.x, position.y + MAP.metres(0.9), position.z] : null;
   }
@@ -1292,9 +1295,9 @@ export class Game {
   // a soul of the queue, whatever brought him there, standing where he stepped out.
   toPurgatory(room, player, world) {
     for (const arena of [room.base, room.purgatory])
-      if (arena.bodies) arena.bodies = arena.bodies.filter((b) => b.entity !== player.id);
-    for (const s of room.souls.values())
-      if (s.kind === 'player' && s.entity === player.id) s.status = 'gone';
+      if (arena.bodies) arena.bodies = arena.bodies.filter((body) => body.entity !== player.id);
+    for (const soul of room.souls.values())
+      if (soul.kind === 'player' && soul.entity === player.id) soul.status = 'gone';
     player.life = 'dead';
     player.incarnation++;
     player.mode = 'foot';
@@ -1312,10 +1315,10 @@ export class Game {
     requireGame(v && v.state.hp > 0 && inSky(v.state.p?.[1] ?? 0), 'Appareil hors du ciel.');
     const seat = VEHICLES[v.type].seats.find((seat) => !v.seats.has(seat));
     requireGame(seat, 'Aucune place libre.');
-    for (const s of room.souls.values())
-      if (s.kind === 'player' && s.entity === p.id && s.status === 'waiting') {
-        s.status = 'gone';
-        const body = room.purgatory.bodies?.find((x) => x.id === s.id);
+    for (const soul of room.souls.values())
+      if (soul.kind === 'player' && soul.entity === p.id && soul.status === 'waiting') {
+        soul.status = 'gone';
+        const body = room.purgatory.bodies?.find((x) => x.id === soul.id);
         if (body) body.gone = true;
       }
     p.life = 'alive';

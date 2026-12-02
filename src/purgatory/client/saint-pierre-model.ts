@@ -135,16 +135,17 @@ export class SaintPierre {
     this.rig.mesh.castShadow = true;
   }
   /** Advance his motion by dt seconds and pose him. */
-  update(dt: number, time: number, state: SaintState): void {
+  update(deltaSeconds: number, time: number, state: SaintState): void {
     const m = this.motion,
-      k = 1 - Math.exp(-8 * Math.max(0, dt));
+      k = 1 - Math.exp(-8 * Math.max(0, deltaSeconds));
     const walking = state.speed > 0.15 ? 1 : 0;
     m.walk += (walking - m.walk) * k;
     // Steps follow the distance covered (no foot sliding).
-    m.step += (state.speed * dt) / (SAINT_PIERRE_MODEL.stride * SCALE * this.container.scale.x);
+    m.step +=
+      (state.speed * deltaSeconds) / (SAINT_PIERRE_MODEL.stride * SCALE * this.container.scale.x);
     m.look += (Math.max(-0.9, Math.min(0.9, state.look)) - m.look) * k;
     m.stamping += ((state.stamping && !walking ? 1 : 0) - m.stamping) * k;
-    if (m.stamping > 0.01) m.stamp += dt * SAINT_PIERRE_MODEL.stamps;
+    if (m.stamping > 0.01) m.stamp += deltaSeconds * SAINT_PIERRE_MODEL.stamps;
     Object.assign(motion, m, { time });
     this.rig.pose(0);
   }

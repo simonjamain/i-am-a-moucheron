@@ -22,7 +22,7 @@ for (const [key, forms] of Object.entries(CONTRACTS))
   for (const [i, variants] of forms.entries()) {
     docs++;
     assert.equal(variants.length, 10);
-    assert.equal(new Set(variants.map((v) => v.text)).size, 10);
+    assert.equal(new Set(variants.map((variant) => variant.text)).size, 10);
     const first = book.get(key, i, 'first');
     assert.strictEqual(book.get(key, i, 'first'), first);
     assert.notEqual(book.get(key, i, 'second').text, first.text);

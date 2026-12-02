@@ -98,7 +98,7 @@ export class CrashEffects {
   remove(id: string): void {
     const item = this.items.get(id);
     if (!item) return;
-    for (const root of [item.root, ...item.debris.map((d) => d.mesh)]) {
+    for (const root of [item.root, ...item.debris.map((fragment) => fragment.mesh)]) {
       this.scene.remove(root);
       root.traverse((o: Renderable) => {
         o.geometry?.dispose();
@@ -107,15 +107,20 @@ export class CrashEffects {
     }
     this.items.delete(id);
   }
-  update(dt: number, ground: SolidProbe | null, only: string | null = null, silent = false): void {
+  update(
+    deltaSeconds: number,
+    ground: SolidProbe | null,
+    only: string | null = null,
+    silent = false,
+  ): void {
     const T = this.T;
     for (const [id, item] of this.items) {
       if (only !== null && id !== only) continue;
-      item.age += dt;
+      item.age += deltaSeconds;
       if (item.impact === null) {
         const start = item.root.position.clone();
-        item.v.y -= MAP.metres(9.81) * dt;
-        item.root.position.addScaledVector(item.v, dt);
+        item.v.y -= MAP.metres(9.81) * deltaSeconds;
+        item.root.position.addScaledVector(item.v, deltaSeconds);
         const delta = item.root.position.clone().sub(start),
           end = item.root.position;
         let point: THREE.Vector3 | null = end.y <= 0 ? new T.Vector3(end.x, 0, end.z) : null;
@@ -124,8 +129,8 @@ export class CrashEffects {
           const p = start.clone().addScaledVector(delta, wall.t);
           if (!point || p.distanceTo(start) < point.distanceTo(start)) point = p;
         }
-        item.root.rotateZ(dt * 1.4);
-        item.root.rotateX(dt * 0.8);
+        item.root.rotateZ(deltaSeconds * 1.4);
+        item.root.rotateX(deltaSeconds * 0.8);
         if (point || item.age > 16) {
           if (point) item.root.position.copy(point);
           item.impact = item.age;
@@ -158,11 +163,11 @@ export class CrashEffects {
               m.opacity = alpha;
             }
         });
-        for (const d of item.debris) {
-          d.v.y -= MAP.metres(9.81) * dt;
-          d.mesh.position.addScaledVector(d.v, dt);
-          d.mesh.rotation.x += dt * 2;
-          if (d.mesh.position.y < 0) d.mesh.position.y = 0;
+        for (const fragment of item.debris) {
+          fragment.v.y -= MAP.metres(9.81) * deltaSeconds;
+          fragment.mesh.position.addScaledVector(fragment.v, deltaSeconds);
+          fragment.mesh.rotation.x += deltaSeconds * 2;
+          if (fragment.mesh.position.y < 0) fragment.mesh.position.y = 0;
         }
         if (alpha === 0) this.remove(id);
       }

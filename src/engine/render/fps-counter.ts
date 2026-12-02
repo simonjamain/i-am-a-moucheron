@@ -22,10 +22,10 @@ export class FpsMeter {
   value = 0;
 
   /** @returns true quand `value` vient d'être mise à jour. */
-  tick(dt: number): boolean {
-    if (!(dt > 0)) return false;
+  tick(deltaSeconds: number): boolean {
+    if (!(deltaSeconds > 0)) return false;
     this.frames++;
-    this.elapsed += dt;
+    this.elapsed += deltaSeconds;
     if (this.elapsed < FPS_WINDOW) return false;
     this.value = Math.round(this.frames / this.elapsed);
     this.frames = 0;
@@ -78,9 +78,9 @@ export function createFpsCounter(T: Three): FpsCounter {
   };
 
   return {
-    draw(renderer, dt) {
+    draw(renderer, deltaSeconds) {
       const pixelRatio = renderer.getPixelRatio();
-      if (meter.tick(dt) || scale !== pixelRatio) paint(pixelRatio);
+      if (meter.tick(deltaSeconds) || scale !== pixelRatio) paint(pixelRatio);
       const size = renderer.getSize(new T.Vector2());
       camera.left = 0;
       camera.right = size.x;
