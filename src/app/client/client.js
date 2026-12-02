@@ -449,6 +449,13 @@ const midgeHeading = new T.Vector3();
 const midgeTarget = new T.Quaternion();
 me.position.fromArray(aircraftPose(0).p);
 const localPlayer = {
+  wing: 1,
+  engine: 1,
+  heliCollective: 0,
+  heliRotorPower: 1,
+  cooldown: 0,
+  shooting: false,
+  damageCd: 0,
   vehicle: null,
   seat: null,
   turret: -1,
@@ -469,13 +476,6 @@ let joined = false,
   observationCamera = null,
   observationRealm = 'office',
   deathPending = false,
-  wing = 1,
-  engine = 1,
-  heliCollective = 0,
-  heliRotorPower = 1,
-  cooldown = 0,
-  shooting = false,
-  damageCd = 0,
   localKills = new Set(),
   localEnemyDamage = new Map(),
   lastWave = -1;
@@ -827,12 +827,12 @@ function localMotion() {
     type: localPlayer.vehicle?.type,
     collective:
       isRotorcraft(localPlayer.vehicle?.type) && localPlayer.seat === 'pilot'
-        ? heliCollective
+        ? localPlayer.heliCollective
         : localPlayer.vehicle?.state.collective || 0,
-    rotorPower: heliRotorPower,
-    wing,
-    engine,
-    fire: !localPlayer.respawnAt && shooting,
+    rotorPower: localPlayer.heliRotorPower,
+    wing: localPlayer.wing,
+    engine: localPlayer.engine,
+    fire: !localPlayer.respawnAt && localPlayer.shooting,
     rounds: roundsFired,
     skids: skidReport(performance.now()),
     vehicle: localPlayer.vehicle?.id || null,
@@ -942,7 +942,7 @@ function clearControls() {
   holdZoom.reset();
   uiWeaponFire = false;
   mouseFire = false;
-  shooting = false;
+  localPlayer.shooting = false;
   mousePrevious = null;
   for (const key of Object.keys(keys)) keys[key] = false;
   keyBindings.clear();
@@ -1481,12 +1481,12 @@ function accept(s, force = false) {
         vel.fromArray(localPlayer.vehicle.state.v);
         omega.set(0, 0, 0);
         localPlayer.hp = localPlayer.vehicle.state.hp;
-        wing = localPlayer.vehicle.state.wing;
-        engine = localPlayer.vehicle.state.engine;
+        localPlayer.wing = localPlayer.vehicle.state.wing;
+        localPlayer.engine = localPlayer.vehicle.state.engine;
         localPlayer.landed = !!localPlayer.vehicle.state.landed;
         localPlayer.gas = localPlayer.vehicle.state.gas ?? (localPlayer.landed ? 0 : 0.65);
-        heliCollective = localPlayer.vehicle.state.collective || 0;
-        heliRotorPower = localPlayer.vehicle.state.rotorPower ?? 1;
+        localPlayer.heliCollective = localPlayer.vehicle.state.collective || 0;
+        localPlayer.heliRotorPower = localPlayer.vehicle.state.rotorPower ?? 1;
         airViewOn = false;
         boardingOpen = false;
         groundView.scene = '';
@@ -1510,8 +1510,8 @@ function accept(s, force = false) {
       }
       localPlayer.hp = localPlayer.vehicle.state.hp;
       if (localPlayer.vehicle.supplies?.servicing) {
-        engine = localPlayer.vehicle.state.engine;
-        wing = localPlayer.vehicle.state.wing;
+        localPlayer.engine = localPlayer.vehicle.state.engine;
+        localPlayer.wing = localPlayer.vehicle.state.wing;
       }
       if (localPlayer.hp <= 0 && localPlayer.seat === 'pilot') crash();
     }
@@ -2283,7 +2283,7 @@ function crash() {
   aircraftFire.invalidate();
   gunSalvos.clear();
   localPlayer.hp = 0;
-  shooting = false;
+  localPlayer.shooting = false;
   me.visible = false;
   submitDeath();
 }
@@ -2310,8 +2310,8 @@ function respawn() {
   vel.set(0, 0, -MAP.metres(25));
   omega.set(0, 0, 0);
   localPlayer.hp = 100;
-  wing = 1;
-  engine = 1;
+  localPlayer.wing = 1;
+  localPlayer.engine = 1;
   localPlayer.gas = 0.65;
   localPlayer.respawnAt = 0;
   resetMouseAim();
@@ -3365,7 +3365,7 @@ function updateVehicles(dt) {
       mount.userData.pitch.getWorldQuaternion(camera.quaternion);
     else camera.lookAt(view.target);
     $('crosshair').classList.remove('hidden', 'offscreen');
-    shooting =
+    localPlayer.shooting =
       localPlayer.vehicle.type !== 'flaktruck' &&
       !observing &&
       // The tank gunner's Space is the coaxial MG (secondary); everyone else fires with the click.
@@ -3373,7 +3373,7 @@ function updateVehicles(dt) {
       canCapture() &&
       hasAmmo();
     const burst = advanceAutomaticFire(
-      cooldown,
+      localPlayer.cooldown,
       dt,
       (localPlayer.vehicle.type === 'helicopter'
         ? HELI.gunInterval
@@ -3381,9 +3381,9 @@ function updateVehicles(dt) {
           ? TANK_MG[currentAmmoKey()].interval
           : 0.09) *
         (1 / (snap?.balance?.fireRate ?? 1)),
-      shooting,
+      localPlayer.shooting,
     );
-    cooldown = burst.cooldown;
+    localPlayer.cooldown = burst.cooldown;
     for (let shot = 0; shot < burst.shots; shot++)
       bullet(view.muzzle, spreadDirection(T, dir), TRACER_COLOR, true);
   }
@@ -3450,10 +3450,11 @@ function updateVehicles(dt) {
         if (isFixedDca(station.kind)) gun.userData.pitch.getWorldQuaternion(camera.quaternion);
         else camera.lookAt(camera.position.clone().addScaledVector(dir, MAP.metres(100)));
       }
-      shooting = ((controlFocus.active && mouseFire) || uiWeaponFire) && (station.ammo ?? 0) >= 1;
+      localPlayer.shooting =
+        ((controlFocus.active && mouseFire) || uiWeaponFire) && (station.ammo ?? 0) >= 1;
       if (station.kind === 'dcaRapid') {
-        fireRapidDca(station, gun, dir, dt, interval, shooting, true);
-      } else if (shooting && performance.now() > gun.userData.shotAt) {
+        fireRapidDca(station, gun, dir, dt, interval, localPlayer.shooting, true);
+      } else if (localPlayer.shooting && performance.now() > gun.userData.shotAt) {
         gun.userData.shotAt = performance.now() + interval * 1000;
         gun.userData.barrel++;
         const incarnation = snap.pilots.find((p) => p.id === id)?.incarnation;
@@ -4761,8 +4762,8 @@ function physics(dt) {
     const keyboardOnly = airView();
     const state = {
       ...localMotion(),
-      collective: heliCollective,
-      rotorPower: heliRotorPower,
+      collective: localPlayer.heliCollective,
+      rotorPower: localPlayer.heliRotorPower,
       fuelAvailable: remainingFuel() > 0,
     };
     const collective = active
@@ -4818,12 +4819,12 @@ function physics(dt) {
     me.position.fromArray(state.p);
     me.quaternion.fromArray(state.q);
     vel.fromArray(state.v);
-    heliCollective = state.collective;
-    heliRotorPower = state.rotorPower;
+    localPlayer.heliCollective = state.collective;
+    localPlayer.heliRotorPower = state.rotorPower;
     localPlayer.vehicle.state.collective = state.collective;
     localPlayer.landed = state.landed;
     localPlayer.gas = state.gas;
-    shooting = false;
+    localPlayer.shooting = false;
     if (localPlayer.vehicle.type === 'helicopter' && active && !keys.KeyC && mouseFire)
       fireHeavy('rocket');
     return;
@@ -4855,16 +4856,16 @@ function physics(dt) {
     me.userData.trailer?.rotation.set(state.trailerPitch || 0, state.trailerAngle || 0, 0, 'YXZ');
     localPlayer.landed = state.landed;
     localPlayer.gas = state.gas;
-    shooting =
+    localPlayer.shooting =
       ['tank', 'castor'].includes(localPlayer.vehicle.type) && active && hasAmmo() && mouseFire;
     const burst = advanceAutomaticFire(
-      cooldown,
+      localPlayer.cooldown,
       dt,
       (localPlayer.vehicle.type === 'castor' ? 0.16 : TANK_MG.pilot.interval) *
         (1 / (snap?.balance?.fireRate ?? 1)),
-      shooting,
+      localPlayer.shooting,
     );
-    cooldown = burst.cooldown;
+    localPlayer.cooldown = burst.cooldown;
     for (let shot = 0; shot < burst.shots; shot++)
       shoot(
         localPlayer.vehicle.type === 'castor'
@@ -4895,7 +4896,7 @@ function physics(dt) {
     omega: omega.clone().applyQuaternion(me.quaternion).toArray(),
     hp: localPlayer.hp,
     gas: localPlayer.gas,
-    fuelAvailable: engine && remainingFuel() > 0,
+    fuelAvailable: localPlayer.engine && remainingFuel() > 0,
   };
   previousPosition = me.position.clone();
   drivenVehicle.step(
@@ -4927,20 +4928,20 @@ function physics(dt) {
   };
   localPlayer.landed = !!state.landed;
   for (const prop of me.userData.props || [me.userData.prop])
-    prop.rotation.z += dt * localPlayer.gas * (engine && remainingFuel() > 0 ? 70 : 0);
+    prop.rotation.z += dt * localPlayer.gas * (localPlayer.engine && remainingFuel() > 0 ? 70 : 0);
   $('stallWarning').classList.toggle('hidden', stall > 0.8);
-  shooting =
+  localPlayer.shooting =
     active && localPlayer.vehicle && !isBomber(localPlayer.vehicle.type) && hasAmmo() && mouseFire;
   const burst = advanceAutomaticFire(
-    cooldown,
+    localPlayer.cooldown,
     dt,
     pilotFireInterval(localPlayer.vehicle?.type || 'fighter') *
       (1 / (snap?.balance?.fireRate ?? 1)),
-    shooting && localPlayer.hp > 0,
+    localPlayer.shooting && localPlayer.hp > 0,
   );
-  cooldown = burst.cooldown;
+  localPlayer.cooldown = burst.cooldown;
   for (let shot = 0; shot < burst.shots; shot++) shoot(forward);
-  damageCd -= dt;
+  localPlayer.damageCd -= dt;
   const p = me.position;
   // Through the clouds into Saint Pierre's sky and back (src/office/sky-passage.ts).
   if (flightPassage(previousPosition.y, p)) previousPosition.copy(p);
@@ -4948,11 +4949,11 @@ function physics(dt) {
   // the contact is the damage, and nothing else moves the aircraft.
   const collision = landing.impact > 2.5;
   // A destroying impact never waits for the cooldown of a lighter one.
-  if (collision && (damageCd <= 0 || landing.hard)) {
+  if (collision && (localPlayer.damageCd <= 0 || landing.hard)) {
     const impact = landing.impact * 2;
     sound.play(impact > 30 ? 'crash' : 'impact', p, { ref: 12 });
     localPlayer.hp = Math.max(0, localPlayer.hp - impact * 2.1);
-    damageCd = 0.65;
+    localPlayer.damageCd = 0.65;
     if (localPlayer.hp <= 0 || impact > 30) {
       crash();
       return;
@@ -5063,7 +5064,7 @@ function updateAudio() {
     if (
       localPlayer.vehicle &&
       localPlayer.vehicle.state.hp > 0 &&
-      (localPlayer.seat === 'pilot' ? engine : localPlayer.vehicle.state.engine) &&
+      (localPlayer.seat === 'pilot' ? localPlayer.engine : localPlayer.vehicle.state.engine) &&
       remainingFuel() > 0
     ) {
       keep.add('engine-self');
@@ -5871,7 +5872,8 @@ function remainingFuel() {
     : localPlayer.seat === 'pilot'
       ? localPlayer.gas
       : localPlayer.vehicle.state.gas || 0;
-  const powered = localPlayer.seat === 'pilot' ? engine : localPlayer.vehicle.state.engine;
+  const powered =
+    localPlayer.seat === 'pilot' ? localPlayer.engine : localPlayer.vehicle.state.engine;
   return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
 }
 function installationModel(st) {
@@ -6381,7 +6383,7 @@ function updateContextHUD() {
           seat: localPlayer.seat,
           now: reloadNow(),
           fireRate: snap?.balance?.fireRate ?? 1,
-          automaticCooldown: cooldown,
+          automaticCooldown: localPlayer.cooldown,
           predicted: (weapon) => predictedReadyAt(localPlayer.vehicle, weapon),
           missileInFlight: !!activeMissile(),
         })

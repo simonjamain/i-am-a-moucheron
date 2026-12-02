@@ -89,7 +89,8 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
   à accesseurs ; plus aucun test ne lit le texte de `client.js`. Explosion d'obus
   (`src/combat/client/explosion.ts`, avec test).
 - 5e : `localPlayer` regroupe l'état du joueur local (`vehicle`, `seat`, `turret`, `onFoot`,
-  `respawnAt`, `hp`, `landed`, `gas`), 615 références converties par un codemod sur l'AST
+  `respawnAt`, `hp`, `landed`, `gas`, `wing`, `engine`, `heliCollective`, `heliRotorPower`,
+  `cooldown`, `shooting`, `damageCd`), 658 références converties par un codemod sur l'AST
   (parseur de rolldown, `rolldown/experimental`).
 
 Prochaines tranches, dans l'ordre :
@@ -103,5 +104,5 @@ Prochaines tranches, dans l'ordre :
    lieu d'un `DrivenVehicle` à part).
 3. Reste du combat : `bullet`, `emitBullet`, armes lourdes (`fireHeavy`, `heavyWorld`),
    sur le modèle de `projectile-step.ts`, en passant `localPlayer`.
-4. Étendre `localPlayer` aux autres variables du joueur (`wing`, `engine`, `cooldown`,
-   `shooting`, visées) avec le même codemod, puis sortir `physics()` et `updateVehicles`.
+4. Étendre `localPlayer` aux visées et vues du joueur (`turretAim`, `selectedSeat`,
+   `castorTacticalView`…) avec le même codemod, puis sortir `physics()` et `updateVehicles`.
