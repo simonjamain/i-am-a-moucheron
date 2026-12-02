@@ -1,3 +1,4 @@
+import { animateRunningGear } from '../../vehicles/client/running-gear.ts';
 import { DrivenVehicle } from '../../vehicles/client/driven-vehicle.ts';
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
 import { MIDGE } from '../../creatures/client/midge-model.ts';
@@ -226,21 +227,6 @@ import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { PLANE_CRASH_IMPACT, PLANE_TYPES, planeSpec } from '../../vehicles/plane-physics.ts';
 import { parkedCompression, poseWheels } from '../../vehicles/aircraft-wheels.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
-import { updateSuspension } from '../../vehicles/track-suspension.ts';
-import { TRACK_HALF } from '../../vehicles/tank-gear.ts';
-import {
-  PIVOT_MODEL_Z as TRUCK_STEER_PIVOT,
-  WHEELBASE_MODEL as TRUCK_WHEELBASE,
-  TRAILER_WHEEL_MODEL_RADIUS as TRAILER_WHEEL_RADIUS,
-  WHEEL_MODEL_RADIUS as TRUCK_WHEEL_RADIUS,
-} from '../../vehicles/truck-physics.ts';
-import {
-  animateCastorWheels,
-  animateDrivenWheels,
-  animateRollingWheels,
-  animateTrackedWheels,
-  trackGroundMotion,
-} from '../../vehicles/castor-wheels.ts';
 import { ServiceZones, serviceZoneList } from '../../economy/service-zones.ts';
 import { EngineSmoke, damageRatio } from '../../vehicles/engine-smoke.ts';
 import { AirRibbons } from '../../vehicles/air-ribbons.ts';
@@ -4083,70 +4069,19 @@ function updateOthers(dt) {
       } else g.position.fromArray(smoother.update(raw, velocity, dt));
       g.quaternion.slerp(new T.Quaternion().fromArray(motion.q), 1 - Math.exp(-24 * dt));
     }
-    if (g.userData.trailer)
-      g.userData.trailer.rotation.set(motion.trailerPitch || 0, motion.trailerAngle || 0, 0, 'YXZ');
-    if (g.userData.truckWheels) {
-      const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
-      const velocity = isSelf ? vel : new T.Vector3().fromArray(motion.v);
-      const ground = trackGroundMotion(
-        (g.userData.wheelMemory ??= {}),
-        Math.atan2(-forward.x, -forward.z),
-        velocity.dot(forward),
-        dt,
-      );
-      animateDrivenWheels(
-        g.userData.truckWheels,
-        {
-          steer: isSelf ? (myVehicle?.state.steer ?? 0) : motion.steer || 0,
-          ...ground,
-        },
-        {
-          scale: ACTOR_UNIT,
-          pivotZ: TRUCK_STEER_PIVOT,
-          wheelbase: TRUCK_WHEELBASE,
-          radius: TRUCK_WHEEL_RADIUS,
-        },
-        dt,
-      );
-      animateRollingWheels(
-        g.userData.trailerWheels,
-        ground.forwardSpeed * Math.cos(motion.trailerAngle || 0),
-        { scale: ACTOR_UNIT, radius: TRAILER_WHEEL_RADIUS },
-        dt,
-      );
-    }
-    if (g.userData.suspension)
-      updateSuspension(g, g.userData.suspension, g.userData.tracks, solids(), TRACK_HALF, dt);
-    if (g.userData.runningGear) {
-      const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
-      const velocity = isSelf ? vel : new T.Vector3().fromArray(motion.v);
-      animateTrackedWheels(
-        g.userData.runningGear,
-        trackGroundMotion(
-          (g.userData.wheelMemory ??= {}),
-          Math.atan2(-forward.x, -forward.z),
-          velocity.dot(forward),
-          dt,
-        ),
-        vehicleUnit(v.type),
-        dt,
-      );
-    }
-    if (g.userData.wheels && !g.userData.fixedWheels) {
-      const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
-      const velocity = isSelf ? vel : new T.Vector3().fromArray(motion.v);
-      animateCastorWheels(
-        g.userData.wheels,
-        trackGroundMotion(
-          (g.userData.wheelMemory ??= {}),
-          Math.atan2(-forward.x, -forward.z),
-          velocity.dot(forward),
-          dt,
-        ),
-        { scale: ACTOR_UNIT, turnRate: VEHICLES[v.type].turn },
-        dt,
-      );
-    }
+    animateRunningGear(
+      T,
+      g,
+      v.type,
+      {
+        velocity: isSelf ? vel : new T.Vector3().fromArray(motion.v),
+        steer: isSelf ? (myVehicle?.state.steer ?? 0) : motion.steer || 0,
+        trailerAngle: motion.trailerAngle || 0,
+        trailerPitch: motion.trailerPitch || 0,
+      },
+      solids(),
+      dt,
+    );
     if (v.type === 'castor') {
       const mount = g.userData.turrets[0];
       aimGun(
