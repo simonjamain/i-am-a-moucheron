@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { MAP } from '../../common/scale.ts';
 import { MotionTrack } from '../../engine/net/network.ts';
@@ -8,15 +8,15 @@ import { UdpClient } from '../../engine/net/udp-client.ts';
 import { WsClient } from '../../engine/net/ws-client.ts';
 
 /** What these functions read from the game: $, UDP_OPEN_MS, accept, appearancePicker, motionTracks, notify. */
-export function createConnection(ctx) {
-  function track(peer) {
+export function createConnection(ctx: any) {
+  function track(peer: any) {
     if (!ctx.motionTracks.has(peer))
       ctx.motionTracks.set(peer, new MotionTrack({ teleportDistance: MAP.metres(35) }));
     return ctx.motionTracks.get(peer);
   }
   function networkStatus() {
     if (!ctx.snap) return;
-    if (globalThis.MOUCHERON_UDP) {
+    if ((globalThis as any).MOUCHERON_UDP) {
       const s = ctx.peerMotion?.stats();
       ctx.$('net').textContent =
         (s?.udp
@@ -64,14 +64,14 @@ export function createConnection(ctx) {
       (s?.error ? ' · RTC : ' + s.error : '');
   }
   async function openConnection() {
-    const open = async (Client, extra = {}) => {
+    const open = async (Client: any, extra: any = {}) => {
       const client = new Client({
         // A stuck connection is replaced by a fresh one well before the
         // server forgets this pilot (see reconnect()).
         disconnectGrace: RECONNECT_AFTER_MS,
-        onMotion: (peer, state, time, seq, captured) =>
+        onMotion: (peer: any, state: any, time: any, seq: any, captured: any) =>
           track(peer).push(state, time, seq, 'rtc', captured),
-        onClose: (error) => {
+        onClose: (error: any) => {
           // A UDP attempt abandoned for the TCP fallback is not a lost game.
           if (client !== ctx.peerMotion) return;
           ctx.$('net').textContent = '● CONNEXION INTERROMPUE';
@@ -82,7 +82,7 @@ export function createConnection(ctx) {
       });
       try {
         return await client.connect();
-      } catch (e) {
+      } catch (e: any) {
         client.stop();
         throw e;
       }
@@ -91,20 +91,20 @@ export function createConnection(ctx) {
     if (ctx.transport === 'udp')
       try {
         return await open(UdpClient, { openTimeout: ctx.UDP_OPEN_MS });
-      } catch (e) {
+      } catch (e: any) {
         udpError = e.message;
       }
     try {
       const client = await open(WsClient);
       ctx.transport = 'tcp';
       return client;
-    } catch (e) {
+    } catch (e: any) {
       throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + e.message);
     }
   }
-  async function api(path, body) {
+  async function api(path: any, body: any) {
     const sent = Date.now();
-    if (globalThis.MOUCHERON_UDP) {
+    if ((globalThis as any).MOUCHERON_UDP) {
       if (path === 'join') {
         ctx.peerMotion?.stop();
         ctx.peerMotion = null;
@@ -154,7 +154,8 @@ export function createConnection(ctx) {
   // life and papers) while the server still holds it. Local physics keeps running
   // meanwhile. The server answers 410 when the pilot can no longer be resumed.
   async function reconnect() {
-    if (!ctx.joined || ctx.reconnecting || !globalThis.MOUCHERON_UDP || !ctx.identityKey) return;
+    if (!ctx.joined || ctx.reconnecting || !(globalThis as any).MOUCHERON_UDP || !ctx.identityKey)
+      return;
     ctx.reconnecting = true;
     const deadline = performance.now() + RECONNECT_WINDOW_MS;
     let wait = 300;
@@ -173,9 +174,9 @@ export function createConnection(ctx) {
           ctx.accept(r.snapshot, true);
           ctx.notify('Connexion rétablie', 2);
           return;
-        } catch (e) {
+        } catch (e: any) {
           if (e.status === 410) break;
-          await new Promise((resolve) => setTimeout(resolve, wait));
+          await new Promise((resolve: any) => setTimeout(resolve, wait));
           wait = Math.min(wait * 2, 2000);
         }
       }
@@ -184,11 +185,11 @@ export function createConnection(ctx) {
       ctx.reconnecting = false;
     }
   }
-  async function action(path, extra = {}) {
+  async function action(path: any, extra: any = {}) {
     try {
       ctx.accept(await api(path, { id: ctx.id, ...extra }));
       return true;
-    } catch (e) {
+    } catch (e: any) {
       ctx.notify(e.message, 3);
       return false;
     }

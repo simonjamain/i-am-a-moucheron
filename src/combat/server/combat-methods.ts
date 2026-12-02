@@ -1,4 +1,3 @@
-// @ts-nocheck -- moved as is from ../../app/server/game.js (methods of Game); to be typed.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { HEAVY } from '../armament.ts';
 import { PROJECTILES } from '../projectiles.ts';
@@ -12,7 +11,7 @@ import { createOrdnance } from '../ordnance.ts';
 import { MAX_ORDNANCE, declaredDamage, requireGame, world } from '../../app/server/game.js';
 
 export const combatMethods = {
-  heavyFire(r, p, b) {
+  heavyFire(this: any, r: any, p: any, b: any) {
     const v = r.vehicles.get(p.vehicle_id),
       weapon = b.weapon;
     requireGame(
@@ -22,7 +21,10 @@ export const combatMethods = {
     );
     if (r.ordnanceShots.has(p.id + ':' + b.shot)) return;
     requireGame(
-      p.life === 'alive' && v && HEAVY[weapon] && canUseWeapon(v.type, p.seat, weapon),
+      p.life === 'alive' &&
+        v &&
+        HEAVY[weapon as keyof typeof HEAVY] &&
+        canUseWeapon(v.type, p.seat, weapon),
       'Arme indisponible.',
     );
     requireGame(
@@ -33,7 +35,7 @@ export const combatMethods = {
     if (b.state) this.sync(r, p, { state: b.state, mode: p.mode, occupation: p.occupation });
     if (weapon === 'missile') {
       requireGame(
-        !r.ordnance.some((s) => !s.done && s.vehicle === v.id && s.weapon === 'missile'),
+        !r.ordnance.some((s: any) => !s.done && s.vehicle === v.id && s.weapon === 'missile'),
         'Un missile est déjà en vol.',
       );
       v.missileOccupation = p.occupation;
@@ -80,17 +82,17 @@ export const combatMethods = {
   },
   // Impact computed by the shooter and trusted: applied once. Damage to friends is the
   // shooter's decision too.
-  heavyImpact(r, p, b) {
+  heavyImpact(this: any, r: any, p: any, b: any) {
     requireGame(typeof b.shot === 'string' && b.shot.length <= 120, 'Impact invalide.', 400);
-    const shot = r.ordnance.find((s) => s.shot === b.shot && s.shooter === p.id);
+    const shot = r.ordnance.find((s: any) => s.shot === b.shot && s.shooter === p.id);
     if (!shot) return; // already applied, expired or unknown: idempotent
     // Ended without blast (inert contact, lifetime, lost helicopter).
     if (b.fizzle === true) {
-      r.ordnance = r.ordnance.filter((s) => s !== shot);
+      r.ordnance = r.ordnance.filter((s: any) => s !== shot);
       this.endOrdnance(r, shot, this.now());
       return;
     }
-    const list = (value) => (Array.isArray(value) ? value.slice(0, 512) : []);
+    const list = (value: any) => (Array.isArray(value) ? value.slice(0, 512) : []);
     const point = b.p;
     requireGame(
       Array.isArray(point) && point.length === 3 && point.every(Number.isFinite),
@@ -98,13 +100,13 @@ export const combatMethods = {
       400,
     );
     const now = this.now(),
-      profile = HEAVY[shot.weapon],
+      profile = HEAVY[shot.weapon as keyof typeof HEAVY],
       // A piercing shell reports each enemy it crosses while it flies on.
       partial = shot.weapon === 'ap' && b.partial === true,
       // The shooter's report is trusted as is (cooperative game, no cheat control).
-      amount = (n) => (Number.isFinite(n) ? Math.max(0, n) : 0);
+      amount = (n: any) => (Number.isFinite(n) ? Math.max(0, n) : 0);
     if (!partial) {
-      r.ordnance = r.ordnance.filter((s) => s !== shot);
+      r.ordnance = r.ordnance.filter((s: any) => s !== shot);
       this.endOrdnance(r, shot, now);
     }
     r.effects.push({
@@ -145,7 +147,7 @@ export const combatMethods = {
         }
       }
     }
-    const target = (id) => {
+    const target = (id: any) => {
       const t = r.pilots.get(id);
       return t?.life === 'alive' && !t.vehicle_id ? t : null;
     };
@@ -162,7 +164,7 @@ export const combatMethods = {
         if (t) this.kill(r, t, t.incarnation);
       }
   },
-  fire(r, p, b) {
+  fire(this: any, r: any, p: any, b: any) {
     const shots = Array.isArray(b.shots) ? b.shots : [b.shot],
       v = r.vehicles.get(p.vehicle_id),
       seat = p.seat,
@@ -172,7 +174,8 @@ export const combatMethods = {
         shots.length <= 32 &&
         new Set(shots).size === shots.length &&
         shots.every(
-          (s) => typeof s === 'string' && s.length > 0 && s.length <= 120 && !s.startsWith('used:'),
+          (s: any) =>
+            typeof s === 'string' && s.length > 0 && s.length <= 120 && !s.startsWith('used:'),
         ),
       'Rapport de tirs invalide.',
       400,
@@ -183,7 +186,7 @@ export const combatMethods = {
         ['flight', 'crew'].includes(p.mode) &&
         (!b.vehicle || b.vehicle === v.id) &&
         (!b.seat || b.seat === seat) &&
-        !HEAVY[weapon] &&
+        !HEAVY[weapon as keyof typeof HEAVY] &&
         canUseWeapon(v.type, seat, weapon) &&
         ammoCapacity(v.type, weapon),
       'Poste armé requis.',
@@ -216,7 +219,7 @@ export const combatMethods = {
       revision: v.supplies.revision,
     };
   },
-  friendly(r, p, b) {
+  friendly(this: any, r: any, p: any, b: any) {
     requireGame(typeof b.shot === 'string' && b.shot.length <= 120, 'Impact invalide.');
     const rapid = b.shot.startsWith(p.id + ':rapid:');
     if (rapid ? !this.rapidImpactAllowed(r, p, b.shot) : p.mode === 'foot') return;
@@ -224,7 +227,7 @@ export const combatMethods = {
       key = b.weapon || p.seat;
     const tankDamage =
       vehicle?.type === 'tank' && canUseWeapon('tank', p.seat, key)
-        ? TANK_MG[key]?.damage
+        ? TANK_MG[key as keyof typeof TANK_MG]?.damage
         : undefined;
     const amount =
       (rapid

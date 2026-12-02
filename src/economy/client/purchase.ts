@@ -1,4 +1,3 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { LAYOUTS } from '../../office/layouts.ts';
 import { SHOP } from '../equipment.ts';
@@ -10,10 +9,10 @@ import { purchaseCount } from '../equipment.ts';
 import { shopPrice } from '../equipment.ts';
 
 /** What these functions read from the game: $, accept, api, applyLayout, camera, canCapture, cancelPlacement, groundReport, ink, notify, paperInkHint, renderShop, sig, sound, updatePlacement, vipSelf, vipUI. */
-export function createPurchase(ctx) {
+export function createPurchase(ctx: any) {
   // A paper document is open while shown, except a stamped sheet that is leaving the
   // screen: the game (mouse capture, controls) takes over as soon as it is done.
-  function sheetOpen(name) {
+  function sheetOpen(name: any) {
     const el = ctx.$(name);
     return !el.classList.contains('hidden') && !el.classList.contains('leaving');
   }
@@ -23,7 +22,7 @@ export function createPurchase(ctx) {
     const box = ctx.$('plans');
     if (!box) return;
     box.replaceChildren(
-      ...LAYOUTS.map((layout) => {
+      ...LAYOUTS.map((layout: any) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('role', 'radio');
@@ -65,7 +64,7 @@ export function createPurchase(ctx) {
     ctx.ink.clearRect(0, 0, ctx.sig.width, ctx.sig.height);
     ctx.$('signSubmit').disabled = true;
   }
-  function signaturePoint(e) {
+  function signaturePoint(e: any) {
     const r = ctx.sig.getBoundingClientRect();
     return [
       T.MathUtils.clamp((e.clientX - r.left) / r.width, 0, 1),
@@ -98,9 +97,9 @@ export function createPurchase(ctx) {
     ctx.$('signSubmit').disabled = !inkReady() || ctx.boardingBusy;
     ctx.$('inkState').textContent = inkReady() ? 'Relâchez pour signer' : ctx.paperInkHint();
   }
-  async function purchase(item) {
+  async function purchase(item: any) {
     if (ctx.purchaseBusy) return;
-    if (SHOP[item]?.kind === 'placement') return;
+    if (SHOP[item as keyof typeof SHOP]?.kind === 'placement') return;
     ctx.purchaseBusy = true;
     ctx.renderShop();
     try {
@@ -122,7 +121,7 @@ export function createPurchase(ctx) {
       );
       ctx.sound.play('board', ctx.camera.position, { ref: 8 });
     } catch (e) {
-      ctx.notify(e.message, 4);
+      ctx.notify((e as Error).message, 4);
     } finally {
       ctx.purchaseBusy = false;
       ctx.renderShop();
@@ -133,7 +132,7 @@ export function createPurchase(ctx) {
     if (!body || body.vip || !nearVipGuard(body) || ctx.vipUI.opened) return false;
     ctx.vipUI.open(
       { slot: -1 },
-      ctx.snap.pilots.find((p) => p.id === ctx.id),
+      ctx.snap.pilots.find((p: any) => p.id === ctx.id),
     );
     return ctx.vipUI.opened;
   }
@@ -144,7 +143,7 @@ export function createPurchase(ctx) {
     ctx.purchaseBusy = true;
     const token = ctx.placementToken;
     try {
-      const self = ctx.snap.pilots.find((p) => p.id === ctx.id);
+      const self = ctx.snap.pilots.find((p: any) => p.id === ctx.id);
       ctx.accept(
         await ctx.api('place-purchase', {
           id: ctx.id,
@@ -158,7 +157,7 @@ export function createPurchase(ctx) {
       ctx.cancelPlacement();
       ctx.sound.play('board', ctx.camera.position, { ref: 8 });
     } catch (e) {
-      ctx.notify(e.message, 4);
+      ctx.notify((e as Error).message, 4);
     } finally {
       ctx.purchaseBusy = false;
       ctx.renderShop();

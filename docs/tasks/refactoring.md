@@ -69,6 +69,14 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 ## Dette connue
 
+- **Typage des modules extraits** : paramètres en `any` (`annotate-any.mjs`), `this: any` sur
+  les méthodes de `Game` déplacées, tables indexées en `t[k as keyof typeof t]`
+  (`fix-index.mjs`), `catch (e: any)`, `VEHICLE_PROFILES` pour les champs optionnels de la
+  flotte. 17 des 26 modules extraits passent `tsc` ; 9 gardent `// @ts-nocheck`
+  (`accept-snapshot`, `connection`, `input`, `ground-methods`, `purgatory-frame`, `pilot-step`,
+  `post-aim`, `vehicle-frame`, `vehicle-methods`) pour environ 40 erreurs, surtout des objets
+  littéraux complétés après coup. Pour en reprendre un : retirer la ligne, `npm run typecheck`,
+  corriger. Le typage a trouvé un troisième argument mort passé à `vehicleAccess`, retiré.
 - `src/app/server/udp-native.test.mjs` a échoué deux fois sur la suite complète, sans trace ;
   cause probable : ses plages UDP fixes (comme celles de `tcp-fallback` et `udp-mux`) étaient
   dans la plage éphémère de Linux, où un socket client d'un autre test peut les prendre. Elles
@@ -160,6 +168,10 @@ JS, résolution des portées : une variable locale homonyme n'est jamais réécr
   qu'elles utilisent sont exportées et importées en retour (import circulaire, lu à l'exécution).
 - `name-listeners.mjs <fichier>` : nomme les callbacks des `addEventListener` de haut niveau
   (relais `(event) => onX(event)`), pour qu'`extract.mjs` puisse les déplacer.
+- `annotate-any.mjs <fichier.ts>…` : `: any` sur les paramètres non typés et retrait de
+  `@ts-nocheck`.
+- `fix-index.mjs` (lit la sortie de `tsc`) : `table[k]` indexé par `any` devient
+  `table[k as keyof typeof table]`.
 - `lets.mjs`, `shadow.mjs`, `deps.mjs` : inventaire des `let`, des ombres et des dépendances
   d'une fonction.
 

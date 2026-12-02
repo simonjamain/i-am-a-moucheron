@@ -1,4 +1,5 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
+import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { DrivenVehicle } from './driven-vehicle.ts';
@@ -17,8 +18,8 @@ import { pilotFireInterval } from '../fleet.ts';
 import { poseWheels } from '../aircraft-wheels.ts';
 
 /** What these functions read from the game: $, airView, canCapture, colliders, controlFocus, crash, drivenVehicle, fireHeavy, flightPassage, flightTuning, hasAmmo, keys, localMotion, localPlayer, me, mouseDirection, mouseFire, office, omega, rapier, remainingFuel, shoot, snap, sound, vel. */
-export function createPilotStep(ctx) {
-  function physics(dt) {
+export function createPilotStep(ctx: any) {
+  function physics(dt: any) {
     if (ctx.localPlayer.respawnAt || ctx.localPlayer.onFoot || !ctx.localPlayer.vehicle) return;
     if (isRotorcraft(ctx.localPlayer.vehicle.type)) {
       if (ctx.localPlayer.seat !== 'pilot') return;
@@ -101,7 +102,7 @@ export function createPilotStep(ctx) {
         ctx.fireHeavy('rocket');
       return;
     }
-    if (VEHICLES[ctx.localPlayer.vehicle.type].ground) {
+    if (VEHICLE_PROFILES[ctx.localPlayer.vehicle.type].ground) {
       const active = ctx.controlFocus.active && ctx.canCapture(),
         manual = flightInput(ctx.keys, active);
       const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };

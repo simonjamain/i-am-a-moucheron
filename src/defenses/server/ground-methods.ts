@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/server/game.js (methods of Game); to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { FIXED_DCA } from '../fixed-dca.ts';
 import { GATLING } from '../ground-sentry.ts';
@@ -24,7 +24,7 @@ import { swarmFrame } from '../../waves/waves.ts';
 import { GATLING_SOURCE, MAX_ORDNANCE, SENTRY_SOURCE, requireGame } from '../../app/server/game.js';
 
 export const groundMethods = {
-  advanceGround(r, now) {
+  advanceGround(this: any, r: any, now: any) {
     // Ground insects always walk the shared flow field, with or without defenses,
     // with local crowd avoidance around the preparation forecast.
     if (r.phase !== 'combat') return;
@@ -44,7 +44,7 @@ export const groundMethods = {
     }
     const previous = Math.min(elapsed, r.groundAt);
     r.groundAt = elapsed;
-    const baitFlow = (bait) => {
+    const baitFlow = (bait: any) => {
       if (!r.groundBaitFlows.has(bait.id)) {
         let path = null;
         try {
@@ -60,23 +60,23 @@ export const groundMethods = {
       structures: floorStructures(r.groundDefense.structures),
       goalFlow: r.groundNavigation,
       baitFlow,
-      damageWall: (id, amount) => damageBarricade(r.groundDefense, id, amount),
+      damageWall: (id: any, amount: any) => damageBarricade(r.groundDefense, id, amount),
     };
     const roster = this.plan(r).roster;
     advanceGroundCrowd(r.groundAgents, roster, r.kills, previous, elapsed, world);
   },
-  advanceSentries(r, now) {
+  advanceSentries(this: any, r: any, now: any) {
     if (
       r.phase !== 'combat' ||
-      !r.groundDefense.structures.some((s) => isTurret(s.kind) && s.hp > 0 && s.ammo >= 1)
+      !r.groundDefense.structures.some((s: any) => isTurret(s.kind) && s.hp > 0 && s.ammo >= 1)
     )
       return;
-    const gatling = r.groundDefense.structures.some((s) => s.kind === 'gatling');
+    const gatling = r.groundDefense.structures.some((s: any) => s.kind === 'gatling');
     if (now - r.sentryClock < (gatling ? GATLING.intervalMs / 2 : SENTRY.intervalMs)) return;
     r.sentryClock = now;
     const plan = this.plan(r);
     const frames = swarmFrame(plan.roster, (now - r.started) / 1000, r.groundAgents);
-    const targets = frames.map((frame, index) =>
+    const targets = frames.map((frame: any, index: any) =>
       frame && !r.kills.has(index) && (r.enemyDamage[index] || 0) < plan.roster[index].hp
         ? { id: index, p: frame.p, dead: false }
         : null,
@@ -88,7 +88,7 @@ export const groundMethods = {
       r.groundDefense.structures,
       targets,
       now,
-      (target, sentry, damage) => {
+      (target: any, sentry: any, damage: any) => {
         const id = target.id;
         this.creditEnemy(
           r,
@@ -126,7 +126,7 @@ export const groundMethods = {
     );
     if (fired) r.groundDefense.revision++;
   },
-  groundDefenseCommand(r, p, b) {
+  groundDefenseCommand(this: any, r: any, p: any, b: any) {
     // The pilot may place a defense while driving, but the server uses only
     // its accepted vehicle position (never coordinates supplied by the client).
     const vehicle = r.vehicles.get(p.vehicle_id);
@@ -205,7 +205,7 @@ export const groundMethods = {
         this.now(),
         { castor: castor || airborne },
       );
-    } catch (error) {
+    } catch (error: any) {
       requireGame(false, error.message, 400);
     }
     r.dollars = money(r.dollars - transaction.price);
@@ -214,7 +214,7 @@ export const groundMethods = {
     if (b.action === 'build' && isFortification(b.kind))
       this.registerFortification(r, transaction.ids[0]);
     if (b.action === 'remove') {
-      const station = r.equipment.find((s) => isFortification(s.kind) && s.id === b.target);
+      const station = r.equipment.find((s: any) => isFortification(s.kind) && s.id === b.target);
       if (station) {
         for (const occupant of r.pilots.values())
           if (
@@ -234,14 +234,14 @@ export const groundMethods = {
     }
     this.rememberGroundOrder(r, key);
   },
-  rapidDcaFire(r, p, gun, shots) {
+  rapidDcaFire(this: any, r: any, p: any, gun: any, shots: any) {
     requireGame(
       Array.isArray(shots) &&
         shots.length > 0 &&
         shots.length <= 8 &&
         new Set(shots).size === shots.length &&
         shots.every(
-          (shot) =>
+          (shot: any) =>
             typeof shot === 'string' && shot.startsWith(p.id + ':rapid:') && shot.length <= 120,
         ),
       'Rapport de tirs invalide.',
@@ -274,7 +274,7 @@ export const groundMethods = {
   },
   // Issue #113: the anti-materiel howitzer fires a server-simulated shell, like
   // the tank cannon, from its real muzzle along the barrel direction.
-  fixedShellFire(r, p, b, weapon) {
+  fixedShellFire(this: any, r: any, p: any, b: any, weapon: any) {
     const gun = r.equipment[b.station];
     requireGame(
       p.life === 'alive' &&
@@ -303,14 +303,14 @@ export const groundMethods = {
       400,
     );
     requireGame(gun.ammo >= 1, 'Ce canon est à court d’obus.');
-    const profile = HEAVY[weapon];
+    const profile = HEAVY[weapon as keyof typeof HEAVY];
     requireGame(
       r.ordnance.length < MAX_ORDNANCE && r.ordnanceShots.size < 128000,
       'Trop de projectiles actifs.',
       429,
     );
     const n = Math.hypot(...direction),
-      dir = direction.map((v) => v / n);
+      dir = direction.map((v: any) => v / n);
     gun.ammo -= 1;
     gun.lastShotAt = this.now();
     r.ordnanceShots.add(key);
@@ -322,7 +322,7 @@ export const groundMethods = {
       shooter: p.id,
       p: weapon === 'antitank' ? howitzerMuzzle(gun, dir) : heavyDcaMuzzle(gun, dir),
       ...(weapon === 'dcaHeavy' ? { proximity: clampProximity(b.proximity) } : {}),
-      v: dir.map((v) => v * profile.speed),
+      v: dir.map((v: any) => v * profile.speed),
       age: 0,
       at: this.now(),
       updated: this.now(),

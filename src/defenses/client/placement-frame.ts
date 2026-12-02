@@ -1,4 +1,3 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLACEMENT_PREVIEW_FRACTION } from '../../economy/equipment.ts';
@@ -12,10 +11,10 @@ import { reachClampedPlacement } from '../placement-aim.ts';
 import { supportedPlacement } from '../../economy/equipment.ts';
 
 /** What these functions read from the game: $, camera, captureMouse, ghost, ghosts, localPlayer, notify, placementCandidate, placementKind, placementToken, placingEquipment, selfBase, snap, solids, stations. */
-export function createPlacementFrame(ctx) {
+export function createPlacementFrame(ctx: any) {
   // Placement aim on top faces (placement-aim.ts): the boxes and, once the decor world is
   // built, the props' real triangles (solid-query.ts).
-  function aimPlacement(body, origin, direction, reach) {
+  function aimPlacement(body: any, origin: any, direction: any, reach: any) {
     return placementAim(body, origin, direction, ctx.solids(), reach);
   }
   function cancelPlacement() {
@@ -24,7 +23,7 @@ export function createPlacementFrame(ctx) {
     ctx.placementToken = null;
     ctx.ghost.visible = false;
   }
-  function cameraPlacement(reach) {
+  function cameraPlacement(reach: any) {
     const b = ctx.selfBase();
     return (
       b &&
@@ -55,8 +54,8 @@ export function createPlacementFrame(ctx) {
         ctx.camera.position,
         ctx.camera.getWorldDirection(new T.Vector3()),
         reach * PLACEMENT_PREVIEW_FRACTION,
-        (origin, direction) => aimPlacement(w, origin, direction, reach),
-        (x, y, z) => new T.Vector3(x, y, z),
+        (origin: any, direction: any) => aimPlacement(w, origin, direction, reach),
+        (x: any, y: any, z: any) => new T.Vector3(x, y, z),
       ),
       candidate =
         body.grounded !== false && p
@@ -66,12 +65,12 @@ export function createPlacementFrame(ctx) {
               [
                 ...ctx.stations,
                 ...(ctx.snap?.vehicles || [])
-                  .filter((v) => v.state.landed)
-                  .map((v) => ({
+                  .filter((v: any) => v.state.landed)
+                  .map((v: any) => ({
                     x: v.state.p[0],
                     y: v.state.p[1],
                     z: v.state.p[2],
-                    clearance: (VEHICLES[v.type].span * ACTOR_UNIT) / 2,
+                    clearance: (VEHICLES[v.type as keyof typeof VEHICLES].span * ACTOR_UNIT) / 2,
                   })),
               ],
               ctx.placementKind,
@@ -83,14 +82,14 @@ export function createPlacementFrame(ctx) {
     if (p)
       ctx.ghost.position.set(
         p.x,
-        (candidate?.y ?? w.y) + (VEHICLES[ctx.placementKind]?.gear || 0),
+        (candidate?.y ?? w.y) + (VEHICLES[ctx.placementKind as keyof typeof VEHICLES]?.gear || 0),
         p.z,
       );
-    ctx.ghost.traverse((o) => {
+    ctx.ghost.traverse((o: any) => {
       if (o.isMesh) o.material.color.set(candidate ? '#badb84' : '#e87b68');
     });
   }
-  function beginPlacement(order) {
+  function beginPlacement(order: any) {
     cancelPlacement();
     ctx.placementToken = order.token;
     ctx.placementKind = order.item;

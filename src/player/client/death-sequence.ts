@@ -1,11 +1,10 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { MAP } from '../../common/scale.ts';
 import * as T from 'three/webgpu';
 
 /** What these functions read from the game: $, DEATH_FADE, DEATH_RISE, endDeathSequence, enterPurgatory, localPlayer. */
-export function createDeathSequence(ctx) {
-  function updateDeathSequence(dt) {
+export function createDeathSequence(ctx: any) {
+  function updateDeathSequence(dt: any) {
     const d = ctx.deathSequence;
     if (!d) return;
     const t = (performance.now() - d.start) / 1000;

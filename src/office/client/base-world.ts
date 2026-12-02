@@ -1,4 +1,3 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -11,8 +10,8 @@ import { skyPassage } from '../sky-passage.ts';
 import { stepWalker } from '../sortie.ts';
 
 /** What these functions read from the game: action, baseIntent, basePeople, camera, groundCamera, localPlayer, makeWalker, mat, notify, poseWalker, remoteBodies, renderPaper, scene, selfBase, sound, updateAimedPost, walkerSteps, walkerYaw, walkers. */
-export function createBaseWorld(ctx) {
-  function updateBaseWorld(dt, now) {
+export function createBaseWorld(ctx: any) {
+  function updateBaseWorld(dt: any, now: any) {
     if (!ctx.baseArena || !ctx.snap) return;
     for (const event of ctx.snap.base?.events || [])
       if (event.id > ctx.baseAudioSeq) {
@@ -65,7 +64,7 @@ export function createBaseWorld(ctx) {
         ctx.action('fall-impact', {
           speed: impact.speed,
           shot: ctx.id + ':fall:' + ++ctx.shotSequence,
-          incarnation: ctx.snap.pilots.find((p) => p.id === ctx.id)?.incarnation,
+          incarnation: ctx.snap.pilots.find((p: any) => p.id === ctx.id)?.incarnation,
         });
     }
     const active = new Set();

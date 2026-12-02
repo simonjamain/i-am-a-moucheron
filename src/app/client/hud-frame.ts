@@ -1,4 +1,3 @@
-// @ts-nocheck -- moved as is from client.js; to be typed.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
@@ -26,7 +25,7 @@ import { seatReloads } from '../../combat/client/reload-hud.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 
 /** What these functions read from the game: $, activeMissile, airView, aircraftFire, basePeople, camera, canCapture, canvas, castorBuilder, castorTopView, clockOffset, colliders, contextHUD, controlFocus, currentAmmoKey, groundDefenseUI, groundView, inHeaven, insects, joined, keys, localPlayer, me, mouseDirection, nextHeavyTime, others, placingEquipment, predictedReadyAt, radar, reloadHUD, reloadNow, remainingFuel, reticleKey, selfBase, setBar, setGaugeLabel, snap, spectating, stations, topCursor, turretAim, turrets, vel, walkingSight, weaponDirection. */
-export function createHudFrame(ctx) {
+export function createHudFrame(ctx: any) {
   function updateAimHUD() {
     const enabled =
       ctx.joined &&
@@ -67,7 +66,7 @@ export function createHudFrame(ctx) {
       gun.style.top = '50%';
       return;
     }
-    function place(el, direction) {
+    function place(el: any, direction: any) {
       if (ctx.airView()) {
         el.classList.remove('offscreen');
         el.style.left = '50%';
@@ -122,13 +121,13 @@ export function createHudFrame(ctx) {
       ctx.radar.lineTo(220, i);
       ctx.radar.stroke();
     }
-    function dot(p, c, r) {
+    function dot(p: any, c: any, r: any) {
       ctx.radar.fillStyle = c;
       ctx.radar.beginPath();
       ctx.radar.arc(110 + p.x / 0.04, 110 + (p.z / 0.04) * 0.88, r, 0, Math.PI * 2);
       ctx.radar.fill();
     }
-    for (const station of ctx.stations.filter((s) => s.kind === 'radar')) {
+    for (const station of ctx.stations.filter((s: any) => s.kind === 'radar')) {
       const x = 110 + station.x / 0.04,
         z = 110 + (station.z / 0.04) * 0.88;
       ctx.radar.strokeStyle = '#a1d7bd65';
@@ -225,7 +224,7 @@ export function createHudFrame(ctx) {
             now: ctx.reloadNow(),
             fireRate: ctx.snap?.balance?.fireRate ?? 1,
             automaticCooldown: ctx.localPlayer.cooldown,
-            predicted: (weapon) => ctx.predictedReadyAt(ctx.localPlayer.vehicle, weapon),
+            predicted: (weapon: any) => ctx.predictedReadyAt(ctx.localPlayer.vehicle, weapon),
             missileInFlight: !!ctx.activeMissile(),
           })
         : [];
@@ -235,8 +234,8 @@ export function createHudFrame(ctx) {
       const duration =
         ((station?.kind === 'antitank'
           ? HEAVY.antitank.interval
-          : (FIXED_DCA[station?.kind]?.interval ??
-            FORTIFICATIONS[station?.kind]?.interval ??
+          : (FIXED_DCA[station?.kind as keyof typeof FIXED_DCA]?.interval ??
+            FORTIFICATIONS[station?.kind as keyof typeof FORTIFICATIONS]?.interval ??
             0.09)) *
           1000) /
         (ctx.snap?.balance?.fireRate ?? 1);
@@ -303,7 +302,7 @@ export function createHudFrame(ctx) {
       if (status) alerts.push(status);
     }
     ctx.$('reserveAlerts').replaceChildren(
-      ...alerts.map((text) => {
+      ...alerts.map((text: any) => {
         const line = document.createElement('div');
         line.textContent = text;
         return line;
@@ -413,8 +412,8 @@ export function createHudFrame(ctx) {
     const carrier = ctx.localPlayer.vehicle.state.v,
       key = JSON.stringify([
         weapon,
-        direction.toArray().map((n) => Math.round(n * 100)),
-        carrier.map((n) => Math.round(n * 1000)),
+        direction.toArray().map((n: any) => Math.round(n * 100)),
+        carrier.map((n: any) => Math.round(n * 1000)),
         ctx.camera.fov,
         innerWidth,
         innerHeight,

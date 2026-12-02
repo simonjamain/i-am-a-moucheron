@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { PostHighlight } from '../post-highlight.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
@@ -13,7 +13,7 @@ import { upgradeInReach } from '../../defenses/ground-sentry.ts';
 import { vehicleAccess } from '../fleet.ts';
 
 /** What these functions read from the game: $, TURRET_AIM_RADIUS, bankUI, bedUI, camera, canvas, fleetModels, groundDefenseUI, localPlayer, postHighlight, postHighlights, postRay, postSelection, purchaseUI, selfBase, stationSphere, turrets, upgradeUI, usableStation, vipUI. */
-export function createPostAim(ctx) {
+export function createPostAim(ctx: any) {
   function updateAimedPost() {
     const body = ctx.selfBase();
     let next = null;
@@ -55,7 +55,7 @@ export function createPostAim(ctx) {
         const hit = aimPost(
           origin,
           direction,
-          SEAT_POSTS[v.type].map((post) => ({
+          SEAT_POSTS[v.type].map((post: any) => ({
             seat: post.seats[0],
             centre: g.localToWorld(new T.Vector3(...post.local)).toArray(),
             radius: post.radius * k,
@@ -121,15 +121,15 @@ export function createPostAim(ctx) {
         highlight = new PostHighlight(
           T,
           ctx.fleetModels.get(next.vehicle.id),
-          SEAT_POSTS[next.vehicle.type].find((post) => post.seats[0] === next.seat),
+          SEAT_POSTS[next.vehicle.type].find((post: any) => post.seats[0] === next.seat),
         );
         ctx.postHighlights.set(key, highlight);
       }
       names = freeSeat(highlight.post, next.vehicle.seats)
         ? []
         : next.vehicle.seats
-            .filter((s) => highlight.post.seats.includes(s.seat))
-            .map((s) => ctx.snap.pilots.find((p) => p.id === s.pilot)?.name);
+            .filter((s: any) => highlight.post.seats.includes(s.seat))
+            .map((s: any) => ctx.snap.pilots.find((p: any) => p.id === s.pilot)?.name);
     } else {
       const gun = ctx.turrets[next.station];
       // The whole installation is outlined (no mesh names: every visible part).
@@ -141,7 +141,7 @@ export function createPostAim(ctx) {
       });
       highlight = gun.userData.highlight;
       const occupant = ctx.snap.pilots.find(
-        (p) => p.mode === 'turret' && p.state.turret === next.station,
+        (p: any) => p.mode === 'turret' && p.state.turret === next.station,
       );
       names = occupant ? [occupant.name] : [];
     }

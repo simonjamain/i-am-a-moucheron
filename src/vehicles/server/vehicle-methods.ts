@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/server/game.js (methods of Game); to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { AIRDROP_KINDS } from '../../economy/airdrop.ts';
@@ -44,7 +44,7 @@ import {
 } from '../../app/server/game.js';
 
 export const vehicleMethods = {
-  fleet(r) {
+  fleet(this: any, r: any) {
     // The parked ones are judged by advanceParked (with its tolerance); the others, here.
     for (const vehicle of r.vehicles.values())
       if (!vehicle.state.landed && !vehicle.hosted) vehicle.ready = 0;
@@ -53,15 +53,17 @@ export const vehicleMethods = {
     r.starterAt ??= {};
     const used = {};
     for (const v of r.vehicles.values()) if (v.origin === 'starter' && v.seats.size) v.used = true;
-    for (const v of r.vehicles.values()) if (v.origin === 'starter') used[v.type] = !!v.used;
+    for (const v of r.vehicles.values())
+      if (v.origin === 'starter') used[v.type as keyof typeof used] = !!v.used;
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
         !values(r.vehicles).some(
-          (v) => v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
+          (v: any) => v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
         ) &&
         // None left, or a pilot has used the previous one: replace at once. Otherwise (it died
         // or left the pad unflown) wait, so that nothing can refill the pad in a loop.
-        (used[type] !== false || this.now() - (r.starterAt[type] ?? -Infinity) >= STARTER_GAP_MS)
+        (used[type as keyof typeof used] !== false ||
+          this.now() - (r.starterAt[type] ?? -Infinity) >= STARTER_GAP_MS)
       ) {
         r.starterAt[type] = this.now();
         this.createVehicle(r, type, 'starter');
@@ -96,30 +98,38 @@ export const vehicleMethods = {
           this.stats.service(r, item, dollars);
     }
   },
-  createVehicle(r, type, origin = 'purchase', placement = null) {
+  createVehicle(this: any, r: any, type: any, origin: any = 'purchase', placement: any = null) {
     const id = uid(),
       state = vehiclePad(type);
-    const near = values(r.vehicles).filter((v) => v.type === type && v.state.hp > 0).length;
+    const near = values(r.vehicles).filter((v: any) => v.type === type && v.state.hp > 0).length;
     if (placement) {
-      state.p = [placement.x, placement.y + VEHICLES[type].gear, placement.z];
+      state.p = [
+        placement.x,
+        placement.y + VEHICLES[type as keyof typeof VEHICLES].gear,
+        placement.z,
+      ];
       if (Number.isFinite(placement.angle))
         state.q = [0, Math.sin(placement.angle / 2), 0, Math.cos(placement.angle / 2)];
     } else {
       // A starter only counts the vehicles still standing on its pad: a replacement must not
       // be born inside the one it replaces (the physics would blow both up).
-      const reach = MAP.metres(VEHICLES[type].span + VEHICLES[type].length);
+      const reach = MAP.metres(
+        VEHICLES[type as keyof typeof VEHICLES].span +
+          VEHICLES[type as keyof typeof VEHICLES].length,
+      );
       const crowd =
         origin === 'starter'
           ? values(r.vehicles).filter(
-              (v) =>
+              (v: any) =>
                 v.type === type &&
                 v.state.hp > 0 &&
                 Math.hypot(v.state.p[0] - state.p[0], v.state.p[2] - state.p[2]) < reach,
             ).length
           : near;
       if (crowd) {
-        state.p[0] += (crowd % 4) * MAP.metres(VEHICLES[type].span + 5);
-        state.p[2] += Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type].length + 5);
+        state.p[0] += (crowd % 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].span + 5);
+        state.p[2] +=
+          Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].length + 5);
       }
     }
     const vehicle = {
@@ -151,7 +161,7 @@ export const vehicleMethods = {
   },
   // Castor volant drop: paid now, validated on a copy, built when it lands on
   // the first surface below the helicopter (refunded if the spot got taken).
-  airdrop(r, vehicle, kind) {
+  airdrop(this: any, r: any, vehicle: any, kind: any) {
     requireGame(AIRDROP_KINDS.includes(kind), 'Le Castor volant ne largue pas de mur LEGO.');
     const [x, y, z] = vehicle.state.p;
     const fromY = y - VEHICLES.flyingcastor.gear;
@@ -170,7 +180,7 @@ export const vehicleMethods = {
           y: landingY,
         },
       ).price;
-    } catch (error) {
+    } catch (error: any) {
       requireGame(false, error.message, 400);
     }
     r.dollars = money(r.dollars - price);
@@ -191,7 +201,7 @@ export const vehicleMethods = {
     });
     r.groundDefense.revision++;
   },
-  vehicleContacts(r, now) {
+  vehicleContacts(this: any, r: any, now: any) {
     if (r.phase !== 'combat') {
       for (const v of r.vehicles.values()) {
         v.contacts = [];
@@ -207,7 +217,7 @@ export const vehicleMethods = {
       const previous = v.contactWave === r.wave ? v.contactPosition || v.state.p : v.state.p;
       const contacts = [],
         latched = new Set(v.contactWave === r.wave ? v.contacts : []);
-      frames.forEach((frame, i) => {
+      frames.forEach((frame: any, i: any) => {
         // Debug dummies never wear vehicles down (their HP is symbolic).
         if (!frame || r.kills.has(i) || plan.roster[i].dummy) return;
         const radius = MAP.metres(
@@ -215,7 +225,7 @@ export const vehicleMethods = {
         );
         // Fast conservative swept AABB reject; never skip an exact contact.
         if (!sweptSphereMayTouch(previous, v.state.p, frame.p, radius)) return;
-        const touching = Math.hypot(...v.state.p.map((n, j) => n - frame.p[j])) <= radius;
+        const touching = Math.hypot(...v.state.p.map((n: any, j: any) => n - frame.p[j])) <= radius;
         const impact = touching || segmentSphere(previous, v.state.p, frame.p, radius) !== null;
         if (impact && !latched.has(i)) {
           v.state.hp = Math.max(
@@ -230,7 +240,7 @@ export const vehicleMethods = {
       v.contactPosition = [...v.state.p];
     }
   },
-  vehicle(r, p, path, b) {
+  vehicle(this: any, r: any, p: any, path: any, b: any) {
     if (path === 'vehicle-exit') {
       const v = r.vehicles.get(p.vehicle_id);
       requireGame(v, 'Vous n’êtes pas à bord.');
@@ -279,8 +289,8 @@ export const vehicleMethods = {
       'Approchez d’un appareil disponible.',
     );
     const body = this.base(r, p, b.ground);
-    requireGame(body && vehicleAccess(baseWorld(body), v, seat), 'Approchez-vous de cet appareil.');
-    requireGame(VEHICLES[v.type].seats.includes(seat), 'Poste invalide.');
+    requireGame(body && vehicleAccess(baseWorld(body), v), 'Approchez-vous de cet appareil.');
+    requireGame(VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(seat), 'Poste invalide.');
     requireGame(!v.seats.has(seat), 'Ce poste est occupé.');
     if (path === 'vehicle-select') {
       if (p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat) return;
@@ -298,15 +308,18 @@ export const vehicleMethods = {
     if (b.form === 2) this.assign(r, p, v, seat, p.state.boarding.token);
     else p.board_paper = 1;
   },
-  seat(r, p, path, b) {
+  seat(this: any, r: any, p: any, path: any, b: any) {
     if (path === 'seat-request') {
       const v = r.vehicles.get(p.vehicle_id);
       requireGame(
-        p.life === 'alive' && v && b.seat !== p.seat && VEHICLES[v.type].seats.includes(b.seat),
+        p.life === 'alive' &&
+          v &&
+          b.seat !== p.seat &&
+          VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(b.seat),
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(
-        !values(r.requests).some((q) => q.requester === p.id),
+        !values(r.requests).some((q: any) => q.requester === p.id),
         'Terminez ou annulez votre demande actuelle.',
       );
       const q = {
@@ -362,7 +375,7 @@ export const vehicleMethods = {
   // Parked vehicles (the pilot left them): the room's physics world brings them to rest
   // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
   // a pilot are simulated; the others keep their state without any computation.
-  advanceParked(r, now) {
+  advanceParked(this: any, r: any, now: any) {
     const hosted = [];
     for (const v of r.vehicles.values()) {
       if (!v.hosted) continue;
