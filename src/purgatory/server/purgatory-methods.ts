@@ -12,10 +12,10 @@ import { relayBodyReport } from '../../office/walk-arena.ts';
 import { requireGame, values } from '../../app/server/game.js';
 
 export const purgatoryMethods = {
-  arena(this: any, r: any, realm: any, p: any = null, report: any = null) {
-    const a = r[realm],
+  arena(this: any, room: any, realm: any, player: any = null, report: any = null) {
+    const a = room[realm],
       now = this.now();
-    const rows = values(r.souls).filter((s: any) => s.realm === realm && s.status === 'waiting');
+    const rows = values(room.souls).filter((s: any) => s.realm === realm && s.status === 'waiting');
     // Staff souls always walk the queue (shown before the insects).
     const shown = [
       ...rows.filter((s: any) => s.kind === 'player'),
@@ -50,12 +50,12 @@ export const purgatoryMethods = {
           ? ENEMY_TYPES[s.enemy_type as keyof typeof ENEMY_TYPES].hp
           : 100;
       b.health =
-        s.kind === 'enemy' ? b.maxHealth - s.damage : (r.pilots.get(s.entity)?.health ?? 100);
+        s.kind === 'enemy' ? b.maxHealth - s.damage : (room.pilots.get(s.entity)?.health ?? 100);
       b.enemyType = s.enemy_type;
     }
     a.obstacles = VIP_LANE;
-    a.saintDown = !!r.staff?.saint.down;
-    a.vipClosed = !!r.staff?.vipGuard.down;
+    a.saintDown = !!room.staff?.saint.down;
+    a.vipClosed = !!room.staff?.vipGuard.down;
     a.host =
       shown
         .filter((s: any) => s.kind === 'player')
@@ -63,9 +63,9 @@ export const purgatoryMethods = {
         .sort()[0] || null;
     if (!a.host) advancePurgatory(a, now);
     else a.time = now;
-    const body = p && a.bodies.find((b: any) => b.entity === p.id && b.kind === 'player');
+    const body = player && a.bodies.find((b: any) => b.entity === player.id && b.kind === 'player');
     if (body) relayBodyReport(a, body, report, now);
-    for (const b of a.bodies) if (b.gone) this.releaseSoul(r, r.souls.get(b.id));
+    for (const b of a.bodies) if (b.gone) this.releaseSoul(room, room.souls.get(b.id));
     a.desk = deskOccupant(a)?.id ?? null;
     a.events = a.events.slice(-128);
     a.revision = (a.revision || 0) + 1;
@@ -79,16 +79,20 @@ export const purgatoryMethods = {
   // - Saint Pierre or the guard loses life (STAFF_HP); killed, his soul joins the queue;
   // - a staff soul loses life too; freed at STAFF_HP, he goes back to his post.
   // Players' souls are never hurt (no friendly fire on players).
-  purgatoryHit(this: any, r: any, p: any, b: any) {
+  purgatoryHit(this: any, r: any, p: any, request: any) {
     requireGame(p.life === 'alive', 'Les âmes ne tirent pas.');
-    requireGame(typeof b.shot === 'string' && b.shot.length <= 160, 'Impact invalide.', 400);
-    const targets = Array.isArray(b.targets) ? b.targets.slice(0, 64) : [];
+    requireGame(
+      typeof request.shot === 'string' && request.shot.length <= 160,
+      'Impact invalide.',
+      400,
+    );
+    const targets = Array.isArray(request.targets) ? request.targets.slice(0, 64) : [];
     for (const target of targets) {
       if (!Array.isArray(target)) continue;
       const [kind, key, value] = target,
         amount = Number.isFinite(value) ? Math.max(0, value) : 0;
       if (kind === 'staff' && STAFF_ROLES.includes(key))
-        this.once(r, JSON.stringify(['staff', key, b.shot]), () => {
+        this.once(r, JSON.stringify(['staff', key, request.shot]), () => {
           const staff = r.staff[key];
           if (staff.down) return;
           staff.hp = Math.max(0, staff.hp - amount);
@@ -104,7 +108,7 @@ export const purgatoryMethods = {
           );
         });
       else if (kind === 'soul' && Number.isInteger(key))
-        this.once(r, JSON.stringify(['soul', key, b.shot]), () => {
+        this.once(r, JSON.stringify(['soul', key, request.shot]), () => {
           const soul = r.souls.get(key);
           if (!soul || soul.status !== 'waiting' || soul.kind !== 'enemy') return;
           if (isStaff(soul.enemy_type)) {

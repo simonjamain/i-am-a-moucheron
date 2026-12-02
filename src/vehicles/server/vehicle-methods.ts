@@ -43,35 +43,36 @@ import {
 } from '../../app/server/game.js';
 
 export const vehicleMethods = {
-  fleet(this: any, r: any) {
+  fleet(this: any, room: any) {
     // The parked ones are judged by advanceParked (with its tolerance); the others, here.
-    for (const vehicle of r.vehicles.values())
+    for (const vehicle of room.vehicles.values())
       if (!vehicle.state.landed && !vehicle.hosted) vehicle.ready = 0;
     // A replacement starter at most every STARTER_GAP_MS per type: whatever happens to the
     // vehicles, the pad never refills in a loop.
-    r.starterAt ??= {};
+    room.starterAt ??= {};
     const used: Record<string, boolean> = {};
-    for (const v of r.vehicles.values()) if (v.origin === 'starter' && v.seats.size) v.used = true;
-    for (const v of r.vehicles.values()) if (v.origin === 'starter') used[v.type] = !!v.used;
+    for (const v of room.vehicles.values())
+      if (v.origin === 'starter' && v.seats.size) v.used = true;
+    for (const v of room.vehicles.values()) if (v.origin === 'starter') used[v.type] = !!v.used;
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
-        !values(r.vehicles).some(
+        !values(room.vehicles).some(
           (v: any) => v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
         ) &&
         // None left, or a pilot has used the previous one: replace at once. Otherwise (it died
         // or left the pad unflown) wait, so that nothing can refill the pad in a loop.
         (used[type as keyof typeof used] !== false ||
-          this.now() - (r.starterAt[type] ?? -Infinity) >= STARTER_GAP_MS)
+          this.now() - (room.starterAt[type] ?? -Infinity) >= STARTER_GAP_MS)
       ) {
-        r.starterAt[type] = this.now();
-        this.createVehicle(r, type, 'starter');
+        room.starterAt[type] = this.now();
+        this.createVehicle(room, type, 'starter');
       }
-    for (const v of r.vehicles.values()) {
+    for (const v of room.vehicles.values()) {
       const now = Math.max(this.now(), v.updated);
       // Fuel burns here; refuelling and rearming are the paid service below.
       v.supplies = {
         ...v.supplies,
-        fuel: burnFuel(v.supplies.fuel, v.state, v.type, (now - v.updated) / 1000, r.balance),
+        fuel: burnFuel(v.supplies.fuel, v.state, v.type, (now - v.updated) / 1000, room.balance),
         ammo: { ...v.supplies.ammo },
         servicing: false,
         revision: v.supplies.revision + 1,
@@ -79,27 +80,27 @@ export const vehicleMethods = {
       v.updated = now;
     }
     const now = this.now();
-    const elapsed = Math.max(0, now - (r.lastPaidServiceAt ?? r.created));
+    const elapsed = Math.max(0, now - (room.lastPaidServiceAt ?? room.created));
     if (elapsed >= 1000) {
       const result = advancePaidService(
-        values(r.vehicles),
-        [...r.equipment, initialStation()],
-        r.dollars,
-        r.balance,
+        values(room.vehicles),
+        [...room.equipment, initialStation()],
+        room.dollars,
+        room.balance,
         Math.min(5, Math.floor(elapsed / 1000)),
-        r.groundDefense,
+        room.groundDefense,
       );
-      r.dollars = result.dollars;
-      r.lastPaidServiceAt = now;
-      if (!r.lab.enabled)
+      room.dollars = result.dollars;
+      room.lastPaidServiceAt = now;
+      if (!room.lab.enabled)
         for (const [item, dollars] of Object.entries(result.spentBy))
-          this.stats.service(r, item, dollars);
+          this.stats.service(room, item, dollars);
     }
   },
-  createVehicle(this: any, r: any, type: any, origin: any = 'purchase', placement: any = null) {
+  createVehicle(this: any, room: any, type: any, origin: any = 'purchase', placement: any = null) {
     const id = uid(),
       state = vehiclePad(type);
-    const near = values(r.vehicles).filter((v: any) => v.type === type && v.state.hp > 0).length;
+    const near = values(room.vehicles).filter((v: any) => v.type === type && v.state.hp > 0).length;
     if (placement) {
       state.p = [
         placement.x,
@@ -117,7 +118,7 @@ export const vehicleMethods = {
       );
       const crowd =
         origin === 'starter'
-          ? values(r.vehicles).filter(
+          ? values(room.vehicles).filter(
               (v: any) =>
                 v.type === type &&
                 v.state.hp > 0 &&
@@ -133,7 +134,7 @@ export const vehicleMethods = {
     const vehicle: Record<string, any> = {
       id,
       origin,
-      room: r.code,
+      room: room.code,
       type,
       state,
       ready: 1,
@@ -142,9 +143,9 @@ export const vehicleMethods = {
       updated: this.now(),
       shots: new Set(),
       supplies: {
-        fuel: FUEL_SECONDS * r.balance.fuel,
-        ammo: fullAmmo(type, r.balance),
-        sequence: ++r.sequence,
+        fuel: FUEL_SECONDS * room.balance.fuel,
+        ammo: fullAmmo(type, room.balance),
+        sequence: ++room.sequence,
         revision: 0,
       },
     };
@@ -154,24 +155,24 @@ export const vehicleMethods = {
       vehicle.hosted = true;
       vehicle.settleUntil = vehicle.created + SETTLE_MS;
     }
-    r.vehicles.set(id, vehicle);
+    room.vehicles.set(id, vehicle);
     return vehicle;
   },
   // Castor volant drop: paid now, validated on a copy, built when it lands on
   // the first surface below the helicopter (refunded if the spot got taken).
-  airdrop(this: any, r: any, vehicle: any, kind: any) {
+  airdrop(this: any, room: any, vehicle: any, kind: any) {
     requireGame(AIRDROP_KINDS.includes(kind), 'Le Castor volant ne largue pas de mur LEGO.');
     const [x, y, z] = vehicle.state.p;
     const fromY = y - VEHICLES.flyingcastor.gear;
     const command = airdropCommand(kind, { x, z, yaw: headingOf(vehicle.state.q) });
-    const landingY = airdropSurface(groundFor(r.layout, this.solids), x, z, Math.max(0, fromY));
+    const landingY = airdropSurface(groundFor(room.layout, this.solids), x, z, Math.max(0, fromY));
     let price: any;
     try {
       price = groundCommand(
-        structuredClone(r.groundDefense),
+        structuredClone(room.groundDefense),
         command,
         [x, z],
-        r.dollars,
+        room.dollars,
         this.now(),
         {
           castor: true,
@@ -181,11 +182,11 @@ export const vehicleMethods = {
     } catch (error: any) {
       requireGame(false, error.message, 400);
     }
-    r.dollars = money(r.dollars - price);
+    room.dollars = money(room.dollars - price);
     const now = this.now();
-    r.groundDefense.drops ??= [];
-    r.groundDefense.drops.push({
-      id: 'drop-' + ++r.groundDefense.dropSeq,
+    room.groundDefense.drops ??= [];
+    room.groundDefense.drops.push({
+      id: 'drop-' + ++room.groundDefense.dropSeq,
       kind,
       command,
       price,
@@ -197,27 +198,27 @@ export const vehicleMethods = {
       startedAt: now,
       at: now,
     });
-    r.groundDefense.revision++;
+    room.groundDefense.revision++;
   },
-  vehicleContacts(this: any, r: any, now: any) {
-    if (r.phase !== 'combat') {
-      for (const v of r.vehicles.values()) {
+  vehicleContacts(this: any, room: any, now: any) {
+    if (room.phase !== 'combat') {
+      for (const v of room.vehicles.values()) {
         v.contacts = [];
-        v.contactWave = r.wave;
+        v.contactWave = room.wave;
         v.contactPosition = [...v.state.p];
       }
       return;
     }
-    const plan = this.plan(r),
-      frames = this.contactFrames(r, plan, now);
-    for (const v of r.vehicles.values()) {
+    const plan = this.plan(room),
+      frames = this.contactFrames(room, plan, now);
+    for (const v of room.vehicles.values()) {
       if (v.state.hp <= 0) continue;
-      const previous = v.contactWave === r.wave ? v.contactPosition || v.state.p : v.state.p;
+      const previous = v.contactWave === room.wave ? v.contactPosition || v.state.p : v.state.p;
       const contacts: any[] = [],
-        latched = new Set(v.contactWave === r.wave ? v.contacts : []);
+        latched = new Set(v.contactWave === room.wave ? v.contacts : []);
       frames.forEach((frame: any, i: any) => {
         // Debug dummies never wear vehicles down (their HP is symbolic).
-        if (!frame || r.kills.has(i) || plan.roster[i].dummy) return;
+        if (!frame || room.kills.has(i) || plan.roster[i].dummy) return;
         const radius = MAP.metres(
           plan.roster[i].size * 0.7 * enemySizeFactor(plan.roster[i].type) + 0.3,
         );
@@ -228,22 +229,22 @@ export const vehicleMethods = {
         if (impact && !latched.has(i)) {
           v.state.hp = Math.max(
             0,
-            v.state.hp - collisionDamage(plan.roster[i].hp, r.enemyDamage[i] || 0),
+            v.state.hp - collisionDamage(plan.roster[i].hp, room.enemyDamage[i] || 0),
           );
         }
         if (impact) contacts.push(i);
       });
       v.contacts = contacts;
-      v.contactWave = r.wave;
+      v.contactWave = room.wave;
       v.contactPosition = [...v.state.p];
     }
   },
-  vehicle(this: any, r: any, p: any, path: any, b: any) {
+  vehicle(this: any, r: any, p: any, path: any, request: any) {
     if (path === 'vehicle-exit') {
       const v = r.vehicles.get(p.vehicle_id);
       requireGame(v, 'Vous n’êtes pas à bord.');
-      if (p.seat === 'pilot' && b.state && validMotion(b.state))
-        v.state = { ...v.state, ...b.state, hp: Math.min(v.state.hp, b.state.hp) };
+      if (p.seat === 'pilot' && request.state && validMotion(request.state))
+        v.state = { ...v.state, ...request.state, hp: Math.min(v.state.hp, request.state.hp) };
       // Leaving is always possible. Touching the ground and (nearly) still: at the door;
       // otherwise where the vehicle is, carrying its speed.
       const grounded = !!v.state.landed && Math.hypot(...v.state.v) <= MAP.metres(3);
@@ -280,13 +281,13 @@ export const vehicleMethods = {
       }
       return;
     }
-    const v = r.vehicles.get(b.vehicle),
-      seat = b.seat || 'pilot';
+    const v = r.vehicles.get(request.vehicle),
+      seat = request.seat || 'pilot';
     requireGame(
       p.life === 'alive' && p.mode === 'foot' && v,
       'Approchez d’un appareil disponible.',
     );
-    const body = this.base(r, p, b.ground);
+    const body = this.base(r, p, request.ground);
     requireGame(body && vehicleAccess(baseWorld(body), v), 'Approchez-vous de cet appareil.');
     requireGame(VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(seat), 'Poste invalide.');
     requireGame(!v.seats.has(seat), 'Ce poste est occupé.');
@@ -297,64 +298,69 @@ export const vehicleMethods = {
       p.board_paper = 0;
       return;
     }
-    requireGame(signature(b.signature), 'Tracez votre signature dans le cadre.');
+    requireGame(signature(request.signature), 'Tracez votre signature dans le cadre.');
     requireGame(
       p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat,
       'Choisissez cet appareil avant de signer.',
     );
-    requireGame(b.form === p.board_paper + 1 && b.form <= 2, 'Signez les documents dans l’ordre.');
-    if (b.form === 2) this.assign(r, p, v, seat, p.state.boarding.token);
+    requireGame(
+      request.form === p.board_paper + 1 && request.form <= 2,
+      'Signez les documents dans l’ordre.',
+    );
+    if (request.form === 2) this.assign(r, p, v, seat, p.state.boarding.token);
     else p.board_paper = 1;
   },
-  seat(this: any, r: any, p: any, path: any, b: any) {
+  seat(this: any, room: any, player: any, path: any, body: any) {
     if (path === 'seat-request') {
-      const v = r.vehicles.get(p.vehicle_id);
+      const v = room.vehicles.get(player.vehicle_id);
       requireGame(
-        p.life === 'alive' &&
+        player.life === 'alive' &&
           v &&
-          b.seat !== p.seat &&
-          VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(b.seat),
+          body.seat !== player.seat &&
+          VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(body.seat),
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(
-        !values(r.requests).some((q: any) => q.requester === p.id),
+        !values(room.requests).some((q: any) => q.requester === player.id),
         'Terminez ou annulez votre demande actuelle.',
       );
       const q = {
         id: uid(),
-        room: r.code,
+        room: room.code,
         vehicle: v.id,
-        requester: p.id,
-        recipient: v.seats.get(b.seat) || null,
-        from_seat: p.seat,
-        to_seat: b.seat,
+        requester: player.id,
+        recipient: v.seats.get(body.seat) || null,
+        from_seat: player.seat,
+        to_seat: body.seat,
         created: this.now(),
         status: 'signing',
       };
-      r.requests.set(q.id, q);
+      room.requests.set(q.id, q);
       return;
     }
-    const q = r.requests.get(b.request);
+    const q = room.requests.get(body.request);
     requireGame(
-      q && ['signing', 'offered'].includes(q.status) && [q.requester, q.recipient].includes(p.id),
+      q &&
+        ['signing', 'offered'].includes(q.status) &&
+        [q.requester, q.recipient].includes(player.id),
       'Demande expirée.',
     );
     if (path === 'seat-reject') {
       q.status = 'cancelled';
       return;
     }
-    requireGame(signature(b.signature), 'Signez le contrat de transfert.');
+    requireGame(signature(body.signature), 'Signez le contrat de transfert.');
     requireGame(
-      p.id === (q.status === 'signing' ? q.requester : q.recipient),
+      player.id === (q.status === 'signing' ? q.requester : q.recipient),
       'La signature de l’autre joueur est nécessaire.',
     );
     if (q.status === 'signing' && q.recipient) {
       q.status = 'offered';
       return;
     }
-    const v = r.vehicles.get(q.vehicle),
-      a = r.pilots.get(q.requester),
-      other = r.pilots.get(q.recipient);
+    const v = room.vehicles.get(q.vehicle),
+      a = room.pilots.get(q.requester),
+      other = room.pilots.get(q.recipient);
     requireGame(
       v &&
         v.seats.get(q.from_seat) === q.requester &&
@@ -363,8 +369,8 @@ export const vehicleMethods = {
     );
     v.seats.delete(q.from_seat);
     v.seats.delete(q.to_seat);
-    this.assign(r, a, v, q.to_seat, q.id + ':' + a.id);
-    if (other) this.assign(r, other, v, q.from_seat, q.id + ':' + other.id);
+    this.assign(room, a, v, q.to_seat, q.id + ':' + a.id);
+    if (other) this.assign(room, other, v, q.from_seat, q.id + ':' + other.id);
     q.status = 'completed';
   },
   // Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the room
@@ -373,9 +379,9 @@ export const vehicleMethods = {
   // Parked vehicles (the pilot left them): the room's physics world brings them to rest
   // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
   // a pilot are simulated; the others keep their state without any computation.
-  advanceParked(this: any, r: any, now: any) {
+  advanceParked(this: any, room: any, now: any) {
     const hosted = [];
-    for (const v of r.vehicles.values()) {
+    for (const v of room.vehicles.values()) {
       if (!v.hosted) continue;
       if (v.seats.has('pilot') || v.state.hp <= 0) {
         v.hosted = false;
@@ -384,21 +390,21 @@ export const vehicleMethods = {
       hosted.push({ id: v.id, type: v.type, state: v.state });
     }
     if (!hosted.length) {
-      r.ecsHost?.sync([]);
+      room.ecsHost?.sync([]);
       return;
     }
     const R = physicsEngine();
     if (!R) return; // still loading: the vehicle stays where it was left
     // The room's ECS world (src/vehicles/server/ecs-host.ts). Vacant aircraft also rest on Saint Pierre's
     // cloud (docs/purgatory-sky.md).
-    r.ecsHost ??= new EcsVehicleHost(R, decorFor(r.layout), [
+    room.ecsHost ??= new EcsVehicleHost(R, decorFor(room.layout), [
       ...(this.fixedSolids ?? layoutSolids()),
       ...purgatorySolids(),
     ]);
-    r.ecsHost.sync(hosted);
-    const updates = r.ecsHost.step(now);
+    room.ecsHost.sync(hosted);
+    const updates = room.ecsHost.step(now);
     for (const u of updates) {
-      const v = r.vehicles.get(u.id);
+      const v = room.vehicles.get(u.id);
       if (!v) continue;
       v.state = { ...v.state, ...u.state, ...(u.destroyed ? { hp: 0 } : {}) };
       if (u.destroyed) v.hosted = false;

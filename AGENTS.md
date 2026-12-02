@@ -22,6 +22,12 @@ façons de faire la même chose ne l'est pas : chaque PR supprime l'ancien code 
 - TypeScript, types effacés ([TypeScript](docs/typescript.md)) ; code, noms de fichiers et
   commentaires en anglais. Textes montrés au joueur : en français pour l'instant, regroupés
   par domaine plutôt que dispersés dans le code, pour pouvoir les traduire plus tard.
+- **Noms parlants** : un nom dit ce que la chose est dans son contexte (`room`, `player`,
+  `requestBody`, `position`, `deltaSeconds`), jamais une lettre ni une abréviation, y compris
+  pour un paramètre de rappel ou un index de boucle (`vehicleIndex`, pas `i`). Seule
+  exception : les conventions universelles, comme `x`, `y`, `z` pour des coordonnées. Une
+  unité qui compte va dans le nom (`delaySeconds`, `distanceMetres`). Un format réseau
+  compact se gère dans son codec, pas en raccourcissant les noms du code.
 - Fichiers générés, jamais édités à la main : `VERSION`, `dist/`,
   `src/app/client/changelog-recent.ts`, `src/*-data.ts`, `src/vehicles/vehicle-anchors.ts`.
 

@@ -26,119 +26,139 @@ import {
 } from '../../app/server/game.js';
 
 export const economyMethods = {
-  purchaseSign(this: any, r: any, p: any, b: any) {
+  purchaseSign(this: any, room: any, player: any, body: any) {
     requireGame(
-      p.life === 'alive' &&
-        (p.mode === 'foot' || !!r.vehicles.get(p.vehicle_id)) &&
-        b.epoch === r.base.epoch &&
-        b.incarnation === p.incarnation,
+      player.life === 'alive' &&
+        (player.mode === 'foot' || !!room.vehicles.get(player.vehicle_id)) &&
+        body.epoch === room.base.epoch &&
+        body.incarnation === player.incarnation,
       'Approchez à pied avec votre corps actuel.',
     );
     requireGame(
-      ['placement', 'vehicle'].includes(SHOP[b.item as keyof typeof SHOP]?.kind) &&
-        signature(b.signature),
+      ['placement', 'vehicle'].includes(SHOP[body.item as keyof typeof SHOP]?.kind) &&
+        signature(body.signature),
       'Signez le bon de commande.',
     );
     requireGame(
-      typeof b.request === 'string' && /^[a-zA-Z0-9:_-]{8,120}$/.test(b.request),
+      typeof body.request === 'string' && /^[a-zA-Z0-9:_-]{8,120}$/.test(body.request),
       'Référence invalide.',
     );
-    const existing = r.purchases.get(b.request);
+    const existing = room.purchases.get(body.request);
     if (existing) {
-      requireGame(existing.owner === p.id && existing.item === b.item, 'Commande déjà utilisée.');
+      requireGame(
+        existing.owner === player.id && existing.item === body.item,
+        'Commande déjà utilisée.',
+      );
       return;
     }
-    const pending = values(r.purchases).filter((o: any) => !o.placed);
-    if (p.mode === 'foot')
-      requireGame(r.equipment.length + pending.length < 24, 'Limite de 24 équipements atteinte.');
-    const carrier = r.vehicles.get(p.vehicle_id);
+    const pending = values(room.purchases).filter((o: any) => !o.placed);
+    if (player.mode === 'foot')
+      requireGame(
+        room.equipment.length + pending.length < 24,
+        'Limite de 24 équipements atteinte.',
+      );
+    const carrier = room.vehicles.get(player.vehicle_id);
     const drop =
       carrier &&
-      deliveryStart(carrier, b.item, r.deliveries.length, groundFor(r.layout, this.solids), [
-        ...r.equipment,
-        ...r.deliveries,
-        ...values(r.vehicles).map((v: any) => ({
-          x: v.state.p[0],
-          y: v.state.p[1],
-          z: v.state.p[2],
-        })),
-      ]);
+      deliveryStart(
+        carrier,
+        body.item,
+        room.deliveries.length,
+        groundFor(room.layout, this.solids),
+        [
+          ...room.equipment,
+          ...room.deliveries,
+          ...values(room.vehicles).map((v: any) => ({
+            x: v.state.p[0],
+            y: v.state.p[1],
+            z: v.state.p[2],
+          })),
+        ],
+      );
     requireGame(!carrier || drop, 'Aucune colonne de livraison libre près de cet appareil.');
-    const price = shopPrice(b.item, purchaseCount(this.purchaseSnapshot(r), b.item), r.balance);
-    requireGame(price === b.expectedPrice, 'Le tarif a changé. Relisez le bon.');
-    requireGame(r.dollars >= price, 'La caisse commune ne contient pas assez de dollars.');
-    r.dollars = money(r.dollars - price);
-    if (!r.lab.enabled) this.stats.purchase(r, b.item, price);
-    r.purchases.set(b.request, {
-      token: b.request,
-      owner: p.id,
-      item: b.item,
+    const price = shopPrice(
+      body.item,
+      purchaseCount(this.purchaseSnapshot(room), body.item),
+      room.balance,
+    );
+    requireGame(price === body.expectedPrice, 'Le tarif a changé. Relisez le bon.');
+    requireGame(room.dollars >= price, 'La caisse commune ne contient pas assez de dollars.');
+    room.dollars = money(room.dollars - price);
+    if (!room.lab.enabled) this.stats.purchase(room, body.item, price);
+    room.purchases.set(body.request, {
+      token: body.request,
+      owner: player.id,
+      item: body.item,
       price,
       placed: !!drop,
     });
     if (drop)
-      r.deliveries.push({
+      room.deliveries.push({
         ...drop,
         fromY: drop.y,
         startedAt: this.now(),
-        token: b.request,
+        token: body.request,
         at: this.now(),
       });
   },
-  buy(this: any, r: any, p: any, b: any, prepaid: any = null) {
-    const item = SHOP[b.item as keyof typeof SHOP],
-      request = b.request;
+  buy(this: any, room: any, player: any, body: any, prepaid: any = null) {
+    const item = SHOP[body.item as keyof typeof SHOP],
+      request = body.request;
     requireGame(
       item &&
         typeof request === 'string' &&
         /^[a-zA-Z0-9:_-]{8,120}$/.test(request) &&
-        p.life === 'alive',
+        player.life === 'alive',
       'Achat invalide.',
     );
-    if (r.orders.has(request)) {
-      requireGame(r.orders.get(request) === b.item, 'Référence d’achat déjà utilisée.');
+    if (room.orders.has(request)) {
+      requireGame(room.orders.get(request) === body.item, 'Référence d’achat déjà utilisée.');
       return;
     }
-    const price = shopPrice(b.item, purchaseCount(this.purchaseSnapshot(r), b.item), r.balance);
+    const price = shopPrice(
+      body.item,
+      purchaseCount(this.purchaseSnapshot(room), body.item),
+      room.balance,
+    );
     requireGame(
-      prepaid || b.expectedPrice === undefined || b.expectedPrice === price,
+      prepaid || body.expectedPrice === undefined || body.expectedPrice === price,
       'Le tarif a changé.',
     );
     requireGame(
-      prepaid || r.dollars >= price,
+      prepaid || room.dollars >= price,
       'La caisse commune ne contient pas assez de dollars.',
     );
     if (item.kind === 'placement' || (item.kind === 'vehicle' && prepaid)) {
       requireGame(
-        p.mode === 'foot' &&
-          b.position &&
-          ['x', 'y', 'z'].every((k: any) => Number.isFinite(b.position[k])) &&
-          (b.position.angle === undefined || Number.isFinite(b.position.angle)),
+        player.mode === 'foot' &&
+          body.position &&
+          ['x', 'y', 'z'].every((k: any) => Number.isFinite(body.position[k])) &&
+          (body.position.angle === undefined || Number.isFinite(body.position.angle)),
         'Posez cet équipement à pied.',
       );
       // The player puts it where they want: where it stands is the client's business (trust).
       requireGame(
-        r.equipment.length +
-          values(r.purchases).filter((o: any) => !o.placed && o !== prepaid).length <
+        room.equipment.length +
+          values(room.purchases).filter((o: any) => !o.placed && o !== prepaid).length <
           24,
         'Limite de 24 équipements atteinte.',
       );
       const placement = {
-        x: b.position.x,
-        y: b.position.y,
-        z: b.position.z,
-        ...(b.position.angle === undefined ? {} : { angle: b.position.angle }),
+        x: body.position.x,
+        y: body.position.y,
+        z: body.position.z,
+        ...(body.position.angle === undefined ? {} : { angle: body.position.angle }),
       };
-      if (item.kind === 'vehicle') this.createVehicle(r, b.item, 'purchase', placement);
-      else this.installEquipment(r, b.item, placement);
-    } else if (item.kind === 'vehicle') this.createVehicle(r, b.item);
+      if (item.kind === 'vehicle') this.createVehicle(room, body.item, 'purchase', placement);
+      else this.installEquipment(room, body.item, placement);
+    } else if (item.kind === 'vehicle') this.createVehicle(room, body.item);
     if (!prepaid) {
-      r.dollars = money(r.dollars - price);
-      if (!r.lab.enabled) this.stats.purchase(r, b.item, price);
+      room.dollars = money(room.dollars - price);
+      if (!room.lab.enabled) this.stats.purchase(room, body.item, price);
     }
-    r.orders.set(request, b.item);
+    room.orders.set(request, body.item);
   },
-  equipment(this: any, r: any, p: any, path: any, b: any) {
+  equipment(this: any, r: any, p: any, path: any, request: any) {
     requireGame(p.life === 'alive', 'Revenez à la vie avant de servir une défense.');
     if (p.mode === 'turret') {
       const s = r.equipment[p.state.turret];
@@ -156,11 +176,11 @@ export const economyMethods = {
       p.state.fire = false;
       return;
     }
-    const s = r.equipment[b.station],
-      body = this.base(r, p, b.ground);
+    const s = r.equipment[request.station],
+      body = this.base(r, p, request.ground);
     requireGame(
       p.mode === 'foot' &&
-        Number.isInteger(b.station) &&
+        Number.isInteger(request.station) &&
         (isFixedDca(s?.kind) || (isFortification(s?.kind) && s.hp > 0)) &&
         body &&
         !body.parachute &&
@@ -168,40 +188,40 @@ export const economyMethods = {
       'Approchez de la défense à pied.',
     );
     if (path === 'equipment-select') {
-      if (p.state.equipmentBoarding?.station === b.station) return;
+      if (p.state.equipmentBoarding?.station === request.station) return;
       p.state.boarding = null;
-      p.state.equipmentBoarding = { station: b.station, paper: 0, token: uid() };
+      p.state.equipmentBoarding = { station: request.station, paper: 0, token: uid() };
       return;
     }
     const current = p.state.equipmentBoarding;
     requireGame(
       path === 'equipment-sign' &&
-        signature(b.signature) &&
-        current?.station === b.station &&
-        b.form === current.paper + 1 &&
-        b.form <= 2,
+        signature(request.signature) &&
+        current?.station === request.station &&
+        request.form === current.paper + 1 &&
+        request.form <= 2,
       'Signez le dossier dans l’ordre.',
     );
-    if (b.form === 1) {
+    if (request.form === 1) {
       current.paper = 1;
       return;
     }
     requireGame(
-      !this.live(r).some((x: any) => x.mode === 'turret' && x.state.turret === b.station),
+      !this.live(r).some((x: any) => x.mode === 'turret' && x.state.turret === request.station),
       'Cette défense est déjà occupée.',
     );
     p.mode = 'turret';
     Object.assign(p.state, {
       equipmentBoarding: null,
-      turret: b.station,
+      turret: request.station,
       turretDirection: [0, 0.3, -1],
       fire: false,
     });
   },
-  sign(this: any, r: any, p: any, b: any) {
-    requireGame(p.life === 'dead' && signature(b.signature), 'Signez au purgatoire.');
+  sign(this: any, r: any, p: any, request: any) {
+    requireGame(p.life === 'dead' && signature(request.signature), 'Signez au purgatoire.');
     const realm = world(p),
-      body = this.arena(r, realm, p, b.ground),
+      body = this.arena(r, realm, p, request.ground),
       a = r[realm],
       s = body && r.souls.get(body.id),
       forms = 3;
@@ -212,11 +232,11 @@ export const economyMethods = {
       'Placez votre corps dans la zone du guichet.',
     );
     requireGame(
-      Number.isInteger(b.form) && b.form === s.paper + 1 && b.form <= forms,
+      Number.isInteger(request.form) && request.form === s.paper + 1 && request.form <= forms,
       'Signez les documents dans l’ordre.',
     );
-    s.paper = b.form;
-    body.paper = b.form;
+    s.paper = request.form;
+    body.paper = request.form;
     a.events.push({
       id: ++a.eventSeq,
       at: this.now(),
@@ -226,7 +246,7 @@ export const economyMethods = {
       x: 0,
       z: -1,
     });
-    if (b.form === forms) {
+    if (request.form === forms) {
       s.status = 'gone';
       body.gone = true;
       p.health = 100;
