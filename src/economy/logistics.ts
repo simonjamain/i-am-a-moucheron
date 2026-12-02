@@ -80,14 +80,16 @@ export function fullAmmo(type: string, balance: SupplyBalance | null = null): Am
                 ...PROFILES[type]!.seats,
                 ...(['interceptor', 'bomber', 'medbomber'].includes(type) ? ['bomb'] : []),
               ];
-  return Object.fromEntries(keys.map((s) => [s, ammoCapacity(type, s, balance)]));
+  return Object.fromEntries(keys.map((key) => [key, ammoCapacity(type, key, balance)]));
 }
 export function inRadarCoverage(
   position: { x: number; z: number },
   installations: readonly Installation[],
 ): boolean {
   return installations.some(
-    (s) => s.kind === 'radar' && Math.hypot(position.x - s.x, position.z - s.z) <= 2,
+    (installation) =>
+      installation.kind === 'radar' &&
+      Math.hypot(position.x - installation.x, position.z - installation.z) <= 2,
   );
 }
 /**
@@ -99,7 +101,7 @@ export function burnFuel(
   fuel: number,
   state: SupplyState,
   type: string,
-  dt: number,
+  deltaSeconds: number,
   balance: SupplyBalance | null = null,
 ): number {
   const capacity = FUEL_SECONDS * (balance?.fuel ?? 1);
@@ -110,11 +112,12 @@ export function burnFuel(
         : -1
       : -Math.max(0, Math.min(1, state.gas ?? (state.landed ? 0 : 0.65)))
     : 0;
-  return Math.max(0, Math.min(capacity, fuel + rate * dt));
+  return Math.max(0, Math.min(capacity, fuel + rate * deltaSeconds));
 }
 export function vehicleHue(sequence: number): number {
   return (((sequence * 137.50776405003785) % 360) + 360) % 360;
 }
 export function installationCount(installations: readonly Installation[], kind: string): number {
-  return installations.filter((s) => s.kind === kind && !s.free).length;
+  return installations.filter((installation) => installation.kind === kind && !installation.free)
+    .length;
 }

@@ -20,18 +20,18 @@ export const HUMAN_AERO = Object.freeze({
 });
 export function stepBallisticVelocity(
   v: Vector3,
-  dt: number,
+  deltaSeconds: number,
   shell = false,
   ratio: number = MAP.ratio,
 ): void {
   const k = (shell ? BALLISTICS.shell : BALLISTICS.bullet) / ratio;
-  v.y -= REFERENCE.gravity * ratio * dt * 0.5;
-  v.multiplyScalar(1 / (1 + k * v.length() * dt));
-  v.y -= REFERENCE.gravity * ratio * dt * 0.5;
+  v.y -= REFERENCE.gravity * ratio * deltaSeconds * 0.5;
+  v.multiplyScalar(1 / (1 + k * v.length() * deltaSeconds));
+  v.y -= REFERENCE.gravity * ratio * deltaSeconds * 0.5;
 }
-export function stepFall(body: FallingBody, dt: number, ratio: number = MAP.ratio): void {
-  const steps = Math.max(1, Math.ceil(dt * 240)),
-    h = dt / steps,
+export function stepFall(body: FallingBody, deltaSeconds: number, ratio: number = MAP.ratio): void {
+  const steps = Math.max(1, Math.ceil(deltaSeconds * 240)),
+    h = deltaSeconds / steps,
     g = HUMAN_AERO.gravity * ratio,
     vt = (body.parachute ? HUMAN_AERO.canopyTerminal : HUMAN_AERO.terminal) * ratio,
     k = g / (vt * vt);

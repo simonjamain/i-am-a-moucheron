@@ -51,9 +51,10 @@ export const vehicleMethods = {
     // vehicles, the pad never refills in a loop.
     room.starterAt ??= {};
     const used: Record<string, boolean> = {};
-    for (const v of room.vehicles.values())
-      if (v.origin === 'starter' && v.seats.size) v.used = true;
-    for (const v of room.vehicles.values()) if (v.origin === 'starter') used[v.type] = !!v.used;
+    for (const vehicle of room.vehicles.values())
+      if (vehicle.origin === 'starter' && vehicle.seats.size) vehicle.used = true;
+    for (const vehicle of room.vehicles.values())
+      if (vehicle.origin === 'starter') used[vehicle.type] = !!vehicle.used;
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
         !values(room.vehicles).some(
@@ -67,17 +68,23 @@ export const vehicleMethods = {
         room.starterAt[type] = this.now();
         this.createVehicle(room, type, 'starter');
       }
-    for (const v of room.vehicles.values()) {
-      const now = Math.max(this.now(), v.updated);
+    for (const vehicle of room.vehicles.values()) {
+      const now = Math.max(this.now(), vehicle.updated);
       // Fuel burns here; refuelling and rearming are the paid service below.
-      v.supplies = {
-        ...v.supplies,
-        fuel: burnFuel(v.supplies.fuel, v.state, v.type, (now - v.updated) / 1000, room.balance),
-        ammo: { ...v.supplies.ammo },
+      vehicle.supplies = {
+        ...vehicle.supplies,
+        fuel: burnFuel(
+          vehicle.supplies.fuel,
+          vehicle.state,
+          vehicle.type,
+          (now - vehicle.updated) / 1000,
+          room.balance,
+        ),
+        ammo: { ...vehicle.supplies.ammo },
         servicing: false,
-        revision: v.supplies.revision + 1,
+        revision: vehicle.supplies.revision + 1,
       };
-      v.updated = now;
+      vehicle.updated = now;
     }
     const now = this.now();
     const elapsed = Math.max(0, now - (room.lastPaidServiceAt ?? room.created));
@@ -202,20 +209,23 @@ export const vehicleMethods = {
   },
   vehicleContacts(this: any, room: any, now: any) {
     if (room.phase !== 'combat') {
-      for (const v of room.vehicles.values()) {
-        v.contacts = [];
-        v.contactWave = room.wave;
-        v.contactPosition = [...v.state.p];
+      for (const vehicle of room.vehicles.values()) {
+        vehicle.contacts = [];
+        vehicle.contactWave = room.wave;
+        vehicle.contactPosition = [...vehicle.state.p];
       }
       return;
     }
     const plan = this.plan(room),
       frames = this.contactFrames(room, plan, now);
-    for (const v of room.vehicles.values()) {
-      if (v.state.hp <= 0) continue;
-      const previous = v.contactWave === room.wave ? v.contactPosition || v.state.p : v.state.p;
+    for (const vehicle of room.vehicles.values()) {
+      if (vehicle.state.hp <= 0) continue;
+      const previous =
+        vehicle.contactWave === room.wave
+          ? vehicle.contactPosition || vehicle.state.p
+          : vehicle.state.p;
       const contacts: any[] = [],
-        latched = new Set(v.contactWave === room.wave ? v.contacts : []);
+        latched = new Set(vehicle.contactWave === room.wave ? vehicle.contacts : []);
       frames.forEach((frame: any, i: any) => {
         // Debug dummies never wear vehicles down (their HP is symbolic).
         if (!frame || room.kills.has(i) || plan.roster[i].dummy) return;
@@ -223,20 +233,22 @@ export const vehicleMethods = {
           plan.roster[i].size * 0.7 * enemySizeFactor(plan.roster[i].type) + 0.3,
         );
         // Fast conservative swept AABB reject; never skip an exact contact.
-        if (!sweptSphereMayTouch(previous, v.state.p, frame.p, radius)) return;
-        const touching = Math.hypot(...v.state.p.map((n: any, j: any) => n - frame.p[j])) <= radius;
-        const impact = touching || segmentSphere(previous, v.state.p, frame.p, radius) !== null;
+        if (!sweptSphereMayTouch(previous, vehicle.state.p, frame.p, radius)) return;
+        const touching =
+          Math.hypot(...vehicle.state.p.map((n: any, j: any) => n - frame.p[j])) <= radius;
+        const impact =
+          touching || segmentSphere(previous, vehicle.state.p, frame.p, radius) !== null;
         if (impact && !latched.has(i)) {
-          v.state.hp = Math.max(
+          vehicle.state.hp = Math.max(
             0,
-            v.state.hp - collisionDamage(plan.roster[i].hp, room.enemyDamage[i] || 0),
+            vehicle.state.hp - collisionDamage(plan.roster[i].hp, room.enemyDamage[i] || 0),
           );
         }
         if (impact) contacts.push(i);
       });
-      v.contacts = contacts;
-      v.contactWave = room.wave;
-      v.contactPosition = [...v.state.p];
+      vehicle.contacts = contacts;
+      vehicle.contactWave = room.wave;
+      vehicle.contactPosition = [...vehicle.state.p];
     }
   },
   vehicle(this: any, r: any, p: any, path: any, request: any) {
@@ -381,13 +393,13 @@ export const vehicleMethods = {
   // a pilot are simulated; the others keep their state without any computation.
   advanceParked(this: any, room: any, now: any) {
     const hosted = [];
-    for (const v of room.vehicles.values()) {
-      if (!v.hosted) continue;
-      if (v.seats.has('pilot') || v.state.hp <= 0) {
-        v.hosted = false;
+    for (const vehicle of room.vehicles.values()) {
+      if (!vehicle.hosted) continue;
+      if (vehicle.seats.has('pilot') || vehicle.state.hp <= 0) {
+        vehicle.hosted = false;
         continue;
       }
-      hosted.push({ id: v.id, type: v.type, state: v.state });
+      hosted.push({ id: vehicle.id, type: vehicle.type, state: vehicle.state });
     }
     if (!hosted.length) {
       room.ecsHost?.sync([]);
@@ -403,11 +415,11 @@ export const vehicleMethods = {
     ]);
     room.ecsHost.sync(hosted);
     const updates = room.ecsHost.step(now);
-    for (const u of updates) {
-      const v = room.vehicles.get(u.id);
+    for (const update of updates) {
+      const v = room.vehicles.get(update.id);
       if (!v) continue;
-      v.state = { ...v.state, ...u.state, ...(u.destroyed ? { hp: 0 } : {}) };
-      if (u.destroyed) v.hosted = false;
+      v.state = { ...v.state, ...update.state, ...(update.destroyed ? { hp: 0 } : {}) };
+      if (update.destroyed) v.hosted = false;
       // Left the pad: dead, or in the air for a while once it has settled (a bounce or a
       // gust on the pad is not leaving it).
       if (v.state.landed || now < (v.settleUntil ?? 0)) v.airSince = null;

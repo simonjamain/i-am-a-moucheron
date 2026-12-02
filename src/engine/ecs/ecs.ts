@@ -190,7 +190,7 @@ export const PHASES = [
 ] as const;
 export type Phase = (typeof PHASES)[number];
 /** A system is a function; one with state of its own closes over it. */
-export type System<C> = (w: GameWorld, dt: number, context: C) => void;
+export type System<C> = (w: GameWorld, deltaSeconds: number, context: C) => void;
 
 export class Schedule<C> {
   private readonly phases = new Map<Phase, System<C>[]>(PHASES.map((p) => [p, []]));
@@ -198,9 +198,9 @@ export class Schedule<C> {
     this.phases.get(phase)!.push(system);
     return this;
   }
-  run(w: GameWorld, dt: number, context: C): void {
+  run(w: GameWorld, deltaSeconds: number, context: C): void {
     for (const systems of this.phases.values())
-      for (const system of systems) system(w, dt, context);
+      for (const system of systems) system(w, deltaSeconds, context);
   }
 }
 

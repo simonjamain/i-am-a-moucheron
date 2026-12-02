@@ -110,7 +110,7 @@ export class UpgradeUI extends BedUI {
     super.observe(self);
     if (!this.opened || !this.turret) return;
     const structure = this.upgradeSnapshot().groundDefense?.structures?.find(
-      (s) => s.id === this.turret!.id,
+      (structure) => structure.id === this.turret!.id,
     );
     if (structure && structure.kind === this.turret.kind && structure.hp > 0) return;
     this.invalidated = true;

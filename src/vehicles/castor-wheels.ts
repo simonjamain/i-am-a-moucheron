@@ -31,18 +31,18 @@ export function trackGroundMotion(
   memory: WheelMemory,
   yaw: number,
   forwardSpeed: number,
-  dt: number,
+  deltaSeconds: number,
 ): GroundMotion {
   const previous = memory.yaw;
   memory.yaw = yaw;
-  if (previous === undefined || !(dt > 0)) {
+  if (previous === undefined || !(deltaSeconds > 0)) {
     memory.yawRate = 0;
     return { forwardSpeed, yawRate: 0 };
   }
-  const measured = wrap(yaw - previous) / dt;
+  const measured = wrap(yaw - previous) / deltaSeconds;
   // Smooth network interpolation noise without delaying a stop for long.
   memory.yawRate =
-    (memory.yawRate || 0) + (measured - (memory.yawRate || 0)) * Math.min(1, dt * 15);
+    (memory.yawRate || 0) + (measured - (memory.yawRate || 0)) * Math.min(1, deltaSeconds * 15);
   if (Math.abs(memory.yawRate) < 1e-4) memory.yawRate = 0;
   return { forwardSpeed, yawRate: memory.yawRate };
 }
@@ -53,10 +53,10 @@ export function wheelPose(
   wheel: { x: number; z: number },
   { forwardSpeed, yawRate }: GroundMotion,
   { scale, turnRate, frontZ }: WheelOptions & { frontZ: number },
-  dt: number,
+  deltaSeconds: number,
 ): WheelPose {
   const groundSpeed = forwardSpeed + yawRate * wheel.x * scale;
-  const spin = (-groundSpeed / (CASTOR_WHEEL_RADIUS * scale)) * dt;
+  const spin = (-groundSpeed / (CASTOR_WHEEL_RADIUS * scale)) * deltaSeconds;
   const turn = turnRate > 0 ? Math.max(-1, Math.min(1, yawRate / turnRate)) : 0;
   const steeringDirection = forwardSpeed < -0.0001 ? -1 : 1;
   const steer = wheel.z <= frontZ ? turn * CASTOR_MAX_STEER * steeringDirection : 0;
@@ -67,15 +67,15 @@ export function animateCastorWheels(
   wheels: readonly THREE.Object3D[],
   motion: GroundMotion,
   options: WheelOptions,
-  dt: number,
+  deltaSeconds: number,
 ): void {
-  const frontZ = Math.min(...wheels.map((w) => w.position.z));
+  const frontZ = Math.min(...wheels.map((wheel) => wheel.position.z));
   for (const axle of wheels) {
     const { spin, steer } = wheelPose(
       { x: axle.position.x, z: axle.position.z },
       motion,
       { ...options, frontZ },
-      dt,
+      deltaSeconds,
     );
     axle.rotation.order = 'YXZ';
     axle.rotation.x = (axle.rotation.x + spin) % (2 * Math.PI);
@@ -116,9 +116,9 @@ export function animateDrivenWheels(
     wheelbase,
     radius,
   }: { scale: number; pivotZ: number; wheelbase: number; radius: number },
-  dt: number,
+  deltaSeconds: number,
 ): void {
-  const frontZ = Math.min(...wheels.map((w) => w.position.z));
+  const frontZ = Math.min(...wheels.map((wheel) => wheel.position.z));
   for (const axle of wheels) {
     const front = Math.abs(axle.position.z - frontZ) < 1e-6;
     const target = front
@@ -127,9 +127,10 @@ export function animateDrivenWheels(
     // The network brings the steering at 20 Hz: ease towards it.
     const rotationY = Math.abs(axle.rotation.y - target) < 1e-4 ? target : axle.rotation.y;
     axle.rotation.order = 'YXZ';
-    axle.rotation.y = rotationY + (target - rotationY) * Math.min(1, dt * 30);
+    axle.rotation.y = rotationY + (target - rotationY) * Math.min(1, deltaSeconds * 30);
     const ground = forwardSpeed + yawRate * axle.position.x * scale;
-    axle.rotation.x = (axle.rotation.x + (-ground / (radius * scale)) * dt) % (2 * Math.PI);
+    axle.rotation.x =
+      (axle.rotation.x + (-ground / (radius * scale)) * deltaSeconds) % (2 * Math.PI);
   }
 }
 
@@ -138,9 +139,9 @@ export function animateRollingWheels(
   wheels: readonly THREE.Object3D[],
   forwardSpeed: number,
   { scale, radius }: { scale: number; radius: number },
-  dt: number,
+  deltaSeconds: number,
 ): void {
-  const spin = (-forwardSpeed / (radius * scale)) * dt;
+  const spin = (-forwardSpeed / (radius * scale)) * deltaSeconds;
   for (const axle of wheels) axle.rotation.x = (axle.rotation.x + spin) % (2 * Math.PI);
 }
 
@@ -152,11 +153,12 @@ export function animateTrackedWheels(
   wheels: readonly THREE.Object3D[],
   { forwardSpeed, yawRate }: GroundMotion,
   scale: number,
-  dt: number,
+  deltaSeconds: number,
 ): void {
   for (const wheel of wheels) {
     const ground = forwardSpeed + yawRate * wheel.position.x * scale;
     const radius = (wheel.userData.radius as number | undefined) ?? 0.28;
-    wheel.rotation.x = (wheel.rotation.x + (-ground / (radius * scale)) * dt) % (2 * Math.PI);
+    wheel.rotation.x =
+      (wheel.rotation.x + (-ground / (radius * scale)) * deltaSeconds) % (2 * Math.PI);
   }
 }

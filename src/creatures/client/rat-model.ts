@@ -75,7 +75,7 @@ function clip(T: Three): RatClip {
   const values = new Float32Array(raw.buffer, raw.byteOffset, raw.byteLength / 4);
   const n = D.bones.length;
   const frames = Array.from({ length: D.clip.frames }, (_, f) =>
-    D.bones.map((_, i) => {
+    D.bones.map((bone, i) => {
       const o = (f * n + i) * 7;
       return {
         q: new T.Quaternion(values[o], values[o + 1], values[o + 2], values[o + 3]),
@@ -85,14 +85,14 @@ function clip(T: Three): RatClip {
   );
   const rawInverse = bytes(D.inverseBindMatrices);
   const inverse = new Float32Array(rawInverse.buffer, rawInverse.byteOffset, n * 16);
-  const bind = D.bones.map((_, i) => {
+  const bind = D.bones.map((bone, i) => {
     const m = new T.Matrix4().fromArray(inverse, i * 16).invert();
     return {
       q: new T.Quaternion().setFromRotationMatrix(m),
       p: new T.Vector3().setFromMatrixPosition(m),
     };
   });
-  const rest = D.bones.map((b) => new T.Vector3().fromArray(b.t));
+  const rest = D.bones.map((bone) => new T.Vector3().fromArray(bone.t));
   // Toe vertices (dominant weight, bind positions) relative to the toe pivot.
   const rawPositions = bytes(D.positions);
   const positions = new Float32Array(
@@ -102,7 +102,7 @@ function clip(T: Three): RatClip {
   );
   const joints = bytes(D.joints);
   const toes = RAT_BONES.paws.slice(2).map((chain) => {
-    const i = D.bones.findIndex((b) => b.name === chain[3]);
+    const i = D.bones.findIndex((bone) => bone.name === chain[3]);
     const points: THREE.Vector3[] = [];
     for (let v = 0; v < joints.length / 4; v++)
       if (joints[v * 4] === i)

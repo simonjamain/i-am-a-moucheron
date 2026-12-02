@@ -195,10 +195,10 @@ export class CombatEffects {
     }
     this.items.splice(this.items.indexOf(e), 1);
   }
-  update(dt: number, _camera?: unknown): void {
+  update(deltaSeconds: number, _camera?: unknown): void {
     for (const e of [...this.items]) {
       if (e.kind === 'muzzle') this.followMuzzle(e);
-      e.age += dt;
+      e.age += deltaSeconds;
       const t = e.age / e.life;
       if (t >= 1) {
         this.remove(e);
@@ -212,15 +212,15 @@ export class CombatEffects {
         e.core.scale.setScalar(1 + e.age * 8);
         e.metal.opacity = Math.max(0, 1 - e.age / 3.5);
         for (const c of e.smoke) {
-          c.p.position.addScaledVector(c.v, dt);
-          c.p.position.y += MAP.metres(0.4) * dt;
+          c.p.position.addScaledVector(c.v, deltaSeconds);
+          c.p.position.y += MAP.metres(0.4) * deltaSeconds;
           c.p.scale.setScalar(0.7 + Math.min(2.2, e.age * 0.7));
         }
-        for (const c of e.shards) {
-          c.v.y -= MAP.metres(9.81) * dt;
-          c.v.multiplyScalar(Math.exp(-0.8 * dt));
-          c.p.position.addScaledVector(c.v, dt);
-          c.p.rotation.x += dt * 5;
+        for (const shard of e.shards) {
+          shard.v.y -= MAP.metres(9.81) * deltaSeconds;
+          shard.v.multiplyScalar(Math.exp(-0.8 * deltaSeconds));
+          shard.p.position.addScaledVector(shard.v, deltaSeconds);
+          shard.p.rotation.x += deltaSeconds * 5;
         }
       }
     }

@@ -13,7 +13,11 @@ export const GATLING_SCALE = 0.021;
 const ROTOR = MODEL_DATA.rotor;
 // Elevation pivot: top of the turntable on the yaw axis; PIVOT: centre of the housing opening.
 const ELEVATION = MODEL_DATA.elevation as [number, number, number];
-const PIVOT = MODEL_DATA.parts.find((p) => p.part === 'rotor')!.pivot as [number, number, number];
+const PIVOT = MODEL_DATA.parts.find((part) => part.part === 'rotor')!.pivot as [
+  number,
+  number,
+  number,
+];
 // Height of the barrel axis above the ground, in office metres.
 export const GATLING_MUZZLE_HEIGHT = PIVOT[1] * GATLING_SCALE;
 // One shot per barrel per turn: the bundle turns at rate / barrels revolutions/s.
@@ -27,8 +31,12 @@ export interface SpinState {
 }
 
 // Rotor inertia: winds up while firing, coasts down afterwards.
-export function stepGatlingSpin(state: SpinState, dt: number, firing: boolean): SpinState {
-  const step = Math.max(0, Math.min(0.25, dt));
+export function stepGatlingSpin(
+  state: SpinState,
+  deltaSeconds: number,
+  firing: boolean,
+): SpinState {
+  const step = Math.max(0, Math.min(0.25, deltaSeconds));
   const target = firing ? GATLING_MAX_SPIN : 0;
   const tau = firing ? SPIN_UP_SECONDS : SPIN_DOWN_SECONDS;
   state.speed += (target - state.speed) * (1 - Math.exp(-step / tau));

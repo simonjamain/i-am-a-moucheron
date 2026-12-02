@@ -129,7 +129,7 @@ export class InsectStatus {
     }
   }
   keep(ids: Set<InsectId>): void {
-    for (const id of this.items.keys()) if (!ids.has(id)) this.remove(id);
+    for (const item of this.items.keys()) if (!ids.has(item)) this.remove(item);
   }
   remove(id: InsectId): void {
     const e = this.items.get(id);
@@ -139,7 +139,7 @@ export class InsectStatus {
     this.items.delete(id);
   }
   clear(): void {
-    for (const id of this.items.keys()) this.remove(id);
+    for (const item of this.items.keys()) this.remove(item);
   }
   dispose(): void {
     this.clear();

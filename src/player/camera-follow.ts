@@ -18,14 +18,14 @@ export function followMoving(
   wanted: XYZ,
   velocity: XYZ,
   rate: number,
-  dt: number,
+  deltaSeconds: number,
 ): void {
-  const decay = Math.exp(-rate * dt),
+  const decay = Math.exp(-rate * deltaSeconds),
     lag = 1 / rate;
   // Offset from the target at the start of the frame, plus the steady lag v/k, decays; the
   // target's own motion over the frame is already in `wanted`.
   const next = (c: number, w: number, v: number): number =>
-    w - v * lag + (c - (w - v * dt) + v * lag) * decay;
+    w - v * lag + (c - (w - v * deltaSeconds) + v * lag) * decay;
   position.set(
     next(position.x, wanted.x, velocity.x),
     next(position.y, wanted.y, velocity.y),

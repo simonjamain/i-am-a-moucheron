@@ -77,7 +77,7 @@ function smokeTexture(T: Three): THREE.DataTexture {
     const x = ((i % size) + 0.5) / size - 0.5,
       y = (Math.floor(i / size) + 0.5) / size - 0.5;
     let a = 0;
-    for (const l of lobes) a = Math.max(a, 1 - Math.hypot(x - l.x, y - l.y) / l.r);
+    for (const lobe of lobes) a = Math.max(a, 1 - Math.hypot(x - lobe.x, y - lobe.y) / lobe.r);
     a = Math.max(0, Math.min(1, a * 1.2));
     a = a * a * (3 - 2 * a) * Math.max(0, 1 - Math.hypot(x, y) * 1.9);
     pixels.set([255, 255, 255, Math.round(255 * a)], i * 4);
@@ -232,8 +232,8 @@ export class MissileExhaust {
     this.scene.remove(puff.mesh);
     puff.material.dispose();
   }
-  update(dt: number, active: ReadonlyMap<string, THREE.Vector3>): void {
-    const step = Math.min(0.1, Math.max(0, dt));
+  update(deltaSeconds: number, active: ReadonlyMap<string, THREE.Vector3>): void {
+    const step = Math.min(0.1, Math.max(0, deltaSeconds));
     for (let i = this.puffs.length - 1; i >= 0; i--) {
       const p = this.puffs[i];
       p.age += step;

@@ -147,14 +147,15 @@ function insectAhead(a: Arena, b: WalkBody): WalkBody[] {
  */
 function queueOrder(a: Arena): WalkBody[] {
   return a.bodies
-    .filter((b) => b.kind === 'enemy' && !b.gone && b.enemyType !== 'saint')
+    .filter((body) => body.kind === 'enemy' && !body.gone && body.enemyType !== 'saint')
     .sort((a, b) => (a.queueTicket ?? a.id) - (b.queueTicket ?? b.id) || a.id - b.id);
 }
 function queuePlaces(a: Arena): [WalkBody, PlanarPoint][] {
-  const players = a.bodies.filter((b) => b.kind === 'player' && !b.gone && inLane(b));
+  const players = a.bodies.filter((body) => body.kind === 'player' && !body.gone && inLane(body));
   let z = DESK.z;
   return queueOrder(a).map((b) => {
-    while (players.some((p) => Math.abs(p.z - z) < QUEUE_SPACING * 0.85)) z += QUEUE_SPACING;
+    while (players.some((player) => Math.abs(player.z - z) < QUEUE_SPACING * 0.85))
+      z += QUEUE_SPACING;
     const place = { x: 0, z };
     z += QUEUE_SPACING;
     return [b, place];
@@ -201,7 +202,9 @@ function mainWindowOccupant(a: Arena): WalkBody | null {
   const d2 = (b: WalkBody): number => (b.x - DESK.x) ** 2 + (b.z - DESK.z) ** 2;
   return (
     a.bodies
-      .filter((b) => inDeskZone(b) && (b.kind !== 'player' || !insectAhead(a, b).length))
+      .filter(
+        (body) => inDeskZone(body) && (body.kind !== 'player' || !insectAhead(a, body).length),
+      )
       .sort((x, y) => d2(x) - d2(y) || x.id - y.id)[0] || null
   );
 }
@@ -214,7 +217,7 @@ export function deskOccupant(a: Arena): WalkBody | null {
   const d = (b: WalkBody): number => Math.hypot(b.x - VIP_DESK.x, b.z - VIP_DESK.z);
   // The guard is dead: the VIP window is closed.
   const vip = a.bodies
-    .filter((b) => !a.vipClosed && b.kind === 'player' && b.vip && inVipDesk(b))
+    .filter((body) => !a.vipClosed && body.kind === 'player' && body.vip && inVipDesk(body))
     .sort((x, y) => d(x) - d(y) || x.id - y.id)[0];
   return vip || main;
 }
@@ -247,16 +250,16 @@ export function saintIntent(b: PlanarPoint): PlanarPoint {
 /** Saint Pierre stamps the insect at his desk; players sign their papers themselves. */
 function serveDesk(a: Arena, now: number, ms: number, owned: (b: WalkBody) => boolean): void {
   a.desk = deskOccupant(a)?.id ?? null;
-  for (const b of a.bodies) {
-    if (owned(b) && b.kind === 'enemy' && b.id === a.desk) {
-      b.served += ms;
-      if (b.served >= INSECT_SERVICE_MS) {
-        b.gone = true;
+  for (const body of a.bodies) {
+    if (owned(body) && body.kind === 'enemy' && body.id === a.desk) {
+      body.served += ms;
+      if (body.served >= INSECT_SERVICE_MS) {
+        body.gone = true;
         a.desk = null;
-        a.events.push({ id: ++a.eventSeq, at: now, kind: 'stamp', target: b.id, x: 0, z: -1 });
+        a.events.push({ id: ++a.eventSeq, at: now, kind: 'stamp', target: body.id, x: 0, z: -1 });
         if (a.events.length > 24) a.events.shift();
       }
-    } else b.served = 0;
+    } else body.served = 0;
   }
 }
 
@@ -274,8 +277,8 @@ export const PURGATORY_RULES: WalkRules = Object.freeze({
   }),
   steer(a: Arena): Map<number, PlanarPoint> {
     const intents = new Map<number, PlanarPoint>();
-    for (const b of a.bodies)
-      if (!b.gone && b.enemyType === 'saint') intents.set(b.id, saintIntent(b));
+    for (const body of a.bodies)
+      if (!body.gone && body.enemyType === 'saint') intents.set(body.id, saintIntent(body));
     return intents;
   },
   constrain: keepQueueOrder,
@@ -304,18 +307,18 @@ export type ArenaWire = Arena & { queue?: QueueRow[] };
 export function queueView(a: Arena): ArenaWire {
   const bodies: WalkBody[] = [],
     queue: QueueRow[] = [];
-  for (const b of a.bodies)
-    if (b.fixed && b.kind === 'enemy')
+  for (const body of a.bodies)
+    if (body.fixed && body.kind === 'enemy')
       queue.push([
-        b.id,
-        b.entity,
-        b.enemyType,
-        b.queueTicket,
-        b.health ?? 0,
-        b.maxHealth ?? 0,
-        b.served,
+        body.id,
+        body.entity,
+        body.enemyType,
+        body.queueTicket,
+        body.health ?? 0,
+        body.maxHealth ?? 0,
+        body.served,
       ]);
-    else bodies.push(b);
+    else bodies.push(body);
   return { ...a, bodies, queue };
 }
 /** The arena of a snapshot with the queue's souls as bodies again, on their places. */

@@ -186,7 +186,7 @@ export function createGraphics(T: Three, scene: THREE.Object3D) {
       ...[0, 1].map((i) => nodes['sprocket' + i]),
     ];
     for (const wheel of gear) {
-      const geometry = (wheel.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh)
+      const geometry = (wheel.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh)
         .geometry;
       geometry.computeBoundingBox();
       wheel.userData.radius = (geometry.boundingBox!.max.y - geometry.boundingBox!.min.y) / 2;
@@ -256,9 +256,11 @@ export function createGraphics(T: Three, scene: THREE.Object3D) {
         hitCentre: [...walker.hit.centre],
         walk: rig,
         // Purgatory souls: walk at their physical speed (world units per second).
-        animate(dt: number, { speed = 0 }: { speed?: number } = {}) {
+        animate(deltaSeconds: number, { speed = 0 }: { speed?: number } = {}) {
           if (speed > 1e-6)
-            rig.pose(rig.phase + (speed * dt) / walkerStride(type as WalkerType, g.scale.x));
+            rig.pose(
+              rig.phase + (speed * deltaSeconds) / walkerStride(type as WalkerType, g.scale.x),
+            );
         },
       };
       scene.add(g);
@@ -285,8 +287,8 @@ export function createGraphics(T: Three, scene: THREE.Object3D) {
         ...hitUserData(flyer.hit),
         flight: rig,
         // Purgatory souls keep beating their wings.
-        animate(dt: number) {
-          rig.pose(rig.phase + dt / flyer.flight.loop);
+        animate(deltaSeconds: number) {
+          rig.pose(rig.phase + deltaSeconds / flyer.flight.loop);
         },
       };
       scene.add(g);
@@ -421,8 +423,8 @@ export function createGraphics(T: Three, scene: THREE.Object3D) {
         if (id !== character.appearance) wear(id);
       },
       // state: { speed, seated, falling, parachute }
-      animate(dt: number, state: Parameters<Character['update']>[1] = {}) {
-        character.update(dt, state);
+      animate(deltaSeconds: number, state: Parameters<Character['update']>[1] = {}) {
+        character.update(deltaSeconds, state);
       },
     };
     wear(appearance);

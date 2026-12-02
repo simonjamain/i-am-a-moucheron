@@ -350,24 +350,28 @@ export class PeerMotion {
   reconcile(ids: string[]): void {
     this.members = new Set(ids.filter((id) => id !== this.self));
     if (ids.length > MAX_MESH_PLAYERS || !this.enabled) {
-      for (const id of this.peers.keys()) this.close(id);
+      for (const peer of this.peers.keys()) this.close(peer);
       return;
     }
-    for (const id of this.peers.keys()) if (!this.members.has(id)) this.close(id);
+    for (const peer of this.peers.keys()) if (!this.members.has(peer)) this.close(peer);
     for (const id of this.retry.keys()) if (!this.members.has(id)) this.retry.delete(id);
-    for (const id of this.members) {
-      const p = this.peers.get(id);
+    for (const member of this.members) {
+      const p = this.peers.get(member);
       if (
         p &&
         (p.pc.connectionState === 'failed' ||
           (p.pc.connectionState === 'disconnected' && this.now() - p.lastReceived > 8000) ||
           (this.now() - p.created > 15000 && p.channel?.readyState !== 'open'))
       ) {
-        this.close(id);
-        this.retry.set(id, this.now() + 5000);
+        this.close(member);
+        this.retry.set(member, this.now() + 5000);
       }
-      if (this.self < id && !this.peers.has(id) && this.now() >= (this.retry.get(id) || 0))
-        this.offer(id);
+      if (
+        this.self < member &&
+        !this.peers.has(member) &&
+        this.now() >= (this.retry.get(member) || 0)
+      )
+        this.offer(member);
     }
   }
   create(
@@ -445,8 +449,8 @@ export class PeerMotion {
       this.attach(id, p, p.pc.createDataChannel('motion-v1', CHANNEL_OPTIONS));
       await p.pc.setLocalDescription(await p.pc.createOffer());
       await this.announce(id, p);
-    } catch (e) {
-      this.lastError = (e as Error).name || 'RTC';
+    } catch (error) {
+      this.lastError = (error as Error).name || 'RTC';
       if (this.peers.get(id) === p) this.close(id);
       this.retry.set(id, this.now() + 5000);
     }
@@ -454,19 +458,23 @@ export class PeerMotion {
   receive(messages: readonly SignalMessage[]): Promise<void> {
     this.signals = this.signals
       .then(async () => {
-        for (const m of messages) {
-          if (!this.members.has(m.sender) || !this.enabled || this.members.size >= MAX_MESH_PLAYERS)
+        for (const message of messages) {
+          if (
+            !this.members.has(message.sender) ||
+            !this.enabled ||
+            this.members.size >= MAX_MESH_PLAYERS
+          )
             continue;
           try {
-            let p = this.peers.get(m.sender);
-            const data = m.payload;
+            let p = this.peers.get(message.sender);
+            const data = message.payload;
             if (data.description?.type === 'offer') {
-              if (this.self < m.sender) continue;
-              if (p) this.close(m.sender);
-              p = this.create(m.sender, data.session);
+              if (this.self < message.sender) continue;
+              if (p) this.close(message.sender);
+              p = this.create(message.sender, data.session);
               await p.pc.setRemoteDescription(data.description);
               await p.pc.setLocalDescription(await p.pc.createAnswer());
-              await this.announce(m.sender, p);
+              await this.announce(message.sender, p);
             } else if (p?.session !== data.session) continue;
             else if (data.description?.type === 'answer') {
               if (p?.pc.signalingState === 'have-local-offer')
@@ -476,13 +484,13 @@ export class PeerMotion {
               else (p.candidates ??= []).push(data.candidate);
             }
             if (p?.pc.remoteDescription && p.candidates?.length) {
-              for (const c of p.candidates) await p.pc.addIceCandidate(c);
+              for (const candidate of p.candidates) await p.pc.addIceCandidate(candidate);
               p.candidates = [];
             }
-          } catch (e) {
-            this.lastError = (e as Error).name || 'RTC';
-            this.close(m.sender);
-            this.retry.set(m.sender, this.now() + 5000);
+          } catch (error) {
+            this.lastError = (error as Error).name || 'RTC';
+            this.close(message.sender);
+            this.retry.set(message.sender, this.now() + 5000);
           }
         }
       })
@@ -491,10 +499,10 @@ export class PeerMotion {
   }
   send(state: MotionState): void {
     const data = JSON.stringify({ v: 1, seq: ++this.seq, state });
-    for (const p of this.peers.values()) {
-      if (p.channel?.readyState === 'open' && p.channel.bufferedAmount < 4096)
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState === 'open' && peer.channel.bufferedAmount < 4096)
         try {
-          p.channel.send(data);
+          peer.channel.send(data);
         } catch {}
     }
   }
@@ -504,10 +512,10 @@ export class PeerMotion {
   async measure(): Promise<void> {
     if (this.now() - this.lastMeasure < 2000) return;
     this.lastMeasure = this.now();
-    for (const p of this.peers.values()) {
-      if (p.channel?.readyState !== 'open') continue;
+    for (const peer of this.peers.values()) {
+      if (peer.channel?.readyState !== 'open') continue;
       try {
-        const report = await p.pc.getStats();
+        const report = await peer.pc.getStats();
         let pair: RTCIceCandidatePairStats | undefined;
         report.forEach((s) => {
           if (s.type === 'transport' && s.selectedCandidatePairId)
@@ -518,14 +526,14 @@ export class PeerMotion {
             if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) pair = s;
           });
         const candidate = pair && report.get(pair.localCandidateId);
-        p.protocol = candidate?.protocol || '';
-        p.rtt = pair?.currentRoundTripTime;
+        peer.protocol = candidate?.protocol || '';
+        peer.rtt = pair?.currentRoundTripTime;
       } catch {}
     }
   }
   stats(): PeerMotionStats {
     let active = 0;
-    for (const id of this.peers.keys()) if (this.fresh(id)) active++;
+    for (const peer of this.peers.keys()) if (this.fresh(peer)) active++;
     return {
       active,
       total: this.members.size,
@@ -544,6 +552,6 @@ export class PeerMotion {
     p.pc.close();
   }
   stop(): void {
-    for (const id of this.peers.keys()) this.close(id);
+    for (const peer of this.peers.keys()) this.close(peer);
   }
 }

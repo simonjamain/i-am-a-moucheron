@@ -46,7 +46,7 @@ function simulate(hz, { jitter = 0, interpolate, seconds = 20, seed = 7 }) {
   }
   const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
   const spread = Math.sqrt(ratios.reduce((a, r) => a + (r - mean) ** 2, 0) / ratios.length);
-  return { spread, back, worst: Math.max(...ratios.map((r) => Math.abs(r - 1))) };
+  return { spread, back, worst: Math.max(...ratios.map((ratio) => Math.abs(ratio - 1))) };
 }
 
 const rows = [];

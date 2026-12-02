@@ -42,7 +42,7 @@ export function cross(sink: DebugSink, p: Point, size: number, color: number): v
 
 /** The colliders attached to the given bodies, from the engine's own debug renderer. */
 export function drawColliders(world: World, bodies: readonly RigidBody[], sink: DebugSink): void {
-  const mine = new Set(bodies.map((b) => b.handle));
+  const mine = new Set(bodies.map((body) => body.handle));
   const buffers = world.debugRender(undefined, (collider) => {
     const parent = collider.parent();
     return !!parent && mine.has(parent.handle);

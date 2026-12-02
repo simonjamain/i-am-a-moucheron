@@ -177,7 +177,7 @@ export class AirRibbons {
     velocity: THREE.Vector3,
     wing: WingAero,
     flying: boolean,
-    dt: number,
+    deltaSeconds: number,
   ): Airflow {
     const { alpha, speed } = attackAngle(this.T, model.quaternion, velocity);
     const flow = flying ? airflow(alpha, speed, wing) : CALM;
@@ -209,7 +209,7 @@ export class AirRibbons {
       ribbon.live = true;
       ribbon.look = ribbonLook(flow);
       ribbon.unit = unit;
-      ribbon.sinceLast += dt;
+      ribbon.sinceLast += deltaSeconds;
       const last = ribbon.points[0];
       const far =
         !last ||
@@ -238,7 +238,7 @@ export class AirRibbons {
   }
 
   /** Ages every point, drops the dead ones and rebuilds the strip facing the camera. */
-  update(dt: number, camera: THREE.Camera | null | undefined): number {
+  update(deltaSeconds: number, camera: THREE.Camera | null | undefined): number {
     const T = this.T;
     const eye = camera?.position ?? new T.Vector3();
     const tangent = new T.Vector3(),
@@ -248,8 +248,8 @@ export class AirRibbons {
     let vertex = 0,
       index = 0;
     for (const [key, ribbon] of this.ribbons) {
-      for (const p of ribbon.points) p.age += dt;
-      ribbon.points = ribbon.points.filter((p) => p.age < p.look.life);
+      for (const point of ribbon.points) point.age += deltaSeconds;
+      ribbon.points = ribbon.points.filter((point) => point.age < point.look.life);
       if (!ribbon.live && !ribbon.points.length) {
         this.ribbons.delete(key);
         continue;
@@ -257,8 +257,13 @@ export class AirRibbons {
       // The strip starts at the wing itself while the aircraft emits.
       const chain: { p: THREE.Vector3; look: RibbonLook; age: number; seed: number }[] = [];
       if (ribbon.live) chain.push({ p: ribbon.head.clone(), look: ribbon.look, age: 0, seed: 0 });
-      for (const p of ribbon.points)
-        chain.push({ p: new T.Vector3(p.x, p.y, p.z), look: p.look, age: p.age, seed: p.seed });
+      for (const point of ribbon.points)
+        chain.push({
+          p: new T.Vector3(point.x, point.y, point.z),
+          look: point.look,
+          age: point.age,
+          seed: point.seed,
+        });
       const n = chain.length;
       if (n < 2) continue;
       if (vertex + SAMPLES * 2 > MAX_RIBBONS * SAMPLES * 2) break;

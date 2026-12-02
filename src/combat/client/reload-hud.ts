@@ -110,7 +110,7 @@ export class ReloadHUD {
     this.circles = [];
   }
   update(arcs: readonly ReloadArc[]): void {
-    const signature = arcs.map((a) => a.weapon).join(':');
+    const signature = arcs.map((arc) => arc.weapon).join(':');
     if (signature === this.signature) {
       this.circles.forEach((circle, i) =>
         circle.setAttribute('stroke-dasharray', `${arcs[i].progress} 1`),

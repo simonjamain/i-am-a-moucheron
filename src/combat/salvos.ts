@@ -36,12 +36,12 @@ export class GunSalvos<Scope = unknown> {
 // Bound the work after a stall or extreme room tuning; do not replay a hidden tab.
 export function advanceAutomaticFire(
   cooldown: number,
-  dt: number,
+  deltaSeconds: number,
   interval: number,
   shooting: boolean,
   maxShots = 8,
 ): AutomaticFireStep {
-  const remaining = cooldown - Math.max(0, dt);
+  const remaining = cooldown - Math.max(0, deltaSeconds);
   if (!shooting) return { cooldown: Math.max(0, remaining), shots: 0 };
   if (!(interval > 0) || !Number.isFinite(interval)) return { cooldown: 0, shots: 0 };
   if (remaining > 0) return { cooldown: remaining, shots: 0 };

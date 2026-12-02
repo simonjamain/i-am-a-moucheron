@@ -18,7 +18,7 @@ function navigation(): Navigation {
       const size = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z];
       return !(Math.min(...size) < 0.025 && (Math.abs(b.min.x) > 4.09 || b.min.z < -3.49));
     });
-    nav = { boxes, groundBoxes: boxes.filter((b) => b.min.y <= 0.0007 && b.max.y > 0.0001) };
+    nav = { boxes, groundBoxes: boxes.filter((box) => box.min.y <= 0.0007 && box.max.y > 0.0001) };
     navCache.set(layout.id, nav);
   }
   return nav;

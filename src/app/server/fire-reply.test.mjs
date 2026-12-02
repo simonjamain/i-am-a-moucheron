@@ -49,6 +49,6 @@ for (let burst = 0; burst < 5; burst++) {
   const synced = call('sync', { state: state(), mode: 'flight' });
   assert.equal(synced.status, 200, 'the next sync still decodes');
   assert.equal(synced.body.code, 'FIRE', 'and is a complete room snapshot');
-  assert.ok(synced.body.pilots.some((p) => p.id === joined.id));
+  assert.ok(synced.body.pilots.some((pilot) => pilot.id === joined.id));
 }
 console.log('Fire replies in a vehicle: decoded alongside snapshot patches, no broken link.');

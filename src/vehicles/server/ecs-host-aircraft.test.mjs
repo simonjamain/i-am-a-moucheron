@@ -38,7 +38,7 @@ assert.ok(AIR_TYPES.has('fighter'));
   const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([plane('a', 0, 1.8)]);
   const { updates } = run(host, 8);
-  const last = updates.filter((u) => u.id === 'a').at(-1);
+  const last = updates.filter((update) => update.id === 'a').at(-1);
   assert.ok(Math.hypot(...last.state.v) < m(0.05), 'at rest');
   assert.ok(
     Math.abs(last.state.p[0]) < m(0.5) && Math.abs(last.state.p[2]) < m(0.5),
@@ -71,7 +71,7 @@ for (const type of PLANE_TYPES)
     );
     host.sync([plane('s', 0, 3, { landed: false }, type)]);
     const { updates } = run(host, 16);
-    const last = updates.filter((u) => u.id === 's').at(-1);
+    const last = updates.filter((update) => update.id === 's').at(-1);
     const speed = Math.hypot(...last.state.v) / MAP.metres(1);
     const label = `${type} ${name}`;
     assert.ok(!last.destroyed, label + ': not destroyed by the slope');
@@ -86,7 +86,7 @@ for (const type of PLANE_TYPES)
   host.sync(planes);
   run(host, 8);
   assert.ok(
-    planes.every((p) => host.body(p.id).isSleeping()),
+    planes.every((plane) => host.body(plane.id).isSleeping()),
     'all of them fall asleep',
   );
   const start = performance.now();
@@ -109,11 +109,11 @@ for (const type of PLANE_TYPES)
   ]);
   const { updates } = run(host, 25);
   assert.ok(
-    updates.some((u) => u.id === 'dive' && u.destroyed),
+    updates.some((update) => update.id === 'dive' && update.destroyed),
     'the dive ends in a crash',
   );
   assert.ok(
-    updates.filter((u) => u.id === 'glide').every((u) => Number.isFinite(u.state.p[1])),
+    updates.filter((update) => update.id === 'glide').every((u) => Number.isFinite(u.state.p[1])),
     'the glider stays finite',
   );
 }

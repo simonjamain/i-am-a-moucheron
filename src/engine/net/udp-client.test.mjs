@@ -47,7 +47,7 @@ class Peer extends EventTarget {
   }
   async setRemoteDescription(d) {
     this.remoteDescription = d;
-    for (const c of this.channels) c.readyState = 'open';
+    for (const channel of this.channels) channel.readyState = 'open';
   }
   async getStats() {
     return new Map([

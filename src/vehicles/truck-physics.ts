@@ -279,22 +279,22 @@ export class TruckRig implements DebugRig {
     // The wheel mounts sit above the rest height by the spring's sag, so that the
     // hull rests at the model's ride height (0.8 model units above the ground).
     const lift = params.lift * MU;
-    for (const w of wheels)
+    for (const wheel of wheels)
       vehicle.addWheel(
-        { x: w.x, y: w.y + lift, z: w.z },
+        { x: wheel.x, y: wheel.y + lift, z: wheel.z },
         { x: 0, y: -1, z: 0 },
         { x: 1, y: 0, z: 0 },
         lift + (0.04 + ride) * MU,
         radius,
       );
-    for (let i = 0; i < wheels.length; i++) {
-      vehicle.setWheelSuspensionStiffness(i, stiffness);
-      vehicle.setWheelSuspensionCompression(i, this.params.compression);
-      vehicle.setWheelSuspensionRelaxation(i, this.params.relaxation);
-      vehicle.setWheelMaxSuspensionTravel(i, 0.3 * MU);
-      vehicle.setWheelMaxSuspensionForce(i, 1e5);
-      vehicle.setWheelFrictionSlip(i, this.params.tyreGrip);
-      vehicle.setWheelSideFrictionStiffness(i, 1);
+    for (let wheelIndex = 0; wheelIndex < wheels.length; wheelIndex++) {
+      vehicle.setWheelSuspensionStiffness(wheelIndex, stiffness);
+      vehicle.setWheelSuspensionCompression(wheelIndex, this.params.compression);
+      vehicle.setWheelSuspensionRelaxation(wheelIndex, this.params.relaxation);
+      vehicle.setWheelMaxSuspensionTravel(wheelIndex, 0.3 * MU);
+      vehicle.setWheelMaxSuspensionForce(wheelIndex, 1e5);
+      vehicle.setWheelFrictionSlip(wheelIndex, this.params.tyreGrip);
+      vehicle.setWheelSideFrictionStiffness(wheelIndex, 1);
     }
     return vehicle;
   }
@@ -348,7 +348,7 @@ export class TruckRig implements DebugRig {
     state: TruckState,
     controls: TruckControls,
     colliders: readonly Solid[],
-    dt: number,
+    deltaSeconds: number,
     profile: VehicleProfile,
   ): void {
     const params = this.params;
@@ -363,8 +363,8 @@ export class TruckRig implements DebugRig {
 
     const limit = steerLimit(Math.abs(along), params);
     this.steer += Math.max(
-      -params.steerRate * dt,
-      Math.min(params.steerRate * dt, (controls.turn || 0) * limit - this.steer),
+      -params.steerRate * deltaSeconds,
+      Math.min(params.steerRate * deltaSeconds, (controls.turn || 0) * limit - this.steer),
     );
     this.steer = Math.max(-limit, Math.min(limit, this.steer));
 
@@ -406,10 +406,10 @@ export class TruckRig implements DebugRig {
     this.hitchTorques();
 
     if (this.stepped) {
-      this.tractorWheels.updateVehicle(dt);
-      this.trailerWheels.updateVehicle(dt);
+      this.tractorWheels.updateVehicle(deltaSeconds);
+      this.trailerWheels.updateVehicle(deltaSeconds);
     }
-    this.physics.step(dt);
+    this.physics.step(deltaSeconds);
     this.stepped = true;
 
     const t = this.tractor.translation(),

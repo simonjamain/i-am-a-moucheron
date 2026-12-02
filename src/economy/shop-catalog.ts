@@ -41,15 +41,15 @@ export function shopColumns(
   const listed = new Set(SHOP_CATEGORIES.flatMap((c) => c.items));
   const columns: ShopCategory[] = SHOP_CATEGORIES.map((c) => ({
     ...c,
-    items: c.items.filter((k) => shop[k]),
+    items: c.items.filter((item) => shop[item]),
   }));
   const others = Object.keys(shop).filter((k) => !listed.has(k));
   if (others.length) columns.push({ id: 'other', title: 'Autres', items: others });
   return columns
-    .map((c) => ({
-      ...c,
+    .map((column) => ({
+      ...column,
       // Stable sort: equal prices keep the order written above.
-      items: c.items
+      items: column.items
         .map((key, order) => ({ key, order }))
         .sort((a, b) => shop[a.key]!.cost - shop[b.key]!.cost || a.order - b.order)
         .map((e) => e.key),

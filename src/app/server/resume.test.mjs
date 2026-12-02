@@ -23,7 +23,7 @@ assert.equal(vehicle.seats.get('pilot'), a.id, 'but keeps its seat until RESUME_
 const back = game.join({ code: 'RESUME', name: 'Alpha', resumeKey: a.resumeKey, resume: a.id });
 assert.equal(back.id, a.id, 'the same pilot is resumed');
 assert.equal(back.resumed, true);
-assert.equal(back.snapshot.pilots.find((p) => p.id === a.id).vehicle_id, vehicle.id);
+assert.equal(back.snapshot.pilots.find((pilot) => pilot.id === a.id).vehicle_id, vehicle.id);
 assert.equal(r.pilots.size, 1, 'resume never creates another pilot');
 assert.throws(
   () => game.join({ code: 'RESUME', resumeKey: 'wrong', resume: a.id }),

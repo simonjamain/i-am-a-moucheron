@@ -299,7 +299,7 @@ function roomShell(
   const module = (wall: DoorSpec['wall'], at: number): OfficeModel => {
     if (door && door.wall === wall && Math.abs(door.at - at) < 0.01) return 'Wall_Door';
     const along = (v: (typeof vents)[number]) => (wall === 'back' ? v.x : v.z);
-    if (wall === 'back' && !vents.some((v) => v.wall === 'back' && near(along(v), at))) {
+    if (wall === 'back' && !vents.some((vent) => vent.wall === 'back' && near(along(vent), at))) {
       const index = Math.round((at + X - MODULE / 2) / MODULE);
       if (!windows || windows.includes(index)) return 'Wall_Window';
     }
@@ -364,12 +364,13 @@ function roomShell(
           : { model: 'Office_Door', x: X + WALL_BODY, y: 0, z: door.at, yaw: FACE.west };
     props.push(doorProp);
   }
-  for (const v of vents) {
-    const y = v.y - VENT_H / 2;
-    if (v.wall === 'back') props.push({ model: 'Wall_Vent', x: v.x, y, z: -Z, yaw: FACE.south });
-    else if (v.wall === 'left')
-      props.push({ model: 'Wall_Vent', x: -X, y, z: v.z, yaw: FACE.east });
-    else props.push({ model: 'Wall_Vent', x: X, y, z: v.z, yaw: FACE.west });
+  for (const vent of vents) {
+    const y = vent.y - VENT_H / 2;
+    if (vent.wall === 'back')
+      props.push({ model: 'Wall_Vent', x: vent.x, y, z: -Z, yaw: FACE.south });
+    else if (vent.wall === 'left')
+      props.push({ model: 'Wall_Vent', x: -X, y, z: vent.z, yaw: FACE.east });
+    else props.push({ model: 'Wall_Vent', x: X, y, z: vent.z, yaw: FACE.west });
   }
   const T = 2 * WALL_BODY,
     H = WALL_HEIGHT;
@@ -475,9 +476,11 @@ function island(
 function partition(x: number, z0: number, modules: (1.2 | 0.6)[]): PropSpec[] {
   const out: PropSpec[] = [];
   let z = z0;
-  for (const m of modules) {
-    out.push(put(m === 1.2 ? 'Wall' : 'Wall_Half', x, z + m / 2, 'east', { kind: 'wall' }));
-    z += m;
+  for (const module of modules) {
+    out.push(
+      put(module === 1.2 ? 'Wall' : 'Wall_Half', x, z + module / 2, 'east', { kind: 'wall' }),
+    );
+    z += module;
   }
   return out;
 }
@@ -1150,7 +1153,7 @@ export function setActiveLayout(id: unknown): Readonly<OfficeLayout> {
   const next = layoutById(id) || LAYOUTS[0];
   if (next === activeLayoutValue) return next;
   activeLayoutValue = next;
-  for (const l of layoutListeners) l(next);
+  for (const layoutListener of layoutListeners) layoutListener(next);
   return next;
 }
 export const onLayoutChange = (listener: LayoutListener): (() => boolean) => {
@@ -1241,12 +1244,17 @@ function mergeTouching(list: Collider[]): Collider[] {
       for (let j = i + 1; j < out.length && !merged; j++) {
         const a = out[i],
           b = out[j];
-        for (const k of axes) {
-          const others = axes.filter((o) => o !== k);
-          if (!others.every((o) => same(a.min[o], b.min[o]) && same(a.max[o], b.max[o]))) continue;
-          if (!same(a.max[k], b.min[k]) && !same(b.max[k], a.min[k])) continue;
-          a.min[k] = Math.min(a.min[k], b.min[k]);
-          a.max[k] = Math.max(a.max[k], b.max[k]);
+        for (const ax of axes) {
+          const others = axes.filter((o) => o !== ax);
+          if (
+            !others.every(
+              (other) => same(a.min[other], b.min[other]) && same(a.max[other], b.max[other]),
+            )
+          )
+            continue;
+          if (!same(a.max[ax], b.min[ax]) && !same(b.max[ax], a.min[ax])) continue;
+          a.min[ax] = Math.min(a.min[ax], b.min[ax]);
+          a.max[ax] = Math.max(a.max[ax], b.max[ax]);
           out.splice(j, 1);
           merged = true;
           break;

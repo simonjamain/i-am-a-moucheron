@@ -28,8 +28,8 @@ function run(hz, smoother) {
     shown = next;
   }
   return {
-    back: advances.filter((a) => a < 0).length,
-    worst: Math.max(...advances.map((a) => Math.abs(a - 1))),
+    back: advances.filter((advance) => advance < 0).length,
+    worst: Math.max(...advances.map((advance) => Math.abs(advance - 1))),
     min: Math.min(...advances),
   };
 }

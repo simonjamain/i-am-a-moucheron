@@ -33,7 +33,7 @@ export function serviceZoneList(
 ): ServiceZone[] {
   return [
     ...installations
-      .filter((s) => s.kind === 'refuel')
+      .filter((installation) => installation.kind === 'refuel')
       .map((s) => ({
         key: 'station:' + (s.slot ?? `${s.x},${s.z}`),
         p: [s.x, s.y, s.z],

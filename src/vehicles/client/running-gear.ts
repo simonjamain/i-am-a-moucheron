@@ -37,7 +37,7 @@ export function animateRunningGear(
   type: string,
   motion: GearMotion,
   solids: SolidProbe | null,
-  dt: number,
+  deltaSeconds: number,
 ): void {
   if (g.userData.trailer)
     g.userData.trailer.rotation.set(motion.trailerPitch, motion.trailerAngle, 0, 'YXZ');
@@ -47,7 +47,7 @@ export function animateRunningGear(
       (g.userData.wheelMemory ??= {}),
       Math.atan2(-forward.x, -forward.z),
       motion.velocity.dot(forward),
-      dt,
+      deltaSeconds,
     );
     animateDrivenWheels(
       g.userData.truckWheels,
@@ -61,17 +61,17 @@ export function animateRunningGear(
         wheelbase: TRUCK_WHEELBASE,
         radius: TRUCK_WHEEL_RADIUS,
       },
-      dt,
+      deltaSeconds,
     );
     animateRollingWheels(
       g.userData.trailerWheels,
       ground.forwardSpeed * Math.cos(motion.trailerAngle),
       { scale: ACTOR_UNIT, radius: TRAILER_WHEEL_RADIUS },
-      dt,
+      deltaSeconds,
     );
   }
   if (g.userData.suspension)
-    updateSuspension(g, g.userData.suspension, g.userData.tracks, solids, TRACK_HALF, dt);
+    updateSuspension(g, g.userData.suspension, g.userData.tracks, solids, TRACK_HALF, deltaSeconds);
   if (g.userData.runningGear) {
     const forward = new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
     animateTrackedWheels(
@@ -80,10 +80,10 @@ export function animateRunningGear(
         (g.userData.wheelMemory ??= {}),
         Math.atan2(-forward.x, -forward.z),
         motion.velocity.dot(forward),
-        dt,
+        deltaSeconds,
       ),
       vehicleUnit(type),
-      dt,
+      deltaSeconds,
     );
   }
   if (g.userData.wheels && !g.userData.fixedWheels) {
@@ -94,10 +94,10 @@ export function animateRunningGear(
         (g.userData.wheelMemory ??= {}),
         Math.atan2(-forward.x, -forward.z),
         motion.velocity.dot(forward),
-        dt,
+        deltaSeconds,
       ),
       { scale: ACTOR_UNIT, turnRate: VEHICLES[type as keyof typeof VEHICLES].turn },
-      dt,
+      deltaSeconds,
     );
   }
 }

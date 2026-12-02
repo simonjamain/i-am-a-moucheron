@@ -105,11 +105,11 @@ export const TURN_RATE = 12;
 export function turnToward(
   current: number,
   target: number,
-  dt: number | null | undefined,
+  deltaSeconds: number | null | undefined,
   rate: number = TURN_RATE,
 ): number {
   const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current));
-  return current + delta * (1 - Math.exp(-rate * Math.max(0, dt || 0)));
+  return current + delta * (1 - Math.exp(-rate * Math.max(0, deltaSeconds || 0)));
 }
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -148,7 +148,7 @@ function shared(T: Three, id: AppearanceId): CharacterShared {
   texture.flipY = false;
   const material = new T.MeshStandardMaterial({ map: texture, roughness: 0.8, side: T.DoubleSide });
   const inverses = view(D.inverseBindMatrices, Float32Array);
-  const boneInverses = D.bones.map((_, i) => new T.Matrix4().fromArray(inverses, i * 16));
+  const boneInverses = D.bones.map((bone, i) => new T.Matrix4().fromArray(inverses, i * 16));
   const clips: Record<string, THREE.AnimationClip> = {};
   for (const [name, clip] of Object.entries(D.clips)) {
     const tracks = clip.tracks.map((track) => {
@@ -180,8 +180,12 @@ function shared(T: Three, id: AppearanceId): CharacterShared {
       'rest',
       1,
       D.bones.map(
-        (b) =>
-          new T.QuaternionKeyframeTrack(boneName(b.name) + '.quaternion', [0], Array.from(b.r)),
+        (bone) =>
+          new T.QuaternionKeyframeTrack(
+            boneName(bone.name) + '.quaternion',
+            [0],
+            Array.from(bone.r),
+          ),
       ),
     );
   // Bind-pose height (feet at y = 0): every appearance is drawn CHARACTER_HEIGHT tall.
@@ -232,7 +236,7 @@ export function createCharacter(T: Three, appearance: unknown = DEFAULT_APPEARAN
   container.name = 'personnage';
   container.add(root);
   root.scale.setScalar(scale);
-  D.bones.forEach((b, i) => (b.parent >= 0 ? bones[b.parent] : root).add(bones[i]));
+  D.bones.forEach((bone, i) => (bone.parent >= 0 ? bones[bone.parent] : root).add(bones[i]));
   const mesh = new T.SkinnedMesh(geometry, material);
   mesh.name = 'personnage-meshy';
   mesh.castShadow = true;
@@ -248,7 +252,7 @@ export function createCharacter(T: Three, appearance: unknown = DEFAULT_APPEARAN
   skeleton.update();
   mesh.computeBoundingBox();
   mesh.computeBoundingSphere();
-  const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
+  const byName = Object.fromEntries(bones.map((bone) => [bone.name, bone]));
   const bone = (n: string): THREE.Bone => byName['mixamorig' + n];
   const mixer = new T.AnimationMixer(container);
   const actions = Object.fromEntries(
@@ -272,20 +276,22 @@ export function createCharacter(T: Three, appearance: unknown = DEFAULT_APPEARAN
     bones: byName,
     gait: () => current,
     // state: { speed (m/s), seated, falling, parachute, vy }
-    update(dt: number | null | undefined, state: CharacterState = {}): void {
+    update(deltaSeconds: number | null | undefined, state: CharacterState = {}): void {
       const speed = state.speed || 0;
       const inAir = !!(state.falling || state.parachute);
       if (airborne && !inAir && !state.seated) landing = LANDING_DURATION;
       airborne = inAir;
       if (inAir || state.seated) landing = 0;
-      const poseStep = 1 - Math.exp(-12 * Math.max(0, dt || 0));
+      const poseStep = 1 - Math.exp(-12 * Math.max(0, deltaSeconds || 0));
       const vy = state.vy ?? -99;
       const freeFall = inAir && !state.parachute && isFreeFall(vy);
-      airBlend += ((inAir ? 1 : 0) - airBlend) * (1 - Math.exp(-18 * Math.max(0, dt || 0)));
+      airBlend +=
+        ((inAir ? 1 : 0) - airBlend) * (1 - Math.exp(-18 * Math.max(0, deltaSeconds || 0)));
       hang += ((state.parachute ? 1 : 0) - hang) * poseStep;
-      fallBlend += ((freeFall ? 1 : 0) - fallBlend) * (1 - Math.exp(-8 * Math.max(0, dt || 0)));
+      fallBlend +=
+        ((freeFall ? 1 : 0) - fallBlend) * (1 - Math.exp(-8 * Math.max(0, deltaSeconds || 0)));
       const landingWeight = Math.sin(Math.PI * Math.min(1, landing / LANDING_DURATION));
-      landing = Math.max(0, landing - Math.max(0, dt || 0));
+      landing = Math.max(0, landing - Math.max(0, deltaSeconds || 0));
       const next =
         freeFall && actions.fall
           ? 'fall'
@@ -306,10 +312,11 @@ export function createCharacter(T: Three, appearance: unknown = DEFAULT_APPEARAN
         current === 'idle' || current === 'fall'
           ? 1
           : Math.max(0.5, Math.min(1.5, speed / authored));
-      mixer.update(Math.max(0, Math.min(0.1, dt || 0)));
+      mixer.update(Math.max(0, Math.min(0.1, deltaSeconds || 0)));
       // Free fall: the body tips toward horizontal, face down (the pose itself is in airPose).
       const lean = !actions.fall && freeFall ? FREE_FALL_LEAN : 0;
-      root.rotation.x += (lean - root.rotation.x) * (1 - Math.exp(-10 * Math.max(0, dt || 0)));
+      root.rotation.x +=
+        (lean - root.rotation.x) * (1 - Math.exp(-10 * Math.max(0, deltaSeconds || 0)));
       if (lean === 0 && Math.abs(root.rotation.x) < 0.001) root.rotation.x = 0;
       root.position.z = -0.85 * Math.sin(root.rotation.x);
       container.updateMatrixWorld(true);

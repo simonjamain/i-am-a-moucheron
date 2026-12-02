@@ -47,9 +47,9 @@ export class WsClient extends UdpClient {
           reject(Error('Connexion TCP refusée par le serveur.'));
         };
       });
-    } catch (e) {
+    } catch (error) {
       this.stop();
-      throw e;
+      throw error;
     }
     this.protocol = 'tcp';
     socket.onmessage = (e) =>

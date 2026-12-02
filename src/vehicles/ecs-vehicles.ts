@@ -241,14 +241,14 @@ export const owned = (w: GameWorld, me: number): Entity[] =>
  */
 const IDLE = Object.freeze({ pitch: 0, roll: 0, yaw: 0 });
 const isAsleep = (rig: GroundRig | AirRig): boolean =>
-  isAir(rig) ? rig.asleep : rig.bodies.every((b) => b.isSleeping());
+  isAir(rig) ? rig.asleep : rig.bodies.every((body) => body.isSleeping());
 /** Every body of the vehicle sleeps (a helicopter's rotor has stopped too). */
 export const asleepOf = (e: Entity): boolean => {
   const entry = Rig.get(e);
   return !!entry && isAsleep(entry.rig);
 };
 
-export const driveRigs: System<Side> = (w, dt, side) => {
+export const driveRigs: System<Side> = (w, deltaSeconds, side) => {
   const physics = physicsOf.get(w);
   if (!physics) return;
   const { R, solids } = physics;
@@ -287,7 +287,7 @@ export const driveRigs: System<Side> = (w, dt, side) => {
     if (isAir(rig) && controls) {
       // Flown by a pilot of this side: the rig steps with the controls (the client's world).
       Rest.moved.set(e, 1);
-      rig.step(entry.state as never, controls as never, solids, dt, profile);
+      rig.step(entry.state as never, controls as never, solids, deltaSeconds, profile);
       continue;
     }
     if (isAir(rig)) {
@@ -295,8 +295,14 @@ export const driveRigs: System<Side> = (w, dt, side) => {
       // aboard (the server's): engine off, brakes on.
       if (rig.asleep) continue;
       entry.state.gas = 0;
-      rig.forces(entry.state as never, IDLE, dt, profile, Authority.owner.get(e) === SERVER);
-      physics.world.step(dt);
+      rig.forces(
+        entry.state as never,
+        IDLE,
+        deltaSeconds,
+        profile,
+        Authority.owner.get(e) === SERVER,
+      );
+      physics.world.step(deltaSeconds);
       Rest.moved.set(e, 1);
       continue;
     }
@@ -305,7 +311,7 @@ export const driveRigs: System<Side> = (w, dt, side) => {
       entry.state as never,
       { forward: Drive.forward.get(e), turn: Drive.turn.get(e) },
       solids,
-      dt,
+      deltaSeconds,
       profile,
     );
   }
@@ -362,7 +368,7 @@ export const CALM_SECONDS = 1;
  * that clients would carry on, making it creep upwards in the display); calm for a second, its
  * bodies are stopped and put to sleep, and it costs nothing until something wakes it.
  */
-export const restRigs: System<Side> = (w, dt, side) => {
+export const restRigs: System<Side> = (w, deltaSeconds, side) => {
   for (const e of rigged(w)) {
     if (Authority.owner.get(e) !== side.me || Rest.frozen.get(e)) continue;
     const rig = Rig.get(e)!.rig;
@@ -387,7 +393,7 @@ export const restRigs: System<Side> = (w, dt, side) => {
       Rest.calm.set(e, 0);
       continue;
     }
-    Rest.calm.set(e, Rest.calm.get(e) + dt);
+    Rest.calm.set(e, Rest.calm.get(e) + deltaSeconds);
     if (Rest.calm.get(e) < CALM_SECONDS) continue;
     for (const body of rig.bodies) {
       body.setLinvel({ x: 0, y: 0, z: 0 }, false);

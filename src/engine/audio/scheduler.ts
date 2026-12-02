@@ -34,11 +34,11 @@ export function schedule(
   });
   const targets = new Map<Candidate, Target>();
   let used = 0;
-  for (const c of candidates) {
-    if (rank(c) > -Infinity && used < slots) {
+  for (const candidate of candidates) {
+    if (rank(candidate) > -Infinity && used < slots) {
       used++;
-      targets.set(c, 'real');
-    } else targets.set(c, withoutVoice(c));
+      targets.set(candidate, 'real');
+    } else targets.set(candidate, withoutVoice(candidate));
   }
   return targets;
 }

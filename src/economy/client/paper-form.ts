@@ -83,7 +83,7 @@ export class ClauseState {
     this.rule = rule;
   }
   toggle(id: string): void {
-    if (!this.rule.clauses.some((c) => c.id === id)) return;
+    if (!this.rule.clauses.some((clause) => clause.id === id)) return;
     if (this.checked.has(id)) {
       this.checked.delete(id);
       return;
@@ -95,7 +95,7 @@ export class ClauseState {
     return this.checked.size >= this.rule.min;
   }
   get refused(): boolean {
-    return this.rule.clauses.some((c) => c.refused && this.checked.has(c.id));
+    return this.rule.clauses.some((clause) => clause.refused && this.checked.has(clause.id));
   }
 }
 

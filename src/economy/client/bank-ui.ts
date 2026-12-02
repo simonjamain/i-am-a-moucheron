@@ -128,10 +128,10 @@ export class BankUI {
       this.pointer = null;
       this.draw();
       let length = 0;
-      for (let i = 1; i < this.points.length; i++)
+      for (let pointIndex = 1; pointIndex < this.points.length; pointIndex++)
         length += Math.hypot(
-          this.points[i][0] - this.points[i - 1][0],
-          this.points[i][1] - this.points[i - 1][1],
+          this.points[pointIndex][0] - this.points[pointIndex - 1][0],
+          this.points[pointIndex][1] - this.points[pointIndex - 1][1],
         );
       if (length > 0.12) this.submit();
       else this.clear();
@@ -168,7 +168,7 @@ export class BankUI {
     );
     ink.stroke();
     if (this.points.length > 300)
-      this.points = this.points.filter((_, i, a) => i % 2 === 0 || i === a.length - 1);
+      this.points = this.points.filter((point, i, a) => i % 2 === 0 || i === a.length - 1);
   }
   balance() {
     return Math.round((this.snapshot()?.dollars ?? 0) * 100);
@@ -176,7 +176,8 @@ export class BankUI {
   selected() {
     const s = this.selection;
     return (
-      s && this.snapshot()?.bank?.slots.find((l) => l.slot === s.slot && l.serial === s.serial)
+      s &&
+      this.snapshot()?.bank?.slots.find((slot) => slot.slot === s.slot && slot.serial === s.serial)
     );
   }
   canSign() {
@@ -402,8 +403,8 @@ export class BankUI {
       this.root.classList.remove('locked');
       stamp(this.root.querySelector<HTMLElement>('[data-stamp]'), 'APPROUVÉ');
       this.status.textContent = 'SIGNÉ · Capital versé à la caisse commune.';
-    } catch (e) {
-      this.status.textContent = (e as Error).message;
+    } catch (error) {
+      this.status.textContent = (error as Error).message;
       this.clear();
     } finally {
       this.busy = false;

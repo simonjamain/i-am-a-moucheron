@@ -336,7 +336,7 @@ export class GroundDefenseUI {
     this.dot.style.left = 120 + this.dx! + 'px';
     this.dot.style.top = 120 + this.dy! + 'px';
     const sectors = this.tools.map(
-      (_, i) =>
+      (tool, i) =>
         (i === this.sector ? '#53754d' : '#19352fee') +
         ' ' +
         (i * 360) / n +
@@ -592,7 +592,8 @@ export class GroundDefenseUI {
     this.status.disabled = !!c.error || this.busy;
     if (!c.center) return;
     const cmd = c.command as PreviewCommand | undefined;
-    const target = (cmd?.id && snap!.groundDefense.structures.find((s) => s.id === cmd.id)) as
+    const target = (cmd?.id &&
+      snap!.groundDefense.structures.find((structure) => structure.id === cmd.id)) as
       GroundStructure | undefined;
     const kind = target?.kind || this.mode;
     if (['repair', 'remove'].includes(kind)) return;
@@ -903,7 +904,7 @@ export class GroundDefenseUI {
     }
     const T = this.T;
     for (const structure of [
-      ...structures.filter((s) => s.kind !== 'barricade'),
+      ...structures.filter((structure) => structure.kind !== 'barricade'),
       ...wallVisualRuns(structures as (GroundStructure & WallStructure)[]),
     ]) {
       // Occupied fortifications are already rendered with their articulated gun and operator.

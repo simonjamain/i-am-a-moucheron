@@ -22,15 +22,15 @@ export type WallRun<S extends WallStructure> = S & { wholeWall: true };
 
 export function wallVisualRuns<S extends WallStructure>(structures: readonly S[]): WallRun<S>[] {
   const runs = structures
-    .filter((s) => s.kind === 'barricade' && s.hp > 0)
+    .filter((structure) => structure.kind === 'barricade' && structure.hp > 0)
     .map((s): WallRun<S> => ({ ...s, a: [...s.a] as Vec2, b: [...s.b] as Vec2, wholeWall: true }));
   const near = (a: Vec2, b: Vec2): boolean => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-7;
-  for (let i = 0; i < runs.length; i++) {
+  for (let runIndex = 0; runIndex < runs.length; runIndex++) {
     let changed = true;
     while (changed) {
       changed = false;
-      for (let j = i + 1; j < runs.length; j++) {
-        const a = runs[i],
+      for (let j = runIndex + 1; j < runs.length; j++) {
+        const a = runs[runIndex],
           b = runs[j];
         const av: Vec2 = [a.b[0] - a.a[0], a.b[1] - a.a[1]],
           bv: Vec2 = [b.b[0] - b.a[0], b.b[1] - b.a[1]];

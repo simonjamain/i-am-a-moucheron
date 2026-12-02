@@ -51,7 +51,7 @@ export class ServerClock {
   }
   target(): number {
     let best = -Infinity;
-    for (const s of this.samples) if (s.offset > best) best = s.offset;
+    for (const sample of this.samples) if (sample.offset > best) best = sample.offset;
     return best;
   }
   // Server time at local time `local`, monotonic between successive calls.

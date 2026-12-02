@@ -44,9 +44,9 @@ export function impactDamage(speed: number): number {
       ? 100
       : Math.ceil(100 * ((speed - safeImpact) / (fatalImpact - safeImpact)) ** 2);
 }
-export function stepWalkerFall(body: WalkerBody, dt: number): void {
-  const n = Math.max(1, Math.ceil(dt * 240)),
-    h = dt / n,
+export function stepWalkerFall(body: WalkerBody, deltaSeconds: number): void {
+  const n = Math.max(1, Math.ceil(deltaSeconds * 240)),
+    h = deltaSeconds / n,
     f = WALKER_FALL;
   for (let i = 0; i < n; i++) {
     body.canopyInflation = Math.max(

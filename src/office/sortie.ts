@@ -109,7 +109,7 @@ const walkerShape = (radius: number): WalkerShape => ({
 // parachute are field-physics.ts.
 export function stepWalker(
   body: Walker,
-  dt: number,
+  deltaSeconds: number,
   world: WalkerWorld,
   frame: ArenaFrame = OFFICE_FRAME,
 ): WalkerImpact | null {
@@ -132,7 +132,7 @@ export function stepWalker(
   if (!standing) {
     // Falling, rising or under the canopy: the game's rules give the vertical travel.
     const y0 = body.y;
-    stepWalkerFall(body as Walker & { y: number }, dt);
+    stepWalkerFall(body as Walker & { y: number }, deltaSeconds);
     delta.y = body.y - y0;
     body.y = y0;
   }

@@ -43,9 +43,9 @@ export function updateInscriptions(
   pilots: readonly { id: string; name?: string }[],
   canvasFactory: () => HTMLCanvasElement = () => document.createElement('canvas'),
 ): void {
-  const names = vehicle.seats.map((s) => [
-    s.seat,
-    pilots.find((p) => p.id === s.pilot)?.name || '',
+  const names = vehicle.seats.map((seat) => [
+    seat.seat,
+    pilots.find((pilot) => pilot.id === seat.pilot)?.name || '',
   ]);
   const key = JSON.stringify(names);
   if (model.userData.inscriptionKey === key) return;

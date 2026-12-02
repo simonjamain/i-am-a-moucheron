@@ -38,7 +38,7 @@ assert.ok(HITCH_LIMITS.yaw >= Math.PI / 2, 'the trailer can turn by at least 90Â
 // Running gear: the wheels are parts of the model (scripts/split-vehicle-parts.mjs), with
 // their pivot at the centre; the physics reads these pivots and the meshes' size.
 {
-  const wheelPart = (name) => MODEL_DATA.parts.find((p) => p.part === name);
+  const wheelPart = (name) => MODEL_DATA.parts.find((part) => part.part === name);
   const size = (part) => {
     const bytes = Buffer.from(part.positions, 'base64');
     const raw = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);

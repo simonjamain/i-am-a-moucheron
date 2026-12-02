@@ -57,7 +57,7 @@ function simulate({ hz, captured, senderClock = 12345 }) {
     previousAt = now;
   }
   return {
-    jumps: errors.filter((e) => e > 0.04).length,
+    jumps: errors.filter((error) => error > 0.04).length,
     worst: +Math.max(...errors).toFixed(3),
     extrapolated,
     delay: [Math.round(Math.min(...delays)), Math.round(Math.max(...delays))],

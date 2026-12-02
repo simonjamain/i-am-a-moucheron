@@ -134,10 +134,10 @@ export function createAppearancePicker(
   const step = (n: number) => select(nextAppearance(value, n));
   prev.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
-  root.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    step(e.key === 'ArrowLeft' ? -1 : 1);
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    step(event.key === 'ArrowLeft' ? -1 : 1);
   });
   select(value);
   return {
@@ -149,7 +149,7 @@ export function createAppearancePicker(
     },
     select,
     // Called once per game frame, after the frame is rendered, on the home screen.
-    draw(renderer: THREE.WebGPURenderer | null | undefined, dt: number) {
+    draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number) {
       if (!active) return;
       // Software fallback renderer: an opaque selector, the name identifies the choice.
       if (!renderer || !(renderer as { isWebGPURenderer?: boolean }).isWebGPURenderer)
@@ -182,9 +182,9 @@ export function createAppearancePicker(
       camera.lookAt(0, centre, 0);
       camera.updateProjectionMatrix();
       if (character) {
-        yaw += Math.min(0.1, dt || 0) * 0.45;
+        yaw += Math.min(0.1, deltaSeconds || 0) * 0.45;
         character.container.rotation.y = Math.sin(yaw) * 0.6;
-        character.update(dt, {});
+        character.update(deltaSeconds, {});
       }
       const viewport = renderer.getViewport(new T.Vector4()),
         target = renderer.getRenderTarget();

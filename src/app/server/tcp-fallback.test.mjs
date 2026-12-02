@@ -59,9 +59,9 @@ try {
   const synced = await b.request('sync', { state: bj.state, mode: 'foot' });
   assert.ok(synced.rosterRevision !== undefined || synced.$patch, 'sync snapshot over TCP');
   a.send({ ...aj.state, p: [1, 2, 3] });
-  await until(() => b.motions.some((m) => m.peer === aj.id));
-  assert.deepEqual(b.motions.find((m) => m.peer === aj.id).state.p, [1, 2, 3]);
-  assert.ok(!a.motions.some((m) => m.peer === aj.id), 'own motion is skipped');
+  await until(() => b.motions.some((motion) => motion.peer === aj.id));
+  assert.deepEqual(b.motions.find((motion) => motion.peer === aj.id).state.p, [1, 2, 3]);
+  assert.ok(!a.motions.some((motion) => motion.peer === aj.id), 'own motion is skipped');
   const health = await (await fetch('http://' + host + '/healthz')).json();
   assert.equal(health.tcpConnections, 2);
   assert.equal(health.tcpFallback, true);
@@ -103,14 +103,14 @@ try {
     JSON.stringify({
       v: PROTOCOL,
       seq: 1,
-      incarnation: reply.body.snapshot.pilots.find((p) => p.id === udpId).incarnation,
-      occupation: reply.body.snapshot.pilots.find((p) => p.id === udpId).occupation,
+      incarnation: reply.body.snapshot.pilots.find((pilot) => pilot.id === udpId).incarnation,
+      occupation: reply.body.snapshot.pilots.find((pilot) => pilot.id === udpId).occupation,
       mode: 'foot',
       state: { ...reply.body.state, p: [4, 5, 6] },
     }),
   );
-  await until(() => a.motions.some((m) => m.peer === udpId), 5000);
-  assert.deepEqual(a.motions.find((m) => m.peer === udpId).state.p, [4, 5, 6]);
+  await until(() => a.motions.some((motion) => motion.peer === udpId), 5000);
+  assert.deepEqual(a.motions.find((motion) => motion.peer === udpId).state.p, [4, 5, 6]);
   const before = udpBatches;
   b.send({ ...bj.state, p: [7, 8, 9] });
   await until(() => udpBatches > before, 5000);
@@ -147,8 +147,8 @@ try {
     await closed.close();
   }
 } finally {
-  for (const c of clients) c.stop();
-  for (const pc of natives) pc.close();
+  for (const client of clients) client.stop();
+  for (const native of natives) native.close();
   await app.close();
   cleanup();
 }

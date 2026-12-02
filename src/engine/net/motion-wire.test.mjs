@@ -151,10 +151,10 @@ const entries = Array.from({ length: 49 }, (_, i) => {
 const chunks = encodeMotionBatch(5000, entries);
 assert.ok(chunks.length > 1);
 assert.ok(
-  chunks.every((c) => c.length <= MOTION_BATCH_BYTES),
+  chunks.every((chunk) => chunk.length <= MOTION_BATCH_BYTES),
   'chunks fit the UDP payload',
 );
-const received = chunks.flatMap((c) => decodeMotionBatch(c.buffer.slice(0)).entries);
+const received = chunks.flatMap((chunk) => decodeMotionBatch(chunk.buffer.slice(0)).entries);
 assert.equal(received.length, 49);
 received.forEach((e, i) => {
   assert.equal(e.peer, entries[i].peer, 'motion index on 2 bytes');

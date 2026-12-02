@@ -154,21 +154,21 @@ export function createPurgatoryFrame(ctx: any) {
   // The soul jumps and walks exactly like the office walker (src/office/sortie.ts stepWalker).
   function jumpPurgatory() {
     const self = ctx.soulArena?.bodies.find(
-      (b: any) => b.kind === 'player' && b.entity === ctx.id && !b.gone,
+      (body: any) => body.kind === 'player' && body.entity === ctx.id && !body.gone,
     );
     return !!self && jumpWalker(self);
   }
-  function physicalPurgatory(dt: any, now: any) {
+  function physicalPurgatory(deltaSeconds: any, now: any) {
     if (!ctx.soulArena || !ctx.snap) return;
     const self = ctx.soulArena.bodies.find(
-      (b: any) => b.kind === 'player' && b.entity === ctx.id && !b.gone,
+      (body: any) => body.kind === 'player' && body.entity === ctx.id && !body.gone,
     );
     if (!self) return;
     self.input = soulIntent();
     self.inputAt = ctx.soulArena.time;
     ctx.remoteBodies(ctx.soulArena, 'soul');
-    advancePurgatory(ctx.soulArena, ctx.soulArena.time + dt * 1000, ctx.id);
-    stepWalker(self, dt, ctx.walkers(), PURGATORY_FRAME);
+    advancePurgatory(ctx.soulArena, ctx.soulArena.time + deltaSeconds * 1000, ctx.id);
+    stepWalker(self, deltaSeconds, ctx.walkers(), PURGATORY_FRAME);
 
     ctx.soulBody = { x: self.x, z: self.z, vx: self.vx, vz: self.vz, face: self.face };
     for (const event of ctx.snap.arena?.events || [])
@@ -179,7 +179,7 @@ export function createPurgatoryFrame(ctx: any) {
       }
     // Saint Pierre walks behind the counter to the window he serves.
     const served = deskOccupant(ctx.soulArena);
-    ctx.purgatory.update(dt, now, {
+    ctx.purgatory.update(deltaSeconds, now, {
       saintX: saintWindowX(served),
       vip: !!self.vip,
       servedAt: served ? { x: served.x, z: served.z } : null,
@@ -187,61 +187,70 @@ export function createPurgatoryFrame(ctx: any) {
       ...staffSouls(ctx.soulArena),
     });
     const active = new Set();
-    for (const b of ctx.soulArena.bodies) {
-      if (b.gone || isStaff(b.enemyType)) continue;
-      active.add(b.id);
-      let g = ctx.soulMeshes.get(b.id);
+    for (const body of ctx.soulArena.bodies) {
+      if (body.gone || isStaff(body.enemyType)) continue;
+      active.add(body.id);
+      let g = ctx.soulMeshes.get(body.id);
       if (!g) {
         g =
-          b.kind === 'player'
-            ? ctx.makeWalker(b.entity, WALK_WORLDS.purgatory)
-            : soulInsect(b.enemyType);
-        g.position.copy(ctx.purgWorld(b));
+          body.kind === 'player'
+            ? ctx.makeWalker(body.entity, WALK_WORLDS.purgatory)
+            : soulInsect(body.enemyType);
+        g.position.copy(ctx.purgWorld(body));
         ctx.purgScene.add(g);
-        ctx.soulMeshes.set(b.id, g);
+        ctx.soulMeshes.set(body.id, g);
       }
-      const floorY = b.y ?? PURGATORY_FRAME.originY;
-      const at = ctx.purgWorld(b);
-      g.position.x += (at.x - g.position.x) * (1 - Math.exp(-20 * dt));
-      g.position.z += (at.z - g.position.z) * (1 - Math.exp(-20 * dt));
+      const floorY = body.y ?? PURGATORY_FRAME.originY;
+      const at = ctx.purgWorld(body);
+      g.position.x += (at.x - g.position.x) * (1 - Math.exp(-20 * deltaSeconds));
+      g.position.z += (at.z - g.position.z) * (1 - Math.exp(-20 * deltaSeconds));
       // Height is not eased for our own body (it is simulated every frame): a jump keeps its apex.
-      if (b.kind === 'player')
+      if (body.kind === 'player')
         g.position.y =
-          b.entity === ctx.id
+          body.entity === ctx.id
             ? floorY
-            : g.position.y + (floorY - g.position.y) * (1 - Math.exp(-30 * dt));
-      if (b.kind === 'player') {
-        const speed = ctx.poseWalker(g, b, dt, {
-          falling: b.grounded === false,
-          vy: (b.vy || 0) / MAP.ratio,
+            : g.position.y + (floorY - g.position.y) * (1 - Math.exp(-30 * deltaSeconds));
+      if (body.kind === 'player') {
+        const speed = ctx.poseWalker(g, body, deltaSeconds, {
+          falling: body.grounded === false,
+          vy: (body.vy || 0) / MAP.ratio,
         });
-        if (b.grounded !== false)
-          ctx.walkerSteps(b, speed, ctx.purgWorld(b, 0.1), 'step:' + b.id, 6);
+        if (body.grounded !== false)
+          ctx.walkerSteps(body, speed, ctx.purgWorld(body, 0.1), 'step:' + body.id, 6);
       } else {
         // Insects hover in the queue.
-        g.rotation.x = Math.sin(now * 0.009 + b.id) * 0.06;
+        g.rotation.x = Math.sin(now * 0.009 + body.id) * 0.06;
         g.position.y =
-          ctx.purgatory.hover + Math.sin(now * 0.008 + b.id) * 0.08 * PURGATORY_FRAME.unit;
+          ctx.purgatory.hover + Math.sin(now * 0.008 + body.id) * 0.08 * PURGATORY_FRAME.unit;
       }
     }
-    for (const b of ctx.soulArena.bodies)
-      if (b.kind === 'enemy' && !b.gone && !isStaff(b.enemyType)) {
-        const g = ctx.soulMeshes.get(b.id);
+    for (const body of ctx.soulArena.bodies)
+      if (body.kind === 'enemy' && !body.gone && !isStaff(body.enemyType)) {
+        const g = ctx.soulMeshes.get(body.id);
         // A long queue stands still beyond the first places, which are the ones in view.
-        if (b.z < ctx.ANIMATED_QUEUE)
-          g?.userData.animate?.(dt, { speed: walkSpeed(WALK_WORLDS.purgatory, b) });
+        if (body.z < ctx.ANIMATED_QUEUE)
+          g?.userData.animate?.(deltaSeconds, { speed: walkSpeed(WALK_WORLDS.purgatory, body) });
         if (g)
-          ctx.soulStatus.update(b.id, g, b.health, b.maxHealth || 100, ctx.purgCamera, now / 1000);
+          ctx.soulStatus.update(
+            body.id,
+            g,
+            body.health,
+            body.maxHealth || 100,
+            ctx.purgCamera,
+            now / 1000,
+          );
       }
     const statusKeep = new Set(
-      ctx.soulArena.bodies.filter((b: any) => b.kind === 'enemy' && !b.gone).map((b: any) => b.id),
+      ctx.soulArena.bodies
+        .filter((body: any) => body.kind === 'enemy' && !body.gone)
+        .map((b: any) => b.id),
     );
     ctx.staffStatus(ctx.soulArena, ctx.purgCamera, now, statusKeep);
     ctx.soulStatus.keep(statusKeep);
-    for (const [k, g] of ctx.soulMeshes)
+    for (const [k, soulMesh] of ctx.soulMeshes)
       if (!active.has(k)) {
-        ctx.purgScene.remove(g);
-        g.traverse((o: any) => {
+        ctx.purgScene.remove(soulMesh);
+        soulMesh.traverse((o: any) => {
           // The player character's geometry and texture are shared by everyone.
           if (o.userData.meshyShared) return;
           o.geometry?.dispose();
@@ -251,7 +260,7 @@ export function createPurgatoryFrame(ctx: any) {
       }
     const rendered =
       ctx.soulMeshes.get(self.id)?.position || new T.Vector3().copy(ctx.purgWorld(self));
-    ctx.groundCamera(ctx.purgCamera, rendered, dt, true);
+    ctx.groundCamera(ctx.purgCamera, rendered, deltaSeconds, true);
     renderPurgatory();
   }
   // Targets of shots in Saint Pierre's sky (docs/purgatory-sky.md), drawn only there.
@@ -259,14 +268,16 @@ export function createPurgatoryFrame(ctx: any) {
     if (!ctx.skyView || !ctx.snap?.arena) return [];
     const u = PURGATORY_FRAME.unit,
       out = [];
-    for (const b of ctx.snap.arena.bodies) {
-      if (b.gone || b.kind !== 'enemy' || isStaff(b.enemyType)) continue;
-      const g = ctx.soulMeshes.get(b.id);
-      const c = g ? g.position : new T.Vector3().copy(ctx.purgWorld(b)).setY(ctx.purgatory.hover);
-      out.push({ kind: 'soul', key: b.id, center: c.toArray(), radius: 0.8 * u, staff: false });
+    for (const body of ctx.snap.arena.bodies) {
+      if (body.gone || body.kind !== 'enemy' || isStaff(body.enemyType)) continue;
+      const g = ctx.soulMeshes.get(body.id);
+      const c = g
+        ? g.position
+        : new T.Vector3().copy(ctx.purgWorld(body)).setY(ctx.purgatory.hover);
+      out.push({ kind: 'soul', key: body.id, center: c.toArray(), radius: 0.8 * u, staff: false });
     }
     for (const role of STAFF_ROLES) {
-      const soul = ctx.snap.arena.bodies.find((b: any) => !b.gone && b.enemyType === role);
+      const soul = ctx.snap.arena.bodies.find((body: any) => !body.gone && body.enemyType === role);
       if (!soul && ctx.snap.staff?.[role]?.down) continue;
       const c = (role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard)
         .getWorldPosition(new T.Vector3())
@@ -297,13 +308,13 @@ export function createPurgatoryFrame(ctx: any) {
     if (targets.length) ctx.action('purgatory-hit', { shot, targets });
   }
   async function enterPurgatory() {
-    const self = ctx.snap?.pilots.find((p: any) => p.id === ctx.id);
+    const self = ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id);
     if (ctx.enteringPurgatory || !self?.state.awaitingPurgatory) return;
     ctx.enteringPurgatory = true;
     try {
       ctx.accept(await ctx.api('enter-purgatory', { id: ctx.id, incarnation: self.incarnation }));
-    } catch (e: any) {
-      ctx.notify(e.message, 3);
+    } catch (error: any) {
+      ctx.notify(error.message, 3);
       if (ctx.deathSequence) ctx.deathSequence.sent = false; // tried again next frame
     } finally {
       ctx.enteringPurgatory = false;
@@ -329,21 +340,22 @@ export function createPurgatoryFrame(ctx: any) {
     // Sized in the purgatory's local units, drawn in the world.
     outer.scale.setScalar(PURGATORY_FRAME.unit);
     outer.userData.disposables = model.userData.disposables;
-    outer.userData.animate = (dt: any, info: any) => model.userData.animate?.(dt, info);
+    outer.userData.animate = (deltaSeconds: any, info: any) =>
+      model.userData.animate?.(deltaSeconds, info);
     return outer;
   }
   /** Saint Pierre's and the guard's souls in the queue, when killed (docs/purgatory-sky.md). */
   function staffSouls(arena: any) {
     const soul = (role: any) => {
-      const b = arena?.bodies.find((b: any) => !b.gone && b.enemyType === role);
+      const b = arena?.bodies.find((body: any) => !body.gone && body.enemyType === role);
       return b ? { x: b.x, z: b.z, face: b.face } : null;
     };
     return { saintSoul: soul('saint'), guardSoul: soul('vipGuard') };
   }
-  function observedPurgatory(dt: any) {
+  function observedPurgatory(deltaSeconds: any) {
     const arena = ctx.snap?.arena;
     const served = arena ? deskOccupant(arena) : null;
-    ctx.purgatory.update(dt, performance.now(), {
+    ctx.purgatory.update(deltaSeconds, performance.now(), {
       saintX: saintWindowX(served),
       vip: false,
       servedAt: served ? { x: served.x, z: served.z } : null,
@@ -368,8 +380,9 @@ export function createPurgatoryFrame(ctx: any) {
       model.position.copy(ctx.purgWorld(body));
       if (body.kind === 'player') model.position.y = body.y ?? PURGATORY_FRAME.originY;
       else model.position.y = ctx.purgatory.hover;
-      if (body.kind === 'player') ctx.poseWalker(model, body, dt);
-      else model.userData.animate?.(dt, { speed: walkSpeed(WALK_WORLDS.purgatory, body) });
+      if (body.kind === 'player') ctx.poseWalker(model, body, deltaSeconds);
+      else
+        model.userData.animate?.(deltaSeconds, { speed: walkSpeed(WALK_WORLDS.purgatory, body) });
     }
     for (const [key, model] of ctx.soulMeshes)
       if (!active.has(key)) {

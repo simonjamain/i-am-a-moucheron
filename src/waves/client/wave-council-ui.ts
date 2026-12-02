@@ -123,17 +123,17 @@ export class WaveCouncilUI {
         col.append(
           this.element('strong', '+' + Number(time.toFixed(2)).toLocaleString('fr-FR') + ' s'),
         );
-        for (const g of groups) {
+        for (const group of groups) {
           col.append(
             this.element(
               'span',
-              speciesSymbols[g.type] +
+              speciesSymbols[group.type] +
                 ' ' +
-                ENEMY_TYPES[g.type].name +
+                ENEMY_TYPES[group.type].name +
                 ' ×' +
-                g.count +
+                group.count +
                 ' · ' +
-                entranceLabel(g),
+                entranceLabel(group),
             ),
           );
         }

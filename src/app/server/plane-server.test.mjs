@@ -128,5 +128,5 @@ for (const [name, motion, airborne] of [
   );
   if (airborne) assert.equal(walker().vz, motion.v[2], name + ': carries the speed');
 }
-game.rooms.forEach((r) => r.ecsHost?.dispose());
+game.rooms.forEach((room) => room.ecsHost?.dispose());
 console.log('test-plane-server ok');

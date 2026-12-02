@@ -145,7 +145,7 @@ export function prepareRoster(
   }
   const grow = (type: EnemyType, count: number): void => {
     // Small remainders of a swarm species join an existing pack of that species.
-    const target = packs.findLast((p) => p.type === type)!;
+    const target = packs.findLast((pack) => pack.type === type)!;
     target.count += count;
     remaining -= ENEMY_TYPES[type].power * count;
     planned += count;
@@ -178,15 +178,16 @@ export function prepareRoster(
     if (!eligible.length) break;
     const open = eligible.filter(
       (type) =>
-        !PACKS[type]!.groups || packs.filter((p) => p.type === type).length < PACKS[type]!.groups!,
+        !PACKS[type]!.groups ||
+        packs.filter((pack) => pack.type === type).length < PACKS[type]!.groups!,
     );
     const choices = open.length ? open : eligible;
     let type: EnemyType;
     if (spare > 0) {
       // Stronger species are drawn more often as the budget grows.
-      const weights = choices.map((t) => ENEMY_TYPES[t].power ** 0.5);
+      const weights = choices.map((choice) => ENEMY_TYPES[choice].power ** 0.5);
       let roll = (draw(1000) / 1000) * weights.reduce((a, b) => a + b, 0);
-      type = choices.find((t, i) => (roll -= weights[i]) < 0) || choices.at(-1)!;
+      type = choices.find((choice, i) => (roll -= weights[i]) < 0) || choices.at(-1)!;
     } else type = eligible.reduce((a, b) => (ENEMY_TYPES[a].power >= ENEMY_TYPES[b].power ? a : b));
     const cost = ENEMY_TYPES[type].power;
     const count = Math.min(
@@ -194,9 +195,14 @@ export function prepareRoster(
       Math.max(1, spare > 0 ? spare : slots),
       packSize(type, budget, draw),
     );
-    if (SWARM_TYPES.has(type) && count < PACKS[type]!.min && packs.some((p) => p.type === type)) {
+    if (
+      SWARM_TYPES.has(type) &&
+      count < PACKS[type]!.min &&
+      packs.some((pack) => pack.type === type)
+    ) {
       // A swarm never outgrows its maximum: that species is done for this wave.
-      if (packs.findLast((p) => p.type === type)!.count + count > PACKS[type]!.max) full.add(type);
+      if (packs.findLast((pack) => pack.type === type)!.count + count > PACKS[type]!.max)
+        full.add(type);
       else grow(type, count);
       continue;
     }
@@ -209,42 +215,42 @@ export function prepareRoster(
   // maximum) boosts the colossus: a pack of the strongest species present.
   const weakest = Math.min(...types.map((type) => ENEMY_TYPES[type].power));
   if (remaining >= ENEMY_TYPES[top].power) {
-    if (!packs.some((p) => p.type === top)) pack(top, 1, spawn);
+    if (!packs.some((pack) => pack.type === top)) pack(top, 1, spawn);
   }
   if (remaining > 0 && (remaining >= weakest || MAX_WAVE_POPULATION - planned <= 0)) {
     const strongest = packs.reduce((a, b) =>
       ENEMY_TYPES[a.type].power >= ENEMY_TYPES[b.type].power ? a : b,
     );
-    const colossus = packs.findLast((p) => p.type === strongest.type)!;
+    const colossus = packs.findLast((pack) => pack.type === strongest.type)!;
     colossus.boost = 1 + remaining / (colossus.count * ENEMY_TYPES[colossus.type].power);
     remaining = 0;
   }
   // Phase 2: members of a pack are contiguous, so ids follow pack order.
   const roster: PreparedEnemy[] = [];
-  packs.forEach((p, group) => {
-    const profile = ENEMY_TYPES[p.type];
+  packs.forEach((pack, group) => {
+    const profile = ENEMY_TYPES[pack.type];
     const draft = {
-      type: p.type,
+      type: pack.type,
       ...profile,
-      hp: profile.hp * (p.boost || 1),
-      power: profile.power * (p.boost || 1),
+      hp: profile.hp * (pack.boost || 1),
+      power: profile.power * (pack.boost || 1),
       group,
-      portalIndex: p.portalIndex,
-      routeSeed: p.routeSeed,
-      branch: p.branch,
+      portalIndex: pack.portalIndex,
+      routeSeed: pack.routeSeed,
+      branch: pack.branch,
       approach: 'full',
-      spawn: p.spawn,
+      spawn: pack.spawn,
       entryHold: holdFor(profile),
       travelSpeed: profile.speedMps,
     };
     const base = Object.assign(draft, { duration: draft.entryHold + routeDuration(draft) });
-    for (let member = 0; member < p.count; member++) {
+    for (let member = 0; member < pack.count; member++) {
       const id = roster.length;
       roster.push({
         ...base,
         id,
         sourceId: id,
-        phase: ((member + draw(1000) / 1000) * Math.PI * 2) / p.count,
+        phase: ((member + draw(1000) / 1000) * Math.PI * 2) / pack.count,
       });
     }
   });

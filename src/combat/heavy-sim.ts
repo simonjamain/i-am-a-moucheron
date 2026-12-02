@@ -181,31 +181,34 @@ export function stepHeavy(
       consider(a[1] / Math.max(1e-12, a[1] - b[1]), { solid: true, normal: [0, 1, 0] });
     const frames = world.frames(projectile.updated, projectile);
     const crossings: { t: number; index: number; p: number[] }[] = [];
-    for (let i = 0; i < frames.length; i++) {
-      if (!frames[i] || world.killed(i)) continue;
-      const radius = enemyRadius(world.roster[i]!);
+    for (let frameIndex = 0; frameIndex < frames.length; frameIndex++) {
+      if (!frames[frameIndex] || world.killed(frameIndex)) continue;
+      const radius = enemyRadius(world.roster[frameIndex]!);
       // Cheap swept-AABB rejection before the exact segment/sphere calculation.
-      const frame = frames[i]!;
+      const frame = frames[frameIndex]!;
       if (!sweptSphereMayTouch(a, b, frame.p, radius)) continue;
       const t = segmentSphere(a, b, frame.p, radius);
       // The armour-piercing shell goes through enemies: it only notes them
       // (once each, where they stood) and flies on until a wall or a vehicle.
       if (projectile.weapon === 'ap') {
-        if (t !== null && t >= 0 && t <= 1 && !projectile.pierced?.[i])
-          crossings.push({ t, index: i, p: frame.p });
-      } else consider(t, { enemy: i, centre: skids ? frame.p : undefined });
+        if (t !== null && t >= 0 && t <= 1 && !projectile.pierced?.[frameIndex])
+          crossings.push({ t, index: frameIndex, p: frame.p });
+      } else consider(t, { enemy: frameIndex, centre: skids ? frame.p : undefined });
     }
-    for (const v of world.vehicles)
-      if (v.id !== projectile.vehicle && v.state.hp > 0)
-        consider(segmentSphere(a, b, v.state.p, MAP.metres(VEHICLES[v.type].span * 0.3)), {
-          vehicle: v.id,
-          kind: v.type,
-          centre: skids ? v.state.p : undefined,
-        });
-    for (const p of world.players)
+    for (const vehicle of world.vehicles)
+      if (vehicle.id !== projectile.vehicle && vehicle.state.hp > 0)
+        consider(
+          segmentSphere(a, b, vehicle.state.p, MAP.metres(VEHICLES[vehicle.type].span * 0.3)),
+          {
+            vehicle: vehicle.id,
+            kind: vehicle.type,
+            centre: skids ? vehicle.state.p : undefined,
+          },
+        );
+    for (const player of world.players)
       // A fixed gun's own crew stands behind the muzzle, never in its path.
-      if (p.id !== projectile.shooter)
-        consider(segmentSphere(a, b, p.p, MAP.metres(0.6)), { player: p.id });
+      if (player.id !== projectile.shooter)
+        consider(segmentSphere(a, b, player.p, MAP.metres(0.6)), { player: player.id });
     // Each crossed enemy takes the shell's remaining damage on contact, then
     // the shell keeps 80 % of it for the next one. Enemies behind the wall or
     // vehicle that stops the shell in this step are not reached.
@@ -394,16 +397,16 @@ function stepProximity(
       if (!own && contact !== null && (!armed || contact < armed.t - 1e-12))
         consider(contact, 'inert');
       if (armed) {
-        const start = previous.map((v, i) => v + (centre[i] - v) * armed.t);
+        const start = previous.map((previou, i) => previou + (centre[i] - previou) * armed.t);
         const relativeEnd = b.map((v, i) => v - (centre[i] - start[i]));
         const t = closestSphereProximity(armed.a, relativeEnd, start, size, radius);
         if (t !== null) consider(armed.t + t * (1 - armed.t), 'fuse');
       }
     };
-    frames.forEach((f, i) => {
-      if (f && !world.killed(i))
+    frames.forEach((frame, i) => {
+      if (frame && !world.killed(i))
         sphere(
-          f.p,
+          frame.p,
           MAP.metres(
             world.roster[i]!.size *
               0.7 *
@@ -411,25 +414,29 @@ function stepProximity(
                 (world.roster[i]!.type === 'midge' ? 1.2 : 1)),
           ),
           false,
-          previousFrames[i]?.p || f.p,
+          previousFrames[i]?.p || frame.p,
         );
     });
-    for (const v of world.vehicles)
-      if (v.state.hp > 0) {
-        const contact = sweptVehicle(a, b, v, 0);
+    for (const vehicle of world.vehicles)
+      if (vehicle.state.hp > 0) {
+        const contact = sweptVehicle(a, b, vehicle, 0);
         if (
-          v.id !== projectile.vehicle &&
+          vehicle.id !== projectile.vehicle &&
           contact !== null &&
           (!armed || contact < armed.t - 1e-12)
         )
           consider(contact, 'inert');
         if (armed) {
-          const t = sweptVehicle(armed.a, b, v, radius, true);
+          const t = sweptVehicle(armed.a, b, vehicle, radius, true);
           if (t !== null) consider(armed.t + t * (1 - armed.t), 'fuse');
         }
       }
-    for (const p of world.players)
-      sphere(p.p, MAP.metres(0.6), projectile.station != null && p.id === projectile.shooter);
+    for (const player of world.players)
+      sphere(
+        player.p,
+        MAP.metres(0.6),
+        projectile.station != null && player.id === projectile.shooter,
+      );
     for (const e of world.equipment)
       sphere(
         [e.x, e.y + MAP.metres(1), e.z],
@@ -497,20 +504,20 @@ export function heavyImpact(
   if (direct && hit.enemy !== undefined) enemy(hit.enemy, profile.damage * projectile.bonus!);
   if (direct && hit.vehicle)
     report.vehicles.push([hit.vehicle, profile.damage * projectile.bonus!]);
-  frames.forEach((f, i) => {
-    if (f && !(direct && hit.enemy === i)) {
-      const n = damage(f.p);
+  frames.forEach((frame, i) => {
+    if (frame && !(direct && hit.enemy === i)) {
+      const n = damage(frame.p);
       if (n) enemy(i, n);
     }
   });
-  for (const v of world.vehicles)
-    if (v.state.hp > 0 && !(direct && hit.vehicle === v.id)) {
-      const n = damage(v.state.p);
-      if (n) report.vehicles.push([v.id, n]);
+  for (const vehicle of world.vehicles)
+    if (vehicle.state.hp > 0 && !(direct && hit.vehicle === vehicle.id)) {
+      const n = damage(vehicle.state.p);
+      if (n) report.vehicles.push([vehicle.id, n]);
     }
-  for (const p of world.players) {
-    const n = damage(p.p);
-    if (n) report.players.push([p.id, n]);
+  for (const player of world.players) {
+    const n = damage(player.p);
+    if (n) report.players.push([player.id, n]);
   }
   return report;
 }

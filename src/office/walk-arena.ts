@@ -270,63 +270,65 @@ export function advanceArena(
       dt = ms / 1000,
       now = a.time + ms;
     const intents = rules.steer?.(a, now);
-    for (const b of a.bodies) {
-      if (b.gone || b.fixed || !owned(b)) continue;
+    for (const body of a.bodies) {
+      if (body.gone || body.fixed || !owned(body)) continue;
       let dx = 0,
         dz = 0;
-      if (b.kind === 'enemy') {
-        const intent = intents?.get(b.id);
+      if (body.kind === 'enemy') {
+        const intent = intents?.get(body.id);
         if (intent) ({ x: dx, z: dz } = intent);
-      } else if (now - b.inputAt < INPUT_TIMEOUT) {
-        dx = b.input.x;
-        dz = b.input.z;
+      } else if (now - body.inputAt < INPUT_TIMEOUT) {
+        dx = body.input.x;
+        dz = body.input.z;
       }
       const n = Math.max(1, Math.hypot(dx, dz));
       dx /= n;
       dz /= n;
-      if (dx || dz) b.face = Math.atan2(dx, dz);
-      else if (b.kind === 'enemy') b.face = Math.PI;
+      if (dx || dz) body.face = Math.atan2(dx, dz);
+      else if (body.kind === 'enemy') body.face = Math.PI;
       // A jump keeps the ground's control and speed limit; only a real fall (faster than a jump
       // ever comes down) is free fall.
       const airborne =
-        !!vertical && b.grounded === false && (b.vy ?? 0) < -WALKER_FREEFALL_SPEED * MAP.ratio;
-      const accel = b.kind === 'enemy' ? (rules.npcAcceleration ?? 14) : rules.acceleration,
-        drag = airborne ? (b.parachute ? PARACHUTE_DRAG : FREE_FALL_DRAG) : DRAG;
-      b.vx = (b.vx + dx * accel * dt) * Math.exp(-drag * dt);
-      b.vz = (b.vz + dz * accel * dt) * Math.exp(-drag * dt);
-      const speed = Math.hypot(b.vx, b.vz),
+        !!vertical &&
+        body.grounded === false &&
+        (body.vy ?? 0) < -WALKER_FREEFALL_SPEED * MAP.ratio;
+      const accel = body.kind === 'enemy' ? (rules.npcAcceleration ?? 14) : rules.acceleration,
+        drag = airborne ? (body.parachute ? PARACHUTE_DRAG : FREE_FALL_DRAG) : DRAG;
+      body.vx = (body.vx + dx * accel * dt) * Math.exp(-drag * dt);
+      body.vz = (body.vz + dz * accel * dt) * Math.exp(-drag * dt);
+      const speed = Math.hypot(body.vx, body.vz),
         maxSpeed = airborne ? MAX_AIR_SPEED : MAX_SPEED;
       if (speed > maxSpeed) {
-        b.vx *= maxSpeed / speed;
-        b.vz *= maxSpeed / speed;
+        body.vx *= maxSpeed / speed;
+        body.vz *= maxSpeed / speed;
       }
-      b.x += b.vx * dt;
-      b.z += b.vz * dt;
+      body.x += body.vx * dt;
+      body.z += body.vz * dt;
     }
     const bounds = a.bounds || rules.bounds?.(a) || DEFAULT_BOUNDS;
     for (let pass = 0; pass < 3; pass++) {
       // Broad phase: most pairs are far apart, so the cheap planar test comes before the call.
       // Fixed bodies (queue places) meet only the bodies that move: the pairs among them are not tried.
       const bodies = a.bodies;
-      for (let i = 0; i < bodies.length; i++) {
-        const p = bodies[i];
+      for (let bodyIndex = 0; bodyIndex < bodies.length; bodyIndex++) {
+        const p = bodies[bodyIndex];
         if (p.fixed) continue;
         for (let j = 0; j < bodies.length; j++) {
           const q = bodies[j];
-          if (j === i || (!q.fixed && j < i)) continue;
+          if (j === bodyIndex || (!q.fixed && j < bodyIndex)) continue;
           const reach = p.r + q.r;
           if (Math.abs(q.x - p.x) >= reach || Math.abs(q.z - p.z) >= reach) continue;
           collide(p, q, owned, vertical || 1);
         }
       }
-      for (const b of a.bodies) {
-        if (b.fixed || !owned(b)) continue;
-        rules.constrain?.(a, b);
-        keepInside(b, bounds);
+      for (const body of a.bodies) {
+        if (body.fixed || !owned(body)) continue;
+        rules.constrain?.(a, body);
+        keepInside(body, bounds);
         for (const o of a.obstacles || []) {
-          if (Number.isFinite(o.y) && Math.abs((b.y ?? o.y!) - o.y!) > 1.7 * (vertical || 1))
+          if (Number.isFinite(o.y) && Math.abs((body.y ?? o.y!) - o.y!) > 1.7 * (vertical || 1))
             continue;
-          if (!rules.passes?.(b, o)) pushOutOf(b, o);
+          if (!rules.passes?.(body, o)) pushOutOf(body, o);
         }
       }
     }
@@ -414,24 +416,25 @@ export function mergeOwnedArena(
   const a = structuredClone(snapshot);
   if (!previous || a.epoch !== previous.epoch) return a;
   a.time = previous.time;
-  for (const b of a.bodies) {
-    const old = previous.bodies.find((p) => p.id === b.id && p.entity === b.entity);
+  for (const body of a.bodies) {
+    const old = previous.bodies.find((p) => p.id === body.id && p.entity === body.entity);
     if (
       old &&
-      (b.entity === entity || (b.kind === 'enemy' && a.host === entity && previous.host === entity))
+      (body.entity === entity ||
+        (body.kind === 'enemy' && a.host === entity && previous.host === entity))
     ) {
       const metadata = {
-        health: b.health,
-        maxHealth: b.maxHealth,
-        enemyType: b.enemyType,
-        vip: b.vip,
+        health: body.health,
+        maxHealth: body.maxHealth,
+        enemyType: body.enemyType,
+        vip: body.vip,
       };
-      const paper = b.paper,
-        gone = b.gone;
-      Object.assign(b, structuredClone(old));
-      Object.assign(b, metadata);
-      b.paper = paper;
-      b.gone = b.kind === 'enemy' ? gone || old.gone : gone;
+      const paper = body.paper,
+        gone = body.gone;
+      Object.assign(body, structuredClone(old));
+      Object.assign(body, metadata);
+      body.paper = paper;
+      body.gone = body.kind === 'enemy' ? gone || old.gone : gone;
     }
   }
   return a;
@@ -448,7 +451,7 @@ export function relayBodyReport(
   actor.inputAt = now;
   if (a.host === actor.entity)
     for (const motion of (report.npcs || []).slice(0, 100)) {
-      const b = a.bodies.find((b) => b.id === motion.id && b.kind === 'enemy');
+      const b = a.bodies.find((body) => body.id === motion.id && body.kind === 'enemy');
       if (b && acceptBodyMotion(b, motion)) {
         if (!b.gone && motion.gone)
           a.events.push({ id: ++a.eventSeq, at: now, kind: 'stamp', target: b.id, x: 0, z: -1 });

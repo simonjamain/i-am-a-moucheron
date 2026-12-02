@@ -18,9 +18,9 @@ export const purgatoryMethods = {
     const rows = values(room.souls).filter((s: any) => s.realm === realm && s.status === 'waiting');
     // Staff souls always walk the queue (shown before the insects).
     const shown = [
-      ...rows.filter((s: any) => s.kind === 'player'),
-      ...rows.filter((s: any) => isStaff(s.enemy_type)),
-      ...rows.filter((s: any) => s.kind === 'enemy' && !isStaff(s.enemy_type)),
+      ...rows.filter((row: any) => row.kind === 'player'),
+      ...rows.filter((row: any) => isStaff(row.enemy_type)),
+      ...rows.filter((row: any) => row.kind === 'enemy' && !isStaff(row.enemy_type)),
     ];
     const ids = new Set(shown.map((s: any) => s.id));
     a.bodies = (a.bodies || []).filter((b: any) => ids.has(b.id));
@@ -28,7 +28,7 @@ export const purgatoryMethods = {
     a.eventSeq ??= 0;
     a.time ??= now;
     for (const [i, s] of shown.entries()) {
-      let b = a.bodies.find((b: any) => b.id === s.id);
+      let b = a.bodies.find((body: any) => body.id === s.id);
       if (!b) {
         b = createSoul(s, i, now);
         // Players appear by the sofa on the VIP side, from where both queues show; one
@@ -63,9 +63,10 @@ export const purgatoryMethods = {
         .sort()[0] || null;
     if (!a.host) advancePurgatory(a, now);
     else a.time = now;
-    const body = player && a.bodies.find((b: any) => b.entity === player.id && b.kind === 'player');
+    const body =
+      player && a.bodies.find((body: any) => body.entity === player.id && body.kind === 'player');
     if (body) relayBodyReport(a, body, report, now);
-    for (const b of a.bodies) if (b.gone) this.releaseSoul(room, room.souls.get(b.id));
+    for (const body of a.bodies) if (body.gone) this.releaseSoul(room, room.souls.get(body.id));
     a.desk = deskOccupant(a)?.id ?? null;
     a.events = a.events.slice(-128);
     a.revision = (a.revision || 0) + 1;

@@ -67,10 +67,14 @@ export const groundMethods = {
   advanceSentries(this: any, room: any, now: any) {
     if (
       room.phase !== 'combat' ||
-      !room.groundDefense.structures.some((s: any) => isTurret(s.kind) && s.hp > 0 && s.ammo >= 1)
+      !room.groundDefense.structures.some(
+        (structure: any) => isTurret(structure.kind) && structure.hp > 0 && structure.ammo >= 1,
+      )
     )
       return;
-    const gatling = room.groundDefense.structures.some((s: any) => s.kind === 'gatling');
+    const gatling = room.groundDefense.structures.some(
+      (structure: any) => structure.kind === 'gatling',
+    );
     if (now - room.sentryClock < (gatling ? GATLING.intervalMs / 2 : SENTRY.intervalMs)) return;
     room.sentryClock = now;
     const plan = this.plan(room);

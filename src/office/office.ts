@@ -39,7 +39,7 @@ export function createOffice(T: Three, scene: THREE.Scene, { box, cyl }: Station
   lightRoom(
     T,
     scene,
-    lamps.some((l) => l.kind === 'fan'),
+    lamps.some((lamp) => lamp.kind === 'fan'),
   );
   addOfficeLights(T, lamps, root);
   for (const p of layoutPieces(layout)) {
@@ -68,12 +68,12 @@ export function createOffice(T: Three, scene: THREE.Scene, { box, cyl }: Station
   // Pack models are instanced per model: their colliders are the layout solids above.
   addOfficeProps(T, layout.props, root);
   // Hanging models: a thin rod from their hanging point up into the clouds.
-  for (const p of layout.props)
-    if (p.model === 'Ceiling_Fan')
+  for (const prop of layout.props)
+    if (prop.model === 'Ceiling_Fan')
       cyl(
-        p.x,
-        p.y + ROD / 2,
-        p.z,
+        prop.x,
+        prop.y + ROD / 2,
+        prop.z,
         0.008,
         0.008,
         ROD,
@@ -119,7 +119,7 @@ export function createOffice(T: Three, scene: THREE.Scene, { box, cyl }: Station
     buildDecor(RAPIER: Rapier | null | undefined) {
       if (decor || !RAPIER) return decor;
       decor = new DecorCollision(RAPIER, MODEL_DATA, layout.props);
-      decorWire = decor.solids.map((s) => solidTriangles(MODEL_DATA, s));
+      decorWire = decor.solids.map((solid) => solidTriangles(MODEL_DATA, solid));
       return decor;
     },
     solidObjects,

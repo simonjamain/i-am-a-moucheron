@@ -48,9 +48,13 @@ export const TRAIL = Object.freeze({
 // Floor polyline [[x, y, z], …] → cumulative lengths.
 export function polylineLengths(points: TrailPoints): number[] {
   const lengths = [0];
-  for (let i = 1; i < points.length; i++)
+  for (let pointIndex = 1; pointIndex < points.length; pointIndex++)
     lengths.push(
-      lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][2] - points[i - 1][2]),
+      lengths[pointIndex - 1] +
+        Math.hypot(
+          points[pointIndex][0] - points[pointIndex - 1][0],
+          points[pointIndex][2] - points[pointIndex - 1][2],
+        ),
     );
   return lengths;
 }
@@ -77,9 +81,9 @@ export function ribbonGeometry(points: TrailPoints, width: number, y: number): R
     uvs: number[] = [],
     indices: number[] = [];
   const lengths = polylineLengths(points);
-  for (let i = 0; i < points.length; i++) {
-    const prev = points[Math.max(0, i - 1)],
-      next = points[Math.min(points.length - 1, i + 1)];
+  for (let pointIndex = 0; pointIndex < points.length; pointIndex++) {
+    const prev = points[Math.max(0, pointIndex - 1)],
+      next = points[Math.min(points.length - 1, pointIndex + 1)];
     let dx = next[0] - prev[0],
       dz = next[2] - prev[2];
     const n = Math.hypot(dx, dz) || 1;
@@ -88,16 +92,16 @@ export function ribbonGeometry(points: TrailPoints, width: number, y: number): R
     const px = -dz * (width / 2),
       pz = dx * (width / 2);
     positions.push(
-      points[i][0] + px,
+      points[pointIndex][0] + px,
       y,
-      points[i][2] + pz,
-      points[i][0] - px,
+      points[pointIndex][2] + pz,
+      points[pointIndex][0] - px,
       y,
-      points[i][2] - pz,
+      points[pointIndex][2] - pz,
     );
-    uvs.push(lengths[i], 0, lengths[i], 1);
-    if (i) {
-      const k = (i - 1) * 2;
+    uvs.push(lengths[pointIndex], 0, lengths[pointIndex], 1);
+    if (pointIndex) {
+      const k = (pointIndex - 1) * 2;
       indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
     }
   }

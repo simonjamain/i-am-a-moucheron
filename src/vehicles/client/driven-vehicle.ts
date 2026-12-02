@@ -62,7 +62,7 @@ export class DrivenVehicle {
     type: string,
     state: DrivenState,
     controls: Controls,
-    dt: number,
+    deltaSeconds: number,
     decor: Decor,
   ): void {
     if (!isVehicleType(type)) return;
@@ -75,7 +75,7 @@ export class DrivenVehicle {
       Drive.forward.set(e, Number(controls.forward) || 0);
       Drive.turn.set(e, Number(controls.turn) || 0);
     } else Piloting.set(e, controls);
-    this.schedule.run(this.w, dt, this.side);
+    this.schedule.run(this.w, deltaSeconds, this.side);
     Object.assign(state, entry.state);
   }
 

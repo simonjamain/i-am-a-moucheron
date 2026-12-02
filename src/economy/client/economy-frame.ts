@@ -44,7 +44,7 @@ export function createEconomyFrame(ctx: any) {
     let context = '',
       index = 0,
       eligible = false;
-    const pilot = ctx.snap.pilots.find((p: any) => p.id === ctx.id);
+    const pilot = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id);
     if (ctx.activeTransfer) {
       context = ctx.activeTransfer.recipient
         ? ctx.activeTransfer.status === 'offered'
@@ -54,7 +54,7 @@ export function createEconomyFrame(ctx: any) {
       eligible = ctx.boardingOpen;
       index = 0;
     } else if (ctx.localPlayer.respawnAt) {
-      const body = ctx.soulArena?.bodies.find((b: any) => b.entity === ctx.id && !b.gone);
+      const body = ctx.soulArena?.bodies.find((body: any) => body.entity === ctx.id && !body.gone);
       const owner = ctx.soulArena && deskOccupant(ctx.soulArena);
       eligible = !!body && owner?.id === body.id;
       // The papers open only from the clipboard (openPurgatoryPapers), never by
@@ -77,7 +77,9 @@ export function createEconomyFrame(ctx: any) {
       } else {
         context = 'boarding';
         index = pilot?.board_paper || 0;
-        const v = ctx.snap.vehicles?.find((v: any) => v.id === ctx.localPlayer.selectedVehicle);
+        const v = ctx.snap.vehicles?.find(
+          (vehicle: any) => vehicle.id === ctx.localPlayer.selectedVehicle,
+        );
         eligible =
           ctx.boardingOpen &&
           !!v &&
@@ -156,8 +158,8 @@ export function createEconomyFrame(ctx: any) {
           context === 'equipment'
             ? ctx.stations[ctx.localPlayer.selectedEquipment]?.kind
             : ctx.snap?.vehicles.find(
-                (v: any) =>
-                  v.id === (ctx.activeTransfer?.vehicle || ctx.localPlayer.selectedVehicle),
+                (vehicle: any) =>
+                  vehicle.id === (ctx.activeTransfer?.vehicle || ctx.localPlayer.selectedVehicle),
               )?.type,
         ),
         index,
@@ -180,8 +182,9 @@ export function createEconomyFrame(ctx: any) {
         ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment])
         : context === 'boarding'
           ? (VEHICLES[
-              ctx.snap.vehicles?.find((v: any) => v.id === ctx.localPlayer.selectedVehicle)
-                ?.type as keyof typeof VEHICLES
+              ctx.snap.vehicles?.find(
+                (vehicle: any) => vehicle.id === ctx.localPlayer.selectedVehicle,
+              )?.type as keyof typeof VEHICLES
             ]?.name || 'Appareil') +
             ' · ' +
             SEAT_NAMES[ctx.localPlayer.selectedSeat as keyof typeof SEAT_NAMES]
@@ -250,10 +253,10 @@ export function createEconomyFrame(ctx: any) {
       ctx.accept(result);
       ctx.$('paperMessage').textContent = 'Document validé · Classé dans votre dossier';
       ctx.paperLingerUntil = performance.now() + 900;
-    } catch (e: any) {
+    } catch (error: any) {
       ctx.clearSignature();
       ctx.$('paperStamp').classList.remove('printed', 'refused');
-      ctx.$('paperMessage').textContent = e.message;
+      ctx.$('paperMessage').textContent = error.message;
     } finally {
       ctx.boardingBusy = false;
       ctx.paperSubmission = null;
@@ -266,13 +269,13 @@ export function createEconomyFrame(ctx: any) {
   }
   function reconcileEquipment(next: any) {
     // Stable slot indices are assigned transactionally by the shared room.
-    for (let i = 0; i < ctx.turrets.length; i++)
+    for (let turretIndex = 0; turretIndex < ctx.turrets.length; turretIndex++)
       if (
-        !next[i] ||
-        next[i].kind !== ctx.turrets[i]?.userData.kind ||
-        next[i].slot !== ctx.turrets[i]?.userData.slot
+        !next[turretIndex] ||
+        next[turretIndex].kind !== ctx.turrets[turretIndex]?.userData.kind ||
+        next[turretIndex].slot !== ctx.turrets[turretIndex]?.userData.slot
       ) {
-        const gun = ctx.turrets[i];
+        const gun = ctx.turrets[turretIndex];
         if (!gun) continue;
         ctx.scene.remove(gun);
         // Meshy geometry (howitzer, Castor parts) is shared by every instance.
@@ -280,37 +283,39 @@ export function createEconomyFrame(ctx: any) {
         const at = ctx.colliders.indexOf(gun.userData.collider);
         if (at >= 0) ctx.colliders.splice(at, 1);
         gun.userData.highlight?.dispose();
-        ctx.turrets[i] = null;
+        ctx.turrets[turretIndex] = null;
       }
     ctx.stations = next;
-    for (const [i, st] of ctx.stations.entries()) {
-      if (ctx.turrets[i] || st.kind === 'retired') continue;
-      const gun = isFixedDca(st.kind)
-        ? makeFixedDca(T, st)
-        : isFortification(st.kind)
-          ? makeFortificationStation(T, st)
-          : ctx.installationModel(st);
+    for (const [i, station] of ctx.stations.entries()) {
+      if (ctx.turrets[i] || station.kind === 'retired') continue;
+      const gun = isFixedDca(station.kind)
+        ? makeFixedDca(T, station)
+        : isFortification(station.kind)
+          ? makeFortificationStation(T, station)
+          : ctx.installationModel(station);
       ctx.scene.add(gun);
-      gun.rotation.y = st.angle || 0;
-      gun.userData.kind = st.kind;
-      gun.userData.slot = st.slot;
-      const radius = isFortification(st.kind) ? FORTIFICATIONS.antitank.footprint : MAP.metres(2);
+      gun.rotation.y = station.angle || 0;
+      gun.userData.kind = station.kind;
+      gun.userData.slot = station.slot;
+      const radius = isFortification(station.kind)
+        ? FORTIFICATIONS.antitank.footprint
+        : MAP.metres(2);
       const collider =
-        st.kind === 'refuel' || st.kind === 'bed'
+        station.kind === 'refuel' || station.kind === 'bed'
           ? makeInstallationCollider(T, gun)
-          : isFixedDca(st.kind)
+          : isFixedDca(station.kind)
             ? makeInstallationCollider(T, gun.userData.baseMesh)
             : new T.Box3(
-                new T.Vector3(st.x - radius, st.y, st.z - radius),
+                new T.Vector3(station.x - radius, station.y, station.z - radius),
                 new T.Vector3(
-                  st.x + radius,
-                  st.y +
-                    (st.kind === 'antitank'
+                  station.x + radius,
+                  station.y +
+                    (station.kind === 'antitank'
                       ? MAP.metres(2.2)
-                      : isFortification(st.kind)
+                      : isFortification(station.kind)
                         ? 0.04
                         : MAP.metres(0.8)),
-                  st.z + radius,
+                  station.z + radius,
                 ),
               );
       ctx.colliders.push(collider);
@@ -344,12 +349,12 @@ export function createEconomyFrame(ctx: any) {
       timing.mark('confirmed');
       ctx.accept(response);
       ctx.boardingOpen =
-        ctx.snap.pilots.find((p: any) => p.id === ctx.id)?.state.equipmentBoarding?.station ===
-        index;
+        ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id)?.state.equipmentBoarding
+          ?.station === index;
       renderPaper();
-    } catch (e: any) {
+    } catch (error: any) {
       ctx.boardingOpen = false;
-      ctx.notify(e.message, 3);
+      ctx.notify(error.message, 3);
       renderPaper();
     } finally {
       ctx.boardingSelectionBusy = false;
@@ -433,7 +438,9 @@ export function createEconomyFrame(ctx: any) {
       cost = document.createElement('strong'),
       owned =
         !ctx.localPlayer.vehicle &&
-        ctx.snap.purchases?.find((o: any) => o.owner === ctx.id && o.item === item),
+        ctx.snap.purchases?.find(
+          (purchase: any) => purchase.owner === ctx.id && purchase.item === item,
+        ),
       price = shopPrice(item, purchaseCount(ctx.snap, item), ctx.snap.balance);
     card.type = 'button';
     card.className = 'shopCard';
@@ -454,7 +461,7 @@ export function createEconomyFrame(ctx: any) {
         else
           ctx.purchaseUI.open(
             item,
-            ctx.snap.pilots.find((p: any) => p.id === ctx.id),
+            ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id),
           );
       } else ctx.purchase(item);
     };

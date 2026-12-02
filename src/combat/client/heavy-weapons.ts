@@ -34,7 +34,9 @@ export function createHeavyWeapons(ctx: any) {
   }
   function launchVehicle() {
     // The pose the shooter sees: its own aircraft, or the pilot's as displayed.
-    const pilot = ctx.localPlayer.vehicle.seats?.find?.((s: any) => s.seat === 'pilot')?.pilot;
+    const pilot = ctx.localPlayer.vehicle.seats?.find?.(
+      (seat: any) => seat.seat === 'pilot',
+    )?.pilot;
     const motion =
       ctx.localPlayer.seat === 'pilot'
         ? { p: ctx.me.position.toArray(), q: ctx.me.quaternion.toArray(), v: ctx.vel.toArray() }
@@ -107,7 +109,7 @@ export function createHeavyWeapons(ctx: any) {
     const state = ctx.localMotion(),
       shot = ctx.id + ':heavy:' + ++ctx.shotSequence,
       direction = ctx.weaponDirection().toArray(),
-      occupation = ctx.snap.pilots.find((p: any) => p.id === ctx.id).occupation,
+      occupation = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id).occupation,
       now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
     ctx.predictedReloads.set(
       ctx.reloadKey(ctx.localPlayer.vehicle, weapon),
@@ -154,20 +156,20 @@ export function createHeavyWeapons(ctx: any) {
           ctx.localPlayer.vehicle?.supplies?.ammo || {},
           ctx.localPlayer.selectedShell,
         ) || ctx.localPlayer.selectedShell;
-    } catch (e) {
+    } catch (error) {
       // Refused (stock, cadence, seat): this shell never existed.
       ctx.localShots.delete(shot);
-      ctx.notify((e as Error).message, 2);
+      ctx.notify((error as Error).message, 2);
     }
   }
   // What this shooter's browser sees, for its own shells.
   function heavyWorld() {
     const kills = new Set(ctx.snap?.kills || []);
-    for (const k of ctx.localKills) kills.add(k);
+    for (const localKill of ctx.localKills) kills.add(localKill);
     const roster = ctx.currentRoster(),
       cache = new Map();
     const pose = (v: any) => {
-      const pilot = v.seats?.find?.((s: any) => s.seat === 'pilot')?.pilot;
+      const pilot = v.seats?.find?.((seat: any) => seat.seat === 'pilot')?.pilot;
       const motion =
         pilot === ctx.id && ctx.localPlayer.seat === 'pilot'
           ? { p: ctx.me.position.toArray(), q: ctx.me.quaternion.toArray() }
@@ -187,7 +189,7 @@ export function createHeavyWeapons(ctx: any) {
           players.push({ id: p.id, p: [station.x, station.y + MAP.metres(1), station.z] });
         continue;
       }
-      const body = ctx.baseArena?.bodies.find((b: any) => b.entity === p.id && !b.gone);
+      const body = ctx.baseArena?.bodies.find((body: any) => body.entity === p.id && !body.gone);
       if (!body) continue;
       const w = baseWorld(body);
       players.push({ id: p.id, p: [w.x, w.y + MAP.metres(0.9), w.z] });
@@ -224,7 +226,7 @@ export function createHeavyWeapons(ctx: any) {
       },
     };
   }
-  function updateOrdnance(dt: any) {
+  function updateOrdnance(deltaSeconds: any) {
     const active = new Set();
     const exhaustPositions = new Map();
     ctx.updateLocalHeavy();
@@ -259,7 +261,7 @@ export function createHeavyWeapons(ctx: any) {
           new T.Vector3().fromArray(shot.v).normalize(),
         );
     }
-    ctx.missileExhaust.update(dt, exhaustPositions);
+    ctx.missileExhaust.update(deltaSeconds, exhaustPositions);
     for (const [id, model] of ctx.ordnanceModels)
       if (!active.has(id)) {
         const hasExhaust = ctx.missileExhaust.emitters.has(id);

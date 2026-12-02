@@ -10,11 +10,11 @@ export function createLife(ctx: any) {
       ctx.accept(
         await ctx.api('death', {
           id: ctx.id,
-          incarnation: ctx.snap?.pilots.find((p: any) => p.id === ctx.id)?.incarnation,
+          incarnation: ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id)?.incarnation,
           state: ctx.localMotion(),
         }),
       );
-    } catch (e) {
+    } catch (error) {
       ctx.notify('Connexion au purgatoire…', 2);
     }
   }
@@ -38,7 +38,7 @@ export function createLife(ctx: any) {
     ctx.scene.remove(corpse.g);
     ctx.sound.endFollowing(corpse.soundKey);
     corpse.g.traverse((o: any) => o.geometry?.dispose());
-    for (const m of corpse.materials) m.dispose();
+    for (const material of corpse.materials) material.dispose();
   }
   function freezeObservation(realm: any) {
     ctx.observationRealm = realm;

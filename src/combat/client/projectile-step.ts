@@ -42,13 +42,15 @@ export interface ProjectileContext {
 }
 
 /** One slice of every trail: `step(dt)` with dt the slice length. */
-export function createProjectileStep(ctx: ProjectileContext): (dt: number) => void {
+export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: number) => void {
   const projectileRay = new ctx.T.Raycaster();
   let SLICE_DT = 1 / 120;
   function contactOf(hit: any): Contact | null {
     if (hit.wall) return { material: 'decor', normal: hit.normal };
     if (hit.vehicle) {
-      const type = ctx.snap?.vehicles.find((v: { id: string }) => v.id === hit.vehicle)?.type;
+      const type = ctx.snap?.vehicles.find(
+        (vehicle: { id: string }) => vehicle.id === hit.vehicle,
+      )?.type;
       const normal = hit.face?.normal
         ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).toArray()
         : null;
@@ -108,14 +110,14 @@ export function createProjectileStep(ctx: ProjectileContext): (dt: number) => vo
       },
     };
   }
-  function stepProjectileSlice(dt: number): void {
-    SLICE_DT = dt;
+  function stepProjectileSlice(deltaSeconds: number): void {
+    SLICE_DT = deltaSeconds;
     for (let i = ctx.trails.length - 1; i >= 0; i--) {
       const b = ctx.trails[i],
         origin = b.m.position.clone();
       const before = b.v.clone();
-      ctx.stepBallisticVelocity(b.v, dt, b.shell);
-      const displacement = before.add(b.v).multiplyScalar(dt / 2);
+      ctx.stepBallisticVelocity(b.v, deltaSeconds, b.shell);
+      const displacement = before.add(b.v).multiplyScalar(deltaSeconds / 2);
       let distance = displacement.length();
       const dir = displacement.normalize();
       ctx.updateTracer(ctx.T, b.m, dir, ctx.camera);
@@ -235,7 +237,7 @@ export function createProjectileStep(ctx: ProjectileContext): (dt: number) => vo
       }
       b.m.position.addScaledVector(dir, distance);
       b.travelled += distance;
-      b.life -= dt;
+      b.life -= deltaSeconds;
       if (fused) b.life = 0;
       if (b.life <= 0) {
         ctx.scene.remove(b.m);

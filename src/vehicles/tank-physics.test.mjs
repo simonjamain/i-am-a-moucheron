@@ -43,7 +43,7 @@ assert.ok(Math.abs(profile.turn - 0.6 / Math.sqrt(scale)) < 0.2, 'pivot ' + prof
 // Running gear: parts of the model (scripts/split-vehicle-parts.mjs), not triangles of the hull.
 {
   const part = (name) => {
-    const found = MODEL_DATA.parts.find((p) => p.part === name);
+    const found = MODEL_DATA.parts.find((part) => part.part === name);
     assert.ok(found, name);
     return found;
   };

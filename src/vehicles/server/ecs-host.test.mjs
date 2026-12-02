@@ -50,7 +50,7 @@ for (const type of TYPES)
       );
     host.sync([vehicle(type, 'g', [0, VEHICLES[type].gear + 0.002 + (sign ? 0.004 : 0), 0])]);
     const { updates } = run(host, 16);
-    const last = updates.filter((u) => u.id === 'g').at(-1);
+    const last = updates.filter((update) => update.id === 'g').at(-1);
     assert.ok(last && !last.destroyed, `${name}: not destroyed`);
     const speed = Math.hypot(last.state.v[0], last.state.v[2]) / MAP.metres(1);
     assert.ok(speed < 0.2, `${name}: at rest (${speed.toFixed(3)} m/s)`);
@@ -66,7 +66,7 @@ for (const type of TYPES) {
   const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([vehicle(type, 'g', [0, VEHICLES[type].gear, 0])]);
   const { updates } = run(host, 6);
-  const mine = updates.filter((u) => u.id === 'g');
+  const mine = updates.filter((update) => update.id === 'g');
   assert.ok(host.asleep('g'), type + ' fell asleep');
   assert.deepEqual(mine.at(-1).state.v, [0, 0, 0], type + ' asleep: no velocity reported');
   assert.deepEqual(mine.at(-1).state.omega, [0, 0, 0], type + ' asleep: no spin reported');
@@ -102,7 +102,7 @@ for (const type of TYPES)
     const { updates } = run(host, 6, t);
     const label = `${type} added after ${settleSeconds} s of stepping`;
     assert.ok(body(host, 'late').isEnabled(), label + ': the body is simulated, not disabled');
-    const last = updates.filter((u) => u.id === 'late').at(-1).state;
+    const last = updates.filter((update) => update.id === 'late').at(-1).state;
     assert.notEqual(last.p[1], late.state.p[1], label + ': its suspension settled it');
     assert.ok(host.asleep('late'), label + ': it comes to rest and sleeps');
     assert.deepEqual(last.v, [0, 0, 0], label + ': no velocity once at rest');

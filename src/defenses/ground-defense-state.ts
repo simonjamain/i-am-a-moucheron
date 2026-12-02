@@ -162,7 +162,10 @@ export const BLOCKING_KINDS = Object.freeze(['barricade']);
 export function navigationStructures(
   structures: readonly GroundStructure[] = [],
 ): GroundStructure[] {
-  return structures.filter((s) => BLOCKING_KINDS.includes(s.kind) && s.hp! > 0 && onFloor(s));
+  return structures.filter(
+    (structure) =>
+      BLOCKING_KINDS.includes(structure.kind) && structure.hp! > 0 && onFloor(structure),
+  );
 }
 // What floor walkers meet (walls, tape, sugar): never constructions on furniture.
 export const floorStructures = (structures: readonly GroundStructure[] = []): GroundStructure[] =>
@@ -211,12 +214,17 @@ export function groundCommand(
     const pointItem = kind === 'sugar' || isTurret(kind) || isFortification(kind);
     if (isFortification(kind)) {
       if (!access.castor) fail('Cette défense occupable se construit depuis le Castor.');
-      if (state.structures.filter((s) => s.kind === kind).length >= FORTIFICATIONS[kind].maxPerRoom)
+      if (
+        state.structures.filter((structure) => structure.kind === kind).length >=
+        FORTIFICATIONS[kind].maxPerRoom
+      )
         fail('Nombre maximal de défenses occupables atteint.');
     }
     if (isTurret(kind)) {
       if (!access.castor) fail('Cette tourelle se construit depuis le Castor.');
-      if (state.structures.filter((s) => isTurret(s.kind)).length >= SENTRY.maxPerRoom)
+      if (
+        state.structures.filter((structure) => isTurret(structure.kind)).length >= SENTRY.maxPerRoom
+      )
         fail('Nombre maximal de tourelles atteint.');
     }
     if (
@@ -333,7 +341,7 @@ export function groundCommand(
   if (!['repair', 'remove', 'upgrade'].includes(action as string))
     fail('Action de défense inconnue.');
   if (typeof command.id !== 'string') fail('Identifiant de construction invalide.');
-  const index = state.structures.findIndex((s) => s.id === command.id);
+  const index = state.structures.findIndex((structure) => structure.id === command.id);
   if (index < 0) fail('Construction introuvable.');
   const item = state.structures[index];
   const position = item.position || [(item.a![0] + item.b![0]) / 2, (item.a![1] + item.b![1]) / 2];
@@ -373,7 +381,9 @@ export function groundCommand(
 // Invoked by authoritative server combat only; never expose as a network command.
 export function damageBarricade(state: GroundDefenseState, id: string, damage: number): boolean {
   if (!Number.isFinite(damage) || damage <= 0) fail('Dégâts invalides.');
-  const item = state.structures.find((s) => s.id === id && s.kind === 'barricade');
+  const item = state.structures.find(
+    (structure) => structure.id === id && structure.kind === 'barricade',
+  );
   if (!item || item.hp! <= 0) return false;
   item.hp = Math.max(0, item.hp! - damage);
   state.revision++;

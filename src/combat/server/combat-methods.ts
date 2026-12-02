@@ -179,8 +179,11 @@ export const combatMethods = {
         shots.length <= 32 &&
         new Set(shots).size === shots.length &&
         shots.every(
-          (s: any) =>
-            typeof s === 'string' && s.length > 0 && s.length <= 120 && !s.startsWith('used:'),
+          (shot: any) =>
+            typeof shot === 'string' &&
+            shot.length > 0 &&
+            shot.length <= 120 &&
+            !shot.startsWith('used:'),
         ),
       'Rapport de tirs invalide.',
       400,

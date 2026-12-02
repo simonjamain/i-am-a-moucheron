@@ -67,9 +67,9 @@ export class DeltaSender {
       const base = this.baseline.get(net)?.values;
       const values = new Float64Array(fields.length);
       let mask = 0;
-      for (let i = 0; i < fields.length; i++) {
-        values[i] = onWire(fields[i].kind, fields[i].field.get(e));
-        if (!base || base[i] !== values[i]) mask |= 1 << i;
+      for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex++) {
+        values[fieldIndex] = onWire(fields[fieldIndex].kind, fields[fieldIndex].field.get(e));
+        if (!base || base[fieldIndex] !== values[fieldIndex]) mask |= 1 << fieldIndex;
       }
       if (!mask) continue;
       if (offset + ENTRY + 4 * fields.length > view.byteLength)
@@ -77,8 +77,9 @@ export class DeltaSender {
       view.setUint32(offset, net, true);
       view.setUint16(offset + 4, mask, true);
       offset += ENTRY;
-      for (let i = 0; i < fields.length; i++)
-        if (mask & (1 << i)) offset += write(view, offset, fields[i].kind, values[i]);
+      for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex++)
+        if (mask & (1 << fieldIndex))
+          offset += write(view, offset, fields[fieldIndex].kind, values[fieldIndex]);
       carried.set(net, values);
       count++;
     }
@@ -130,10 +131,10 @@ export function applyDelta(
       mask = view.getUint16(offset + 4, true);
     offset += ENTRY;
     const e = ids.local(net) ?? local(net);
-    for (let i = 0; i < fields.length; i++)
-      if (mask & (1 << i)) {
-        fields[i].field.set(e, read(view, offset, fields[i].kind));
-        offset += SIZE[fields[i].kind];
+    for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex++)
+      if (mask & (1 << fieldIndex)) {
+        fields[fieldIndex].field.set(e, read(view, offset, fields[fieldIndex].kind));
+        offset += SIZE[fields[fieldIndex].kind];
       }
     changed.push(net);
   }
