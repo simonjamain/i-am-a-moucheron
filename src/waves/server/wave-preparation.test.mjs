@@ -143,8 +143,6 @@ console.log(
 
 // Use the live projectile step against three aligned sphere hitboxes: a round
 // stops at the first insect (no piercing bonus any more).
-const { readFileSync } = await import('node:fs');
-const { runInNewContext } = await import('node:vm');
 const T = await import('three/webgpu');
 const { loadRapier } = await import('../../engine/physics/physics-world.ts');
 const { SolidQuery } = await import('../../engine/physics/solid-query.ts');
@@ -160,8 +158,7 @@ const { nearestSolidHit } = await import('../../creatures/insect-hits.ts');
 const { bounce } = await import('../../combat/ricochet.ts');
 const { vehicleMaterial, insectMaterial } = await import('../../engine/render/materials.ts');
 const { MAP } = await import('../../common/scale.ts');
-const src = readFileSync('src/app/client/client.js', 'utf8');
-const step = src.slice(src.indexOf('function contactOf('), src.indexOf('function physics(dt)'));
+const { createProjectileStep } = await import('../../combat/client/projectile-step.ts');
 for (const wall of [false, true]) {
   const scene = new T.Scene(),
     insects = new Map(),
@@ -189,7 +186,11 @@ for (const wall of [false, true]) {
     },
   ];
   const colliders = wall ? [new T.Box3(new T.Vector3(1.8, -1, -1), new T.Vector3(1.9, 1, 1))] : [];
-  runInNewContext(step + ';stepProjectileSlice(.5);stepProjectileSlice(3);', {
+  const stepSlice = createProjectileStep({
+    explosion() {},
+    queueRapidImpact() {},
+    recentSkids: [],
+
     T,
     // Saint Pierre's sky is not drawn in this test: nothing to hit there.
     nearestSkyHit: () => null,
@@ -223,5 +224,7 @@ for (const wall of [false, true]) {
       hits.push([id, amount]);
     },
   });
+  stepSlice(0.5);
+  stepSlice(3);
   assert.deepEqual(hits, [[0, 100]]);
 }

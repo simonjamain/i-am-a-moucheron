@@ -84,6 +84,9 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
   essayer en jeu** : conduite, vol, sortie, réapparition.
 - 5c : animation du train roulant sortie de `updateOthers`
   (`src/vehicles/client/running-gear.ts`).
+- 5d : pas des projectiles (`src/combat/client/projectile-step.ts`) et rejeu des tirs des
+  autres joueurs (`src/combat/client/remote-shots.ts`) sortis de `client.js`, avec un contexte
+  à accesseurs ; plus aucun test ne lit le texte de `client.js`.
 
 Prochaines tranches, dans l'ordre :
 
@@ -94,5 +97,5 @@ Prochaines tranches, dans l'ordre :
    l'engin piloté, comme sur le serveur).
 2. **Montée et descente** par `setOwner` (une seule entité qui change de propriétaire au
    lieu d'un `DrivenVehicle` à part).
-3. Combat (`stepProjectileSlice`, `bullet`, `explosion`) : supprimera les deux tests qui
-   découpent le texte de `client.js` (`ricochet.test.mjs`, `wave-preparation.test.mjs`).
+3. Reste du combat : `bullet`, `emitBullet`, `explosion`, armes lourdes (`fireHeavy`,
+   `heavyWorld`), sur le modèle de `projectile-step.ts`.

@@ -1,3 +1,4 @@
+import { createProjectileStep } from '../../combat/client/projectile-step.ts';
 import { animateRunningGear } from '../../vehicles/client/running-gear.ts';
 import { DrivenVehicle } from '../../vehicles/client/driven-vehicle.ts';
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
@@ -121,7 +122,6 @@ import {
   spreadDirection,
   fuseRange,
   blastDamage,
-  shellImpact,
   diveIntensity,
   CombatEffects,
 } from '../../combat/combat.ts';
@@ -135,7 +135,7 @@ import {
   layoutThumbnail,
 } from '../../office/layouts.ts';
 import { aimGun, gunnerView, stationAccess, stationExit, stepWalker } from '../../office/sortie.ts';
-import { nearestSolidHit, solidTarget, HitEffects } from '../../creatures/insect-hits.ts';
+import { solidTarget, HitEffects } from '../../creatures/insect-hits.ts';
 import { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
 import {
   ControlFocus,
@@ -203,8 +203,7 @@ import { ServerClock } from '../../engine/net/server-clock.ts';
 import { stepHeavy, heavyImpact } from '../../combat/heavy-sim.ts';
 import { PROJECTILES } from '../../combat/projectiles.ts';
 import { bounce } from '../../combat/ricochet.ts';
-import { RemoteRounds } from '../../combat/remote-rounds.ts';
-import { vehicleMaterial, insectMaterial } from '../../engine/render/materials.ts';
+import { createRemoteShots } from '../../combat/client/remote-shots.ts';
 import { createOrdnance, integrateOrdnance } from '../../combat/ordnance.ts';
 import { howitzerMuzzle } from '../../defenses/howitzer-geometry.ts';
 import { RECONNECT_AFTER_MS, RECONNECT_WINDOW_MS } from '../../engine/net/udp-protocol.ts';
@@ -4002,34 +4001,21 @@ function vehicleModel(v) {
 }
 // The rounds another player fired since last frame: their own round numbers when their motion
 // carries the counter (src/combat/remote-rounds.ts), else a local cadence with no identity (null).
-const remoteRounds = new RemoteRounds();
-function remoteFired(model, role, shooter, motion, dt, interval, firing) {
-  if (shooter && Number.isInteger(motion.rounds)) {
-    remoteRounds.observe(shooter, motion.rounds);
-    applyRemoteSkids(shooter, motion);
-    return remoteRounds.release(shooter, dt, interval);
-  }
-  return Array.from({ length: remoteShotCount(model, role, dt, interval, firing) }, () => null);
-}
-// A ricochet the shooter reports against a moving surface: the named round turns there.
-const appliedSkids = new Set();
-function applyRemoteSkids(shooter, motion) {
-  if (!Array.isArray(motion.skids)) return;
-  for (const entry of motion.skids) {
-    const [round, bounces, px, py, pz, vx, vy, vz] = entry;
-    const key = shooter + ':' + round + ':' + bounces;
-    if (appliedSkids.has(key) || !entry.every?.(Number.isFinite)) continue;
-    appliedSkids.add(key);
-    if (appliedSkids.size > 512) appliedSkids.delete(appliedSkids.values().next().value);
-    const b = trails.find((t) => !t.owned && t.shooter === shooter && t.round === round);
-    if (!b || b.bounces >= bounces) continue;
-    b.m.position.set(px, py, pz);
-    b.v.set(vx, vy, vz);
-    b.bounces = bounces;
-    updateTracer(T, b.m, b.v.clone().normalize(), camera);
-    hitEffects.burst(b.m.position, camera, { key });
-  }
-}
+// Other players' rounds and their reported ricochets (src/combat/client/remote-shots.ts).
+const { remoteFired } = createRemoteShots({
+  T,
+  get trails() {
+    return trails;
+  },
+  get camera() {
+    return camera;
+  },
+  get hitEffects() {
+    return hitEffects;
+  },
+  updateTracer,
+  remoteShotCount,
+});
 function remoteShotCount(model, role, dt, interval, firing) {
   model.userData.remoteCooldowns ??= new Map();
   const result = advanceAutomaticFire(
@@ -4598,192 +4584,52 @@ function stepProjectiles(dt) {
   frameTargets = null;
 }
 // The material a bullet meets and the surface normal there, for the ricochet decision.
-function contactOf(hit) {
-  if (hit.wall) return { material: 'decor', normal: hit.normal };
-  if (hit.vehicle) {
-    const type = snap?.vehicles.find((v) => v.id === hit.vehicle)?.type;
-    const normal = hit.face?.normal
-      ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).toArray()
-      : null;
-    return { material: vehicleMaterial(type), normal };
-  }
-  if (hit.id !== undefined) {
-    const model = insects.get(hit.id);
-    const type = currentRoster()[hit.id]?.type;
-    const normal = model
-      ? hit.point.clone().sub(model.getWorldPosition(new T.Vector3())).toArray()
-      : null;
-    return { material: insectMaterial(type), normal };
-  }
-  return null;
-}
-// What a bullet's contact does when it may skid: the effects and the new flight, or null (it hits).
-function ricochetOf(b, hit, dir) {
-  const contact = contactOf(hit);
-  if (!contact?.normal) return null;
-  const result = bounce(dir.toArray(), contact.normal, b.projectile, contact.material, b.bounces);
-  if (!result) return null;
-  return {
-    apply(travelled) {
-      hitEffects.burst(hit.point, camera, { key: b.shot + ':' + b.bounces });
-      sound.play('ricochet', hit.point, { ref: 12, cooldown: 0.05, key: 'ricochet' });
-      b.travelled += travelled;
-      b.life -= SLICE_DT;
-      if (result.kind === 'spent') b.life = 0;
-      else {
-        const speed = b.v.length() * result.speedFactor;
-        b.v.fromArray(result.direction).normalize().multiplyScalar(speed);
-        const n = new T.Vector3().fromArray(contact.normal).normalize();
-        if (n.dot(dir) > 0) n.negate();
-        b.m.position.copy(hit.point).addScaledVector(n, MAP.metres(0.02));
-        b.bounces++;
-        updateTracer(T, b.m, b.v.clone().normalize(), camera);
-        // Static surfaces bounce the same way for everyone; a moving one (tank, beetle) is
-        // only known here, so the other players are told which round turned where.
-        if (b.owned && b.round && contact.material !== 'decor')
-          recentSkids.push({
-            at: performance.now(),
-            entry: [b.round, b.bounces, ...b.m.position.toArray(), ...b.v.toArray()],
-          });
-      }
-      if (b.life <= 0) {
-        scene.remove(b.m);
-        b.m.userData.dispose();
-        trails.splice(trails.indexOf(b), 1);
-      }
-    },
-  };
-}
-let SLICE_DT = 1 / 120;
-function stepProjectileSlice(dt) {
-  SLICE_DT = dt;
-  for (let i = trails.length - 1; i >= 0; i--) {
-    const b = trails[i],
-      origin = b.m.position.clone();
-    const before = b.v.clone();
-    stepBallisticVelocity(b.v, dt, b.shell);
-    const displacement = before.add(b.v).multiplyScalar(dt / 2);
-    let distance = displacement.length();
-    const dir = displacement.normalize();
-    updateTracer(T, b.m, dir, camera);
-    let fused = false;
-    if (b.shell && b.travelled + distance >= b.fuse) {
-      distance = Math.max(0, b.fuse - b.travelled);
-      fused = true;
-    }
-    if (b.owned && !respawnAt) {
-      let hit = null;
-      projectileRay.set(origin, dir);
-      projectileRay.near = 0;
-      projectileRay.far = distance;
-      hit = nearestSolidHit(T, projectileRay, solidTargets(), b.originVehicle);
-      const wallHit = solidRayHit(projectileRay.ray, distance);
-      if (wallHit && (!hit || wallHit.distance < hit.distance))
-        hit = {
-          point: origin.clone().addScaledVector(dir, wallHit.distance),
-          distance: wallHit.distance,
-          wall: true,
-          normal: wallHit.normal,
-        };
-      const blocker = hit;
-      const insect =
-        insectBoxes()?.nearest(origin, dir, blocker?.distance ?? distance, localKills) ?? null;
-      hit = insect || blocker;
-      // Saint Pierre's sky: the queue's souls, Saint Pierre and the guard (src/combat/sky-targets.ts).
-      const soulHit = !b.shell ? nearestSkyHit(origin, dir, hit?.distance ?? distance) : null;
-      if (soulHit) {
-        const point = origin.clone().addScaledVector(dir, soulHit.distance);
-        hitEffects.burst(point, camera, { key: b.shot });
-        sound.play('impact', point, { ref: 12 });
-        reportSkyHits(b.shot, [[soulHit.target.kind, soulHit.target.key, b.baseDamage ?? 75]]);
-        b.life = 0;
-        hit = null;
-        distance = soulHit.distance;
-      }
-      const skid = hit && !b.shell ? ricochetOf(b, hit, dir) : null;
-      if (skid) {
-        skid.apply(hit.distance);
-        continue;
-      }
-      if (hit) {
-        if (b.shell) {
-          const impact = shellImpact(hit, b.travelled + hit.distance, MAP.metres(FLAK.minRange));
-          if (impact.kind === 'blast') explosion(b, hit.point);
-          else if (impact.kind === 'direct') {
-            if (hit.id === undefined || b.wave !== snap.wave) hitEffects.burst(hit.point, camera);
-            if (hit.vehicle || hit.target)
-              action('friendly-hit', {
-                vehicle: hit.vehicle,
-                target: hit.target,
-                shot: b.shot,
-                amount: impact.damage,
-              });
-            else if (hit.id !== undefined && b.wave === snap.wave)
-              damageEnemy(hit.id, impact.damage, b.shot, hit.point);
-          } else hitEffects.burst(hit.point, camera);
-        } else {
-          const enemyHit =
-            !hit.wall && hit.id !== undefined && b.wave === snap.wave && !localKills.has(hit.id);
-          if (!enemyHit) hitEffects.burst(hit.point, camera, { key: b.shot });
-          sound.play('impact', hit.point, { ref: 12 });
-          const report = b.authorization ? queueRapidImpact : action;
-          const apply = () => {
-            if (hit.vehicle)
-              report('friendly-hit', { vehicle: hit.vehicle, shot: b.shot, weapon: b.weapon });
-            else if (hit.target)
-              report('friendly-hit', { target: hit.target, shot: b.shot, weapon: b.weapon });
-            else if (enemyHit && b.wave === snap?.wave)
-              damageEnemy(hit.id, b.baseDamage, b.shot, hit.point, report);
-          };
-          if (b.authorization?.accepted === null) b.authorization.impact = apply;
-          else if (b.authorization?.accepted !== false) apply();
-        }
-        b.life = 0;
-        fused = false;
-      } else if (fused) explosion(b, origin.clone().addScaledVector(dir, distance));
-    }
-    if (!b.owned && !b.shell) {
-      // Tracers of other players are display only: they skid off the fixed decor like any
-      // bullet, or end on it, and never hurt.
-      projectileRay.set(origin, dir);
-      projectileRay.near = 0;
-      projectileRay.far = distance;
-      const wallHit = solidRayHit(projectileRay.ray, distance);
-      const skid = wallHit
-        ? ricochetOf(
-            b,
-            {
-              wall: true,
-              point: origin.clone().addScaledVector(dir, wallHit.distance),
-              distance: wallHit.distance,
-              normal: wallHit.normal,
-            },
-            dir,
-          )
-        : null;
-      if (skid) {
-        skid.apply(wallHit.distance);
-        continue;
-      }
-      if (wallHit) {
-        distance = wallHit.distance;
-        hitEffects.burst(origin.clone().addScaledVector(dir, distance), camera, {
-          key: b.shot,
-        });
-        b.life = 0;
-      }
-    }
-    b.m.position.addScaledVector(dir, distance);
-    b.travelled += distance;
-    b.life -= dt;
-    if (fused) b.life = 0;
-    if (b.life <= 0) {
-      scene.remove(b.m);
-      b.m.userData.dispose();
-      trails.splice(i, 1);
-    }
-  }
-}
+// One slice of every live trail (src/combat/client/projectile-step.ts).
+const stepProjectileSlice = createProjectileStep({
+  T,
+  get trails() {
+    return trails;
+  },
+  get scene() {
+    return scene;
+  },
+  get camera() {
+    return camera;
+  },
+  get snap() {
+    return snap;
+  },
+  get respawnAt() {
+    return respawnAt;
+  },
+  get insects() {
+    return insects;
+  },
+  get localKills() {
+    return localKills;
+  },
+  get recentSkids() {
+    return recentSkids;
+  },
+  get hitEffects() {
+    return hitEffects;
+  },
+  get sound() {
+    return sound;
+  },
+  currentRoster,
+  solidTargets,
+  solidRayHit,
+  insectBoxes,
+  nearestSkyHit,
+  reportSkyHits,
+  explosion,
+  action,
+  damageEnemy,
+  queueRapidImpact,
+  stepBallisticVelocity,
+  updateTracer,
+});
 
 function physics(dt) {
   if (respawnAt || onFoot || !myVehicle) return;
