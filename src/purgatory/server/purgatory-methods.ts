@@ -1,0 +1,121 @@
+// @ts-nocheck -- moved as is from ../../app/server/game.js (methods of Game); to be typed.
+// Methods of Game for this domain; `this` is the Game (attached to its prototype).
+import { ENEMY_TYPES } from '../../waves/waves.ts';
+import { SOUL_ENTRANCE } from '../purgatory-queue.ts';
+import { STAFF_HP } from '../purgatory-queue.ts';
+import { STAFF_ROLES } from '../purgatory-queue.ts';
+import { VIP_LANE } from '../purgatory-queue.ts';
+import { advancePurgatory } from '../purgatory-queue.ts';
+import { createSoul } from '../purgatory-queue.ts';
+import { deskOccupant } from '../purgatory-queue.ts';
+import { isStaff } from '../purgatory-queue.ts';
+import { relayBodyReport } from '../../office/walk-arena.ts';
+import { requireGame, values } from '../../app/server/game.js';
+
+export const purgatoryMethods = {
+  arena(r, realm, p = null, report = null) {
+    const a = r[realm],
+      now = this.now();
+    const rows = values(r.souls).filter((s) => s.realm === realm && s.status === 'waiting');
+    // Staff souls always walk the queue (shown before the insects).
+    const shown = [
+      ...rows.filter((s) => s.kind === 'player'),
+      ...rows.filter((s) => isStaff(s.enemy_type)),
+      ...rows.filter((s) => s.kind === 'enemy' && !isStaff(s.enemy_type)),
+    ];
+    const ids = new Set(shown.map((s) => s.id));
+    a.bodies = (a.bodies || []).filter((b) => ids.has(b.id));
+    a.events ??= [];
+    a.eventSeq ??= 0;
+    a.time ??= now;
+    for (const [i, s] of shown.entries()) {
+      let b = a.bodies.find((b) => b.id === s.id);
+      if (!b) {
+        b = createSoul(s, i, now);
+        // Players appear by the sofa on the VIP side, from where both queues show; one
+        // who stepped out of an aircraft on the cloud, there. Saint Pierre's soul comes
+        // in by the same entrance and heads for the VIP window (purgatory-queue.ts).
+        if (s.kind === 'player' || s.enemy_type === 'saint')
+          Object.assign(b, {
+            x: s.spawn?.x ?? SOUL_ENTRANCE.x,
+            z: s.spawn?.z ?? SOUL_ENTRANCE.z + (i % 4) * 0.6,
+            face: -Math.PI / 2,
+          });
+        a.bodies.push(b);
+      }
+      b.paper = s.paper;
+      b.vip = !!s.vip;
+      b.maxHealth = isStaff(s.enemy_type)
+        ? STAFF_HP
+        : s.kind === 'enemy'
+          ? ENEMY_TYPES[s.enemy_type].hp
+          : 100;
+      b.health =
+        s.kind === 'enemy' ? b.maxHealth - s.damage : (r.pilots.get(s.entity)?.health ?? 100);
+      b.enemyType = s.enemy_type;
+    }
+    a.obstacles = VIP_LANE;
+    a.saintDown = !!r.staff?.saint.down;
+    a.vipClosed = !!r.staff?.vipGuard.down;
+    a.host =
+      shown
+        .filter((s) => s.kind === 'player')
+        .map((s) => s.entity)
+        .sort()[0] || null;
+    if (!a.host) advancePurgatory(a, now);
+    else a.time = now;
+    const body = p && a.bodies.find((b) => b.entity === p.id && b.kind === 'player');
+    if (body) relayBodyReport(a, body, report, now);
+    for (const b of a.bodies) if (b.gone) this.releaseSoul(r, r.souls.get(b.id));
+    a.desk = deskOccupant(a)?.id ?? null;
+    a.events = a.events.slice(-128);
+    a.revision = (a.revision || 0) + 1;
+    return body;
+  },
+  // VIP lane pass (docs/purgatory-queue.md): a signed slip, paid once from the
+  // common fund at the wave's price; refused when the fund cannot pay it.
+  // Shots in Saint Pierre's sky (docs/purgatory-sky.md), reported by their shooter
+  // (trusted, cooperative game) and applied once per shot and target:
+  // - an insect's soul in the queue is freed at once, paying the team as if served;
+  // - Saint Pierre or the guard loses life (STAFF_HP); killed, his soul joins the queue;
+  // - a staff soul loses life too; freed at STAFF_HP, he goes back to his post.
+  // Players' souls are never hurt (no friendly fire on players).
+  purgatoryHit(r, p, b) {
+    requireGame(p.life === 'alive', 'Les âmes ne tirent pas.');
+    requireGame(typeof b.shot === 'string' && b.shot.length <= 160, 'Impact invalide.', 400);
+    const targets = Array.isArray(b.targets) ? b.targets.slice(0, 64) : [];
+    for (const target of targets) {
+      if (!Array.isArray(target)) continue;
+      const [kind, key, value] = target,
+        amount = Number.isFinite(value) ? Math.max(0, value) : 0;
+      if (kind === 'staff' && STAFF_ROLES.includes(key))
+        this.once(r, JSON.stringify(['staff', key, b.shot]), () => {
+          const staff = r.staff[key];
+          if (staff.down) return;
+          staff.hp = Math.max(0, staff.hp - amount);
+          if (staff.hp > 0) return;
+          staff.down = true;
+          this.soul(
+            r,
+            'enemy',
+            'staff:' + key,
+            key === 'saint' ? 'Saint Pierre' : 'Vigile',
+            'purgatory',
+            key,
+          );
+        });
+      else if (kind === 'soul' && Number.isInteger(key))
+        this.once(r, JSON.stringify(['soul', key, b.shot]), () => {
+          const soul = r.souls.get(key);
+          if (!soul || soul.status !== 'waiting' || soul.kind !== 'enemy') return;
+          if (isStaff(soul.enemy_type)) {
+            soul.damage = (soul.damage || 0) + amount;
+            if (soul.damage < STAFF_HP) return;
+          }
+          const body = r.purgatory.bodies?.find((x) => x.id === soul.id);
+          if (body) body.gone = true;
+          this.releaseSoul(r, soul);
+        });
+    }
+  },
+};

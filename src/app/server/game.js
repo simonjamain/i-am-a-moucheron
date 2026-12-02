@@ -1,3 +1,7 @@
+import { purgatoryMethods } from '../../purgatory/server/purgatory-methods.ts';
+import { economyMethods } from '../../economy/server/economy-methods.ts';
+import { combatMethods } from '../../combat/server/combat-methods.ts';
+import { vehicleMethods } from '../../vehicles/server/vehicle-methods.ts';
 import { groundMethods } from '../../defenses/server/ground-methods.ts';
 import { appearanceId } from '../../characters/character-appearances.ts';
 import { prepareRoster, forecast } from '../../waves/server/wave-preparation.ts';
@@ -91,8 +95,8 @@ import { sweptSphereMayTouch } from '../../engine/physics/swept-broadphase.ts';
 import { createOrdnance, segmentSphere } from '../../combat/ordnance.ts';
 import { StatsLedger } from './stats.ts';
 
-const uid = () => randomUUID();
-const values = (m) => [...m.values()];
+export const uid = () => randomUUID();
+export const values = (m) => [...m.values()];
 const LAB_FUNDS = 1000000000;
 const clone = (x) => structuredClone(x);
 // Maximum age of cached enemy positions used for vehicle contacts (≤ 20 Hz).
@@ -109,9 +113,9 @@ export const RESUME_MS = 30000;
 export const IMPACT_GRACE_MS = 3000;
 // Parked-vehicle settling: grace after creation, airborne time before a vehicle counts as
 // having left the pad, and the minimum gap between two replacement starters of a type.
-const SETTLE_MS = 5000;
-const AIRBORNE_MS = 1500;
-const STARTER_GAP_MS = 10000;
+export const SETTLE_MS = 5000;
+export const AIRBORNE_MS = 1500;
+export const STARTER_GAP_MS = 10000;
 // Active launches kept per room: only protects the room, the shooters simulate them.
 export const MAX_ORDNANCE = 10_000;
 // Physics of the vehicles nobody drives (src/vehicles/server/ecs-host.ts). The engine (a 4 MB WebAssembly
@@ -119,7 +123,7 @@ export const MAX_ORDNANCE = 10_000;
 // triangles of a layout are built once per process (about 150 ms).
 let rapier = null;
 let rapierLoading = null;
-function physicsEngine() {
+export function physicsEngine() {
   rapierLoading ??= loadRapier(() => import('@dimforge/rapier3d-compat')).then(
     (R) => (rapier = R),
     (error) => {
@@ -132,7 +136,7 @@ function physicsEngine() {
 export const loadServerPhysics = () => (physicsEngine(), rapierLoading);
 // One query world per layout for the airdrops and deliveries (boxes and props' triangles).
 const grounds = new Map();
-function groundFor(layoutId, solids) {
+export function groundFor(layoutId, solids) {
   if (!rapier) return null;
   let ground = grounds.get(layoutId);
   if (!ground) grounds.set(layoutId, (ground = new SolidQuery(rapier)));
@@ -140,7 +144,7 @@ function groundFor(layoutId, solids) {
   return ground;
 }
 const decors = new Map();
-function decorFor(layoutId) {
+export function decorFor(layoutId) {
   if (!rapier) return null;
   let decor = decors.get(layoutId);
   if (!decor) {
@@ -152,19 +156,19 @@ function decorFor(layoutId) {
 }
 // Damage an impact declares. Clients are trusted (docs/trust-model.md): no ceiling, only a
 // finite number; 0 for anything else, so the caller's default applies.
-function declaredDamage(amount) {
+export function declaredDamage(amount) {
   const value = Number(amount);
   return Number.isFinite(value) ? value : 0;
 }
 export function requireGame(ok, message, status = 409) {
   if (!ok) throw Object.assign(new Error(message), { status });
 }
-const world = (p) =>
+export const world = (p) =>
   p.state.awaitingPurgatory ? 'observation' : p.life === 'alive' ? 'office' : 'purgatory';
-const signature = (s) => s === true;
+export const signature = (s) => s === true;
 export const SENTRY_SOURCE = Object.freeze({ item: 'sentry', seat: 'auto', weapon: 'sentry' });
 export const GATLING_SOURCE = Object.freeze({ item: 'gatling', seat: 'auto', weapon: 'gatling' });
-const initialState = () => ({
+export const initialState = () => ({
   p: [OFFICE_LAYOUT.base.originX, OFFICE_LAYOUT.base.departureY, OFFICE_LAYOUT.base.originZ - 8],
   q: [0, 0, 0, 1],
   v: [0, 0, -12],
@@ -442,111 +446,7 @@ export class Game {
         this.rooms.delete(code);
       }
   }
-  fleet(r) {
-    // The parked ones are judged by advanceParked (with its tolerance); the others, here.
-    for (const vehicle of r.vehicles.values())
-      if (!vehicle.state.landed && !vehicle.hosted) vehicle.ready = 0;
-    // A replacement starter at most every STARTER_GAP_MS per type: whatever happens to the
-    // vehicles, the pad never refills in a loop.
-    r.starterAt ??= {};
-    const used = {};
-    for (const v of r.vehicles.values()) if (v.origin === 'starter' && v.seats.size) v.used = true;
-    for (const v of r.vehicles.values()) if (v.origin === 'starter') used[v.type] = !!v.used;
-    for (const type of ['fighter', 'bomber', 'tank'])
-      if (
-        !values(r.vehicles).some(
-          (v) => v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
-        ) &&
-        // None left, or a pilot has used the previous one: replace at once. Otherwise (it died
-        // or left the pad unflown) wait, so that nothing can refill the pad in a loop.
-        (used[type] !== false || this.now() - (r.starterAt[type] ?? -Infinity) >= STARTER_GAP_MS)
-      ) {
-        r.starterAt[type] = this.now();
-        this.createVehicle(r, type, 'starter');
-      }
-    for (const v of r.vehicles.values()) {
-      const now = Math.max(this.now(), v.updated);
-      // Fuel burns here; refuelling and rearming are the paid service below.
-      v.supplies = {
-        ...v.supplies,
-        fuel: burnFuel(v.supplies.fuel, v.state, v.type, (now - v.updated) / 1000, r.balance),
-        ammo: { ...v.supplies.ammo },
-        servicing: false,
-        revision: v.supplies.revision + 1,
-      };
-      v.updated = now;
-    }
-    const now = this.now();
-    const elapsed = Math.max(0, now - (r.lastPaidServiceAt ?? r.created));
-    if (elapsed >= 1000) {
-      const result = advancePaidService(
-        values(r.vehicles),
-        [...r.equipment, initialStation()],
-        r.dollars,
-        r.balance,
-        Math.min(5, Math.floor(elapsed / 1000)),
-        r.groundDefense,
-      );
-      r.dollars = result.dollars;
-      r.lastPaidServiceAt = now;
-      if (!r.lab.enabled)
-        for (const [item, dollars] of Object.entries(result.spentBy))
-          this.stats.service(r, item, dollars);
-    }
-  }
-  createVehicle(r, type, origin = 'purchase', placement = null) {
-    const id = uid(),
-      state = vehiclePad(type);
-    const near = values(r.vehicles).filter((v) => v.type === type && v.state.hp > 0).length;
-    if (placement) {
-      state.p = [placement.x, placement.y + VEHICLES[type].gear, placement.z];
-      if (Number.isFinite(placement.angle))
-        state.q = [0, Math.sin(placement.angle / 2), 0, Math.cos(placement.angle / 2)];
-    } else {
-      // A starter only counts the vehicles still standing on its pad: a replacement must not
-      // be born inside the one it replaces (the physics would blow both up).
-      const reach = MAP.metres(VEHICLES[type].span + VEHICLES[type].length);
-      const crowd =
-        origin === 'starter'
-          ? values(r.vehicles).filter(
-              (v) =>
-                v.type === type &&
-                v.state.hp > 0 &&
-                Math.hypot(v.state.p[0] - state.p[0], v.state.p[2] - state.p[2]) < reach,
-            ).length
-          : near;
-      if (crowd) {
-        state.p[0] += (crowd % 4) * MAP.metres(VEHICLES[type].span + 5);
-        state.p[2] += Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type].length + 5);
-      }
-    }
-    const vehicle = {
-      id,
-      origin,
-      room: r.code,
-      type,
-      state,
-      ready: 1,
-      created: this.now(),
-      seats: new Map(),
-      updated: this.now(),
-      shots: new Set(),
-      supplies: {
-        fuel: FUEL_SECONDS * r.balance.fuel,
-        ammo: fullAmmo(type, r.balance),
-        sequence: ++r.sequence,
-        revision: 0,
-      },
-    };
-    // Born in the room's physics world like any parked vehicle: it settles on the pad, then
-    // sleeps. `settleUntil`: while it settles it cannot count as having left the pad.
-    if (isHosted(type)) {
-      vehicle.hosted = true;
-      vehicle.settleUntil = vehicle.created + SETTLE_MS;
-    }
-    r.vehicles.set(id, vehicle);
-    return vehicle;
-  }
+
   base(r, p = null, report = null) {
     // The pilots as they are: their states are read, never copied through JSON.
     reconcileBase(r.base, this.live(r), this.now());
@@ -586,65 +486,6 @@ export class Game {
     const accumulated = money((r.rewardFraction || 0) + credit);
     r.rewardCount += Math.floor(accumulated);
     r.rewardFraction = money(accumulated % 1);
-  }
-  arena(r, realm, p = null, report = null) {
-    const a = r[realm],
-      now = this.now();
-    const rows = values(r.souls).filter((s) => s.realm === realm && s.status === 'waiting');
-    // Staff souls always walk the queue (shown before the insects).
-    const shown = [
-      ...rows.filter((s) => s.kind === 'player'),
-      ...rows.filter((s) => isStaff(s.enemy_type)),
-      ...rows.filter((s) => s.kind === 'enemy' && !isStaff(s.enemy_type)),
-    ];
-    const ids = new Set(shown.map((s) => s.id));
-    a.bodies = (a.bodies || []).filter((b) => ids.has(b.id));
-    a.events ??= [];
-    a.eventSeq ??= 0;
-    a.time ??= now;
-    for (const [i, s] of shown.entries()) {
-      let b = a.bodies.find((b) => b.id === s.id);
-      if (!b) {
-        b = createSoul(s, i, now);
-        // Players appear by the sofa on the VIP side, from where both queues show; one
-        // who stepped out of an aircraft on the cloud, there. Saint Pierre's soul comes
-        // in by the same entrance and heads for the VIP window (purgatory-queue.ts).
-        if (s.kind === 'player' || s.enemy_type === 'saint')
-          Object.assign(b, {
-            x: s.spawn?.x ?? SOUL_ENTRANCE.x,
-            z: s.spawn?.z ?? SOUL_ENTRANCE.z + (i % 4) * 0.6,
-            face: -Math.PI / 2,
-          });
-        a.bodies.push(b);
-      }
-      b.paper = s.paper;
-      b.vip = !!s.vip;
-      b.maxHealth = isStaff(s.enemy_type)
-        ? STAFF_HP
-        : s.kind === 'enemy'
-          ? ENEMY_TYPES[s.enemy_type].hp
-          : 100;
-      b.health =
-        s.kind === 'enemy' ? b.maxHealth - s.damage : (r.pilots.get(s.entity)?.health ?? 100);
-      b.enemyType = s.enemy_type;
-    }
-    a.obstacles = VIP_LANE;
-    a.saintDown = !!r.staff?.saint.down;
-    a.vipClosed = !!r.staff?.vipGuard.down;
-    a.host =
-      shown
-        .filter((s) => s.kind === 'player')
-        .map((s) => s.entity)
-        .sort()[0] || null;
-    if (!a.host) advancePurgatory(a, now);
-    else a.time = now;
-    const body = p && a.bodies.find((b) => b.entity === p.id && b.kind === 'player');
-    if (body) relayBodyReport(a, body, report, now);
-    for (const b of a.bodies) if (b.gone) this.releaseSoul(r, r.souls.get(b.id));
-    a.desk = deskOccupant(a)?.id ?? null;
-    a.events = a.events.slice(-128);
-    a.revision = (a.revision || 0) + 1;
-    return body;
   }
 
   // ------------------------------------------------------------ statistiques
@@ -1400,48 +1241,7 @@ export class Game {
     structure.name = FORTIFICATIONS[structure.kind].name;
     r.equipment.push(structure);
   }
-  // Castor volant drop: paid now, validated on a copy, built when it lands on
-  // the first surface below the helicopter (refunded if the spot got taken).
-  airdrop(r, vehicle, kind) {
-    requireGame(AIRDROP_KINDS.includes(kind), 'Le Castor volant ne largue pas de mur LEGO.');
-    const [x, y, z] = vehicle.state.p;
-    const fromY = y - VEHICLES.flyingcastor.gear;
-    const command = airdropCommand(kind, { x, z, yaw: headingOf(vehicle.state.q) });
-    const landingY = airdropSurface(groundFor(r.layout, this.solids), x, z, Math.max(0, fromY));
-    let price;
-    try {
-      price = groundCommand(
-        structuredClone(r.groundDefense),
-        command,
-        [x, z],
-        r.dollars,
-        this.now(),
-        {
-          castor: true,
-          y: landingY,
-        },
-      ).price;
-    } catch (error) {
-      requireGame(false, error.message, 400);
-    }
-    r.dollars = money(r.dollars - price);
-    const now = this.now();
-    r.groundDefense.drops ??= [];
-    r.groundDefense.drops.push({
-      id: 'drop-' + ++r.groundDefense.dropSeq,
-      kind,
-      command,
-      price,
-      x,
-      z,
-      angle: command.angle ?? 0,
-      fromY: Math.max(landingY, fromY),
-      landingY,
-      startedAt: now,
-      at: now,
-    });
-    r.groundDefense.revision++;
-  }
+
   advanceGroundDrops(r, now) {
     const drops = r.groundDefense.drops;
     if (!drops?.length) return;
@@ -1505,60 +1305,7 @@ export class Game {
       ),
     };
   }
-  purchaseSign(r, p, b) {
-    requireGame(
-      p.life === 'alive' &&
-        (p.mode === 'foot' || !!r.vehicles.get(p.vehicle_id)) &&
-        b.epoch === r.base.epoch &&
-        b.incarnation === p.incarnation,
-      'Approchez à pied avec votre corps actuel.',
-    );
-    requireGame(
-      ['placement', 'vehicle'].includes(SHOP[b.item]?.kind) && signature(b.signature),
-      'Signez le bon de commande.',
-    );
-    requireGame(
-      typeof b.request === 'string' && /^[a-zA-Z0-9:_-]{8,120}$/.test(b.request),
-      'Référence invalide.',
-    );
-    const existing = r.purchases.get(b.request);
-    if (existing) {
-      requireGame(existing.owner === p.id && existing.item === b.item, 'Commande déjà utilisée.');
-      return;
-    }
-    const pending = values(r.purchases).filter((o) => !o.placed);
-    if (p.mode === 'foot')
-      requireGame(r.equipment.length + pending.length < 24, 'Limite de 24 équipements atteinte.');
-    const carrier = r.vehicles.get(p.vehicle_id);
-    const drop =
-      carrier &&
-      deliveryStart(carrier, b.item, r.deliveries.length, groundFor(r.layout, this.solids), [
-        ...r.equipment,
-        ...r.deliveries,
-        ...values(r.vehicles).map((v) => ({ x: v.state.p[0], y: v.state.p[1], z: v.state.p[2] })),
-      ]);
-    requireGame(!carrier || drop, 'Aucune colonne de livraison libre près de cet appareil.');
-    const price = shopPrice(b.item, purchaseCount(this.purchaseSnapshot(r), b.item), r.balance);
-    requireGame(price === b.expectedPrice, 'Le tarif a changé. Relisez le bon.');
-    requireGame(r.dollars >= price, 'La caisse commune ne contient pas assez de dollars.');
-    r.dollars = money(r.dollars - price);
-    if (!r.lab.enabled) this.stats.purchase(r, b.item, price);
-    r.purchases.set(b.request, {
-      token: b.request,
-      owner: p.id,
-      item: b.item,
-      price,
-      placed: !!drop,
-    });
-    if (drop)
-      r.deliveries.push({
-        ...drop,
-        fromY: drop.y,
-        startedAt: this.now(),
-        token: b.request,
-        at: this.now(),
-      });
-  }
+
   advanceDeliveries(r, now) {
     for (const delivery of r.deliveries) {
       const landing = deliveryLanding(delivery, groundFor(r.layout, this.solids), [
@@ -1638,97 +1385,7 @@ export class Game {
     };
     return frames;
   }
-  vehicleContacts(r, now) {
-    if (r.phase !== 'combat') {
-      for (const v of r.vehicles.values()) {
-        v.contacts = [];
-        v.contactWave = r.wave;
-        v.contactPosition = [...v.state.p];
-      }
-      return;
-    }
-    const plan = this.plan(r),
-      frames = this.contactFrames(r, plan, now);
-    for (const v of r.vehicles.values()) {
-      if (v.state.hp <= 0) continue;
-      const previous = v.contactWave === r.wave ? v.contactPosition || v.state.p : v.state.p;
-      const contacts = [],
-        latched = new Set(v.contactWave === r.wave ? v.contacts : []);
-      frames.forEach((frame, i) => {
-        // Debug dummies never wear vehicles down (their HP is symbolic).
-        if (!frame || r.kills.has(i) || plan.roster[i].dummy) return;
-        const radius = MAP.metres(
-          plan.roster[i].size * 0.7 * enemySizeFactor(plan.roster[i].type) + 0.3,
-        );
-        // Fast conservative swept AABB reject; never skip an exact contact.
-        if (!sweptSphereMayTouch(previous, v.state.p, frame.p, radius)) return;
-        const touching = Math.hypot(...v.state.p.map((n, j) => n - frame.p[j])) <= radius;
-        const impact = touching || segmentSphere(previous, v.state.p, frame.p, radius) !== null;
-        if (impact && !latched.has(i)) {
-          v.state.hp = Math.max(
-            0,
-            v.state.hp - collisionDamage(plan.roster[i].hp, r.enemyDamage[i] || 0),
-          );
-        }
-        if (impact) contacts.push(i);
-      });
-      v.contacts = contacts;
-      v.contactWave = r.wave;
-      v.contactPosition = [...v.state.p];
-    }
-  }
-  buy(r, p, b, prepaid = null) {
-    const item = SHOP[b.item],
-      request = b.request;
-    requireGame(
-      item &&
-        typeof request === 'string' &&
-        /^[a-zA-Z0-9:_-]{8,120}$/.test(request) &&
-        p.life === 'alive',
-      'Achat invalide.',
-    );
-    if (r.orders.has(request)) {
-      requireGame(r.orders.get(request) === b.item, 'Référence d’achat déjà utilisée.');
-      return;
-    }
-    const price = shopPrice(b.item, purchaseCount(this.purchaseSnapshot(r), b.item), r.balance);
-    requireGame(
-      prepaid || b.expectedPrice === undefined || b.expectedPrice === price,
-      'Le tarif a changé.',
-    );
-    requireGame(
-      prepaid || r.dollars >= price,
-      'La caisse commune ne contient pas assez de dollars.',
-    );
-    if (item.kind === 'placement' || (item.kind === 'vehicle' && prepaid)) {
-      requireGame(
-        p.mode === 'foot' &&
-          b.position &&
-          ['x', 'y', 'z'].every((k) => Number.isFinite(b.position[k])) &&
-          (b.position.angle === undefined || Number.isFinite(b.position.angle)),
-        'Posez cet équipement à pied.',
-      );
-      // The player puts it where they want: where it stands is the client's business (trust).
-      requireGame(
-        r.equipment.length + values(r.purchases).filter((o) => !o.placed && o !== prepaid).length <
-          24,
-        'Limite de 24 équipements atteinte.',
-      );
-      const placement = {
-        x: b.position.x,
-        y: b.position.y,
-        z: b.position.z,
-        ...(b.position.angle === undefined ? {} : { angle: b.position.angle }),
-      };
-      if (item.kind === 'vehicle') this.createVehicle(r, b.item, 'purchase', placement);
-      else this.installEquipment(r, b.item, placement);
-    } else if (item.kind === 'vehicle') this.createVehicle(r, b.item);
-    if (!prepaid) {
-      r.dollars = money(r.dollars - price);
-      if (!r.lab.enabled) this.stats.purchase(r, b.item, price);
-    }
-    r.orders.set(request, b.item);
-  }
+
   installEquipment(r, kind, placement) {
     r.equipment.push({
       ...placement,
@@ -1738,300 +1395,7 @@ export class Game {
       ...(isFixedDca(kind) ? { ammo: FIXED_DCA[kind].ammo } : {}),
     });
   }
-  vehicle(r, p, path, b) {
-    if (path === 'vehicle-exit') {
-      const v = r.vehicles.get(p.vehicle_id);
-      requireGame(v, 'Vous n’êtes pas à bord.');
-      if (p.seat === 'pilot' && b.state && validMotion(b.state))
-        v.state = { ...v.state, ...b.state, hp: Math.min(v.state.hp, b.state.hp) };
-      // Leaving is always possible. Touching the ground and (nearly) still: at the door;
-      // otherwise where the vehicle is, carrying its speed.
-      const grounded = !!v.state.landed && Math.hypot(...v.state.v) <= MAP.metres(3);
-      // The server parks the vehicle the driver leaves (src/vehicles/server/ecs-host.ts): brakes on, engine off.
-      if (p.seat === 'pilot' && isHosted(v.type)) {
-        v.hosted = true;
-        v.state = { ...v.state, gas: 0 };
-      }
-      // At the door, or the nearest free spot when a prop or a desk's edge is there (exit-spot.ts).
-      const e = grounded ? exitSpot(v, p.seat, decorFor(r.layout)) : vehicleEntry(v, p.seat);
-      const occupants = [p];
-      for (const mate of occupants) {
-        const pos = grounded ? e : { x: v.state.p[0], y: v.state.p[1], z: v.state.p[2] };
-        // Stepping out on Saint Pierre's cloud: one joins the purgatory's queue, like a
-        // soul (docs/purgatory-sky.md); signing at his desk leads back down.
-        if (grounded && inSky(pos.y)) {
-          this.release(r, mate);
-          this.toPurgatory(r, mate, pos);
-          continue;
-        }
-        mate.state.walkSpawn = {
-          x: (pos.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
-          z: (OFFICE_LAYOUT.base.originZ - pos.z) / ACTOR_UNIT,
-          y: pos.y,
-          parachute: false,
-          airborne: !grounded,
-          vx: v.state.v[0],
-          vy: v.state.v[1],
-          vz: v.state.v[2],
-        };
-        this.release(r, mate);
-        mate.mode = 'foot';
-        Object.assign(mate.state, { vehicle: null, seat: null, fire: false, parked: null });
-      }
-      return;
-    }
-    const v = r.vehicles.get(b.vehicle),
-      seat = b.seat || 'pilot';
-    requireGame(
-      p.life === 'alive' && p.mode === 'foot' && v,
-      'Approchez d’un appareil disponible.',
-    );
-    const body = this.base(r, p, b.ground);
-    requireGame(body && vehicleAccess(baseWorld(body), v, seat), 'Approchez-vous de cet appareil.');
-    requireGame(VEHICLES[v.type].seats.includes(seat), 'Poste invalide.');
-    requireGame(!v.seats.has(seat), 'Ce poste est occupé.');
-    if (path === 'vehicle-select') {
-      if (p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat) return;
-      p.state.equipmentBoarding = null;
-      p.state.boarding = { vehicle: v.id, seat, token: uid() };
-      p.board_paper = 0;
-      return;
-    }
-    requireGame(signature(b.signature), 'Tracez votre signature dans le cadre.');
-    requireGame(
-      p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat,
-      'Choisissez cet appareil avant de signer.',
-    );
-    requireGame(b.form === p.board_paper + 1 && b.form <= 2, 'Signez les documents dans l’ordre.');
-    if (b.form === 2) this.assign(r, p, v, seat, p.state.boarding.token);
-    else p.board_paper = 1;
-  }
-  equipment(r, p, path, b) {
-    requireGame(p.life === 'alive', 'Revenez à la vie avant de servir une défense.');
-    if (p.mode === 'turret') {
-      const s = r.equipment[p.state.turret];
-      requireGame(s, 'Poste invalide.');
-      const exit = stationExit(s);
-      p.state.walkSpawn = {
-        x: (exit.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
-        z: (OFFICE_LAYOUT.base.originZ - exit.z) / ACTOR_UNIT,
-        y: exit.y,
-        parachute: false,
-      };
-      this.release(r, p);
-      p.mode = 'foot';
-      p.state.turret = null;
-      p.state.fire = false;
-      return;
-    }
-    const s = r.equipment[b.station],
-      body = this.base(r, p, b.ground);
-    requireGame(
-      p.mode === 'foot' &&
-        Number.isInteger(b.station) &&
-        (isFixedDca(s?.kind) || (isFortification(s?.kind) && s.hp > 0)) &&
-        body &&
-        !body.parachute &&
-        stationAccess(baseWorld(body), s),
-      'Approchez de la défense à pied.',
-    );
-    if (path === 'equipment-select') {
-      if (p.state.equipmentBoarding?.station === b.station) return;
-      p.state.boarding = null;
-      p.state.equipmentBoarding = { station: b.station, paper: 0, token: uid() };
-      return;
-    }
-    const current = p.state.equipmentBoarding;
-    requireGame(
-      path === 'equipment-sign' &&
-        signature(b.signature) &&
-        current?.station === b.station &&
-        b.form === current.paper + 1 &&
-        b.form <= 2,
-      'Signez le dossier dans l’ordre.',
-    );
-    if (b.form === 1) {
-      current.paper = 1;
-      return;
-    }
-    requireGame(
-      !this.live(r).some((x) => x.mode === 'turret' && x.state.turret === b.station),
-      'Cette défense est déjà occupée.',
-    );
-    p.mode = 'turret';
-    Object.assign(p.state, {
-      equipmentBoarding: null,
-      turret: b.station,
-      turretDirection: [0, 0.3, -1],
-      fire: false,
-    });
-  }
-  seat(r, p, path, b) {
-    if (path === 'seat-request') {
-      const v = r.vehicles.get(p.vehicle_id);
-      requireGame(
-        p.life === 'alive' && v && b.seat !== p.seat && VEHICLES[v.type].seats.includes(b.seat),
-        'Choisissez un autre poste de votre appareil.',
-      );
-      requireGame(
-        !values(r.requests).some((q) => q.requester === p.id),
-        'Terminez ou annulez votre demande actuelle.',
-      );
-      const q = {
-        id: uid(),
-        room: r.code,
-        vehicle: v.id,
-        requester: p.id,
-        recipient: v.seats.get(b.seat) || null,
-        from_seat: p.seat,
-        to_seat: b.seat,
-        created: this.now(),
-        status: 'signing',
-      };
-      r.requests.set(q.id, q);
-      return;
-    }
-    const q = r.requests.get(b.request);
-    requireGame(
-      q && ['signing', 'offered'].includes(q.status) && [q.requester, q.recipient].includes(p.id),
-      'Demande expirée.',
-    );
-    if (path === 'seat-reject') {
-      q.status = 'cancelled';
-      return;
-    }
-    requireGame(signature(b.signature), 'Signez le contrat de transfert.');
-    requireGame(
-      p.id === (q.status === 'signing' ? q.requester : q.recipient),
-      'La signature de l’autre joueur est nécessaire.',
-    );
-    if (q.status === 'signing' && q.recipient) {
-      q.status = 'offered';
-      return;
-    }
-    const v = r.vehicles.get(q.vehicle),
-      a = r.pilots.get(q.requester),
-      other = r.pilots.get(q.recipient);
-    requireGame(
-      v &&
-        v.seats.get(q.from_seat) === q.requester &&
-        (q.recipient ? v.seats.get(q.to_seat) === q.recipient : !v.seats.has(q.to_seat)),
-      'Postes modifiés : transfert annulé.',
-    );
-    v.seats.delete(q.from_seat);
-    v.seats.delete(q.to_seat);
-    this.assign(r, a, v, q.to_seat, q.id + ':' + a.id);
-    if (other) this.assign(r, other, v, q.from_seat, q.id + ':' + other.id);
-    q.status = 'completed';
-  }
-  heavyFire(r, p, b) {
-    const v = r.vehicles.get(p.vehicle_id),
-      weapon = b.weapon;
-    requireGame(
-      typeof b.shot === 'string' && b.shot.length > 0 && b.shot.length <= 120,
-      'Identifiant de tir invalide.',
-      400,
-    );
-    if (r.ordnanceShots.has(p.id + ':' + b.shot)) return;
-    requireGame(
-      p.life === 'alive' && v && HEAVY[weapon] && canUseWeapon(v.type, p.seat, weapon),
-      'Arme indisponible.',
-    );
-    requireGame(
-      (b.vehicle === undefined || b.vehicle === v.id) &&
-        (b.occupation === undefined || b.occupation === p.occupation),
-      'Poste modifié.',
-    );
-    if (b.state) this.sync(r, p, { state: b.state, mode: p.mode, occupation: p.occupation });
-    if (weapon === 'missile') {
-      requireGame(
-        !r.ordnance.some((s) => !s.done && s.vehicle === v.id && s.weapon === 'missile'),
-        'Un missile est déjà en vol.',
-      );
-      v.missileOccupation = p.occupation;
-    }
-    const selected =
-      weapon === 'he' || weapon === 'ap' ? availableShell(v.supplies.ammo, weapon) : weapon;
-    requireGame(selected && v.supplies.ammo[selected] >= 1, 'Réserve vide.');
-    const lane = selected === 'bomb' ? 'bomb' : 'cannon';
-    v.lastHeavy ??= {};
-    requireGame(
-      r.ordnance.length < MAX_ORDNANCE && r.ordnanceShots.size < 128000,
-      'Trop de projectiles actifs.',
-      429,
-    );
-    const direction = b.direction || [0, 0, -1];
-    requireGame(
-      Array.isArray(direction) &&
-        direction.length === 3 &&
-        direction.every(Number.isFinite) &&
-        Math.hypot(...direction) > 0.5,
-      'Visée invalide.',
-      400,
-    );
-    if (selected === 'rocket') v.rocketSide = -(v.rocketSide || -1);
-    if (selected === 'proximity') v.proximity = clampProximity(b.proximity);
-    v.supplies.ammo[selected]--;
-    v.supplies.revision++;
-    v.lastHeavy[lane] = this.now();
-    r.ordnanceShots.add(p.id + ':' + b.shot);
-    r.ordnance.push(
-      createOrdnance({
-        shot: b.shot,
-        weapon: selected,
-        vehicle: v,
-        shooter: p.id,
-        direction,
-        now: this.now(),
-        wave: r.wave,
-      }),
-    );
-    r.ordnance.at(-1).bonus *= r.balance.damage;
-    // A parked tank (nobody drives it) recoils on the server's physics.
-    if (v.type === 'tank' && selected !== 'bomb') r.ecsHost?.kick(v.id, direction);
-  }
-  // Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the room
-  // keeps each launch (origin, velocity, time) for the other players' display
-  // and forgets it on its impact report or after its lifetime plus a delay.
-  // Parked vehicles (the pilot left them): the room's physics world brings them to rest
-  // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
-  // a pilot are simulated; the others keep their state without any computation.
-  advanceParked(r, now) {
-    const hosted = [];
-    for (const v of r.vehicles.values()) {
-      if (!v.hosted) continue;
-      if (v.seats.has('pilot') || v.state.hp <= 0) {
-        v.hosted = false;
-        continue;
-      }
-      hosted.push({ id: v.id, type: v.type, state: v.state });
-    }
-    if (!hosted.length) {
-      r.ecsHost?.sync([]);
-      return;
-    }
-    const R = physicsEngine();
-    if (!R) return; // still loading: the vehicle stays where it was left
-    // The room's ECS world (src/vehicles/server/ecs-host.ts). Vacant aircraft also rest on Saint Pierre's
-    // cloud (docs/purgatory-sky.md).
-    r.ecsHost ??= new EcsVehicleHost(R, decorFor(r.layout), [
-      ...(this.fixedSolids ?? layoutSolids()),
-      ...purgatorySolids(),
-    ]);
-    r.ecsHost.sync(hosted);
-    const updates = r.ecsHost.step(now);
-    for (const u of updates) {
-      const v = r.vehicles.get(u.id);
-      if (!v) continue;
-      v.state = { ...v.state, ...u.state, ...(u.destroyed ? { hp: 0 } : {}) };
-      if (u.destroyed) v.hosted = false;
-      // Left the pad: dead, or in the air for a while once it has settled (a bounce or a
-      // gust on the pad is not leaving it).
-      if (v.state.landed || now < (v.settleUntil ?? 0)) v.airSince = null;
-      else v.airSince ??= now;
-      if (v.state.hp <= 0 || (v.airSince !== null && now - v.airSince >= AIRBORNE_MS)) v.ready = 0;
-    }
-  }
+
   expireOrdnance(r, now) {
     if (!r.ordnance.length) return;
     r.ordnance = r.ordnance.filter((shot) => {
@@ -2071,90 +1435,7 @@ export class Game {
       bounces: b.bounces,
     });
   }
-  // Impact computed by the shooter and trusted: applied once. Damage to friends is the
-  // shooter's decision too.
-  heavyImpact(r, p, b) {
-    requireGame(typeof b.shot === 'string' && b.shot.length <= 120, 'Impact invalide.', 400);
-    const shot = r.ordnance.find((s) => s.shot === b.shot && s.shooter === p.id);
-    if (!shot) return; // already applied, expired or unknown: idempotent
-    // Ended without blast (inert contact, lifetime, lost helicopter).
-    if (b.fizzle === true) {
-      r.ordnance = r.ordnance.filter((s) => s !== shot);
-      this.endOrdnance(r, shot, this.now());
-      return;
-    }
-    const list = (value) => (Array.isArray(value) ? value.slice(0, 512) : []);
-    const point = b.p;
-    requireGame(
-      Array.isArray(point) && point.length === 3 && point.every(Number.isFinite),
-      'Impact invalide.',
-      400,
-    );
-    const now = this.now(),
-      profile = HEAVY[shot.weapon],
-      // A piercing shell reports each enemy it crosses while it flies on.
-      partial = shot.weapon === 'ap' && b.partial === true,
-      // The shooter's report is trusted as is (cooperative game, no cheat control).
-      amount = (n) => (Number.isFinite(n) ? Math.max(0, n) : 0);
-    if (!partial) {
-      r.ordnance = r.ordnance.filter((s) => s !== shot);
-      this.endOrdnance(r, shot, now);
-    }
-    r.effects.push({
-      id: ++r.effectSeq,
-      kind: shot.weapon === 'ap' ? 'piercing' : 'blast',
-      p: point,
-      shot: shot.shot,
-      shooter: p.id,
-      radius: profile.radius * (shot.radiusFactor || 1),
-      at: now,
-    });
-    if (r.phase === 'combat' && shot.wave === r.wave) {
-      const roster = this.plan(r).roster;
-      for (const [index, damage, position] of list(b.enemies)) {
-        const e = roster[index];
-        if (!Number.isInteger(index) || !e || r.kills.has(index)) continue;
-        this.creditEnemy(r, this.heavySource(r, p, shot), index, e, amount(damage));
-        r.enemyDamage[index] = (r.enemyDamage[index] || 0) + amount(damage);
-        if (r.enemyDamage[index] >= e.hp)
-          this.defeatEnemy(
-            r,
-            index,
-            Array.isArray(position) && position.length === 3 && position.every(Number.isFinite)
-              ? position
-              : undefined,
-          );
-      }
-    }
-    for (const [id, damage] of list(b.vehicles)) {
-      const v = r.vehicles.get(id);
-      if (!v || v.state.hp <= 0) continue;
-      v.state.hp = Math.max(0, v.state.hp - amount(damage));
-      if (v.state.hp === 0) {
-        v.ready = 0;
-        for (const crew of [...v.seats.values()]) {
-          const mate = r.pilots.get(crew);
-          if (mate) this.kill(r, mate, mate.incarnation);
-        }
-      }
-    }
-    const target = (id) => {
-      const t = r.pilots.get(id);
-      return t?.life === 'alive' && !t.vehicle_id ? t : null;
-    };
-    for (const [id, damage] of list(b.players)) {
-      const t = target(id);
-      if (!t) continue;
-      t.health = Math.max(0, t.health - amount(damage));
-      if (!t.health) this.kill(r, t, t.incarnation);
-    }
-    // Only an armour-piercing shell kills outright on a direct hit.
-    if (shot.weapon === 'ap')
-      for (const id of list(b.kills)) {
-        const t = target(id);
-        if (t) this.kill(r, t, t.incarnation);
-      }
-  }
+
   playerPosition(r, p) {
     if (p.mode === 'turret') {
       const s = r.equipment[p.state.turret];
@@ -2164,60 +1445,7 @@ export class Game {
       position = body && baseWorld(body);
     return position ? [position.x, position.y + MAP.metres(0.9), position.z] : null;
   }
-  fire(r, p, b) {
-    const shots = Array.isArray(b.shots) ? b.shots : [b.shot],
-      v = r.vehicles.get(p.vehicle_id),
-      seat = p.seat,
-      weapon = b.weapon || seat;
-    requireGame(
-      shots.length > 0 &&
-        shots.length <= 32 &&
-        new Set(shots).size === shots.length &&
-        shots.every(
-          (s) => typeof s === 'string' && s.length > 0 && s.length <= 120 && !s.startsWith('used:'),
-        ),
-      'Rapport de tirs invalide.',
-      400,
-    );
-    requireGame(
-      p.life === 'alive' &&
-        v &&
-        ['flight', 'crew'].includes(p.mode) &&
-        (!b.vehicle || b.vehicle === v.id) &&
-        (!b.seat || b.seat === seat) &&
-        !HEAVY[weapon] &&
-        canUseWeapon(v.type, seat, weapon) &&
-        ammoCapacity(v.type, weapon),
-      'Poste armé requis.',
-    );
-    let allowed = false;
-    for (const shot of shots) {
-      const key = p.id + ':' + shot;
-      if (v.shots.has(key)) {
-        allowed = true;
-        continue;
-      }
-      if (v.supplies.ammo[weapon] >= 1) {
-        requireGame(
-          v.shots.size < 128000,
-          'Limite de rapports de tirs atteinte ; changez d’appareil.',
-          429,
-        );
-        v.supplies.ammo[weapon]--;
-        v.supplies.revision++;
-        v.shots.add(key);
-        allowed = true;
-      }
-    }
-    return {
-      allowed,
-      shots,
-      vehicle: v.id,
-      seat,
-      ammo: v.supplies.ammo,
-      revision: v.supplies.revision,
-    };
-  }
+
   once(r, key, action, ledger = r.hits) {
     if (ledger.has(key)) return;
     requireGame(ledger.size < 128000, 'Limite d’impacts atteinte ; relancez la partie.', 429);
@@ -2301,103 +1529,7 @@ export class Game {
       r.enemyHits,
     );
   }
-  friendly(r, p, b) {
-    requireGame(typeof b.shot === 'string' && b.shot.length <= 120, 'Impact invalide.');
-    const rapid = b.shot.startsWith(p.id + ':rapid:');
-    if (rapid ? !this.rapidImpactAllowed(r, p, b.shot) : p.mode === 'foot') return;
-    const vehicle = r.vehicles.get(p.vehicle_id),
-      key = b.weapon || p.seat;
-    const tankDamage =
-      vehicle?.type === 'tank' && canUseWeapon('tank', p.seat, key)
-        ? TANK_MG[key]?.damage
-        : undefined;
-    const amount =
-      (rapid
-        ? RAPID_DCA_DAMAGE
-        : p.mode === 'turret'
-          ? Math.max(0, Math.round(declaredDamage(b.amount) || 80))
-          : (tankDamage ?? PROJECTILES.mg.damage)) * r.balance.damage;
-    if (b.vehicle) {
-      const v = r.vehicles.get(b.vehicle);
-      requireGame(world(p) === 'office' && v, 'Appareil hors de cet espace.');
-      this.once(r, JSON.stringify(['hull', v.id, p.id, b.shot]), () => {
-        v.state.hp = Math.max(0, v.state.hp - amount);
-      });
-      if (v.state.hp <= 0) {
-        v.ready = 0;
-        for (const id of [...v.seats.values()]) {
-          const mate = r.pilots.get(id);
-          if (mate) this.kill(r, mate, mate.incarnation);
-        }
-      }
-      return;
-    }
-    const target = r.pilots.get(b.target);
-    requireGame(
-      target &&
-        target !== p &&
-        world(target) === world(p) &&
-        (b.incarnation === undefined || b.incarnation === target.incarnation),
-      'Cible absente de cet espace.',
-    );
-    this.once(r, JSON.stringify(['health', target.id, target.incarnation, p.id, b.shot]), () => {
-      r.damageEvents.push({
-        id: ++r.damageSeq,
-        target: target.id,
-        shooter: p.id,
-        amount,
-        at: this.now(),
-      });
-      target.health = Math.max(0, target.health - amount);
-      if (!target.health) this.kill(r, target, target.incarnation);
-    });
-  }
-  // VIP lane pass (docs/purgatory-queue.md): a signed slip, paid once from the
-  // common fund at the wave's price; refused when the fund cannot pay it.
-  // Shots in Saint Pierre's sky (docs/purgatory-sky.md), reported by their shooter
-  // (trusted, cooperative game) and applied once per shot and target:
-  // - an insect's soul in the queue is freed at once, paying the team as if served;
-  // - Saint Pierre or the guard loses life (STAFF_HP); killed, his soul joins the queue;
-  // - a staff soul loses life too; freed at STAFF_HP, he goes back to his post.
-  // Players' souls are never hurt (no friendly fire on players).
-  purgatoryHit(r, p, b) {
-    requireGame(p.life === 'alive', 'Les âmes ne tirent pas.');
-    requireGame(typeof b.shot === 'string' && b.shot.length <= 160, 'Impact invalide.', 400);
-    const targets = Array.isArray(b.targets) ? b.targets.slice(0, 64) : [];
-    for (const target of targets) {
-      if (!Array.isArray(target)) continue;
-      const [kind, key, value] = target,
-        amount = Number.isFinite(value) ? Math.max(0, value) : 0;
-      if (kind === 'staff' && STAFF_ROLES.includes(key))
-        this.once(r, JSON.stringify(['staff', key, b.shot]), () => {
-          const staff = r.staff[key];
-          if (staff.down) return;
-          staff.hp = Math.max(0, staff.hp - amount);
-          if (staff.hp > 0) return;
-          staff.down = true;
-          this.soul(
-            r,
-            'enemy',
-            'staff:' + key,
-            key === 'saint' ? 'Saint Pierre' : 'Vigile',
-            'purgatory',
-            key,
-          );
-        });
-      else if (kind === 'soul' && Number.isInteger(key))
-        this.once(r, JSON.stringify(['soul', key, b.shot]), () => {
-          const soul = r.souls.get(key);
-          if (!soul || soul.status !== 'waiting' || soul.kind !== 'enemy') return;
-          if (isStaff(soul.enemy_type)) {
-            soul.damage = (soul.damage || 0) + amount;
-            if (soul.damage < STAFF_HP) return;
-          }
-          const body = r.purgatory.bodies?.find((x) => x.id === soul.id);
-          if (body) body.gone = true;
-          this.releaseSoul(r, soul);
-        });
-    }
-  }
+
   // A player on foot on Saint Pierre's cloud is in the purgatory (docs/purgatory-sky.md):
   // a soul of the queue, whatever brought him there, standing where he stepped out.
   toPurgatory(r, p, world) {
@@ -2462,66 +1594,11 @@ export class Game {
     r.dollars = money(r.dollars - price);
     s.vip = true;
   }
-  sign(r, p, b) {
-    requireGame(p.life === 'dead' && signature(b.signature), 'Signez au purgatoire.');
-    const realm = world(p),
-      body = this.arena(r, realm, p, b.ground),
-      a = r[realm],
-      s = body && r.souls.get(body.id),
-      forms = 3;
-    requireGame(!r.staff.saint.down, 'Saint Pierre est mort : plus personne ne ressuscite.');
-    requireGame(
-      body &&
-        (deskOccupant(a)?.id === body.id || (s?.vip && !r.staff.vipGuard.down && inVipDesk(body))),
-      'Placez votre corps dans la zone du guichet.',
-    );
-    requireGame(
-      Number.isInteger(b.form) && b.form === s.paper + 1 && b.form <= forms,
-      'Signez les documents dans l’ordre.',
-    );
-    s.paper = b.form;
-    body.paper = b.form;
-    a.events.push({
-      id: ++a.eventSeq,
-      at: this.now(),
-      kind: 'stamp',
-      origin: p.id,
-      target: s.id,
-      x: 0,
-      z: -1,
-    });
-    if (b.form === forms) {
-      s.status = 'gone';
-      body.gone = true;
-      p.health = 100;
-      p.incarnation++;
-      p.mode = 'foot';
-      p.board_paper = 0;
-      p.life = 'alive';
-      p.state = initialState();
-      const bed = r.equipment.find((e) => e.kind === 'bed' && e.slot === p.bedId),
-        destination = bedSpawn(bed);
-      const start = baseBody({ id: p.id, name: p.name, bay: p.bay }, this.now());
-      const spawn = destination || {
-        x: start.x,
-        z: start.z,
-        y: start.y,
-        airborne: false,
-        vy: 0,
-        vx: 0,
-        vz: 0,
-        parachute: false,
-      };
-      p.state.walkSpawn = spawn;
-      const w = baseWorld(spawn);
-      p.state.p = [w.x, w.y, w.z];
-      p.state.v = [0, 0, 0];
-      if (p.bedId !== null && p.bedId !== undefined && !destination)
-        p.state.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
-      r.base.bodies = (r.base.bodies || []).filter((body) => body.entity !== p.id);
-    }
-  }
 }
+Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(purgatoryMethods));
+Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(economyMethods));
+Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(combatMethods));
+Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(vehicleMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(groundMethods));
 function valuesSet(s) {
   return [...s];
