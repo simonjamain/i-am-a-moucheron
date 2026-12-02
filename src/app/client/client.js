@@ -1,3 +1,4 @@
+import { createInput } from './input.ts';
 import { createFrame } from './frame.ts';
 import { createConnection } from './connection.ts';
 import { createPurchase } from '../../economy/client/purchase.ts';
@@ -264,6 +265,13 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // modules moved out of this file receive it as their context (docs/code-structure.md).
 // prettier-ignore
 const game = {
+  get jumpPurgatory() { return jumpPurgatory; },
+  get keyBindings() { return keyBindings; },
+  get placePurchased() { return placePurchased; },
+  get toggleBank() { return toggleBank; },
+  get toggleShop() { return toggleShop; },
+  get useAimedPost() { return useAimedPost; },
+  get vehicleAction() { return vehicleAction; },
   get drawRadar() { return drawRadar; },
   get enemies() { return enemies; },
   get flushRapidImpacts() { return flushRapidImpacts; },
@@ -1006,49 +1014,16 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   e.preventDefault();
 });
-canvas.addEventListener('pointermove', (e) => {
-  if (groundView.pointer !== e.pointerId || !groundActive()) return;
-  if (
-    (localPlayer.turret >= 0 || (localPlayer.vehicle && localPlayer.seat !== 'pilot')) &&
-    !localPlayer.respawnAt
-  ) {
-    if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon' && keys.KeyC) {
-      lookDelta(freeLook, e.clientX - groundView.x, e.clientY - groundView.y);
-      groundView.x = e.clientX;
-      groundView.y = e.clientY;
-      return;
-    }
-    turretAim.yaw -= (e.clientX - groundView.x) * 0.003;
-    turretAim.pitch = clampTurretPitch(
-      turretAim.pitch - (e.clientY - groundView.y) * 0.003,
-      localPlayer.seat === 'ventral'
-        ? -1.5
-        : localPlayer.vehicle?.type === 'helicopter'
-          ? HELI.minPitch
-          : localPlayer.vehicle?.type === 'tank'
-            ? -0.65
-            : -0.1,
-      localPlayer.seat === 'ventral'
-        ? -0.05
-        : localPlayer.vehicle?.type === 'helicopter'
-          ? HELI.maxPitch
-          : tankCannonSeat()
-            ? TANK_GUN_MAX_PITCH
-            : 1.35,
-    );
-    groundView.x = e.clientX;
-    groundView.y = e.clientY;
-    return;
-  }
-  groundView.yaw -= (e.clientX - groundView.x) * 0.005;
-  groundView.pitch = T.MathUtils.clamp(
-    groundView.pitch + (e.clientY - groundView.y) * 0.004,
-    -1.52,
-    1.52,
-  );
-  groundView.x = e.clientX;
-  groundView.y = e.clientY;
-});
+canvas.addEventListener('pointermove', (event) => onCanvasPointermove(event));
+const {
+  onCanvasPointermove,
+  onWindowPointermove,
+  onCanvasMousedown,
+  onCanvasWheel,
+  onFormSubmit,
+  onWindowKeydown,
+} = createInput(game);
+
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
   canvas.addEventListener(type, (e) => {
     if (groundView.pointer === e.pointerId) groundView.pointer = null;
@@ -1259,78 +1234,7 @@ async function captureMouse() {
   if (canCapture()) await controlFocus.capture();
 }
 $('captureMouse').onclick = () => (controlFocus.active ? releaseMouse() : captureMouse());
-addEventListener('pointermove', (event) => {
-  if (groundDefenseUI.radial) {
-    groundDefenseUI.moveWheel(event.movementX, event.movementY);
-    return;
-  }
-  if (
-    !canCapture() ||
-    !controlFocus.active ||
-    document.pointerLockElement !== canvas ||
-    event.pointerType !== 'mouse'
-  )
-    return;
-  const scale = lookScale(camera.fov),
-    dx = event.movementX,
-    dy = event.movementY;
-  if (airView()) return; // vertical view: keyboard only, no mouse
-  if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon' && keys.KeyC) {
-    lookDelta(freeLook, dx, dy, scale);
-    return;
-  }
-  if (
-    (localPlayer.turret >= 0 || (localPlayer.vehicle && localPlayer.seat !== 'pilot')) &&
-    !localPlayer.respawnAt
-  ) {
-    turretAim.yaw -= dx * 0.003 * scale;
-    turretAim.pitch = clampTurretPitch(
-      turretAim.pitch - dy * 0.003 * scale,
-      localPlayer.seat === 'ventral'
-        ? -1.5
-        : localPlayer.vehicle?.type === 'helicopter'
-          ? HELI.minPitch
-          : localPlayer.vehicle?.type === 'tank'
-            ? -0.65
-            : -0.1,
-      localPlayer.seat === 'ventral'
-        ? -0.05
-        : localPlayer.vehicle?.type === 'helicopter'
-          ? HELI.maxPitch
-          : tankCannonSeat()
-            ? TANK_GUN_MAX_PITCH
-            : 1.35,
-    );
-    return;
-  }
-  if (localPlayer.onFoot || localPlayer.respawnAt) {
-    groundView.yaw -= dx * 0.005 * scale;
-    groundView.pitch = T.MathUtils.clamp(groundView.pitch + dy * 0.004 * scale, -1.52, 1.52);
-    return;
-  }
-  if (castorTopView()) {
-    moveTopCursor(topCursor, dx, dy, {
-      width: innerWidth,
-      height: innerHeight,
-      sensitivity: game.flightTuning.mouseSensitivity,
-    });
-    return;
-  }
-  if (keys.KeyC) {
-    lookDelta(freeLook, dx, dy, scale);
-    return;
-  }
-  {
-    rotateMouseAim(
-      T,
-      mouseDirection,
-      camera.quaternion,
-      dx,
-      game.flightTuning.invertY ? -dy : dy,
-      0.0026 * game.flightTuning.mouseSensitivity * scale,
-    );
-  }
-});
+addEventListener('pointermove', (event) => onWindowPointermove(event));
 canvas.addEventListener('pointerleave', () => {
   game.mousePrevious = null;
   game.aimMouse = null;
@@ -1340,56 +1244,7 @@ canvas.addEventListener('pointerleave', () => {
 canvas.addEventListener('mousemove', (e) => {
   game.aimMouse = [e.clientX, e.clientY];
 });
-canvas.addEventListener('mousedown', (event) => {
-  if (
-    game.placingEquipment &&
-    canCapture() &&
-    controlFocus.active &&
-    [0, 2].includes(event.button)
-  ) {
-    event.preventDefault();
-    if (event.button === 0) placePurchased();
-    else cancelPlacement();
-    return;
-  }
-  if (event.button === 0 && localPlayer.respawnAt && game.aimedPurgatory?.use()) {
-    event.preventDefault();
-    return;
-  }
-  if (event.button === 0 && useAimedPost()) {
-    event.preventDefault();
-    return;
-  }
-  if (event.button === 1 && !inHeaven() && groundDefenseUI.openWheel()) {
-    event.preventDefault();
-    return;
-  }
-  if (groundDefenseUI.radial) return;
-  if (
-    event.button === 2 &&
-    canCapture() &&
-    !localPlayer.respawnAt &&
-    (localPlayer.vehicle || localPlayer.turret >= 0)
-  ) {
-    event.preventDefault();
-    if (!controlFocus.active) captureMouse();
-    holdZoom.press(zoomScope());
-    return;
-  }
-  const action = flightClickAction(
-    { button: event.button, pointerType: 'mouse' },
-    { active: canCapture(), locked: controlFocus.active },
-  );
-  if (action === 'capture') captureMouse();
-  else if (action === 'fire' && debugTools.active) debugTools.press();
-  else if (action === 'fire' && groundDefenseUI.active) groundDefenseUI.press();
-  else if (
-    action === 'fire' &&
-    (!localPlayer.onFoot || localPlayer.turret >= 0 || !!localPlayer.vehicle) &&
-    !localPlayer.respawnAt
-  )
-    game.mouseFire = true;
-});
+canvas.addEventListener('mousedown', (event) => onCanvasMousedown(event));
 addEventListener('mouseup', (e) => {
   if (e.button === 0) {
     game.mouseFire = false;
@@ -1399,42 +1254,7 @@ addEventListener('mouseup', (e) => {
 });
 addEventListener('blur', () => groundDefenseUI.cancel());
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-canvas.addEventListener(
-  'wheel',
-  (e) => {
-    if (castorTopView() && controlFocus.active && canCapture()) {
-      e.preventDefault();
-      localPlayer.topViewHeight = zoomTopView(localPlayer.topViewHeight, e.deltaY);
-      return;
-    }
-    if (airView() && controlFocus.active && canCapture()) {
-      e.preventDefault();
-      localPlayer.airViewHeight = zoomAirView(localPlayer.airViewHeight, e.deltaY);
-      return;
-    }
-    if (
-      (game.stations[localPlayer.turret]?.kind === 'dcaHeavy' ||
-        (localPlayer.vehicle?.type === 'flaktruck' && localPlayer.seat === 'cannon')) &&
-      controlFocus.active &&
-      canCapture()
-    ) {
-      e.preventDefault();
-      localPlayer.mobileProximity = clampProximity(
-        localPlayer.mobileProximity - Math.sign(e.deltaY) * MOBILE_FUSE.step,
-      );
-      return;
-    }
-    if (game.stations[localPlayer.turret]?.kind === 'dca' && controlFocus.active) {
-      e.preventDefault();
-      localPlayer.flakRange = fuseRange(localPlayer.flakRange - Math.sign(e.deltaY) * FLAK.step);
-      return;
-    }
-    if (!game.joined || localPlayer.respawnAt || localPlayer.onFoot || !controlFocus.active) return;
-    e.preventDefault();
-    localPlayer.gas = T.MathUtils.clamp(localPlayer.gas - Math.sign(e.deltaY) * 0.05, 0, 1);
-  },
-  { passive: false },
-);
+canvas.addEventListener('wheel', (event) => onCanvasWheel(event), { passive: false });
 addEventListener('blur', releaseMouse);
 
 const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } = createHudFrame(game);
@@ -1473,59 +1293,7 @@ const UDP_OPEN_MS = 5000;
 const { accept } = createSnapshotAccept(game);
 
 renderPlanPicker();
-$('form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('join').disabled = true;
-  $('error').textContent = 'Connexion au salon…';
-  try {
-    const code = $('code').value.toUpperCase();
-    let resumeKey;
-    try {
-      resumeKey = sessionStorage.getItem('moucheron-identity:' + code);
-    } catch {}
-    const r = await api('join', {
-      name: $('name').value,
-      code,
-      resumeKey,
-      appearance: appearancePicker.value,
-      layout: activeLayout().id,
-    });
-    game.identityKey = r.resumeKey || null;
-    if (r.resumeKey)
-      try {
-        sessionStorage.setItem('moucheron-identity:' + code, r.resumeKey);
-      } catch {}
-    game.id = r.id;
-    if (!globalThis.MOUCHERON_UDP)
-      game.peerMotion = new PeerMotion({
-        self: game.id,
-        signal: (to, message) => api('signal', { id: game.id, to, message }),
-        onMotion: (peer, state, time, seq, captured) =>
-          track(peer).push(state, time, seq, 'rtc', captured),
-      });
-    game.room = r.snapshot.code;
-    spawnPos.fromArray(r.state.p);
-    game.me.position.copy(spawnPos);
-    vel.fromArray(r.state.v);
-    localStorage.setItem('moucheron-name', $('name').value);
-    game.joined = true;
-    localPlayer.onFoot = true;
-    appearancePicker.stop();
-    resetMouseAim();
-    accept(r.snapshot);
-    $('lobby').classList.add('hidden');
-    $('shade').classList.add('hidden');
-    $('sceneLabel').classList.add('hidden');
-    $('hud').classList.remove('hidden');
-    history.replaceState({}, '', '?room=' + game.room);
-    camera.position.copy(game.me.position).add(new T.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
-    captureMouse();
-  } catch (err) {
-    $('error').textContent = err.message;
-  } finally {
-    $('join').disabled = false;
-  }
-});
+$('form').addEventListener('submit', (event) => onFormSubmit(event));
 const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse });
 const forecastScene = new WaveForecastScene(T, scene, textLabel);
 const groundDefenseUI = new GroundDefenseUI({
@@ -1610,237 +1378,7 @@ function launchWave() {
   if (game.snap.preparation) return action('start', { preparation: game.snap.preparation.id });
 }
 $('start').onclick = launchWave;
-addEventListener('keydown', (event) => {
-  if ($('changelogDialog').open || $('waveCouncil').open) return; // Escape closes the native dialog.
-  if (event.code === 'Escape' && flightTuningUI.opened) {
-    flightTuningUI.close(false);
-    return;
-  }
-  if (!game.joined || game.spectating) return;
-  if (event.code === 'Escape') {
-    groundDefenseUI.cancel();
-    debugTools.cancel();
-    if (purchaseUI.opened) {
-      purchaseUI.close();
-      return;
-    }
-    if (vipUI.opened) {
-      vipUI.close();
-      return;
-    }
-    if (upgradeUI.opened) {
-      upgradeUI.close();
-      return;
-    }
-    if (bedUI.opened) {
-      bedUI.close();
-      return;
-    }
-    if (bankUI.opened) {
-      bankUI.close();
-      return;
-    }
-    cancelPlacement();
-    $('shop').classList.add('hidden');
-    releaseMouse();
-    if (sheetOpen('papers')) $('paperClose').click();
-    return;
-  }
-  if (
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) ||
-    event.target.isContentEditable ||
-    event.metaKey ||
-    event.altKey
-  )
-    return;
-  const interactionKey = gameKey(event);
-  if (event.code === 'Tab' && !event.repeat && !waveCouncil.button.hidden && canCapture()) {
-    event.preventDefault();
-    waveCouncil.button.click();
-    return;
-  }
-  if (interactionKey === 'KeyN' && !event.repeat) {
-    event.preventDefault();
-    toggleBank();
-    return;
-  }
-  if (
-    flightTuningUI.opened ||
-    bankUI.opened ||
-    bedUI.opened ||
-    purchaseUI.opened ||
-    vipUI.opened ||
-    upgradeUI.opened
-  )
-    return;
-  if (interactionKey === 'KeyG') {
-    if (!event.repeat && heavenRefuses()) return;
-    if (groundDefenseUI.handleWheelKey(interactionKey, true, event.repeat)) event.preventDefault();
-    return;
-  }
-  // Build tools: the click places (src/defenses/client/ground-defense-ui.ts); R orients, except from
-  // the Castor volant, whose drops follow the helicopter's heading.
-  if (groundDefenseUI.active && canCapture() && interactionKey === 'KeyR') {
-    event.preventDefault();
-    if (!event.repeat && localPlayer.vehicle?.type !== 'flyingcastor')
-      groundDefenseUI.rotation += Math.PI / 4;
-    return;
-  }
-  if (interactionKey === 'KeyV' && localPlayer.vehicle?.type === 'flyingcastor' && !event.repeat) {
-    event.preventDefault();
-    localPlayer.airViewOn = !localPlayer.airViewOn;
-    if (!localPlayer.airViewOn) resetMouseAim();
-    notify(
-      localPlayer.airViewOn
-        ? 'Vue verticale · ' +
-            (localPlayer.seat === 'pilot'
-              ? 'pilotage au clavier, A/E : tourner'
-              : 'largage sous l’appareil')
-        : 'Vue de vol du Castor volant',
-      2,
-    );
-    return;
-  }
-  if (interactionKey === 'KeyV' && localPlayer.vehicle?.type === 'castor' && !event.repeat) {
-    event.preventDefault();
-    localPlayer.castorTacticalView = !localPlayer.castorTacticalView;
-    resetTopCursor(topCursor);
-    notify(
-      localPlayer.castorTacticalView
-        ? 'Vue de dessus · la souris déplace le viseur au sol'
-        : 'Vue de conduite du Castor',
-      2,
-    );
-    return;
-  }
-  const exitAction = equipmentExitAction({
-    key: interactionKey,
-    repeat: event.repeat,
-    vehicle: localPlayer.vehicle,
-    turret: localPlayer.turret,
-    dead: !!localPlayer.respawnAt,
-    formOpen: sheetOpen('papers'),
-  });
-  if (exitAction) {
-    event.preventDefault();
-    vehicleAction(exitAction, { state: localMotion() });
-    return;
-  }
-  if (interactionKey === 'KeyP' && !localPlayer.respawnAt && !event.repeat) {
-    event.preventDefault();
-    toggleShop();
-    return;
-  }
-  // Space on foot: open the parachute when falling, else jump (office and purgatory).
-  let jumped = false;
-  if (
-    interactionKey === 'Space' &&
-    !event.repeat &&
-    localPlayer.respawnAt &&
-    game.soulArena &&
-    !sheetOpen('papers') &&
-    $('flightSettingsPanel').classList.contains('hidden') &&
-    (jumped = jumpPurgatory())
-  ) {
-    event.preventDefault();
-    sound.play('dash', camera.position, { ref: 8 });
-    return;
-  }
-  if (
-    interactionKey === 'Space' &&
-    !event.repeat &&
-    localPlayer.onFoot &&
-    !localPlayer.vehicle &&
-    localPlayer.turret < 0 &&
-    !localPlayer.respawnAt &&
-    !sheetOpen('papers') &&
-    !sheetOpen('bedPanel') &&
-    !sheetOpen('purchasePanel') &&
-    $('flightSettingsPanel').classList.contains('hidden') &&
-    $('bank').classList.contains('hidden') &&
-    $('shop').classList.contains('hidden') &&
-    (toggleParachute(selfBase()) || (jumped = jumpWalker(selfBase())))
-  ) {
-    event.preventDefault();
-    sound.play('dash', camera.position, { ref: 8 });
-    if (jumped) return;
-    notify(
-      selfBase().parachute
-        ? 'Parachute ouvert · Espace pour replier'
-        : 'Chute libre · Espace pour ouvrir',
-      2,
-    );
-    return;
-  }
-  if (
-    /^Digit[1-7]$/.test(event.code) &&
-    !event.repeat &&
-    canCapture() &&
-    localPlayer.vehicle &&
-    !localPlayer.respawnAt
-  ) {
-    const seat = VEHICLES[localPlayer.vehicle.type].seats[Number(event.code.slice(-1)) - 1];
-    if (seat && seat !== localPlayer.seat) {
-      event.preventDefault();
-      action('seat-request', { seat });
-    }
-    return;
-  }
-  if (!controlFocus.active) return;
-  const code = interactionKey;
-  const contextual = contextKey(
-    { type: localPlayer.vehicle?.type, seat: localPlayer.seat, turret: localPlayer.turret >= 0 },
-    code,
-  );
-  if (contextual) {
-    event.preventDefault();
-    // Held key: advanceFuse() sweeps the distance every frame until release.
-    keyBindings.set(event.code, code);
-    keys[code] = true;
-    return;
-  }
-  keyBindings.set(event.code, code);
-  if (
-    [
-      'ArrowUp',
-      'ArrowDown',
-      'ArrowLeft',
-      'ArrowRight',
-      'Space',
-      'KeyZ',
-      'KeyW',
-      'KeyS',
-      'KeyQ',
-      'KeyD',
-      'KeyA',
-      'KeyE',
-      'KeyC',
-      'ShiftLeft',
-      'ShiftRight',
-      'ControlLeft',
-      'ControlRight',
-    ].includes(code)
-  )
-    event.preventDefault();
-  keys[code] = true;
-
-  if (
-    game.stations[localPlayer.turret]?.kind === 'dca' &&
-    ['BracketLeft', 'BracketRight'].includes(code)
-  ) {
-    localPlayer.flakRange = fuseRange(
-      localPlayer.flakRange + (code === 'BracketRight' ? FLAK.step : -FLAK.step),
-    );
-  }
-  // R changes the tank gun's shell (HE ↔ AP); it never kills (former test shortcut).
-  if (code === 'KeyR' && !event.repeat && tankCannonSeat()) {
-    const ammo = localPlayer.vehicle.supplies?.ammo || {};
-    localPlayer.selectedShell =
-      availableShell(ammo, localPlayer.selectedShell === 'he' ? 'ap' : 'he') ||
-      localPlayer.selectedShell;
-  }
-  if (code === 'Space' && !event.repeat) contextHUD.reveal();
-});
+addEventListener('keydown', (event) => onWindowKeydown(event));
 addEventListener('keyup', (event) => {
   const code = keyBindings.get(event.code) || gameKey(event);
   if (groundDefenseUI.handleWheelKey(code, false)) event.preventDefault();
