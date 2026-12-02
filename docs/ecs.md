@@ -21,11 +21,15 @@ l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
 armes viennent d'une table par type (`VEHICLE_GUNS`, `src/combat/client/vehicle-guns.ts`),
 donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `GunRecoil`,
 `AnimatedGun`) : les systèmes visent et rejouent les tirs des autres joueurs sans demander son
+<<<<<<< HEAD
 type à l'engin. L'essaim aussi est un monde ECS du client
 (`src/creatures/client/swarm-view.ts`) : une entité par insecte vivant, placée à l'heure
 partagée de l'essaim ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
 ailes, cycle de vol) choisit ses systèmes. Le reste (combat à pied, protocole, serveur hors
 engins) est encore l'ancien code.
+=======
+type à l'engin. Le reste (créatures, combat à pied, protocole) est encore l'ancien code.
+>>>>>>> origin/main
 
 ## Pourquoi
 
