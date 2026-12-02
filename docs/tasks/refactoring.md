@@ -104,5 +104,5 @@ Prochaines tranches, dans l'ordre :
    lieu d'un `DrivenVehicle` à part).
 3. Reste du combat : `bullet`, `emitBullet`, armes lourdes (`fireHeavy`, `heavyWorld`),
    sur le modèle de `projectile-step.ts`, en passant `localPlayer`.
-4. Étendre `localPlayer` aux visées et vues du joueur (`turretAim`, `selectedSeat`,
-   `castorTacticalView`…) avec le même codemod, puis sortir `physics()` et `updateVehicles`.
+4. `localPlayer` porte aussi sélections, visées et vues (82 références de plus). Sortir
+   maintenant `physics()` et `updateVehicles` vers `src/vehicles/client/`.
