@@ -79,6 +79,11 @@ const bodiesOf = (rig: GroundRig | AirRig): RigidBody[] => (isAir(rig) ? [rig.bo
 /** The rig's state: pose and speeds, plus what a type adds (the truck's trailer angles). */
 type RigState = CastorState & Record<string, unknown>;
 /** The Rapier rig, its type and the state object it reads and writes (outside the arrays). */
+/**
+ * A pilot's controls of an aircraft this side flies (pitch, roll, yaw; collective and aim for a
+ * rotorcraft): with them the rig flies it, without them it idles, engine off.
+ */
+export const Piloting = new Refs<Record<string, unknown>>();
 export const Rig = new Refs<{ rig: GroundRig | AirRig; type: string; state: RigState }>();
 /** The main body of a vehicle (tests, debug view). */
 export const bodyOf = (e: Entity): RigidBody | undefined => {
@@ -208,6 +213,7 @@ export function despawnVehicle(w: GameWorld, e: Entity): void {
   const world = physicsOf.get(w)?.world;
   if (entry && world) for (const body of bodiesOf(entry.rig)) world.world.removeRigidBody(body);
   Rig.set(e, undefined);
+  Piloting.set(e, undefined);
   despawn(w, e);
 }
 
@@ -277,9 +283,16 @@ export const driveRigs: System<Side> = (w, dt, side) => {
       if (isAsleep(rig)) continue;
       Rest.frozen.set(e, 0);
     }
+    const controls = Piloting.get(e);
+    if (isAir(rig) && controls) {
+      // Flown by a pilot of this side: the rig steps with the controls (the client's world).
+      Rest.moved.set(e, 1);
+      rig.step(entry.state as never, controls as never, solids, dt, profile);
+      continue;
+    }
     if (isAir(rig)) {
       // An aircraft applies its forces and asks for the step; asleep, nothing is applied. Nobody
-      // aboard (the server's): engine off, brakes on. A pilot's controls come with the client.
+      // aboard (the server's): engine off, brakes on.
       if (rig.asleep) continue;
       entry.state.gas = 0;
       rig.forces(entry.state as never, IDLE, dt, profile, Authority.owner.get(e) === SERVER);

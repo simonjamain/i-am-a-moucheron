@@ -51,7 +51,6 @@ import { TracerPool, TRACER_COLOR } from '../../combat/tracers.ts';
 import { PurchaseUI } from '../../economy/client/purchase-ui.ts';
 import { purchaseCount } from '../../economy/equipment.ts';
 import { HELI, stepHeliAim } from '../../vehicles/helicopter.ts';
-import { HeliRig } from '../../vehicles/heli-physics.ts';
 import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
 import { PoseSmoother } from '../../engine/net/pose-smoother.ts';
 import { clampProximity, MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
@@ -224,12 +223,7 @@ import {
   heavyInterval,
 } from '../../combat/armament.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
-import {
-  PlaneRig,
-  PLANE_CRASH_IMPACT,
-  PLANE_TYPES,
-  planeSpec,
-} from '../../vehicles/plane-physics.ts';
+import { PLANE_CRASH_IMPACT, PLANE_TYPES, planeSpec } from '../../vehicles/plane-physics.ts';
 import { parkedCompression, poseWheels } from '../../vehicles/aircraft-wheels.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
 import { updateSuspension } from '../../vehicles/track-suspension.ts';
@@ -4637,11 +4631,8 @@ function flushRapidImpacts(now) {
 // Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
 // drives (docs/physics-engine.md).
 let rapier = null;
-// The fixed-wing aircraft (PLANE_TYPES) are flown by the same engine (src/vehicles/plane-physics.ts,
-// docs/plane-physics.md) and the helicopters by src/vehicles/heli-physics.ts.
-let planeRig = null;
-let heliRig = null;
-// The ground vehicle this client drives, in its ECS world (src/vehicles/client/driven-vehicle.ts).
+// The vehicle this client drives or flies, in its ECS world (src/vehicles/client/driven-vehicle.ts):
+// ground rigs, planes (src/vehicles/plane-physics.ts) and helicopters (src/vehicles/heli-physics.ts).
 let drivenVehicle = null;
 
 // Vehicles and pilots a shot can hit, prepared once per frame (matrices, solid
@@ -4897,15 +4888,18 @@ function physics(dt) {
       direction: active && !keyboardOnly ? mouseDirection.toArray() : null,
       yaw: keyboardOnly && active ? Number(!!keys.KeyE) - Number(!!keys.KeyA) : 0,
     };
-    // The physics engine flies it (src/vehicles/heli-physics.ts).
+    // The physics engine flies it (src/vehicles/heli-physics.ts), in the client's ECS world.
     {
-      if (heliRig?.spec.type !== myVehicle.type) {
-        heliRig?.physics.dispose();
-        heliRig = new HeliRig(rapier, myVehicle.type);
-      }
-      heliRig.physics.useDecor(office.decor);
+      drivenVehicle ??= new DrivenVehicle(rapier, colliders);
       state.omega = omega.clone().applyQuaternion(me.quaternion).toArray();
-      heliRig.step(state, heliControls, colliders, Math.min(dt, 0.1), VEHICLES[myVehicle.type]);
+      drivenVehicle.step(
+        myVehicle.id,
+        myVehicle.type,
+        state,
+        heliControls,
+        Math.min(dt, 0.1),
+        office.decor,
+      );
       omega
         .fromArray(state.omega)
         .applyQuaternion(me.quaternion.clone().fromArray(state.q).invert());
@@ -4981,11 +4975,7 @@ function physics(dt) {
   const { pitch, roll, yaw } = steering;
   gas = T.MathUtils.clamp(gas + manual.throttle * dt * 0.4, 0, 1);
   let forward, stall, previousPosition, landing;
-  if (planeRig?.spec.type !== myVehicle.type) {
-    planeRig?.physics.dispose();
-    planeRig = new PlaneRig(rapier, myVehicle.type);
-  }
-  planeRig.physics.useDecor(office.decor);
+  drivenVehicle ??= new DrivenVehicle(rapier, colliders);
   const state = {
     p: me.position.toArray(),
     q: me.quaternion.toArray(),
@@ -4996,13 +4986,15 @@ function physics(dt) {
     fuelAvailable: engine && remainingFuel() > 0,
   };
   previousPosition = me.position.clone();
-  planeRig.step(
+  drivenVehicle.step(
+    myVehicle.id,
+    myVehicle.type,
     state,
     { pitch, roll, yaw },
-    colliders,
     Math.min(dt, 0.1),
-    VEHICLES[myVehicle.type],
+    office.decor,
   );
+  const planeRig = drivenVehicle.rig();
   me.position.fromArray(state.p);
   me.quaternion.fromArray(state.q);
   vel.fromArray(state.v);
@@ -6669,8 +6661,6 @@ function setupViewToggles() {
 setupViewToggles();
 function physicsRigs() {
   const rigs = [];
-  if (planeRig) rigs.push(planeRig);
-  if (heliRig) rigs.push(heliRig);
   if (drivenVehicle?.rig()) rigs.push(drivenVehicle.rig());
   return rigs;
 }

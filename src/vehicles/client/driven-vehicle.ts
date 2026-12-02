@@ -1,4 +1,4 @@
-// The ground vehicle this client drives, as an entity of the client's ECS world (docs/ecs.md):
+// The vehicle this client drives or flies, as an entity of the client's ECS world (docs/ecs.md):
 // the same rig and systems as the server's hosted vehicles, owned by this side. The game hands
 // its state each frame; the rig adopts it when it jumped (respawn, server correction).
 import { createGameWorld, Schedule, type Entity, type GameWorld } from '../../engine/ecs/ecs.ts';
@@ -9,6 +9,8 @@ import {
   despawnVehicle,
   driveRigs,
   isGroundType,
+  isVehicleType,
+  Piloting,
   kickVehicle,
   physicsWorld,
   setOwner,
@@ -22,6 +24,12 @@ type Decor = Parameters<typeof usePhysics>[3];
 
 /** Owner id of this side in its own world: it only holds what it simulates. */
 const ME = 1;
+
+/**
+ * What the driver or pilot asks: `forward` and `turn` for a ground vehicle; `pitch`, `roll`,
+ * `yaw` for a plane; a rotorcraft adds `collective` and its aim (`direction`).
+ */
+export type Controls = Record<string, unknown>;
 
 /** The game's state of a driven vehicle: pose, speeds and what the rig reads or writes. */
 export type DrivenState = Record<string, unknown> & {
@@ -48,23 +56,25 @@ export class DrivenVehicle {
     physicsWorld(this.w)!.deferred = false;
   }
 
-  /** Advances the vehicle `id` of `type` by dt with the driver's controls; writes `state`. */
+  /** Advances the vehicle `id` of `type` by dt with the pilot's controls; writes `state`. */
   step(
     id: string,
     type: string,
     state: DrivenState,
-    drive: { forward: number; turn: number },
+    controls: Controls,
     dt: number,
     decor: Decor,
   ): void {
-    if (!isGroundType(type)) return;
+    if (!isVehicleType(type)) return;
     // The office's triangles arrive with its models, after the world was made.
     physicsWorld(this.w)!.useDecor(decor);
     const e = this.ensure(id, type, state);
     const entry = Rig.get(e)!;
     Object.assign(entry.state, state);
-    Drive.forward.set(e, drive.forward);
-    Drive.turn.set(e, drive.turn);
+    if (isGroundType(type)) {
+      Drive.forward.set(e, Number(controls.forward) || 0);
+      Drive.turn.set(e, Number(controls.turn) || 0);
+    } else Piloting.set(e, controls);
     this.schedule.run(this.w, dt, this.side);
     Object.assign(state, entry.state);
   }
@@ -74,7 +84,7 @@ export class DrivenVehicle {
     if (this.entity !== null) kickVehicle(this.w, this.entity, aim);
   }
 
-  /** The rig, for the physics debug view. */
+  /** The rig: debug view, and what a plane reports (wheel compression, stall). */
   rig(): unknown {
     return this.entity === null ? null : Rig.get(this.entity)?.rig;
   }
