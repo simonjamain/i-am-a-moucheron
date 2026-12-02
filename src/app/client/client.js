@@ -1,3 +1,4 @@
+import { DrivenVehicle } from '../../vehicles/client/driven-vehicle.ts';
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
 import { MIDGE } from '../../creatures/client/midge-model.ts';
 import { WALKERS } from '../../creatures/walker-batch.ts';
@@ -223,8 +224,6 @@ import {
   heavyInterval,
 } from '../../combat/armament.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
-import { CastorRig } from '../../vehicles/castor-physics.ts';
-import { TankRig } from '../../vehicles/tank-physics.ts';
 import {
   PlaneRig,
   PLANE_CRASH_IMPACT,
@@ -239,7 +238,6 @@ import {
   PIVOT_MODEL_Z as TRUCK_STEER_PIVOT,
   WHEELBASE_MODEL as TRUCK_WHEELBASE,
   TRAILER_WHEEL_MODEL_RADIUS as TRAILER_WHEEL_RADIUS,
-  TruckRig,
   WHEEL_MODEL_RADIUS as TRUCK_WHEEL_RADIUS,
 } from '../../vehicles/truck-physics.ts';
 import {
@@ -4636,17 +4634,15 @@ function flushRapidImpacts(now) {
     else notify(error.message, 2);
   });
 }
-// The ground vehicles (Castor, medium tank, anti-air truck) are driven by the Rapier physics engine, loaded behind
-// the loading screen (see homeReady): the module, the rig of the vehicle type we drive,
-// and one rig per empty vehicle of these types that this client simulates as the room's
-// host (see docs/physics-engine.md).
+// Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
+// drives (docs/physics-engine.md).
 let rapier = null;
-const RAPIER_RIGS = { castor: CastorRig, tank: TankRig, flaktruck: TruckRig };
 // The fixed-wing aircraft (PLANE_TYPES) are flown by the same engine (src/vehicles/plane-physics.ts,
 // docs/plane-physics.md) and the helicopters by src/vehicles/heli-physics.ts.
 let planeRig = null;
 let heliRig = null;
-const drivenRigs = new Map();
+// The ground vehicle this client drives, in its ECS world (src/vehicles/client/driven-vehicle.ts).
+let drivenVehicle = null;
 
 // Vehicles and pilots a shot can hit, prepared once per frame (matrices, solid
 // meshes, padded box) instead of once per projectile and per slice.
@@ -4940,10 +4936,8 @@ function physics(dt) {
       manual = flightInput(keys, active);
     const state = { ...localMotion(), fuelAvailable: remainingFuel() > 0 };
     const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
-    if (!drivenRigs.has(myVehicle.type))
-      drivenRigs.set(myVehicle.type, new RAPIER_RIGS[myVehicle.type](rapier));
-    drivenRigs.get(myVehicle.type).physics?.useDecor(office.decor);
-    drivenRigs.get(myVehicle.type).step(state, drive, colliders, dt, VEHICLES[myVehicle.type]);
+    drivenVehicle ??= new DrivenVehicle(rapier, colliders);
+    drivenVehicle.step(myVehicle.id, myVehicle.type, state, drive, dt, office.decor);
     if (state.hp <= 0) {
       crash();
       return;
@@ -6057,7 +6051,7 @@ function noteTankShot(vehicleId, shot, aim, atMs) {
   if (kickSeen.size > 400) kickSeen.delete(kickSeen.values().next().value);
   gunKicks.set(vehicleId, atMs);
   // A tank nobody drives is the server's (src/vehicles/server/ecs-host.ts): it applies the recoil itself.
-  if (myVehicle?.id === vehicleId && crewSeat === 'pilot') drivenRigs.get('tank')?.kick?.(aim);
+  if (myVehicle?.id === vehicleId && crewSeat === 'pilot') drivenVehicle?.kick(aim);
 }
 function trackTankShots() {
   const now = serverClock.now(performance.now()) ?? Date.now() + clockOffset;
@@ -6677,7 +6671,7 @@ function physicsRigs() {
   const rigs = [];
   if (planeRig) rigs.push(planeRig);
   if (heliRig) rigs.push(heliRig);
-  for (const rig of drivenRigs.values()) rigs.push(rig);
+  if (drivenVehicle?.rig()) rigs.push(drivenVehicle.rig());
   return rigs;
 }
 function updateDebugTools() {

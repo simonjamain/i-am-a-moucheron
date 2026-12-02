@@ -10,7 +10,10 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
 - les engins sur Rapier, `src/vehicles/ecs-vehicles.ts` ; le serveur y simule tous les engins
   sans pilote (`src/vehicles/server/ecs-host.ts`).
 
-Le reste (engin piloté côté client, créatures, combat, protocole) est encore l'ancien code.
+Côté client, l'engin terrestre piloté est une entité du monde ECS du client
+(`src/vehicles/client/driven-vehicle.ts`, mêmes rig et systèmes, sans règle de repos). Le reste
+(avions et hélicoptères pilotés, engins distants, créatures, combat, protocole) est encore
+l'ancien code.
 
 ## Pourquoi
 
@@ -194,7 +197,8 @@ La coexistence avec l'ancien code est transitoire : chaque PR supprime l'ancien 
 tranche qu'elle migre. Le modèle est validé d'abord sur ses cas les plus durs :
 
 1. un engin piloté : fait côté serveur pour tous les engins sans pilote (`parked-host.ts`
-   supprimé) ; suivent le client (engin piloté, engins distants interpolés) et le protocole
+   supprimé) ; côté client, l'engin terrestre piloté est fait ; suivent les aéronefs pilotés,
+   les engins distants interpolés et le protocole
    par deltas ;
 2. un type très nombreux (créatures au sol : stockage dense, réplication, interpolation).
 
