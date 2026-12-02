@@ -250,9 +250,104 @@ import { MissileExhaust } from '../../combat/missile-exhaust.ts';
 import * as T from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
-// The game state the modules moved out of this file read, one accessor per name
-// (docs/code-structure.md).
-const clientState = {
+// The game's state on this client: data for what changes, accessors for the rest. The
+// modules moved out of this file receive it as their context (docs/code-structure.md).
+const game = {
+  flightStorage: undefined,
+  flightTuning: undefined,
+  storedPlan: null,
+  office: undefined,
+  solidWorld: null,
+  solidWorldSize: -1,
+  solidWorldFrame: -1,
+  frameIndex: 0,
+  walkWorld: null,
+  walkWorldSize: -1,
+  walkWorldFrame: -1,
+  me: undefined,
+  insectHitboxes: null,
+  joined: false,
+  id: '',
+  snap: null,
+  clockOffset: 0,
+  lastSnap: 0,
+  room: '',
+  pending: false,
+  spectating: false,
+  observationCamera: null,
+  observationRealm: 'office',
+  deathPending: false,
+  localKills: undefined,
+  localEnemyDamage: undefined,
+  lastWave: -1,
+  vehicleBusy: false,
+  damageSeen: 0,
+  shotSequence: 0,
+  baseArena: null,
+  baseRevision: -1,
+  baseAudioSeq: 0,
+  boardingOpen: false,
+  boardingBusy: false,
+  boardingSelectionBusy: false,
+  paperContext: '',
+  appearanceIndex: undefined,
+  soulArena: null,
+  soulArenaRevision: -1,
+  soulEventSeen: 0,
+  reconnecting: false,
+  identityKey: null,
+  peerMotion: null,
+  signalSince: 0,
+  mouseFire: false,
+  uiWeaponFire: false,
+  mousePrevious: null,
+  aimMouse: null,
+  walkingSight: false,
+  storedAppearance: null,
+  transport: 'udp',
+  nextSync: 0,
+  msgUntil: 0,
+  paperShown: false,
+  paperLingerUntil: 0,
+  paperLingerTimer: 0,
+  soulBody: null,
+  signatureForm: -1,
+  signaturePoints: [],
+  signaturePointer: null,
+  paperSuppressed: true,
+  paperSubmission: null,
+  activeTransfer: null,
+  skyView: false,
+  flightEntry: null,
+  aimedPurgatory: null,
+  stations: [],
+  aimedPost: null,
+  shownPost: null,
+  entryNoticeWave: -1,
+  roundsFired: 0,
+  spitSoundAt: undefined,
+  skyTargets: null,
+  skyTargetsFrame: -1,
+  nextRapidImpactReport: 0,
+  rapier: null,
+  drivenVehicle: null,
+  frameTargets: null,
+  lastCountdownTick: null,
+  lastSwarmAudioAt: undefined,
+  activeSwarmAudioKeys: undefined,
+  prev: undefined,
+  acc: 0,
+  placementKind: 'dca',
+  placingEquipment: false,
+  placementCandidate: null,
+  purchaseBusy: false,
+  placementToken: null,
+  ghost: undefined,
+  shopThumbs: undefined,
+  crewRenderKey: '',
+  reticleKey: '',
+  deathSequence: null,
+  enteringPurgatory: false,
   get acceptGround() {
     return acceptGround;
   },
@@ -261,18 +356,6 @@ const clientState = {
   },
   get arrivalSignals() {
     return arrivalSignals;
-  },
-  get baseAudioSeq() {
-    return baseAudioSeq;
-  },
-  set baseAudioSeq(value) {
-    baseAudioSeq = value;
-  },
-  get baseRevision() {
-    return baseRevision;
-  },
-  set baseRevision(value) {
-    baseRevision = value;
   },
   get bloodEffects() {
     return bloodEffects;
@@ -283,18 +366,6 @@ const clientState = {
   get crashEffects() {
     return crashEffects;
   },
-  get damageSeen() {
-    return damageSeen;
-  },
-  set damageSeen(value) {
-    damageSeen = value;
-  },
-  get deathPending() {
-    return deathPending;
-  },
-  set deathPending(value) {
-    deathPending = value;
-  },
   get fallEnemy() {
     return fallEnemy;
   },
@@ -304,26 +375,11 @@ const clientState = {
   get labUI() {
     return labUI;
   },
-  get lastSnap() {
-    return lastSnap;
-  },
-  set lastSnap(value) {
-    lastSnap = value;
-  },
-  get lastWave() {
-    return lastWave;
-  },
-  set lastWave(value) {
-    lastWave = value;
-  },
   get motionTracks() {
     return motionTracks;
   },
   get networkStatus() {
     return networkStatus;
-  },
-  get peerMotion() {
-    return peerMotion;
   },
   get powerText() {
     return powerText;
@@ -355,18 +411,6 @@ const clientState = {
   get sentryShotVisual() {
     return sentryShotVisual;
   },
-  get signalSince() {
-    return signalSince;
-  },
-  set signalSince(value) {
-    signalSince = value;
-  },
-  get soulArenaRevision() {
-    return soulArenaRevision;
-  },
-  set soulArenaRevision(value) {
-    soulArenaRevision = value;
-  },
   get spawnPos() {
     return spawnPos;
   },
@@ -393,12 +437,6 @@ const clientState = {
   },
   get clampTurretPitch() {
     return clampTurretPitch;
-  },
-  get crewRenderKey() {
-    return crewRenderKey;
-  },
-  set crewRenderKey(value) {
-    crewRenderKey = value;
   },
   get engineSmoke() {
     return engineSmoke;
@@ -478,47 +516,14 @@ const clientState = {
   get turretDirection() {
     return turretDirection;
   },
-  get uiWeaponFire() {
-    return uiWeaponFire;
-  },
   get useHeliMissile() {
     return useHeliMissile;
   },
   get wearAppearance() {
     return wearAppearance;
   },
-  get ghost() {
-    return ghost;
-  },
-  set ghost(value) {
-    ghost = value;
-  },
   get ghosts() {
     return ghosts;
-  },
-  get placementCandidate() {
-    return placementCandidate;
-  },
-  set placementCandidate(value) {
-    placementCandidate = value;
-  },
-  get placementKind() {
-    return placementKind;
-  },
-  set placementKind(value) {
-    placementKind = value;
-  },
-  get placementToken() {
-    return placementToken;
-  },
-  set placementToken(value) {
-    placementToken = value;
-  },
-  get activeTransfer() {
-    return activeTransfer;
-  },
-  set activeTransfer(value) {
-    activeTransfer = value;
   },
   get bankUI() {
     return bankUI;
@@ -531,24 +536,6 @@ const clientState = {
   },
   get beginPlacement() {
     return beginPlacement;
-  },
-  get boardingBusy() {
-    return boardingBusy;
-  },
-  set boardingBusy(value) {
-    boardingBusy = value;
-  },
-  get boardingOpen() {
-    return boardingOpen;
-  },
-  set boardingOpen(value) {
-    boardingOpen = value;
-  },
-  get boardingSelectionBusy() {
-    return boardingSelectionBusy;
-  },
-  set boardingSelectionBusy(value) {
-    boardingSelectionBusy = value;
   },
   get cancelPlacement() {
     return cancelPlacement;
@@ -592,41 +579,8 @@ const clientState = {
   get installationModel() {
     return installationModel;
   },
-  get paperContext() {
-    return paperContext;
-  },
-  set paperContext(value) {
-    paperContext = value;
-  },
-  get paperLingerTimer() {
-    return paperLingerTimer;
-  },
-  set paperLingerTimer(value) {
-    paperLingerTimer = value;
-  },
-  get paperLingerUntil() {
-    return paperLingerUntil;
-  },
-  set paperLingerUntil(value) {
-    paperLingerUntil = value;
-  },
-  get paperShown() {
-    return paperShown;
-  },
-  set paperShown(value) {
-    paperShown = value;
-  },
-  get paperSubmission() {
-    return paperSubmission;
-  },
-  set paperSubmission(value) {
-    paperSubmission = value;
-  },
   get purchase() {
     return purchase;
-  },
-  get purchaseBusy() {
-    return purchaseBusy;
   },
   get purchaseUI() {
     return purchaseUI;
@@ -637,23 +591,8 @@ const clientState = {
   get releaseMouse() {
     return releaseMouse;
   },
-  get room() {
-    return room;
-  },
   get sheetOpen() {
     return sheetOpen;
-  },
-  get shopThumbs() {
-    return shopThumbs;
-  },
-  set shopThumbs(value) {
-    shopThumbs = value;
-  },
-  get signatureForm() {
-    return signatureForm;
-  },
-  set signatureForm(value) {
-    signatureForm = value;
   },
   get stationLabel() {
     return stationLabel;
@@ -661,38 +600,14 @@ const clientState = {
   get upgradeUI() {
     return upgradeUI;
   },
-  get vehicleBusy() {
-    return vehicleBusy;
-  },
   get vipUI() {
     return vipUI;
   },
   get ANIMATED_QUEUE() {
     return ANIMATED_QUEUE;
   },
-  get aimMouse() {
-    return aimMouse;
-  },
-  get aimedPurgatory() {
-    return aimedPurgatory;
-  },
-  set aimedPurgatory(value) {
-    aimedPurgatory = value;
-  },
   get boardingPosts() {
     return boardingPosts;
-  },
-  get deathSequence() {
-    return deathSequence;
-  },
-  get enteringPurgatory() {
-    return enteringPurgatory;
-  },
-  set enteringPurgatory(value) {
-    enteringPurgatory = value;
-  },
-  get frameIndex() {
-    return frameIndex;
   },
   get groundActive() {
     return groundActive;
@@ -702,15 +617,6 @@ const clientState = {
   },
   get makeWalker() {
     return makeWalker;
-  },
-  get observationCamera() {
-    return observationCamera;
-  },
-  get paperSuppressed() {
-    return paperSuppressed;
-  },
-  set paperSuppressed(value) {
-    paperSuppressed = value;
   },
   get poseWalker() {
     return poseWalker;
@@ -739,39 +645,6 @@ const clientState = {
   get renderPaper() {
     return renderPaper;
   },
-  get skyTargets() {
-    return skyTargets;
-  },
-  set skyTargets(value) {
-    skyTargets = value;
-  },
-  get skyTargetsFrame() {
-    return skyTargetsFrame;
-  },
-  set skyTargetsFrame(value) {
-    skyTargetsFrame = value;
-  },
-  get skyView() {
-    return skyView;
-  },
-  get soulArena() {
-    return soulArena;
-  },
-  set soulArena(value) {
-    soulArena = value;
-  },
-  get soulBody() {
-    return soulBody;
-  },
-  set soulBody(value) {
-    soulBody = value;
-  },
-  get soulEventSeen() {
-    return soulEventSeen;
-  },
-  set soulEventSeen(value) {
-    soulEventSeen = value;
-  },
   get soulMeshes() {
     return soulMeshes;
   },
@@ -793,12 +666,6 @@ const clientState = {
   get disposeCorpse() {
     return disposeCorpse;
   },
-  get entryNoticeWave() {
-    return entryNoticeWave;
-  },
-  set entryNoticeWave(value) {
-    entryNoticeWave = value;
-  },
   get fallingEnemies() {
     return fallingEnemies;
   },
@@ -810,9 +677,6 @@ const clientState = {
   },
   get insectStatus() {
     return insectStatus;
-  },
-  get localEnemyDamage() {
-    return localEnemyDamage;
   },
   get midgeBatch() {
     return midgeBatch;
@@ -862,23 +726,11 @@ const clientState = {
   get others() {
     return others;
   },
-  get placingEquipment() {
-    return placingEquipment;
-  },
-  set placingEquipment(value) {
-    placingEquipment = value;
-  },
   get radar() {
     return radar;
   },
   get reloadHUD() {
     return reloadHUD;
-  },
-  get reticleKey() {
-    return reticleKey;
-  },
-  set reticleKey(value) {
-    reticleKey = value;
   },
   get selfBase() {
     return selfBase;
@@ -889,18 +741,6 @@ const clientState = {
   get setGaugeLabel() {
     return setGaugeLabel;
   },
-  get spectating() {
-    return spectating;
-  },
-  set spectating(value) {
-    spectating = value;
-  },
-  get stations() {
-    return stations;
-  },
-  set stations(value) {
-    stations = value;
-  },
   get topCursor() {
     return topCursor;
   },
@@ -909,12 +749,6 @@ const clientState = {
   },
   get turrets() {
     return turrets;
-  },
-  get walkingSight() {
-    return walkingSight;
-  },
-  set walkingSight(value) {
-    walkingSight = value;
   },
   get $() {
     return $;
@@ -940,20 +774,11 @@ const clientState = {
   get api() {
     return api;
   },
-  get baseArena() {
-    return baseArena;
-  },
-  set baseArena(value) {
-    baseArena = value;
-  },
   get camera() {
     return camera;
   },
   get canCapture() {
     return canCapture;
-  },
-  get clockOffset() {
-    return clockOffset;
   },
   get colliders() {
     return colliders;
@@ -982,12 +807,6 @@ const clientState = {
   get displayedShots() {
     return displayedShots;
   },
-  get drivenVehicle() {
-    return drivenVehicle;
-  },
-  set drivenVehicle(value) {
-    drivenVehicle = value;
-  },
   get effectSeen() {
     return effectSeen;
   },
@@ -1002,9 +821,6 @@ const clientState = {
   },
   get flightPassage() {
     return flightPassage;
-  },
-  get flightTuning() {
-    return flightTuning;
   },
   get groundMotion() {
     return groundMotion;
@@ -1021,26 +837,17 @@ const clientState = {
   get hitEffects() {
     return hitEffects;
   },
-  get id() {
-    return id;
-  },
   get insectBoxes() {
     return insectBoxes;
   },
   get insects() {
     return insects;
   },
-  get joined() {
-    return joined;
-  },
   get keys() {
     return keys;
   },
   get kickSeen() {
     return kickSeen;
-  },
-  get localKills() {
-    return localKills;
   },
   get localMotion() {
     return localMotion;
@@ -1054,29 +861,17 @@ const clientState = {
   get makeBomb() {
     return makeBomb;
   },
-  get me() {
-    return me;
-  },
-  set me(value) {
-    me = value;
-  },
   get missileExhaust() {
     return missileExhaust;
   },
   get mouseDirection() {
     return mouseDirection;
   },
-  get mouseFire() {
-    return mouseFire;
-  },
   get nearestSkyHit() {
     return nearestSkyHit;
   },
   get notify() {
     return notify;
-  },
-  get office() {
-    return office;
   },
   get omega() {
     return omega;
@@ -1095,9 +890,6 @@ const clientState = {
   },
   get queueRapidImpact() {
     return queueRapidImpact;
-  },
-  get rapier() {
-    return rapier;
   },
   get recentSkids() {
     return recentSkids;
@@ -1126,12 +918,6 @@ const clientState = {
   get rocketSides() {
     return rocketSides;
   },
-  get roundsFired() {
-    return roundsFired;
-  },
-  set roundsFired(value) {
-    roundsFired = value;
-  },
   get scene() {
     return scene;
   },
@@ -1141,20 +927,8 @@ const clientState = {
   get shoot() {
     return shoot;
   },
-  get shotSequence() {
-    return shotSequence;
-  },
-  set shotSequence(value) {
-    shotSequence = value;
-  },
   get skyBlastHits() {
     return skyBlastHits;
-  },
-  get snap() {
-    return snap;
-  },
-  set snap(value) {
-    snap = value;
   },
   get solidRayDistance() {
     return solidRayDistance;
@@ -1170,12 +944,6 @@ const clientState = {
   },
   get sound() {
     return sound;
-  },
-  get spitSoundAt() {
-    return spitSoundAt;
-  },
-  set spitSoundAt(value) {
-    spitSoundAt = value;
   },
   get stepBallisticVelocity() {
     return stepBallisticVelocity;
@@ -1212,13 +980,13 @@ applyOfficeFog(T, scene);
 // Issue #104: no visible audio controls. Sound starts at the standard volume as
 // soon as the browser allows it (first user gesture); old saved settings ignored.
 const audioSettings = { volume: 0.55, muted: false };
-let flightStorage;
+
 try {
-  flightStorage = localStorage;
+  game.flightStorage = localStorage;
 } catch {
   // Private browsing may disable localStorage entirely.
 }
-let flightTuning = loadFlightTuning(flightStorage);
+game.flightTuning = loadFlightTuning(game.flightStorage);
 const sound = new GameSound(audioSettings);
 const rewardQueue = new RewardQueue(() => sound.play('dollar', camera.position, { ref: 100000 }));
 setInterval(() => rewardQueue.tick(performance.now()), 40);
@@ -1240,7 +1008,7 @@ const postSelection = new SelectionOutline(T, renderer);
 const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
 const holdZoom = new HoldZoom();
 const zoomScope = () =>
-  joined &&
+  game.joined &&
   !localPlayer.respawnAt &&
   (localPlayer.vehicle || localPlayer.turret >= 0) &&
   controlFocus.active
@@ -1248,7 +1016,7 @@ const zoomScope = () =>
         localPlayer.vehicle?.id,
         localPlayer.seat,
         localPlayer.turret,
-        snap?.pilots.find((p) => p.id === id)?.occupation,
+        game.snap?.pilots.find((p) => p.id === game.id)?.occupation,
       ])
     : null;
 camera.position.set(-1.65, 1.05, 2.6);
@@ -1285,26 +1053,30 @@ const {
 // The room's plan is fixed once it is created: `?plan=` or the last choice picks
 // the one to open; joining an existing room switches to that room's plan.
 const planParam = new URLSearchParams(location.search).get('plan');
-let storedPlan = null;
+
 try {
-  storedPlan = localStorage.getItem('moucheron-plan');
+  game.storedPlan = localStorage.getItem('moucheron-plan');
 } catch {}
 setActiveLayout(
-  isLayoutId(planParam) ? planParam : isLayoutId(storedPlan) ? storedPlan : DEFAULT_LAYOUT_ID,
+  isLayoutId(planParam)
+    ? planParam
+    : isLayoutId(game.storedPlan)
+      ? game.storedPlan
+      : DEFAULT_LAYOUT_ID,
 );
-let office = createOffice(T, scene, { box, cyl, ball });
-office.bakeShadows(renderer);
-const colliders = office.colliders;
+game.office = createOffice(T, scene, { box, cyl, ball });
+game.office.bakeShadows(renderer);
+const colliders = game.office.colliders;
 // Swaps the drawn room and its colliders in place (shared arrays keep working).
 function applyLayout(planId) {
-  if (!isLayoutId(planId) || planId === office.layout.id) return;
+  if (!isLayoutId(planId) || planId === game.office.layout.id) return;
   setActiveLayout(planId);
-  office.dispose();
-  office = createOffice(T, scene, { box, cyl, ball });
-  office.bakeShadows(renderer);
-  office.buildDecor(rapier);
-  colliders.splice(0, colliders.length, ...office.colliders, ...purgatory.colliders);
-  office.root.visible = !skyView;
+  game.office.dispose();
+  game.office = createOffice(T, scene, { box, cyl, ball });
+  game.office.bakeShadows(renderer);
+  game.office.buildDecor(game.rapier);
+  colliders.splice(0, colliders.length, ...game.office.colliders, ...purgatory.colliders);
+  game.office.root.visible = !game.skyView;
 }
 // Nearest solid along a ray (unit direction), within `far`: the boxes (shell,
 // floor, constructions, and the pack props until the decor world is built), then
@@ -1312,33 +1084,28 @@ function applyLayout(planId) {
 // when nothing is hit. Purgatory boxes have no decor world.
 // The boxes live in a Rapier world (solid-query.ts), refreshed once a frame and whenever the
 // list changes length; the props' triangles are queried in the decor world.
-let solidWorld = null,
-  solidWorldSize = -1,
-  solidWorldFrame = -1,
-  frameIndex = 0;
+
 function solids() {
-  if (!rapier) return null;
-  if (!solidWorld) solidWorld = new SolidQuery(rapier);
-  if (solidWorldFrame !== frameIndex || solidWorldSize !== colliders.length) {
-    solidWorld.sync(colliders, office.decor);
-    solidWorldFrame = frameIndex;
-    solidWorldSize = colliders.length;
+  if (!game.rapier) return null;
+  if (!game.solidWorld) game.solidWorld = new SolidQuery(game.rapier);
+  if (game.solidWorldFrame !== game.frameIndex || game.solidWorldSize !== colliders.length) {
+    game.solidWorld.sync(colliders, game.office.decor);
+    game.solidWorldFrame = game.frameIndex;
+    game.solidWorldSize = colliders.length;
   }
-  return solidWorld;
+  return game.solidWorld;
 }
 // Where people walk: the same solids and the decor's triangles for Rapier's character
 // controller (walker-world.ts), refreshed like the ray queries.
-let walkWorld = null,
-  walkWorldSize = -1,
-  walkWorldFrame = -1;
+
 function walkers() {
-  if (!walkWorld) walkWorld = new WalkerWorld(rapier);
-  if (walkWorldFrame !== frameIndex || walkWorldSize !== colliders.length) {
-    walkWorld.sync(colliders, office.decor);
-    walkWorldFrame = frameIndex;
-    walkWorldSize = colliders.length;
+  if (!game.walkWorld) game.walkWorld = new WalkerWorld(game.rapier);
+  if (game.walkWorldFrame !== game.frameIndex || game.walkWorldSize !== colliders.length) {
+    game.walkWorld.sync(colliders, game.office.decor);
+    game.walkWorldFrame = game.frameIndex;
+    game.walkWorldSize = colliders.length;
   }
-  return walkWorld;
+  return game.walkWorld;
 }
 const solidRayOrigin = [0, 0, 0],
   solidRayDirection = [0, 0, 0];
@@ -1365,20 +1132,20 @@ function followClear(target, wanted, velocity, dt) {
   camera.position.set(safe.x, safe.y, safe.z);
 }
 const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPlacement } =
-  createPlacementFrame(clientState);
+  createPlacementFrame(game);
 
-let me = makePlane('#e3ebc0');
-me.scale.setScalar(ACTOR_UNIT);
-me.visible = false;
+game.me = makePlane('#e3ebc0');
+game.me.scale.setScalar(ACTOR_UNIT);
+game.me.visible = false;
 const others = new Map(),
   insects = new Map(),
   trails = [];
 // The insects' hit volumes (sphere for a midge, capsule for the others) in a Rapier world, moved
 // onto their models every frame (insect-hitboxes.ts); only shots look at them.
-let insectHitboxes = null;
+
 function insectBoxes() {
-  if (!insectHitboxes && rapier) insectHitboxes = new InsectHitboxes(T, rapier);
-  return insectHitboxes;
+  if (!game.insectHitboxes && game.rapier) game.insectHitboxes = new InsectHitboxes(T, game.rapier);
+  return game.insectHitboxes;
 }
 const groundMotion = new GroundMotionTrack();
 // Prepare animation textures cooperatively before starting the main loop.
@@ -1407,7 +1174,7 @@ const flyerBatch = new FlyerBatch(T, scene, {
 const midgeForward = new T.Vector3(0, 0, -1);
 const midgeHeading = new T.Vector3();
 const midgeTarget = new T.Quaternion();
-me.position.fromArray(aircraftPose(0).p);
+game.me.position.fromArray(aircraftPose(0).p);
 const localPlayer = {
   selectedVehicle: null,
   selectedSeat: 'pilot',
@@ -1437,26 +1204,12 @@ const localPlayer = {
   landed: false,
   gas: 0.65,
 };
-let joined = false,
-  id = '',
-  snap = null,
-  clockOffset = 0,
-  lastSnap = 0,
-  room = '',
-  pending = false,
-  spectating = false,
-  observationCamera = null,
-  observationRealm = 'office',
-  deathPending = false,
-  localKills = new Set(),
-  localEnemyDamage = new Map(),
-  lastWave = -1;
+game.localKills = new Set();
+game.localEnemyDamage = new Map();
 
 const fleetModels = new Map(),
   effectSeen = new Set();
-let vehicleBusy = false,
-  damageSeen = 0,
-  shotSequence = 0;
+
 const arrivalSignals = new ArrivalSignals();
 const turretAim = { yaw: 0, pitch: 0.2 };
 const heliTurretAim = { yaw: 0, pitch: -0.1 };
@@ -1476,23 +1229,19 @@ const castorTopView = () =>
 const airView = () =>
   localPlayer.airViewOn && localPlayer.vehicle?.type === 'flyingcastor' && !localPlayer.respawnAt;
 
-let baseArena = null,
-  baseRevision = -1,
-  baseAudioSeq = 0,
-  boardingOpen = false,
-  boardingBusy = false,
-  boardingSelectionBusy = false,
-  paperContext = '';
 const basePeople = new Map(),
   parkedPlanes = new Map();
 // Appearance a pilot picked on the home screen, drawn once its model is loaded
 // (the default meanwhile; humanoid models swap in place when it arrives).
-let appearanceIndex = { pilots: null, byId: new Map() };
+game.appearanceIndex = { pilots: null, byId: new Map() };
 function appearanceOf(pilotId) {
-  const pilots = snap?.pilots;
-  if (appearanceIndex.pilots !== pilots)
-    appearanceIndex = { pilots, byId: new Map((pilots || []).map((p) => [p.id, p.appearance])) };
-  return availableAppearance(appearanceIndex.byId.get(pilotId));
+  const pilots = game.snap?.pilots;
+  if (game.appearanceIndex.pilots !== pilots)
+    game.appearanceIndex = {
+      pilots,
+      byId: new Map((pilots || []).map((p) => [p.id, p.appearance])),
+    };
+  return availableAppearance(game.appearanceIndex.byId.get(pilotId));
 }
 function wearAppearance(model, pilotId) {
   model?.userData.setAppearance?.(appearanceOf(pilotId));
@@ -1502,50 +1251,48 @@ function baseIntent() {
   return { x: i.x, z: -i.z };
 }
 function selfBase() {
-  return baseArena?.bodies.find((b) => b.entity === id && !b.gone);
+  return game.baseArena?.bodies.find((b) => b.entity === game.id && !b.gone);
 }
 function assignedBay() {
-  return aircraftBay(snap?.pilots.find((p) => p.id === id)?.bay || 0);
+  return aircraftBay(game.snap?.pilots.find((p) => p.id === game.id)?.bay || 0);
 }
 async function chooseVehicle(vehicle, seat = vehicle?.entrySeat || 'pilot') {
-  if (!vehicle || boardingBusy || boardingSelectionBusy) return;
+  if (!vehicle || game.boardingBusy || game.boardingSelectionBusy) return;
   localPlayer.selectedEquipment = null;
   localPlayer.selectedVehicle = vehicle.id;
   localPlayer.selectedSeat = seat;
-  boardingOpen = false;
-  boardingSelectionBusy = true;
+  game.boardingOpen = false;
+  game.boardingSelectionBusy = true;
   const timing = beginBoardingFeedback('vehicle', seat);
   releaseMouse();
   renderPaper();
   try {
     timing.mark('request');
     const response = await api('vehicle-select', {
-      id,
+      id: game.id,
       vehicle: vehicle.id,
       seat,
       ground: groundReport(),
     });
     timing.mark('confirmed');
     accept(response);
-    const confirmed = snap.pilots.find((p) => p.id === id);
-    boardingOpen =
+    const confirmed = game.snap.pilots.find((p) => p.id === game.id);
+    game.boardingOpen =
       confirmed?.mode === 'foot' &&
       confirmed.state.boarding?.vehicle === vehicle.id &&
       confirmed.state.boarding?.seat === seat;
     renderPaper();
   } catch (e) {
-    boardingOpen = false;
+    game.boardingOpen = false;
     notify(e.message, 3);
     renderPaper();
   } finally {
-    boardingSelectionBusy = false;
+    game.boardingSelectionBusy = false;
     renderPaper();
-    finishBoardingFeedback(timing, boardingOpen ? 'ready' : 'failed');
+    finishBoardingFeedback(timing, game.boardingOpen ? 'ready' : 'failed');
   }
 }
-let soulArena = null,
-  soulArenaRevision = -1,
-  soulEventSeen = 0;
+
 // Shared ground camera: yaw is world-space in both scenes; baseIntent maps back to deck coordinates.
 const groundView = {
   yaw: 0,
@@ -1558,8 +1305,8 @@ const groundView = {
 };
 function groundActive() {
   return (
-    joined &&
-    !spectating &&
+    game.joined &&
+    !game.spectating &&
     ((localPlayer.onFoot && !localPlayer.vehicle) ||
       localPlayer.turret >= 0 ||
       !!localPlayer.respawnAt) &&
@@ -1593,12 +1340,12 @@ const {
   soulInsect,
   staffSouls,
   observedPurgatory,
-} = createPurgatoryFrame(clientState);
+} = createPurgatoryFrame(game);
 
 canvas.style.touchAction = 'none';
 addEventListener('blur', () => groundDefenseUI.cancel());
 canvas.addEventListener('contextmenu', (e) => {
-  if (joined && (localPlayer.onFoot || localPlayer.respawnAt)) e.preventDefault();
+  if (game.joined && (localPlayer.onFoot || localPlayer.respawnAt)) e.preventDefault();
 });
 canvas.addEventListener('pointerdown', (e) => {
   if (!groundActive() || e.pointerType === 'mouse') return;
@@ -1671,7 +1418,7 @@ canvas.addEventListener(
 // One person on foot, whatever the world (office or purgatories): same model,
 // size, facing, gait, footsteps and camera, from scale.ts WALK_WORLDS.
 function makeWalker(entity, world) {
-  const g = humanoid(entity === id ? '#d5ef73' : '#8bc9d6', false, appearanceOf(entity));
+  const g = humanoid(entity === game.id ? '#d5ef73' : '#8bc9d6', false, appearanceOf(entity));
   g.scale.setScalar(humanoidScale(world));
   g.userData.walkWorld = world;
   return g;
@@ -1729,9 +1476,9 @@ function groundCamera(cam, position, dt, purg = false) {
 
 const walkRelay = { epoch: null, seq: 0, events: 0, pending: [] };
 function groundReport() {
-  const a = localPlayer.respawnAt ? soulArena : localPlayer.onFoot ? baseArena : null;
+  const a = localPlayer.respawnAt ? game.soulArena : localPlayer.onFoot ? game.baseArena : null;
   if (!a) return null;
-  const self = a.bodies.find((b) => b.entity === id && !b.gone);
+  const self = a.bodies.find((b) => b.entity === game.id && !b.gone);
   if (!self) return null;
   return {
     epoch: a.epoch,
@@ -1739,13 +1486,13 @@ function groundReport() {
     // The queue's places are a formula everyone computes: only the souls being served or
     // gone are news.
     npcs:
-      a.host === id
+      a.host === game.id
         ? a.bodies.filter((b) => b.kind === 'enemy' && (b.served > 0 || b.gone)).map(bodyMotion)
         : [],
   };
 }
 function acceptGround(snapshot, previous, purg = false) {
-  const a = mergeOwnedArena(snapshot, previous, id);
+  const a = mergeOwnedArena(snapshot, previous, game.id);
   if (purg) {
     if (walkRelay.epoch !== a.epoch) {
       walkRelay.epoch = a.epoch;
@@ -1753,14 +1500,14 @@ function acceptGround(snapshot, previous, purg = false) {
       walkRelay.events = Math.max(0, ...(snapshot.events || []).map((e) => e.id));
       walkRelay.pending = [];
     }
-    const actor = snapshot.bodies.find((b) => b.entity === id);
+    const actor = snapshot.bodies.find((b) => b.entity === game.id);
     walkRelay.pending = walkRelay.pending.filter((e) => e.seq > (actor?.impactSeq || 0));
   }
   return a;
 }
 function remoteBodies(a, scene) {
   for (const b of a.bodies) {
-    if (b.kind !== 'player' || b.entity === id) continue;
+    if (b.kind !== 'player' || b.entity === game.id) continue;
     const state = remoteMotion({ id: b.entity, state: null }),
       ground = state?.ground;
     if (ground?.scene === scene && ground.epoch === a.epoch && ground.body?.id === b.id) {
@@ -1774,13 +1521,11 @@ function remoteBodies(a, scene) {
   }
 }
 // Reconnection state (see reconnect()); declared early: networkStatus() reads it.
-let reconnecting = false,
-  identityKey = null;
+
 const serverClock = new ServerClock();
 // Own heavy shells in flight, simulated here (see fireHeavy()).
 const localShots = new Map();
-let peerMotion = null,
-  signalSince = 0;
+
 const motionTracks = new Map();
 function track(peer) {
   if (!motionTracks.has(peer))
@@ -1788,11 +1533,11 @@ function track(peer) {
   return motionTracks.get(peer);
 }
 function localMotion() {
-  const a = localPlayer.respawnAt ? soulArena : localPlayer.onFoot ? baseArena : null,
-    self = a?.bodies.find((b) => b.entity === id && !b.gone);
+  const a = localPlayer.respawnAt ? game.soulArena : localPlayer.onFoot ? game.baseArena : null,
+    self = a?.bodies.find((b) => b.entity === game.id && !b.gone);
   return {
-    p: me.position.toArray(),
-    q: me.quaternion.toArray(),
+    p: game.me.position.toArray(),
+    q: game.me.quaternion.toArray(),
     v: vel.toArray(),
     hp: Math.max(0, Math.min(VEHICLES[localPlayer.vehicle?.type]?.maxHP || 100, localPlayer.hp)),
     type: localPlayer.vehicle?.type,
@@ -1804,11 +1549,11 @@ function localMotion() {
     wing: localPlayer.wing,
     engine: localPlayer.engine,
     fire: !localPlayer.respawnAt && localPlayer.shooting,
-    rounds: roundsFired,
+    rounds: game.roundsFired,
     skids: skidReport(performance.now()),
     vehicle: localPlayer.vehicle?.id || null,
     seat: localPlayer.seat,
-    soul: localPlayer.respawnAt ? soulBody : null,
+    soul: localPlayer.respawnAt ? game.soulBody : null,
     landed: localPlayer.landed,
     gas: localPlayer.gas,
     trailerAngle: localPlayer.vehicle?.state.trailerAngle || 0,
@@ -1841,21 +1586,21 @@ function remoteMotion(p) {
   return motionTracks.get(p.id)?.sample(performance.now()) || p.state;
 }
 function networkStatus() {
-  if (!snap) return;
+  if (!game.snap) return;
   if (globalThis.MOUCHERON_UDP) {
-    const s = peerMotion?.stats();
+    const s = game.peerMotion?.stats();
     $('net').textContent =
       (s?.udp
         ? '● UDP'
         : s?.tcp
           ? '● TCP (SECOURS)'
-          : reconnecting
+          : game.reconnecting
             ? '● RECONNEXION…'
             : '● CONNEXION INTERROMPUE') +
       ' · ' +
-      snap.pilots.length +
+      game.snap.pilots.length +
       ' PILOTE' +
-      (snap.pilots.length > 1 ? 'S' : '');
+      (game.snap.pilots.length > 1 ? 'S' : '');
     $('net').title =
       (s?.tcp
         ? 'Réseau sans UDP : partie en TCP (WebSocket), moins fluide si le réseau perd des paquets'
@@ -1863,11 +1608,11 @@ function networkStatus() {
       (s?.error ? ' · ' + s.error : '');
     return;
   }
-  const s = peerMotion?.stats(),
-    peers = snap.pilots.length - 1,
+  const s = game.peerMotion?.stats(),
+    peers = game.snap.pilots.length - 1,
     active = s?.active || 0;
   $('net').textContent =
-    (Date.now() - lastSnap > 2500
+    (Date.now() - game.lastSnap > 2500
       ? '● CONNEXION INSTABLE'
       : peers === 0
         ? '● EN LIGNE'
@@ -1877,9 +1622,9 @@ function networkStatus() {
             ? '● DIRECT + SECOURS'
             : '● SYNCHRO SERVEUR') +
     ' · ' +
-    snap.pilots.length +
+    game.snap.pilots.length +
     ' PILOTE' +
-    (snap.pilots.length > 1 ? 'S' : '');
+    (game.snap.pilots.length > 1 ? 'S' : '');
   $('net').title =
     active +
     ' liaison(s) directe(s) à 20 Hz · ' +
@@ -1894,15 +1639,13 @@ const vel = new T.Vector3(0, 0, 0),
   keys = {},
   spawnPos = new T.Vector3(-48, 16, 62),
   upWorld = new T.Vector3(0, 1, 0);
-let mouseFire = false,
-  uiWeaponFire = false,
-  mousePrevious = null;
+
 const mouseDirection = new T.Vector3(0, 0, -1),
   mouseCameraQ = new T.Quaternion();
 function resetMouseAim() {
-  mouseDirection.set(0, 0, -1).applyQuaternion(me.quaternion);
-  mouseCameraQ.copy(me.quaternion);
-  mousePrevious = null;
+  mouseDirection.set(0, 0, -1).applyQuaternion(game.me.quaternion);
+  mouseCameraQ.copy(game.me.quaternion);
+  game.mousePrevious = null;
 }
 function clearControls() {
   if (localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot')
@@ -1911,10 +1654,10 @@ function clearControls() {
   freeLook.yaw = 0;
   freeLook.pitch = 0;
   holdZoom.reset();
-  uiWeaponFire = false;
-  mouseFire = false;
+  game.uiWeaponFire = false;
+  game.mouseFire = false;
   localPlayer.shooting = false;
-  mousePrevious = null;
+  game.mousePrevious = null;
   for (const key of Object.keys(keys)) keys[key] = false;
   keyBindings.clear();
 }
@@ -1946,8 +1689,8 @@ function sheetOpen(name) {
 }
 function canCapture() {
   return (
-    joined &&
-    !spectating &&
+    game.joined &&
+    !game.spectating &&
     !sheetOpen('papers') &&
     !$('changelogDialog').open &&
     !$('waveCouncil').open &&
@@ -2022,7 +1765,7 @@ addEventListener('pointermove', (event) => {
     moveTopCursor(topCursor, dx, dy, {
       width: innerWidth,
       height: innerHeight,
-      sensitivity: flightTuning.mouseSensitivity,
+      sensitivity: game.flightTuning.mouseSensitivity,
     });
     return;
   }
@@ -2036,28 +1779,33 @@ addEventListener('pointermove', (event) => {
       mouseDirection,
       camera.quaternion,
       dx,
-      flightTuning.invertY ? -dy : dy,
-      0.0026 * flightTuning.mouseSensitivity * scale,
+      game.flightTuning.invertY ? -dy : dy,
+      0.0026 * game.flightTuning.mouseSensitivity * scale,
     );
   }
 });
 canvas.addEventListener('pointerleave', () => {
-  mousePrevious = null;
-  aimMouse = null;
+  game.mousePrevious = null;
+  game.aimMouse = null;
 });
 // Free-cursor position, for aiming at posts (updateAimedPost).
-let aimMouse = null;
+
 canvas.addEventListener('mousemove', (e) => {
-  aimMouse = [e.clientX, e.clientY];
+  game.aimMouse = [e.clientX, e.clientY];
 });
 canvas.addEventListener('mousedown', (event) => {
-  if (placingEquipment && canCapture() && controlFocus.active && [0, 2].includes(event.button)) {
+  if (
+    game.placingEquipment &&
+    canCapture() &&
+    controlFocus.active &&
+    [0, 2].includes(event.button)
+  ) {
     event.preventDefault();
     if (event.button === 0) placePurchased();
     else cancelPlacement();
     return;
   }
-  if (event.button === 0 && localPlayer.respawnAt && aimedPurgatory?.use()) {
+  if (event.button === 0 && localPlayer.respawnAt && game.aimedPurgatory?.use()) {
     event.preventDefault();
     return;
   }
@@ -2093,11 +1841,11 @@ canvas.addEventListener('mousedown', (event) => {
     (!localPlayer.onFoot || localPlayer.turret >= 0 || !!localPlayer.vehicle) &&
     !localPlayer.respawnAt
   )
-    mouseFire = true;
+    game.mouseFire = true;
 });
 addEventListener('mouseup', (e) => {
   if (e.button === 0) {
-    mouseFire = false;
+    game.mouseFire = false;
   }
   if (e.button === 1 && groundDefenseUI.radial) groundDefenseUI.finishWheel();
   if (e.button === 2) holdZoom.reset();
@@ -2118,7 +1866,7 @@ canvas.addEventListener(
       return;
     }
     if (
-      (stations[localPlayer.turret]?.kind === 'dcaHeavy' ||
+      (game.stations[localPlayer.turret]?.kind === 'dcaHeavy' ||
         (localPlayer.vehicle?.type === 'flaktruck' && localPlayer.seat === 'cannon')) &&
       controlFocus.active &&
       canCapture()
@@ -2129,21 +1877,20 @@ canvas.addEventListener(
       );
       return;
     }
-    if (stations[localPlayer.turret]?.kind === 'dca' && controlFocus.active) {
+    if (game.stations[localPlayer.turret]?.kind === 'dca' && controlFocus.active) {
       e.preventDefault();
       localPlayer.flakRange = fuseRange(localPlayer.flakRange - Math.sign(e.deltaY) * FLAK.step);
       return;
     }
-    if (!joined || localPlayer.respawnAt || localPlayer.onFoot || !controlFocus.active) return;
+    if (!game.joined || localPlayer.respawnAt || localPlayer.onFoot || !controlFocus.active) return;
     e.preventDefault();
     localPlayer.gas = T.MathUtils.clamp(localPlayer.gas - Math.sign(e.deltaY) * 0.05, 0, 1);
   },
   { passive: false },
 );
 addEventListener('blur', releaseMouse);
-let walkingSight = false;
-const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } =
-  createHudFrame(clientState);
+
+const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } = createHudFrame(game);
 
 updateControlHUD();
 const params = new URLSearchParams(location.search);
@@ -2153,9 +1900,9 @@ if (params.has('room'))
     .replace(/[^a-z0-9]/gi, '')
     .slice(0, 10);
 $('name').value = localStorage.getItem('moucheron-name') || '';
-let storedAppearance = null;
+
 try {
-  storedAppearance = localStorage.getItem('moucheron-appearance');
+  game.storedAppearance = localStorage.getItem('moucheron-appearance');
 } catch {}
 const fpsCounter = createFpsCounter(T);
 const appearancePicker = createAppearancePicker(T, {
@@ -2164,7 +1911,7 @@ const appearancePicker = createAppearancePicker(T, {
   label: $('appearanceName'),
   prev: $('appearancePrev'),
   next: $('appearanceNext'),
-  initial: storedAppearance,
+  initial: game.storedAppearance,
   onChange(value) {
     try {
       localStorage.setItem('moucheron-appearance', value);
@@ -2175,7 +1922,7 @@ const appearancePicker = createAppearancePicker(T, {
 // networks only let HTTPS out) fall back to TCP over a WebSocket, with the same
 // protocol. Once UDP has failed in this page, reconnections go straight to TCP.
 const UDP_OPEN_MS = 5000;
-let transport = 'udp';
+
 async function openConnection() {
   const open = async (Client, extra = {}) => {
     const client = new Client({
@@ -2186,7 +1933,7 @@ async function openConnection() {
         track(peer).push(state, time, seq, 'rtc', captured),
       onClose: (error) => {
         // A UDP attempt abandoned for the TCP fallback is not a lost game.
-        if (client !== peerMotion) return;
+        if (client !== game.peerMotion) return;
         $('net').textContent = '● CONNEXION INTERROMPUE';
         $('net').title = error.message;
         reconnect();
@@ -2201,7 +1948,7 @@ async function openConnection() {
     }
   };
   let udpError = '';
-  if (transport === 'udp')
+  if (game.transport === 'udp')
     try {
       return await open(UdpClient, { openTimeout: UDP_OPEN_MS });
     } catch (e) {
@@ -2209,7 +1956,7 @@ async function openConnection() {
     }
   try {
     const client = await open(WsClient);
-    transport = 'tcp';
+    game.transport = 'tcp';
     return client;
   } catch (e) {
     throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + e.message);
@@ -2219,14 +1966,18 @@ async function api(path, body) {
   const sent = Date.now();
   if (globalThis.MOUCHERON_UDP) {
     if (path === 'join') {
-      peerMotion?.stop();
-      peerMotion = null;
-      peerMotion = await openConnection();
+      game.peerMotion?.stop();
+      game.peerMotion = null;
+      game.peerMotion = await openConnection();
     }
-    const v = await peerMotion.request(
+    const v = await game.peerMotion.request(
       path,
       path === 'sync'
-        ? { ...body, incarnation: peerMotion.incarnation, occupation: peerMotion.occupation }
+        ? {
+            ...body,
+            incarnation: game.peerMotion.incarnation,
+            occupation: game.peerMotion.occupation,
+          }
         : body,
     );
     if (v.now) v.receivedAt = performance.now();
@@ -2234,7 +1985,7 @@ async function api(path, body) {
     const stamp = v.now || v.snapshot?.now;
     if (stamp) {
       const estimate = stamp - (sent + Date.now()) / 2;
-      clockOffset = lastSnap ? clockOffset * 0.85 + estimate * 0.15 : estimate;
+      game.clockOffset = game.lastSnap ? game.clockOffset * 0.85 + estimate * 0.15 : estimate;
     }
     return v;
   }
@@ -2250,7 +2001,7 @@ async function api(path, body) {
   if (v.snapshot?.now) v.snapshot.receivedAt = performance.now();
   if (v.now) {
     const estimate = v.now - (sent + Date.now()) / 2;
-    clockOffset = lastSnap ? clockOffset * 0.85 + estimate * 0.15 : estimate;
+    game.clockOffset = game.lastSnap ? game.clockOffset * 0.85 + estimate * 0.15 : estimate;
   }
   if (!r.ok) {
     const error = Error(v.error || 'Connexion interrompue');
@@ -2259,7 +2010,7 @@ async function api(path, body) {
   }
   return v;
 }
-const { accept } = createSnapshotAccept(clientState);
+const { accept } = createSnapshotAccept(game);
 
 // Plan picker: the choice previews in the background and only applies when this
 // join creates the room; an existing room keeps its own plan.
@@ -2307,25 +2058,25 @@ $('form').addEventListener('submit', async (e) => {
       appearance: appearancePicker.value,
       layout: activeLayout().id,
     });
-    identityKey = r.resumeKey || null;
+    game.identityKey = r.resumeKey || null;
     if (r.resumeKey)
       try {
         sessionStorage.setItem('moucheron-identity:' + code, r.resumeKey);
       } catch {}
-    id = r.id;
+    game.id = r.id;
     if (!globalThis.MOUCHERON_UDP)
-      peerMotion = new PeerMotion({
-        self: id,
-        signal: (to, message) => api('signal', { id, to, message }),
+      game.peerMotion = new PeerMotion({
+        self: game.id,
+        signal: (to, message) => api('signal', { id: game.id, to, message }),
         onMotion: (peer, state, time, seq, captured) =>
           track(peer).push(state, time, seq, 'rtc', captured),
       });
-    room = r.snapshot.code;
+    game.room = r.snapshot.code;
     spawnPos.fromArray(r.state.p);
-    me.position.copy(spawnPos);
+    game.me.position.copy(spawnPos);
     vel.fromArray(r.state.v);
     localStorage.setItem('moucheron-name', $('name').value);
-    joined = true;
+    game.joined = true;
     localPlayer.onFoot = true;
     appearancePicker.stop();
     resetMouseAim();
@@ -2334,8 +2085,8 @@ $('form').addEventListener('submit', async (e) => {
     $('shade').classList.add('hidden');
     $('sceneLabel').classList.add('hidden');
     $('hud').classList.remove('hidden');
-    history.replaceState({}, '', '?room=' + room);
-    camera.position.copy(me.position).add(new T.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
+    history.replaceState({}, '', '?room=' + game.room);
+    camera.position.copy(game.me.position).add(new T.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
     captureMouse();
   } catch (err) {
     $('error').textContent = err.message;
@@ -2347,22 +2098,22 @@ $('form').addEventListener('submit', async (e) => {
 // life and papers) while the server still holds it. Local physics keeps running
 // meanwhile. The server answers 410 when the pilot can no longer be resumed.
 async function reconnect() {
-  if (!joined || reconnecting || !globalThis.MOUCHERON_UDP || !identityKey) return;
-  reconnecting = true;
+  if (!game.joined || game.reconnecting || !globalThis.MOUCHERON_UDP || !game.identityKey) return;
+  game.reconnecting = true;
   const deadline = performance.now() + RECONNECT_WINDOW_MS;
   let wait = 300;
   try {
-    while (joined && performance.now() < deadline) {
+    while (game.joined && performance.now() < deadline) {
       $('net').textContent = '● RECONNEXION…';
       try {
         const r = await api('join', {
           name: $('name').value,
           appearance: appearancePicker.value,
-          code: room,
-          resumeKey: identityKey,
-          resume: id,
+          code: game.room,
+          resumeKey: game.identityKey,
+          resume: game.id,
         });
-        if (r.id !== id) throw Object.assign(Error('Session différente.'), { status: 410 });
+        if (r.id !== game.id) throw Object.assign(Error('Session différente.'), { status: 410 });
         accept(r.snapshot, true);
         notify('Connexion rétablie', 2);
         return;
@@ -2374,12 +2125,12 @@ async function reconnect() {
     }
     $('net').textContent = '● CONNEXION INTERROMPUE — RECHARGEZ';
   } finally {
-    reconnecting = false;
+    game.reconnecting = false;
   }
 }
 async function action(path, extra = {}) {
   try {
-    accept(await api(path, { id, ...extra }));
+    accept(await api(path, { id: game.id, ...extra }));
     return true;
   } catch (e) {
     notify(e.message, 3);
@@ -2395,15 +2146,15 @@ function castorBuilder() {
     !localPlayer.respawnAt &&
     localPlayer.vehicle.state.hp > 0
   ) {
-    const x = me.position.x,
-      y = me.position.y - VEHICLES.flyingcastor.gear,
-      z = me.position.z;
+    const x = game.me.position.x,
+      y = game.me.position.y - VEHICLES.flyingcastor.gear,
+      z = game.me.position.z;
     return {
       air: true,
       x,
       y,
       z,
-      yaw: headingOf(me.quaternion.toArray()),
+      yaw: headingOf(game.me.quaternion.toArray()),
       landingY: airdropSurface(colliders, x, z, Math.max(0, y)),
       grounded: false,
       parachute: false,
@@ -2416,17 +2167,17 @@ function castorBuilder() {
   )
     return null;
   const rear = new T.Vector3(0, 0, VEHICLES.castor.length * 0.5 * ACTOR_UNIT)
-    .applyQuaternion(me.quaternion)
-    .add(me.position);
+    .applyQuaternion(game.me.quaternion)
+    .add(game.me.position);
   return {
-    x: me.position.x,
-    y: me.position.y - VEHICLES.castor.gear,
-    z: me.position.z,
+    x: game.me.position.x,
+    y: game.me.position.y - VEHICLES.castor.gear,
+    z: game.me.position.z,
     grounded: localPlayer.landed,
     parachute: false,
     rear: [rear.x, rear.z],
     direction: new T.Vector3(0, 0, 1)
-      .applyQuaternion(me.quaternion)
+      .applyQuaternion(game.me.quaternion)
       .toArray()
       .filter((_, i) => i !== 1),
   };
@@ -2435,7 +2186,7 @@ const groundDefenseUI = new GroundDefenseUI({
   T,
   scene,
   document,
-  snapshot: () => snap,
+  snapshot: () => game.snap,
   aim: () => {
     const builder = castorBuilder();
     if (!builder) return cameraPlacement(0.24);
@@ -2452,20 +2203,20 @@ const groundDefenseUI = new GroundDefenseUI({
   },
   builder: castorBuilder,
   fortificationModel: (st) => makeFortificationStation(T, st),
-  serverNow: () => Date.now() + clockOffset,
-  enabled: () => canCapture() && !placingEquipment,
+  serverNow: () => Date.now() + game.clockOffset,
+  enabled: () => canCapture() && !game.placingEquipment,
   captureMouse,
   available: () =>
-    joined &&
-    !spectating &&
+    game.joined &&
+    !game.spectating &&
     !localPlayer.respawnAt &&
     ((localPlayer.onFoot && !localPlayer.vehicle) || !!castorBuilder()),
   command: async (body) => {
     try {
       accept(
         await api('ground-defense', {
-          id,
-          epoch: snap.base.epoch,
+          id: game.id,
+          epoch: game.snap.base.epoch,
           ground: groundReport(),
           ...body,
         }),
@@ -2508,9 +2259,9 @@ mountChangelog({
     );
 }
 function launchWave() {
-  if (snap?.phase === 'lost') return action('reset', { epoch: snap.base.epoch });
-  if (!snap?.mission_started) return action('start');
-  if (snap.preparation) return action('start', { preparation: snap.preparation.id });
+  if (game.snap?.phase === 'lost') return action('reset', { epoch: game.snap.base.epoch });
+  if (!game.snap?.mission_started) return action('start');
+  if (game.snap.preparation) return action('start', { preparation: game.snap.preparation.id });
 }
 $('start').onclick = launchWave;
 addEventListener('keydown', (event) => {
@@ -2519,7 +2270,7 @@ addEventListener('keydown', (event) => {
     flightTuningUI.close(false);
     return;
   }
-  if (!joined || spectating) return;
+  if (!game.joined || game.spectating) return;
   if (event.code === 'Escape') {
     groundDefenseUI.cancel();
     debugTools.cancel();
@@ -2640,7 +2391,7 @@ addEventListener('keydown', (event) => {
     interactionKey === 'Space' &&
     !event.repeat &&
     localPlayer.respawnAt &&
-    soulArena &&
+    game.soulArena &&
     !sheetOpen('papers') &&
     $('flightSettingsPanel').classList.contains('hidden') &&
     (jumped = jumpPurgatory())
@@ -2728,7 +2479,7 @@ addEventListener('keydown', (event) => {
   keys[code] = true;
 
   if (
-    stations[localPlayer.turret]?.kind === 'dca' &&
+    game.stations[localPlayer.turret]?.kind === 'dca' &&
     ['BracketLeft', 'BracketRight'].includes(code)
   ) {
     localPlayer.flakRange = fuseRange(
@@ -2760,16 +2511,23 @@ for (const b of document.querySelectorAll('[data-key]')) {
   };
   b.onpointerup = b.onpointercancel = () => (keys[b.dataset.key] = false);
 }
-let nextSync = 0;
+
 setInterval(async () => {
-  if (!joined || pending || vehicleBusy || reconnecting || performance.now() < nextSync) return;
-  if (globalThis.MOUCHERON_UDP && peerMotion?.closed) return;
-  pending = true;
-  nextSync = performance.now() + (localPlayer.respawnAt || localPlayer.onFoot ? 100 : 250);
+  if (
+    !game.joined ||
+    game.pending ||
+    game.vehicleBusy ||
+    game.reconnecting ||
+    performance.now() < game.nextSync
+  )
+    return;
+  if (globalThis.MOUCHERON_UDP && game.peerMotion?.closed) return;
+  game.pending = true;
+  game.nextSync = performance.now() + (localPlayer.respawnAt || localPlayer.onFoot ? 100 : 250);
   try {
     accept(
       await api('sync', {
-        id,
+        id: game.id,
         mode: localPlayer.vehicle
           ? localPlayer.seat === 'pilot'
             ? 'flight'
@@ -2780,8 +2538,8 @@ setInterval(async () => {
               ? 'foot'
               : 'flight',
         state: localMotion(),
-        signalSince,
-        damageSince: damageSeen,
+        signalSince: game.signalSince,
+        damageSince: game.damageSeen,
         soulInput: localPlayer.respawnAt ? soulIntent() : null,
         baseInput: localPlayer.onFoot && !localPlayer.respawnAt ? baseIntent() : null,
         ground: groundReport(),
@@ -2789,50 +2547,52 @@ setInterval(async () => {
     );
   } catch (e) {
     // A refused burst (429) is not a lost connection: the next sync retries.
-    if (e.status === 429 || reconnecting) return;
+    if (e.status === 429 || game.reconnecting) return;
     $('net').textContent = globalThis.MOUCHERON_UDP
       ? '● CONNEXION INTERROMPUE — RECHARGEZ'
       : '● RECONNEXION…';
   } finally {
-    pending = false;
+    game.pending = false;
   }
 }, 50);
 setInterval(() => {
-  if (joined) peerMotion?.send(localMotion());
+  if (game.joined) game.peerMotion?.send(localMotion());
 }, 50);
 setInterval(() => {
-  if (joined) peerMotion?.measure().catch(() => {});
+  if (game.joined) game.peerMotion?.measure().catch(() => {});
 }, 2000);
-addEventListener('pagehide', () => (peerMotion?.leave ? peerMotion.leave() : peerMotion?.stop()));
+addEventListener('pagehide', () =>
+  game.peerMotion?.leave ? game.peerMotion.leave() : game.peerMotion?.stop(),
+);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden)
-    for (const a of [baseArena, soulArena])
-      if (a) a.time = Math.max(a.time, Date.now() + clockOffset);
+    for (const a of [game.baseArena, game.soulArena])
+      if (a) a.time = Math.max(a.time, Date.now() + game.clockOffset);
 });
-let msgUntil = 0;
+
 function notify(m, t = 2) {
   $('notice').textContent = m;
-  msgUntil = performance.now() + t * 1000;
+  game.msgUntil = performance.now() + t * 1000;
 }
 function crash() {
-  if (deathPending) return;
-  if (!spectating) freezeObservation('office');
+  if (game.deathPending) return;
+  if (!game.spectating) freezeObservation('office');
   localPlayer.respawnAt = 1;
-  deathPending = true;
+  game.deathPending = true;
   aircraftFire.invalidate();
   gunSalvos.clear();
   localPlayer.hp = 0;
   localPlayer.shooting = false;
-  me.visible = false;
+  game.me.visible = false;
   submitDeath();
 }
 async function submitDeath() {
-  if (!deathPending) return;
+  if (!game.deathPending) return;
   try {
     accept(
       await api('death', {
-        id,
-        incarnation: snap?.pilots.find((p) => p.id === id)?.incarnation,
+        id: game.id,
+        incarnation: game.snap?.pilots.find((p) => p.id === game.id)?.incarnation,
         state: localMotion(),
       }),
     );
@@ -2841,11 +2601,11 @@ async function submitDeath() {
   }
 }
 setInterval(() => {
-  if (deathPending) submitDeath();
+  if (game.deathPending) submitDeath();
 }, 1500);
 function respawn() {
-  me.position.copy(spawnPos);
-  me.quaternion.identity();
+  game.me.position.copy(spawnPos);
+  game.me.quaternion.identity();
   vel.set(0, 0, -MAP.metres(25));
   omega.set(0, 0, 0);
   localPlayer.hp = 100;
@@ -2855,35 +2615,29 @@ function respawn() {
   localPlayer.respawnAt = 0;
   resetMouseAim();
   localPlayer.onFoot = true;
-  boardingOpen = false;
-  me.visible = false;
+  game.boardingOpen = false;
+  game.me.visible = false;
   notify('De retour à pied à la base', 2);
 }
 // Paper dossier state.
-let paperShown = false,
-  paperLingerUntil = 0,
-  paperLingerTimer = 0;
-let soulBody = null,
-  signatureForm = -1,
-  signaturePoints = [],
-  signaturePointer = null;
+
 const sig = $('signature'),
   ink = sig.getContext('2d');
 function inkReady() {
   let length = 0;
-  for (let i = 1; i < signaturePoints.length; i++)
-    if (signaturePoints[i][2])
+  for (let i = 1; i < game.signaturePoints.length; i++)
+    if (game.signaturePoints[i][2])
       length += Math.hypot(
-        signaturePoints[i][0] - signaturePoints[i - 1][0],
-        signaturePoints[i][1] - signaturePoints[i - 1][1],
+        game.signaturePoints[i][0] - game.signaturePoints[i - 1][0],
+        game.signaturePoints[i][1] - game.signaturePoints[i - 1][1],
       );
-  return signaturePoints.length >= 2 && length > 0.12;
+  return game.signaturePoints.length >= 2 && length > 0.12;
 }
 function clearSignature() {
-  const pointer = signaturePointer;
-  signaturePointer = null;
+  const pointer = game.signaturePointer;
+  game.signaturePointer = null;
   if (pointer !== null && sig.hasPointerCapture?.(pointer)) sig.releasePointerCapture(pointer);
-  signaturePoints = [];
+  game.signaturePoints = [];
   if ($('inkState')) $('inkState').textContent = paperInkHint();
   ink.clearRect(0, 0, sig.width, sig.height);
   $('signSubmit').disabled = true;
@@ -2902,13 +2656,13 @@ function redrawInk() {
   ink.lineCap = 'round';
   ink.lineJoin = 'round';
   ink.beginPath();
-  for (let i = 0; i < signaturePoints.length; i++) {
-    const p = signaturePoints[i],
+  for (let i = 0; i < game.signaturePoints.length; i++) {
+    const p = game.signaturePoints[i],
       x = p[0] * sig.width,
       y = p[1] * sig.height;
     if (!p[2]) ink.moveTo(x, y);
     else {
-      const previous = signaturePoints[i - 1];
+      const previous = game.signaturePoints[i - 1];
       ink.quadraticCurveTo(
         previous[0] * sig.width,
         previous[1] * sig.height,
@@ -2918,59 +2672,58 @@ function redrawInk() {
     }
   }
   ink.stroke();
-  $('signSubmit').disabled = !inkReady() || boardingBusy;
+  $('signSubmit').disabled = !inkReady() || game.boardingBusy;
   $('inkState').textContent = inkReady() ? 'Relâchez pour signer' : paperInkHint();
 }
 sig.onpointerdown = (e) => {
   e.preventDefault();
-  if (boardingBusy || boardingSelectionBusy || signaturePointer !== null) return;
-  signaturePointer = e.pointerId;
+  if (game.boardingBusy || game.boardingSelectionBusy || game.signaturePointer !== null) return;
+  game.signaturePointer = e.pointerId;
   try {
     sig.setPointerCapture(e.pointerId);
   } catch {}
   const p = signaturePoint(e);
-  signaturePoints.push([...p, 0]);
+  game.signaturePoints.push([...p, 0]);
 };
 sig.onpointermove = (e) => {
-  if (signaturePointer !== e.pointerId) return;
+  if (game.signaturePointer !== e.pointerId) return;
   const p = signaturePoint(e),
-    previous = signaturePoints.at(-1);
+    previous = game.signaturePoints.at(-1);
   if (previous && Math.hypot(p[0] - previous[0], p[1] - previous[1]) < 0.003) return;
-  signaturePoints.push([...p, 1]);
-  if (signaturePoints.length > 180)
-    signaturePoints = signaturePoints.filter(
+  game.signaturePoints.push([...p, 1]);
+  if (game.signaturePoints.length > 180)
+    game.signaturePoints = game.signaturePoints.filter(
       (p, i, a) => !p[2] || i % 2 === 0 || i === a.length - 1,
     );
   sound.play('paper', paperSource(), { key: 'pen', cooldown: 0.09, level: 0.45, ref: 6 });
   redrawInk();
 };
 sig.onpointerup = (e) => {
-  if (signaturePointer !== e.pointerId) return;
+  if (game.signaturePointer !== e.pointerId) return;
   const p = signaturePoint(e),
-    previous = signaturePoints.at(-1);
+    previous = game.signaturePoints.at(-1);
   if (previous && Math.hypot(p[0] - previous[0], p[1] - previous[1]) >= 0.003) {
-    signaturePoints.push([...p, 1]);
+    game.signaturePoints.push([...p, 1]);
     redrawInk();
   }
-  signaturePointer = null;
+  game.signaturePointer = null;
   if (inkReady()) submitPaper();
 };
 sig.onpointercancel = () => clearSignature();
 sig.onlostpointercapture = () => {
-  signaturePointer = null;
+  game.signaturePointer = null;
 };
 $('paperClose').onclick = (event) => {
-  if (boardingBusy) return;
-  boardingOpen = false;
+  if (game.boardingBusy) return;
+  game.boardingOpen = false;
   clearSignature();
-  paperContext = '';
-  if (localPlayer.respawnAt) paperSuppressed = true;
+  game.paperContext = '';
+  if (localPlayer.respawnAt) game.paperSuppressed = true;
   renderPaper();
   if (event?.isTrusted) captureMouse();
 };
 $('signSubmit').onclick = submitPaper;
-let paperSuppressed = true;
-let paperSubmission = null;
+
 const {
   paperInkHint,
   paperSource,
@@ -2984,7 +2737,7 @@ const {
   shopCard,
   renderDeliveries,
   toggleBank,
-} = createEconomyFrame(clientState);
+} = createEconomyFrame(game);
 
 const contractBook = new ContractBook();
 const documents = Object.fromEntries(
@@ -2992,7 +2745,6 @@ const documents = Object.fromEntries(
     (context) => [context, CONTRACTS[contractKey(context)]],
   ),
 );
-let activeTransfer = null;
 
 // The purgatory's decor: an administration on a cloud (docs/purgatory-scene.md).
 const purgatory = createPurgatoryScene(T, {
@@ -3009,12 +2761,12 @@ const purgScene = purgatory.place,
   purgColliders = purgatory.colliders;
 colliders.push(...purgColliders);
 const officeLook = { background: scene.background, fog: scene.fog, fogNode: scene.fogNode };
-let skyView = false;
+
 function setSkyView(on) {
-  if (on === skyView) return;
-  skyView = on;
+  if (on === game.skyView) return;
+  game.skyView = on;
   purgatory.place.visible = on;
-  office.root.visible = !on;
+  game.office.root.visible = !on;
   for (const light of scene.children)
     if (light.isHemisphereLight || light.isDirectionalLight) light.visible = !on;
   scene.background = on ? purgatory.look.background : officeLook.background;
@@ -3022,15 +2774,15 @@ function setSkyView(on) {
   scene.fogNode = on ? purgatory.look.fogNode : officeLook.fogNode;
 }
 // Where this player's flight came up from the office (null: it never did).
-let flightEntry = null;
+
 /** Sky passage of the local flight: true when it was moved back over the room. */
 function flightPassage(previousY, p) {
   const base = OFFICE_LAYOUT.base;
-  const passage = skyPassage(previousY, p, flightEntry, OFFICE_LAYOUT.bounds, {
+  const passage = skyPassage(previousY, p, game.flightEntry, OFFICE_LAYOUT.bounds, {
     x: base.originX,
     z: base.originZ,
   });
-  flightEntry = passage.entry;
+  game.flightEntry = passage.entry;
   if (passage.crossed === 'up') notify('Au-dessus des nuages · le ciel de Saint Pierre', 3);
   return passage.moved;
 }
@@ -3057,11 +2809,11 @@ const purgatoryPosts = [
   },
   ...['desk', 'vip'].map((window) => ({
     object: purgatory.clipboards[window],
-    usable: (body) => !sheetOpen('papers') && clipboardWindow(soulArena, body) === window,
+    usable: (body) => !sheetOpen('papers') && clipboardWindow(game.soulArena, body) === window,
     use: openPurgatoryPapers,
   })),
 ];
-let aimedPurgatory = null;
+
 const purgatoryRay = new T.Raycaster();
 // An aircraft standing in Saint Pierre's sky (on the cloud), with a free seat and
 // within reach: a soul climbs aboard and lives again (docs/purgatory-sky.md).
@@ -3069,12 +2821,11 @@ const boardingPosts = new Map();
 // The queue's places that are animated (arena units from the desk): the rest stand still.
 const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
 const turrets = [];
-let stations = [];
 
 const tankCannonSeat = () => localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon';
 function clampTurretPitch(value, min, max) {
   const antiAir =
-    isFixedDca(stations[localPlayer.turret]?.kind) ||
+    isFixedDca(game.stations[localPlayer.turret]?.kind) ||
     (localPlayer.vehicle?.type === 'flaktruck' && localPlayer.seat === 'cannon');
   return T.MathUtils.clamp(value, antiAir ? FLAK.minPitch : min, antiAir ? FLAK.maxPitch : max);
 }
@@ -3089,15 +2840,17 @@ function weaponDirection() {
   if (localPlayer.vehicle?.type === 'castor' && localPlayer.seat === 'pilot')
     return mouseDirection.clone();
   if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'pilot')
-    return hullGunDirection(T, me.quaternion, mouseDirection);
+    return hullGunDirection(T, game.me.quaternion, mouseDirection);
   if (isRotorcraft(localPlayer.vehicle?.type) && localPlayer.seat === 'pilot')
-    return new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion);
+    return new T.Vector3(0, 0, -1).applyQuaternion(game.me.quaternion);
   const d = turretDirection(
     localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot'
       ? heliTurretAim
       : turretAim,
   );
-  return localPlayer.vehicle && localPlayer.seat !== 'pilot' ? d.applyQuaternion(me.quaternion) : d;
+  return localPlayer.vehicle && localPlayer.seat !== 'pilot'
+    ? d.applyQuaternion(game.me.quaternion)
+    : d;
 }
 // Player-facing names: only real DCA posts are called DCA.
 function stationLabel(st) {
@@ -3109,15 +2862,15 @@ function stationLabel(st) {
       : st.name || FORTIFICATIONS[st.kind]?.name || 'Poste';
 }
 async function vehicleAction(path, extra = {}) {
-  if (vehicleBusy || localPlayer.respawnAt) return;
+  if (game.vehicleBusy || localPlayer.respawnAt) return;
   const exiting = path === 'vehicle-exit' || (path === 'turret' && localPlayer.turret >= 0);
   const backup = exiting ? optimisticExit() : null;
-  vehicleBusy = true;
+  game.vehicleBusy = true;
   try {
     const result = await api(path, {
-      id,
+      id: game.id,
       ground: groundReport(),
-      damageSince: damageSeen,
+      damageSince: game.damageSeen,
       ...extra,
     });
     localPlayer.optimisticExitPending = false;
@@ -3128,20 +2881,20 @@ async function vehicleAction(path, extra = {}) {
     notify(e.message, 3);
   } finally {
     localPlayer.optimisticExitPending = false;
-    vehicleBusy = false;
+    game.vehicleBusy = false;
   }
 }
 function optimisticExit() {
   const previous = {
-    snap,
+    snap: game.snap,
     onFoot: localPlayer.onFoot,
     myVehicle: localPlayer.vehicle,
     crewSeat: localPlayer.seat,
     turretIndex: localPlayer.turret,
     landed: localPlayer.landed,
-    bodies: baseArena.bodies,
+    bodies: game.baseArena.bodies,
   };
-  const self = snap.pilots.find((p) => p.id === id),
+  const self = game.snap.pilots.find((p) => p.id === game.id),
     vehicle = localPlayer.vehicle,
     pose = vehicle ? (localPlayer.seat === 'pilot' ? localMotion() : vehicle.state) : null,
     // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
@@ -3152,9 +2905,9 @@ function optimisticExit() {
       : true,
     p = vehicle
       ? grounded
-        ? exitSpot({ ...vehicle, state: pose }, localPlayer.seat, office.decor)
+        ? exitSpot({ ...vehicle, state: pose }, localPlayer.seat, game.office.decor)
         : { x: pose.p[0], y: pose.p[1], z: pose.p[2] }
-      : stationExit(stations[localPlayer.turret]);
+      : stationExit(game.stations[localPlayer.turret]);
   const walkSpawn = {
     x: (p.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
     z: (OFFICE_LAYOUT.base.originZ - p.z) / ACTOR_UNIT,
@@ -3165,15 +2918,15 @@ function optimisticExit() {
     vy: pose?.v[1] || 0,
     vz: pose?.v[2] || 0,
   };
-  const body = baseBody({ ...self, walkSpawn }, Date.now() + clockOffset);
-  baseArena.bodies = [...baseArena.bodies.filter((b) => b.entity !== id), body];
-  snap = structuredClone(snap);
-  const preview = snap.pilots.find((p) => p.id === id);
+  const body = baseBody({ ...self, walkSpawn }, Date.now() + game.clockOffset);
+  game.baseArena.bodies = [...game.baseArena.bodies.filter((b) => b.entity !== game.id), body];
+  game.snap = structuredClone(game.snap);
+  const preview = game.snap.pilots.find((p) => p.id === game.id);
   preview.mode = 'foot';
   preview.vehicle_id = null;
   preview.seat = null;
   preview.state.turret = null;
-  for (const v of snap.vehicles) v.seats = v.seats.filter((s) => s.pilot !== id);
+  for (const v of game.snap.vehicles) v.seats = v.seats.filter((s) => s.pilot !== game.id);
   localPlayer.onFoot = true;
   aircraftFire.invalidate();
   localPlayer.vehicle = null;
@@ -3183,13 +2936,13 @@ function optimisticExit() {
   groundView.scene = '';
   localPlayer.optimisticExitPending = true;
   return () => {
-    snap = previous.snap;
+    game.snap = previous.snap;
     localPlayer.onFoot = previous.onFoot;
     localPlayer.vehicle = previous.myVehicle;
     localPlayer.seat = previous.crewSeat;
     localPlayer.turret = previous.turretIndex;
     localPlayer.landed = previous.landed;
-    baseArena.bodies = previous.bodies;
+    game.baseArena.bodies = previous.bodies;
     localPlayer.optimisticExitPending = false;
   };
 }
@@ -3203,7 +2956,7 @@ function interactVehicle() {
     return;
   }
   if (useAimedPost()) return;
-  notify(aimedPost ? 'Ce poste est occupé.' : 'Visez le poste à occuper, puis cliquez.', 2);
+  notify(game.aimedPost ? 'Ce poste est occupé.' : 'Visez le poste à occuper, puis cliquez.', 2);
 }
 $('vehicleInteract').onclick = interactVehicle;
 $('parachuteToggle').onclick = () => {
@@ -3212,21 +2965,25 @@ $('parachuteToggle').onclick = () => {
 $('turretFire').onpointerdown = (e) => {
   e.preventDefault();
   e.currentTarget.setPointerCapture(e.pointerId);
-  uiWeaponFire = true;
+  game.uiWeaponFire = true;
 };
-$('turretFire').onpointerup = $('turretFire').onpointercancel = () => (uiWeaponFire = false);
+$('turretFire').onpointerup = $('turretFire').onpointercancel = () => (game.uiWeaponFire = false);
 // Castor volant vertical view: straight down under the helicopter, its nose
 // at the top of the screen. The eye stays at a fixed height above the landing
 // surface (wheel: zoom), so the drop preview keeps its size at any altitude.
 function airViewCamera(dt) {
-  const yaw = headingOf(me.quaternion.toArray());
+  const yaw = headingOf(game.me.quaternion.toArray());
   const ground = airdropSurface(
     colliders,
-    me.position.x,
-    me.position.z,
-    Math.max(0, me.position.y - VEHICLES.flyingcastor.gear),
+    game.me.position.x,
+    game.me.position.z,
+    Math.max(0, game.me.position.y - VEHICLES.flyingcastor.gear),
   );
-  const eye = new T.Vector3(me.position.x, ground + localPlayer.airViewHeight, me.position.z);
+  const eye = new T.Vector3(
+    game.me.position.x,
+    ground + localPlayer.airViewHeight,
+    game.me.position.z,
+  );
   followMoving(camera.position, eye, new T.Vector3(vel.x, 0, vel.z), 10, dt);
   camera.up
     .lerp(new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), 1 - Math.exp(-10 * dt))
@@ -3234,14 +2991,16 @@ function airViewCamera(dt) {
   camera.lookAt(camera.position.clone().add(new T.Vector3(0, -1, 0)));
   camera.updateMatrixWorld();
 }
-const { updateVehicles, updateOthers, vehicleModel, renderCrew } = createVehicleFrame(clientState);
+const { updateVehicles, updateOthers, vehicleModel, renderCrew } = createVehicleFrame(game);
 
 function fireRapidDca(station, gun, direction, dt, interval, firing, owned) {
   const state = gun.userData;
   const queue = owned ? (state.rapidQueue ??= new Map()) : null;
   const ammo = Math.max(
     0,
-    Math.floor((state.rapidReserve?.at >= snap.now ? state.rapidReserve.ammo : station.ammo) ?? 0) -
+    Math.floor(
+      (state.rapidReserve?.at >= game.snap.now ? state.rapidReserve.ammo : station.ammo) ?? 0,
+    ) -
       (state.pendingRounds || 0) -
       (queue?.size || 0),
   );
@@ -3274,11 +3033,11 @@ function fireRapidDca(station, gun, direction, dt, interval, firing, owned) {
   const shots = queue;
   state.rapidQueue = new Map();
   state.pendingRounds = (state.pendingRounds || 0) + shots.size;
-  const incarnation = snap.pilots.find((p) => p.id === id)?.incarnation;
-  const epoch = snap.base?.epoch;
+  const incarnation = game.snap.pilots.find((p) => p.id === game.id)?.incarnation;
+  const epoch = game.snap.base?.epoch;
   function resolveRounds(accepted) {
     for (const [shot, authorization] of shots) {
-      authorization.accepted = snap?.base?.epoch === epoch && accepted.includes(shot);
+      authorization.accepted = game.snap?.base?.epoch === epoch && accepted.includes(shot);
       if (authorization.accepted) authorization.impact?.();
     }
   }
@@ -3303,14 +3062,14 @@ const engineSmoke = new EngineSmoke(T, scene);
 // Ribbons of air over the wings of every plane, from the approach of the stall (docs/air-ribbons.md).
 const airRibbons = new AirRibbons(T, scene);
 function updateBaseWorld(dt, now) {
-  if (!baseArena || !snap) return;
-  for (const event of snap.base?.events || [])
-    if (event.id > baseAudioSeq) {
-      baseAudioSeq = event.id;
+  if (!game.baseArena || !game.snap) return;
+  for (const event of game.snap.base?.events || [])
+    if (event.id > game.baseAudioSeq) {
+      game.baseAudioSeq = event.id;
       if (
         !localPlayer.respawnAt &&
-        event.origin !== id &&
-        Date.now() + clockOffset - event.at < 1000
+        event.origin !== game.id &&
+        Date.now() + game.clockOffset - event.at < 1000
       ) {
         const p = baseWorld(event);
         sound.play('stamp', { ...p, y: p.y + 1.3 }, { ref: 8 });
@@ -3319,10 +3078,10 @@ function updateBaseWorld(dt, now) {
   const body = selfBase();
   if (localPlayer.onFoot && !localPlayer.respawnAt && body && localPlayer.turret < 0) {
     body.input = baseIntent();
-    body.inputAt = baseArena.time;
+    body.inputAt = game.baseArena.time;
   }
-  remoteBodies(baseArena, 'base');
-  advanceBase(baseArena, baseArena.time + dt * 1000, id);
+  remoteBodies(game.baseArena, 'base');
+  advanceBase(game.baseArena, game.baseArena.time + dt * 1000, game.id);
   if (body && localPlayer.onFoot && !localPlayer.respawnAt && localPlayer.turret < 0) {
     const fromY = body.y ?? OFFICE_LAYOUT.base.deckY;
     const impact = stepWalker(body, dt, walkers());
@@ -3344,13 +3103,13 @@ function updateBaseWorld(dt, now) {
     if (impact?.damage)
       action('fall-impact', {
         speed: impact.speed,
-        shot: id + ':fall:' + ++shotSequence,
-        incarnation: snap.pilots.find((p) => p.id === id)?.incarnation,
+        shot: game.id + ':fall:' + ++game.shotSequence,
+        incarnation: game.snap.pilots.find((p) => p.id === game.id)?.incarnation,
       });
   }
   const active = new Set();
-  for (const b of baseArena.bodies) {
-    if (b.gone || (b.entity === id && localPlayer.turret >= 0)) continue;
+  for (const b of game.baseArena.bodies) {
+    if (b.gone || (b.entity === game.id && localPlayer.turret >= 0)) continue;
     active.add(b.entity);
     let g = basePeople.get(b.entity);
     if (!g) {
@@ -3364,7 +3123,7 @@ function updateBaseWorld(dt, now) {
     const w = baseWorld(b);
     g.position.lerp(new T.Vector3(w.x, w.y, w.z), 1 - Math.exp(-20 * dt));
     // Our own body is simulated every frame: its height is not eased, so a jump keeps its apex.
-    if (b.entity === id) g.position.y = w.y;
+    if (b.entity === game.id) g.position.y = w.y;
     if (!g.userData.chute) {
       const chute = new T.Group();
       const canopy = new T.Mesh(
@@ -3408,7 +3167,7 @@ function updateBaseWorld(dt, now) {
     !localPlayer.vehicle &&
     localPlayer.turret < 0
   ) {
-    const g = basePeople.get(id),
+    const g = basePeople.get(game.id),
       w = g?.position || baseWorld(body);
     groundCamera(camera, w, dt);
     renderPaper();
@@ -3418,8 +3177,7 @@ function updateBaseWorld(dt, now) {
 // Everything usable is used by aiming at it (src/vehicles/seat-posts.ts, docs/ui-guidelines.md):
 // vehicle posts, fixed defences and beds. The object under the crosshair (or the free
 // cursor) gets an outline, signal blue when free; a click or the interaction key uses it.
-let aimedPost = null,
-  shownPost = null;
+
 const postHighlights = new Map();
 const postRay = new T.Raycaster();
 /** Station (fixed defence or bed) usable from where the player stands. */
@@ -3451,8 +3209,8 @@ function updateAimedPost() {
     localPlayer.turret < 0 &&
     body &&
     !body.parachute &&
-    !boardingOpen &&
-    !boardingSelectionBusy &&
+    !game.boardingOpen &&
+    !game.boardingSelectionBusy &&
     !bankUI.opened &&
     !bedUI.opened &&
     !purchaseUI.opened &&
@@ -3460,19 +3218,19 @@ function updateAimedPost() {
     !upgradeUI.opened
   ) {
     const rect = canvas.getBoundingClientRect();
-    const free = document.pointerLockElement !== canvas && aimMouse;
+    const free = document.pointerLockElement !== canvas && game.aimMouse;
     camera.updateMatrixWorld();
     postRay.setFromCamera(
       new T.Vector2(
-        free ? ((aimMouse[0] - rect.left) / rect.width) * 2 - 1 : 0,
-        free ? 1 - ((aimMouse[1] - rect.top) / rect.height) * 2 : 0,
+        free ? ((game.aimMouse[0] - rect.left) / rect.width) * 2 - 1 : 0,
+        free ? 1 - ((game.aimMouse[1] - rect.top) / rect.height) * 2 : 0,
       ),
       camera,
     );
     const w = baseWorld(body),
       origin = postRay.ray.origin.toArray(),
       direction = postRay.ray.direction.toArray();
-    for (const v of snap?.vehicles || []) {
+    for (const v of game.snap?.vehicles || []) {
       if (!SEAT_POSTS[v.type] || !vehicleAccess(w, v)) continue;
       const g = fleetModels.get(v.id);
       if (!g) continue;
@@ -3492,7 +3250,7 @@ function updateAimedPost() {
       if (!hit || (next && hit.distance >= next.distance)) continue;
       next = { ...hit, vehicle: v };
     }
-    for (const [index, st] of stations.entries()) {
+    for (const [index, st] of game.stations.entries()) {
       const gun = turrets[index];
       if (!gun || !usableStation(st, w, body)) continue;
       const sphere = stationSphere(gun);
@@ -3501,7 +3259,7 @@ function updateAimedPost() {
       ]);
       if (hit && (!next || hit.distance < next.distance)) next = { ...hit, station: index };
     }
-    for (const st of snap?.groundDefense?.structures || []) {
+    for (const st of game.snap?.groundDefense?.structures || []) {
       const model = groundDefenseUI.sentries.get(String(st.id))?.container;
       if (!model || !upgradeInReach(st, w)) continue;
       const sphere = stationSphere(model);
@@ -3521,10 +3279,10 @@ function updateAimedPost() {
       ? 'turret:' + next.turret.id
       : next.vehicle
         ? next.vehicle.id + ':' + next.seat
-        : 'station:' + next.station + ':' + stations[next.station].slot;
-  if (shownPost && shownPost !== key) postHighlight(shownPost)?.hide();
-  aimedPost = next;
-  shownPost = key;
+        : 'station:' + next.station + ':' + game.stations[next.station].slot;
+  if (game.shownPost && game.shownPost !== key) postHighlight(game.shownPost)?.hide();
+  game.aimedPost = next;
+  game.shownPost = key;
   const label = $('postLabel');
   if (!next) {
     label.hidden = true;
@@ -3556,7 +3314,7 @@ function updateAimedPost() {
       ? []
       : next.vehicle.seats
           .filter((s) => highlight.post.seats.includes(s.seat))
-          .map((s) => snap.pilots.find((p) => p.id === s.pilot)?.name);
+          .map((s) => game.snap.pilots.find((p) => p.id === s.pilot)?.name);
   } else {
     const gun = turrets[next.station];
     // The whole installation is outlined (no mesh names: every visible part).
@@ -3567,7 +3325,7 @@ function updateAimedPost() {
       outline: { meshes: [] },
     });
     highlight = gun.userData.highlight;
-    const occupant = snap.pilots.find(
+    const occupant = game.snap.pilots.find(
       (p) => p.mode === 'turret' && p.state.turret === next.station,
     );
     names = occupant ? [occupant.name] : [];
@@ -3579,9 +3337,9 @@ function updateAimedPost() {
   label.hidden = !taken;
   if (taken) {
     label.textContent = names.filter(Boolean).join(', ') || 'Occupé';
-    const free = document.pointerLockElement !== canvas && aimMouse;
-    label.style.left = (free ? aimMouse[0] : innerWidth / 2) + 'px';
-    label.style.top = (free ? aimMouse[1] : innerHeight / 2) + 'px';
+    const free = document.pointerLockElement !== canvas && game.aimMouse;
+    label.style.left = (free ? game.aimMouse[0] : innerWidth / 2) + 'px';
+    label.style.top = (free ? game.aimMouse[1] : innerHeight / 2) + 'px';
   }
 }
 function postHighlight(key) {
@@ -3594,64 +3352,68 @@ function postHighlight(key) {
 }
 /** Uses the aimed object when it is free (boarding form, station, bed); true when handled. */
 function useAimedPost() {
-  if (!aimedPost || !localPlayer.onFoot || localPlayer.vehicle || localPlayer.respawnAt)
+  if (!game.aimedPost || !localPlayer.onFoot || localPlayer.vehicle || localPlayer.respawnAt)
     return false;
-  if (aimedPost.turret) {
+  if (game.aimedPost.turret) {
     upgradeUI.openTurret(
-      aimedPost.turret,
-      snap.pilots.find((p) => p.id === id),
+      game.aimedPost.turret,
+      game.snap.pilots.find((p) => p.id === game.id),
     );
     return upgradeUI.opened;
   }
-  if (aimedPost.station !== undefined) {
-    const st = stations[aimedPost.station];
+  if (game.aimedPost.station !== undefined) {
+    const st = game.stations[game.aimedPost.station];
     if (!st) return false;
     if (st.kind === 'bed') {
       bedUI.open(
         st,
-        snap.pilots.find((p) => p.id === id),
+        game.snap.pilots.find((p) => p.id === game.id),
       );
       return true;
     }
-    if (snap.pilots.some((p) => p.mode === 'turret' && p.state.turret === aimedPost.station))
+    if (
+      game.snap.pilots.some((p) => p.mode === 'turret' && p.state.turret === game.aimedPost.station)
+    )
       return false;
-    chooseEquipment(aimedPost.station);
+    chooseEquipment(game.aimedPost.station);
     return true;
   }
-  const { vehicle } = aimedPost;
-  const post = SEAT_POSTS[vehicle.type].find((p) => p.seats[0] === aimedPost.seat);
+  const { vehicle } = game.aimedPost;
+  const post = SEAT_POSTS[vehicle.type].find((p) => p.seats[0] === game.aimedPost.seat);
   const seat = post && freeSeat(post, vehicle.seats);
   if (!seat) return false;
   chooseVehicle({ ...vehicle, entrySeat: seat }, seat);
   return true;
 }
 function currentRoster() {
-  return snap?.roster || wavePlan(room, snap?.wave || 0, snap?.started || 0).roster;
+  return (
+    game.snap?.roster || wavePlan(game.room, game.snap?.wave || 0, game.snap?.started || 0).roster
+  );
 }
 function damageEnemy(enemy, amount, shot, point, report = action) {
-  if (localKills.has(enemy)) return;
+  if (game.localKills.has(enemy)) return;
   const profile = currentRoster()[enemy];
   if (!profile) return;
   const damage =
-    (localEnemyDamage.get(enemy) || 0) +
-    Math.max(1, Math.min(800, amount)) * (snap.balance?.damage ?? 1);
-  localEnemyDamage.set(enemy, damage);
+    (game.localEnemyDamage.get(enemy) || 0) +
+    Math.max(1, Math.min(800, amount)) * (game.snap.balance?.damage ?? 1);
+  game.localEnemyDamage.set(enemy, damage);
   bloodEffects.burst(point, { size: insectScale(profile.type, INSECT_SCALE, profile.size) });
-  report('hit', { wave: snap.wave, enemy, amount, shot });
+  report('hit', { wave: game.snap.wave, enemy, amount, shot });
   if (damage >= profile.hp) {
-    localKills.add(enemy);
+    game.localKills.add(enemy);
     fallEnemy(enemy);
     sound.play('confirm', point, { ref: 10, cooldown: 0.06, key: 'kill' });
     if (profile.type !== 'midge') notify(profile.name + ' intercepté', 0.7);
   } else sound.play('ricochet', point, { ref: 10 });
 }
-let entryNoticeWave = -1;
-const { enemies, fallEnemy, updateFallingEnemies } = createEnemyFrame(clientState);
+
+const { enemies, fallEnemy, updateFallingEnemies } = createEnemyFrame(game);
 
 // The rounds another player fired since last frame: their own round numbers when their motion
 // carries the counter (src/combat/remote-rounds.ts), else a local cadence with no identity (null).
 // Other players' rounds and their reported ricochets (src/combat/client/remote-shots.ts).
-const { remoteFired } = createRemoteShots(clientState);
+const { remoteFired } = createRemoteShots(game);
 function remoteShotCount(model, role, dt, interval, firing) {
   model.userData.remoteCooldowns ??= new Map();
   const result = advanceAutomaticFire(
@@ -3665,10 +3427,10 @@ function remoteShotCount(model, role, dt, interval, firing) {
 }
 // The display of the vehicles others drive or the server keeps (src/engine/net/pose-smoother.ts).
 const poseSmoothers = new Map();
-const { bullet, emitBullet, shoot } = createGunfire(clientState);
+const { bullet, emitBullet, shoot } = createGunfire(game);
 
 // Rounds this player has fired, in the order they left (reported in the motion state).
-let roundsFired = 0;
+
 // Ricochets off moving surfaces (tank, beetle), reported for the other players for a short while.
 const recentSkids = [];
 const SKID_REPORT_MS = 600;
@@ -3678,26 +3440,26 @@ function skidReport(now) {
 }
 const tracerPool = new TracerPool(T, scene, 256, { instanced: renderer.isWebGPURenderer === true });
 const gunSalvos = new GunSalvos();
-let spitSoundAt = -Infinity;
+game.spitSoundAt = -Infinity;
 const aircraftFire = new AircraftFire(
-  (request) => api('aircraft-fire', { id, ...request }),
+  (request) => api('aircraft-fire', { id: game.id, ...request }),
   () => {
     if (
-      !joined ||
+      !game.joined ||
       localPlayer.respawnAt ||
-      deathPending ||
+      game.deathPending ||
       !localPlayer.vehicle ||
       localPlayer.vehicle.state.hp <= 0
     )
       return null;
-    const self = snap?.pilots.find((p) => p.id === id);
+    const self = game.snap?.pilots.find((p) => p.id === game.id);
     if (self?.life !== 'alive') return null;
     return JSON.stringify([
-      room,
-      id,
+      game.room,
+      game.id,
       self.incarnation,
-      snap.mission_started,
-      snap.wave,
+      game.snap.mission_started,
+      game.snap.wave,
       localPlayer.vehicle.id,
       localPlayer.seat,
     ]);
@@ -3725,20 +3487,19 @@ function sentryShotVisual(sentry, target, fallback, silent) {
   }
 }
 // The sky's targets as volumes in Rapier (sky-targets.ts), brought up to date once a frame.
-let skyTargets = null,
-  skyTargetsFrame = -1;
+
 // Where each player on foot or at a turret stands, for blasts (src/combat/client/explosion.ts).
 function blastPilotPositions() {
   const out = [];
-  for (const p of snap?.pilots || []) {
+  for (const p of game.snap?.pilots || []) {
     if (p.life !== 'alive' || p.vehicle_id) continue;
-    const body = baseArena?.bodies.find((b) => b.entity === p.id),
+    const body = game.baseArena?.bodies.find((b) => b.entity === p.id),
       pos =
         p.mode === 'turret'
           ? new T.Vector3(
-              stations[p.state.turret].x,
-              stations[p.state.turret].y + MAP.metres(1),
-              stations[p.state.turret].z,
+              game.stations[p.state.turret].x,
+              game.stations[p.state.turret].y + MAP.metres(1),
+              game.stations[p.state.turret].z,
             )
           : body
             ? new T.Vector3(...Object.values(baseWorld(body))).add(
@@ -3750,15 +3511,15 @@ function blastPilotPositions() {
   return out;
 }
 // A shell's blast (src/combat/client/explosion.ts).
-const explosion = createExplosion(clientState);
+const explosion = createExplosion(game);
 const rapidImpacts = [];
-let nextRapidImpactReport = 0;
+
 function queueRapidImpact(_path, impact) {
   rapidImpacts.push(impact);
 }
 function flushRapidImpacts(now) {
-  if (!rapidImpacts.length || now < nextRapidImpactReport) return;
-  nextRapidImpactReport = now + 50;
+  if (!rapidImpacts.length || now < game.nextRapidImpactReport) return;
+  game.nextRapidImpactReport = now + 50;
   const impacts = rapidImpacts.splice(0, 16);
   api('fixed-dca-impacts', { impacts }).catch((error) => {
     if (error.status === 429 && rapidImpacts.length < 64) rapidImpacts.unshift(...impacts);
@@ -3767,51 +3528,50 @@ function flushRapidImpacts(now) {
 }
 // Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
 // drives (docs/physics-engine.md).
-let rapier = null;
+
 // The vehicle this client drives or flies, in its ECS world (src/vehicles/client/driven-vehicle.ts):
 // ground rigs, planes (src/vehicles/plane-physics.ts) and helicopters (src/vehicles/heli-physics.ts).
-let drivenVehicle = null;
 
 // Vehicles and pilots a shot can hit, prepared once per frame (matrices, solid
 // meshes, padded box) instead of once per projectile and per slice.
 const projectileRay = new T.Raycaster();
-let frameTargets = null;
+
 function solidTargets() {
-  if (frameTargets) return frameTargets;
-  frameTargets = [];
-  for (const v of snap?.vehicles || []) {
+  if (game.frameTargets) return game.frameTargets;
+  game.frameTargets = [];
+  for (const v of game.snap?.vehicles || []) {
     const model = fleetModels.get(v.id);
     const target = model?.visible && solidTarget(T, model, { vehicle: v.id });
-    if (target) frameTargets.push(target);
+    if (target) game.frameTargets.push(target);
   }
-  for (const p of snap?.pilots || []) {
-    if (p.id === id || p.life !== 'alive' || p.vehicle_id) continue;
+  for (const p of game.snap?.pilots || []) {
+    if (p.id === game.id || p.life !== 'alive' || p.vehicle_id) continue;
     const model =
       p.mode === 'turret' ? turrets[p.state.turret]?.userData.person : basePeople.get(p.id);
     const target = model?.visible && solidTarget(T, model, { target: p.id });
-    if (target) frameTargets.push(target);
+    if (target) game.frameTargets.push(target);
   }
-  return frameTargets;
+  return game.frameTargets;
 }
 function stepProjectiles(dt) {
-  frameTargets = null;
+  game.frameTargets = null;
   const n = Math.max(1, Math.ceil(dt * 120));
   for (let i = 0; i < n; i++) stepProjectileSlice(dt / n);
-  frameTargets = null;
+  game.frameTargets = null;
 }
 // The material a bullet meets and the surface normal there, for the ricochet decision.
 // One slice of every live trail (src/combat/client/projectile-step.ts).
-const stepProjectileSlice = createProjectileStep(clientState);
+const stepProjectileSlice = createProjectileStep(game);
 
-const { physics } = createPilotStep(clientState);
+const { physics } = createPilotStep(game);
 
 const radar = $('radar').getContext('2d');
-let lastCountdownTick = null;
-let lastSwarmAudioAt = -Infinity;
-let activeSwarmAudioKeys = new Set();
+
+game.lastSwarmAudioAt = -Infinity;
+game.activeSwarmAudioKeys = new Set();
 function updateAudio() {
-  if (!joined) return;
-  const purg = spectating ? observationRealm !== 'office' : !!localPlayer.respawnAt,
+  if (!game.joined) return;
+  const purg = game.spectating ? game.observationRealm !== 'office' : !!localPlayer.respawnAt,
     activeCamera = purg ? purgCamera : camera,
     sceneName = purg ? 'purgatory' : 'flight',
     changed = sound.scene !== sceneName;
@@ -3824,7 +3584,9 @@ function updateAudio() {
     new T.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion),
   );
   if (changed) {
-    const pos = purg ? purgWorld({ x: soulBody?.x || 0, z: soulBody?.z || 4 }, 1.3) : me.position;
+    const pos = purg
+      ? purgWorld({ x: game.soulBody?.x || 0, z: game.soulBody?.z || 4 }, 1.3)
+      : game.me.position;
     sound.play('spawn', pos, { ref: purg ? 8 : 16, level: 0.65 });
   }
   const keep = new Set();
@@ -3832,12 +3594,12 @@ function updateAudio() {
     keep.add('office-ambience');
     sound.loop('office-ambience', 'ambience', { x: -2, y: 1.2, z: 1.1 }, { ref: 500 });
     const seconds =
-      snap?.phase === 'prep' && snap.next_wave_at > 0
-        ? Math.ceil((snap.next_wave_at - Date.now() - clockOffset) / 1000)
+      game.snap?.phase === 'prep' && game.snap.next_wave_at > 0
+        ? Math.ceil((game.snap.next_wave_at - Date.now() - game.clockOffset) / 1000)
         : null;
-    if (seconds !== lastCountdownTick && seconds > 0 && seconds <= 3)
+    if (seconds !== game.lastCountdownTick && seconds > 0 && seconds <= 3)
       sound.play('tick', camera.position, { ref: 8 });
-    lastCountdownTick = seconds;
+    game.lastCountdownTick = seconds;
     if (
       localPlayer.vehicle &&
       localPlayer.vehicle.state.hp > 0 &&
@@ -3845,7 +3607,7 @@ function updateAudio() {
       remainingFuel() > 0
     ) {
       keep.add('engine-self');
-      sound.loop('engine-self', 'engine', me.position, {
+      sound.loop('engine-self', 'engine', game.me.position, {
         rate:
           0.65 +
           (localPlayer.seat === 'pilot' ? localPlayer.gas : localPlayer.vehicle.state.gas || 0) *
@@ -3865,10 +3627,10 @@ function updateAudio() {
       ([key, g]) =>
         g.visible &&
         key !== localPlayer.vehicle?.id &&
-        snap?.vehicles.find((v) => v.id === key)?.seats.length > 0,
+        game.snap?.vehicles.find((v) => v.id === key)?.seats.length > 0,
     );
     for (const [id, g] of planes) {
-      const pilot = snap?.vehicles.find((p) => p.id === id);
+      const pilot = game.snap?.vehicles.find((p) => p.id === id);
       if (pilot?.state.engine === 0 || pilot?.supplies?.fuel <= 0) continue;
       const key = 'engine-' + id;
       keep.add(key);
@@ -3882,7 +3644,7 @@ function updateAudio() {
         ref: 10,
       });
     }
-    for (const v of snap?.vehicles || []) {
+    for (const v of game.snap?.vehicles || []) {
       const g = fleetModels.get(v.id);
       if (!g?.visible) continue;
       const state =
@@ -3903,14 +3665,14 @@ function updateAudio() {
       }
     }
     // Air rubbing along stalling wings: silent in normal flight, hissing as the stall nears.
-    for (const v of snap?.vehicles || []) {
+    for (const v of game.snap?.vehicles || []) {
       const flow = airRibbons.levels.get(v.id),
         g = fleetModels.get(v.id);
       if (!flow || flow.level < 0.03 || !g?.visible || !v.seats.length) continue;
       const own = localPlayer.vehicle?.id === v.id;
       const key = 'airflow-' + v.id;
       keep.add(key);
-      sound.loop(key, 'airflow', own ? me.position : g.position, {
+      sound.loop(key, 'airflow', own ? game.me.position : g.position, {
         rate: 0.8 + 0.5 * flow.level,
         level: flow.level ** 1.4,
         ref: own ? 14 : 10,
@@ -3920,15 +3682,15 @@ function updateAudio() {
     // Stable audio regions for dense swarms: refresh positions/gain at 10 Hz.
     // Existing HRTF panners smooth motion between audio refreshes.
     const audioTime = performance.now();
-    if (changed || audioTime - lastSwarmAudioAt >= 100) {
-      lastSwarmAudioAt = audioTime;
+    if (changed || audioTime - game.lastSwarmAudioAt >= 100) {
+      game.lastSwarmAudioAt = audioTime;
       const sources = swarmAudioGroups(insects, activeCamera.position, {
         cellSize: MAP.metres(40),
         maxDistance: MAP.metres(1500),
         maxSources: 5,
-        preferred: activeSwarmAudioKeys,
+        preferred: game.activeSwarmAudioKeys,
       });
-      activeSwarmAudioKeys = new Set(sources.map((source) => source.key));
+      game.activeSwarmAudioKeys = new Set(sources.map((source) => source.key));
       for (const source of sources)
         sound.loop(source.key, 'insect', source.position, {
           ref: 20,
@@ -3940,11 +3702,11 @@ function updateAudio() {
       keep.add(gun.key);
       sound.loop(gun.key, 'gatling', gun.position, { rate: gun.rate, level: gun.level, ref: 10 });
     }
-    for (const key of activeSwarmAudioKeys) keep.add(key);
+    for (const key of game.activeSwarmAudioKeys) keep.add(key);
   } else {
-    activeSwarmAudioKeys.clear();
-    lastSwarmAudioAt = -Infinity;
-    for (const b of (soulArena?.bodies || []).filter((b) => b.kind === 'enemy' && !b.gone)) {
+    game.activeSwarmAudioKeys.clear();
+    game.lastSwarmAudioAt = -Infinity;
+    for (const b of (game.soulArena?.bodies || []).filter((b) => b.kind === 'enemy' && !b.gone)) {
       const key = 'soul-bug-' + b.id;
       keep.add(key);
       sound.loop(key, 'insect', purgWorld(b, 0.9), { ref: 5, level: 0.6, rate: 0.8 });
@@ -3952,40 +3714,39 @@ function updateAudio() {
   }
   sound.keep(keep);
 }
-let prev = performance.now(),
-  acc = 0;
+game.prev = performance.now();
 const powerText = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
 function updateCountdown() {
   const seconds = Math.max(
     0,
-    Math.ceil(((snap?.next_wave_at || 0) - Date.now() - clockOffset) / 1000),
+    Math.ceil(((game.snap?.next_wave_at || 0) - Date.now() - game.clockOffset) / 1000),
   );
   waveCouncil.countdown(seconds);
-  if (snap?.phase !== 'prep') {
+  if (game.snap?.phase !== 'prep') {
     $('start').disabled = false;
     return;
   }
-  $('phaseText').textContent = snap.mission_started
+  $('phaseText').textContent = game.snap.mission_started
     ? 'Prochaine vague dans ' + seconds + ' s'
     : 'Lancez la préparation de la première vague.';
-  $('start').textContent = !snap.mission_started
+  $('start').textContent = !game.snap.mission_started
     ? 'Lancer la partie →'
     : 'Lancer la vague maintenant →';
-  $('start').disabled = !!snap.mission_started && !snap.preparation;
+  $('start').disabled = !!game.snap.mission_started && !game.snap.preparation;
 }
 const meView = new RenderInterpolation();
 const meTarget = {
-  read: () => [...me.position.toArray(), ...me.quaternion.toArray()],
+  read: () => [...game.me.position.toArray(), ...game.me.quaternion.toArray()],
   write: (p) => {
-    me.position.set(p[0], p[1], p[2]);
-    me.quaternion.set(p[3], p[4], p[5], p[6]);
+    game.me.position.set(p[0], p[1], p[2]);
+    game.me.quaternion.set(p[3], p[4], p[5], p[6]);
   },
 };
 function frame(now) {
   requestAnimationFrame(frame);
-  frameIndex++;
-  const dt = Math.min(Math.max(0, (now - prev) / 1000), 0.25);
-  prev = now;
+  game.frameIndex++;
+  const dt = Math.min(Math.max(0, (now - game.prev) / 1000), 0.25);
+  game.prev = now;
   const zoomFov = holdZoom.fov(zoomScope());
   if (camera.fov !== zoomFov) {
     camera.fov = zoomFov;
@@ -3996,7 +3757,7 @@ function frame(now) {
     for (const round of groundDefenseUI.takeGatlingShots())
       sentryShotVisual(round.id, round.target, null, true);
   forecastScene.update(
-    snap,
+    game.snap,
     groundDefenseUI.active && groundDefenseUI.enabled() ? groundDefenseUI.candidate : null,
     now,
   );
@@ -4004,14 +3765,14 @@ function frame(now) {
   bloodEffects.update(dt);
   combatEffects.update(dt, camera);
   crashEffects.update(dt, solids());
-  if (joined) {
+  if (game.joined) {
     renderDeliveries();
     enemies(Date.now());
     updateOthers(dt);
     engineSmoke.update(dt);
     airRibbons.update(dt, camera);
     updateOrdnance(dt);
-    acc += dt;
+    game.acc += dt;
     // The vehicle I drive is shown between its last two physics steps (src/engine/net/render-interpolation.ts):
     // the screen's frames and the 120 Hz steps do not line up, and the raw last step stutters.
     meView.restore(meTarget);
@@ -4021,18 +3782,18 @@ function frame(now) {
       !localPlayer.respawnAt &&
       localPlayer.seat === 'pilot';
     if (!smooth) meView.reset();
-    while (acc >= 1 / 120) {
+    while (game.acc >= 1 / 120) {
       if (smooth) meView.step(meTarget, () => physics(1 / 120));
       else physics(1 / 120);
-      acc -= 1 / 120;
+      game.acc -= 1 / 120;
     }
     if (smooth && !localPlayer.onFoot && !localPlayer.respawnAt && localPlayer.vehicle)
-      meView.show(meTarget, acc * 120);
+      meView.show(meTarget, game.acc * 120);
     if (localPlayer.turret >= 0) {
       $('crosshair').classList.remove('hidden');
       $('crosshair').classList.remove('offscreen');
     }
-    if (!localPlayer.respawnAt && now > msgUntil)
+    if (!localPlayer.respawnAt && now > game.msgUntil)
       $('notice').textContent = controlFocus.active
         ? ''
         : 'Curseur libre · Cliquez dans le décor pour reprendre';
@@ -4040,14 +3801,14 @@ function frame(now) {
       const assisted = true;
       if (assisted) mouseCameraRotation(T, mouseDirection, mouseCameraQ, dt);
       else if (controlFocus.active && !keys.KeyC) {
-        mouseDirection.set(0, 0, -1).applyQuaternion(me.quaternion);
-        mouseCameraQ.copy(me.quaternion);
+        mouseDirection.set(0, 0, -1).applyQuaternion(game.me.quaternion);
+        mouseCameraQ.copy(game.me.quaternion);
       }
       if (!keys.KeyC || !controlFocus.active) {
         freeLook.yaw *= Math.exp(-12 * dt);
         freeLook.pitch *= Math.exp(-12 * dt);
       }
-      const baseQ = assisted ? mouseCameraQ : me.quaternion;
+      const baseQ = assisted ? mouseCameraQ : game.me.quaternion;
       const orbit = baseQ
         .clone()
         .multiply(
@@ -4055,7 +3816,7 @@ function frame(now) {
         );
       if (airView()) airViewCamera(dt);
       else if (castorTopView()) {
-        const pose = topViewPose(T, me.position, localPlayer.topViewHeight);
+        const pose = topViewPose(T, game.me.position, localPlayer.topViewHeight);
         followMoving(camera.position, pose.eye, new T.Vector3(vel.x, 0, vel.z), 10, dt);
         camera.up.lerp(pose.up, 1 - Math.exp(-10 * dt)).normalize();
         camera.lookAt(pose.target);
@@ -4065,11 +3826,11 @@ function frame(now) {
           T,
           camera,
           topCursor,
-          me.position.y - VEHICLES.castor.gear,
+          game.me.position.y - VEHICLES.castor.gear,
         );
         if (ground) {
           ground.y += MAP.metres(0.5);
-          const from = me.position.clone().add(new T.Vector3(0, 2 * ACTOR_UNIT, 0));
+          const from = game.me.position.clone().add(new T.Vector3(0, 2 * ACTOR_UNIT, 0));
           if (ground.distanceToSquared(from) > 1e-10)
             mouseDirection.copy(ground.sub(from).normalize());
         }
@@ -4081,10 +3842,10 @@ function frame(now) {
         )
           .multiplyScalar(ACTOR_UNIT)
           .applyQuaternion(orbit);
-        followClear(me.position, me.position.clone().add(offset), vel, dt);
+        followClear(game.me.position, game.me.position.clone().add(offset), vel, dt);
         camera.up.set(0, 1, 0).applyQuaternion(orbit);
         camera.lookAt(
-          me.position
+          game.me.position
             .clone()
             .add(new T.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
         );
@@ -4092,7 +3853,7 @@ function frame(now) {
     }
     updateAimHUD();
     $('speed').textContent = formatSpeed(vel.length());
-    $('alt').textContent = formatDistance(me.position.y);
+    $('alt').textContent = formatDistance(game.me.position.y);
     $('gas').textContent = Math.round(localPlayer.gas * 100);
     $('health').textContent = Math.max(0, Math.round(localPlayer.hp)) + ' PV';
     $('hpbar').style.width = (localPlayer.hp / vehicleMaxHP(localPlayer.vehicle?.type)) * 100 + '%';
@@ -4111,7 +3872,7 @@ function frame(now) {
       lobbyBase.originZ + 0.47,
     );
     camera.lookAt(lobbyBase.originX, lobbyBase.deckY + 0.01, lobbyBase.originZ - 0.08);
-    me.userData.prop.rotation.z += dt * 15;
+    game.me.userData.prop.rotation.z += dt * 15;
   }
   stepProjectiles(dt);
   flushRapidImpacts(now);
@@ -4120,11 +3881,11 @@ function frame(now) {
     $('mouseHint').classList.add('hidden');
     canvas.classList.remove('mouseFlight');
   }
-  if (joined) updateBaseWorld(dt, now);
+  if (game.joined) updateBaseWorld(dt, now);
   updateVehicles(dt);
   updatePlacement();
   updateDebugTools();
-  for (const model of turrets) if (model?.userData.dish) animateRadar(model, dt, joined);
+  for (const model of turrets) if (model?.userData.dish) animateRadar(model, dt, game.joined);
   updateFallingEnemies(dt);
   updateContextHUD();
   midgeBatch.flush(insects, now);
@@ -4135,30 +3896,31 @@ function frame(now) {
   // the office or Saint Pierre's sky is drawn (src/office/sky-passage.ts).
   trackSelfPosition();
   updateDeathSequence(dt);
-  const dead = !!localPlayer.respawnAt && !!soulBody && !spectating;
+  const dead = !!localPlayer.respawnAt && !!game.soulBody && !game.spectating;
   if (dead) {
     physicalPurgatory(dt, now);
     updateAimedPurgatory();
   }
-  const view = spectating && observationCamera ? observationCamera : dead ? purgCamera : camera;
-  const sky = joined && inSky(view.position.y);
+  const view =
+    game.spectating && game.observationCamera ? game.observationCamera : dead ? purgCamera : camera;
+  const sky = game.joined && inSky(view.position.y);
   setSkyView(sky);
   // The queue's souls, Saint Pierre and the guard, seen from the sky by the living.
   if (sky && !dead) observedPurgatory(dt);
-  $('altitudeFog').style.opacity = joined && !dead ? passageWhiteness(view.position.y) : 0;
+  $('altitudeFog').style.opacity = game.joined && !dead ? passageWhiteness(view.position.y) : 0;
   if (sky) purgatory.prerender(renderer, view);
   renderer.render(scene, view);
   if (dead) {
-    postSelection.color = aimedPurgatory ? SIGNAL_COLOR : null;
+    postSelection.color = game.aimedPurgatory ? SIGNAL_COLOR : null;
     postSelection.render(scene, view);
   }
   appearancePicker.draw(renderer, dt);
   // Outline of the aimed post, over the office frame only (src/vehicles/post-highlight.ts).
-  if (!spectating && !localPlayer.respawnAt) postSelection.render(scene, camera);
+  if (!game.spectating && !localPlayer.respawnAt) postSelection.render(scene, camera);
   fpsCounter.draw(renderer, dt);
   updateAudio();
   gunSalvos.update(
-    !spectating &&
+    !game.spectating &&
       canCapture() &&
       localPlayer.vehicle?.type === 'spitfire' &&
       !localPlayer.respawnAt
@@ -4166,11 +3928,11 @@ function frame(now) {
       : null,
     now,
     (index) => {
-      const node = me.userData.muzzles[index];
-      me.updateWorldMatrix(true, true);
+      const node = game.me.userData.muzzles[index];
+      game.me.updateWorldMatrix(true, true);
       bullet(
         node.getWorldPosition(new T.Vector3()),
-        spreadDirection(T, new T.Vector3(0, 0, -1).applyQuaternion(me.quaternion)),
+        spreadDirection(T, new T.Vector3(0, 0, -1).applyQuaternion(game.me.quaternion)),
         vehicleColor(localPlayer.vehicle),
         true,
       );
@@ -4182,18 +3944,13 @@ requestAnimationFrame(frame);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  if (observationCamera) {
-    observationCamera.aspect = camera.aspect;
-    observationCamera.updateProjectionMatrix();
+  if (game.observationCamera) {
+    game.observationCamera.aspect = camera.aspect;
+    game.observationCamera.updateProjectionMatrix();
   }
   renderer.setSize(innerWidth, innerHeight);
 });
 
-let placementKind = 'dca';
-let placingEquipment = false,
-  placementCandidate = null,
-  purchaseBusy = false,
-  placementToken = null;
 const ghosts = {
   ...Object.fromEntries(Object.keys(FIXED_DCA).map((kind) => [kind, makeFixedDca(T, { kind })])),
   refuel: installationModel({ kind: 'refuel', x: 0, y: 0, z: 0 }),
@@ -4211,7 +3968,7 @@ const ghosts = {
   tank: makeTank('#badb84'),
   spitfire: makeSpitfire('#badb84'),
 };
-let ghost = ghosts.dca;
+game.ghost = ghosts.dca;
 for (const [kind, model] of Object.entries(ghosts)) {
   if (VEHICLES[kind]) model.scale.setScalar(vehicleUnit(kind));
   if (isFixedDca(kind)) scene.add(model);
@@ -4229,25 +3986,25 @@ for (const [kind, model] of Object.entries(ghosts)) {
 // In Saint Pierre's sky (dead or alive): no bank, no workshop, no construction
 // (docs/purgatory-sky.md); they come back in the office.
 function inHeaven() {
-  return !!localPlayer.respawnAt || skyView;
+  return !!localPlayer.respawnAt || game.skyView;
 }
 function heavenRefuses() {
   if (!inHeaven()) return false;
   notify('Ni banque, ni atelier, ni construction dans le ciel de Saint Pierre', 2);
   return true;
 }
-let shopThumbs;
+
 async function purchase(item) {
-  if (purchaseBusy) return;
+  if (game.purchaseBusy) return;
   if (SHOP[item]?.kind === 'placement') return;
-  purchaseBusy = true;
+  game.purchaseBusy = true;
   renderShop();
   try {
     accept(
       await api('buy', {
-        id,
+        id: game.id,
         item,
-        expectedPrice: shopPrice(item, purchaseCount(snap, item), snap.balance),
+        expectedPrice: shopPrice(item, purchaseCount(game.snap, item), game.snap.balance),
         request:
           globalThis.crypto?.randomUUID?.() ||
           Date.now().toString(36) +
@@ -4256,14 +4013,14 @@ async function purchase(item) {
             '-' +
             Math.random().toString(36).slice(2),
         ground: groundReport(),
-        position: placementCandidate,
+        position: game.placementCandidate,
       }),
     );
     sound.play('board', camera.position, { ref: 8 });
   } catch (e) {
     notify(e.message, 4);
   } finally {
-    purchaseBusy = false;
+    game.purchaseBusy = false;
     renderShop();
   }
 }
@@ -4282,14 +4039,13 @@ function disposeCorpse(corpse) {
 function vehicleColor() {
   return new T.Color(TRACER_COLOR);
 }
-let crewRenderKey = '';
 
 const deliveryModels = new Map();
 function remainingFuel() {
   const supply = localPlayer.vehicle?.supplies;
   if (!supply) return 300;
   if (supply.servicing) return supply.fuel;
-  const age = Math.max(0, (performance.now() - (snap.receivedAt || performance.now())) / 1000);
+  const age = Math.max(0, (performance.now() - (game.snap.receivedAt || performance.now())) / 1000);
   const consumption = isRotorcraft(localPlayer.vehicle.type)
     ? (localPlayer.seat === 'pilot' ? localPlayer.landed : localPlayer.vehicle.state.landed)
       ? 0
@@ -4327,7 +4083,7 @@ const {
   fireHeavy,
   heavyWorld,
   updateOrdnance,
-} = createHeavyWeapons(clientState);
+} = createHeavyWeapons(game);
 
 function heliGunnerView(mount, dir, up) {
   mount.updateWorldMatrix(true, true);
@@ -4364,7 +4120,7 @@ function hasAmmo() {
 }
 const predictedReloads = new Map();
 const reloadKey = (vehicle, weapon) => vehicle.id + ':' + heavyLane(weapon);
-const reloadNow = () => serverClock.now(performance.now()) ?? Date.now() + clockOffset;
+const reloadNow = () => serverClock.now(performance.now()) ?? Date.now() + game.clockOffset;
 const predictedReadyAt = (vehicle, weapon) => predictedReloads.get(reloadKey(vehicle, weapon)) || 0;
 // Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the shell
 // leaves the displayed muzzle at once, flies and collides in this browser, and
@@ -4376,10 +4132,10 @@ const rocketSides = new Map();
 const gunKicks = new Map(),
   kickSeen = new Set();
 function trackTankShots() {
-  const now = serverClock.now(performance.now()) ?? Date.now() + clockOffset;
-  for (const record of snap?.ordnance || []) {
+  const now = serverClock.now(performance.now()) ?? Date.now() + game.clockOffset;
+  for (const record of game.snap?.ordnance || []) {
     if (kickSeen.has(record.shot)) continue;
-    const owner = snap.vehicles.find((v) => v.id === record.vehicle);
+    const owner = game.snap.vehicles.find((v) => v.id === record.vehicle);
     if (owner?.type !== 'tank' || !HEAVY[record.weapon] || record.weapon === 'bomb') continue;
     const age = now - record.at;
     if (age > 600) kickSeen.add(record.shot);
@@ -4409,11 +4165,11 @@ function showHeavyImpact(report) {
   }
   const roster = currentRoster();
   for (const [index, amount] of report.enemies) {
-    if (localKills.has(index) || !roster[index]) continue;
-    const damage = (localEnemyDamage.get(index) || 0) + amount;
-    localEnemyDamage.set(index, damage);
+    if (game.localKills.has(index) || !roster[index]) continue;
+    const damage = (game.localEnemyDamage.get(index) || 0) + amount;
+    game.localEnemyDamage.set(index, damage);
     if (damage >= roster[index].hp) {
-      localKills.add(index);
+      game.localKills.add(index);
       fallEnemy(index);
     }
   }
@@ -4457,7 +4213,7 @@ function finishHeavy(projectile, impact, world) {
   if (projectile.weapon === 'missile') {
     predictedReloads.set(
       projectile.vehicle + ':missile',
-      reloadNow() + 2000 / (snap?.balance?.fireRate ?? 1),
+      reloadNow() + 2000 / (game.snap?.balance?.fireRate ?? 1),
     );
   }
   localShots.delete(projectile.shot);
@@ -4475,8 +4231,8 @@ function finishHeavy(projectile, impact, world) {
   action('heavy-impact', report);
 }
 function updateLocalHeavy() {
-  if (!localShots.size || !snap) return;
-  const now = serverClock.now(performance.now()) ?? Date.now() + clockOffset,
+  if (!localShots.size || !game.snap) return;
+  const now = serverClock.now(performance.now()) ?? Date.now() + game.clockOffset,
     world = heavyWorld();
   for (const projectile of [...localShots.values()]) {
     const impact = stepHeavy(projectile, now, world);
@@ -4486,7 +4242,7 @@ function updateLocalHeavy() {
   }
 }
 function detonateLocalMissile(projectile) {
-  const now = serverClock.now(performance.now()) ?? Date.now() + clockOffset,
+  const now = serverClock.now(performance.now()) ?? Date.now() + game.clockOffset,
     world = heavyWorld();
   const impact = stepHeavy(projectile, now, world);
   if (impact || projectile.done) return finishHeavy(projectile, impact, world);
@@ -4504,17 +4260,17 @@ const SHELL_COLORS = Object.fromEntries(
 const remoteFlights = new Map();
 function displayedShots() {
   const shots = [...localShots.values()],
-    now = serverClock.now(performance.now()) ?? Date.now() + clockOffset,
+    now = serverClock.now(performance.now()) ?? Date.now() + game.clockOffset,
     listed = new Set();
-  for (const record of snap?.ordnance || []) {
+  for (const record of game.snap?.ordnance || []) {
     listed.add(record.shot);
-    if (record.shooter === id || localShots.has(record.shot) || effectSeen.has(record.shot))
+    if (record.shooter === game.id || localShots.has(record.shot) || effectSeen.has(record.shot))
       continue;
     let flight = remoteFlights.get(record.shot);
     // A ricochet reported by the shooter (heavy-bounce) replaces the flight from the new launch.
     if (!flight || (record.bounces ?? 0) !== (flight.bounces ?? 0))
       remoteFlights.set(record.shot, (flight = structuredClone(record)));
-    const owner = snap.pilots.find((p) => p.id === record.shooter);
+    const owner = game.snap.pilots.find((p) => p.id === record.shooter);
     const relayed = owner && remoteMotion(owner)?.missile;
     if (record.weapon === 'missile' && relayed?.shot === record.shot) {
       flight.p = [...relayed.p];
@@ -4539,10 +4295,10 @@ const reloadHUD = new ReloadHUD($('reloadArcs'));
 const flightTuningUI = new FlightTuningUI({
   root: $('flightSettingsPanel'),
   document,
-  storage: flightStorage,
-  initial: flightTuning,
+  storage: game.flightStorage,
+  initial: game.flightTuning,
   onChange: (settings) => {
-    flightTuning = settings;
+    game.flightTuning = settings;
   },
   onOpen: () => {
     releaseMouse();
@@ -4558,14 +4314,14 @@ const flightTuningUI = new FlightTuningUI({
 });
 $('flightSettingsOpen').onclick = () => {
   if (
-    !joined ||
+    !game.joined ||
     bankUI.opened ||
     bedUI.opened ||
     purchaseUI.opened ||
     vipUI.opened ||
     upgradeUI.opened ||
-    boardingBusy ||
-    boardingSelectionBusy
+    game.boardingBusy ||
+    game.boardingSelectionBusy
   )
     return;
   flightTuningUI.open();
@@ -4577,7 +4333,7 @@ const debugTools = new DebugTools({
   camera,
   command: async (body) => {
     try {
-      accept(await api('lab', { id, epoch: snap.base.epoch, ...body }));
+      accept(await api('lab', { id: game.id, epoch: game.snap.base.epoch, ...body }));
       return true;
     } catch (error) {
       notify(error.message, 3);
@@ -4640,39 +4396,39 @@ function setupViewToggles() {
 setupViewToggles();
 function physicsRigs() {
   const rigs = [];
-  if (drivenVehicle?.rig()) rigs.push(drivenVehicle.rig());
+  if (game.drivenVehicle?.rig()) rigs.push(game.drivenVehicle.rig());
   return rigs;
 }
 function updateDebugTools() {
-  const lab = joined && !!snap?.lab?.enabled;
-  const on = joined && views.volumes;
-  physicsOverlay.update(physicsRigs(), joined && views.physics);
+  const lab = game.joined && !!game.snap?.lab?.enabled;
+  const on = game.joined && views.volumes;
+  physicsOverlay.update(physicsRigs(), game.joined && views.physics);
   if (debugTools.active && !lab) debugTools.cancel();
   else if (debugTools.active) debugTools.render();
   hitVolumesOverlay.update(on && insectBoxes() ? [insectBoxes()] : [], on);
-  debugTools.showRanges(snap?.groundDefense?.structures, on);
-  debugTools.showColliders(colliders, on, office.decorWire);
-  if (snap)
+  debugTools.showRanges(game.snap?.groundDefense?.structures, on);
+  debugTools.showColliders(colliders, on, game.office.decorWire);
+  if (game.snap)
     debugTools.showDummyDamage(
       lab ? insects : new Map(),
       currentRoster(),
-      (i) => localEnemyDamage.get(i) || 0,
-      snap.wave,
+      (i) => game.localEnemyDamage.get(i) || 0,
+      game.snap.wave,
       performance.now() / 1000,
     );
 }
 const labUI = new LabUI({
   button: $('labOpen'),
-  snapshot: () => (joined ? snap : null),
-  command: (body) => api('lab', { id, ...body }),
+  snapshot: () => (game.joined ? game.snap : null),
+  command: (body) => api('lab', { id: game.id, ...body }),
   accept,
   notify,
 });
 const bankUI = new BankUI({
   root: $('bank'),
   document,
-  snapshot: () => snap,
-  command: (path, body) => api(path, { id, ...body }),
+  snapshot: () => game.snap,
+  command: (path, body) => api(path, { id: game.id, ...body }),
   accept,
   onOpen: () => {
     releaseMouse();
@@ -4690,8 +4446,8 @@ $('bankOpen').onclick = toggleBank;
 
 const bedUI = new BedUI({
   root: $('bedPanel'),
-  snapshot: () => snap,
-  command: (body) => api('bed-contract', { id, ...body }),
+  snapshot: () => game.snap,
+  command: (body) => api('bed-contract', { id: game.id, ...body }),
   accept,
   ground: groundReport,
   onOpen: () => {
@@ -4708,8 +4464,8 @@ const bedUI = new BedUI({
 // VIP lane pass (docs/purgatory-queue.md): E next to the guard opens the slip.
 const vipUI = new VipPassUI({
   root: $('vipPanel'),
-  snapshot: () => snap,
-  command: (body) => api('vip-pass', { id, ...body }),
+  snapshot: () => game.snap,
+  command: (body) => api('vip-pass', { id: game.id, ...body }),
   accept,
   ground: groundReport,
   onOpen: () => {
@@ -4722,18 +4478,21 @@ const vipUI = new VipPassUI({
   },
 });
 function vipSelf() {
-  if (!localPlayer.respawnAt || spectating) return null;
-  return soulArena?.bodies.find((b) => b.kind === 'player' && b.entity === id && !b.gone) || null;
+  if (!localPlayer.respawnAt || game.spectating) return null;
+  return (
+    game.soulArena?.bodies.find((b) => b.kind === 'player' && b.entity === game.id && !b.gone) ||
+    null
+  );
 }
 // Refit order of an automatic turret (docs/gatling-turret.md): signed on paper, paid
 // from the common fund; the server refits it (fully repaired and reloaded).
 const upgradeUI = new UpgradeUI({
   root: $('upgradePanel'),
-  snapshot: () => snap,
+  snapshot: () => game.snap,
   command: () =>
     api('ground-defense', {
-      id,
-      epoch: snap.base.epoch,
+      id: game.id,
+      epoch: game.snap.base.epoch,
       ground: groundReport(),
       action: 'upgrade',
       target: upgradeUI.turret.id,
@@ -4756,7 +4515,7 @@ function openVipPass() {
   if (!body || body.vip || !nearVipGuard(body) || vipUI.opened) return false;
   vipUI.open(
     { slot: -1 },
-    snap.pilots.find((p) => p.id === id),
+    game.snap.pilots.find((p) => p.id === game.id),
   );
   return vipUI.opened;
 }
@@ -4780,19 +4539,20 @@ Object.defineProperty(globalThis, 'moucheronInteractionTimings', {
 
 async function placePurchased() {
   updatePlacement();
-  if (!placementCandidate || !placementToken || purchaseBusy || !canCapture()) return;
-  purchaseBusy = true;
-  const token = placementToken;
+  if (!game.placementCandidate || !game.placementToken || game.purchaseBusy || !canCapture())
+    return;
+  game.purchaseBusy = true;
+  const token = game.placementToken;
   try {
-    const self = snap.pilots.find((p) => p.id === id);
+    const self = game.snap.pilots.find((p) => p.id === game.id);
     accept(
       await api('place-purchase', {
-        id,
+        id: game.id,
         token,
-        epoch: snap.base.epoch,
+        epoch: game.snap.base.epoch,
         incarnation: self.incarnation,
         ground: groundReport(),
-        position: placementCandidate,
+        position: game.placementCandidate,
       }),
     );
     cancelPlacement();
@@ -4800,17 +4560,17 @@ async function placePurchased() {
   } catch (e) {
     notify(e.message, 4);
   } finally {
-    purchaseBusy = false;
+    game.purchaseBusy = false;
     renderShop();
   }
 }
 const purchaseUI = new PurchaseUI({
   root: $('purchasePanel'),
-  snapshot: () => snap,
+  snapshot: () => game.snap,
   ground: groundReport,
   command: (body) =>
     api('purchase-sign', {
-      id,
+      id: game.id,
       ...body,
       item: purchaseUI.item,
       request: purchaseUI.request,
@@ -4824,7 +4584,9 @@ const purchaseUI = new PurchaseUI({
   },
   onClose: () => {
     renderPaper();
-    const order = snap?.purchases?.find((o) => o.token === purchaseUI.request && o.owner === id);
+    const order = game.snap?.purchases?.find(
+      (o) => o.token === purchaseUI.request && o.owner === game.id,
+    );
     if (order && !purchaseUI.invalidated) beginPlacement(order);
     else {
       if (localPlayer.vehicle && !purchaseUI.invalidated)
@@ -4834,7 +4596,6 @@ const purchaseUI = new PurchaseUI({
   },
 });
 
-let reticleKey = '';
 // Gauge bars are plain boxes: native <progress> ignores a 4 px height in most browsers.
 function setBar(element, value, max) {
   const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
@@ -4847,10 +4608,10 @@ function setGaugeLabel(element, label, value) {
 }
 
 function freezeObservation(realm) {
-  observationRealm = realm;
-  observationCamera = (realm === 'office' ? camera : purgCamera).clone();
-  observationCamera.updateMatrixWorld();
-  spectating = true;
+  game.observationRealm = realm;
+  game.observationCamera = (realm === 'office' ? camera : purgCamera).clone();
+  game.observationCamera.updateMatrixWorld();
+  game.spectating = true;
   clearControls();
   releaseMouse();
   gunSalvos.clear();
@@ -4863,27 +4624,26 @@ function freezeObservation(realm) {
 // to black, and the purgatory opens on the soul, by the sofa on the VIP side.
 const DEATH_RISE = 2.6, // seconds of rising
   DEATH_FADE = 0.7; // seconds of each fade
-let deathSequence = null,
-  enteringPurgatory = false;
+
 // Where this player was at the last frame (bodies are gone once the death is known).
 const lastSelfPosition = new T.Vector3();
 function trackSelfPosition() {
-  if (spectating) return;
+  if (game.spectating) return;
   if (localPlayer.respawnAt) {
-    const b = soulArena?.bodies.find((b) => b.entity === id && !b.gone);
+    const b = game.soulArena?.bodies.find((b) => b.entity === game.id && !b.gone);
     if (b) lastSelfPosition.copy(purgWorld(b)).setY(b.y ?? PURGATORY_FRAME.originY);
     return;
   }
   const body = selfBase();
   if (localPlayer.onFoot && !localPlayer.vehicle && body) lastSelfPosition.copy(baseWorld(body));
-  else if (localPlayer.vehicle) lastSelfPosition.copy(me.position);
+  else if (localPlayer.vehicle) lastSelfPosition.copy(game.me.position);
 }
 function deathPoint() {
   return lastSelfPosition.clone();
 }
 function startDeathSequence(realm) {
   endDeathSequence();
-  const ghost = makeWalker(id, WALK_WORLDS.office);
+  const ghost = makeWalker(game.id, WALK_WORLDS.office);
   ghost.traverse((o) => {
     if (!o.isMesh) return;
     const ghostly = (m) => {
@@ -4899,37 +4659,37 @@ function startDeathSequence(realm) {
   const from = deathPoint();
   ghost.position.copy(from);
   scene.add(ghost);
-  deathSequence = { start: performance.now(), ghost, from, sent: false, arrived: 0 };
+  game.deathSequence = { start: performance.now(), ghost, from, sent: false, arrived: 0 };
   $('deathFade').style.opacity = 0;
 }
 function endDeathSequence() {
-  if (!deathSequence) return;
-  scene.remove(deathSequence.ghost);
-  deathSequence.ghost.traverse((o) => {
+  if (!game.deathSequence) return;
+  scene.remove(game.deathSequence.ghost);
+  game.deathSequence.ghost.traverse((o) => {
     if (!o.isMesh) return;
     for (const m of [o.material].flat()) m.dispose();
   });
-  deathSequence = null;
+  game.deathSequence = null;
   $('deathFade').style.opacity = 0;
 }
 function updateDeathSequence(dt) {
-  const d = deathSequence;
+  const d = game.deathSequence;
   if (!d) return;
   const t = (performance.now() - d.start) / 1000;
   // Rising faster and faster, fading a little, the camera following it.
   d.ghost.position.y = d.from.y + MAP.metres(1.2) * t * t;
   d.ghost.userData.animate?.(dt, { speed: 0, falling: true, vy: 2 });
-  if (spectating && observationCamera) {
+  if (game.spectating && game.observationCamera) {
     const look = new T.Matrix4().lookAt(
-      observationCamera.position,
+      game.observationCamera.position,
       d.ghost.position,
       T.Object3D.DEFAULT_UP,
     );
-    observationCamera.quaternion.slerp(
+    game.observationCamera.quaternion.slerp(
       new T.Quaternion().setFromRotationMatrix(look),
       1 - Math.exp(-3 * dt),
     );
-    observationCamera.updateMatrixWorld();
+    game.observationCamera.updateMatrixWorld();
   }
   let black = Math.max(0, Math.min(1, (t - DEATH_RISE) / DEATH_FADE));
   if (black >= 1 && !d.sent) {
@@ -4937,7 +4697,7 @@ function updateDeathSequence(dt) {
     enterPurgatory();
   }
   // In the purgatory (the soul is there): the fade opens on it.
-  if (!spectating && localPlayer.respawnAt && soulBody) {
+  if (!game.spectating && localPlayer.respawnAt && game.soulBody) {
     d.arrived ||= performance.now();
     black = 1 - (performance.now() - d.arrived) / 1000 / DEATH_FADE;
     if (black <= 0) return endDeathSequence();
@@ -4950,7 +4710,7 @@ function staffStatus(arena, view, now, keep) {
   for (const role of STAFF_ROLES) {
     const anchor = role === 'saint' ? purgatory.saint : purgatory.guard;
     const soul = arena?.bodies.find((b) => !b.gone && b.enemyType === role);
-    const staff = snap?.staff?.[role];
+    const staff = game.snap?.staff?.[role];
     if (soul) {
       soulStatus.update(soul.id, anchor, soul.health, STAFF_HP, view, now / 1000);
       keep.add(soul.id);
@@ -5001,7 +4761,7 @@ const characterReady = loadCharacter(appearancePicker.value).then(
     ),
 );
 const rapierReady = loadRapier(() => import('@dimforge/rapier3d-compat')).then((RAPIER) => {
-  rapier = RAPIER;
-  office.buildDecor(RAPIER);
+  game.rapier = RAPIER;
+  game.office.buildDecor(RAPIER);
 });
 export const homeReady = Promise.all([characterReady, rapierReady]).then(() => {});

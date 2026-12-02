@@ -31,24 +31,12 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 
 ## Sortir du code de `client.js`
 
-`client.js` garde l'état de la partie côté navigateur. Un morceau en sort vers
-`src/<domaine>/client/` sous forme de fabrique qui reçoit un **contexte** : les fonctions
-dont il a besoin, et l'état par des accesseurs (`get snap() { return snap; }`), lus à chaque
-appel. Le test du module passe un contexte en valeurs simples. Exemples :
-`src/combat/client/projectile-step.ts`, `explosion.ts`, `remote-shots.ts`.
+`client.js` garde l'état de la partie côté navigateur dans un seul objet, `game` : des
+propriétés de données pour ce qui change (snapshot, salle, engins, papiers…), des accesseurs
+pour ses constantes et ses fonctions. L'état du joueur local (engin, siège, tourelle, à pied,
+points de vie, visées, vues) est dans `localPlayer`.
 
-L'état du joueur local (engin, siège, tourelle, à pied, réapparition, points de vie, gaz,
-au sol) est dans un seul objet, `localPlayer`, plutôt que dans des variables de module :
-un module peut le recevoir tel quel.
-
-## Qui fait autorité
-
-| Acteur               | Responsabilités                                                                                                                                                                                                            |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Navigateur du joueur | Sa physique (corps, engin piloté), ses visées, ses tirs (prédits, débités par lots) et les impacts qu'il déclare, y compris ceux des armes lourdes qu'il simule. Le joueur désigné simule les PNJ du purgatoire.           |
-| Serveur              | Règles partagées : salles, vagues, sièges, argent, achats, contrats, stocks, dégâts appliqués, réapparition. Il simule aussi les insectes au sol, les tourelles automatiques, les engins sans pilote et les PNJ sans hôte. |
-| Aucun anti-triche    | Voir [confiance envers les clients](trust-model.md).                                                                                                                                                                       |
-
-Détails : [autorité et corps partagés](walking-network.md), [transport](udp-server.md).
-Le serveur n'a ni base de données ni accès disque en jeu (seules les
-[statistiques](stats.md) sont écrites périodiquement).
+Un morceau en sort vers `src/<domaine>/client/` sous forme de fabrique `create…(ctx)` qui
+reçoit `game` comme contexte et le lit à chaque appel (`ctx.snap`, `ctx.localPlayer`). Le
+test du module passe un contexte en valeurs simples. Exemples :
+`src/combat/client/projectile-step.ts`, `explosion.ts`, `src/vehicles/client/vehicle-frame.ts`.
