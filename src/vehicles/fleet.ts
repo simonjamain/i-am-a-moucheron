@@ -1,6 +1,5 @@
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { OFFICE_LAYOUT } from '../office/layout.ts';
-import type { FlightProfile } from './flight.ts';
 import type { Vec3, Vec3Like, XYZ } from '../common/types.ts';
 import { postReach } from './seat-posts.ts';
 
@@ -16,9 +15,21 @@ export type SeatName =
   | 'passenger1'
   | 'passenger2'
   | 'passenger3';
+/** Aerodynamic overrides from a VEHICLES entry; omitted fields use the fighter defaults. */
+export interface FlightProfile {
+  authoritySpeed?: number;
+  /** Plane physics: stall speed as a fraction of the top speed (0.32 by default; lower lifts at a lower speed). */
+  stallFraction?: number;
+  turn?: number;
+  stallAngle?: number;
+  liftBase?: number;
+  drag?: number;
+  thrust?: number;
+  maxSpeed?: number;
+}
 /**
  * Static vehicle profile. Linear sizes in reference metres (span, length), gear
- * height in office metres (ACTOR_UNIT), flight fields as read by stepFlight.
+ * height in office metres (ACTOR_UNIT), flight fields as read by the plane physics.
  */
 export interface VehicleProfile extends FlightProfile {
   name: string;

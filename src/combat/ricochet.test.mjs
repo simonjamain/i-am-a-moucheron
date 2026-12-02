@@ -116,10 +116,7 @@ console.log(
 
 // The live projectile step: a shallow bullet skids off the floor, a steep one hits it.
 const src = readFileSync('src/app/client/client.js', 'utf8');
-const step = src.slice(
-  src.indexOf('function contactOf('),
-  src.indexOf('// Fixed timestep flight:'),
-);
+const step = src.slice(src.indexOf('function contactOf('), src.indexOf('function physics(dt)'));
 function fly(angle, bounces = 0, slices = 1, owned = true) {
   const model = new T.Object3D();
   model.userData.dispose = () => {};

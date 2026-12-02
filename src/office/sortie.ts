@@ -1,10 +1,9 @@
-import type { SolidProbe } from '../engine/physics/solid-query.ts';
 import type { WalkerShape, WalkerWorld } from '../engine/physics/walker-world.ts';
 import { isFortification } from '../defenses/ground-fortifications.ts';
 import { stepWalkerFall, impactDamage } from '../engine/physics/field-physics.ts';
-import { MAP, ACTOR_UNIT, REFERENCE, FLAK } from '../common/scale.ts';
+import { MAP, ACTOR_UNIT, REFERENCE } from '../common/scale.ts';
 // Small vehicles keep their original dimensions; furniture uses the enlarged room.
-import { OFFICE_LAYOUT, ROOM_SCALE } from './layout.ts';
+import { OFFICE_LAYOUT } from './layout.ts';
 import type { Graphics } from '../engine/render/graphics.ts';
 import type * as THREE from 'three/webgpu';
 import type { WalkerBody } from '../engine/physics/field-physics.ts';
@@ -16,19 +15,6 @@ import type { ArenaFrame } from './arena-frame.ts';
 export interface Station extends XYZ {
   kind?: string;
   name?: string;
-}
-/** Aircraft state handed to resolveLanding (mutated on touchdown). */
-export interface LandingState {
-  position: THREE.Vector3;
-  vel: THREE.Vector3;
-  q: THREE.Quaternion;
-  omega: THREE.Vector3;
-  gear?: number;
-}
-export interface LandingResult {
-  landed: boolean;
-  contact: boolean;
-  hard?: boolean;
 }
 /** Walking / parachuting body: x and z in actor units from the base origin. */
 export interface Walker extends WalkerBody {
@@ -101,39 +87,6 @@ export function stationExit(station: Station): XYZ {
     y: station.y + 0.05 * ACTOR_UNIT,
     z: station.z,
   };
-}
-// Swept contact with horizontal surfaces. Hard, inverted and side-on arrivals
-// remain crashes; a gentle wheels-first touchdown becomes rolling contact.
-export function resolveLanding(
-  T: Three,
-  state: LandingState,
-  previous: XYZ,
-  ground: SolidProbe | null,
-  dt: number,
-): LandingResult {
-  const { position: p, vel, q, omega } = state;
-  const gear = state.gear ?? GEAR_HEIGHT;
-  const up = new T.Vector3(0, 1, 0).applyQuaternion(q);
-  // The top of whatever the wheels are about to touch (floor, furniture, boxes), found by a
-  // ray down: wheels between 0.12 above and 0.1 below contact.
-  let top = -Infinity;
-  const from = Math.max(previous.y, p.y) - gear + 0.12 * ACTOR_UNIT;
-  const reach = from - (p.y - gear - 0.1 * ACTOR_UNIT);
-  const surface = Math.max(0, ground ? ground.surfaceBelow(p.x, from, p.z, reach, 0) : 0);
-  const y = surface + gear;
-  if (previous.y >= y - 0.12 * ACTOR_UNIT && p.y <= y + 0.1 * ACTOR_UNIT) top = y;
-  if (!Number.isFinite(top) || vel.y > 0) return { landed: false, contact: false };
-  const safe = up.y > 0.88 && vel.y > -MAP.metres(5);
-  if (!safe) return { landed: false, contact: true, hard: true };
-  p.y = top;
-  vel.y = 0;
-  const e = new T.Euler().setFromQuaternion(q, 'YXZ');
-  e.x *= Math.exp(-10 * dt);
-  e.z *= Math.exp(-10 * dt);
-  q.setFromEuler(e);
-  omega.x *= 0.7;
-  omega.z *= 0.7;
-  return { landed: true, contact: true };
 }
 // Where a walker was left by its last step (world metres): the next step moves it from there,
 // through the solids, to wherever the arena's integration put it. A jump of more than
