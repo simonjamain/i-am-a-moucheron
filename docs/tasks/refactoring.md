@@ -129,9 +129,13 @@ Prochaines tranches, dans l'ordre :
    (`src/combat/client/combat-frame.ts`), embarquement et état des engins
    (`src/vehicles/client/boarding.ts`), achats et signature (`src/economy/client/purchase.ts`),
    connexion (`src/app/client/connection.ts`). `client.js` : 3 310 lignes.
-8. Suite : `frame` et les gestionnaires clavier et souris (instructions de haut niveau, que
-   l'outil ne déplace pas encore), puis typer les modules en `@ts-nocheck` un par un, puis les
-   systèmes ECS du client (les modules `*-frame.ts` deviennent des systèmes d'un `Schedule`).
+8. Fait en 5k : `frame` → `src/app/client/frame.ts` ; clavier, souris et formulaire →
+   `src/app/client/input.ts` ; `game` en table d'accesseurs d'une ligne. `client.js` : 2 204
+   lignes, dont l'objet `game` (environ 370) et la construction des interfaces.
+9. Suite : typer les modules en `@ts-nocheck` un par un (en commençant par les plus petits) ;
+   transformer les `*-frame.ts` en systèmes ECS d'un `Schedule` côté client ; puis
+   `src/app/server/game.js` (2 832 lignes) par domaine, sur le modèle de
+   `src/vehicles/server/ecs-host.ts`.
 
 ## Outillage
 
@@ -147,6 +151,8 @@ JS, résolution des portées : une variable locale homonyme n'est jamais réécr
   place.
 - `free.mjs <module>` : identifiants libres d'un module ; après une extraction, il ne doit
   rester que des globales (`Math`, `performance`…).
+- `name-listeners.mjs <fichier>` : nomme les callbacks des `addEventListener` de haut niveau
+  (relais `(event) => onX(event)`), pour qu'`extract.mjs` puisse les déplacer.
 - `lets.mjs`, `shadow.mjs`, `deps.mjs` : inventaire des `let`, des ombres et des dépendances
   d'une fonction.
 
