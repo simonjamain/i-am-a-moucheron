@@ -1,3 +1,5 @@
+import { createInput } from './input.ts';
+import { createFrame } from './frame.ts';
 import { createConnection } from './connection.ts';
 import { createPurchase } from '../../economy/client/purchase.ts';
 import { createLife } from '../../player/client/life.ts';
@@ -261,106 +263,78 @@ import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game's state on this client: data for what changes, accessors for the rest. The
 // modules moved out of this file receive it as their context (docs/code-structure.md).
+// prettier-ignore
 const game = {
-  get UDP_OPEN_MS() {
-    return UDP_OPEN_MS;
-  },
-  get appearancePicker() {
-    return appearancePicker;
-  },
-  get ink() {
-    return ink;
-  },
-  get paperInkHint() {
-    return paperInkHint;
-  },
-  get sig() {
-    return sig;
-  },
-  get updatePlacement() {
-    return updatePlacement;
-  },
-  get lastSelfPosition() {
-    return lastSelfPosition;
-  },
-  get castCamera() {
-    return castCamera;
-  },
-  get chooseEquipment() {
-    return chooseEquipment;
-  },
-  get interactionTiming() {
-    return interactionTiming;
-  },
-  get ownMissileMotion() {
-    return ownMissileMotion;
-  },
-  get skidReport() {
-    return skidReport;
-  },
-  get submitDeath() {
-    return submitDeath;
-  },
-  get SKID_REPORT_MS() {
-    return SKID_REPORT_MS;
-  },
-  get emitBullet() {
-    return emitBullet;
-  },
-  get heavyWorld() {
-    return heavyWorld;
-  },
-  get noteTankShot() {
-    return noteTankShot;
-  },
-  get remoteFlights() {
-    return remoteFlights;
-  },
-  get stepProjectileSlice() {
-    return stepProjectileSlice;
-  },
-  get DEATH_FADE() {
-    return DEATH_FADE;
-  },
-  get DEATH_RISE() {
-    return DEATH_RISE;
-  },
-  get endDeathSequence() {
-    return endDeathSequence;
-  },
-  get enterPurgatory() {
-    return enterPurgatory;
-  },
-  get TURRET_AIM_RADIUS() {
-    return TURRET_AIM_RADIUS;
-  },
-  get postHighlight() {
-    return postHighlight;
-  },
-  get postRay() {
-    return postRay;
-  },
-  get postSelection() {
-    return postSelection;
-  },
-  get stationSphere() {
-    return stationSphere;
-  },
-  get usableStation() {
-    return usableStation;
-  },
-  get baseIntent() {
-    return baseIntent;
-  },
-  get mat() {
-    return mat;
-  },
-  get updateAimedPost() {
-    return updateAimedPost;
-  },
-  get walkerYaw() {
-    return walkerYaw;
-  },
+  get jumpPurgatory() { return jumpPurgatory; },
+  get keyBindings() { return keyBindings; },
+  get placePurchased() { return placePurchased; },
+  get toggleBank() { return toggleBank; },
+  get toggleShop() { return toggleShop; },
+  get useAimedPost() { return useAimedPost; },
+  get vehicleAction() { return vehicleAction; },
+  get drawRadar() { return drawRadar; },
+  get enemies() { return enemies; },
+  get flushRapidImpacts() { return flushRapidImpacts; },
+  get forecastScene() { return forecastScene; },
+  get fpsCounter() { return fpsCounter; },
+  get holdZoom() { return holdZoom; },
+  get meTarget() { return meTarget; },
+  get meView() { return meView; },
+  get mouseCameraQ() { return mouseCameraQ; },
+  get observedPurgatory() { return observedPurgatory; },
+  get physicalPurgatory() { return physicalPurgatory; },
+  get physics() { return physics; },
+  get renderDeliveries() { return renderDeliveries; },
+  get renderer() { return renderer; },
+  get setSkyView() { return setSkyView; },
+  get stepProjectiles() { return stepProjectiles; },
+  get trackSelfPosition() { return trackSelfPosition; },
+  get updateAimHUD() { return updateAimHUD; },
+  get updateAimedPurgatory() { return updateAimedPurgatory; },
+  get updateAudio() { return updateAudio; },
+  get updateBaseWorld() { return updateBaseWorld; },
+  get updateContextHUD() { return updateContextHUD; },
+  get updateDeathSequence() { return updateDeathSequence; },
+  get updateDebugTools() { return updateDebugTools; },
+  get updateFallingEnemies() { return updateFallingEnemies; },
+  get updateOrdnance() { return updateOrdnance; },
+  get updateOthers() { return updateOthers; },
+  get updateTankReticle() { return updateTankReticle; },
+  get updateVehicles() { return updateVehicles; },
+  get zoomScope() { return zoomScope; },
+  get UDP_OPEN_MS() { return UDP_OPEN_MS; },
+  get appearancePicker() { return appearancePicker; },
+  get ink() { return ink; },
+  get paperInkHint() { return paperInkHint; },
+  get sig() { return sig; },
+  get updatePlacement() { return updatePlacement; },
+  get lastSelfPosition() { return lastSelfPosition; },
+  get castCamera() { return castCamera; },
+  get chooseEquipment() { return chooseEquipment; },
+  get interactionTiming() { return interactionTiming; },
+  get ownMissileMotion() { return ownMissileMotion; },
+  get skidReport() { return skidReport; },
+  get submitDeath() { return submitDeath; },
+  get SKID_REPORT_MS() { return SKID_REPORT_MS; },
+  get emitBullet() { return emitBullet; },
+  get heavyWorld() { return heavyWorld; },
+  get noteTankShot() { return noteTankShot; },
+  get remoteFlights() { return remoteFlights; },
+  get stepProjectileSlice() { return stepProjectileSlice; },
+  get DEATH_FADE() { return DEATH_FADE; },
+  get DEATH_RISE() { return DEATH_RISE; },
+  get endDeathSequence() { return endDeathSequence; },
+  get enterPurgatory() { return enterPurgatory; },
+  get TURRET_AIM_RADIUS() { return TURRET_AIM_RADIUS; },
+  get postHighlight() { return postHighlight; },
+  get postRay() { return postRay; },
+  get postSelection() { return postSelection; },
+  get stationSphere() { return stationSphere; },
+  get usableStation() { return usableStation; },
+  get baseIntent() { return baseIntent; },
+  get mat() { return mat; },
+  get updateAimedPost() { return updateAimedPost; },
+  get walkerYaw() { return walkerYaw; },
   flightStorage: undefined,
   flightTuning: undefined,
   storedPlan: null,
@@ -456,627 +430,213 @@ const game = {
   reticleKey: '',
   deathSequence: null,
   enteringPurgatory: false,
-  get acceptGround() {
-    return acceptGround;
-  },
-  get applyLayout() {
-    return applyLayout;
-  },
-  get arrivalSignals() {
-    return arrivalSignals;
-  },
-  get bloodEffects() {
-    return bloodEffects;
-  },
-  get clearControls() {
-    return clearControls;
-  },
-  get crashEffects() {
-    return crashEffects;
-  },
-  get fallEnemy() {
-    return fallEnemy;
-  },
-  get freezeObservation() {
-    return freezeObservation;
-  },
-  get labUI() {
-    return labUI;
-  },
-  get motionTracks() {
-    return motionTracks;
-  },
-  get networkStatus() {
-    return networkStatus;
-  },
-  get powerText() {
-    return powerText;
-  },
-  get rapidImpacts() {
-    return rapidImpacts;
-  },
-  get reconcileEquipment() {
-    return reconcileEquipment;
-  },
-  get renderCrew() {
-    return renderCrew;
-  },
-  get renderPurgatory() {
-    return renderPurgatory;
-  },
-  get renderShop() {
-    return renderShop;
-  },
-  get resetMouseAim() {
-    return resetMouseAim;
-  },
-  get respawn() {
-    return respawn;
-  },
-  get rewardQueue() {
-    return rewardQueue;
-  },
-  get sentryShotVisual() {
-    return sentryShotVisual;
-  },
-  get spawnPos() {
-    return spawnPos;
-  },
-  get track() {
-    return track;
-  },
-  get updateCountdown() {
-    return updateCountdown;
-  },
-  get vehicleModel() {
-    return vehicleModel;
-  },
-  get waveCouncil() {
-    return waveCouncil;
-  },
-  get airRibbons() {
-    return airRibbons;
-  },
-  get airViewCamera() {
-    return airViewCamera;
-  },
-  get bullet() {
-    return bullet;
-  },
-  get clampTurretPitch() {
-    return clampTurretPitch;
-  },
-  get engineSmoke() {
-    return engineSmoke;
-  },
-  get fireRapidDca() {
-    return fireRapidDca;
-  },
-  get followClear() {
-    return followClear;
-  },
-  get freeLook() {
-    return freeLook;
-  },
-  get gunRecoilFor() {
-    return gunRecoilFor;
-  },
-  get heliGunnerView() {
-    return heliGunnerView;
-  },
-  get heliTurretAim() {
-    return heliTurretAim;
-  },
-  get launchLocal() {
-    return launchLocal;
-  },
-  get makeBomber() {
-    return makeBomber;
-  },
-  get makeCastor() {
-    return makeCastor;
-  },
-  get makeFlakTruck() {
-    return makeFlakTruck;
-  },
-  get makeFlyingCastor() {
-    return makeFlyingCastor;
-  },
-  get makeHelicopter() {
-    return makeHelicopter;
-  },
-  get makeLightFighter() {
-    return makeLightFighter;
-  },
-  get makeMediumBomber() {
-    return makeMediumBomber;
-  },
-  get makePlane() {
-    return makePlane;
-  },
-  get makeSpitfire() {
-    return makeSpitfire;
-  },
-  get makeStuka() {
-    return makeStuka;
-  },
-  get makeTank() {
-    return makeTank;
-  },
-  get poseSmoothers() {
-    return poseSmoothers;
-  },
-  get postHighlights() {
-    return postHighlights;
-  },
-  get remoteFired() {
-    return remoteFired;
-  },
-  get serviceZones() {
-    return serviceZones;
-  },
-  get tankCannonSeat() {
-    return tankCannonSeat;
-  },
-  get trackTankShots() {
-    return trackTankShots;
-  },
-  get turretDirection() {
-    return turretDirection;
-  },
-  get useHeliMissile() {
-    return useHeliMissile;
-  },
-  get wearAppearance() {
-    return wearAppearance;
-  },
-  get ghosts() {
-    return ghosts;
-  },
-  get bankUI() {
-    return bankUI;
-  },
-  get bedUI() {
-    return bedUI;
-  },
-  get beginBoardingFeedback() {
-    return beginBoardingFeedback;
-  },
-  get beginPlacement() {
-    return beginPlacement;
-  },
-  get cancelPlacement() {
-    return cancelPlacement;
-  },
-  get captureMouse() {
-    return captureMouse;
-  },
-  get clearSignature() {
-    return clearSignature;
-  },
-  get contractBook() {
-    return contractBook;
-  },
-  get debugTools() {
-    return debugTools;
-  },
-  get deliveryModels() {
-    return deliveryModels;
-  },
-  get documents() {
-    return documents;
-  },
-  get finishBoardingFeedback() {
-    return finishBoardingFeedback;
-  },
-  get flightTuningUI() {
-    return flightTuningUI;
-  },
-  get groundReport() {
-    return groundReport;
-  },
-  get heavenRefuses() {
-    return heavenRefuses;
-  },
-  get humanoid() {
-    return humanoid;
-  },
-  get inkReady() {
-    return inkReady;
-  },
-  get installationModel() {
-    return installationModel;
-  },
-  get purchase() {
-    return purchase;
-  },
-  get purchaseUI() {
-    return purchaseUI;
-  },
-  get redrawInk() {
-    return redrawInk;
-  },
-  get releaseMouse() {
-    return releaseMouse;
-  },
-  get sheetOpen() {
-    return sheetOpen;
-  },
-  get stationLabel() {
-    return stationLabel;
-  },
-  get upgradeUI() {
-    return upgradeUI;
-  },
-  get vipUI() {
-    return vipUI;
-  },
-  get ANIMATED_QUEUE() {
-    return ANIMATED_QUEUE;
-  },
-  get boardingPosts() {
-    return boardingPosts;
-  },
-  get groundActive() {
-    return groundActive;
-  },
-  get groundCamera() {
-    return groundCamera;
-  },
-  get makeWalker() {
-    return makeWalker;
-  },
-  get poseWalker() {
-    return poseWalker;
-  },
-  get purgCamera() {
-    return purgCamera;
-  },
-  get purgScene() {
-    return purgScene;
-  },
-  get purgWorld() {
-    return purgWorld;
-  },
-  get purgatory() {
-    return purgatory;
-  },
-  get purgatoryPosts() {
-    return purgatoryPosts;
-  },
-  get purgatoryRay() {
-    return purgatoryRay;
-  },
-  get remoteBodies() {
-    return remoteBodies;
-  },
-  get renderPaper() {
-    return renderPaper;
-  },
-  get soulMeshes() {
-    return soulMeshes;
-  },
-  get soulStatus() {
-    return soulStatus;
-  },
-  get staffStatus() {
-    return staffStatus;
-  },
-  get vipSelf() {
-    return vipSelf;
-  },
-  get walkerSteps() {
-    return walkerSteps;
-  },
-  get walkers() {
-    return walkers;
-  },
-  get disposeCorpse() {
-    return disposeCorpse;
-  },
-  get fallingEnemies() {
-    return fallingEnemies;
-  },
-  get flyerBatch() {
-    return flyerBatch;
-  },
-  get insect() {
-    return insect;
-  },
-  get insectStatus() {
-    return insectStatus;
-  },
-  get midgeBatch() {
-    return midgeBatch;
-  },
-  get midgeForward() {
-    return midgeForward;
-  },
-  get midgeHeading() {
-    return midgeHeading;
-  },
-  get midgeTarget() {
-    return midgeTarget;
-  },
-  get walkerBatch() {
-    return walkerBatch;
-  },
-  get activeMissile() {
-    return activeMissile;
-  },
-  get basePeople() {
-    return basePeople;
-  },
-  get canvas() {
-    return canvas;
-  },
-  get castorBuilder() {
-    return castorBuilder;
-  },
-  get castorTopView() {
-    return castorTopView;
-  },
-  get contextHUD() {
-    return contextHUD;
-  },
-  get groundDefenseUI() {
-    return groundDefenseUI;
-  },
-  get groundView() {
-    return groundView;
-  },
-  get inHeaven() {
-    return inHeaven;
-  },
-  get nextHeavyTime() {
-    return nextHeavyTime;
-  },
-  get others() {
-    return others;
-  },
-  get radar() {
-    return radar;
-  },
-  get reloadHUD() {
-    return reloadHUD;
-  },
-  get selfBase() {
-    return selfBase;
-  },
-  get setBar() {
-    return setBar;
-  },
-  get setGaugeLabel() {
-    return setGaugeLabel;
-  },
-  get topCursor() {
-    return topCursor;
-  },
-  get turretAim() {
-    return turretAim;
-  },
-  get turrets() {
-    return turrets;
-  },
-  get $() {
-    return $;
-  },
-  get SHELL_COLORS() {
-    return SHELL_COLORS;
-  },
-  get T() {
-    return T;
-  },
-  get accept() {
-    return accept;
-  },
-  get action() {
-    return action;
-  },
-  get airView() {
-    return airView;
-  },
-  get aircraftFire() {
-    return aircraftFire;
-  },
-  get api() {
-    return api;
-  },
-  get camera() {
-    return camera;
-  },
-  get canCapture() {
-    return canCapture;
-  },
-  get colliders() {
-    return colliders;
-  },
-  get combatEffects() {
-    return combatEffects;
-  },
-  get controlFocus() {
-    return controlFocus;
-  },
-  get crash() {
-    return crash;
-  },
-  get currentAmmoKey() {
-    return currentAmmoKey;
-  },
-  get currentRoster() {
-    return currentRoster;
-  },
-  get damageEnemy() {
-    return damageEnemy;
-  },
-  get detonateLocalMissile() {
-    return detonateLocalMissile;
-  },
-  get displayedShots() {
-    return displayedShots;
-  },
-  get effectSeen() {
-    return effectSeen;
-  },
-  get explosion() {
-    return explosion;
-  },
-  get fireHeavy() {
-    return fireHeavy;
-  },
-  get fleetModels() {
-    return fleetModels;
-  },
-  get flightPassage() {
-    return flightPassage;
-  },
-  get groundMotion() {
-    return groundMotion;
-  },
-  get gunKicks() {
-    return gunKicks;
-  },
-  get gunSalvos() {
-    return gunSalvos;
-  },
-  get hasAmmo() {
-    return hasAmmo;
-  },
-  get hitEffects() {
-    return hitEffects;
-  },
-  get insectBoxes() {
-    return insectBoxes;
-  },
-  get insects() {
-    return insects;
-  },
-  get keys() {
-    return keys;
-  },
-  get kickSeen() {
-    return kickSeen;
-  },
-  get localMotion() {
-    return localMotion;
-  },
-  get localPlayer() {
-    return localPlayer;
-  },
-  get localShots() {
-    return localShots;
-  },
-  get makeBomb() {
-    return makeBomb;
-  },
-  get missileExhaust() {
-    return missileExhaust;
-  },
-  get mouseDirection() {
-    return mouseDirection;
-  },
-  get nearestSkyHit() {
-    return nearestSkyHit;
-  },
-  get notify() {
-    return notify;
-  },
-  get omega() {
-    return omega;
-  },
-  get ordnanceModels() {
-    return ordnanceModels;
-  },
-  get pilotPositions() {
-    return blastPilotPositions;
-  },
-  get predictedReadyAt() {
-    return predictedReadyAt;
-  },
-  get predictedReloads() {
-    return predictedReloads;
-  },
-  get queueRapidImpact() {
-    return queueRapidImpact;
-  },
-  get recentSkids() {
-    return recentSkids;
-  },
-  get reloadKey() {
-    return reloadKey;
-  },
-  get reloadNow() {
-    return reloadNow;
-  },
-  get remainingFuel() {
-    return remainingFuel;
-  },
-  get remoteMotion() {
-    return remoteMotion;
-  },
-  get remoteShotCount() {
-    return remoteShotCount;
-  },
-  get reportSkyHits() {
-    return reportSkyHits;
-  },
-  get respawnAt() {
-    return localPlayer.respawnAt;
-  },
-  get rocketSides() {
-    return rocketSides;
-  },
-  get scene() {
-    return scene;
-  },
-  get serverClock() {
-    return serverClock;
-  },
-  get shoot() {
-    return shoot;
-  },
-  get skyBlastHits() {
-    return skyBlastHits;
-  },
-  get solidRayDistance() {
-    return solidRayDistance;
-  },
-  get solidRayHit() {
-    return solidRayHit;
-  },
-  get solidTargets() {
-    return solidTargets;
-  },
-  get solids() {
-    return solids;
-  },
-  get sound() {
-    return sound;
-  },
-  get stepBallisticVelocity() {
-    return stepBallisticVelocity;
-  },
-  get tracerPool() {
-    return tracerPool;
-  },
-  get trails() {
-    return trails;
-  },
-  get updateLocalHeavy() {
-    return updateLocalHeavy;
-  },
-  get updateTracer() {
-    return updateTracer;
-  },
-  get vehicleColor() {
-    return vehicleColor;
-  },
-  get vel() {
-    return vel;
-  },
-  get weaponDirection() {
-    return weaponDirection;
-  },
+  get acceptGround() { return acceptGround; },
+  get applyLayout() { return applyLayout; },
+  get arrivalSignals() { return arrivalSignals; },
+  get bloodEffects() { return bloodEffects; },
+  get clearControls() { return clearControls; },
+  get crashEffects() { return crashEffects; },
+  get fallEnemy() { return fallEnemy; },
+  get freezeObservation() { return freezeObservation; },
+  get labUI() { return labUI; },
+  get motionTracks() { return motionTracks; },
+  get networkStatus() { return networkStatus; },
+  get powerText() { return powerText; },
+  get rapidImpacts() { return rapidImpacts; },
+  get reconcileEquipment() { return reconcileEquipment; },
+  get renderCrew() { return renderCrew; },
+  get renderPurgatory() { return renderPurgatory; },
+  get renderShop() { return renderShop; },
+  get resetMouseAim() { return resetMouseAim; },
+  get respawn() { return respawn; },
+  get rewardQueue() { return rewardQueue; },
+  get sentryShotVisual() { return sentryShotVisual; },
+  get spawnPos() { return spawnPos; },
+  get track() { return track; },
+  get updateCountdown() { return updateCountdown; },
+  get vehicleModel() { return vehicleModel; },
+  get waveCouncil() { return waveCouncil; },
+  get airRibbons() { return airRibbons; },
+  get airViewCamera() { return airViewCamera; },
+  get bullet() { return bullet; },
+  get clampTurretPitch() { return clampTurretPitch; },
+  get engineSmoke() { return engineSmoke; },
+  get fireRapidDca() { return fireRapidDca; },
+  get followClear() { return followClear; },
+  get freeLook() { return freeLook; },
+  get gunRecoilFor() { return gunRecoilFor; },
+  get heliGunnerView() { return heliGunnerView; },
+  get heliTurretAim() { return heliTurretAim; },
+  get launchLocal() { return launchLocal; },
+  get makeBomber() { return makeBomber; },
+  get makeCastor() { return makeCastor; },
+  get makeFlakTruck() { return makeFlakTruck; },
+  get makeFlyingCastor() { return makeFlyingCastor; },
+  get makeHelicopter() { return makeHelicopter; },
+  get makeLightFighter() { return makeLightFighter; },
+  get makeMediumBomber() { return makeMediumBomber; },
+  get makePlane() { return makePlane; },
+  get makeSpitfire() { return makeSpitfire; },
+  get makeStuka() { return makeStuka; },
+  get makeTank() { return makeTank; },
+  get poseSmoothers() { return poseSmoothers; },
+  get postHighlights() { return postHighlights; },
+  get remoteFired() { return remoteFired; },
+  get serviceZones() { return serviceZones; },
+  get tankCannonSeat() { return tankCannonSeat; },
+  get trackTankShots() { return trackTankShots; },
+  get turretDirection() { return turretDirection; },
+  get useHeliMissile() { return useHeliMissile; },
+  get wearAppearance() { return wearAppearance; },
+  get ghosts() { return ghosts; },
+  get bankUI() { return bankUI; },
+  get bedUI() { return bedUI; },
+  get beginBoardingFeedback() { return beginBoardingFeedback; },
+  get beginPlacement() { return beginPlacement; },
+  get cancelPlacement() { return cancelPlacement; },
+  get captureMouse() { return captureMouse; },
+  get clearSignature() { return clearSignature; },
+  get contractBook() { return contractBook; },
+  get debugTools() { return debugTools; },
+  get deliveryModels() { return deliveryModels; },
+  get documents() { return documents; },
+  get finishBoardingFeedback() { return finishBoardingFeedback; },
+  get flightTuningUI() { return flightTuningUI; },
+  get groundReport() { return groundReport; },
+  get heavenRefuses() { return heavenRefuses; },
+  get humanoid() { return humanoid; },
+  get inkReady() { return inkReady; },
+  get installationModel() { return installationModel; },
+  get purchase() { return purchase; },
+  get purchaseUI() { return purchaseUI; },
+  get redrawInk() { return redrawInk; },
+  get releaseMouse() { return releaseMouse; },
+  get sheetOpen() { return sheetOpen; },
+  get stationLabel() { return stationLabel; },
+  get upgradeUI() { return upgradeUI; },
+  get vipUI() { return vipUI; },
+  get ANIMATED_QUEUE() { return ANIMATED_QUEUE; },
+  get boardingPosts() { return boardingPosts; },
+  get groundActive() { return groundActive; },
+  get groundCamera() { return groundCamera; },
+  get makeWalker() { return makeWalker; },
+  get poseWalker() { return poseWalker; },
+  get purgCamera() { return purgCamera; },
+  get purgScene() { return purgScene; },
+  get purgWorld() { return purgWorld; },
+  get purgatory() { return purgatory; },
+  get purgatoryPosts() { return purgatoryPosts; },
+  get purgatoryRay() { return purgatoryRay; },
+  get remoteBodies() { return remoteBodies; },
+  get renderPaper() { return renderPaper; },
+  get soulMeshes() { return soulMeshes; },
+  get soulStatus() { return soulStatus; },
+  get staffStatus() { return staffStatus; },
+  get vipSelf() { return vipSelf; },
+  get walkerSteps() { return walkerSteps; },
+  get walkers() { return walkers; },
+  get disposeCorpse() { return disposeCorpse; },
+  get fallingEnemies() { return fallingEnemies; },
+  get flyerBatch() { return flyerBatch; },
+  get insect() { return insect; },
+  get insectStatus() { return insectStatus; },
+  get midgeBatch() { return midgeBatch; },
+  get midgeForward() { return midgeForward; },
+  get midgeHeading() { return midgeHeading; },
+  get midgeTarget() { return midgeTarget; },
+  get walkerBatch() { return walkerBatch; },
+  get activeMissile() { return activeMissile; },
+  get basePeople() { return basePeople; },
+  get canvas() { return canvas; },
+  get castorBuilder() { return castorBuilder; },
+  get castorTopView() { return castorTopView; },
+  get contextHUD() { return contextHUD; },
+  get groundDefenseUI() { return groundDefenseUI; },
+  get groundView() { return groundView; },
+  get inHeaven() { return inHeaven; },
+  get nextHeavyTime() { return nextHeavyTime; },
+  get others() { return others; },
+  get radar() { return radar; },
+  get reloadHUD() { return reloadHUD; },
+  get selfBase() { return selfBase; },
+  get setBar() { return setBar; },
+  get setGaugeLabel() { return setGaugeLabel; },
+  get topCursor() { return topCursor; },
+  get turretAim() { return turretAim; },
+  get turrets() { return turrets; },
+  get $() { return $; },
+  get SHELL_COLORS() { return SHELL_COLORS; },
+  get T() { return T; },
+  get accept() { return accept; },
+  get action() { return action; },
+  get airView() { return airView; },
+  get aircraftFire() { return aircraftFire; },
+  get api() { return api; },
+  get camera() { return camera; },
+  get canCapture() { return canCapture; },
+  get colliders() { return colliders; },
+  get combatEffects() { return combatEffects; },
+  get controlFocus() { return controlFocus; },
+  get crash() { return crash; },
+  get currentAmmoKey() { return currentAmmoKey; },
+  get currentRoster() { return currentRoster; },
+  get damageEnemy() { return damageEnemy; },
+  get detonateLocalMissile() { return detonateLocalMissile; },
+  get displayedShots() { return displayedShots; },
+  get effectSeen() { return effectSeen; },
+  get explosion() { return explosion; },
+  get fireHeavy() { return fireHeavy; },
+  get fleetModels() { return fleetModels; },
+  get flightPassage() { return flightPassage; },
+  get groundMotion() { return groundMotion; },
+  get gunKicks() { return gunKicks; },
+  get gunSalvos() { return gunSalvos; },
+  get hasAmmo() { return hasAmmo; },
+  get hitEffects() { return hitEffects; },
+  get insectBoxes() { return insectBoxes; },
+  get insects() { return insects; },
+  get keys() { return keys; },
+  get kickSeen() { return kickSeen; },
+  get localMotion() { return localMotion; },
+  get localPlayer() { return localPlayer; },
+  get localShots() { return localShots; },
+  get makeBomb() { return makeBomb; },
+  get missileExhaust() { return missileExhaust; },
+  get mouseDirection() { return mouseDirection; },
+  get nearestSkyHit() { return nearestSkyHit; },
+  get notify() { return notify; },
+  get omega() { return omega; },
+  get ordnanceModels() { return ordnanceModels; },
+  get pilotPositions() { return blastPilotPositions; },
+  get predictedReadyAt() { return predictedReadyAt; },
+  get predictedReloads() { return predictedReloads; },
+  get queueRapidImpact() { return queueRapidImpact; },
+  get recentSkids() { return recentSkids; },
+  get reloadKey() { return reloadKey; },
+  get reloadNow() { return reloadNow; },
+  get remainingFuel() { return remainingFuel; },
+  get remoteMotion() { return remoteMotion; },
+  get remoteShotCount() { return remoteShotCount; },
+  get reportSkyHits() { return reportSkyHits; },
+  get respawnAt() { return localPlayer.respawnAt; },
+  get rocketSides() { return rocketSides; },
+  get scene() { return scene; },
+  get serverClock() { return serverClock; },
+  get shoot() { return shoot; },
+  get skyBlastHits() { return skyBlastHits; },
+  get solidRayDistance() { return solidRayDistance; },
+  get solidRayHit() { return solidRayHit; },
+  get solidTargets() { return solidTargets; },
+  get solids() { return solids; },
+  get sound() { return sound; },
+  get stepBallisticVelocity() { return stepBallisticVelocity; },
+  get tracerPool() { return tracerPool; },
+  get trails() { return trails; },
+  get updateLocalHeavy() { return updateLocalHeavy; },
+  get updateTracer() { return updateTracer; },
+  get vehicleColor() { return vehicleColor; },
+  get vel() { return vel; },
+  get weaponDirection() { return weaponDirection; },
 };
 const $ = (id) => document.getElementById(id),
   canvas = $('view'),
@@ -1454,49 +1014,16 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   e.preventDefault();
 });
-canvas.addEventListener('pointermove', (e) => {
-  if (groundView.pointer !== e.pointerId || !groundActive()) return;
-  if (
-    (localPlayer.turret >= 0 || (localPlayer.vehicle && localPlayer.seat !== 'pilot')) &&
-    !localPlayer.respawnAt
-  ) {
-    if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon' && keys.KeyC) {
-      lookDelta(freeLook, e.clientX - groundView.x, e.clientY - groundView.y);
-      groundView.x = e.clientX;
-      groundView.y = e.clientY;
-      return;
-    }
-    turretAim.yaw -= (e.clientX - groundView.x) * 0.003;
-    turretAim.pitch = clampTurretPitch(
-      turretAim.pitch - (e.clientY - groundView.y) * 0.003,
-      localPlayer.seat === 'ventral'
-        ? -1.5
-        : localPlayer.vehicle?.type === 'helicopter'
-          ? HELI.minPitch
-          : localPlayer.vehicle?.type === 'tank'
-            ? -0.65
-            : -0.1,
-      localPlayer.seat === 'ventral'
-        ? -0.05
-        : localPlayer.vehicle?.type === 'helicopter'
-          ? HELI.maxPitch
-          : tankCannonSeat()
-            ? TANK_GUN_MAX_PITCH
-            : 1.35,
-    );
-    groundView.x = e.clientX;
-    groundView.y = e.clientY;
-    return;
-  }
-  groundView.yaw -= (e.clientX - groundView.x) * 0.005;
-  groundView.pitch = T.MathUtils.clamp(
-    groundView.pitch + (e.clientY - groundView.y) * 0.004,
-    -1.52,
-    1.52,
-  );
-  groundView.x = e.clientX;
-  groundView.y = e.clientY;
-});
+canvas.addEventListener('pointermove', (event) => onCanvasPointermove(event));
+const {
+  onCanvasPointermove,
+  onWindowPointermove,
+  onCanvasMousedown,
+  onCanvasWheel,
+  onFormSubmit,
+  onWindowKeydown,
+} = createInput(game);
+
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
   canvas.addEventListener(type, (e) => {
     if (groundView.pointer === e.pointerId) groundView.pointer = null;
@@ -1707,78 +1234,7 @@ async function captureMouse() {
   if (canCapture()) await controlFocus.capture();
 }
 $('captureMouse').onclick = () => (controlFocus.active ? releaseMouse() : captureMouse());
-addEventListener('pointermove', (event) => {
-  if (groundDefenseUI.radial) {
-    groundDefenseUI.moveWheel(event.movementX, event.movementY);
-    return;
-  }
-  if (
-    !canCapture() ||
-    !controlFocus.active ||
-    document.pointerLockElement !== canvas ||
-    event.pointerType !== 'mouse'
-  )
-    return;
-  const scale = lookScale(camera.fov),
-    dx = event.movementX,
-    dy = event.movementY;
-  if (airView()) return; // vertical view: keyboard only, no mouse
-  if (localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon' && keys.KeyC) {
-    lookDelta(freeLook, dx, dy, scale);
-    return;
-  }
-  if (
-    (localPlayer.turret >= 0 || (localPlayer.vehicle && localPlayer.seat !== 'pilot')) &&
-    !localPlayer.respawnAt
-  ) {
-    turretAim.yaw -= dx * 0.003 * scale;
-    turretAim.pitch = clampTurretPitch(
-      turretAim.pitch - dy * 0.003 * scale,
-      localPlayer.seat === 'ventral'
-        ? -1.5
-        : localPlayer.vehicle?.type === 'helicopter'
-          ? HELI.minPitch
-          : localPlayer.vehicle?.type === 'tank'
-            ? -0.65
-            : -0.1,
-      localPlayer.seat === 'ventral'
-        ? -0.05
-        : localPlayer.vehicle?.type === 'helicopter'
-          ? HELI.maxPitch
-          : tankCannonSeat()
-            ? TANK_GUN_MAX_PITCH
-            : 1.35,
-    );
-    return;
-  }
-  if (localPlayer.onFoot || localPlayer.respawnAt) {
-    groundView.yaw -= dx * 0.005 * scale;
-    groundView.pitch = T.MathUtils.clamp(groundView.pitch + dy * 0.004 * scale, -1.52, 1.52);
-    return;
-  }
-  if (castorTopView()) {
-    moveTopCursor(topCursor, dx, dy, {
-      width: innerWidth,
-      height: innerHeight,
-      sensitivity: game.flightTuning.mouseSensitivity,
-    });
-    return;
-  }
-  if (keys.KeyC) {
-    lookDelta(freeLook, dx, dy, scale);
-    return;
-  }
-  {
-    rotateMouseAim(
-      T,
-      mouseDirection,
-      camera.quaternion,
-      dx,
-      game.flightTuning.invertY ? -dy : dy,
-      0.0026 * game.flightTuning.mouseSensitivity * scale,
-    );
-  }
-});
+addEventListener('pointermove', (event) => onWindowPointermove(event));
 canvas.addEventListener('pointerleave', () => {
   game.mousePrevious = null;
   game.aimMouse = null;
@@ -1788,56 +1244,7 @@ canvas.addEventListener('pointerleave', () => {
 canvas.addEventListener('mousemove', (e) => {
   game.aimMouse = [e.clientX, e.clientY];
 });
-canvas.addEventListener('mousedown', (event) => {
-  if (
-    game.placingEquipment &&
-    canCapture() &&
-    controlFocus.active &&
-    [0, 2].includes(event.button)
-  ) {
-    event.preventDefault();
-    if (event.button === 0) placePurchased();
-    else cancelPlacement();
-    return;
-  }
-  if (event.button === 0 && localPlayer.respawnAt && game.aimedPurgatory?.use()) {
-    event.preventDefault();
-    return;
-  }
-  if (event.button === 0 && useAimedPost()) {
-    event.preventDefault();
-    return;
-  }
-  if (event.button === 1 && !inHeaven() && groundDefenseUI.openWheel()) {
-    event.preventDefault();
-    return;
-  }
-  if (groundDefenseUI.radial) return;
-  if (
-    event.button === 2 &&
-    canCapture() &&
-    !localPlayer.respawnAt &&
-    (localPlayer.vehicle || localPlayer.turret >= 0)
-  ) {
-    event.preventDefault();
-    if (!controlFocus.active) captureMouse();
-    holdZoom.press(zoomScope());
-    return;
-  }
-  const action = flightClickAction(
-    { button: event.button, pointerType: 'mouse' },
-    { active: canCapture(), locked: controlFocus.active },
-  );
-  if (action === 'capture') captureMouse();
-  else if (action === 'fire' && debugTools.active) debugTools.press();
-  else if (action === 'fire' && groundDefenseUI.active) groundDefenseUI.press();
-  else if (
-    action === 'fire' &&
-    (!localPlayer.onFoot || localPlayer.turret >= 0 || !!localPlayer.vehicle) &&
-    !localPlayer.respawnAt
-  )
-    game.mouseFire = true;
-});
+canvas.addEventListener('mousedown', (event) => onCanvasMousedown(event));
 addEventListener('mouseup', (e) => {
   if (e.button === 0) {
     game.mouseFire = false;
@@ -1847,42 +1254,7 @@ addEventListener('mouseup', (e) => {
 });
 addEventListener('blur', () => groundDefenseUI.cancel());
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-canvas.addEventListener(
-  'wheel',
-  (e) => {
-    if (castorTopView() && controlFocus.active && canCapture()) {
-      e.preventDefault();
-      localPlayer.topViewHeight = zoomTopView(localPlayer.topViewHeight, e.deltaY);
-      return;
-    }
-    if (airView() && controlFocus.active && canCapture()) {
-      e.preventDefault();
-      localPlayer.airViewHeight = zoomAirView(localPlayer.airViewHeight, e.deltaY);
-      return;
-    }
-    if (
-      (game.stations[localPlayer.turret]?.kind === 'dcaHeavy' ||
-        (localPlayer.vehicle?.type === 'flaktruck' && localPlayer.seat === 'cannon')) &&
-      controlFocus.active &&
-      canCapture()
-    ) {
-      e.preventDefault();
-      localPlayer.mobileProximity = clampProximity(
-        localPlayer.mobileProximity - Math.sign(e.deltaY) * MOBILE_FUSE.step,
-      );
-      return;
-    }
-    if (game.stations[localPlayer.turret]?.kind === 'dca' && controlFocus.active) {
-      e.preventDefault();
-      localPlayer.flakRange = fuseRange(localPlayer.flakRange - Math.sign(e.deltaY) * FLAK.step);
-      return;
-    }
-    if (!game.joined || localPlayer.respawnAt || localPlayer.onFoot || !controlFocus.active) return;
-    e.preventDefault();
-    localPlayer.gas = T.MathUtils.clamp(localPlayer.gas - Math.sign(e.deltaY) * 0.05, 0, 1);
-  },
-  { passive: false },
-);
+canvas.addEventListener('wheel', (event) => onCanvasWheel(event), { passive: false });
 addEventListener('blur', releaseMouse);
 
 const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } = createHudFrame(game);
@@ -1921,59 +1293,7 @@ const UDP_OPEN_MS = 5000;
 const { accept } = createSnapshotAccept(game);
 
 renderPlanPicker();
-$('form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('join').disabled = true;
-  $('error').textContent = 'Connexion au salon…';
-  try {
-    const code = $('code').value.toUpperCase();
-    let resumeKey;
-    try {
-      resumeKey = sessionStorage.getItem('moucheron-identity:' + code);
-    } catch {}
-    const r = await api('join', {
-      name: $('name').value,
-      code,
-      resumeKey,
-      appearance: appearancePicker.value,
-      layout: activeLayout().id,
-    });
-    game.identityKey = r.resumeKey || null;
-    if (r.resumeKey)
-      try {
-        sessionStorage.setItem('moucheron-identity:' + code, r.resumeKey);
-      } catch {}
-    game.id = r.id;
-    if (!globalThis.MOUCHERON_UDP)
-      game.peerMotion = new PeerMotion({
-        self: game.id,
-        signal: (to, message) => api('signal', { id: game.id, to, message }),
-        onMotion: (peer, state, time, seq, captured) =>
-          track(peer).push(state, time, seq, 'rtc', captured),
-      });
-    game.room = r.snapshot.code;
-    spawnPos.fromArray(r.state.p);
-    game.me.position.copy(spawnPos);
-    vel.fromArray(r.state.v);
-    localStorage.setItem('moucheron-name', $('name').value);
-    game.joined = true;
-    localPlayer.onFoot = true;
-    appearancePicker.stop();
-    resetMouseAim();
-    accept(r.snapshot);
-    $('lobby').classList.add('hidden');
-    $('shade').classList.add('hidden');
-    $('sceneLabel').classList.add('hidden');
-    $('hud').classList.remove('hidden');
-    history.replaceState({}, '', '?room=' + game.room);
-    camera.position.copy(game.me.position).add(new T.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
-    captureMouse();
-  } catch (err) {
-    $('error').textContent = err.message;
-  } finally {
-    $('join').disabled = false;
-  }
-});
+$('form').addEventListener('submit', (event) => onFormSubmit(event));
 const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse });
 const forecastScene = new WaveForecastScene(T, scene, textLabel);
 const groundDefenseUI = new GroundDefenseUI({
@@ -2058,237 +1378,7 @@ function launchWave() {
   if (game.snap.preparation) return action('start', { preparation: game.snap.preparation.id });
 }
 $('start').onclick = launchWave;
-addEventListener('keydown', (event) => {
-  if ($('changelogDialog').open || $('waveCouncil').open) return; // Escape closes the native dialog.
-  if (event.code === 'Escape' && flightTuningUI.opened) {
-    flightTuningUI.close(false);
-    return;
-  }
-  if (!game.joined || game.spectating) return;
-  if (event.code === 'Escape') {
-    groundDefenseUI.cancel();
-    debugTools.cancel();
-    if (purchaseUI.opened) {
-      purchaseUI.close();
-      return;
-    }
-    if (vipUI.opened) {
-      vipUI.close();
-      return;
-    }
-    if (upgradeUI.opened) {
-      upgradeUI.close();
-      return;
-    }
-    if (bedUI.opened) {
-      bedUI.close();
-      return;
-    }
-    if (bankUI.opened) {
-      bankUI.close();
-      return;
-    }
-    cancelPlacement();
-    $('shop').classList.add('hidden');
-    releaseMouse();
-    if (sheetOpen('papers')) $('paperClose').click();
-    return;
-  }
-  if (
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) ||
-    event.target.isContentEditable ||
-    event.metaKey ||
-    event.altKey
-  )
-    return;
-  const interactionKey = gameKey(event);
-  if (event.code === 'Tab' && !event.repeat && !waveCouncil.button.hidden && canCapture()) {
-    event.preventDefault();
-    waveCouncil.button.click();
-    return;
-  }
-  if (interactionKey === 'KeyN' && !event.repeat) {
-    event.preventDefault();
-    toggleBank();
-    return;
-  }
-  if (
-    flightTuningUI.opened ||
-    bankUI.opened ||
-    bedUI.opened ||
-    purchaseUI.opened ||
-    vipUI.opened ||
-    upgradeUI.opened
-  )
-    return;
-  if (interactionKey === 'KeyG') {
-    if (!event.repeat && heavenRefuses()) return;
-    if (groundDefenseUI.handleWheelKey(interactionKey, true, event.repeat)) event.preventDefault();
-    return;
-  }
-  // Build tools: the click places (src/defenses/client/ground-defense-ui.ts); R orients, except from
-  // the Castor volant, whose drops follow the helicopter's heading.
-  if (groundDefenseUI.active && canCapture() && interactionKey === 'KeyR') {
-    event.preventDefault();
-    if (!event.repeat && localPlayer.vehicle?.type !== 'flyingcastor')
-      groundDefenseUI.rotation += Math.PI / 4;
-    return;
-  }
-  if (interactionKey === 'KeyV' && localPlayer.vehicle?.type === 'flyingcastor' && !event.repeat) {
-    event.preventDefault();
-    localPlayer.airViewOn = !localPlayer.airViewOn;
-    if (!localPlayer.airViewOn) resetMouseAim();
-    notify(
-      localPlayer.airViewOn
-        ? 'Vue verticale · ' +
-            (localPlayer.seat === 'pilot'
-              ? 'pilotage au clavier, A/E : tourner'
-              : 'largage sous l’appareil')
-        : 'Vue de vol du Castor volant',
-      2,
-    );
-    return;
-  }
-  if (interactionKey === 'KeyV' && localPlayer.vehicle?.type === 'castor' && !event.repeat) {
-    event.preventDefault();
-    localPlayer.castorTacticalView = !localPlayer.castorTacticalView;
-    resetTopCursor(topCursor);
-    notify(
-      localPlayer.castorTacticalView
-        ? 'Vue de dessus · la souris déplace le viseur au sol'
-        : 'Vue de conduite du Castor',
-      2,
-    );
-    return;
-  }
-  const exitAction = equipmentExitAction({
-    key: interactionKey,
-    repeat: event.repeat,
-    vehicle: localPlayer.vehicle,
-    turret: localPlayer.turret,
-    dead: !!localPlayer.respawnAt,
-    formOpen: sheetOpen('papers'),
-  });
-  if (exitAction) {
-    event.preventDefault();
-    vehicleAction(exitAction, { state: localMotion() });
-    return;
-  }
-  if (interactionKey === 'KeyP' && !localPlayer.respawnAt && !event.repeat) {
-    event.preventDefault();
-    toggleShop();
-    return;
-  }
-  // Space on foot: open the parachute when falling, else jump (office and purgatory).
-  let jumped = false;
-  if (
-    interactionKey === 'Space' &&
-    !event.repeat &&
-    localPlayer.respawnAt &&
-    game.soulArena &&
-    !sheetOpen('papers') &&
-    $('flightSettingsPanel').classList.contains('hidden') &&
-    (jumped = jumpPurgatory())
-  ) {
-    event.preventDefault();
-    sound.play('dash', camera.position, { ref: 8 });
-    return;
-  }
-  if (
-    interactionKey === 'Space' &&
-    !event.repeat &&
-    localPlayer.onFoot &&
-    !localPlayer.vehicle &&
-    localPlayer.turret < 0 &&
-    !localPlayer.respawnAt &&
-    !sheetOpen('papers') &&
-    !sheetOpen('bedPanel') &&
-    !sheetOpen('purchasePanel') &&
-    $('flightSettingsPanel').classList.contains('hidden') &&
-    $('bank').classList.contains('hidden') &&
-    $('shop').classList.contains('hidden') &&
-    (toggleParachute(selfBase()) || (jumped = jumpWalker(selfBase())))
-  ) {
-    event.preventDefault();
-    sound.play('dash', camera.position, { ref: 8 });
-    if (jumped) return;
-    notify(
-      selfBase().parachute
-        ? 'Parachute ouvert · Espace pour replier'
-        : 'Chute libre · Espace pour ouvrir',
-      2,
-    );
-    return;
-  }
-  if (
-    /^Digit[1-7]$/.test(event.code) &&
-    !event.repeat &&
-    canCapture() &&
-    localPlayer.vehicle &&
-    !localPlayer.respawnAt
-  ) {
-    const seat = VEHICLES[localPlayer.vehicle.type].seats[Number(event.code.slice(-1)) - 1];
-    if (seat && seat !== localPlayer.seat) {
-      event.preventDefault();
-      action('seat-request', { seat });
-    }
-    return;
-  }
-  if (!controlFocus.active) return;
-  const code = interactionKey;
-  const contextual = contextKey(
-    { type: localPlayer.vehicle?.type, seat: localPlayer.seat, turret: localPlayer.turret >= 0 },
-    code,
-  );
-  if (contextual) {
-    event.preventDefault();
-    // Held key: advanceFuse() sweeps the distance every frame until release.
-    keyBindings.set(event.code, code);
-    keys[code] = true;
-    return;
-  }
-  keyBindings.set(event.code, code);
-  if (
-    [
-      'ArrowUp',
-      'ArrowDown',
-      'ArrowLeft',
-      'ArrowRight',
-      'Space',
-      'KeyZ',
-      'KeyW',
-      'KeyS',
-      'KeyQ',
-      'KeyD',
-      'KeyA',
-      'KeyE',
-      'KeyC',
-      'ShiftLeft',
-      'ShiftRight',
-      'ControlLeft',
-      'ControlRight',
-    ].includes(code)
-  )
-    event.preventDefault();
-  keys[code] = true;
-
-  if (
-    game.stations[localPlayer.turret]?.kind === 'dca' &&
-    ['BracketLeft', 'BracketRight'].includes(code)
-  ) {
-    localPlayer.flakRange = fuseRange(
-      localPlayer.flakRange + (code === 'BracketRight' ? FLAK.step : -FLAK.step),
-    );
-  }
-  // R changes the tank gun's shell (HE ↔ AP); it never kills (former test shortcut).
-  if (code === 'KeyR' && !event.repeat && tankCannonSeat()) {
-    const ammo = localPlayer.vehicle.supplies?.ammo || {};
-    localPlayer.selectedShell =
-      availableShell(ammo, localPlayer.selectedShell === 'he' ? 'ap' : 'he') ||
-      localPlayer.selectedShell;
-  }
-  if (code === 'Space' && !event.repeat) contextHUD.reveal();
-});
+addEventListener('keydown', (event) => onWindowKeydown(event));
 addEventListener('keyup', (event) => {
   const code = keyBindings.get(event.code) || gameKey(event);
   if (groundDefenseUI.handleWheelKey(code, false)) event.preventDefault();
@@ -2664,204 +1754,8 @@ const meTarget = {
     game.me.quaternion.set(p[3], p[4], p[5], p[6]);
   },
 };
-function frame(now) {
-  requestAnimationFrame(frame);
-  game.frameIndex++;
-  const dt = Math.min(Math.max(0, (now - game.prev) / 1000), 0.25);
-  game.prev = now;
-  const zoomFov = holdZoom.fov(zoomScope());
-  if (camera.fov !== zoomFov) {
-    camera.fov = zoomFov;
-    camera.updateProjectionMatrix();
-  }
-  groundDefenseUI.update();
-  if (!localPlayer.respawnAt)
-    for (const round of groundDefenseUI.takeGatlingShots())
-      sentryShotVisual(round.id, round.target, null, true);
-  forecastScene.update(
-    game.snap,
-    groundDefenseUI.active && groundDefenseUI.enabled() ? groundDefenseUI.candidate : null,
-    now,
-  );
-  hitEffects.update(dt, camera);
-  bloodEffects.update(dt);
-  combatEffects.update(dt, camera);
-  crashEffects.update(dt, solids());
-  if (game.joined) {
-    renderDeliveries();
-    enemies(Date.now());
-    updateOthers(dt);
-    engineSmoke.update(dt);
-    airRibbons.update(dt, camera);
-    updateOrdnance(dt);
-    game.acc += dt;
-    // The vehicle I drive is shown between its last two physics steps (src/engine/net/render-interpolation.ts):
-    // the screen's frames and the 120 Hz steps do not line up, and the raw last step stutters.
-    meView.restore(meTarget);
-    const smooth =
-      !!localPlayer.vehicle &&
-      !localPlayer.onFoot &&
-      !localPlayer.respawnAt &&
-      localPlayer.seat === 'pilot';
-    if (!smooth) meView.reset();
-    while (game.acc >= 1 / 120) {
-      if (smooth) meView.step(meTarget, () => physics(1 / 120));
-      else physics(1 / 120);
-      game.acc -= 1 / 120;
-    }
-    if (smooth && !localPlayer.onFoot && !localPlayer.respawnAt && localPlayer.vehicle)
-      meView.show(meTarget, game.acc * 120);
-    if (localPlayer.turret >= 0) {
-      $('crosshair').classList.remove('hidden');
-      $('crosshair').classList.remove('offscreen');
-    }
-    if (!localPlayer.respawnAt && now > game.msgUntil)
-      $('notice').textContent = controlFocus.active
-        ? ''
-        : 'Curseur libre · Cliquez dans le décor pour reprendre';
-    if (localPlayer.vehicle && !localPlayer.onFoot && !localPlayer.respawnAt) {
-      const assisted = true;
-      if (assisted) mouseCameraRotation(T, mouseDirection, mouseCameraQ, dt);
-      else if (controlFocus.active && !keys.KeyC) {
-        mouseDirection.set(0, 0, -1).applyQuaternion(game.me.quaternion);
-        mouseCameraQ.copy(game.me.quaternion);
-      }
-      if (!keys.KeyC || !controlFocus.active) {
-        freeLook.yaw *= Math.exp(-12 * dt);
-        freeLook.pitch *= Math.exp(-12 * dt);
-      }
-      const baseQ = assisted ? mouseCameraQ : game.me.quaternion;
-      const orbit = baseQ
-        .clone()
-        .multiply(
-          new T.Quaternion().setFromEuler(new T.Euler(freeLook.pitch, freeLook.yaw, 0, 'YXZ')),
-        );
-      if (airView()) airViewCamera(dt);
-      else if (castorTopView()) {
-        const pose = topViewPose(T, game.me.position, localPlayer.topViewHeight);
-        followMoving(camera.position, pose.eye, new T.Vector3(vel.x, 0, vel.z), 10, dt);
-        camera.up.lerp(pose.up, 1 - Math.exp(-10 * dt)).normalize();
-        camera.lookAt(pose.target);
-        camera.updateMatrixWorld();
-        // The light machine gun fires at the floor point under the cursor.
-        const ground = topViewGroundPoint(
-          T,
-          camera,
-          topCursor,
-          game.me.position.y - VEHICLES.castor.gear,
-        );
-        if (ground) {
-          ground.y += MAP.metres(0.5);
-          const from = game.me.position.clone().add(new T.Vector3(0, 2 * ACTOR_UNIT, 0));
-          if (ground.distanceToSquared(from) > 1e-10)
-            mouseDirection.copy(ground.sub(from).normalize());
-        }
-      } else {
-        const offset = (
-          localPlayer.vehicle?.type === 'flyingcastor'
-            ? new T.Vector3(0, 7, 21)
-            : new T.Vector3(0, localPlayer.vehicle?.type === 'castor' ? 6 : 3.5, 11)
-        )
-          .multiplyScalar(ACTOR_UNIT)
-          .applyQuaternion(orbit);
-        followClear(game.me.position, game.me.position.clone().add(offset), vel, dt);
-        camera.up.set(0, 1, 0).applyQuaternion(orbit);
-        camera.lookAt(
-          game.me.position
-            .clone()
-            .add(new T.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
-        );
-      }
-    }
-    updateAimHUD();
-    $('speed').textContent = formatSpeed(vel.length());
-    $('alt').textContent = formatDistance(game.me.position.y);
-    $('gas').textContent = Math.round(localPlayer.gas * 100);
-    $('health').textContent = Math.max(0, Math.round(localPlayer.hp)) + ' PV';
-    $('hpbar').style.width = (localPlayer.hp / vehicleMaxHP(localPlayer.vehicle?.type)) * 100 + '%';
-    networkStatus();
-    drawRadar();
-    updateCountdown();
-  } else {
-    $('altitudeFog').style.opacity = 0;
-    serviceZones.update([]);
-    engineSmoke.clear();
-    airRibbons.clear();
-    const lobbyBase = OFFICE_LAYOUT.base;
-    camera.position.set(
-      lobbyBase.originX + 0.15 + Math.sin(now * 0.00008) * 0.08,
-      lobbyBase.deckY + 0.18,
-      lobbyBase.originZ + 0.47,
-    );
-    camera.lookAt(lobbyBase.originX, lobbyBase.deckY + 0.01, lobbyBase.originZ - 0.08);
-    game.me.userData.prop.rotation.z += dt * 15;
-  }
-  stepProjectiles(dt);
-  flushRapidImpacts(now);
-  if (localPlayer.respawnAt) {
-    $('mouseAim').classList.add('hidden');
-    $('mouseHint').classList.add('hidden');
-    canvas.classList.remove('mouseFlight');
-  }
-  if (game.joined) updateBaseWorld(dt, now);
-  updateVehicles(dt);
-  updatePlacement();
-  updateDebugTools();
-  for (const model of turrets) if (model?.userData.dish) animateRadar(model, dt, game.joined);
-  updateFallingEnemies(dt);
-  updateContextHUD();
-  midgeBatch.flush(insects, now);
-  walkerBatch.flush(insects);
-  flyerBatch.flush(insects, now);
-  tracerPool.flush();
-  // One world, one scene (src/office/arena-frame.ts): the camera's altitude chooses whether
-  // the office or Saint Pierre's sky is drawn (src/office/sky-passage.ts).
-  trackSelfPosition();
-  updateDeathSequence(dt);
-  const dead = !!localPlayer.respawnAt && !!game.soulBody && !game.spectating;
-  if (dead) {
-    physicalPurgatory(dt, now);
-    updateAimedPurgatory();
-  }
-  const view =
-    game.spectating && game.observationCamera ? game.observationCamera : dead ? purgCamera : camera;
-  const sky = game.joined && inSky(view.position.y);
-  setSkyView(sky);
-  // The queue's souls, Saint Pierre and the guard, seen from the sky by the living.
-  if (sky && !dead) observedPurgatory(dt);
-  $('altitudeFog').style.opacity = game.joined && !dead ? passageWhiteness(view.position.y) : 0;
-  if (sky) purgatory.prerender(renderer, view);
-  renderer.render(scene, view);
-  if (dead) {
-    postSelection.color = game.aimedPurgatory ? SIGNAL_COLOR : null;
-    postSelection.render(scene, view);
-  }
-  appearancePicker.draw(renderer, dt);
-  // Outline of the aimed post, over the office frame only (src/vehicles/post-highlight.ts).
-  if (!game.spectating && !localPlayer.respawnAt) postSelection.render(scene, camera);
-  fpsCounter.draw(renderer, dt);
-  updateAudio();
-  gunSalvos.update(
-    !game.spectating &&
-      canCapture() &&
-      localPlayer.vehicle?.type === 'spitfire' &&
-      !localPlayer.respawnAt
-      ? localPlayer.vehicle.id + ':' + localPlayer.seat
-      : null,
-    now,
-    (index) => {
-      const node = game.me.userData.muzzles[index];
-      game.me.updateWorldMatrix(true, true);
-      bullet(
-        node.getWorldPosition(new T.Vector3()),
-        spreadDirection(T, new T.Vector3(0, 0, -1).applyQuaternion(game.me.quaternion)),
-        vehicleColor(localPlayer.vehicle),
-        true,
-      );
-    },
-  );
-  updateTankReticle();
-}
+const { frame } = createFrame(game);
+
 requestAnimationFrame(frame);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;

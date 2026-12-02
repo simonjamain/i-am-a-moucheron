@@ -1,0 +1,244 @@
+// @ts-nocheck -- moved as is from client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { ACTOR_UNIT } from '../../common/scale.ts';
+import { MAP } from '../../common/scale.ts';
+import { OFFICE_LAYOUT } from '../../office/layout.ts';
+import { SIGNAL_COLOR } from '../../vehicles/post-highlight.ts';
+import * as T from 'three/webgpu';
+import { VEHICLES } from '../../vehicles/fleet.ts';
+import { animateRadar } from '../../economy/client/station-model.ts';
+import { followMoving } from '../../player/camera-follow.ts';
+import { formatDistance } from '../../common/units.ts';
+import { formatSpeed } from '../../common/units.ts';
+import { inSky } from '../../office/sky-passage.ts';
+import { mouseCameraRotation } from '../../vehicles/mouse-flight.ts';
+import { passageWhiteness } from '../../office/sky-passage.ts';
+import { spreadDirection } from '../../combat/combat.ts';
+import { topViewGroundPoint } from '../../vehicles/castor-top-view.ts';
+import { topViewPose } from '../../vehicles/castor-top-view.ts';
+import { vehicleMaxHP } from '../../vehicles/fleet.ts';
+
+/** What these functions read from the game: $, airRibbons, airView, airViewCamera, appearancePicker, bloodEffects, bullet, camera, canCapture, canvas, castorTopView, combatEffects, controlFocus, crashEffects, drawRadar, enemies, engineSmoke, flushRapidImpacts, flyerBatch, followClear, forecastScene, fpsCounter, freeLook, groundDefenseUI, gunSalvos, hitEffects, holdZoom, insects, keys, localPlayer, meTarget, meView, midgeBatch, mouseCameraQ, mouseDirection, networkStatus, observedPurgatory, physicalPurgatory, physics, postSelection, purgCamera, purgatory, renderDeliveries, renderer, scene, sentryShotVisual, serviceZones, setSkyView, solids, stepProjectiles, topCursor, tracerPool, trackSelfPosition, turrets, updateAimHUD, updateAimedPurgatory, updateAudio, updateBaseWorld, updateContextHUD, updateCountdown, updateDeathSequence, updateDebugTools, updateFallingEnemies, updateOrdnance, updateOthers, updatePlacement, updateTankReticle, updateVehicles, vehicleColor, vel, walkerBatch, zoomScope. */
+export function createFrame(ctx) {
+  function frame(now) {
+    requestAnimationFrame(frame);
+    ctx.frameIndex++;
+    const dt = Math.min(Math.max(0, (now - ctx.prev) / 1000), 0.25);
+    ctx.prev = now;
+    const zoomFov = ctx.holdZoom.fov(ctx.zoomScope());
+    if (ctx.camera.fov !== zoomFov) {
+      ctx.camera.fov = zoomFov;
+      ctx.camera.updateProjectionMatrix();
+    }
+    ctx.groundDefenseUI.update();
+    if (!ctx.localPlayer.respawnAt)
+      for (const round of ctx.groundDefenseUI.takeGatlingShots())
+        ctx.sentryShotVisual(round.id, round.target, null, true);
+    ctx.forecastScene.update(
+      ctx.snap,
+      ctx.groundDefenseUI.active && ctx.groundDefenseUI.enabled()
+        ? ctx.groundDefenseUI.candidate
+        : null,
+      now,
+    );
+    ctx.hitEffects.update(dt, ctx.camera);
+    ctx.bloodEffects.update(dt);
+    ctx.combatEffects.update(dt, ctx.camera);
+    ctx.crashEffects.update(dt, ctx.solids());
+    if (ctx.joined) {
+      ctx.renderDeliveries();
+      ctx.enemies(Date.now());
+      ctx.updateOthers(dt);
+      ctx.engineSmoke.update(dt);
+      ctx.airRibbons.update(dt, ctx.camera);
+      ctx.updateOrdnance(dt);
+      ctx.acc += dt;
+      // The vehicle I drive is shown between its last two physics steps (src/engine/net/render-interpolation.ts):
+      // the screen's frames and the 120 Hz steps do not line up, and the raw last step stutters.
+      ctx.meView.restore(ctx.meTarget);
+      const smooth =
+        !!ctx.localPlayer.vehicle &&
+        !ctx.localPlayer.onFoot &&
+        !ctx.localPlayer.respawnAt &&
+        ctx.localPlayer.seat === 'pilot';
+      if (!smooth) ctx.meView.reset();
+      while (ctx.acc >= 1 / 120) {
+        if (smooth) ctx.meView.step(ctx.meTarget, () => ctx.physics(1 / 120));
+        else ctx.physics(1 / 120);
+        ctx.acc -= 1 / 120;
+      }
+      if (
+        smooth &&
+        !ctx.localPlayer.onFoot &&
+        !ctx.localPlayer.respawnAt &&
+        ctx.localPlayer.vehicle
+      )
+        ctx.meView.show(ctx.meTarget, ctx.acc * 120);
+      if (ctx.localPlayer.turret >= 0) {
+        ctx.$('crosshair').classList.remove('hidden');
+        ctx.$('crosshair').classList.remove('offscreen');
+      }
+      if (!ctx.localPlayer.respawnAt && now > ctx.msgUntil)
+        ctx.$('notice').textContent = ctx.controlFocus.active
+          ? ''
+          : 'Curseur libre · Cliquez dans le décor pour reprendre';
+      if (ctx.localPlayer.vehicle && !ctx.localPlayer.onFoot && !ctx.localPlayer.respawnAt) {
+        const assisted = true;
+        if (assisted) mouseCameraRotation(T, ctx.mouseDirection, ctx.mouseCameraQ, dt);
+        else if (ctx.controlFocus.active && !ctx.keys.KeyC) {
+          ctx.mouseDirection.set(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+          ctx.mouseCameraQ.copy(ctx.me.quaternion);
+        }
+        if (!ctx.keys.KeyC || !ctx.controlFocus.active) {
+          ctx.freeLook.yaw *= Math.exp(-12 * dt);
+          ctx.freeLook.pitch *= Math.exp(-12 * dt);
+        }
+        const baseQ = assisted ? ctx.mouseCameraQ : ctx.me.quaternion;
+        const orbit = baseQ
+          .clone()
+          .multiply(
+            new T.Quaternion().setFromEuler(
+              new T.Euler(ctx.freeLook.pitch, ctx.freeLook.yaw, 0, 'YXZ'),
+            ),
+          );
+        if (ctx.airView()) ctx.airViewCamera(dt);
+        else if (ctx.castorTopView()) {
+          const pose = topViewPose(T, ctx.me.position, ctx.localPlayer.topViewHeight);
+          followMoving(
+            ctx.camera.position,
+            pose.eye,
+            new T.Vector3(ctx.vel.x, 0, ctx.vel.z),
+            10,
+            dt,
+          );
+          ctx.camera.up.lerp(pose.up, 1 - Math.exp(-10 * dt)).normalize();
+          ctx.camera.lookAt(pose.target);
+          ctx.camera.updateMatrixWorld();
+          // The light machine gun fires at the floor point under the cursor.
+          const ground = topViewGroundPoint(
+            T,
+            ctx.camera,
+            ctx.topCursor,
+            ctx.me.position.y - VEHICLES.castor.gear,
+          );
+          if (ground) {
+            ground.y += MAP.metres(0.5);
+            const from = ctx.me.position.clone().add(new T.Vector3(0, 2 * ACTOR_UNIT, 0));
+            if (ground.distanceToSquared(from) > 1e-10)
+              ctx.mouseDirection.copy(ground.sub(from).normalize());
+          }
+        } else {
+          const offset = (
+            ctx.localPlayer.vehicle?.type === 'flyingcastor'
+              ? new T.Vector3(0, 7, 21)
+              : new T.Vector3(0, ctx.localPlayer.vehicle?.type === 'castor' ? 6 : 3.5, 11)
+          )
+            .multiplyScalar(ACTOR_UNIT)
+            .applyQuaternion(orbit);
+          ctx.followClear(ctx.me.position, ctx.me.position.clone().add(offset), ctx.vel, dt);
+          ctx.camera.up.set(0, 1, 0).applyQuaternion(orbit);
+          ctx.camera.lookAt(
+            ctx.me.position
+              .clone()
+              .add(new T.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
+          );
+        }
+      }
+      ctx.updateAimHUD();
+      ctx.$('speed').textContent = formatSpeed(ctx.vel.length());
+      ctx.$('alt').textContent = formatDistance(ctx.me.position.y);
+      ctx.$('gas').textContent = Math.round(ctx.localPlayer.gas * 100);
+      ctx.$('health').textContent = Math.max(0, Math.round(ctx.localPlayer.hp)) + ' PV';
+      ctx.$('hpbar').style.width =
+        (ctx.localPlayer.hp / vehicleMaxHP(ctx.localPlayer.vehicle?.type)) * 100 + '%';
+      ctx.networkStatus();
+      ctx.drawRadar();
+      ctx.updateCountdown();
+    } else {
+      ctx.$('altitudeFog').style.opacity = 0;
+      ctx.serviceZones.update([]);
+      ctx.engineSmoke.clear();
+      ctx.airRibbons.clear();
+      const lobbyBase = OFFICE_LAYOUT.base;
+      ctx.camera.position.set(
+        lobbyBase.originX + 0.15 + Math.sin(now * 0.00008) * 0.08,
+        lobbyBase.deckY + 0.18,
+        lobbyBase.originZ + 0.47,
+      );
+      ctx.camera.lookAt(lobbyBase.originX, lobbyBase.deckY + 0.01, lobbyBase.originZ - 0.08);
+      ctx.me.userData.prop.rotation.z += dt * 15;
+    }
+    ctx.stepProjectiles(dt);
+    ctx.flushRapidImpacts(now);
+    if (ctx.localPlayer.respawnAt) {
+      ctx.$('mouseAim').classList.add('hidden');
+      ctx.$('mouseHint').classList.add('hidden');
+      ctx.canvas.classList.remove('mouseFlight');
+    }
+    if (ctx.joined) ctx.updateBaseWorld(dt, now);
+    ctx.updateVehicles(dt);
+    ctx.updatePlacement();
+    ctx.updateDebugTools();
+    for (const model of ctx.turrets) if (model?.userData.dish) animateRadar(model, dt, ctx.joined);
+    ctx.updateFallingEnemies(dt);
+    ctx.updateContextHUD();
+    ctx.midgeBatch.flush(ctx.insects, now);
+    ctx.walkerBatch.flush(ctx.insects);
+    ctx.flyerBatch.flush(ctx.insects, now);
+    ctx.tracerPool.flush();
+    // One world, one scene (src/office/arena-frame.ts): the camera's altitude chooses whether
+    // the office or Saint Pierre's sky is drawn (src/office/sky-passage.ts).
+    ctx.trackSelfPosition();
+    ctx.updateDeathSequence(dt);
+    const dead = !!ctx.localPlayer.respawnAt && !!ctx.soulBody && !ctx.spectating;
+    if (dead) {
+      ctx.physicalPurgatory(dt, now);
+      ctx.updateAimedPurgatory();
+    }
+    const view =
+      ctx.spectating && ctx.observationCamera
+        ? ctx.observationCamera
+        : dead
+          ? ctx.purgCamera
+          : ctx.camera;
+    const sky = ctx.joined && inSky(view.position.y);
+    ctx.setSkyView(sky);
+    // The queue's souls, Saint Pierre and the guard, seen from the sky by the living.
+    if (sky && !dead) ctx.observedPurgatory(dt);
+    ctx.$('altitudeFog').style.opacity =
+      ctx.joined && !dead ? passageWhiteness(view.position.y) : 0;
+    if (sky) ctx.purgatory.prerender(ctx.renderer, view);
+    ctx.renderer.render(ctx.scene, view);
+    if (dead) {
+      ctx.postSelection.color = ctx.aimedPurgatory ? SIGNAL_COLOR : null;
+      ctx.postSelection.render(ctx.scene, view);
+    }
+    ctx.appearancePicker.draw(ctx.renderer, dt);
+    // Outline of the aimed post, over the office frame only (src/vehicles/post-highlight.ts).
+    if (!ctx.spectating && !ctx.localPlayer.respawnAt)
+      ctx.postSelection.render(ctx.scene, ctx.camera);
+    ctx.fpsCounter.draw(ctx.renderer, dt);
+    ctx.updateAudio();
+    ctx.gunSalvos.update(
+      !ctx.spectating &&
+        ctx.canCapture() &&
+        ctx.localPlayer.vehicle?.type === 'spitfire' &&
+        !ctx.localPlayer.respawnAt
+        ? ctx.localPlayer.vehicle.id + ':' + ctx.localPlayer.seat
+        : null,
+      now,
+      (index) => {
+        const node = ctx.me.userData.muzzles[index];
+        ctx.me.updateWorldMatrix(true, true);
+        ctx.bullet(
+          node.getWorldPosition(new T.Vector3()),
+          spreadDirection(T, new T.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion)),
+          ctx.vehicleColor(ctx.localPlayer.vehicle),
+          true,
+        );
+      },
+    );
+    ctx.updateTankReticle();
+  }
+  return { frame };
+}
