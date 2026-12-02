@@ -123,9 +123,15 @@ Prochaines tranches, dans l'ordre :
    `src/app/client/accept-snapshot.ts` ; les 95 `let` restants deviennent des propriétés de
    `game` (ex-`clientState`), qui ne garde des accesseurs que pour constantes et fonctions.
    `client.js` : 7 248 → 4 767 lignes.
-7. Suite : clavier et souris (gestionnaires d'événements de haut niveau, que l'outil ne
-   déplace pas encore), `frame`, `updateAudio`, `updateAimedPost`, `updateBaseWorld`, réseau
-   (`openConnection`, `api`, `networkStatus`). Puis typer les modules en `@ts-nocheck`.
+7. Fait en 5j : son (`src/sound/client/audio-frame.ts`), monde de la base
+   (`src/office/client/base-world.ts`), visée des postes (`src/vehicles/client/post-aim.ts`),
+   mort et réapparition (`src/player/client/death-sequence.ts`, `life.ts`), reste du combat
+   (`src/combat/client/combat-frame.ts`), embarquement et état des engins
+   (`src/vehicles/client/boarding.ts`), achats et signature (`src/economy/client/purchase.ts`),
+   connexion (`src/app/client/connection.ts`). `client.js` : 3 310 lignes.
+8. Suite : `frame` et les gestionnaires clavier et souris (instructions de haut niveau, que
+   l'outil ne déplace pas encore), puis typer les modules en `@ts-nocheck` un par un, puis les
+   systèmes ECS du client (les modules `*-frame.ts` deviennent des systèmes d'un `Schedule`).
 
 ## Outillage
 
