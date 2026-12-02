@@ -1,4 +1,3 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -9,8 +8,8 @@ import { insectScale } from '../insect-status.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 
 /** What these functions read from the game: $, camera, clockOffset, currentRoster, disposeCorpse, entryNoticeWave, fallingEnemies, flyerBatch, groundMotion, insect, insectBoxes, insectStatus, insects, localEnemyDamage, localKills, localPlayer, midgeBatch, midgeForward, midgeHeading, midgeTarget, notify, scene, serverClock, snap, solids, sound, walkerBatch. */
-export function createEnemyFrame(ctx) {
-  function enemies(now) {
+export function createEnemyFrame(ctx: any) {
+  function enemies(now: any) {
     if (!ctx.snap) return;
     // Smoothed, monotonic server time: re-anchoring on each reply made swarms
     // jump by the variation of its transit time (see server-clock.js).
@@ -34,7 +33,7 @@ export function createEnemyFrame(ctx) {
       let g = ctx.insects.get(i);
       if (g && (g.userData.enemyWave !== ctx.snap.wave || g.userData.enemyType !== profile.type)) {
         ctx.scene.remove(g);
-        g.traverse((o) => o.geometry?.dispose());
+        g.traverse((o: any) => o.geometry?.dispose());
         for (const material of g.userData.disposables || []) material.dispose();
         ctx.insects.delete(i);
         g = null;
@@ -118,7 +117,8 @@ export function createEnemyFrame(ctx) {
       // Rigged midge outside the GPU batch (no WebGL): pose its flight cycle.
       g.userData.flight?.animate(now, profile.phase);
       g.userData.wings.forEach(
-        (w, j) => (w.rotation.z = Math.sin(now * 0.065 + profile.phase) * (j ? 1 : -1) * 0.65),
+        (w: any, j: any) =>
+          (w.rotation.z = Math.sin(now * 0.065 + profile.phase) * (j ? 1 : -1) * 0.65),
       );
     }
     for (const [i, g] of ctx.insects)
@@ -134,11 +134,11 @@ export function createEnemyFrame(ctx) {
           insectScale(profile.type, 1, profile.size),
         );
       }
-    ctx.insectStatus.keep(new Set([...active].filter((i) => !roster[i].dummy)));
+    ctx.insectStatus.keep(new Set([...active].filter((i: any) => !roster[i].dummy)));
     for (const [i, g] of ctx.insects)
       if (!active.has(i)) {
         ctx.scene.remove(g);
-        g.traverse((o) => o.geometry?.dispose());
+        g.traverse((o: any) => o.geometry?.dispose());
         for (const material of g.userData.disposables || []) material.dispose();
         ctx.insects.delete(i);
       }
@@ -148,7 +148,7 @@ export function createEnemyFrame(ctx) {
         ? 'Ennemis restants'
         : 'Aucun ennemi restant';
   }
-  function fallEnemy(enemy) {
+  function fallEnemy(enemy: any) {
     let g = ctx.insects.get(enemy);
     if (!g) return;
     ctx.insects.delete(enemy);
@@ -165,7 +165,7 @@ export function createEnemyFrame(ctx) {
       g = corpse;
     }
     const clones = new Map();
-    g.traverse((o) => {
+    g.traverse((o: any) => {
       if (o.isMesh) {
         if (!clones.has(o.material)) {
           const m = o.material.clone();
@@ -193,7 +193,7 @@ export function createEnemyFrame(ctx) {
     });
     while (ctx.fallingEnemies.length > 80) ctx.disposeCorpse(ctx.fallingEnemies.shift());
   }
-  function updateFallingEnemies(dt) {
+  function updateFallingEnemies(dt: any) {
     for (let i = ctx.fallingEnemies.length - 1; i >= 0; i--) {
       const c = ctx.fallingEnemies[i];
       c.age += dt;

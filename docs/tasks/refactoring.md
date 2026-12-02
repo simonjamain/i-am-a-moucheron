@@ -69,6 +69,14 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
 
 ## Dette connue
 
+- **Typage des modules extraits** : `annotate-any.mjs` a mis `: any` sur leurs paramètres (et
+  `this: any` sur les méthodes de `Game` déplacées). `frame.ts`, `enemy-frame.ts`,
+  `base-world.ts`, `death-sequence.ts` et `life.ts` sont vérifiés par `tsc` ; les 21 autres
+  gardent `// @ts-nocheck` pour 126 erreurs de précision (objets littéraux complétés après
+  coup, index par chaîne, `this` non typé). Pour en reprendre un : retirer la ligne, lancer
+  `npm run typecheck`, corriger. Le typage a déjà trouvé un troisième argument mort passé à
+  `vehicleAccess` (client et serveur), retiré.
+
 - `src/app/server/udp-native.test.mjs` a échoué deux fois sur la suite complète, sans trace ;
   cause probable : ses plages UDP fixes (comme celles de `tcp-fallback` et `udp-mux`) étaient
   dans la plage éphémère de Linux, où un socket client d'un autre test peut les prendre. Elles
@@ -160,6 +168,8 @@ JS, résolution des portées : une variable locale homonyme n'est jamais réécr
   qu'elles utilisent sont exportées et importées en retour (import circulaire, lu à l'exécution).
 - `name-listeners.mjs <fichier>` : nomme les callbacks des `addEventListener` de haut niveau
   (relais `(event) => onX(event)`), pour qu'`extract.mjs` puisse les déplacer.
+- `annotate-any.mjs <fichier.ts>…` : `: any` sur les paramètres non typés et retrait de
+  `@ts-nocheck`.
 - `lets.mjs`, `shadow.mjs`, `deps.mjs` : inventaire des `let`, des ombres et des dépendances
   d'une fonction.
 

@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -10,7 +10,7 @@ import { isRotorcraft } from '../../vehicles/fleet.ts';
 import { swarmAudioGroups } from './swarm.ts';
 
 /** What these functions read from the game: airRibbons, camera, fleetModels, groundDefenseUI, insects, localMotion, localPlayer, others, purgCamera, purgWorld, remainingFuel, sound. */
-export function createAudioFrame(ctx) {
+export function createAudioFrame(ctx: any) {
   function updateAudio() {
     if (!ctx.joined) return;
     const purg = ctx.spectating ? ctx.observationRealm !== 'office' : !!ctx.localPlayer.respawnAt,
@@ -70,13 +70,13 @@ export function createAudioFrame(ctx) {
       // Every crewed plane gets a logical engine loop; the voice manager keeps
       // the loudest ones real and the others virtual.
       const planes = [...ctx.others.entries()].filter(
-        ([key, g]) =>
+        ([key, g]: any) =>
           g.visible &&
           key !== ctx.localPlayer.vehicle?.id &&
-          ctx.snap?.vehicles.find((v) => v.id === key)?.seats.length > 0,
+          ctx.snap?.vehicles.find((v: any) => v.id === key)?.seats.length > 0,
       );
       for (const [id, g] of planes) {
-        const pilot = ctx.snap?.vehicles.find((p) => p.id === id);
+        const pilot = ctx.snap?.vehicles.find((p: any) => p.id === id);
         if (pilot?.state.engine === 0 || pilot?.supplies?.fuel <= 0) continue;
         const key = 'engine-' + id;
         keep.add(key);
@@ -136,7 +136,7 @@ export function createAudioFrame(ctx) {
           maxSources: 5,
           preferred: ctx.activeSwarmAudioKeys,
         });
-        ctx.activeSwarmAudioKeys = new Set(sources.map((source) => source.key));
+        ctx.activeSwarmAudioKeys = new Set(sources.map((source: any) => source.key));
         for (const source of sources)
           ctx.sound.loop(source.key, 'insect', source.position, {
             ref: 20,
@@ -156,7 +156,9 @@ export function createAudioFrame(ctx) {
     } else {
       ctx.activeSwarmAudioKeys.clear();
       ctx.lastSwarmAudioAt = -Infinity;
-      for (const b of (ctx.soulArena?.bodies || []).filter((b) => b.kind === 'enemy' && !b.gone)) {
+      for (const b of (ctx.soulArena?.bodies || []).filter(
+        (b: any) => b.kind === 'enemy' && !b.gone,
+      )) {
         const key = 'soul-bug-' + b.id;
         keep.add(key);
         ctx.sound.loop(key, 'insect', ctx.purgWorld(b, 0.9), { ref: 5, level: 0.6, rate: 0.8 });

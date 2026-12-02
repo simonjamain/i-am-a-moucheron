@@ -1,17 +1,16 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { MAP } from '../../common/scale.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
 
 /** What these functions read from the game: $, accept, api, camera, clearControls, gunSalvos, lastSelfPosition, localMotion, localPlayer, makeWalker, notify, omega, purgCamera, releaseMouse, resetMouseAim, scene, sound, spawnPos, vel. */
-export function createLife(ctx) {
+export function createLife(ctx: any) {
   async function submitDeath() {
     if (!ctx.deathPending) return;
     try {
       ctx.accept(
         await ctx.api('death', {
           id: ctx.id,
-          incarnation: ctx.snap?.pilots.find((p) => p.id === ctx.id)?.incarnation,
+          incarnation: ctx.snap?.pilots.find((p: any) => p.id === ctx.id)?.incarnation,
           state: ctx.localMotion(),
         }),
       );
@@ -35,13 +34,13 @@ export function createLife(ctx) {
     ctx.me.visible = false;
     ctx.notify('De retour à pied à la base', 2);
   }
-  function disposeCorpse(corpse) {
+  function disposeCorpse(corpse: any) {
     ctx.scene.remove(corpse.g);
     ctx.sound.endFollowing(corpse.soundKey);
-    corpse.g.traverse((o) => o.geometry?.dispose());
+    corpse.g.traverse((o: any) => o.geometry?.dispose());
     for (const m of corpse.materials) m.dispose();
   }
-  function freezeObservation(realm) {
+  function freezeObservation(realm: any) {
     ctx.observationRealm = realm;
     ctx.observationCamera = (realm === 'office' ? ctx.camera : ctx.purgCamera).clone();
     ctx.observationCamera.updateMatrixWorld();
@@ -56,12 +55,12 @@ export function createLife(ctx) {
   function deathPoint() {
     return ctx.lastSelfPosition.clone();
   }
-  function startDeathSequence(realm) {
+  function startDeathSequence(realm: any) {
     endDeathSequence();
     const ghost = ctx.makeWalker(ctx.id, WALK_WORLDS.office);
-    ghost.traverse((o) => {
+    ghost.traverse((o: any) => {
       if (!o.isMesh) return;
-      const ghostly = (m) => {
+      const ghostly = (m: any) => {
         const c = m.clone();
         c.transparent = true;
         c.opacity = 0.45;
@@ -80,7 +79,7 @@ export function createLife(ctx) {
   function endDeathSequence() {
     if (!ctx.deathSequence) return;
     ctx.scene.remove(ctx.deathSequence.ghost);
-    ctx.deathSequence.ghost.traverse((o) => {
+    ctx.deathSequence.ghost.traverse((o: any) => {
       if (!o.isMesh) return;
       for (const m of [o.material].flat()) m.dispose();
     });

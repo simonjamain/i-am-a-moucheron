@@ -1,4 +1,3 @@
-// @ts-nocheck -- moved as is from client.js; to be typed.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -19,8 +18,8 @@ import { topViewPose } from '../../vehicles/castor-top-view.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 
 /** What these functions read from the game: $, airRibbons, airView, airViewCamera, appearancePicker, bloodEffects, bullet, camera, canCapture, canvas, castorTopView, combatEffects, controlFocus, crashEffects, drawRadar, enemies, engineSmoke, flushRapidImpacts, flyerBatch, followClear, forecastScene, fpsCounter, freeLook, groundDefenseUI, gunSalvos, hitEffects, holdZoom, insects, keys, localPlayer, meTarget, meView, midgeBatch, mouseCameraQ, mouseDirection, networkStatus, observedPurgatory, physicalPurgatory, physics, postSelection, purgCamera, purgatory, renderDeliveries, renderer, scene, sentryShotVisual, serviceZones, setSkyView, solids, stepProjectiles, topCursor, tracerPool, trackSelfPosition, turrets, updateAimHUD, updateAimedPurgatory, updateAudio, updateBaseWorld, updateContextHUD, updateCountdown, updateDeathSequence, updateDebugTools, updateFallingEnemies, updateOrdnance, updateOthers, updatePlacement, updateTankReticle, updateVehicles, vehicleColor, vel, walkerBatch, zoomScope. */
-export function createFrame(ctx) {
-  function frame(now) {
+export function createFrame(ctx: any) {
+  function frame(now: any) {
     requestAnimationFrame(frame);
     ctx.frameIndex++;
     const dt = Math.min(Math.max(0, (now - ctx.prev) / 1000), 0.25);
@@ -227,7 +226,7 @@ export function createFrame(ctx) {
         ? ctx.localPlayer.vehicle.id + ':' + ctx.localPlayer.seat
         : null,
       now,
-      (index) => {
+      (index: any) => {
         const node = ctx.me.userData.muzzles[index];
         ctx.me.updateWorldMatrix(true, true);
         ctx.bullet(

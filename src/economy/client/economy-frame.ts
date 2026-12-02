@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { MAP } from '../../common/scale.ts';
@@ -24,7 +24,7 @@ import { stationAccess } from '../../office/sortie.ts';
 import { vehicleAccess } from '../../vehicles/fleet.ts';
 
 /** What these functions read from the game: $, accept, activeTransfer, api, bankUI, bedUI, beginBoardingFeedback, beginPlacement, boardingBusy, boardingOpen, boardingSelectionBusy, camera, cancelPlacement, canvas, captureMouse, clearSignature, clockOffset, colliders, contractBook, controlFocus, debugTools, deliveryModels, documents, finishBoardingFeedback, flightTuningUI, groundReport, heavenRefuses, humanoid, id, inkReady, installationModel, joined, localPlayer, notify, paperContext, paperLingerTimer, paperLingerUntil, paperShown, paperSubmission, paperSuppressed, placingEquipment, purchase, purchaseBusy, purchaseUI, redrawInk, releaseMouse, room, scene, selfBase, sheetOpen, shopThumbs, signatureForm, snap, soulArena, sound, spectating, stationLabel, stations, turrets, upgradeUI, vehicleBusy, vipUI. */
-export function createEconomyFrame(ctx) {
+export function createEconomyFrame(ctx: any) {
   // Paper dossier (docs/ui-guidelines.md): every document is signed as it is; only
   // workshop orders ask for a motive.
   function paperInkHint() {
@@ -45,7 +45,7 @@ export function createEconomyFrame(ctx) {
     let context = '',
       index = 0,
       eligible = false;
-    const pilot = ctx.snap.pilots.find((p) => p.id === ctx.id);
+    const pilot = ctx.snap.pilots.find((p: any) => p.id === ctx.id);
     if (ctx.activeTransfer) {
       context = ctx.activeTransfer.recipient
         ? ctx.activeTransfer.status === 'offered'
@@ -55,7 +55,7 @@ export function createEconomyFrame(ctx) {
       eligible = ctx.boardingOpen;
       index = 0;
     } else if (ctx.localPlayer.respawnAt) {
-      const body = ctx.soulArena?.bodies.find((b) => b.entity === ctx.id && !b.gone);
+      const body = ctx.soulArena?.bodies.find((b: any) => b.entity === ctx.id && !b.gone);
       const owner = ctx.soulArena && deskOccupant(ctx.soulArena);
       eligible = !!body && owner?.id === body.id;
       // The papers open only from the clipboard (openPurgatoryPapers), never by
@@ -78,15 +78,11 @@ export function createEconomyFrame(ctx) {
       } else {
         context = 'boarding';
         index = pilot?.board_paper || 0;
-        const v = ctx.snap.vehicles?.find((v) => v.id === ctx.localPlayer.selectedVehicle);
+        const v = ctx.snap.vehicles?.find((v: any) => v.id === ctx.localPlayer.selectedVehicle);
         eligible =
           ctx.boardingOpen &&
           !!v &&
-          vehicleAccess(
-            baseWorld(ctx.selfBase() || { x: 1e6, z: 1e6 }),
-            v,
-            ctx.localPlayer.selectedSeat,
-          );
+          vehicleAccess(baseWorld(ctx.selfBase() || { x: 1e6, z: 1e6 }), v);
       }
     }
     if (ctx.boardingBusy && ctx.paperSubmission) {
@@ -161,7 +157,8 @@ export function createEconomyFrame(ctx) {
           context === 'equipment'
             ? ctx.stations[ctx.localPlayer.selectedEquipment]?.kind
             : ctx.snap?.vehicles.find(
-                (v) => v.id === (ctx.activeTransfer?.vehicle || ctx.localPlayer.selectedVehicle),
+                (v: any) =>
+                  v.id === (ctx.activeTransfer?.vehicle || ctx.localPlayer.selectedVehicle),
               )?.type,
         ),
         index,
@@ -182,7 +179,7 @@ export function createEconomyFrame(ctx) {
         ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment])
         : context === 'boarding'
           ? (VEHICLES[
-              ctx.snap.vehicles?.find((v) => v.id === ctx.localPlayer.selectedVehicle)?.type
+              ctx.snap.vehicles?.find((v: any) => v.id === ctx.localPlayer.selectedVehicle)?.type
             ]?.name || 'Appareil') +
             ' · ' +
             SEAT_NAMES[ctx.localPlayer.selectedSeat]
@@ -265,7 +262,7 @@ export function createEconomyFrame(ctx) {
       if (!ctx.paperShown) ctx.captureMouse();
     }
   }
-  function reconcileEquipment(next) {
+  function reconcileEquipment(next: any) {
     // Stable slot indices are assigned transactionally by the shared room.
     for (let i = 0; i < ctx.turrets.length; i++)
       if (
@@ -277,7 +274,7 @@ export function createEconomyFrame(ctx) {
         if (!gun) continue;
         ctx.scene.remove(gun);
         // Meshy geometry (howitzer, Castor parts) is shared by every instance.
-        gun.traverse((o) => o.userData.meshyShared || o.geometry?.dispose());
+        gun.traverse((o: any) => o.userData.meshyShared || o.geometry?.dispose());
         const at = ctx.colliders.indexOf(gun.userData.collider);
         if (at >= 0) ctx.colliders.splice(at, 1);
         gun.userData.highlight?.dispose();
@@ -327,7 +324,7 @@ export function createEconomyFrame(ctx) {
       ctx.turrets[i] = gun;
     }
   }
-  async function chooseEquipment(index) {
+  async function chooseEquipment(index: any) {
     if (ctx.vehicleBusy || ctx.boardingBusy || ctx.boardingSelectionBusy) return;
     ctx.localPlayer.selectedEquipment = index;
     ctx.boardingOpen = false;
@@ -345,7 +342,8 @@ export function createEconomyFrame(ctx) {
       timing.mark('confirmed');
       ctx.accept(response);
       ctx.boardingOpen =
-        ctx.snap.pilots.find((p) => p.id === ctx.id)?.state.equipmentBoarding?.station === index;
+        ctx.snap.pilots.find((p: any) => p.id === ctx.id)?.state.equipmentBoarding?.station ===
+        index;
       renderPaper();
     } catch (e) {
       ctx.boardingOpen = false;
@@ -411,10 +409,10 @@ export function createEconomyFrame(ctx) {
     ctx.$('shopItems').classList.toggle('debugShop', !!ctx.snap.lab?.enabled);
     if (ctx.snap.lab?.enabled) ctx.$('shopItems').append(...ctx.debugTools.shopSections());
   }
-  function shopPicture(item, holder) {
+  function shopPicture(item: any, holder: any) {
     try {
       ctx.shopThumbs ||= new ShopThumbnails(T);
-      ctx.shopThumbs.picture(item).then((url) => {
+      ctx.shopThumbs.picture(item).then((url: any) => {
         if (!url) return;
         const img = new Image();
         img.alt = '';
@@ -425,7 +423,7 @@ export function createEconomyFrame(ctx) {
       // No second GPU context available: the card simply has no picture.
     }
   }
-  function shopCard(item) {
+  function shopCard(item: any) {
     const profile = SHOP[item],
       card = document.createElement('button'),
       picture = document.createElement('div'),
@@ -433,7 +431,7 @@ export function createEconomyFrame(ctx) {
       cost = document.createElement('strong'),
       owned =
         !ctx.localPlayer.vehicle &&
-        ctx.snap.purchases?.find((o) => o.owner === ctx.id && o.item === item),
+        ctx.snap.purchases?.find((o: any) => o.owner === ctx.id && o.item === item),
       price = shopPrice(item, purchaseCount(ctx.snap, item), ctx.snap.balance);
     card.type = 'button';
     card.className = 'shopCard';
@@ -454,7 +452,7 @@ export function createEconomyFrame(ctx) {
         else
           ctx.purchaseUI.open(
             item,
-            ctx.snap.pilots.find((p) => p.id === ctx.id),
+            ctx.snap.pilots.find((p: any) => p.id === ctx.id),
           );
       } else ctx.purchase(item);
     };
@@ -491,7 +489,7 @@ export function createEconomyFrame(ctx) {
     for (const [token, model] of ctx.deliveryModels)
       if (!active.has(token)) {
         ctx.scene.remove(model);
-        model.traverse((o) => {
+        model.traverse((o: any) => {
           o.geometry?.dispose();
           o.material?.dispose();
         });

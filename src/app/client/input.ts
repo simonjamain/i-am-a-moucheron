@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -27,8 +27,8 @@ import { zoomAirView } from '../../economy/airdrop.ts';
 import { zoomTopView } from '../../vehicles/castor-top-view.ts';
 
 /** What these functions read from the game: $, accept, action, airView, api, appearancePicker, bankUI, bedUI, camera, canCapture, cancelPlacement, canvas, captureMouse, castorTopView, clampTurretPitch, contextHUD, controlFocus, debugTools, flightTuningUI, freeLook, groundActive, groundDefenseUI, groundView, heavenRefuses, holdZoom, inHeaven, jumpPurgatory, keyBindings, keys, localMotion, localPlayer, mouseDirection, notify, placePurchased, purchaseUI, releaseMouse, resetMouseAim, selfBase, sheetOpen, sound, spawnPos, tankCannonSeat, toggleBank, toggleShop, topCursor, track, turretAim, upgradeUI, useAimedPost, vehicleAction, vel, vipUI, waveCouncil, zoomScope. */
-export function createInput(ctx) {
-  function onCanvasPointermove(e) {
+export function createInput(ctx: any) {
+  function onCanvasPointermove(e: any) {
     if (ctx.groundView.pointer !== e.pointerId || !ctx.groundActive()) return;
     if (
       (ctx.localPlayer.turret >= 0 ||
@@ -76,7 +76,7 @@ export function createInput(ctx) {
     ctx.groundView.x = e.clientX;
     ctx.groundView.y = e.clientY;
   }
-  function onWindowPointermove(event) {
+  function onWindowPointermove(event: any) {
     if (ctx.groundDefenseUI.radial) {
       ctx.groundDefenseUI.moveWheel(event.movementX, event.movementY);
       return;
@@ -157,7 +157,7 @@ export function createInput(ctx) {
       );
     }
   }
-  function onCanvasMousedown(event) {
+  function onCanvasMousedown(event: any) {
     if (
       ctx.placingEquipment &&
       ctx.canCapture() &&
@@ -207,7 +207,7 @@ export function createInput(ctx) {
     )
       ctx.mouseFire = true;
   }
-  function onCanvasWheel(e) {
+  function onCanvasWheel(e: any) {
     if (ctx.castorTopView() && ctx.controlFocus.active && ctx.canCapture()) {
       e.preventDefault();
       ctx.localPlayer.topViewHeight = zoomTopView(ctx.localPlayer.topViewHeight, e.deltaY);
@@ -247,7 +247,7 @@ export function createInput(ctx) {
     e.preventDefault();
     ctx.localPlayer.gas = T.MathUtils.clamp(ctx.localPlayer.gas - Math.sign(e.deltaY) * 0.05, 0, 1);
   }
-  async function onFormSubmit(e) {
+  async function onFormSubmit(e: any) {
     e.preventDefault();
     ctx.$('join').disabled = true;
     ctx.$('error').textContent = 'Connexion au salon…';
@@ -273,8 +273,8 @@ export function createInput(ctx) {
       if (!globalThis.MOUCHERON_UDP)
         ctx.peerMotion = new PeerMotion({
           self: ctx.id,
-          signal: (to, message) => ctx.api('signal', { id: ctx.id, to, message }),
-          onMotion: (peer, state, time, seq, captured) =>
+          signal: (to: any, message: any) => ctx.api('signal', { id: ctx.id, to, message }),
+          onMotion: (peer: any, state: any, time: any, seq: any, captured: any) =>
             ctx.track(peer).push(state, time, seq, 'rtc', captured),
         });
       ctx.room = r.snapshot.code;
@@ -302,7 +302,7 @@ export function createInput(ctx) {
       ctx.$('join').disabled = false;
     }
   }
-  function onWindowKeydown(event) {
+  function onWindowKeydown(event: any) {
     if (ctx.$('changelogDialog').open || ctx.$('waveCouncil').open) return; // Escape closes the native dialog.
     if (event.code === 'Escape' && ctx.flightTuningUI.opened) {
       ctx.flightTuningUI.close(false);

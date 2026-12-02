@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
@@ -11,13 +11,13 @@ import { expandQueue } from '../../purgatory/purgatory-queue.ts';
 import { insectScale } from '../../creatures/insect-status.ts';
 
 /** What these functions read from the game: $, acceptGround, aircraftFire, applyLayout, arrivalSignals, bankUI, baseArena, baseAudioSeq, baseRevision, bedUI, bloodEffects, boardingOpen, camera, clearControls, clockOffset, combatEffects, crash, crashEffects, damageSeen, deathPending, disposeCorpse, effectSeen, entryNoticeWave, fallEnemy, fallingEnemies, freezeObservation, groundDefenseUI, groundMotion, groundView, gunSalvos, heliTurretAim, hitEffects, id, insectStatus, insects, labUI, lastSnap, lastWave, localEnemyDamage, localKills, localPlayer, me, motionTracks, networkStatus, notify, omega, paperContext, paperSuppressed, peerMotion, powerText, purchaseUI, rapidImpacts, reconcileEquipment, renderCrew, renderPurgatory, renderShop, resetMouseAim, respawn, rewardQueue, scene, sentryShotVisual, serverClock, signalSince, snap, solids, soulArena, soulArenaRevision, soulBody, soulEventSeen, sound, spawnPos, spectating, stationLabel, stations, track, trails, turretAim, updateCountdown, upgradeUI, vehicleModel, vel, vipUI, waveCouncil. */
-export function createSnapshotAccept(ctx) {
-  function accept(s, force = false) {
+export function createSnapshotAccept(ctx: any) {
+  function accept(s: any, force: any = false) {
     // Every reply is a clock sample, even one too old to apply.
     if (Number.isFinite(s.receivedAt)) ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
     if (ctx.localPlayer.optimisticExitPending && !force) return;
     if (s.signals?.length) {
-      ctx.signalSince = Math.max(ctx.signalSince, ...s.signals.map((m) => m.id));
+      ctx.signalSince = Math.max(ctx.signalSince, ...s.signals.map((m: any) => m.id));
       ctx.peerMotion?.receive(s.signals);
     }
     if (
@@ -53,8 +53,8 @@ export function createSnapshotAccept(ctx) {
       ctx.entryNoticeWave = -1;
     }
     const wasDead = !!ctx.localPlayer.respawnAt;
-    const self = s.pilots.find((p) => p.id === ctx.id);
-    const previousSelf = previous?.pilots.find((p) => p.id === ctx.id);
+    const self = s.pilots.find((p: any) => p.id === ctx.id);
+    const previousSelf = previous?.pilots.find((p: any) => p.id === ctx.id);
     const worldChanged = previousSelf?.incarnation !== self?.incarnation;
     if (
       worldChanged ||
@@ -126,7 +126,7 @@ export function createSnapshotAccept(ctx) {
         previousSeat = ctx.localPlayer.seat,
         foot = self.mode !== 'flight' && self.mode !== 'turret',
         oldTurret = ctx.localPlayer.turret;
-      ctx.localPlayer.vehicle = s.vehicles?.find((v) => v.id === self.vehicle_id) || null;
+      ctx.localPlayer.vehicle = s.vehicles?.find((v: any) => v.id === self.vehicle_id) || null;
       ctx.localPlayer.seat = self.seat || null;
       ctx.localPlayer.turret = self.mode === 'turret' ? self.state.turret : -1;
       if (ctx.localPlayer.vehicle) {
@@ -326,8 +326,8 @@ export function createSnapshotAccept(ctx) {
     }
     // The UDP client also takes the motion indexes: its batches name pilots by them
     // (src/engine/net/motion-wire.ts). The browser mesh (PeerMotion) only takes ids.
-    ctx.peerMotion?.reconcile(globalThis.MOUCHERON_UDP ? s.pilots : s.pilots.map((p) => p.id));
-    const active = new Set(s.pilots.map((p) => p.id));
+    ctx.peerMotion?.reconcile(globalThis.MOUCHERON_UDP ? s.pilots : s.pilots.map((p: any) => p.id));
+    const active = new Set(s.pilots.map((p: any) => p.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);
     for (const p of s.pilots)
       if (p.id !== ctx.id && !ctx.peerMotion?.fresh(p.id))
@@ -352,7 +352,7 @@ export function createSnapshotAccept(ctx) {
       ctx.localEnemyDamage.clear();
       ctx.lastWave = s.wave;
     }
-    s.kills.forEach((k) => ctx.localKills.add(k));
+    s.kills.forEach((k: any) => ctx.localKills.add(k));
     for (const [enemy, damage] of Object.entries(s.enemyDamage || {}))
       ctx.localEnemyDamage.set(
         Number(enemy),
@@ -377,7 +377,7 @@ export function createSnapshotAccept(ctx) {
         key: 'arrival:' + s.wave + ':' + arrived,
       });
     ctx.$('players').replaceChildren(
-      ...s.pilots.map((p) => {
+      ...s.pilots.map((p: any) => {
         const e = document.createElement('div');
         e.textContent = (p.id === ctx.id ? '● Vous · ' : '○ ') + p.name;
         return e;

@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -35,11 +35,11 @@ import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
 
 /** What these functions read from the game: $, accept, aircraftFire, api, bedUI, camera, captureMouse, castCamera, chooseEquipment, colliders, freezeObservation, groundDefenseUI, groundReport, groundView, gunSalvos, heliTurretAim, interactionTiming, localPlayer, mouseDirection, notify, omega, ownMissileMotion, postHighlights, releaseMouse, renderPaper, scene, skidReport, solidRayDistance, submitDeath, turretAim, turrets, upgradeUI, vel. */
-export function createBoarding(ctx) {
+export function createBoarding(ctx: any) {
   function assignedBay() {
-    return aircraftBay(ctx.snap?.pilots.find((p) => p.id === ctx.id)?.bay || 0);
+    return aircraftBay(ctx.snap?.pilots.find((p: any) => p.id === ctx.id)?.bay || 0);
   }
-  async function chooseVehicle(vehicle, seat = vehicle?.entrySeat || 'pilot') {
+  async function chooseVehicle(vehicle: any, seat: any = vehicle?.entrySeat || 'pilot') {
     if (!vehicle || ctx.boardingBusy || ctx.boardingSelectionBusy) return;
     ctx.localPlayer.selectedEquipment = null;
     ctx.localPlayer.selectedVehicle = vehicle.id;
@@ -59,7 +59,7 @@ export function createBoarding(ctx) {
       });
       timing.mark('confirmed');
       ctx.accept(response);
-      const confirmed = ctx.snap.pilots.find((p) => p.id === ctx.id);
+      const confirmed = ctx.snap.pilots.find((p: any) => p.id === ctx.id);
       ctx.boardingOpen =
         confirmed?.mode === 'foot' &&
         confirmed.state.boarding?.vehicle === vehicle.id &&
@@ -75,7 +75,7 @@ export function createBoarding(ctx) {
       finishBoardingFeedback(timing, ctx.boardingOpen ? 'ready' : 'failed');
     }
   }
-  function groundCamera(cam, position, dt, purg = false) {
+  function groundCamera(cam: any, position: any, dt: any, purg: any = false) {
     const name = purg ? 'purgatory' : 'base',
       changed = ctx.groundView.scene !== name;
     if (changed) {
@@ -121,7 +121,7 @@ export function createBoarding(ctx) {
         : ctx.localPlayer.onFoot
           ? ctx.baseArena
           : null,
-      self = a?.bodies.find((b) => b.entity === ctx.id && !b.gone);
+      self = a?.bodies.find((b: any) => b.entity === ctx.id && !b.gone);
     return {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
@@ -207,7 +207,7 @@ export function createBoarding(ctx) {
       direction: new T.Vector3(0, 0, 1)
         .applyQuaternion(ctx.me.quaternion)
         .toArray()
-        .filter((_, i) => i !== 1),
+        .filter((_: any, i: any) => i !== 1),
     };
   }
   function crash() {
@@ -223,7 +223,7 @@ export function createBoarding(ctx) {
     ctx.submitDeath();
   }
   /** Sky passage of the local flight: true when it was moved back over the room. */
-  function flightPassage(previousY, p) {
+  function flightPassage(previousY: any, p: any) {
     const base = OFFICE_LAYOUT.base;
     const passage = skyPassage(previousY, p, ctx.flightEntry, OFFICE_LAYOUT.bounds, {
       x: base.originX,
@@ -233,13 +233,13 @@ export function createBoarding(ctx) {
     if (passage.crossed === 'up') ctx.notify('Au-dessus des nuages · le ciel de Saint Pierre', 3);
     return passage.moved;
   }
-  function clampTurretPitch(value, min, max) {
+  function clampTurretPitch(value: any, min: any, max: any) {
     const antiAir =
       isFixedDca(ctx.stations[ctx.localPlayer.turret]?.kind) ||
       (ctx.localPlayer.vehicle?.type === 'flaktruck' && ctx.localPlayer.seat === 'cannon');
     return T.MathUtils.clamp(value, antiAir ? FLAK.minPitch : min, antiAir ? FLAK.maxPitch : max);
   }
-  function turretDirection(aim = ctx.turretAim) {
+  function turretDirection(aim: any = ctx.turretAim) {
     return new T.Vector3(
       -Math.sin(aim.yaw) * Math.cos(aim.pitch),
       Math.sin(aim.pitch),
@@ -263,7 +263,7 @@ export function createBoarding(ctx) {
       : d;
   }
   // Player-facing names: only real DCA posts are called DCA.
-  function stationLabel(st) {
+  function stationLabel(st: any) {
     if (!st) return 'Poste';
     return isFixedDca(st.kind)
       ? SHOP[st.kind].name
@@ -271,7 +271,7 @@ export function createBoarding(ctx) {
         ? 'Canon lourd anti-matériel'
         : st.name || FORTIFICATIONS[st.kind]?.name || 'Poste';
   }
-  async function vehicleAction(path, extra = {}) {
+  async function vehicleAction(path: any, extra: any = {}) {
     if (ctx.vehicleBusy || ctx.localPlayer.respawnAt) return;
     const exiting = path === 'vehicle-exit' || (path === 'turret' && ctx.localPlayer.turret >= 0);
     const backup = exiting ? optimisticExit() : null;
@@ -304,7 +304,7 @@ export function createBoarding(ctx) {
       landed: ctx.localPlayer.landed,
       bodies: ctx.baseArena.bodies,
     };
-    const self = ctx.snap.pilots.find((p) => p.id === ctx.id),
+    const self = ctx.snap.pilots.find((p: any) => p.id === ctx.id),
       vehicle = ctx.localPlayer.vehicle,
       pose = vehicle ? (ctx.localPlayer.seat === 'pilot' ? localMotion() : vehicle.state) : null,
       // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
@@ -329,14 +329,14 @@ export function createBoarding(ctx) {
       vz: pose?.v[2] || 0,
     };
     const body = baseBody({ ...self, walkSpawn }, Date.now() + ctx.clockOffset);
-    ctx.baseArena.bodies = [...ctx.baseArena.bodies.filter((b) => b.entity !== ctx.id), body];
+    ctx.baseArena.bodies = [...ctx.baseArena.bodies.filter((b: any) => b.entity !== ctx.id), body];
     ctx.snap = structuredClone(ctx.snap);
-    const preview = ctx.snap.pilots.find((p) => p.id === ctx.id);
+    const preview = ctx.snap.pilots.find((p: any) => p.id === ctx.id);
     preview.mode = 'foot';
     preview.vehicle_id = null;
     preview.seat = null;
     preview.state.turret = null;
-    for (const v of ctx.snap.vehicles) v.seats = v.seats.filter((s) => s.pilot !== ctx.id);
+    for (const v of ctx.snap.vehicles) v.seats = v.seats.filter((s: any) => s.pilot !== ctx.id);
     ctx.localPlayer.onFoot = true;
     ctx.aircraftFire.invalidate();
     ctx.localPlayer.vehicle = null;
@@ -374,7 +374,7 @@ export function createBoarding(ctx) {
   // Castor volant vertical view: straight down under the helicopter, its nose
   // at the top of the screen. The eye stays at a fixed height above the landing
   // surface (wheel: zoom), so the drop preview keeps its size at any altitude.
-  function airViewCamera(dt) {
+  function airViewCamera(dt: any) {
     const yaw = headingOf(ctx.me.quaternion.toArray());
     const ground = airdropSurface(
       ctx.colliders,
@@ -395,23 +395,23 @@ export function createBoarding(ctx) {
     ctx.camera.updateMatrixWorld();
   }
   /** Station (fixed defence or bed) usable from where the player stands. */
-  function usableStation(st, w, body) {
+  function usableStation(st: any, w: any, body: any) {
     if (st.kind === 'bed') return !!body.grounded && bedAccess(w, st);
     return (isFixedDca(st.kind) || (isFortification(st.kind) && st.hp > 0)) && stationAccess(w, st);
   }
   /** Aiming sphere of an installation, in world space (its bounding sphere, tightened). */
-  function stationSphere(gun) {
+  function stationSphere(gun: any) {
     if (!gun.userData.aimSphere) {
       const box = new T.Box3();
       gun.updateMatrixWorld(true);
-      gun.traverseVisible((o) => o.isMesh && box.expandByObject(o));
+      gun.traverseVisible((o: any) => o.isMesh && box.expandByObject(o));
       const sphere = box.getBoundingSphere(new T.Sphere());
       sphere.radius *= 0.8;
       gun.userData.aimSphere = sphere;
     }
     return gun.userData.aimSphere;
   }
-  function postHighlight(key) {
+  function postHighlight(key: any) {
     if (key.startsWith('turret:'))
       return ctx.groundDefenseUI.sentries.get(key.slice(7))?.container.userData.highlight;
     if (!key.startsWith('station:')) return ctx.postHighlights.get(key);
@@ -431,7 +431,7 @@ export function createBoarding(ctx) {
     if (ctx.aimedPost.turret) {
       ctx.upgradeUI.openTurret(
         ctx.aimedPost.turret,
-        ctx.snap.pilots.find((p) => p.id === ctx.id),
+        ctx.snap.pilots.find((p: any) => p.id === ctx.id),
       );
       return ctx.upgradeUI.opened;
     }
@@ -441,19 +441,21 @@ export function createBoarding(ctx) {
       if (st.kind === 'bed') {
         ctx.bedUI.open(
           st,
-          ctx.snap.pilots.find((p) => p.id === ctx.id),
+          ctx.snap.pilots.find((p: any) => p.id === ctx.id),
         );
         return true;
       }
       if (
-        ctx.snap.pilots.some((p) => p.mode === 'turret' && p.state.turret === ctx.aimedPost.station)
+        ctx.snap.pilots.some(
+          (p: any) => p.mode === 'turret' && p.state.turret === ctx.aimedPost.station,
+        )
       )
         return false;
       ctx.chooseEquipment(ctx.aimedPost.station);
       return true;
     }
     const { vehicle } = ctx.aimedPost;
-    const post = SEAT_POSTS[vehicle.type].find((p) => p.seats[0] === ctx.aimedPost.seat);
+    const post = SEAT_POSTS[vehicle.type].find((p: any) => p.seats[0] === ctx.aimedPost.seat);
     const seat = post && freeSeat(post, vehicle.seats);
     if (!seat) return false;
     chooseVehicle({ ...vehicle, entrySeat: seat }, seat);
@@ -488,7 +490,7 @@ export function createBoarding(ctx) {
         : ctx.localPlayer.vehicle.state.engine;
     return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
   }
-  function installationModel(st) {
+  function installationModel(st: any) {
     const g = st.kind === 'bed' ? makeBed(T) : makeServiceStation(T, st.kind);
     g.position.set(st.x, st.y, st.z);
     g.scale.setScalar(MAP.ratio);
@@ -503,7 +505,7 @@ export function createBoarding(ctx) {
     const distance = Math.min(reach, ctx.solidRayDistance(ray, reach));
     return origin.addScaledVector(direction, distance).toArray();
   }
-  function heliGunnerView(mount, dir, up) {
+  function heliGunnerView(mount: any, dir: any, up: any) {
     mount.updateWorldMatrix(true, true);
     const muzzle = mount.userData.muzzle.getWorldPosition(new T.Vector3());
     const right = dir.clone().cross(up).normalize();
@@ -536,7 +538,7 @@ export function createBoarding(ctx) {
       ) >= 1
     );
   }
-  function beginBoardingFeedback(kind, seat) {
+  function beginBoardingFeedback(kind: any, seat: any) {
     const timing = ctx.interactionTiming.begin(kind);
     ctx.$('boardingPending').textContent =
       'Préparation du dossier · ' + (SEAT_NAMES[seat] || seat) + '…';
@@ -544,7 +546,7 @@ export function createBoarding(ctx) {
     timing.mark('feedback');
     return timing;
   }
-  function finishBoardingFeedback(timing, status) {
+  function finishBoardingFeedback(timing: any, status: any) {
     ctx.$('boardingPending').classList.add('hidden');
     timing.finish(status);
   }

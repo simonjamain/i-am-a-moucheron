@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { CASTOR_GUN_DAMAGE } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
@@ -11,15 +11,15 @@ import { nextPilotMuzzle } from '../muzzle.ts';
 import { spreadDirection } from '../combat.ts';
 
 /** What these functions read from the game: aircraftFire, combatEffects, currentAmmoKey, gunSalvos, id, localPlayer, me, roundsFired, scene, shotSequence, snap, sound, spitSoundAt, tracerPool, trails, vehicleColor, vel. */
-export function createGunfire(ctx) {
+export function createGunfire(ctx: any) {
   function bullet(
-    pos,
-    dir,
-    color = TRACER_COLOR,
-    owned = false,
-    aa = false,
-    muzzleNode = null,
-    tag = null,
+    pos: any,
+    dir: any,
+    color: any = TRACER_COLOR,
+    owned: any = false,
+    aa: any = false,
+    muzzleNode: any = null,
+    tag: any = null,
   ) {
     muzzleNode ??= owned && ctx.localPlayer.vehicle ? nearestWeaponMuzzle(T, ctx.me, pos) : null;
     if (muzzleNode) pos = muzzleNode.getWorldPosition(new T.Vector3());
@@ -77,15 +77,15 @@ export function createGunfire(ctx) {
     return emitBullet(pos, dir, color, owned, aa, null, muzzleNode, false, tag);
   }
   function emitBullet(
-    pos,
-    dir,
-    color,
-    owned,
-    aa,
-    launch = null,
-    muzzleNode = null,
-    silent = false,
-    tag = null,
+    pos: any,
+    dir: any,
+    color: any,
+    owned: any,
+    aa: any,
+    launch: any = null,
+    muzzleNode: any = null,
+    silent: any = false,
+    tag: any = null,
   ) {
     const stamp = performance.now(),
       cue = stamp - ctx.spitSoundAt >= 40 || aa;
@@ -143,7 +143,7 @@ export function createGunfire(ctx) {
     }
     return ctx.trails.at(-1).shot;
   }
-  function shoot(forward) {
+  function shoot(forward: any) {
     if (ctx.localPlayer.vehicle?.type === 'spitfire') {
       const count = Math.min(
         6,

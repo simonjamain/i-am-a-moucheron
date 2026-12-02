@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/client/client.js; to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { HEAVY } from '../armament.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
@@ -17,13 +17,21 @@ import { spreadDirection } from '../combat.ts';
 import { stepHeavy } from '../heavy-sim.ts';
 
 /** What these functions read from the game: SKID_REPORT_MS, action, api, basePeople, bloodEffects, camera, combatEffects, currentRoster, effectSeen, emitBullet, fallEnemy, fleetModels, groundDefenseUI, gunKicks, heavyWorld, hitEffects, kickSeen, localShots, noteTankShot, notify, predictedReloads, rapidImpacts, recentSkids, reloadNow, remoteFlights, remoteMotion, reportSkyHits, serverClock, skyBlastHits, sound, stepProjectileSlice, turrets. */
-export function createCombatFrame(ctx) {
+export function createCombatFrame(ctx: any) {
   function ownMissileMotion() {
     for (const shot of ctx.localShots.values())
       if (shot.weapon === 'missile') return { shot: shot.shot, p: [...shot.p], v: [...shot.v] };
     return undefined;
   }
-  function fireRapidDca(station, gun, direction, dt, interval, firing, owned) {
+  function fireRapidDca(
+    station: any,
+    gun: any,
+    direction: any,
+    dt: any,
+    interval: any,
+    firing: any,
+    owned: any,
+  ) {
     const state = gun.userData;
     const queue = owned ? (state.rapidQueue ??= new Map()) : null;
     const ammo = Math.max(
@@ -63,9 +71,9 @@ export function createCombatFrame(ctx) {
     const shots = queue;
     state.rapidQueue = new Map();
     state.pendingRounds = (state.pendingRounds || 0) + shots.size;
-    const incarnation = ctx.snap.pilots.find((p) => p.id === ctx.id)?.incarnation;
+    const incarnation = ctx.snap.pilots.find((p: any) => p.id === ctx.id)?.incarnation;
     const epoch = ctx.snap.base?.epoch;
-    function resolveRounds(accepted) {
+    function resolveRounds(accepted: any) {
       for (const [shot, authorization] of shots) {
         authorization.accepted = ctx.snap?.base?.epoch === epoch && accepted.includes(shot);
         if (authorization.accepted) authorization.impact?.();
@@ -73,17 +81,17 @@ export function createCombatFrame(ctx) {
     }
     ctx
       .api('fixed-dca-fire', { station: station.slot, shots: [...shots.keys()], incarnation })
-      .then(({ accepted, ammo, at }) => {
+      .then(({ accepted, ammo, at }: any) => {
         if (!(state.rapidReserve?.at > at)) state.rapidReserve = { ammo, at };
         resolveRounds(accepted);
       })
-      .catch((error) => {
+      .catch((error: any) => {
         resolveRounds([]);
         ctx.notify(error.message, 2);
       })
       .finally(() => (state.pendingRounds -= shots.size));
   }
-  function damageEnemy(enemy, amount, shot, point, report = ctx.action) {
+  function damageEnemy(enemy: any, amount: any, shot: any, point: any, report: any = ctx.action) {
     if (ctx.localKills.has(enemy)) return;
     const profile = ctx.currentRoster()[enemy];
     if (!profile) return;
@@ -100,7 +108,7 @@ export function createCombatFrame(ctx) {
       if (profile.type !== 'midge') ctx.notify(profile.name + ' intercepté', 0.7);
     } else ctx.sound.play('ricochet', point, { ref: 10 });
   }
-  function remoteShotCount(model, role, dt, interval, firing) {
+  function remoteShotCount(model: any, role: any, dt: any, interval: any, firing: any) {
     model.userData.remoteCooldowns ??= new Map();
     const result = advanceAutomaticFire(
       model.userData.remoteCooldowns.get(role) || 0,
@@ -111,13 +119,13 @@ export function createCombatFrame(ctx) {
     model.userData.remoteCooldowns.set(role, result.cooldown);
     return result.shots;
   }
-  function skidReport(now) {
+  function skidReport(now: any) {
     while (ctx.recentSkids.length && now - ctx.recentSkids[0].at > ctx.SKID_REPORT_MS)
       ctx.recentSkids.shift();
-    return ctx.recentSkids.length ? ctx.recentSkids.slice(-8).map((k) => k.entry) : undefined;
+    return ctx.recentSkids.length ? ctx.recentSkids.slice(-8).map((k: any) => k.entry) : undefined;
   }
   // Tracer, muzzle flash and recoil of one automatic-turret round, from its real muzzle.
-  function sentryShotVisual(sentry, target, fallback, silent) {
+  function sentryShotVisual(sentry: any, target: any, fallback: any, silent: any) {
     const shot = ctx.groundDefenseUI.sentryShot(sentry, target);
     if (!shot && !fallback) return;
     const origin = shot?.position || new T.Vector3().fromArray(fallback);
@@ -137,7 +145,7 @@ export function createCombatFrame(ctx) {
     const out = [];
     for (const p of ctx.snap?.pilots || []) {
       if (p.life !== 'alive' || p.vehicle_id) continue;
-      const body = ctx.baseArena?.bodies.find((b) => b.entity === p.id),
+      const body = ctx.baseArena?.bodies.find((b: any) => b.entity === p.id),
         pos =
           p.mode === 'turret'
             ? new T.Vector3(
@@ -154,14 +162,14 @@ export function createCombatFrame(ctx) {
     }
     return out;
   }
-  function queueRapidImpact(_path, impact) {
+  function queueRapidImpact(_path: any, impact: any) {
     ctx.rapidImpacts.push(impact);
   }
-  function flushRapidImpacts(now) {
+  function flushRapidImpacts(now: any) {
     if (!ctx.rapidImpacts.length || now < ctx.nextRapidImpactReport) return;
     ctx.nextRapidImpactReport = now + 50;
     const impacts = ctx.rapidImpacts.splice(0, 16);
-    ctx.api('fixed-dca-impacts', { impacts }).catch((error) => {
+    ctx.api('fixed-dca-impacts', { impacts }).catch((error: any) => {
       if (error.status === 429 && ctx.rapidImpacts.length < 64)
         ctx.rapidImpacts.unshift(...impacts);
       else ctx.notify(error.message, 2);
@@ -186,7 +194,7 @@ export function createCombatFrame(ctx) {
     }
     return ctx.frameTargets;
   }
-  function stepProjectiles(dt) {
+  function stepProjectiles(dt: any) {
     ctx.frameTargets = null;
     const n = Math.max(1, Math.ceil(dt * 120));
     for (let i = 0; i < n; i++) ctx.stepProjectileSlice(dt / n);
@@ -196,7 +204,7 @@ export function createCombatFrame(ctx) {
     const now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
     for (const record of ctx.snap?.ordnance || []) {
       if (ctx.kickSeen.has(record.shot)) continue;
-      const owner = ctx.snap.vehicles.find((v) => v.id === record.vehicle);
+      const owner = ctx.snap.vehicles.find((v: any) => v.id === record.vehicle);
       if (owner?.type !== 'tank' || !HEAVY[record.weapon] || record.weapon === 'bomb') continue;
       const age = now - record.at;
       if (age > 600) ctx.kickSeen.add(record.shot);
@@ -205,18 +213,18 @@ export function createCombatFrame(ctx) {
         ctx.noteTankShot(
           record.vehicle,
           record.shot,
-          record.v.map((x) => x / n),
+          record.v.map((x: any) => x / n),
           performance.now() - Math.max(0, age),
         );
       }
     }
   }
-  function gunRecoilFor(vehicleId) {
+  function gunRecoilFor(vehicleId: any) {
     const at = ctx.gunKicks.get(vehicleId);
     return at === undefined ? 0 : recoilAmount((performance.now() - at) / 1000);
   }
   // Local effects of an own impact, at once; the server confirms for others.
-  function showHeavyImpact(report) {
+  function showHeavyImpact(report: any) {
     ctx.effectSeen.add(report.shot);
     const point = new T.Vector3().fromArray(report.p);
     if (report.kind === 'piercing') ctx.hitEffects.burst(point, ctx.camera);
@@ -237,7 +245,7 @@ export function createCombatFrame(ctx) {
   }
   // Armour-piercing shell: each enemy crossed is hit and reported at once, the
   // shell flies on (it keeps 80 % of its damage per enemy, see stepHeavy).
-  function flushPierces(projectile) {
+  function flushPierces(projectile: any) {
     const enemies = projectile.fresh;
     if (!enemies?.length) return;
     projectile.fresh = [];
@@ -257,7 +265,7 @@ export function createCombatFrame(ctx) {
     ctx.action('heavy-impact', report);
   }
   // A shell that ricocheted: effect here, and the new flight for the server and the other players.
-  function flushBounces(projectile) {
+  function flushBounces(projectile: any) {
     const skids = projectile.skids;
     if (!skids?.length) return;
     projectile.skids = [];
@@ -270,7 +278,7 @@ export function createCombatFrame(ctx) {
     const { p, v, age, updated, bounces } = skids.at(-1);
     ctx.action('heavy-bounce', { shot: projectile.shot, p, v, age, updated, bounces });
   }
-  function finishHeavy(projectile, impact, world) {
+  function finishHeavy(projectile: any, impact: any, world: any) {
     if (projectile.weapon === 'missile') {
       ctx.predictedReloads.set(
         projectile.vehicle + ':missile',
@@ -302,7 +310,7 @@ export function createCombatFrame(ctx) {
       if (impact || projectile.done) finishHeavy(projectile, impact, world);
     }
   }
-  function detonateLocalMissile(projectile) {
+  function detonateLocalMissile(projectile: any) {
     const now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset,
       world = ctx.heavyWorld();
     const impact = stepHeavy(projectile, now, world);
@@ -329,7 +337,7 @@ export function createCombatFrame(ctx) {
       // A ricochet reported by the shooter (heavy-bounce) replaces the flight from the new launch.
       if (!flight || (record.bounces ?? 0) !== (flight.bounces ?? 0))
         ctx.remoteFlights.set(record.shot, (flight = structuredClone(record)));
-      const owner = ctx.snap.pilots.find((p) => p.id === record.shooter);
+      const owner = ctx.snap.pilots.find((p: any) => p.id === record.shooter);
       const relayed = owner && ctx.remoteMotion(owner)?.missile;
       if (record.weapon === 'missile' && relayed?.shot === record.shot) {
         flight.p = [...relayed.p];

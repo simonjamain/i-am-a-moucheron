@@ -1,4 +1,4 @@
-// @ts-nocheck -- moved as is from ../../app/server/game.js (methods of Game); to be typed.
+// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
@@ -27,7 +27,7 @@ import {
 } from '../../app/server/game.js';
 
 export const economyMethods = {
-  purchaseSign(r, p, b) {
+  purchaseSign(this: any, r: any, p: any, b: any) {
     requireGame(
       p.life === 'alive' &&
         (p.mode === 'foot' || !!r.vehicles.get(p.vehicle_id)) &&
@@ -48,7 +48,7 @@ export const economyMethods = {
       requireGame(existing.owner === p.id && existing.item === b.item, 'Commande déjà utilisée.');
       return;
     }
-    const pending = values(r.purchases).filter((o) => !o.placed);
+    const pending = values(r.purchases).filter((o: any) => !o.placed);
     if (p.mode === 'foot')
       requireGame(r.equipment.length + pending.length < 24, 'Limite de 24 équipements atteinte.');
     const carrier = r.vehicles.get(p.vehicle_id);
@@ -57,7 +57,11 @@ export const economyMethods = {
       deliveryStart(carrier, b.item, r.deliveries.length, groundFor(r.layout, this.solids), [
         ...r.equipment,
         ...r.deliveries,
-        ...values(r.vehicles).map((v) => ({ x: v.state.p[0], y: v.state.p[1], z: v.state.p[2] })),
+        ...values(r.vehicles).map((v: any) => ({
+          x: v.state.p[0],
+          y: v.state.p[1],
+          z: v.state.p[2],
+        })),
       ]);
     requireGame(!carrier || drop, 'Aucune colonne de livraison libre près de cet appareil.');
     const price = shopPrice(b.item, purchaseCount(this.purchaseSnapshot(r), b.item), r.balance);
@@ -81,7 +85,7 @@ export const economyMethods = {
         at: this.now(),
       });
   },
-  buy(r, p, b, prepaid = null) {
+  buy(this: any, r: any, p: any, b: any, prepaid: any = null) {
     const item = SHOP[b.item],
       request = b.request;
     requireGame(
@@ -108,13 +112,14 @@ export const economyMethods = {
       requireGame(
         p.mode === 'foot' &&
           b.position &&
-          ['x', 'y', 'z'].every((k) => Number.isFinite(b.position[k])) &&
+          ['x', 'y', 'z'].every((k: any) => Number.isFinite(b.position[k])) &&
           (b.position.angle === undefined || Number.isFinite(b.position.angle)),
         'Posez cet équipement à pied.',
       );
       // The player puts it where they want: where it stands is the client's business (trust).
       requireGame(
-        r.equipment.length + values(r.purchases).filter((o) => !o.placed && o !== prepaid).length <
+        r.equipment.length +
+          values(r.purchases).filter((o: any) => !o.placed && o !== prepaid).length <
           24,
         'Limite de 24 équipements atteinte.',
       );
@@ -133,7 +138,7 @@ export const economyMethods = {
     }
     r.orders.set(request, b.item);
   },
-  equipment(r, p, path, b) {
+  equipment(this: any, r: any, p: any, path: any, b: any) {
     requireGame(p.life === 'alive', 'Revenez à la vie avant de servir une défense.');
     if (p.mode === 'turret') {
       const s = r.equipment[p.state.turret];
@@ -182,7 +187,7 @@ export const economyMethods = {
       return;
     }
     requireGame(
-      !this.live(r).some((x) => x.mode === 'turret' && x.state.turret === b.station),
+      !this.live(r).some((x: any) => x.mode === 'turret' && x.state.turret === b.station),
       'Cette défense est déjà occupée.',
     );
     p.mode = 'turret';
@@ -193,7 +198,7 @@ export const economyMethods = {
       fire: false,
     });
   },
-  sign(r, p, b) {
+  sign(this: any, r: any, p: any, b: any) {
     requireGame(p.life === 'dead' && signature(b.signature), 'Signez au purgatoire.');
     const realm = world(p),
       body = this.arena(r, realm, p, b.ground),
@@ -230,7 +235,7 @@ export const economyMethods = {
       p.board_paper = 0;
       p.life = 'alive';
       p.state = initialState();
-      const bed = r.equipment.find((e) => e.kind === 'bed' && e.slot === p.bedId),
+      const bed = r.equipment.find((e: any) => e.kind === 'bed' && e.slot === p.bedId),
         destination = bedSpawn(bed);
       const start = baseBody({ id: p.id, name: p.name, bay: p.bay }, this.now());
       const spawn = destination || {
@@ -249,7 +254,7 @@ export const economyMethods = {
       p.state.v = [0, 0, 0];
       if (p.bedId !== null && p.bedId !== undefined && !destination)
         p.state.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
-      r.base.bodies = (r.base.bodies || []).filter((body) => body.entity !== p.id);
+      r.base.bodies = (r.base.bodies || []).filter((body: any) => body.entity !== p.id);
     }
   },
 };
