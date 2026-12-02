@@ -1,4 +1,5 @@
 // @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
+import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { DrivenVehicle } from './driven-vehicle.ts';
@@ -101,7 +102,7 @@ export function createPilotStep(ctx: any) {
         ctx.fireHeavy('rocket');
       return;
     }
-    if (VEHICLES[ctx.localPlayer.vehicle.type].ground) {
+    if (VEHICLE_PROFILES[ctx.localPlayer.vehicle.type].ground) {
       const active = ctx.controlFocus.active && ctx.canCapture(),
         manual = flightInput(ctx.keys, active);
       const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };

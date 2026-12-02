@@ -38,7 +38,7 @@ export function createSnapshotAccept(ctx: any) {
       s.rosterRevision === ctx.snap.rosterRevision
     )
       s.roster = ctx.snap.roster;
-    if (globalThis.MOUCHERON_UDP) ctx.peerMotion?.observe(s, ctx.id);
+    if ((globalThis as any).MOUCHERON_UDP) ctx.peerMotion?.observe(s, ctx.id);
     const previous = ctx.snap;
     if (previous && previous.base?.epoch !== s.base?.epoch) {
       ctx.gunSalvos.clear();
@@ -168,7 +168,9 @@ export function createSnapshotAccept(ctx: any) {
           ctx.resetMouseAim();
           ctx.sound.play('board', ctx.me.position, { ref: 10 });
           ctx.notify(
-            VEHICLES[ctx.localPlayer.vehicle.type].name + ' · ' + SEAT_NAMES[ctx.localPlayer.seat],
+            VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].name +
+              ' · ' +
+              SEAT_NAMES[ctx.localPlayer.seat as keyof typeof SEAT_NAMES],
             3,
           );
         }
@@ -326,7 +328,9 @@ export function createSnapshotAccept(ctx: any) {
     }
     // The UDP client also takes the motion indexes: its batches name pilots by them
     // (src/engine/net/motion-wire.ts). The browser mesh (PeerMotion) only takes ids.
-    ctx.peerMotion?.reconcile(globalThis.MOUCHERON_UDP ? s.pilots : s.pilots.map((p: any) => p.id));
+    ctx.peerMotion?.reconcile(
+      (globalThis as any).MOUCHERON_UDP ? s.pilots : s.pilots.map((p: any) => p.id),
+    );
     const active = new Set(s.pilots.map((p: any) => p.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);
     for (const p of s.pilots)

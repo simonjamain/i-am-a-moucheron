@@ -1,4 +1,5 @@
 // @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
+import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
@@ -94,11 +95,13 @@ export function createVehicleFrame(ctx: any) {
           (occupiedStation.kind === 'dcaRapid' ? 'Balles ' : 'Obus ') +
           Math.floor(occupiedStation.ammo ?? 0) +
           '/' +
-          (FORTIFICATIONS[occupiedStation.kind]?.ammo ?? FIXED_DCA[occupiedStation.kind]?.ammo ?? 0)
+          (FORTIFICATIONS[occupiedStation.kind as keyof typeof FORTIFICATIONS]?.ammo ??
+            FIXED_DCA[occupiedStation.kind as keyof typeof FIXED_DCA]?.ammo ??
+            0)
         : ctx.localPlayer.vehicle
-          ? VEHICLES[ctx.localPlayer.vehicle.type].name +
+          ? VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].name +
             ' · ' +
-            SEAT_NAMES[ctx.localPlayer.seat] +
+            SEAT_NAMES[ctx.localPlayer.seat as keyof typeof SEAT_NAMES] +
             ' · ' +
             Math.round(ctx.localPlayer.hp) +
             ' PV · Carburant ' +
@@ -257,7 +260,7 @@ export function createVehicleFrame(ctx: any) {
         (ctx.localPlayer.vehicle.type === 'helicopter'
           ? HELI.gunInterval
           : ctx.localPlayer.vehicle.type === 'tank'
-            ? TANK_MG[ctx.currentAmmoKey()].interval
+            ? TANK_MG[ctx.currentAmmoKey() as keyof typeof TANK_MG].interval
             : 0.09) *
           (1 / (ctx.snap?.balance?.fireRate ?? 1)),
         ctx.localPlayer.shooting,
@@ -302,7 +305,8 @@ export function createVehicleFrame(ctx: any) {
       const muzzleNode = gun.userData.muzzles[gun.userData.barrel % gun.userData.muzzles.length];
       const muzzle = muzzleNode.getWorldPosition(new T.Vector3());
       const interval =
-        (FORTIFICATIONS[station.kind]?.interval ?? FIXED_DCA[station.kind]?.interval) /
+        (FORTIFICATIONS[station.kind as keyof typeof FORTIFICATIONS]?.interval ??
+          FIXED_DCA[station.kind as keyof typeof FIXED_DCA]?.interval) /
         (ctx.snap?.balance?.fireRate ?? 1);
       if (self) {
         if (ctx.controlFocus.active) {
@@ -512,10 +516,13 @@ export function createVehicleFrame(ctx: any) {
       g.visible = v.state.hp > 0;
       if (!isSelf && g.userData.wheels) poseWheels(g, parkedCompression(g, !!v.state.landed));
       // Damage shows as engine smoke, never as a change of shape.
-      if (!VEHICLES[v.type].ground && g.visible)
+      if (!VEHICLE_PROFILES[v.type].ground && g.visible)
         ctx.engineSmoke.emit(
           g,
-          damageRatio(isSelf ? ctx.localPlayer.hp : v.state.hp, VEHICLES[v.type].maxHP || 100),
+          damageRatio(
+            isSelf ? ctx.localPlayer.hp : v.state.hp,
+            VEHICLE_PROFILES[v.type].maxHP || 100,
+          ),
           dt,
         );
       if (PLANE_TYPES.has(v.type))
@@ -571,7 +578,8 @@ export function createVehicleFrame(ctx: any) {
                   (v.type === 'helicopter'
                     ? HELI.gunInterval
                     : v.type === 'tank'
-                      ? TANK_MG[seat === 'cannon' ? 'coax' : seat].interval
+                      ? TANK_MG[seat === 'cannon' ? 'coax' : (seat as keyof typeof TANK_MG)]
+                          .interval
                       : 0.09) *
                     (1 / (ctx.snap?.balance?.fireRate ?? 1)),
                   !!m.fire &&
@@ -690,7 +698,10 @@ export function createVehicleFrame(ctx: any) {
       ctx.releaseMouse();
       ctx.paperContext = '';
     }
-    panel.classList.toggle('hidden', !vehicle || VEHICLES[vehicle.type].seats.length < 2);
+    panel.classList.toggle(
+      'hidden',
+      !vehicle || VEHICLES[vehicle.type as keyof typeof VEHICLES].seats.length < 2,
+    );
     const renderKey = JSON.stringify([
       self?.vehicle_id,
       self?.seat,
@@ -702,7 +713,7 @@ export function createVehicleFrame(ctx: any) {
     panel.replaceChildren();
     if (!vehicle) return;
     const title = document.createElement('strong');
-    title.textContent = 'Postes du ' + VEHICLES[vehicle.type].name;
+    title.textContent = 'Postes du ' + VEHICLES[vehicle.type as keyof typeof VEHICLES].name;
     panel.append(title);
     const pending = ctx.snap.seatRequests?.find(
       (r: any) => r.requester === ctx.id || r.recipient === ctx.id,
@@ -729,14 +740,14 @@ export function createVehicleFrame(ctx: any) {
         panel.append(open);
       }
     } else
-      for (const seat of VEHICLES[vehicle.type].seats) {
+      for (const seat of VEHICLES[vehicle.type as keyof typeof VEHICLES].seats) {
         const occupant = vehicle.seats.find((s: any) => s.seat === seat),
           button = document.createElement('button');
         button.textContent =
           '[' +
-          (VEHICLES[vehicle.type].seats.indexOf(seat) + 1) +
+          (VEHICLES[vehicle.type as keyof typeof VEHICLES].seats.indexOf(seat) + 1) +
           '] ' +
-          SEAT_NAMES[seat] +
+          SEAT_NAMES[seat as keyof typeof SEAT_NAMES] +
           (occupant
             ? ' · ' + (ctx.snap.pilots.find((p: any) => p.id === occupant.pilot)?.name || 'Occupé')
             : ' · Libre') +

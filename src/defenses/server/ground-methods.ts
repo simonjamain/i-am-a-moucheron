@@ -205,7 +205,7 @@ export const groundMethods = {
         this.now(),
         { castor: castor || airborne },
       );
-    } catch (error) {
+    } catch (error: any) {
       requireGame(false, error.message, 400);
     }
     r.dollars = money(r.dollars - transaction.price);
@@ -303,7 +303,7 @@ export const groundMethods = {
       400,
     );
     requireGame(gun.ammo >= 1, 'Ce canon est à court d’obus.');
-    const profile = HEAVY[weapon];
+    const profile = HEAVY[weapon as keyof typeof HEAVY];
     requireGame(
       r.ordnance.length < MAX_ORDNANCE && r.ordnanceShots.size < 128000,
       'Trop de projectiles actifs.',

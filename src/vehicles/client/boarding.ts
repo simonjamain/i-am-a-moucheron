@@ -1,4 +1,4 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
+import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -65,7 +65,7 @@ export function createBoarding(ctx: any) {
         confirmed.state.boarding?.vehicle === vehicle.id &&
         confirmed.state.boarding?.seat === seat;
       ctx.renderPaper();
-    } catch (e) {
+    } catch (e: any) {
       ctx.boardingOpen = false;
       ctx.notify(e.message, 3);
       ctx.renderPaper();
@@ -128,7 +128,7 @@ export function createBoarding(ctx: any) {
       v: ctx.vel.toArray(),
       hp: Math.max(
         0,
-        Math.min(VEHICLES[ctx.localPlayer.vehicle?.type]?.maxHP || 100, ctx.localPlayer.hp),
+        Math.min(VEHICLE_PROFILES[ctx.localPlayer.vehicle?.type]?.maxHP || 100, ctx.localPlayer.hp),
       ),
       type: ctx.localPlayer.vehicle?.type,
       collective:
@@ -266,10 +266,10 @@ export function createBoarding(ctx: any) {
   function stationLabel(st: any) {
     if (!st) return 'Poste';
     return isFixedDca(st.kind)
-      ? SHOP[st.kind].name
+      ? SHOP[st.kind as keyof typeof SHOP].name
       : st.kind === 'antitank'
         ? 'Canon lourd anti-matériel'
-        : st.name || FORTIFICATIONS[st.kind]?.name || 'Poste';
+        : st.name || FORTIFICATIONS[st.kind as keyof typeof FORTIFICATIONS]?.name || 'Poste';
   }
   async function vehicleAction(path: any, extra: any = {}) {
     if (ctx.vehicleBusy || ctx.localPlayer.respawnAt) return;
@@ -286,7 +286,7 @@ export function createBoarding(ctx: any) {
       ctx.localPlayer.optimisticExitPending = false;
       ctx.accept(result, true);
       ctx.captureMouse();
-    } catch (e) {
+    } catch (e: any) {
       if (backup) backup();
       ctx.notify(e.message, 3);
     } finally {
@@ -541,7 +541,7 @@ export function createBoarding(ctx: any) {
   function beginBoardingFeedback(kind: any, seat: any) {
     const timing = ctx.interactionTiming.begin(kind);
     ctx.$('boardingPending').textContent =
-      'Préparation du dossier · ' + (SEAT_NAMES[seat] || seat) + '…';
+      'Préparation du dossier · ' + (SEAT_NAMES[seat as keyof typeof SEAT_NAMES] || seat) + '…';
     ctx.$('boardingPending').classList.remove('hidden');
     timing.mark('feedback');
     return timing;

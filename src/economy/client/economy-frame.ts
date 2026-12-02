@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { MAP } from '../../common/scale.ts';
@@ -174,15 +173,18 @@ export function createEconomyFrame(ctx: any) {
     ctx.$('paperBody').textContent = doc.text;
     ctx.$('paperOwner').textContent = pilot?.name || 'Pilote';
     ctx.$('paperVehicle').textContent = ctx.activeTransfer
-      ? SEAT_NAMES[ctx.activeTransfer.from_seat] + ' ↔ ' + SEAT_NAMES[ctx.activeTransfer.to_seat]
+      ? SEAT_NAMES[ctx.activeTransfer.from_seat as keyof typeof SEAT_NAMES] +
+        ' ↔ ' +
+        SEAT_NAMES[ctx.activeTransfer.to_seat as keyof typeof SEAT_NAMES]
       : context === 'equipment'
         ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment])
         : context === 'boarding'
           ? (VEHICLES[
-              ctx.snap.vehicles?.find((v: any) => v.id === ctx.localPlayer.selectedVehicle)?.type
+              ctx.snap.vehicles?.find((v: any) => v.id === ctx.localPlayer.selectedVehicle)
+                ?.type as keyof typeof VEHICLES
             ]?.name || 'Appareil') +
             ' · ' +
-            SEAT_NAMES[ctx.localPlayer.selectedSeat]
+            SEAT_NAMES[ctx.localPlayer.selectedSeat as keyof typeof SEAT_NAMES]
           : 'Retour à la base Alpha';
     ctx.$('paperProgress').textContent = `${index + 1} sur ${total}`;
 
@@ -248,7 +250,7 @@ export function createEconomyFrame(ctx: any) {
       ctx.accept(result);
       ctx.$('paperMessage').textContent = 'Document validé · Classé dans votre dossier';
       ctx.paperLingerUntil = performance.now() + 900;
-    } catch (e) {
+    } catch (e: any) {
       ctx.clearSignature();
       ctx.$('paperStamp').classList.remove('printed', 'refused');
       ctx.$('paperMessage').textContent = e.message;
@@ -345,7 +347,7 @@ export function createEconomyFrame(ctx: any) {
         ctx.snap.pilots.find((p: any) => p.id === ctx.id)?.state.equipmentBoarding?.station ===
         index;
       renderPaper();
-    } catch (e) {
+    } catch (e: any) {
       ctx.boardingOpen = false;
       ctx.notify(e.message, 3);
       renderPaper();
@@ -401,7 +403,7 @@ export function createEconomyFrame(ctx: any) {
       heading.textContent = column.title;
       section.append(heading);
       for (const item of column.items)
-        if (globalThis.MOUCHERON_UDP || !['dcaRapid', 'dcaHeavy'].includes(item))
+        if ((globalThis as any).MOUCHERON_UDP || !['dcaRapid', 'dcaHeavy'].includes(item))
           section.append(shopCard(item));
       ctx.$('shopItems').append(section);
     }
@@ -424,7 +426,7 @@ export function createEconomyFrame(ctx: any) {
     }
   }
   function shopCard(item: any) {
-    const profile = SHOP[item],
+    const profile = SHOP[item as keyof typeof SHOP],
       card = document.createElement('button'),
       picture = document.createElement('div'),
       title = document.createElement('h4'),

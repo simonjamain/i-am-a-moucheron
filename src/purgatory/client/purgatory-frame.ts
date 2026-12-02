@@ -90,7 +90,8 @@ export function createPurgatoryFrame(ctx: any) {
       const model = ctx.fleetModels.get(v.id);
       if (!model?.visible || !(v.state.hp > 0) || !inSky(v.state.p?.[1] ?? 0)) continue;
       const taken = new Set((v.seats || []).map((s: any) => s.seat));
-      if (!VEHICLES[v.type]?.seats.some((seat: any) => !taken.has(seat))) continue;
+      if (!VEHICLES[v.type as keyof typeof VEHICLES]?.seats.some((seat: any) => !taken.has(seat)))
+        continue;
       if (at.distanceTo(new T.Vector3().fromArray(v.state.p)) > MAP.metres(8)) continue;
       let post = ctx.boardingPosts.get(v.id);
       if (!post || post.object !== model) {
@@ -302,7 +303,7 @@ export function createPurgatoryFrame(ctx: any) {
     ctx.enteringPurgatory = true;
     try {
       ctx.accept(await ctx.api('enter-purgatory', { id: ctx.id, incarnation: self.incarnation }));
-    } catch (e) {
+    } catch (e: any) {
       ctx.notify(e.message, 3);
       if (ctx.deathSequence) ctx.deathSequence.sent = false; // tried again next frame
     } finally {
@@ -313,7 +314,7 @@ export function createPurgatoryFrame(ctx: any) {
   // soul's heading is +Z, so it sits in a turned pivot, and it is fitted to the
   // soul's size (the office scale would make a rat fill the room).
   function soulInsect(type: any = 'midge') {
-    if (!ENEMY_TYPES[type]) type = 'midge';
+    if (!ENEMY_TYPES[type as keyof typeof ENEMY_TYPES]) type = 'midge';
     const outer = new T.Group(),
       model = ctx.insect(type);
     model.rotation.y = Math.PI;
@@ -321,7 +322,10 @@ export function createPurgatoryFrame(ctx: any) {
     outer.updateMatrixWorld(true);
     const size = new T.Box3().setFromObject(model).getSize(new T.Vector3()),
       longest = Math.max(size.x, size.z, 1e-6),
-      wanted = Math.min(1.9, Math.max(0.45, 0.8 * Math.sqrt(ENEMY_TYPES[type].size)));
+      wanted = Math.min(
+        1.9,
+        Math.max(0.45, 0.8 * Math.sqrt(ENEMY_TYPES[type as keyof typeof ENEMY_TYPES].size)),
+      );
     model.scale.multiplyScalar(wanted / longest);
     // Sized in the purgatory's local units, drawn in the world.
     outer.scale.setScalar(PURGATORY_FRAME.unit);

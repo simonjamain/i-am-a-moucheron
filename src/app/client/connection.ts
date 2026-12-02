@@ -16,7 +16,7 @@ export function createConnection(ctx: any) {
   }
   function networkStatus() {
     if (!ctx.snap) return;
-    if (globalThis.MOUCHERON_UDP) {
+    if ((globalThis as any).MOUCHERON_UDP) {
       const s = ctx.peerMotion?.stats();
       ctx.$('net').textContent =
         (s?.udp
@@ -82,7 +82,7 @@ export function createConnection(ctx: any) {
       });
       try {
         return await client.connect();
-      } catch (e) {
+      } catch (e: any) {
         client.stop();
         throw e;
       }
@@ -91,20 +91,20 @@ export function createConnection(ctx: any) {
     if (ctx.transport === 'udp')
       try {
         return await open(UdpClient, { openTimeout: ctx.UDP_OPEN_MS });
-      } catch (e) {
+      } catch (e: any) {
         udpError = e.message;
       }
     try {
       const client = await open(WsClient);
       ctx.transport = 'tcp';
       return client;
-    } catch (e) {
+    } catch (e: any) {
       throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + e.message);
     }
   }
   async function api(path: any, body: any) {
     const sent = Date.now();
-    if (globalThis.MOUCHERON_UDP) {
+    if ((globalThis as any).MOUCHERON_UDP) {
       if (path === 'join') {
         ctx.peerMotion?.stop();
         ctx.peerMotion = null;
@@ -154,7 +154,8 @@ export function createConnection(ctx: any) {
   // life and papers) while the server still holds it. Local physics keeps running
   // meanwhile. The server answers 410 when the pilot can no longer be resumed.
   async function reconnect() {
-    if (!ctx.joined || ctx.reconnecting || !globalThis.MOUCHERON_UDP || !ctx.identityKey) return;
+    if (!ctx.joined || ctx.reconnecting || !(globalThis as any).MOUCHERON_UDP || !ctx.identityKey)
+      return;
     ctx.reconnecting = true;
     const deadline = performance.now() + RECONNECT_WINDOW_MS;
     let wait = 300;
@@ -173,7 +174,7 @@ export function createConnection(ctx: any) {
           ctx.accept(r.snapshot, true);
           ctx.notify('Connexion rétablie', 2);
           return;
-        } catch (e) {
+        } catch (e: any) {
           if (e.status === 410) break;
           await new Promise((resolve: any) => setTimeout(resolve, wait));
           wait = Math.min(wait * 2, 2000);
@@ -188,7 +189,7 @@ export function createConnection(ctx: any) {
     try {
       ctx.accept(await api(path, { id: ctx.id, ...extra }));
       return true;
-    } catch (e) {
+    } catch (e: any) {
       ctx.notify(e.message, 3);
       return false;
     }

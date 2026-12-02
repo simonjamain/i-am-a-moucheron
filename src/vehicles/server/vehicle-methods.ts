@@ -53,7 +53,8 @@ export const vehicleMethods = {
     r.starterAt ??= {};
     const used = {};
     for (const v of r.vehicles.values()) if (v.origin === 'starter' && v.seats.size) v.used = true;
-    for (const v of r.vehicles.values()) if (v.origin === 'starter') used[v.type] = !!v.used;
+    for (const v of r.vehicles.values())
+      if (v.origin === 'starter') used[v.type as keyof typeof used] = !!v.used;
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
         !values(r.vehicles).some(
@@ -61,7 +62,8 @@ export const vehicleMethods = {
         ) &&
         // None left, or a pilot has used the previous one: replace at once. Otherwise (it died
         // or left the pad unflown) wait, so that nothing can refill the pad in a loop.
-        (used[type] !== false || this.now() - (r.starterAt[type] ?? -Infinity) >= STARTER_GAP_MS)
+        (used[type as keyof typeof used] !== false ||
+          this.now() - (r.starterAt[type] ?? -Infinity) >= STARTER_GAP_MS)
       ) {
         r.starterAt[type] = this.now();
         this.createVehicle(r, type, 'starter');
@@ -101,13 +103,20 @@ export const vehicleMethods = {
       state = vehiclePad(type);
     const near = values(r.vehicles).filter((v: any) => v.type === type && v.state.hp > 0).length;
     if (placement) {
-      state.p = [placement.x, placement.y + VEHICLES[type].gear, placement.z];
+      state.p = [
+        placement.x,
+        placement.y + VEHICLES[type as keyof typeof VEHICLES].gear,
+        placement.z,
+      ];
       if (Number.isFinite(placement.angle))
         state.q = [0, Math.sin(placement.angle / 2), 0, Math.cos(placement.angle / 2)];
     } else {
       // A starter only counts the vehicles still standing on its pad: a replacement must not
       // be born inside the one it replaces (the physics would blow both up).
-      const reach = MAP.metres(VEHICLES[type].span + VEHICLES[type].length);
+      const reach = MAP.metres(
+        VEHICLES[type as keyof typeof VEHICLES].span +
+          VEHICLES[type as keyof typeof VEHICLES].length,
+      );
       const crowd =
         origin === 'starter'
           ? values(r.vehicles).filter(
@@ -118,8 +127,9 @@ export const vehicleMethods = {
             ).length
           : near;
       if (crowd) {
-        state.p[0] += (crowd % 4) * MAP.metres(VEHICLES[type].span + 5);
-        state.p[2] += Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type].length + 5);
+        state.p[0] += (crowd % 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].span + 5);
+        state.p[2] +=
+          Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].length + 5);
       }
     }
     const vehicle = {
@@ -170,7 +180,7 @@ export const vehicleMethods = {
           y: landingY,
         },
       ).price;
-    } catch (error) {
+    } catch (error: any) {
       requireGame(false, error.message, 400);
     }
     r.dollars = money(r.dollars - price);
@@ -280,7 +290,7 @@ export const vehicleMethods = {
     );
     const body = this.base(r, p, b.ground);
     requireGame(body && vehicleAccess(baseWorld(body), v), 'Approchez-vous de cet appareil.');
-    requireGame(VEHICLES[v.type].seats.includes(seat), 'Poste invalide.');
+    requireGame(VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(seat), 'Poste invalide.');
     requireGame(!v.seats.has(seat), 'Ce poste est occupé.');
     if (path === 'vehicle-select') {
       if (p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat) return;
@@ -302,7 +312,10 @@ export const vehicleMethods = {
     if (path === 'seat-request') {
       const v = r.vehicles.get(p.vehicle_id);
       requireGame(
-        p.life === 'alive' && v && b.seat !== p.seat && VEHICLES[v.type].seats.includes(b.seat),
+        p.life === 'alive' &&
+          v &&
+          b.seat !== p.seat &&
+          VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(b.seat),
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(

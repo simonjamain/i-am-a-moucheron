@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { HEAVY } from '../armament.ts';
 import { PROJECTILES } from '../projectiles.ts';
@@ -22,7 +21,10 @@ export const combatMethods = {
     );
     if (r.ordnanceShots.has(p.id + ':' + b.shot)) return;
     requireGame(
-      p.life === 'alive' && v && HEAVY[weapon] && canUseWeapon(v.type, p.seat, weapon),
+      p.life === 'alive' &&
+        v &&
+        HEAVY[weapon as keyof typeof HEAVY] &&
+        canUseWeapon(v.type, p.seat, weapon),
       'Arme indisponible.',
     );
     requireGame(
@@ -98,7 +100,7 @@ export const combatMethods = {
       400,
     );
     const now = this.now(),
-      profile = HEAVY[shot.weapon],
+      profile = HEAVY[shot.weapon as keyof typeof HEAVY],
       // A piercing shell reports each enemy it crosses while it flies on.
       partial = shot.weapon === 'ap' && b.partial === true,
       // The shooter's report is trusted as is (cooperative game, no cheat control).
@@ -184,7 +186,7 @@ export const combatMethods = {
         ['flight', 'crew'].includes(p.mode) &&
         (!b.vehicle || b.vehicle === v.id) &&
         (!b.seat || b.seat === seat) &&
-        !HEAVY[weapon] &&
+        !HEAVY[weapon as keyof typeof HEAVY] &&
         canUseWeapon(v.type, seat, weapon) &&
         ammoCapacity(v.type, weapon),
       'Poste armé requis.',
@@ -225,7 +227,7 @@ export const combatMethods = {
       key = b.weapon || p.seat;
     const tankDamage =
       vehicle?.type === 'tank' && canUseWeapon('tank', p.seat, key)
-        ? TANK_MG[key]?.damage
+        ? TANK_MG[key as keyof typeof TANK_MG]?.damage
         : undefined;
     const amount =
       (rapid

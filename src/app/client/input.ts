@@ -270,7 +270,7 @@ export function createInput(ctx: any) {
           sessionStorage.setItem('moucheron-identity:' + code, r.resumeKey);
         } catch {}
       ctx.id = r.id;
-      if (!globalThis.MOUCHERON_UDP)
+      if (!(globalThis as any).MOUCHERON_UDP)
         ctx.peerMotion = new PeerMotion({
           self: ctx.id,
           signal: (to: any, message: any) => ctx.api('signal', { id: ctx.id, to, message }),
@@ -296,7 +296,7 @@ export function createInput(ctx: any) {
         .copy(ctx.me.position)
         .add(new T.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
       ctx.captureMouse();
-    } catch (err) {
+    } catch (err: any) {
       ctx.$('error').textContent = err.message;
     } finally {
       ctx.$('join').disabled = false;
@@ -481,7 +481,10 @@ export function createInput(ctx: any) {
       ctx.localPlayer.vehicle &&
       !ctx.localPlayer.respawnAt
     ) {
-      const seat = VEHICLES[ctx.localPlayer.vehicle.type].seats[Number(event.code.slice(-1)) - 1];
+      const seat =
+        VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].seats[
+          Number(event.code.slice(-1)) - 1
+        ];
       if (seat && seat !== ctx.localPlayer.seat) {
         event.preventDefault();
         ctx.action('seat-request', { seat });

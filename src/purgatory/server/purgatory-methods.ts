@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import { SOUL_ENTRANCE } from '../purgatory-queue.ts';
@@ -48,7 +47,7 @@ export const purgatoryMethods = {
       b.maxHealth = isStaff(s.enemy_type)
         ? STAFF_HP
         : s.kind === 'enemy'
-          ? ENEMY_TYPES[s.enemy_type].hp
+          ? ENEMY_TYPES[s.enemy_type as keyof typeof ENEMY_TYPES].hp
           : 100;
       b.health =
         s.kind === 'enemy' ? b.maxHealth - s.damage : (r.pilots.get(s.entity)?.health ?? 100);

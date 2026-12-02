@@ -1,4 +1,3 @@
-// @ts-nocheck -- typed loosely (parameters `any`); remaining tsc errors to fix, see docs/tasks/refactoring.md.
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
@@ -36,7 +35,8 @@ export const economyMethods = {
       'Approchez à pied avec votre corps actuel.',
     );
     requireGame(
-      ['placement', 'vehicle'].includes(SHOP[b.item]?.kind) && signature(b.signature),
+      ['placement', 'vehicle'].includes(SHOP[b.item as keyof typeof SHOP]?.kind) &&
+        signature(b.signature),
       'Signez le bon de commande.',
     );
     requireGame(
@@ -86,7 +86,7 @@ export const economyMethods = {
       });
   },
   buy(this: any, r: any, p: any, b: any, prepaid: any = null) {
-    const item = SHOP[b.item],
+    const item = SHOP[b.item as keyof typeof SHOP],
       request = b.request;
     requireGame(
       item &&
