@@ -143,7 +143,12 @@ Prochaines tranches, dans l'ordre :
    `src/<domaine>/server/*-methods.ts`, rattachées au prototype par
    `Object.defineProperties` (`split-class.mjs`). Restent dans `game.js` le cœur de la salle :
    `join`, `command`, `advance`, `sync`, instantanés.
-10. Suite : typer les modules en `@ts-nocheck` un par un (en commençant par les plus petits) ;
+10. Fait en 5n-5o : plus aucun `@ts-nocheck` ; `Game.advance` devient la liste ordonnée
+    `ROOM_STEPS` (`src/app/server/room-schedule.ts`), avec les blocs en ligne nommés
+    (équipages des épaves, joueurs absents, vagues, ménage des événements…).
+11. Fait en 5p : le répartiteur `Game.command` (chaîne de `if` sur 38 chemins) devient la
+    table `COMMANDS` (`src/app/server/commands.ts`) ; `game.js` : 1 351 lignes.
+12. Suite : typer les modules en `@ts-nocheck` un par un (en commençant par les plus petits) ;
     transformer les `*-frame.ts` du client et les `*-methods.ts` du serveur en systèmes ECS
     d'un `Schedule`, sur le modèle de `src/vehicles/server/ecs-host.ts`.
 
