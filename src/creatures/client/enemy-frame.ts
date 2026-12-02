@@ -7,7 +7,7 @@ import { entryStatus } from '../../waves/waves.ts';
 import { insectScale } from '../insect-status.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 
-/** What these functions read from the game: $, camera, clockOffset, currentRoster, disposeCorpse, entryNoticeWave, fallingEnemies, flyerBatch, groundMotion, insect, insectBoxes, insectStatus, insects, localEnemyDamage, localKills, localPlayer, midgeBatch, midgeForward, midgeHeading, midgeTarget, notify, scene, serverClock, snap, solids, sound, walkerBatch. */
+/** What these functions read from the game: $, camera, clockOffset, currentRoster, disposeCorpse, entryNoticeWave, fallingEnemies, groundMotion, insect, insectBoxes, insectStatus, localEnemyDamage, localKills, localPlayer, notify, serverClock, snap, solids, sound, swarm, walkerBatch. */
 export function createEnemyFrame(ctx: any) {
   function enemies(now: any) {
     if (!ctx.snap) return;
@@ -18,130 +18,36 @@ export function createEnemyFrame(ctx: any) {
       (ctx.snap.sentAt
         ? ctx.snap.sentAt + performance.now() - ctx.snap.receivedAt
         : now + ctx.clockOffset);
-    const active = new Set(),
-      t = (serverNow - ctx.snap.started) / 1000,
+    const t = (serverNow - ctx.snap.started) / 1000,
       roster = ctx.currentRoster(),
-      frame =
+      states =
         ctx.snap.phase === 'combat'
           ? swarmFrame(roster, t, ctx.groundMotion.sample(serverNow))
           : [];
-    for (let i = 0; i < frame.length; i++) {
-      const state = frame[i];
-      if (!state || ctx.localKills.has(i)) continue;
-      active.add(i);
-      const profile = roster[i];
-      let g = ctx.insects.get(i);
-      if (g && (g.userData.enemyWave !== ctx.snap.wave || g.userData.enemyType !== profile.type)) {
-        ctx.scene.remove(g);
-        g.traverse((o: any) => o.geometry?.dispose());
-        for (const material of g.userData.disposables || []) material.dispose();
-        ctx.insects.delete(i);
-        g = null;
-      }
-      if (!g) {
-        g =
-          profile.type === 'midge' && ctx.midgeBatch.enabled
-            ? ctx.midgeBatch.create(profile.phase)
-            : ctx.walkerBatch.enabled && ctx.walkerBatch.handles(profile.type)
-              ? ctx.walkerBatch.create(profile.type, profile.phase)
-              : ctx.flyerBatch.handles(profile.type)
-                ? ctx.flyerBatch.create(profile.type, profile.phase)
-                : ctx.insect(profile.type);
-        g.userData.enemyWave = ctx.snap.wave;
-        g.userData.enemyType = profile.type;
-        g.userData.entryStatus = entryStatus(profile, t);
+    ctx.swarm.update(
+      states,
+      roster,
+      ctx.snap.wave,
+      (index: number) => ctx.localKills.has(index),
+      {
+        now,
+        walkerBatch: ctx.walkerBatch,
+        insectStatus: ctx.insectStatus,
+        camera: ctx.camera,
+        damageOf: (index: number) => ctx.localEnemyDamage.get(index) || 0,
+        barScale: (profile: any) => insectScale(profile.type, 1, profile.size),
+      },
+      (_index: number, _model: any, profile: any) => {
         if (
-          g.userData.entryStatus === 'in-flight' &&
+          entryStatus(profile, t) === 'in-flight' &&
           !profile.debug &&
           ctx.entryNoticeWave !== ctx.snap.wave
         ) {
           ctx.entryNoticeWave = ctx.snap.wave;
           ctx.notify('Ennemis déjà en route · découverte tardive de la vague', 4);
         }
-        g.scale.setScalar(insectScale(profile.type, INSECT_SCALE, profile.size));
-        ctx.insects.set(i, g);
-      }
-      // An instanced midge has no meshes or animation hierarchy in the scene.
-      // Update only its inexpensive logical transform used by impacts, audio and HUD.
-      if (g.userData.instancedMidge || g.userData.instancedWalker || g.userData.instancedFlyer) {
-        const [x, y, z] = state.p;
-        const dx = x - g.position.x,
-          dy = y - g.position.y,
-          dz = z - g.position.z;
-        const dt = Math.max(0.01, (now - (g.userData.lastMoveAt || now - 16)) / 1000);
-        const velocity = g.userData.velocity || (g.userData.velocity = new THREE.Vector3());
-        velocity.set(dx / dt, dy / dt, dz / dt);
-        // Debug dummy: still, facing its placer, walking or beating its wings in place.
-        if (profile.dummy) {
-          if (g.userData.instancedWalker)
-            ctx.walkerBatch.treadmill(g, state.dir, profile.travelSpeed || profile.speedMps, dt);
-          else {
-            ctx.midgeHeading.fromArray(state.dir).normalize();
-            g.quaternion.setFromUnitVectors(ctx.midgeForward, ctx.midgeHeading);
-          }
-        }
-        // Walkers turn on the floor plane and step with the distance covered.
-        else if (g.userData.instancedWalker) ctx.walkerBatch.step(g, dx, dz, dt);
-        else if (g.userData.hasPosition && dx * dx + dy * dy + dz * dz > 1e-12) {
-          ctx.midgeHeading.set(dx, dy, dz).normalize();
-          ctx.midgeTarget.setFromUnitVectors(ctx.midgeForward, ctx.midgeHeading);
-          g.quaternion.slerp(ctx.midgeTarget, 0.25);
-        }
-        g.position.set(x, y, z);
-        g.userData.lastMoveAt = now;
-        g.userData.hasPosition = true;
-        continue;
-      }
-      const next = new THREE.Vector3().fromArray(state.p),
-        delta = next.clone().sub(g.position);
-      if (g.userData.hasPosition && delta.lengthSq() > 1e-12) {
-        const target = new THREE.Quaternion().setFromUnitVectors(
-          new THREE.Vector3(0, 0, -1),
-          delta.normalize(),
-        );
-        g.quaternion.slerp(target, 0.25);
-      }
-      g.userData.velocity = next
-        .clone()
-        .sub(g.position)
-        .divideScalar(Math.max(0.01, (now - (g.userData.lastMoveAt || now - 16)) / 1000));
-      g.userData.lastMoveAt = now;
-      g.position.copy(next);
-      if (profile.ground) {
-        g.rotation.x = 0;
-        g.rotation.z = 0;
-      }
-      for (const [j, leg] of (g.userData.legs || []).entries())
-        leg.rotation.y = Math.sin(now * 0.025 + profile.phase + j) * 0.3;
-      g.userData.hasPosition = true;
-      // Rigged midge outside the GPU batch (no WebGL): pose its flight cycle.
-      g.userData.flight?.animate(now, profile.phase);
-      g.userData.wings.forEach(
-        (wing: any, j: any) =>
-          (wing.rotation.z = Math.sin(now * 0.065 + profile.phase) * (j ? 1 : -1) * 0.65),
-      );
-    }
-    for (const [i, insect] of ctx.insects)
-      if (active.has(i) && !roster[i].dummy) {
-        const profile = roster[i];
-        ctx.insectStatus.update(
-          i,
-          insect,
-          profile.hp - (ctx.localEnemyDamage.get(i) || 0),
-          profile.hp,
-          ctx.camera,
-          performance.now() / 1000,
-          insectScale(profile.type, 1, profile.size),
-        );
-      }
-    ctx.insectStatus.keep(new Set([...active].filter((i: any) => !roster[i].dummy)));
-    for (const [i, insect] of ctx.insects)
-      if (!active.has(i)) {
-        ctx.scene.remove(insect);
-        insect.traverse((o: any) => o.geometry?.dispose());
-        for (const material of insect.userData.disposables || []) material.dispose();
-        ctx.insects.delete(i);
-      }
+      },
+    );
     ctx.insectBoxes()?.sync(ctx.insects, ctx.localKills);
     ctx.$('enemies').textContent =
       ctx.snap.phase === 'combat' && ctx.snap.total > ctx.snap.kills.length + ctx.snap.leaked
@@ -149,9 +55,8 @@ export function createEnemyFrame(ctx: any) {
         : 'Aucun ennemi restant';
   }
   function fallEnemy(enemy: any) {
-    let g = ctx.insects.get(enemy);
+    let g = ctx.swarm.remove(enemy);
     if (!g) return;
-    ctx.insects.delete(enemy);
     ctx.insectStatus.remove(enemy);
     if (g.userData.instancedMidge || g.userData.instancedWalker || g.userData.instancedFlyer) {
       // Only up to 80 fallen bodies need real meshes; living insects stay batched.

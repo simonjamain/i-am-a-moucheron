@@ -15,7 +15,6 @@ import { VEHICLES } from '../fleet.ts';
 import { advanceAutomaticFire } from '../../combat/salvos.ts';
 import { advanceFuse } from '../../combat/equipment-controls.ts';
 import { aimGun } from '../../office/sortie.ts';
-import { animateRunningGear } from './running-gear.ts';
 import { applyGunRecoil } from '../tank-recoil.ts';
 import { availableShell } from '../../combat/armament.ts';
 import { formatDistance } from '../../common/units.ts';
@@ -425,28 +424,17 @@ export function createVehicleFrame(ctx: any) {
       ),
       airView: ctx.airView(),
       aboardId: ctx.localPlayer.vehicle?.id ?? null,
-      local: { hp: ctx.localPlayer.hp, velocity: ctx.vel, landed: !!ctx.localPlayer.landed },
+      local: {
+        hp: ctx.localPlayer.hp,
+        velocity: ctx.vel,
+        landed: !!ctx.localPlayer.landed,
+        steer: ctx.localPlayer.vehicle?.state.steer ?? 0,
+      },
+      solids: ctx.solids(),
       pilots: ctx.snap.pilots,
       engineSmoke: ctx.engineSmoke,
       airRibbons: ctx.airRibbons,
     });
-    for (const v of ctx.snap.vehicles || []) {
-      const { motion } = receivedOf(v),
-        isSelf = v.id === drivenId;
-      animateRunningGear(
-        THREE,
-        ctx.fleet.modelOf(v.id),
-        v.type,
-        {
-          velocity: isSelf ? ctx.vel : new THREE.Vector3().fromArray(motion.v),
-          steer: isSelf ? (ctx.localPlayer.vehicle?.state.steer ?? 0) : motion.steer || 0,
-          trailerAngle: motion.trailerAngle || 0,
-          trailerPitch: motion.trailerPitch || 0,
-        },
-        ctx.solids(),
-        deltaSeconds,
-      );
-    }
     // Turrets, recoil and the rounds the other players fire (src/combat/client/vehicle-guns.ts).
     ctx.vehicleGuns(ctx.fleet.world, deltaSeconds, {
       now: performance.now(),

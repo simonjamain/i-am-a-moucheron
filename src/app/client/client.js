@@ -1,3 +1,4 @@
+import { SwarmView } from '../../creatures/client/swarm-view.ts';
 import { createVehicleGuns, equipGuns } from '../../combat/client/vehicle-guns.ts';
 import { FleetView } from '../../vehicles/client/fleet-view.ts';
 import { createInput } from './input.ts';
@@ -539,9 +540,6 @@ const game = {
   get insect() { return insect; },
   get insectStatus() { return insectStatus; },
   get midgeBatch() { return midgeBatch; },
-  get midgeForward() { return midgeForward; },
-  get midgeHeading() { return midgeHeading; },
-  get midgeTarget() { return midgeTarget; },
   get walkerBatch() { return walkerBatch; },
   get activeMissile() { return activeMissile; },
   get basePeople() { return basePeople; },
@@ -592,7 +590,8 @@ const game = {
   get hasAmmo() { return hasAmmo; },
   get hitEffects() { return hitEffects; },
   get insectBoxes() { return insectBoxes; },
-  get insects() { return insects; },
+  get insects() { return swarm.models; },
+  get swarm() { return swarm; },
   get keys() { return keys; },
   get kickSeen() { return kickSeen; },
   get localMotion() { return localMotion; },
@@ -806,8 +805,7 @@ const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPl
 game.me = makePlane('#e3ebc0');
 game.me.scale.setScalar(ACTOR_UNIT);
 game.me.visible = false;
-const insects = new Map(),
-  trails = [];
+const trails = [];
 // The insects' hit volumes (sphere for a midge, capsule for the others) in a Rapier world, moved
 // onto their models every frame (insect-hitboxes.ts); only shots look at them.
 
@@ -840,9 +838,28 @@ const flyerBatch = new FlyerBatch(THREE, scene, {
   enabled: !!renderer.isWebGPURenderer,
   vats: flyerVats,
 });
-const midgeForward = new THREE.Vector3(0, 0, -1);
-const midgeHeading = new THREE.Vector3();
-const midgeTarget = new THREE.Quaternion();
+// The swarm as entities of a client ECS world (src/creatures/client/swarm-view.ts).
+const swarm = new SwarmView(
+  THREE,
+  (profile) => {
+    const model =
+      profile.type === 'midge' && midgeBatch.enabled
+        ? midgeBatch.create(profile.phase)
+        : walkerBatch.enabled && walkerBatch.handles(profile.type)
+          ? walkerBatch.create(profile.type, profile.phase)
+          : flyerBatch.handles(profile.type)
+            ? flyerBatch.create(profile.type, profile.phase)
+            : insect(profile.type);
+    model.userData.enemyType = profile.type;
+    model.scale.setScalar(insectScale(profile.type, INSECT_SCALE, profile.size));
+    return model;
+  },
+  (model) => {
+    scene.remove(model);
+    model.traverse((part) => part.geometry?.dispose());
+    for (const material of model.userData.disposables || []) material.dispose();
+  },
+);
 game.me.position.fromArray(aircraftPose(0).p);
 const localPlayer = {
   selectedVehicle: null,
@@ -1999,7 +2016,7 @@ function updateDebugTools() {
   debugTools.showColliders(colliders, on, game.office.decorWire);
   if (game.snap)
     debugTools.showDummyDamage(
-      lab ? insects : new Map(),
+      lab ? swarm.models : new Map(),
       currentRoster(),
       (i) => game.localEnemyDamage.get(i) || 0,
       game.snap.wave,
