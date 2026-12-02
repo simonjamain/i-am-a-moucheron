@@ -1,3 +1,4 @@
+import { createPlacementFrame } from '../../defenses/client/placement-frame.ts';
 import { createEconomyFrame } from '../../economy/client/economy-frame.ts';
 import { createPurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
 import { createEnemyFrame } from '../../creatures/client/enemy-frame.ts';
@@ -250,6 +251,33 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game state the modules moved out of this file read, one accessor per name
 // (docs/code-structure.md).
 const clientState = {
+  get ghost() {
+    return ghost;
+  },
+  set ghost(value) {
+    ghost = value;
+  },
+  get ghosts() {
+    return ghosts;
+  },
+  get placementCandidate() {
+    return placementCandidate;
+  },
+  set placementCandidate(value) {
+    placementCandidate = value;
+  },
+  get placementKind() {
+    return placementKind;
+  },
+  set placementKind(value) {
+    placementKind = value;
+  },
+  get placementToken() {
+    return placementToken;
+  },
+  set placementToken(value) {
+    placementToken = value;
+  },
   get activeTransfer() {
     return activeTransfer;
   },
@@ -594,6 +622,9 @@ const clientState = {
   },
   get placingEquipment() {
     return placingEquipment;
+  },
+  set placingEquipment(value) {
+    placingEquipment = value;
   },
   get radar() {
     return radar;
@@ -1079,11 +1110,9 @@ function followClear(target, wanted, velocity, dt) {
   const safe = clearEye(target, camera.position, cast);
   camera.position.set(safe.x, safe.y, safe.z);
 }
-// Placement aim on top faces (placement-aim.ts): the boxes and, once the decor world is
-// built, the props' real triangles (solid-query.ts).
-function aimPlacement(body, origin, direction, reach) {
-  return placementAim(body, origin, direction, solids(), reach);
-}
+const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPlacement } =
+  createPlacementFrame(clientState);
+
 let me = makePlane('#e3ebc0');
 me.scale.setScalar(ACTOR_UNIT);
 me.visible = false;
@@ -4945,63 +4974,6 @@ async function purchase(item) {
     renderShop();
   }
 }
-function cancelPlacement() {
-  placingEquipment = false;
-  placementCandidate = null;
-  placementToken = null;
-  ghost.visible = false;
-}
-function cameraPlacement(reach) {
-  const b = selfBase();
-  return (
-    b &&
-    aimPlacement(baseWorld(b), camera.position, camera.getWorldDirection(new T.Vector3()), reach)
-  );
-}
-function updatePlacement() {
-  if (!placingEquipment) return;
-  const body = selfBase();
-  if (!body || localPlayer.vehicle || localPlayer.turret >= 0 || localPlayer.respawnAt) {
-    cancelPlacement();
-    return;
-  }
-  const w = { ...baseWorld(body), face: body.face };
-  const reach = PLACEMENT_REACH;
-  const p = reachClampedPlacement(
-      w,
-      camera.position,
-      camera.getWorldDirection(new T.Vector3()),
-      reach * PLACEMENT_PREVIEW_FRACTION,
-      (origin, direction) => aimPlacement(w, origin, direction, reach),
-      (x, y, z) => new T.Vector3(x, y, z),
-    ),
-    candidate =
-      body.grounded !== false && p
-        ? supportedPlacement(
-            { ...p, angle: placementFacing(w, p) },
-            solids(),
-            [
-              ...stations,
-              ...(snap?.vehicles || [])
-                .filter((v) => v.state.landed)
-                .map((v) => ({
-                  x: v.state.p[0],
-                  y: v.state.p[1],
-                  z: v.state.p[2],
-                  clearance: (VEHICLES[v.type].span * ACTOR_UNIT) / 2,
-                })),
-            ],
-            placementKind,
-          )
-        : null;
-  placementCandidate = candidate;
-  ghost.visible = !!p;
-  if (p) ghost.rotation.y = candidate?.angle ?? placementFacing(w, p);
-  if (p) ghost.position.set(p.x, (candidate?.y ?? w.y) + (VEHICLES[placementKind]?.gear || 0), p.z);
-  ghost.traverse((o) => {
-    if (o.isMesh) o.material.color.set(candidate ? '#badb84' : '#e87b68');
-  });
-}
 $('shopOpen').onclick = toggleShop;
 $('shopClose').onclick = toggleShop;
 
@@ -5584,16 +5556,6 @@ Object.defineProperty(globalThis, 'moucheronInteractionTimings', {
   get: () => structuredClone(interactionTiming.records),
 });
 
-function beginPlacement(order) {
-  cancelPlacement();
-  placementToken = order.token;
-  placementKind = order.item;
-  ghost = ghosts[order.item];
-  placingEquipment = true;
-  $('shop').classList.add('hidden');
-  notify('Achat payé · clic gauche : poser · clic droit ou Échap : conserver', 4);
-  captureMouse();
-}
 async function placePurchased() {
   updatePlacement();
   if (!placementCandidate || !placementToken || purchaseBusy || !canCapture()) return;
