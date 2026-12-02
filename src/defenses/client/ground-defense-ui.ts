@@ -147,21 +147,27 @@ interface GroundDefenseUIOptions {
   serverNow?: () => number;
 }
 
-// Barrel pivot height and elevation limits of each turret model.
-const turretGeometry = (kind: string) =>
-  kind === 'gatling'
-    ? {
-        height: GATLING_MUZZLE_HEIGHT,
-        limits: { min: GATLING_MIN_ELEVATION, max: GATLING_MAX_ELEVATION },
-      }
-    : {
-        height: SENTRY_MUZZLE_HEIGHT,
-        limits: { min: SENTRY_MIN_ELEVATION, max: SENTRY_MAX_ELEVATION },
-      };
-// A Gatling keeps spinning (and its sound running) this long after its last round.
-const GATLING_TAIL_MS = 250;
 // Local pitch-pivot kick of one Gatling round, in model units (T-01: 0.003).
 const GATLING_RECOIL = 0.014;
+// Barrel pivot height, elevation limits and recoil of each turret model.
+const TURRET_GEOMETRY = {
+  sentry: {
+    height: SENTRY_MUZZLE_HEIGHT,
+    limits: { min: SENTRY_MIN_ELEVATION, max: SENTRY_MAX_ELEVATION },
+    recoilDecay: 18,
+    recoilTravel: 0.003,
+  },
+  gatling: {
+    height: GATLING_MUZZLE_HEIGHT,
+    limits: { min: GATLING_MIN_ELEVATION, max: GATLING_MAX_ELEVATION },
+    recoilDecay: 30,
+    recoilTravel: GATLING_RECOIL,
+  },
+};
+const turretGeometry = (kind: string) =>
+  TURRET_GEOMETRY[kind as keyof typeof TURRET_GEOMETRY] ?? TURRET_GEOMETRY.sentry;
+// A Gatling keeps spinning (and its sound running) this long after its last round.
+const GATLING_TAIL_MS = 250;
 // One LEGO brick of the wall model (brick-wall.js), and the trail section bounds.
 export { BRICK_PITCH };
 export const TRAIL_MIN = 0.01;
@@ -743,7 +749,7 @@ export class GroundDefenseUI {
       const model = this.sentries.get(String(structure.id));
       if (!model) continue;
       const gatling = model.kind === 'gatling';
-      const { height, limits } = turretGeometry(model.kind);
+      const { height, limits, recoilDecay, recoilTravel } = turretGeometry(model.kind);
       if (
         structure.hp! > 0 &&
         Array.isArray(structure.aimTarget) &&
@@ -760,11 +766,10 @@ export class GroundDefenseUI {
       }
       model.yaw.rotation.y += sentryAngleDelta(model.yaw.rotation.y, model.targetYaw) * weight;
       // Short barrel recoil after each authoritative shot (issue #108).
-      model.recoil = (model.recoil || 0) * Math.exp(-(gatling ? 30 : 18) * Math.max(0, dt));
+      model.recoil = (model.recoil || 0) * Math.exp(-recoilDecay * Math.max(0, dt));
       // The Gatling kicks its barrel assembly only; the whole head tilts with `pitch`.
       const kick = model.barrel || model.pitch;
-      kick.position.z =
-        (model.basePitchZ ??= kick.position.z) + model.recoil * (gatling ? GATLING_RECOIL : 0.003);
+      kick.position.z = (model.basePitchZ ??= kick.position.z) + model.recoil * recoilTravel;
       model.pitch.rotation.x += (model.targetPitch - model.pitch.rotation.x) * weight;
       if (gatling) {
         // The whole bundle (barrels and collars) turns about the central axis;
