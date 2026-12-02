@@ -1,3 +1,4 @@
+import { COMMANDS } from './commands.ts';
 import { ROOM_STEPS } from './room-schedule.ts';
 import { purgatoryMethods } from '../../purgatory/server/purgatory-methods.ts';
 import { economyMethods } from '../../economy/server/economy-methods.ts';
@@ -99,7 +100,7 @@ import { StatsLedger } from './stats.ts';
 export const uid = () => randomUUID();
 export const values = (m) => [...m.values()];
 const LAB_FUNDS = 1000000000;
-const clone = (x) => structuredClone(x);
+export const clone = (x) => structuredClone(x);
 // Maximum age of cached enemy positions used for vehicle contacts (≤ 20 Hz).
 export const CONTACT_FRAME_MS = 50;
 // Production sharing window of sync snapshots between players of a room.
@@ -956,155 +957,10 @@ export class Game {
         ].includes(path),
       'Accédez au purgatoire avant d’agir.',
     );
-    if (path === 'leave') {
-      // Deliberate departure (tab closed): free the seat and leave at once.
-      this.release(r, p);
-      p.seen = this.now() - (RESUME_MS + 1);
-    } else if (path === 'enter-purgatory') {
-      requireGame(b.incarnation === p.incarnation && p.life === 'dead', 'Décès périmé.');
-      if (p.state.awaitingPurgatory) {
-        p.state.awaitingPurgatory = false;
-        this.soul(r, 'player', p.id, p.name, p.state.realm);
-      }
-    } else if (path === 'lab') this.labCommand(r, b);
-    else if (path === 'ground-defense') this.groundDefenseCommand(r, p, b);
-    else if (path === 'sync') this.sync(r, p, b);
-    else if (path === 'purchase-sign') this.purchaseSign(r, p, b);
-    else if (path === 'place-purchase') this.placePurchase(r, p, b);
-    else if (path === 'fixed-dca-fire') {
-      const result = this.fixedDcaFire(r, p, b);
-      if (result) return result;
-    } else if (path === 'antitank-fire' || path === 'heavy-dca-fire')
-      this.fixedShellFire(r, p, b, path === 'antitank-fire' ? 'antitank' : 'dcaHeavy');
-    else if (path === 'start') {
-      if (!r.mission_started && !b.preparation) {
-        r.mission_started = 1;
-        r.next_wave_at = this.now() + r.balance.initialDelay * 1000;
-        this.prepareWave(r);
-      } else if (r.phase === 'prep' && r.preparation && b.preparation === r.preparation.id)
-        // Any player may launch the announced wave before the countdown ends.
-        this.startWave(r);
-    } else if (path === 'reset') {
-      if (b.epoch !== undefined && b.epoch !== r.base.epoch) return this.snapshot(r, options);
-      this.resetRoom(r);
-    } else if (path === 'bank-sign') {
-      requireGame(
-        b.epoch === undefined || b.epoch === r.base.epoch,
-        'La partie a changé. Relisez le contrat.',
-      );
-      requireGame(
-        Number.isInteger(b.slot) && b.slot >= 0 && b.slot < 3 && Number.isSafeInteger(b.serial),
-        'Contrat bancaire invalide.',
-        400,
-      );
-      requireGame(signature(b.signature), 'Signez le contrat bancaire.');
-      try {
-        const cents = Math.round(r.dollars * 100);
-        r.dollars = (cents + signLoan(r.bank, b.slot, b.serial, cents, r.wave)) / 100;
-      } catch (e) {
-        requireGame(false, e.message);
-      }
-    } else if (path === 'bed-contract') {
-      requireGame(
-        p.life === 'alive' &&
-          p.mode === 'foot' &&
-          b.incarnation === p.incarnation &&
-          b.epoch === r.base.epoch,
-        'Corps ou partie périmés.',
-      );
-      const bed = r.equipment.find((e) => e.kind === 'bed' && e.slot === b.bed),
-        body = this.base(r, p, b.ground);
-      requireGame(
-        bed && body && body.grounded && bedAccess(baseWorld(body), bed),
-        'Approchez du lit avant de signer.',
-      );
-      requireGame(signature(b.signature), 'Signez le contrat personnel.');
-      if (b.cancel) requireGame(p.bedId === bed.slot, 'Ce lit n’est pas votre point actif.');
-      else requireGame(bedSpawn(bed), 'Lit impraticable.');
-      p.bedId = b.cancel ? null : bed.slot;
-      r.bedContracts.set(r.identityTokens.get(p.id), p.bedId);
-    } else if (path === 'fall-impact') {
-      requireGame(
-        p.life === 'alive' && p.mode === 'foot' && b.incarnation === p.incarnation,
-        'Corps périmé.',
-      );
-      requireGame(
-        typeof b.shot === 'string' &&
-          b.shot.length < 160 &&
-          Number.isFinite(b.speed) &&
-          b.speed >= 0 &&
-          b.speed <= 100,
-        'Impact invalide.',
-        400,
-      );
-      const impactKey = JSON.stringify(['fall', p.id, p.incarnation, b.shot]);
-      if (!r.hits.has(impactKey)) {
-        requireGame(r.hits.size < 128000, 'Registre d’impacts saturé.');
-        r.hits.add(impactKey);
-        // Debug mode: falls never hurt (issue #100).
-        if (!r.lab.enabled) p.health = Math.max(0, p.health - impactDamage(b.speed));
-        if (!p.health) this.kill(r, p, p.incarnation);
-      }
-    } else if (path === 'buy') {
-      requireGame(SHOP[b.item]?.kind !== 'vehicle', 'Signez le bon puis posez le véhicule.');
-      this.buy(r, p, b);
-    } else if (['vehicle-select', 'vehicle-sign', 'vehicle-exit'].includes(path))
-      this.vehicle(r, p, path, b);
-    else if (['equipment-select', 'equipment-sign', 'turret'].includes(path))
-      this.equipment(r, p, path, b);
-    else if (['seat-request', 'seat-sign', 'seat-reject'].includes(path)) this.seat(r, p, path, b);
-    else if (path === 'aircraft-fire') return clone(this.fire(r, p, b));
-    else if (path === 'fixed-dca-impacts') return this.rapidDcaImpacts(r, p, b.impacts);
-    else if (path === 'heavy-impact') this.heavyImpact(r, p, b);
-    else if (path === 'heavy-bounce') this.heavyBounce(r, p, b);
-    else if (path === 'heavy-fire') this.heavyFire(r, p, b);
-    else if (path === 'hit') this.hit(r, p, b);
-    else if (path === 'friendly-hit') this.friendly(r, p, b);
-    else if (path === 'vip-pass') this.vipPass(r, p, b);
-    else if (path === 'purgatory-hit') this.purgatoryHit(r, p, b);
-    else if (path === 'soul-board') this.soulBoard(r, p, b);
-    else if (path === 'blast') {
-      requireGame(
-        p.life === 'alive' &&
-          p.mode === 'turret' &&
-          typeof b.shot === 'string' &&
-          b.shot.length <= 120 &&
-          Array.isArray(b.p) &&
-          b.p.length === 3 &&
-          b.p.every(Number.isFinite),
-        'Explosion invalide.',
-        400,
-      );
-      if (!r.effects.some((e) => e.shot === b.shot))
-        r.effects.push({
-          id: ++r.effectSeq,
-          kind: 'blast',
-          p: b.p,
-          shot: b.shot,
-          radius:
-            Math.min(MAP.metres(FLAK.lightRadius), Math.max(0, Number(b.radius) || 0)) || undefined,
-          at: this.now(),
-        });
-    } else if (path === 'death') {
-      if (
-        p.life === 'alive' &&
-        p.seat === 'pilot' &&
-        (b.incarnation === undefined || b.incarnation === p.incarnation)
-      ) {
-        const v = r.vehicles.get(p.vehicle_id);
-        if (v) {
-          if (b.state && validMotion(b.state)) v.state = { ...v.state, ...b.state };
-          v.state.hp = 0;
-          v.ready = 0;
-          for (const id of [...v.seats.values()]) {
-            const mate = r.pilots.get(id);
-            if (mate && mate !== p) this.kill(r, mate, mate.incarnation);
-          }
-        }
-      }
-      this.kill(r, p, b.incarnation);
-    } else if (path === 'sign') this.sign(r, p, b);
-    else requireGame(false, 'Action inconnue.', 404);
+    const handler = Object.hasOwn(COMMANDS, path) ? COMMANDS[path] : null;
+    if (!handler) requireGame(false, 'Action inconnue.', 404);
+    const answer = handler(this, r, p, b, options, path);
+    if (answer) return answer.reply;
     const result = this.snapshot(r, { ...options, share: path === 'sync' });
     result.damage = clone(
       r.damageEvents.filter(

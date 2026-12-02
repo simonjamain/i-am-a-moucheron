@@ -28,6 +28,9 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
   `app/`. Le code partagé n'importe jamais un dossier `client/` : le serveur l'exécute.
 - **Ordre d'un pas** : côté serveur, `src/app/server/room-schedule.ts` (`ROOM_STEPS`) liste dans
   l'ordre les étapes du pas d'une salle ; côté client, `src/app/client/frame.ts`.
+- **Commandes** : les commandes qu'un joueur envoie à sa salle sont la table `COMMANDS`
+  (`src/app/server/commands.ts`), un gestionnaire par chemin ; il répond tout de suite en
+  renvoyant `{ reply }`, sinon l'instantané de la salle répond.
 - **Tests** : `<module>.test.mjs` à côté du module testé, trouvé par `node --test`.
 - **Un petit domaine** peut tenir dans un seul fichier : pas de découpage par principe.
 
