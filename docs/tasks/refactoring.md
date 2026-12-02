@@ -104,5 +104,20 @@ Prochaines tranches, dans l'ordre :
    lieu d'un `DrivenVehicle` à part).
 3. Reste du combat : `bullet`, `emitBullet`, armes lourdes (`fireHeavy`, `heavyWorld`),
    sur le modèle de `projectile-step.ts`, en passant `localPlayer`.
-4. `localPlayer` porte aussi sélections, visées et vues (82 références de plus). Sortir
-   maintenant `physics()` et `updateVehicles` vers `src/vehicles/client/`.
+4. Fait en 5f : `physics()` → `src/vehicles/client/pilot-step.ts` ; `bullet`, `emitBullet`,
+   `shoot` → `src/combat/client/gunfire.ts` ; armes lourdes (`fireHeavy`, `heavyWorld`,
+   `updateOrdnance`…) → `src/combat/client/heavy-weapons.ts`. Extraits par un codemod sur
+   l'AST (voir « Outillage ») ; ces modules portent `// @ts-nocheck` en attendant d'être typés.
+5. Suite : `updateVehicles`, `updateOthers`, HUD (`updateContextHUD`, `updateAimHUD`,
+   `drawRadar`), créatures (`enemies`, chutes), purgatoire, papier et livraisons, `accept`.
+
+## Outillage
+
+Le codemod d'extraction n'est pas versionné (outil de chantier). Principe, à refaire au
+besoin : analyser `client.js` avec `parse` de `rolldown/experimental` (positions en unités
+JS) ; pour chaque fonction déplacée, résoudre chaque identifiant avec une pile de portées
+(fonction, bloc, boucle, `catch`) ; une référence à une liaison de haut niveau non déplacée
+devient `ctx.nom` ; les imports utilisés sont recopiés avec leur chemin réécrit ; `client.js`
+reçoit `create…({ get nom() { return nom; }, set nom(v) { nom = v; } })`. Vérifier ensuite
+que les identifiants libres du module ne sont que des globales (`Math`, `performance`…), puis
+`npm run check` et `npm run e2e`.
