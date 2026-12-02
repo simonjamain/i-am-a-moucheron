@@ -1,0 +1,414 @@
+// @ts-nocheck -- moved as is from client.js; to be typed.
+// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { FLAK } from '../../common/scale.ts';
+import { INSECT_SCALE } from '../../common/scale.ts';
+import { MAP } from '../../common/scale.ts';
+import { OFFICE_LAYOUT } from '../../office/layout.ts';
+import { SEAT_NAMES } from '../../vehicles/fleet.ts';
+import * as T from 'three/webgpu';
+import { VEHICLES } from '../../vehicles/fleet.ts';
+import { expandQueue } from '../../purgatory/purgatory-queue.ts';
+import { insectScale } from '../../creatures/insect-status.ts';
+
+/** What these functions read from the game: $, acceptGround, aircraftFire, applyLayout, arrivalSignals, bankUI, baseArena, baseAudioSeq, baseRevision, bedUI, bloodEffects, boardingOpen, camera, clearControls, clockOffset, combatEffects, crash, crashEffects, damageSeen, deathPending, disposeCorpse, effectSeen, entryNoticeWave, fallEnemy, fallingEnemies, freezeObservation, groundDefenseUI, groundMotion, groundView, gunSalvos, heliTurretAim, hitEffects, id, insectStatus, insects, labUI, lastSnap, lastWave, localEnemyDamage, localKills, localPlayer, me, motionTracks, networkStatus, notify, omega, paperContext, paperSuppressed, peerMotion, powerText, purchaseUI, rapidImpacts, reconcileEquipment, renderCrew, renderPurgatory, renderShop, resetMouseAim, respawn, rewardQueue, scene, sentryShotVisual, serverClock, signalSince, snap, solids, soulArena, soulArenaRevision, soulBody, soulEventSeen, sound, spawnPos, spectating, stationLabel, stations, track, trails, turretAim, updateCountdown, upgradeUI, vehicleModel, vel, vipUI, waveCouncil. */
+export function createSnapshotAccept(ctx) {
+  function accept(s, force = false) {
+    // Every reply is a clock sample, even one too old to apply.
+    if (Number.isFinite(s.receivedAt)) ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
+    if (ctx.localPlayer.optimisticExitPending && !force) return;
+    if (s.signals?.length) {
+      ctx.signalSince = Math.max(ctx.signalSince, ...s.signals.map((m) => m.id));
+      ctx.peerMotion?.receive(s.signals);
+    }
+    if (
+      ctx.snap &&
+      (s.now < ctx.snap.now ||
+        (s.now === ctx.snap.now && (s.balanceRevision ?? 0) < (ctx.snap.balanceRevision ?? 0)))
+    )
+      return;
+    // A joined room keeps the plan it was created with.
+    if (s.layout) ctx.applyLayout(s.layout);
+    // GameSession omits unchanged rosters on repeated sync replies.
+    // Reuse the previously acknowledged roster before any snapshot consumer runs.
+    if (
+      !s.roster &&
+      ctx.snap &&
+      s.wave === ctx.snap.wave &&
+      s.started === ctx.snap.started &&
+      s.rosterRevision === ctx.snap.rosterRevision
+    )
+      s.roster = ctx.snap.roster;
+    if (globalThis.MOUCHERON_UDP) ctx.peerMotion?.observe(s, ctx.id);
+    const previous = ctx.snap;
+    if (previous && previous.base?.epoch !== s.base?.epoch) {
+      ctx.gunSalvos.clear();
+      ctx.clearControls();
+      for (const b of ctx.trails) {
+        ctx.scene.remove(b.m);
+        b.m.userData.dispose();
+      }
+      ctx.trails.length = 0;
+      ctx.rapidImpacts.length = 0;
+      ctx.aircraftFire.invalidate();
+      ctx.entryNoticeWave = -1;
+    }
+    const wasDead = !!ctx.localPlayer.respawnAt;
+    const self = s.pilots.find((p) => p.id === ctx.id);
+    const previousSelf = previous?.pilots.find((p) => p.id === ctx.id);
+    const worldChanged = previousSelf?.incarnation !== self?.incarnation;
+    if (
+      worldChanged ||
+      previous?.wave !== s.wave ||
+      previous?.mission_started !== s.mission_started ||
+      previousSelf?.life !== self?.life ||
+      previousSelf?.vehicle_id !== self?.vehicle_id ||
+      previousSelf?.seat !== self?.seat
+    )
+      ctx.aircraftFire.invalidate();
+    if (worldChanged) {
+      ctx.baseArena = null;
+      ctx.baseRevision = -1;
+      if (self?.state.spawnMessage) ctx.notify(self.state.spawnMessage, 5);
+      ctx.groundView.scene = '';
+      ctx.soulArena = null;
+      ctx.soulBody = null;
+      ctx.soulArenaRevision = -1;
+      ctx.paperContext = '';
+      ctx.paperSuppressed = true;
+    }
+    if (self && (worldChanged || self.mode === 'foot')) ctx.localPlayer.hp = self.health;
+    if (self?.state.awaitingPurgatory && !ctx.spectating)
+      ctx.freezeObservation(previousSelf?.life === 'dead' ? 'purgatory' : 'office');
+    if (!self?.state.awaitingPurgatory && !ctx.deathPending) ctx.spectating = false;
+    // The death passage speaks through the scene and the bottom-left line (no panel).
+    ctx.$('deathWatch').classList.add('hidden');
+    if (self?.life === 'dead') {
+      ctx.localPlayer.respawnAt = 1;
+      ctx.localPlayer.hp = self.health ?? 100;
+      ctx.me.visible = false;
+      ctx.deathPending = false;
+      ctx.localPlayer.vehicle = null;
+      ctx.localPlayer.seat = null;
+      ctx.localPlayer.turret = -1;
+      ctx.localPlayer.onFoot = true;
+    } else if (wasDead && !ctx.deathPending) {
+      ctx.spawnPos.fromArray(self?.state.p || ctx.spawnPos.toArray());
+      ctx.respawn();
+    }
+    ctx.rewardQueue.observe(s.rewardCount, !!previous && previous.base?.epoch !== s.base?.epoch);
+    if (
+      previous?.balance &&
+      previous.balance.enemyHP !== s.balance?.enemyHP &&
+      previous.wave === s.wave
+    ) {
+      const ratio = s.balance.enemyHP / previous.balance.enemyHP;
+      for (const [enemy, damage] of ctx.localEnemyDamage)
+        ctx.localEnemyDamage.set(enemy, damage * ratio);
+    }
+    ctx.groundMotion.observe(s);
+    ctx.snap = s;
+    ctx.bedUI.observe(self);
+    ctx.purchaseUI.observe(self);
+    ctx.upgradeUI.observe(self);
+    ctx.vipUI.observe(self);
+    ctx.renderCrew();
+    ctx.reconcileEquipment([...(s.equipment || []), s.initialStation].filter(Boolean));
+    ctx.renderShop();
+    ctx.bankUI.render();
+    ctx.labUI.render();
+    if (s.base && s.base.revision > ctx.baseRevision) {
+      if (ctx.baseArena?.epoch !== s.base.epoch) ctx.baseAudioSeq = 0;
+      ctx.baseArena = ctx.acceptGround(s.base, ctx.baseArena);
+      ctx.baseRevision = s.base.revision;
+    }
+    if (self?.life === 'alive') {
+      const previousVehicle = ctx.localPlayer.vehicle?.id,
+        previousSeat = ctx.localPlayer.seat,
+        foot = self.mode !== 'flight' && self.mode !== 'turret',
+        oldTurret = ctx.localPlayer.turret;
+      ctx.localPlayer.vehicle = s.vehicles?.find((v) => v.id === self.vehicle_id) || null;
+      ctx.localPlayer.seat = self.seat || null;
+      ctx.localPlayer.turret = self.mode === 'turret' ? self.state.turret : -1;
+      if (ctx.localPlayer.vehicle) {
+        if (
+          previousVehicle !== ctx.localPlayer.vehicle.id ||
+          previousSeat !== ctx.localPlayer.seat
+        ) {
+          ctx.me.visible = false;
+          ctx.me = ctx.vehicleModel(ctx.localPlayer.vehicle);
+          ctx.me.position.fromArray(ctx.localPlayer.vehicle.state.p);
+          ctx.me.quaternion.fromArray(ctx.localPlayer.vehicle.state.q);
+          ctx.vel.fromArray(ctx.localPlayer.vehicle.state.v);
+          ctx.omega.set(0, 0, 0);
+          ctx.localPlayer.hp = ctx.localPlayer.vehicle.state.hp;
+          ctx.localPlayer.wing = ctx.localPlayer.vehicle.state.wing;
+          ctx.localPlayer.engine = ctx.localPlayer.vehicle.state.engine;
+          ctx.localPlayer.landed = !!ctx.localPlayer.vehicle.state.landed;
+          ctx.localPlayer.gas =
+            ctx.localPlayer.vehicle.state.gas ?? (ctx.localPlayer.landed ? 0 : 0.65);
+          ctx.localPlayer.heliCollective = ctx.localPlayer.vehicle.state.collective || 0;
+          ctx.localPlayer.heliRotorPower = ctx.localPlayer.vehicle.state.rotorPower ?? 1;
+          ctx.localPlayer.airViewOn = false;
+          ctx.boardingOpen = false;
+          ctx.groundView.scene = '';
+          // The biplane bomber's rear gunner starts looking backward, like the tail gunner.
+          ctx.turretAim.yaw =
+            ctx.localPlayer.seat === 'tail' ||
+            (ctx.localPlayer.vehicle.type === 'bomber' && ctx.localPlayer.seat === 'dorsal')
+              ? Math.PI
+              : 0;
+          ctx.turretAim.pitch =
+            ctx.localPlayer.seat === 'ventral'
+              ? -0.65
+              : ctx.localPlayer.vehicle.type === 'helicopter'
+                ? -0.1
+                : 0.15;
+          Object.assign(ctx.heliTurretAim, ctx.turretAim);
+          ctx.localPlayer.missilePressed = false;
+          ctx.resetMouseAim();
+          ctx.sound.play('board', ctx.me.position, { ref: 10 });
+          ctx.notify(
+            VEHICLES[ctx.localPlayer.vehicle.type].name + ' · ' + SEAT_NAMES[ctx.localPlayer.seat],
+            3,
+          );
+        }
+        ctx.localPlayer.hp = ctx.localPlayer.vehicle.state.hp;
+        if (ctx.localPlayer.vehicle.supplies?.servicing) {
+          ctx.localPlayer.engine = ctx.localPlayer.vehicle.state.engine;
+          ctx.localPlayer.wing = ctx.localPlayer.vehicle.state.wing;
+        }
+        if (ctx.localPlayer.hp <= 0 && ctx.localPlayer.seat === 'pilot') ctx.crash();
+      }
+      if (foot && !ctx.localPlayer.onFoot) {
+        ctx.boardingOpen = false;
+        ctx.groundView.scene = '';
+        ctx.localPlayer.landed = false;
+      }
+      if (ctx.localPlayer.turret >= 0 && oldTurret !== ctx.localPlayer.turret) {
+        ctx.boardingOpen = false;
+        ctx.groundView.scene = '';
+        ctx.sound.play('board', ctx.camera.position, { ref: 8 });
+        ctx.turretAim.yaw = 0;
+        const kind = ctx.stations[ctx.localPlayer.turret]?.kind;
+        ctx.turretAim.pitch = kind === 'antitank' ? 0.05 : 0.2;
+        ctx.notify(
+          kind === 'antitank'
+            ? 'Canon lourd · Souris : pointer (lent) · Clic : obus · F : sortir'
+            : ctx.stationLabel(ctx.stations[ctx.localPlayer.turret]) +
+                ' · ' +
+                (kind === 'dcaRapid'
+                  ? 'Clic : balles'
+                  : kind === 'dcaHeavy'
+                    ? 'Molette : proximité · Clic : obus'
+                    : 'Molette / [ ] : fusée · Clic : obus') +
+                ' · F : sortir',
+          4,
+        );
+      }
+      if (previousVehicle && !ctx.localPlayer.vehicle) {
+        ctx.localPlayer.hp = self.state.hp ?? 100;
+        ctx.sound.play('exit', ctx.camera.position, { ref: 8 });
+      }
+      ctx.localPlayer.onFoot = foot;
+      if (self.state.boarding) {
+        ctx.localPlayer.selectedVehicle = self.state.boarding.vehicle;
+        ctx.localPlayer.selectedSeat = self.state.boarding.seat;
+      }
+    }
+    for (const e of s.effects || []) {
+      if (ctx.effectSeen.has(e.id) || ctx.effectSeen.has(e.shot)) continue;
+      ctx.effectSeen.add(e.id);
+      if (e.kind === 'crash')
+        ctx.crashEffects.add(
+          e,
+          ctx.vehicleModel({ id: e.vehicle, type: e.type, supplies: { sequence: 0 } }),
+          Date.now() + ctx.clockOffset,
+          ctx.solids(),
+        );
+      if (e.kind === 'piercing') ctx.hitEffects.burst(new T.Vector3().fromArray(e.p), ctx.camera);
+      // Issue #108: Castor auto-turret shots are visible to everyone, from the
+      // model's real muzzle: tracer, flash and recoil.
+      if (
+        e.kind === 'sentry-shot' &&
+        !ctx.localPlayer.respawnAt &&
+        Date.now() + ctx.clockOffset - e.at < 400
+      ) {
+        // Gatling: rounds are released one by one by the frame loop at the
+        // weapon's cadence, under one continuous sound loop (no sound per round).
+        if (
+          e.turret !== 'gatling' ||
+          !ctx.groundDefenseUI.noteGatlingBurst(e.sentry, e.shots, e.target)
+        )
+          ctx.sentryShotVisual(e.sentry, e.target, e.p, e.turret === 'gatling');
+      }
+      if (e.kind === 'blast') {
+        ctx.combatEffects.blast(
+          new T.Vector3().fromArray(e.p),
+          e.radius || MAP.metres(FLAK.radius),
+        );
+        ctx.sound.play('crash', { x: e.p[0], y: e.p[1], z: e.p[2] }, { ref: 20 });
+      }
+    }
+    if (ctx.effectSeen.size > 512) ctx.effectSeen.delete(ctx.effectSeen.values().next().value);
+    for (const event of s.damage || []) {
+      if (event.id <= ctx.damageSeen) continue;
+      ctx.damageSeen = event.id;
+      if (ctx.localPlayer.respawnAt) continue;
+      ctx.sound.play('impact', ctx.camera.position, { ref: 12 });
+      ctx.notify('Tir allié ! −' + event.amount + ' PV', 1);
+      if (ctx.localPlayer.hp <= 0) ctx.crash();
+    }
+    // Cumulative server damage reveals hits by other players without replaying
+    // already rendered local impacts or old damage on a late join.
+    const replicatedBlood = new Set();
+    if (
+      !ctx.localPlayer.respawnAt &&
+      previous &&
+      s.wave === previous.wave &&
+      s.base?.epoch === previous.base?.epoch
+    )
+      for (const [enemy, damage] of Object.entries(s.enemyDamage || {})) {
+        const index = Number(enemy);
+        if (
+          damage <= (previous.enemyDamage?.[enemy] || 0) ||
+          damage <= (ctx.localEnemyDamage.get(index) || 0)
+        )
+          continue;
+        const model = ctx.insects.get(index);
+        const profile = s.roster?.[index];
+        if (model && profile) {
+          ctx.bloodEffects.burst(model.position, {
+            size: insectScale(profile.type, INSECT_SCALE, profile.size),
+          });
+          replicatedBlood.add(index);
+        }
+      }
+    if (!ctx.localPlayer.respawnAt && previous && s.wave === previous.wave)
+      for (const killed of s.kills)
+        if (!previous.kills.includes(killed)) {
+          const pos = ctx.insects.get(killed)?.position;
+          if (pos) {
+            if (!replicatedBlood.has(killed)) {
+              const profile = s.roster?.[killed];
+              if (profile)
+                ctx.bloodEffects.burst(pos, {
+                  size: insectScale(profile.type, INSECT_SCALE, profile.size),
+                });
+            }
+            ctx.fallEnemy(killed);
+            ctx.sound.play('impact', pos, {
+              key: 'kill:' + s.wave + ':' + killed,
+              cooldown: 2,
+              ref: 9,
+            });
+          }
+        }
+    if (!ctx.localPlayer.respawnAt && previous && s.wave > previous.wave)
+      ctx.sound.play(
+        'alarm',
+        {
+          x: OFFICE_LAYOUT.base.originX,
+          y: OFFICE_LAYOUT.base.deckY + MAP.metres(5),
+          z: OFFICE_LAYOUT.base.originZ,
+        },
+        { ref: 500 },
+      );
+    if (!ctx.localPlayer.respawnAt && previous && previous.phase === 'combat' && s.phase === 'prep')
+      ctx.sound.play('clear', ctx.camera.position, { ref: 8 });
+    if (!ctx.localPlayer.respawnAt && previous && previous.phase !== 'lost' && s.phase === 'lost')
+      ctx.sound.play('defeat', ctx.camera.position, { ref: 10 });
+    // The queue's souls travel as short rows: bodies again, on their places (purgatory-queue.ts).
+    if (s.arena?.queue) s.arena = expandQueue(s.arena);
+    if (s.arena && s.arena.revision > ctx.soulArenaRevision) {
+      if (ctx.soulArena?.epoch !== s.arena.epoch) ctx.soulEventSeen = 0;
+      ctx.soulArena = ctx.acceptGround(s.arena, ctx.soulArena, true);
+      ctx.soulArenaRevision = s.arena.revision;
+    }
+    // The UDP client also takes the motion indexes: its batches name pilots by them
+    // (src/engine/net/motion-wire.ts). The browser mesh (PeerMotion) only takes ids.
+    ctx.peerMotion?.reconcile(globalThis.MOUCHERON_UDP ? s.pilots : s.pilots.map((p) => p.id));
+    const active = new Set(s.pilots.map((p) => p.id));
+    for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);
+    for (const p of s.pilots)
+      if (p.id !== ctx.id && !ctx.peerMotion?.fresh(p.id))
+        ctx
+          .track(p.id)
+          .push(p.state, performance.now() - Math.max(0, s.now - p.seen), p.seen, 'http');
+    ctx.renderPurgatory();
+    ctx.lastSnap = Date.now();
+    if (
+      s.phase === 'combat' &&
+      (!previous || previous.phase !== 'combat') &&
+      (s.sentAt || s.now) - s.started > 3000
+    )
+      ctx.notify('Vague en cours · ces ennemis sont déjà en route', 4);
+    if (s.wave !== ctx.lastWave) {
+      ctx.hitEffects.clear();
+      ctx.bloodEffects.clear();
+      ctx.insectStatus.clear();
+      for (const c of ctx.fallingEnemies) ctx.disposeCorpse(c);
+      ctx.fallingEnemies.length = 0;
+      ctx.localKills.clear();
+      ctx.localEnemyDamage.clear();
+      ctx.lastWave = s.wave;
+    }
+    s.kills.forEach((k) => ctx.localKills.add(k));
+    for (const [enemy, damage] of Object.entries(s.enemyDamage || {}))
+      ctx.localEnemyDamage.set(
+        Number(enemy),
+        Math.max(ctx.localEnemyDamage.get(Number(enemy)) || 0, damage),
+      );
+    ctx.networkStatus();
+    ctx.$('threat').textContent = 'MENACE ' + ctx.powerText(s.difficulty);
+    ctx.$('wave').textContent = String(s.wave).padStart(2, '0');
+    // Debug mode cannot be lost: show the bin's remaining HP, even negative.
+    ctx.$('infest').textContent = s.lab?.enabled
+      ? ctx.powerText(20 - (s.infestation + s.leakedPower)) + ' / 20 PV'
+      : ctx.powerText(s.infestation + s.leakedPower) + ' / 20';
+    ctx.$('infest').previousElementSibling.textContent = s.lab?.enabled
+      ? 'Poubelle'
+      : 'Infestation';
+    for (const arrived of ctx.arrivalSignals.update(
+      s.code + ':' + s.base?.epoch + ':' + s.wave,
+      s.arrived || [],
+    ))
+      ctx.sound.play('tick', ctx.camera.position, {
+        ref: 1000,
+        key: 'arrival:' + s.wave + ':' + arrived,
+      });
+    ctx.$('players').replaceChildren(
+      ...s.pilots.map((p) => {
+        const e = document.createElement('div');
+        e.textContent = (p.id === ctx.id ? '● Vous · ' : '○ ') + p.name;
+        return e;
+      }),
+    );
+    ctx.$('phaseTitle').textContent =
+      s.phase === 'combat'
+        ? 'Interception'
+        : s.phase === 'lost'
+          ? 'Infestation critique'
+          : 'Préparation';
+    ctx.$('phaseText').textContent =
+      s.phase === 'combat'
+        ? 'Protégez la poubelle.'
+        : s.phase === 'lost'
+          ? 'Le bureau est envahi.'
+          : 'Prêts ? Lancez la prochaine vague.';
+    ctx.$('phaseBox').classList.toggle('in-combat', s.phase === 'combat');
+    if (previous && (previous.phase !== s.phase || previous.wave !== s.wave))
+      ctx.notify(
+        s.phase === 'combat'
+          ? `Vague ${s.wave} · Interception`
+          : s.phase === 'lost'
+            ? 'Infestation critique'
+            : `Vague ${s.wave} terminée · Préparation`,
+        3,
+      );
+    ctx.$('start').classList.toggle('hidden', s.phase === 'combat');
+    ctx.$('start').textContent = s.phase === 'lost' ? 'Nouvelle partie →' : 'Lancer la vague →';
+    ctx.waveCouncil.accept(s, ctx.id);
+    ctx.updateCountdown();
+  }
+  return { accept };
+}

@@ -1,3 +1,4 @@
+import { createSnapshotAccept } from './accept-snapshot.ts';
 import { createVehicleFrame } from '../../vehicles/client/vehicle-frame.ts';
 import { createPlacementFrame } from '../../defenses/client/placement-frame.ts';
 import { createEconomyFrame } from '../../economy/client/economy-frame.ts';
@@ -252,6 +253,135 @@ import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 // The game state the modules moved out of this file read, one accessor per name
 // (docs/code-structure.md).
 const clientState = {
+  get acceptGround() {
+    return acceptGround;
+  },
+  get applyLayout() {
+    return applyLayout;
+  },
+  get arrivalSignals() {
+    return arrivalSignals;
+  },
+  get baseAudioSeq() {
+    return baseAudioSeq;
+  },
+  set baseAudioSeq(value) {
+    baseAudioSeq = value;
+  },
+  get baseRevision() {
+    return baseRevision;
+  },
+  set baseRevision(value) {
+    baseRevision = value;
+  },
+  get bloodEffects() {
+    return bloodEffects;
+  },
+  get clearControls() {
+    return clearControls;
+  },
+  get crashEffects() {
+    return crashEffects;
+  },
+  get damageSeen() {
+    return damageSeen;
+  },
+  set damageSeen(value) {
+    damageSeen = value;
+  },
+  get deathPending() {
+    return deathPending;
+  },
+  set deathPending(value) {
+    deathPending = value;
+  },
+  get fallEnemy() {
+    return fallEnemy;
+  },
+  get freezeObservation() {
+    return freezeObservation;
+  },
+  get labUI() {
+    return labUI;
+  },
+  get lastSnap() {
+    return lastSnap;
+  },
+  set lastSnap(value) {
+    lastSnap = value;
+  },
+  get lastWave() {
+    return lastWave;
+  },
+  set lastWave(value) {
+    lastWave = value;
+  },
+  get motionTracks() {
+    return motionTracks;
+  },
+  get networkStatus() {
+    return networkStatus;
+  },
+  get peerMotion() {
+    return peerMotion;
+  },
+  get powerText() {
+    return powerText;
+  },
+  get rapidImpacts() {
+    return rapidImpacts;
+  },
+  get reconcileEquipment() {
+    return reconcileEquipment;
+  },
+  get renderCrew() {
+    return renderCrew;
+  },
+  get renderPurgatory() {
+    return renderPurgatory;
+  },
+  get renderShop() {
+    return renderShop;
+  },
+  get resetMouseAim() {
+    return resetMouseAim;
+  },
+  get respawn() {
+    return respawn;
+  },
+  get rewardQueue() {
+    return rewardQueue;
+  },
+  get sentryShotVisual() {
+    return sentryShotVisual;
+  },
+  get signalSince() {
+    return signalSince;
+  },
+  set signalSince(value) {
+    signalSince = value;
+  },
+  get soulArenaRevision() {
+    return soulArenaRevision;
+  },
+  set soulArenaRevision(value) {
+    soulArenaRevision = value;
+  },
+  get spawnPos() {
+    return spawnPos;
+  },
+  get track() {
+    return track;
+  },
+  get updateCountdown() {
+    return updateCountdown;
+  },
+  get vehicleModel() {
+    return vehicleModel;
+  },
+  get waveCouncil() {
+    return waveCouncil;
+  },
   get airRibbons() {
     return airRibbons;
   },
@@ -627,6 +757,9 @@ const clientState = {
   get soulArena() {
     return soulArena;
   },
+  set soulArena(value) {
+    soulArena = value;
+  },
   get soulBody() {
     return soulBody;
   },
@@ -759,6 +892,9 @@ const clientState = {
   get spectating() {
     return spectating;
   },
+  set spectating(value) {
+    spectating = value;
+  },
   get stations() {
     return stations;
   },
@@ -806,6 +942,9 @@ const clientState = {
   },
   get baseArena() {
     return baseArena;
+  },
+  set baseArena(value) {
+    baseArena = value;
   },
   get camera() {
     return camera;
@@ -918,6 +1057,9 @@ const clientState = {
   get me() {
     return me;
   },
+  set me(value) {
+    me = value;
+  },
   get missileExhaust() {
     return missileExhaust;
   },
@@ -1010,6 +1152,9 @@ const clientState = {
   },
   get snap() {
     return snap;
+  },
+  set snap(value) {
+    snap = value;
   },
   get solidRayDistance() {
     return solidRayDistance;
@@ -2114,376 +2259,8 @@ async function api(path, body) {
   }
   return v;
 }
-function accept(s, force = false) {
-  // Every reply is a clock sample, even one too old to apply.
-  if (Number.isFinite(s.receivedAt)) serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
-  if (localPlayer.optimisticExitPending && !force) return;
-  if (s.signals?.length) {
-    signalSince = Math.max(signalSince, ...s.signals.map((m) => m.id));
-    peerMotion?.receive(s.signals);
-  }
-  if (
-    snap &&
-    (s.now < snap.now ||
-      (s.now === snap.now && (s.balanceRevision ?? 0) < (snap.balanceRevision ?? 0)))
-  )
-    return;
-  // A joined room keeps the plan it was created with.
-  if (s.layout) applyLayout(s.layout);
-  // GameSession omits unchanged rosters on repeated sync replies.
-  // Reuse the previously acknowledged roster before any snapshot consumer runs.
-  if (
-    !s.roster &&
-    snap &&
-    s.wave === snap.wave &&
-    s.started === snap.started &&
-    s.rosterRevision === snap.rosterRevision
-  )
-    s.roster = snap.roster;
-  if (globalThis.MOUCHERON_UDP) peerMotion?.observe(s, id);
-  const previous = snap;
-  if (previous && previous.base?.epoch !== s.base?.epoch) {
-    gunSalvos.clear();
-    clearControls();
-    for (const b of trails) {
-      scene.remove(b.m);
-      b.m.userData.dispose();
-    }
-    trails.length = 0;
-    rapidImpacts.length = 0;
-    aircraftFire.invalidate();
-    entryNoticeWave = -1;
-  }
-  const wasDead = !!localPlayer.respawnAt;
-  const self = s.pilots.find((p) => p.id === id);
-  const previousSelf = previous?.pilots.find((p) => p.id === id);
-  const worldChanged = previousSelf?.incarnation !== self?.incarnation;
-  if (
-    worldChanged ||
-    previous?.wave !== s.wave ||
-    previous?.mission_started !== s.mission_started ||
-    previousSelf?.life !== self?.life ||
-    previousSelf?.vehicle_id !== self?.vehicle_id ||
-    previousSelf?.seat !== self?.seat
-  )
-    aircraftFire.invalidate();
-  if (worldChanged) {
-    baseArena = null;
-    baseRevision = -1;
-    if (self?.state.spawnMessage) notify(self.state.spawnMessage, 5);
-    groundView.scene = '';
-    soulArena = null;
-    soulBody = null;
-    soulArenaRevision = -1;
-    paperContext = '';
-    paperSuppressed = true;
-  }
-  if (self && (worldChanged || self.mode === 'foot')) localPlayer.hp = self.health;
-  if (self?.state.awaitingPurgatory && !spectating)
-    freezeObservation(previousSelf?.life === 'dead' ? 'purgatory' : 'office');
-  if (!self?.state.awaitingPurgatory && !deathPending) spectating = false;
-  // The death passage speaks through the scene and the bottom-left line (no panel).
-  $('deathWatch').classList.add('hidden');
-  if (self?.life === 'dead') {
-    localPlayer.respawnAt = 1;
-    localPlayer.hp = self.health ?? 100;
-    me.visible = false;
-    deathPending = false;
-    localPlayer.vehicle = null;
-    localPlayer.seat = null;
-    localPlayer.turret = -1;
-    localPlayer.onFoot = true;
-  } else if (wasDead && !deathPending) {
-    spawnPos.fromArray(self?.state.p || spawnPos.toArray());
-    respawn();
-  }
-  rewardQueue.observe(s.rewardCount, !!previous && previous.base?.epoch !== s.base?.epoch);
-  if (
-    previous?.balance &&
-    previous.balance.enemyHP !== s.balance?.enemyHP &&
-    previous.wave === s.wave
-  ) {
-    const ratio = s.balance.enemyHP / previous.balance.enemyHP;
-    for (const [enemy, damage] of localEnemyDamage) localEnemyDamage.set(enemy, damage * ratio);
-  }
-  groundMotion.observe(s);
-  snap = s;
-  bedUI.observe(self);
-  purchaseUI.observe(self);
-  upgradeUI.observe(self);
-  vipUI.observe(self);
-  renderCrew();
-  reconcileEquipment([...(s.equipment || []), s.initialStation].filter(Boolean));
-  renderShop();
-  bankUI.render();
-  labUI.render();
-  if (s.base && s.base.revision > baseRevision) {
-    if (baseArena?.epoch !== s.base.epoch) baseAudioSeq = 0;
-    baseArena = acceptGround(s.base, baseArena);
-    baseRevision = s.base.revision;
-  }
-  if (self?.life === 'alive') {
-    const previousVehicle = localPlayer.vehicle?.id,
-      previousSeat = localPlayer.seat,
-      foot = self.mode !== 'flight' && self.mode !== 'turret',
-      oldTurret = localPlayer.turret;
-    localPlayer.vehicle = s.vehicles?.find((v) => v.id === self.vehicle_id) || null;
-    localPlayer.seat = self.seat || null;
-    localPlayer.turret = self.mode === 'turret' ? self.state.turret : -1;
-    if (localPlayer.vehicle) {
-      if (previousVehicle !== localPlayer.vehicle.id || previousSeat !== localPlayer.seat) {
-        me.visible = false;
-        me = vehicleModel(localPlayer.vehicle);
-        me.position.fromArray(localPlayer.vehicle.state.p);
-        me.quaternion.fromArray(localPlayer.vehicle.state.q);
-        vel.fromArray(localPlayer.vehicle.state.v);
-        omega.set(0, 0, 0);
-        localPlayer.hp = localPlayer.vehicle.state.hp;
-        localPlayer.wing = localPlayer.vehicle.state.wing;
-        localPlayer.engine = localPlayer.vehicle.state.engine;
-        localPlayer.landed = !!localPlayer.vehicle.state.landed;
-        localPlayer.gas = localPlayer.vehicle.state.gas ?? (localPlayer.landed ? 0 : 0.65);
-        localPlayer.heliCollective = localPlayer.vehicle.state.collective || 0;
-        localPlayer.heliRotorPower = localPlayer.vehicle.state.rotorPower ?? 1;
-        localPlayer.airViewOn = false;
-        boardingOpen = false;
-        groundView.scene = '';
-        // The biplane bomber's rear gunner starts looking backward, like the tail gunner.
-        turretAim.yaw =
-          localPlayer.seat === 'tail' ||
-          (localPlayer.vehicle.type === 'bomber' && localPlayer.seat === 'dorsal')
-            ? Math.PI
-            : 0;
-        turretAim.pitch =
-          localPlayer.seat === 'ventral'
-            ? -0.65
-            : localPlayer.vehicle.type === 'helicopter'
-              ? -0.1
-              : 0.15;
-        Object.assign(heliTurretAim, turretAim);
-        localPlayer.missilePressed = false;
-        resetMouseAim();
-        sound.play('board', me.position, { ref: 10 });
-        notify(VEHICLES[localPlayer.vehicle.type].name + ' · ' + SEAT_NAMES[localPlayer.seat], 3);
-      }
-      localPlayer.hp = localPlayer.vehicle.state.hp;
-      if (localPlayer.vehicle.supplies?.servicing) {
-        localPlayer.engine = localPlayer.vehicle.state.engine;
-        localPlayer.wing = localPlayer.vehicle.state.wing;
-      }
-      if (localPlayer.hp <= 0 && localPlayer.seat === 'pilot') crash();
-    }
-    if (foot && !localPlayer.onFoot) {
-      boardingOpen = false;
-      groundView.scene = '';
-      localPlayer.landed = false;
-    }
-    if (localPlayer.turret >= 0 && oldTurret !== localPlayer.turret) {
-      boardingOpen = false;
-      groundView.scene = '';
-      sound.play('board', camera.position, { ref: 8 });
-      turretAim.yaw = 0;
-      const kind = stations[localPlayer.turret]?.kind;
-      turretAim.pitch = kind === 'antitank' ? 0.05 : 0.2;
-      notify(
-        kind === 'antitank'
-          ? 'Canon lourd · Souris : pointer (lent) · Clic : obus · F : sortir'
-          : stationLabel(stations[localPlayer.turret]) +
-              ' · ' +
-              (kind === 'dcaRapid'
-                ? 'Clic : balles'
-                : kind === 'dcaHeavy'
-                  ? 'Molette : proximité · Clic : obus'
-                  : 'Molette / [ ] : fusée · Clic : obus') +
-              ' · F : sortir',
-        4,
-      );
-    }
-    if (previousVehicle && !localPlayer.vehicle) {
-      localPlayer.hp = self.state.hp ?? 100;
-      sound.play('exit', camera.position, { ref: 8 });
-    }
-    localPlayer.onFoot = foot;
-    if (self.state.boarding) {
-      localPlayer.selectedVehicle = self.state.boarding.vehicle;
-      localPlayer.selectedSeat = self.state.boarding.seat;
-    }
-  }
-  for (const e of s.effects || []) {
-    if (effectSeen.has(e.id) || effectSeen.has(e.shot)) continue;
-    effectSeen.add(e.id);
-    if (e.kind === 'crash')
-      crashEffects.add(
-        e,
-        vehicleModel({ id: e.vehicle, type: e.type, supplies: { sequence: 0 } }),
-        Date.now() + clockOffset,
-        solids(),
-      );
-    if (e.kind === 'piercing') hitEffects.burst(new T.Vector3().fromArray(e.p), camera);
-    // Issue #108: Castor auto-turret shots are visible to everyone, from the
-    // model's real muzzle: tracer, flash and recoil.
-    if (
-      e.kind === 'sentry-shot' &&
-      !localPlayer.respawnAt &&
-      Date.now() + clockOffset - e.at < 400
-    ) {
-      // Gatling: rounds are released one by one by the frame loop at the
-      // weapon's cadence, under one continuous sound loop (no sound per round).
-      if (e.turret !== 'gatling' || !groundDefenseUI.noteGatlingBurst(e.sentry, e.shots, e.target))
-        sentryShotVisual(e.sentry, e.target, e.p, e.turret === 'gatling');
-    }
-    if (e.kind === 'blast') {
-      combatEffects.blast(new T.Vector3().fromArray(e.p), e.radius || MAP.metres(FLAK.radius));
-      sound.play('crash', { x: e.p[0], y: e.p[1], z: e.p[2] }, { ref: 20 });
-    }
-  }
-  if (effectSeen.size > 512) effectSeen.delete(effectSeen.values().next().value);
-  for (const event of s.damage || []) {
-    if (event.id <= damageSeen) continue;
-    damageSeen = event.id;
-    if (localPlayer.respawnAt) continue;
-    sound.play('impact', camera.position, { ref: 12 });
-    notify('Tir allié ! −' + event.amount + ' PV', 1);
-    if (localPlayer.hp <= 0) crash();
-  }
-  // Cumulative server damage reveals hits by other players without replaying
-  // already rendered local impacts or old damage on a late join.
-  const replicatedBlood = new Set();
-  if (
-    !localPlayer.respawnAt &&
-    previous &&
-    s.wave === previous.wave &&
-    s.base?.epoch === previous.base?.epoch
-  )
-    for (const [enemy, damage] of Object.entries(s.enemyDamage || {})) {
-      const index = Number(enemy);
-      if (
-        damage <= (previous.enemyDamage?.[enemy] || 0) ||
-        damage <= (localEnemyDamage.get(index) || 0)
-      )
-        continue;
-      const model = insects.get(index);
-      const profile = s.roster?.[index];
-      if (model && profile) {
-        bloodEffects.burst(model.position, {
-          size: insectScale(profile.type, INSECT_SCALE, profile.size),
-        });
-        replicatedBlood.add(index);
-      }
-    }
-  if (!localPlayer.respawnAt && previous && s.wave === previous.wave)
-    for (const killed of s.kills)
-      if (!previous.kills.includes(killed)) {
-        const pos = insects.get(killed)?.position;
-        if (pos) {
-          if (!replicatedBlood.has(killed)) {
-            const profile = s.roster?.[killed];
-            if (profile)
-              bloodEffects.burst(pos, {
-                size: insectScale(profile.type, INSECT_SCALE, profile.size),
-              });
-          }
-          fallEnemy(killed);
-          sound.play('impact', pos, { key: 'kill:' + s.wave + ':' + killed, cooldown: 2, ref: 9 });
-        }
-      }
-  if (!localPlayer.respawnAt && previous && s.wave > previous.wave)
-    sound.play(
-      'alarm',
-      {
-        x: OFFICE_LAYOUT.base.originX,
-        y: OFFICE_LAYOUT.base.deckY + MAP.metres(5),
-        z: OFFICE_LAYOUT.base.originZ,
-      },
-      { ref: 500 },
-    );
-  if (!localPlayer.respawnAt && previous && previous.phase === 'combat' && s.phase === 'prep')
-    sound.play('clear', camera.position, { ref: 8 });
-  if (!localPlayer.respawnAt && previous && previous.phase !== 'lost' && s.phase === 'lost')
-    sound.play('defeat', camera.position, { ref: 10 });
-  // The queue's souls travel as short rows: bodies again, on their places (purgatory-queue.ts).
-  if (s.arena?.queue) s.arena = expandQueue(s.arena);
-  if (s.arena && s.arena.revision > soulArenaRevision) {
-    if (soulArena?.epoch !== s.arena.epoch) soulEventSeen = 0;
-    soulArena = acceptGround(s.arena, soulArena, true);
-    soulArenaRevision = s.arena.revision;
-  }
-  // The UDP client also takes the motion indexes: its batches name pilots by them
-  // (src/engine/net/motion-wire.ts). The browser mesh (PeerMotion) only takes ids.
-  peerMotion?.reconcile(globalThis.MOUCHERON_UDP ? s.pilots : s.pilots.map((p) => p.id));
-  const active = new Set(s.pilots.map((p) => p.id));
-  for (const key of motionTracks.keys()) if (!active.has(key)) motionTracks.delete(key);
-  for (const p of s.pilots)
-    if (p.id !== id && !peerMotion?.fresh(p.id))
-      track(p.id).push(p.state, performance.now() - Math.max(0, s.now - p.seen), p.seen, 'http');
-  renderPurgatory();
-  lastSnap = Date.now();
-  if (
-    s.phase === 'combat' &&
-    (!previous || previous.phase !== 'combat') &&
-    (s.sentAt || s.now) - s.started > 3000
-  )
-    notify('Vague en cours · ces ennemis sont déjà en route', 4);
-  if (s.wave !== lastWave) {
-    hitEffects.clear();
-    bloodEffects.clear();
-    insectStatus.clear();
-    for (const c of fallingEnemies) disposeCorpse(c);
-    fallingEnemies.length = 0;
-    localKills.clear();
-    localEnemyDamage.clear();
-    lastWave = s.wave;
-  }
-  s.kills.forEach((k) => localKills.add(k));
-  for (const [enemy, damage] of Object.entries(s.enemyDamage || {}))
-    localEnemyDamage.set(Number(enemy), Math.max(localEnemyDamage.get(Number(enemy)) || 0, damage));
-  networkStatus();
-  $('threat').textContent = 'MENACE ' + powerText(s.difficulty);
-  $('wave').textContent = String(s.wave).padStart(2, '0');
-  // Debug mode cannot be lost: show the bin's remaining HP, even negative.
-  $('infest').textContent = s.lab?.enabled
-    ? powerText(20 - (s.infestation + s.leakedPower)) + ' / 20 PV'
-    : powerText(s.infestation + s.leakedPower) + ' / 20';
-  $('infest').previousElementSibling.textContent = s.lab?.enabled ? 'Poubelle' : 'Infestation';
-  for (const arrived of arrivalSignals.update(
-    s.code + ':' + s.base?.epoch + ':' + s.wave,
-    s.arrived || [],
-  ))
-    sound.play('tick', camera.position, { ref: 1000, key: 'arrival:' + s.wave + ':' + arrived });
-  $('players').replaceChildren(
-    ...s.pilots.map((p) => {
-      const e = document.createElement('div');
-      e.textContent = (p.id === id ? '● Vous · ' : '○ ') + p.name;
-      return e;
-    }),
-  );
-  $('phaseTitle').textContent =
-    s.phase === 'combat'
-      ? 'Interception'
-      : s.phase === 'lost'
-        ? 'Infestation critique'
-        : 'Préparation';
-  $('phaseText').textContent =
-    s.phase === 'combat'
-      ? 'Protégez la poubelle.'
-      : s.phase === 'lost'
-        ? 'Le bureau est envahi.'
-        : 'Prêts ? Lancez la prochaine vague.';
-  $('phaseBox').classList.toggle('in-combat', s.phase === 'combat');
-  if (previous && (previous.phase !== s.phase || previous.wave !== s.wave))
-    notify(
-      s.phase === 'combat'
-        ? `Vague ${s.wave} · Interception`
-        : s.phase === 'lost'
-          ? 'Infestation critique'
-          : `Vague ${s.wave} terminée · Préparation`,
-      3,
-    );
-  $('start').classList.toggle('hidden', s.phase === 'combat');
-  $('start').textContent = s.phase === 'lost' ? 'Nouvelle partie →' : 'Lancer la vague →';
-  waveCouncil.accept(s, id);
-  updateCountdown();
-}
+const { accept } = createSnapshotAccept(clientState);
+
 // Plan picker: the choice previews in the background and only applies when this
 // join creates the room; an existing room keeps its own plan.
 function renderPlanPicker() {
