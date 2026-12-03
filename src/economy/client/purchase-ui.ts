@@ -14,7 +14,7 @@ export interface PurchaseUISnapshot extends BedSnapshot, PurchaseSnapshot {
   dollars?: number;
 }
 const money = (n: number) => (Math.round(n * 100) / 100).toLocaleString('fr-FR') + ' $';
-export class PurchaseUI extends BedUI {
+export class PurchaseUI extends BedUI<PurchaseUISnapshot> {
   item!: ShopKey;
   request!: string;
   price!: number;
@@ -28,8 +28,10 @@ export class PurchaseUI extends BedUI {
     return 'Recommencez la commande depuis l’atelier.';
   }
   // @ts-expect-error -- opens on a shop item, not a bed slot: PurchaseUI is not a
-  // drop-in BedUI (see docs/tasks/typescript-migration.md).
-  override open(item: ShopKey, self: BedSelf): void {
+  // drop-in BedUI.
+  override open(item: ShopKey, self: BedSelf | undefined): void {
+    const snapshot = this.snapshot();
+    if (!snapshot || !self) return;
     super.open({ slot: -1 }, self);
     this.item = item;
     this.request =
@@ -39,16 +41,12 @@ export class PurchaseUI extends BedUI {
         Math.random().toString(36).slice(2) +
         '-' +
         Math.random().toString(36).slice(2);
-    this.price = shopPrice(
-      item,
-      purchaseCount(this.snapshot() as PurchaseUISnapshot, item),
-      (this.snapshot() as PurchaseUISnapshot).balance,
-    );
+    this.price = shopPrice(item, purchaseCount(snapshot, item), snapshot.balance);
     this.root.querySelector('h2')!.textContent = 'Bon de commande · ' + SHOP[item].name;
     this.root.querySelector('[data-bed-text]')!.textContent =
       `Je commande ${SHOP[item].name} pour ${this.price} $. La caisse commune sera débitée une fois à la signature. Depuis un appareil, le colis descend sous parachute ; à pied, un clic posera cet objet sans autre paiement ni signature. Échap conserve l’achat pour reprise dans l’atelier pendant cette connexion ; une déconnexion prolongée rembourse les objets non posés, une remise à zéro les supprime. Le ministère ne rembourse pas les hésitations décoratives.`;
     const ledger = this.root.querySelector('[data-ledger]');
-    const cash = (this.snapshot() as PurchaseUISnapshot).dollars;
+    const cash = snapshot.dollars;
     if (ledger?.ownerDocument && Number.isFinite(cash)) {
       const doc = ledger.ownerDocument;
       ledger.replaceChildren(

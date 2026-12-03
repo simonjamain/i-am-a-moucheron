@@ -23,12 +23,9 @@ import { purchaseCount } from '../equipment.ts';
 import { shopPrice } from '../equipment.ts';
 import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
-import {
-  initialState,
-  type Pilot,
-  type Room,
-  type RoomVehicle,
-} from '../../app/server/room-state.ts';
+import { type Room } from '../../app/server/room-state.ts';
+import { initialState, type Pilot } from '../../player/pilot.ts';
+import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import { soulOf } from '../../purgatory/server/souls.ts';
 import { dropParcel, parcels } from './deliveries.ts';
 import { groundFor, requireGame, signature, uid, values, world } from '../../app/server/game.ts';

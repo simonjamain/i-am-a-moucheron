@@ -9,6 +9,38 @@ import type { HeavyKind } from './armament.ts';
 import type { VehicleType } from '../vehicles/fleet.ts';
 
 type Vec = readonly number[];
+
+/** A heavy projectile's launch, as the room keeps it and its snapshots send it. */
+export interface Launch {
+  /** The shooter's id for this shot. */
+  shot: string;
+  weapon: HeavyKind;
+  /** The firing vehicle, or null for a fixed gun (`station`). */
+  vehicle: string | null;
+  station?: number;
+  /** The firing vehicle's supply sequence at launch. */
+  sequence?: number;
+  shooter: string;
+  /** Position and velocity at `updated` (map units). */
+  p: number[];
+  v: number[];
+  /** Seconds of flight at `updated`. */
+  age: number;
+  /** Server clock (ms) of the launch and of the last restart (ricochet). */
+  at: number;
+  updated: number;
+  wave: number;
+  radiusFactor: number;
+  /** Damage multiplier. */
+  bonus: number;
+  /** Fuse distance of a proximity shell (metres). */
+  proximity?: number;
+  /** The copilot's post when it fired a missile. */
+  occupation?: unknown;
+  /** Ricochets reported so far. */
+  bounces?: number;
+}
+
 /** A heavy projectile in flight (rocket, missile, shell, bomb), simulated by heavy-sim.js. */
 export interface OrdnanceState {
   /** Rockets and missiles fly straight; anything else (or nothing) falls and slows. */

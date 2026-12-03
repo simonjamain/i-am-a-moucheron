@@ -178,11 +178,19 @@ Prochaines tranches, dans l'ordre :
    En 6i, côté client, `client.js` devient `client.ts` : les données de `game` sont typées
    par `ClientState` (`src/app/client/client-state.ts`, avec `LocalPlayer`), ses accesseurs
    par déduction, et les modules `*-frame.ts` reçoivent `ctx: ClientGame` au lieu de `any`.
-   L'instantané du serveur reste `Untyped`. Le compilateur a trouvé le largage du Castor
+   Le compilateur a trouvé le largage du Castor
    volant cassé depuis la #367 (`airdropSurface` recevait la liste des solides au lieu de la
    requête `SolidQuery`), le bouton « Signer » branché avant la création de `submitPaper`
    (donc inerte), un argument `ball` mort et environ 130 imports et liaisons inutilisés.
-   Suite : un contexte étroit par module (`Pick<ClientGame, …>`), puis l'instantané typé.
+   En 6j, l'instantané a un type partagé, `RoomSnapshot` (`src/common/room-snapshot.ts`),
+   que le serveur construit et que le client lit ; les types de ses parties sortent de
+   `app/server/` vers leur domaine (`Pilot`, `RoomVehicle`, `Soul`, `Parcel`, `Launch`,
+   `Preparation`). Le compilateur a trouvé : l'époque de la base lue comme un nombre (c'est
+   un texte), l'aperçu de construction qui jouait la commande sur un instantané sans compteurs,
+   les postes de fortification sans type de poste, des tirs de canon fixe sans vérifier que le
+   poste existe, et une quarantaine de lectures de `game.snap` sans vérifier qu'il existe.
+   Suite (6k) : un contexte étroit par module client, déclaré par le module lui-même, pour
+   qu'aucun domaine n'importe plus `app/client/client.ts`.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

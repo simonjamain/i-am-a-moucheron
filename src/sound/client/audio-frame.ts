@@ -73,11 +73,12 @@ export function createAudioFrame(ctx: ClientGame) {
         ([key, g]: any) =>
           g.visible &&
           key !== ctx.localPlayer.vehicle?.id &&
-          ctx.snap?.vehicles.find((vehicle: any) => vehicle.id === key)?.seats.length > 0,
+          (ctx.snap?.vehicles.find((vehicle) => vehicle.id === key)?.seats.length ?? 0) > 0,
       );
       for (const [id, plane] of planes) {
-        const pilot = ctx.snap?.vehicles.find((vehicle: any) => vehicle.id === id);
-        if (pilot?.state.engine === 0 || pilot?.supplies?.fuel <= 0) continue;
+        const vehicle = ctx.snap?.vehicles.find((vehicle) => vehicle.id === id);
+        const fuel = vehicle?.supplies?.fuel;
+        if (vehicle?.state.engine === 0 || (fuel !== undefined && fuel <= 0)) continue;
         const key = 'engine-' + id;
         keep.add(key);
         ctx.sound.loop(key, 'engine', plane.position, {
@@ -85,7 +86,8 @@ export function createAudioFrame(ctx: ClientGame) {
             0.8 +
             Math.min(
               1.2,
-              new THREE.Vector3().fromArray(pilot?.state.v || [0, 0, 0]).length() / MAP.metres(50),
+              new THREE.Vector3().fromArray(vehicle?.state.v || [0, 0, 0]).length() /
+                MAP.metres(50),
             ),
           ref: 10,
         });

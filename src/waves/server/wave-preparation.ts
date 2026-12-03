@@ -4,6 +4,7 @@ import { routeDuration } from '../routes.ts';
 import { scaleRoster, DEFAULT_BALANCE } from '../../common/balance.ts';
 import type { Balance } from '../../common/balance.ts';
 import type { EnemyProfile, EnemyType, WaveEnemy } from '../waves.ts';
+import type { PreparedGroup } from '../preparation.ts';
 
 /** Integer draw in [0, max): `crypto.randomInt` by default, seeded in tests. */
 export type Draw = (max: number) => number;
@@ -26,20 +27,7 @@ interface Pack extends PackRoute {
 }
 /** A roster member with the index of its pack (members of a pack are contiguous). */
 export type PreparedEnemy = WaveEnemy & { group: number };
-/**
- * One announced group of the wave (`room.preparation.groups`); the client reads a subset
- * (`ForecastGroup` in src/waves/wave-forecast-scene.ts).
- */
-export interface PreparedGroup {
-  type: EnemyType;
-  portalIndex?: number;
-  routeSeed?: number;
-  branch?: unknown;
-  approach?: string;
-  ground: boolean;
-  spawn: number;
-  count: number;
-}
+/** The roster fields an announced group is made of. */
 type ForecastEnemy = Pick<
   WaveEnemy,
   'type' | 'portalIndex' | 'routeSeed' | 'approach' | 'ground' | 'spawn'
@@ -275,7 +263,8 @@ export function prepareRoster(
 export function forecast(roster: readonly ForecastEnemy[]): PreparedGroup[] {
   const groups = new Map<unknown, PreparedGroup>();
   for (const enemy of roster) {
-    const { type, portalIndex, routeSeed, branch, approach, ground = false, spawn } = enemy;
+    // A prepared insect always has its portal; a hand-made roster (tests) may omit it.
+    const { type, portalIndex = 0, routeSeed, branch, approach, ground = false, spawn } = enemy;
     const key = enemy.group ?? [type, portalIndex, routeSeed, branch, spawn].join(':');
     if (!groups.has(key))
       groups.set(key, { type, portalIndex, routeSeed, branch, approach, ground, spawn, count: 0 });

@@ -25,7 +25,8 @@ export interface InsectProfile {
   hp: number;
   size?: number;
   ground?: boolean;
-  dummy?: boolean;
+  /** A debug dummy: where it was placed (truthy) instead of a flight. */
+  dummy?: unknown;
   debug?: boolean;
   travelSpeed?: number;
   speedMps?: number;

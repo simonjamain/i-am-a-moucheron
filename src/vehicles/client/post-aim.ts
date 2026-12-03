@@ -11,6 +11,7 @@ import { freeSeat } from '../seat-posts.ts';
 import { pickPost } from '../seat-posts.ts';
 import { upgradeInReach } from '../../defenses/ground-sentry.ts';
 import { vehicleAccess } from '../fleet.ts';
+import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game: $, bankUI, bedUI, camera, canvas, fleet, groundDefenseUI, localPlayer, postHighlight, postHighlights, postRay, postSelection, purchaseUI, selfBase, stationSphere, TURRET_AIM_RADIUS, turrets, upgradeUI, usableStation, vipUI. */
 export function createPostAim(ctx: ClientGame) {
@@ -129,7 +130,7 @@ export function createPostAim(ctx: ClientGame) {
         ? []
         : next.vehicle.seats
             .filter((seat: any) => highlight.post.seats.includes(seat.seat))
-            .map((s: any) => ctx.snap.pilots.find((pilot: any) => pilot.id === s.pilot)?.name);
+            .map((s: any) => pilotOf(ctx.snap, s.pilot)?.name);
     } else {
       const gun = ctx.turrets[next.station];
       // The whole installation is outlined (no mesh names: every visible part).
@@ -140,8 +141,8 @@ export function createPostAim(ctx: ClientGame) {
         outline: { meshes: [] },
       });
       highlight = gun.userData.highlight;
-      const occupant = ctx.snap.pilots.find(
-        (pilot: any) => pilot.mode === 'turret' && pilot.state.turret === next.station,
+      const occupant = ctx.snap?.pilots.find(
+        (pilot) => pilot.mode === 'turret' && pilot.state.turret === next.station,
       );
       names = occupant ? [occupant.name] : [];
     }

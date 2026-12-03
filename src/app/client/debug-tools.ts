@@ -28,7 +28,7 @@ export interface HitProxy {
 interface Structure {
   kind: string;
   id?: string;
-  position?: [number, number];
+  position?: readonly number[];
   y?: number;
   radius?: number;
 }

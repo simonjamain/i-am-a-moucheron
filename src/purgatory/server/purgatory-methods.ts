@@ -1,6 +1,7 @@
 import type { Received } from '../../app/server/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import type { Pilot, Room } from '../../app/server/room-state.ts';
+import type { Room } from '../../app/server/room-state.ts';
+import type { Pilot } from '../../player/pilot.ts';
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import { SOUL_ENTRANCE } from '../purgatory-queue.ts';
 import { STAFF_HP } from '../purgatory-queue.ts';
@@ -12,7 +13,8 @@ import { deskOccupant } from '../purgatory-queue.ts';
 import { isStaff } from '../purgatory-queue.ts';
 import { relayBodyReport } from '../../office/walk-arena.ts';
 import { requireGame } from '../../app/server/game.ts';
-import { InsectSoul, PlayerSoul, StaffSoul, addSoul, soulOf, souls, type Soul } from './souls.ts';
+import { InsectSoul, PlayerSoul, StaffSoul, addSoul, soulOf, souls } from './souls.ts';
+import type { Soul } from '../soul.ts';
 
 export const purgatoryMethods = {
   arena(

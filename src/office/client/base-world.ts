@@ -9,6 +9,7 @@ import { advanceBase } from '../base.ts';
 import { baseWorld } from '../base.ts';
 import { skyPassage } from '../sky-passage.ts';
 import { stepWalker } from '../sortie.ts';
+import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game: action, baseIntent, basePeople, camera, groundCamera, localPlayer, makeWalker, mat, notify, poseWalker, remoteBodies, renderPaper, scene, selfBase, sound, updateAimedPost, walkerSteps, walkerYaw, walkers. */
 export function createBaseWorld(ctx: ClientGame) {
@@ -65,7 +66,7 @@ export function createBaseWorld(ctx: ClientGame) {
         ctx.action('fall-impact', {
           speed: impact.speed,
           shot: ctx.id + ':fall:' + ++ctx.shotSequence,
-          incarnation: ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id)?.incarnation,
+          incarnation: pilotOf(ctx.snap, ctx.id)?.incarnation,
         });
     }
     const active = new Set();

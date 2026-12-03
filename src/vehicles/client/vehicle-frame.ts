@@ -32,6 +32,7 @@ import { serviceZoneList } from '../../economy/service-zones.ts';
 import { spreadDirection } from '../../combat/combat.ts';
 import { stepHeliAim } from '../helicopter.ts';
 import { tankSight } from '../tank-view.ts';
+import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game: $, accept, action, activeTransfer, aircraftFire, airRibbons, airView, airViewCamera, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleet, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, paperContext, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
 export function createVehicleFrame(ctx: ClientGame) {
@@ -228,7 +229,7 @@ export function createVehicleFrame(ctx: ClientGame) {
       const heavyDca = station.kind === 'dcaHeavy';
       const self = index === ctx.localPlayer.turret;
       gun.userData.person.visible = !!occupant && isFixedDca(station.kind) && !(self && heavyDca);
-      if (gun.userData.person.visible) {
+      if (occupant && gun.userData.person.visible) {
         ctx.wearAppearance(gun.userData.person, occupant.id);
         gun.userData.person.userData.animate?.(deltaSeconds, { seated: true });
       }
@@ -304,9 +305,7 @@ export function createVehicleFrame(ctx: ClientGame) {
         } else if (ctx.localPlayer.shooting && performance.now() > gun.userData.shotAt) {
           gun.userData.shotAt = performance.now() + interval * 1000;
           gun.userData.barrel++;
-          const incarnation = ctx.snap.pilots.find(
-            (pilot: any) => pilot.id === ctx.id,
-          )?.incarnation;
+          const incarnation = pilotOf(ctx.snap, ctx.id)?.incarnation;
           if (howitzer || heavyDca) {
             howitzer?.fire();
             const weapon = heavyDca ? 'dcaHeavy' : 'antitank';
@@ -327,7 +326,7 @@ export function createVehicleFrame(ctx: ClientGame) {
               age: 0,
               at: launchAt,
               updated: launchAt,
-              wave: ctx.snap.wave,
+              wave: ctx.snap?.wave ?? 0,
               radiusFactor: 1,
               bonus: 1,
             });
@@ -370,7 +369,7 @@ export function createVehicleFrame(ctx: ClientGame) {
   /** A snapshot vehicle with the motion it is shown with: its pilot's relayed motion, or the server's state. */
   function receivedOf(v: any) {
     const seat = v.seats.find((seat: any) => seat.seat === 'pilot'),
-      pilot = ctx.snap.pilots.find((player: any) => player.id === seat?.pilot);
+      pilot = pilotOf(ctx.snap, seat?.pilot);
     return {
       vehicle: v,
       motion: pilot ? ctx.remoteMotion(pilot) : v.state,
@@ -422,14 +421,15 @@ export function createVehicleFrame(ctx: ClientGame) {
     );
   }
   function renderCrew() {
-    const self = ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id),
+    const snap = ctx.snap,
+      self = pilotOf(snap, ctx.id),
       panel = ctx.$('crewPanel');
     if (!panel) return;
-    const vehicle = ctx.snap?.vehicles.find((vehicle: any) => vehicle.id === self?.vehicle_id);
+    const vehicle = snap?.vehicles.find((vehicle) => vehicle.id === self?.vehicle_id);
     const previous = ctx.activeTransfer?.id;
     ctx.activeTransfer =
-      ctx.snap?.seatRequests?.find(
-        (seatRequest: any) =>
+      snap?.seatRequests.find(
+        (seatRequest) =>
           (seatRequest.requester === ctx.id && seatRequest.status === 'signing') ||
           (seatRequest.recipient === ctx.id && seatRequest.status === 'offered'),
       ) || null;
@@ -446,17 +446,17 @@ export function createVehicleFrame(ctx: ClientGame) {
       self?.vehicle_id,
       self?.seat,
       vehicle?.seats,
-      ctx.snap?.seatRequests,
+      snap?.seatRequests,
     ]);
     if (renderKey === ctx.crewRenderKey) return;
     ctx.crewRenderKey = renderKey;
     panel.replaceChildren();
-    if (!vehicle) return;
+    if (!snap || !self || !vehicle) return;
     const title = document.createElement('strong');
     title.textContent = 'Postes du ' + VEHICLES[vehicle.type as keyof typeof VEHICLES].name;
     panel.append(title);
-    const pending = ctx.snap.seatRequests?.find(
-      (seatRequest: any) => seatRequest.requester === ctx.id || seatRequest.recipient === ctx.id,
+    const pending = snap.seatRequests.find(
+      (seatRequest) => seatRequest.requester === ctx.id || seatRequest.recipient === ctx.id,
     );
     if (pending) {
       const status = document.createElement('p');
@@ -481,7 +481,7 @@ export function createVehicleFrame(ctx: ClientGame) {
       }
     } else
       for (const seat of VEHICLES[vehicle.type as keyof typeof VEHICLES].seats) {
-        const occupant = vehicle.seats.find((s: any) => s.seat === seat),
+        const occupant = vehicle.seats.find((occupied) => occupied.seat === seat),
           button = document.createElement('button');
         button.textContent =
           '[' +
@@ -491,10 +491,7 @@ export function createVehicleFrame(ctx: ClientGame) {
             1) +
           '] ' +
           SEAT_NAMES[seat as keyof typeof SEAT_NAMES] +
-          (occupant
-            ? ' · ' +
-              (ctx.snap.pilots.find((pilot: any) => pilot.id === occupant.pilot)?.name || 'Occupé')
-            : ' · Libre') +
+          (occupant ? ' · ' + (pilotOf(snap, occupant.pilot)?.name || 'Occupé') : ' · Libre') +
           (seat === self.seat ? ' · Vous' : '');
         button.disabled = seat === self.seat;
         button.classList.toggle('currentSeat', seat === self.seat);

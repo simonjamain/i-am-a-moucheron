@@ -1,5 +1,10 @@
 import { GROUND_BOUNDS, groundCommand } from './ground-defense-state.ts';
-import type { GroundCommand, GroundDefenseState, GroundStructure } from './ground-defense-state.ts';
+import type {
+  GroundCommand,
+  GroundDefenseSnapshot,
+  GroundDefenseState,
+  GroundStructure,
+} from './ground-defense-state.ts';
 import { distanceToSegment } from './ground-defense.ts';
 import type { GroundPoint } from './ground-defense.ts';
 import { airdropCommand } from '../economy/airdrop.ts';
@@ -37,6 +42,13 @@ function nearestStructure(
 
 // Castor volant: every drop is centred straight below the helicopter and turned
 // like it; repair/remove target the construction closest to that point.
+/**
+ * A copy of the snapshot's defense to try a command on. Snapshots leave out the server's
+ * counters: the trial's new ids are not the ones the server will give.
+ */
+function trialDefense(defense: GroundDefenseSnapshot): GroundDefenseState {
+  return { ...structuredClone(defense), nextId: 0, dropSeq: 0 };
+}
 export const AIRDROP_TARGET_RANGE = 0.1;
 export function airdropPlacement({
   builder,
@@ -46,7 +58,7 @@ export function airdropPlacement({
 }: {
   builder?: { x?: number; z?: number; yaw?: number; landingY?: number } | null;
   mode: string;
-  defense: GroundDefenseState;
+  defense: GroundDefenseSnapshot;
   dollars: number;
 }): PlacementPreview {
   const { x, z, yaw, landingY } = builder || {};
@@ -61,7 +73,7 @@ export function airdropPlacement({
     command = { action: mode, id: target.id };
   } else command = airdropCommand(mode, { x: x!, z: z!, yaw: yaw! });
   try {
-    const result = groundCommand(structuredClone(defense), command, center, dollars, Date.now(), {
+    const result = groundCommand(trialDefense(defense), command, center, dollars, Date.now(), {
       castor: true,
       y: landingY,
     });
@@ -86,7 +98,7 @@ export function groundPlacement({
   mode: string;
   rotation?: number;
   anchor?: GroundPoint | null;
-  defense: GroundDefenseState;
+  defense: GroundDefenseSnapshot;
   dollars: number;
   aim?: { x: number; y: number; z: number } | null;
   castor?: boolean;
@@ -124,7 +136,7 @@ export function groundPlacement({
 
   try {
     const result = groundCommand(
-      structuredClone(defense),
+      trialDefense(defense),
       command,
       [foot.x, foot.z],
       dollars,

@@ -22,6 +22,8 @@ import { shopPrice } from '../equipment.ts';
 import { stamp } from './paper-form.ts';
 import { stationAccess } from '../../office/sortie.ts';
 import { vehicleAccess } from '../../vehicles/fleet.ts';
+import { pilotOf } from '../../player/pilot.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 
 /** What these functions read from the game: $, accept, activeTransfer, api, bankUI, bedUI, beginBoardingFeedback, beginPlacement, boardingBusy, boardingOpen, boardingSelectionBusy, camera, cancelPlacement, canvas, captureMouse, clearSignature, clockOffset, colliders, contractBook, controlFocus, debugTools, deliveryModels, documents, finishBoardingFeedback, flightTuningUI, groundReport, heavenRefuses, humanoid, id, inkReady, installationModel, joined, localPlayer, notify, paperContext, paperLingerTimer, paperLingerUntil, paperShown, paperSubmission, paperSuppressed, placingEquipment, purchase, purchaseBusy, purchaseUI, redrawInk, releaseMouse, room, scene, selfBase, sheetOpen, shopThumbs, signatureForm, snap, soulArena, sound, spectating, stationLabel, stations, turrets, upgradeUI, vehicleBusy, vipUI. */
 export function createEconomyFrame(ctx: ClientGame) {
@@ -45,7 +47,7 @@ export function createEconomyFrame(ctx: ClientGame) {
     let context = '',
       index = 0,
       eligible = false;
-    const pilot = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id);
+    const pilot = pilotOf(ctx.snap, ctx.id);
     if (ctx.activeTransfer) {
       context = ctx.activeTransfer.recipient
         ? ctx.activeTransfer.status === 'offered'
@@ -349,9 +351,7 @@ export function createEconomyFrame(ctx: ClientGame) {
       });
       timing.mark('confirmed');
       ctx.accept(response);
-      ctx.boardingOpen =
-        ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id)?.state.equipmentBoarding
-          ?.station === index;
+      ctx.boardingOpen = pilotOf(ctx.snap, ctx.id)?.state.equipmentBoarding?.station === index;
       renderPaper();
     } catch (error: any) {
       ctx.boardingOpen = false;
@@ -410,7 +410,7 @@ export function createEconomyFrame(ctx: ClientGame) {
       section.append(heading);
       for (const item of column.items)
         if (globalThis.MOUCHERON_UDP || !['dcaRapid', 'dcaHeavy'].includes(item))
-          section.append(shopCard(item));
+          section.append(shopCard(item, ctx.snap));
       ctx.$('shopItems').append(section);
     }
     // Debug mode: dummies and live enemies to place (debug-tools.ts).
@@ -431,7 +431,7 @@ export function createEconomyFrame(ctx: ClientGame) {
       // No second GPU context available: the card simply has no picture.
     }
   }
-  function shopCard(item: any) {
+  function shopCard(item: any, snap: RoomSnapshot) {
     const profile = SHOP[item as keyof typeof SHOP],
       card = document.createElement('button'),
       picture = document.createElement('div'),
@@ -439,10 +439,8 @@ export function createEconomyFrame(ctx: ClientGame) {
       cost = document.createElement('strong'),
       owned =
         !ctx.localPlayer.vehicle &&
-        ctx.snap.purchases?.find(
-          (purchase: any) => purchase.owner === ctx.id && purchase.item === item,
-        ),
-      price = shopPrice(item, purchaseCount(ctx.snap, item), ctx.snap.balance);
+        snap.purchases.find((purchase: any) => purchase.owner === ctx.id && purchase.item === item),
+      price = shopPrice(item, purchaseCount(snap, item), snap.balance);
     card.type = 'button';
     card.className = 'shopCard';
     card.dataset.item = item;
@@ -452,18 +450,14 @@ export function createEconomyFrame(ctx: ClientGame) {
     cost.textContent = owned ? 'Déjà payé · Reprendre la pose' : price + ' $';
     card.disabled =
       ctx.purchaseBusy ||
-      (!owned && ctx.snap.dollars < price) ||
+      (!owned && snap.dollars < price) ||
       (['placement', 'vehicle'].includes(profile.kind) &&
         !ctx.localPlayer.vehicle &&
         (ctx.localPlayer.turret >= 0 || ctx.selfBase()?.grounded === false));
     card.onclick = () => {
       if (['placement', 'vehicle'].includes(profile.kind)) {
         if (owned) ctx.beginPlacement(owned);
-        else
-          ctx.purchaseUI.open(
-            item,
-            ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id),
-          );
+        else ctx.purchaseUI.open(item, pilotOf(ctx.snap, ctx.id));
       } else ctx.purchase(item);
     };
     card.append(picture, title, cost);
@@ -531,7 +525,6 @@ export function createEconomyFrame(ctx: ClientGame) {
     toggleShop,
     renderShop,
     shopPicture,
-    shopCard,
     renderDeliveries,
     toggleBank,
   };

@@ -8,6 +8,7 @@ import { layoutThumbnail } from '../../office/layouts.ts';
 import { nearVipGuard } from '../../purgatory/purgatory-queue.ts';
 import { purchaseCount } from '../equipment.ts';
 import { shopPrice } from '../equipment.ts';
+import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game: $, accept, api, applyLayout, camera, canCapture, cancelPlacement, groundReport, ink, notify, paperInkHint, renderShop, sig, sound, updatePlacement, vipSelf, vipUI. */
 export function createPurchase(ctx: ClientGame) {
@@ -110,7 +111,8 @@ export function createPurchase(ctx: ClientGame) {
   }
   async function purchase(item: any) {
     if (ctx.purchaseBusy) return;
-    if (SHOP[item as keyof typeof SHOP]?.kind === 'placement') return;
+    const snap = ctx.snap;
+    if (!snap || SHOP[item as keyof typeof SHOP]?.kind === 'placement') return;
     ctx.purchaseBusy = true;
     ctx.renderShop();
     try {
@@ -118,7 +120,7 @@ export function createPurchase(ctx: ClientGame) {
         await ctx.api('buy', {
           id: ctx.id,
           item,
-          expectedPrice: shopPrice(item, purchaseCount(ctx.snap, item), ctx.snap.balance),
+          expectedPrice: shopPrice(item, purchaseCount(snap, item), snap.balance),
           request:
             globalThis.crypto?.randomUUID?.() ||
             Date.now().toString(36) +
@@ -141,25 +143,30 @@ export function createPurchase(ctx: ClientGame) {
   function openVipPass() {
     const body = ctx.vipSelf();
     if (!body || body.vip || !nearVipGuard(body) || ctx.vipUI.opened) return false;
-    ctx.vipUI.open(
-      { slot: -1 },
-      ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id),
-    );
+    ctx.vipUI.open({ slot: -1 }, pilotOf(ctx.snap, ctx.id));
     return ctx.vipUI.opened;
   }
   async function placePurchased() {
     ctx.updatePlacement();
-    if (!ctx.placementCandidate || !ctx.placementToken || ctx.purchaseBusy || !ctx.canCapture())
+    const snap = ctx.snap,
+      self = pilotOf(snap, ctx.id);
+    if (
+      !snap ||
+      !self ||
+      !ctx.placementCandidate ||
+      !ctx.placementToken ||
+      ctx.purchaseBusy ||
+      !ctx.canCapture()
+    )
       return;
     ctx.purchaseBusy = true;
     const token = ctx.placementToken;
     try {
-      const self = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id);
       ctx.accept(
         await ctx.api('place-purchase', {
           id: ctx.id,
           token,
-          epoch: ctx.snap.base.epoch,
+          epoch: snap.base.epoch,
           incarnation: self.incarnation,
           ground: ctx.groundReport(),
           position: ctx.placementCandidate,

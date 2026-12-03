@@ -131,6 +131,7 @@ import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 import { withAccessors } from './with-accessors.ts';
 import type { ClientState, LocalPlayer, Untyped } from './client-state.ts';
+import { pilotOf } from '../../player/pilot.ts';
 // The game's state on this client: data for what changes (`ClientState`), accessors for the
 // rest. The modules moved out of this file receive it as their context (docs/code-structure.md).
 let flightStorage: Storage | undefined;
@@ -552,7 +553,7 @@ const zoomScope = () =>
         localPlayer.vehicle?.id,
         localPlayer.seat,
         localPlayer.turret,
-        game.snap?.pilots.find((pilot: Untyped) => pilot.id === game.id)?.occupation,
+        pilotOf(game.snap, game.id)?.occupation,
       ])
     : null;
 camera.position.set(-1.65, 1.05, 2.6);
@@ -1218,7 +1219,7 @@ const groundDefenseUI = new GroundDefenseUI({
       accept(
         await api('ground-defense', {
           id: game.id,
-          epoch: game.snap.base.epoch,
+          epoch: game.snap?.base.epoch,
           ground: groundReport(),
           ...body,
         }),
@@ -1261,7 +1262,7 @@ mountChangelog({
     );
 }
 function launchWave() {
-  if (game.snap?.phase === 'lost') return action('reset', { epoch: game.snap.base.epoch });
+  if (game.snap?.phase === 'lost') return action('reset', { epoch: game.snap?.base.epoch });
   if (!game.snap?.mission_started) return action('start');
   if (game.snap.preparation) return action('start', { preparation: game.snap.preparation.id });
 }
@@ -1611,14 +1612,15 @@ const aircraftFire = new AircraftFire(
       localPlayer.vehicle.state.hp <= 0
     )
       return null;
-    const self = game.snap?.pilots.find((pilot: Untyped) => pilot.id === game.id);
-    if (self?.life !== 'alive') return null;
+    const snap = game.snap;
+    const self = snap?.pilots.find((pilot) => pilot.id === game.id);
+    if (!snap || self?.life !== 'alive') return null;
     return JSON.stringify([
       game.room,
       game.id,
       self.incarnation,
-      game.snap.mission_started,
-      game.snap.wave,
+      snap.mission_started,
+      snap.wave,
       localPlayer.vehicle.id,
       localPlayer.seat,
     ]);
@@ -1819,7 +1821,7 @@ const debugTools = new DebugTools({
   camera,
   command: async (body) => {
     try {
-      accept(await api('lab', { id: game.id, epoch: game.snap.base.epoch, ...body }));
+      accept(await api('lab', { id: game.id, epoch: game.snap?.base.epoch, ...body }));
       return true;
     } catch (error) {
       notify((error as Error).message, 3);
@@ -1984,7 +1986,7 @@ const upgradeUI = new UpgradeUI({
   command: () =>
     api('ground-defense', {
       id: game.id,
-      epoch: game.snap.base.epoch,
+      epoch: game.snap?.base.epoch,
       ground: groundReport(),
       action: 'upgrade',
       target: upgradeUI.turret!.id,

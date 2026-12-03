@@ -24,7 +24,11 @@ import { GATLING, isTurret } from '../ground-sentry.ts';
 import { isFortification } from '../ground-fortifications.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
-import type { GroundDefenseState, GroundDrop, GroundStructure } from '../ground-defense-state.ts';
+import type {
+  GroundDefenseSnapshot,
+  GroundDrop,
+  GroundStructure,
+} from '../ground-defense-state.ts';
 import type { GroundPoint } from '../ground-defense.ts';
 import type { PlacementPreview } from '../ground-placement.ts';
 import type { GroundModelStructure } from './ground-model.ts';
@@ -77,8 +81,8 @@ interface AimPoint {
 /** The room snapshot fields read here. */
 interface UISnapshot {
   code?: string;
-  base?: { epoch?: number } | null;
-  groundDefense: GroundDefenseState;
+  base?: { epoch?: string } | null;
+  groundDefense: GroundDefenseSnapshot;
   dollars: number;
 }
 /** A preview or airdrop build command, as read for its pose. */

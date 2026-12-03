@@ -36,11 +36,12 @@ import { shoulderCamera } from '../../player/personal-aim.ts';
 import { skyPassage } from '../../office/sky-passage.ts';
 import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
+import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game: $, accept, aircraftFire, api, bedUI, camera, captureMouse, castCamera, chooseEquipment, colliders, freezeObservation, groundDefenseUI, groundReport, groundView, gunSalvos, heliTurretAim, interactionTiming, localPlayer, mouseDirection, notify, omega, ownMissileMotion, postHighlights, releaseMouse, renderPaper, scene, skidReport, solidRayDistance, submitDeath, turretAim, turrets, upgradeUI, vel. */
 export function createBoarding(ctx: ClientGame) {
   function assignedBay() {
-    return aircraftBay(ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id)?.bay || 0);
+    return aircraftBay(pilotOf(ctx.snap, ctx.id)?.bay || 0);
   }
   async function chooseVehicle(vehicle: any, seat: any = vehicle?.entrySeat || 'pilot') {
     if (!vehicle || ctx.boardingBusy || ctx.boardingSelectionBusy) return;
@@ -62,7 +63,7 @@ export function createBoarding(ctx: ClientGame) {
       });
       timing.mark('confirmed');
       ctx.accept(response);
-      const confirmed = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id);
+      const confirmed = pilotOf(ctx.snap, ctx.id);
       ctx.boardingOpen =
         confirmed?.mode === 'foot' &&
         confirmed.state.boarding?.vehicle === vehicle.id &&
@@ -296,9 +297,13 @@ export function createBoarding(ctx: ClientGame) {
       ctx.vehicleBusy = false;
     }
   }
+  /** Shows this player out at once; returns how to undo it, or nothing before a snapshot. */
   function optimisticExit() {
+    const snap = ctx.snap,
+      self = pilotOf(snap, ctx.id);
+    if (!snap || !self) return null;
     const previous = {
-      snap: ctx.snap,
+      snap,
       onFoot: ctx.localPlayer.onFoot,
       myVehicle: ctx.localPlayer.vehicle,
       crewSeat: ctx.localPlayer.seat,
@@ -306,8 +311,7 @@ export function createBoarding(ctx: ClientGame) {
       landed: ctx.localPlayer.landed,
       bodies: ctx.baseArena.bodies,
     };
-    const self = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id),
-      vehicle = ctx.localPlayer.vehicle,
+    const vehicle = ctx.localPlayer.vehicle,
       pose = vehicle ? (ctx.localPlayer.seat === 'pilot' ? localMotion() : vehicle.state) : null,
       // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
       // that moves, on the ground or not: where it is, carrying its speed.
@@ -335,14 +339,17 @@ export function createBoarding(ctx: ClientGame) {
       ...ctx.baseArena.bodies.filter((body: any) => body.entity !== ctx.id),
       body,
     ];
-    ctx.snap = structuredClone(ctx.snap);
-    const preview = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id);
-    preview.mode = 'foot';
-    preview.vehicle_id = null;
-    preview.seat = null;
-    preview.state.turret = null;
-    for (const vehicle of ctx.snap.vehicles)
-      vehicle.seats = vehicle.seats.filter((seat: any) => seat.pilot !== ctx.id);
+    const preview = structuredClone(snap);
+    for (const pilot of preview.pilots)
+      if (pilot.id === ctx.id) {
+        pilot.mode = 'foot';
+        pilot.vehicle_id = null;
+        pilot.seat = null;
+        pilot.state.turret = null;
+      }
+    for (const vehicle of preview.vehicles)
+      vehicle.seats = vehicle.seats.filter((seat) => seat.pilot !== ctx.id);
+    ctx.snap = preview;
     ctx.localPlayer.onFoot = true;
     ctx.aircraftFire.invalidate();
     ctx.localPlayer.vehicle = null;
@@ -441,25 +448,19 @@ export function createBoarding(ctx: ClientGame) {
     )
       return false;
     if (ctx.aimedPost.turret) {
-      ctx.upgradeUI.openTurret(
-        ctx.aimedPost.turret,
-        ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id),
-      );
+      ctx.upgradeUI.openTurret(ctx.aimedPost.turret, pilotOf(ctx.snap, ctx.id));
       return ctx.upgradeUI.opened;
     }
     if (ctx.aimedPost.station !== undefined) {
       const st = ctx.stations[ctx.aimedPost.station];
       if (!st) return false;
       if (st.kind === 'bed') {
-        ctx.bedUI.open(
-          st,
-          ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id),
-        );
+        ctx.bedUI.open(st, pilotOf(ctx.snap, ctx.id));
         return true;
       }
       if (
-        ctx.snap.pilots.some(
-          (pilot: any) => pilot.mode === 'turret' && pilot.state.turret === ctx.aimedPost.station,
+        ctx.snap?.pilots.some(
+          (pilot) => pilot.mode === 'turret' && pilot.state.turret === ctx.aimedPost.station,
         )
       )
         return false;
@@ -483,7 +484,7 @@ export function createBoarding(ctx: ClientGame) {
     if (supply.servicing) return supply.fuel;
     const age = Math.max(
       0,
-      (performance.now() - (ctx.snap.receivedAt || performance.now())) / 1000,
+      (performance.now() - (ctx.snap?.receivedAt || performance.now())) / 1000,
     );
     const consumption = isRotorcraft(ctx.localPlayer.vehicle.type)
       ? (

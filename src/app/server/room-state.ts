@@ -4,100 +4,17 @@ import { DEFAULT_BALANCE } from '../../common/balance.ts';
 import { newBank } from '../../economy/bank.ts';
 import { newGroundDefense, groundFlow } from '../../defenses/ground-defense-state.ts';
 import { setActiveLayout, DEFAULT_LAYOUT_ID } from '../../office/layouts.ts';
-import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { STAFF_HP } from '../../purgatory/purgatory-queue.ts';
 import { openRoomWorld } from './room-schedule.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Arena } from '../../office/walk-arena.ts';
-import type { VehicleType } from '../../vehicles/fleet.ts';
+import type { Pilot } from '../../player/pilot.ts';
+import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
-import type { Game } from './game.ts';
+import type { RoomState } from '../../common/room-snapshot.ts';
+import type { Preparation } from '../../waves/preparation.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import { randomUUID } from 'node:crypto';
-
-/** A player's motion and what its client last sent (merged as received: an open record). */
-export const initialState = () => ({
-  p: [OFFICE_LAYOUT.base.originX, OFFICE_LAYOUT.base.departureY, OFFICE_LAYOUT.base.originZ - 8],
-  q: [0, 0, 0, 1],
-  v: [0, 0, -12],
-  hp: 100,
-  wing: 1,
-  engine: 1,
-  fire: false,
-});
-export type PilotState = ReturnType<typeof initialState> & Record<string, any>;
-
-/** A player of the room. */
-export interface Pilot {
-  id: string;
-  /** The player's number in the room's motion batches. */
-  motionIndex: number;
-  bedId: number | null | undefined;
-  room: string;
-  name: string;
-  appearance: string;
-  bay: number;
-  colorSequence: number;
-  /** Server clock (ms) of the last message from its client. */
-  seen: number;
-  life: 'alive' | 'dead' | string;
-  mode: 'foot' | 'flight' | 'crew' | 'turret' | string;
-  health: number;
-  /** Bumped at each death: a command of a former life is refused. */
-  incarnation: number;
-  /** Bumped at each change of post: a command for a former post is refused. */
-  occupation: number;
-  board_paper: number;
-  vehicle_id: string | null;
-  seat: string | null;
-  state: PilotState;
-}
-
-/** The motion and condition of a vehicle, as its driver or the room's physics last set it. */
-export interface VehicleMotionState {
-  p: number[];
-  q: number[];
-  v: number[];
-  omega?: number[];
-  hp: number;
-  landed?: boolean;
-  [field: string]: any;
-}
-
-/** A vehicle of the room. */
-export interface RoomVehicle {
-  id: string;
-  origin: string;
-  room: string;
-  type: VehicleType;
-  state: VehicleMotionState;
-  /** Ready to take off from its pad (0: it left it). */
-  ready: number;
-  created: number;
-  updated: number;
-  /** Player id by seat name. */
-  seats: Map<string, string>;
-  shots: Set<string>;
-  supplies: {
-    fuel: number;
-    ammo: Record<string, number>;
-    sequence: number;
-    revision: number;
-    servicing?: boolean;
-  };
-  /** Simulated by the room's physics while nobody drives it (src/vehicles/server/ecs-host.ts). */
-  hosted?: boolean;
-  settleUntil?: number;
-  airSince?: number | null;
-  /** Insects touched at the last step (roster indices), the wave and the position then. */
-  contacts?: number[];
-  contactWave?: number;
-  contactPosition?: number[];
-  statLost?: boolean;
-  crashEmitted?: boolean;
-  retiredAt?: number;
-  nextMissileAt?: number;
-  [field: string]: any;
-}
 
 export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYOUT_ID) {
   setActiveLayout(layout);
@@ -115,7 +32,7 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     balanceOwnerToken: null as string | null,
     plan: null as WavePlan | null,
     upcomingPlan: null as WavePlan | null,
-    preparation: null as Record<string, any> | null,
+    preparation: null as Preparation | null,
     created: now,
     touched: now,
     wave: 0,
@@ -141,7 +58,7 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     hits: new Set<string>(),
     kills: new Set<number>(),
     enemyDamage: {} as Record<number, number>,
-    equipment: [] as any[],
+    equipment: [] as EquipmentStation[],
     groundDefense: newGroundDefense(),
     groundDefenseOrders: new Map<string, unknown>(),
     sentryClock: 0,
@@ -188,7 +105,7 @@ export type Room = ReturnType<typeof newRoom> & {
   lastPaidServiceAt?: number;
   debugEnemySeq?: number;
   /** The last sync snapshot, shared by the room's players for a moment (Game.snapshot). */
-  sharedSnapshot?: { at: number; key: string; room: ReturnType<Game['roomSnapshot']> } | null;
+  sharedSnapshot?: { at: number; key: string; room: RoomState } | null;
   /** Rewards earned below one dollar, carried to the next (Game.reward). */
   rewardFraction?: number;
 };

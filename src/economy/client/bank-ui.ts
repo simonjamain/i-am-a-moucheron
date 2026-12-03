@@ -18,13 +18,13 @@ const SVG = 'http://www.w3.org/2000/svg';
 export interface BankSnapshot {
   dollars?: number;
   bank?: Bank | null;
-  base?: { epoch?: number } | null;
+  base?: { epoch?: string } | null;
 }
 /** The ticked coupon: a loan slot, its serial and the game epoch it was read in. */
 export interface BankSelection {
   slot: number;
   serial: number;
-  epoch: number | undefined;
+  epoch: string | undefined;
 }
 /** The document methods used; `createElementNS` is absent in DOM-less tests. */
 export interface BankDocument {

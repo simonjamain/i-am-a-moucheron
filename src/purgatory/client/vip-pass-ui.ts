@@ -14,13 +14,10 @@ export interface VipSnapshot {
   wave?: number;
 }
 
-export class VipPassUI extends BedUI {
+export class VipPassUI extends BedUI<VipSnapshot> {
   price = 1;
-  vipSnapshot(): VipSnapshot {
-    return this.snapshot() as VipSnapshot;
-  }
   cash(): number {
-    return this.vipSnapshot().dollars ?? 0;
+    return this.snapshot()?.dollars ?? 0;
   }
   override signedText(): string {
     return 'SIGNÉ · Le vigile décroche le cordon. Avancez jusqu’au guichet VIP.';
@@ -38,8 +35,8 @@ export class VipPassUI extends BedUI {
     this.root.classList[this.canSign() ? 'remove' : 'add']('locked');
     this.status(this.canSign() ? 'Signez puis relâchez pour payer.' : this.lockedText());
   }
-  override open(_bed: { slot: number }, self: BedSelf): void {
-    this.price = vipPrice(this.vipSnapshot().wave ?? 0);
+  override open(_bed: { slot: number }, self: BedSelf | undefined): void {
+    this.price = vipPrice(this.snapshot()?.wave ?? 0);
     super.open({ slot: -1 }, self);
     if (!this.opened) return;
     this.root.querySelector('h2')!.textContent = 'Coupe-file · Accès VIP';
@@ -72,7 +69,7 @@ export class VipPassUI extends BedUI {
   override observe(self: BedSelf | null | undefined): void {
     if (
       this.opened &&
-      (this.snapshot().base.epoch !== this.epoch ||
+      (this.snapshot()?.base.epoch !== this.epoch ||
         self?.incarnation !== this.incarnation ||
         self?.life !== 'dead')
     ) {

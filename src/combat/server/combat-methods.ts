@@ -1,6 +1,7 @@
 import { isKeyOf, isText, isVector, type Received } from '../../app/server/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf, type Pilot, type Room } from '../../app/server/room-state.ts';
+import { vehicleOf, type Room } from '../../app/server/room-state.ts';
+import type { Pilot } from '../../player/pilot.ts';
 import { HEAVY } from '../armament.ts';
 import { PROJECTILES } from '../projectiles.ts';
 import { RAPID_DCA_DAMAGE } from '../../defenses/fixed-dca.ts';

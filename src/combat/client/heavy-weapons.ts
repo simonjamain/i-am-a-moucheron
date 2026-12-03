@@ -9,6 +9,7 @@ import { createOrdnance } from '../ordnance.ts';
 import { heavyInterval } from '../armament.ts';
 import { heavyReadyAt } from './reload-hud.ts';
 import { swarmFrame } from '../../waves/waves.ts';
+import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game: accept, api, baseArena, canCapture, clockOffset, controlFocus, currentRoster, detonateLocalMissile, displayedShots, fleet, groundMotion, gunKicks, id, joined, keys, kickSeen, localKills, localMotion, localPlayer, localShots, makeBomb, me, missileExhaust, notify, ordnanceModels, predictedReadyAt, predictedReloads, reloadKey, reloadNow, remoteMotion, rocketSides, scene, serverClock, SHELL_COLORS, shotSequence, snap, solids, sound, updateLocalHeavy, vel, weaponDirection. */
 export function createHeavyWeapons(ctx: ClientGame) {
@@ -43,7 +44,7 @@ export function createHeavyWeapons(ctx: ClientGame) {
         ? { p: ctx.me.position.toArray(), q: ctx.me.quaternion.toArray(), v: ctx.vel.toArray() }
         : pilot && pilot !== ctx.id
           ? ctx.remoteMotion(
-              ctx.snap.pilots.find((p: any) => p.id === pilot) || {
+              pilotOf(ctx.snap, pilot) || {
                 id: pilot,
                 state: ctx.localPlayer.vehicle.state,
               },
@@ -77,8 +78,10 @@ export function createHeavyWeapons(ctx: ClientGame) {
       ctx.fleet.kick(aim);
   }
   async function fireHeavy(weapon: any = null) {
+    const snap = ctx.snap;
     if (
       !ctx.joined ||
+      !snap ||
       ctx.localPlayer.respawnAt ||
       !ctx.localPlayer.vehicle ||
       !ctx.controlFocus.active ||
@@ -110,7 +113,7 @@ export function createHeavyWeapons(ctx: ClientGame) {
     const state = ctx.localMotion(),
       shot = ctx.id + ':heavy:' + ++ctx.shotSequence,
       direction = ctx.weaponDirection().toArray(),
-      occupation = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id).occupation,
+      occupation = pilotOf(snap, ctx.id)?.occupation,
       now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
     ctx.predictedReloads.set(
       ctx.reloadKey(ctx.localPlayer.vehicle, weapon),
@@ -130,7 +133,7 @@ export function createHeavyWeapons(ctx: ClientGame) {
         shooter: ctx.id,
         direction,
         now,
-        wave: ctx.snap.wave,
+        wave: snap.wave,
       }),
     );
     if (weapon === 'missile') projectile.occupation = occupation;
@@ -175,9 +178,7 @@ export function createHeavyWeapons(ctx: ClientGame) {
         pilot === ctx.id && ctx.localPlayer.seat === 'pilot'
           ? { p: ctx.me.position.toArray(), q: ctx.me.quaternion.toArray() }
           : pilot
-            ? ctx.remoteMotion(
-                ctx.snap.pilots.find((p: any) => p.id === pilot) || { id: pilot, state: v.state },
-              )
+            ? ctx.remoteMotion(pilotOf(ctx.snap, pilot) || { id: pilot, state: v.state })
             : v.state;
       return { id: v.id, type: v.type, state: { p: motion.p, q: motion.q, hp: v.state.hp } };
     };
@@ -185,7 +186,7 @@ export function createHeavyWeapons(ctx: ClientGame) {
     for (const p of ctx.snap?.pilots || []) {
       if (p.life !== 'alive' || p.vehicle_id) continue;
       if (p.mode === 'turret') {
-        const station = ctx.snap.equipment?.[p.state?.turret];
+        const station = ctx.snap?.equipment[p.state?.turret];
         if (station)
           players.push({ id: p.id, p: [station.x, station.y + MAP.metres(1), station.z] });
         continue;
