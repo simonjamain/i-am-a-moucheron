@@ -11,6 +11,7 @@ import { howitzerMuzzle } from '../howitzer-geometry.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { isFortification } from '../ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
+import { inFlight, launch } from '../../combat/server/ordnance.ts';
 import { MAX_ORDNANCE, requireGame } from '../../app/server/game.js';
 
 export const groundMethods = {
@@ -202,7 +203,7 @@ export const groundMethods = {
     requireGame(gun.ammo >= 1, 'Ce canon est à court d’obus.');
     const profile = HEAVY[weapon as keyof typeof HEAVY];
     requireGame(
-      room.ordnance.length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
+      inFlight(room.world).length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
       'Trop de projectiles actifs.',
       429,
     );
@@ -211,7 +212,7 @@ export const groundMethods = {
     gun.ammo -= 1;
     gun.lastShotAt = this.now();
     room.ordnanceShots.add(key);
-    room.ordnance.push({
+    launch(room.world, {
       shot: body.shot,
       weapon,
       vehicle: null,

@@ -155,7 +155,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     groundNavRevision: -1,
     groundBaitFlows: new Map<string, ReturnType<typeof groundFlow> | null>(),
     effects: [] as Record<string, any>[],
-    ordnance: [] as any[],
     ordnanceShots: new Set<string>(),
     fixedDcaShots: new Set<string>(),
     /** Launch time (ms) of each rapid DCA round, by shot id. */

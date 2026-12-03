@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Game, IMPACT_GRACE_MS } from './game.js';
 import { HEAVY } from '../../combat/armament.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
+import { inFlight } from '../../combat/server/ordnance.ts';
 
 // Heavy weapons are simulated by their shooter; the server records launches,
 // applies the shooter's impact report once, capped by the launch's power.
@@ -29,12 +30,12 @@ const fire = (shot) =>
   });
 // 1. A launch is recorded, not simulated by the server.
 fire('one');
-const record = r.ordnance.find((s) => s.shot === 'one');
+const record = inFlight(r.world).find((s) => s.shot === 'one');
 const launch = structuredClone(record);
 now += 2000;
 game.advance(r);
 assert.deepEqual(
-  r.ordnance.find((s) => s.shot === 'one'),
+  inFlight(r.world).find((s) => s.shot === 'one'),
   launch,
   'the server does not fly it',
 );
@@ -90,9 +91,9 @@ const report = {
 };
 // Another player cannot report this shell.
 command(friend, 'heavy-impact', report);
-assert.ok(r.ordnance.includes(record), "only the shooter's report counts");
+assert.ok(inFlight(r.world).includes(record), "only the shooter's report counts");
 command(shooter, 'heavy-impact', report);
-assert.ok(!r.ordnance.includes(record), 'the launch ends with its impact');
+assert.ok(!inFlight(r.world).includes(record), 'the launch ends with its impact');
 assert.equal(
   r.effects.filter((effect) => effect.shot === 'one' && effect.kind === 'blast').length,
   1,
@@ -109,7 +110,7 @@ assert.equal(vehicle.state.hp, 70);
 now += 5000;
 fire('two');
 command(shooter, 'heavy-impact', { shot: 'two', fizzle: true });
-assert.ok(!r.ordnance.some((s) => s.shot === 'two'));
+assert.ok(!inFlight(r.world).some((s) => s.shot === 'two'));
 assert.equal(r.effects.filter((effect) => effect.shot === 'two').length, 0);
 // 4. Forgotten launch: expires after its lifetime plus a delay, without effect.
 now += 5000;
@@ -121,12 +122,12 @@ now += HEAVY.antitank.lifetime * 500 + IMPACT_GRACE_MS - 10;
 for (const pilot of r.pilots.values()) pilot.seen = now;
 game.advance(r);
 assert.ok(
-  r.ordnance.some((s) => s.shot === 'three'),
+  inFlight(r.world).some((s) => s.shot === 'three'),
   'kept until the delay ends',
 );
 now += 20;
 game.advance(r);
-assert.ok(!r.ordnance.some((s) => s.shot === 'three'), 'then forgotten');
+assert.ok(!inFlight(r.world).some((s) => s.shot === 'three'), 'then forgotten');
 // 5. A shell still in flight when its shooter dies keeps its effect.
 gun.lastShotAt = -Infinity;
 fire('four');

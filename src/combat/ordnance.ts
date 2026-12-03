@@ -29,13 +29,13 @@ export interface OrdnanceVehicle {
   missileOccupation?: unknown;
 }
 export interface OrdnanceRequest {
-  shot: unknown;
+  shot: string;
   weapon: HeavyKind;
   vehicle: OrdnanceVehicle;
-  shooter: unknown;
+  shooter: string;
   direction: number[];
   now: number;
-  wave: unknown;
+  wave: number;
 }
 export const add = (a: Vec, b: Vec): number[] => a.map((v, i) => v + b[i]);
 const sub = (a: Vec, b: Vec): number[] => a.map((v, i) => v - b[i]);

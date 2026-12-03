@@ -1,5 +1,6 @@
 import { COMMANDS } from './commands.ts';
 import { ROOM_SCHEDULE, closeRoomWorld } from './room-schedule.ts';
+import { inFlight, launchOf } from '../../combat/server/ordnance.ts';
 import { initialState, newRoom } from './room-state.ts';
 import { purgatoryMethods } from '../../purgatory/server/purgatory-methods.ts';
 import { economyMethods } from '../../economy/server/economy-methods.ts';
@@ -470,7 +471,6 @@ export class Game {
     room.groundAgents = {};
     room.groundWave = -1;
     room.groundAt = 0;
-    room.ordnance = [];
     room.ordnanceShots.clear();
     room.fixedDcaShots.clear();
     room.rapidDcaShots.clear();
@@ -659,7 +659,7 @@ export class Game {
       ),
       seatRequests: values(room.requests),
       effects: room.effects.slice(-64),
-      ordnance: room.ordnance,
+      ordnance: inFlight(room.world),
       difficulty: room.wave ? money(plan.budget) : 0,
       enemyDamage: room.enemyDamage,
       layout: room.layout,
@@ -931,7 +931,7 @@ export class Game {
   // for the players who fly it from the record. Same trust as the impact.
   heavyBounce(room, player, body) {
     requireGame(typeof body.shot === 'string' && body.shot.length <= 120, 'Rebond invalide.', 400);
-    const shot = room.ordnance.find((s) => s.shot === body.shot && s.shooter === player.id);
+    const shot = launchOf(room.world, player.id, body.shot);
     if (!shot) return;
     const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
     requireGame(
