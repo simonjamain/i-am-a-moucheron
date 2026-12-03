@@ -3,12 +3,13 @@
 import assert from 'node:assert/strict';
 import { Game } from '../../app/server/game.ts';
 import { loadServerPhysics } from '../../office/server/office-physics.ts';
-import { EcsVehicleHost, ECS_HOSTED, vehicleEntity } from './ecs-host.ts';
+import { EcsVehicleHost, ECS_HOSTED, isHostedVehicle } from './ecs-host.ts';
 import { alive, has } from '../../engine/ecs/ecs.ts';
 import { Rig } from '../ecs-vehicles.ts';
 import { loadRapier, toPhysics } from '../../engine/physics/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../fleet.ts';
 import { MAP } from '../../common/scale.ts';
+import { vehicleById, vehicleEntity } from './room-vehicles.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const TYPES = ['castor', 'tank', 'flaktruck'];
@@ -184,7 +185,7 @@ for (const type of TYPES)
   const player = game.join({ code: 'ECSH', name: 'Pilote' });
   const room = game.rooms.get('ECSH');
   const v = game.createVehicle(room, 'castor');
-  assert.ok(v.hosted, 'born hosted');
+  assert.ok(isHostedVehicle(room.world, v.id), 'born hosted');
   const born = structuredClone(v.state);
   for (let i = 0; i < 400; i++) {
     now += 50;
@@ -202,7 +203,10 @@ for (const type of TYPES)
   v.seats.set('pilot', player.id);
   now += 50;
   game.advance(room);
-  assert.ok(!v.hosted && !room.ecsHost.has(v.id), 'driven: no longer hosted');
+  assert.ok(
+    !isHostedVehicle(room.world, v.id) && !room.ecsHost.has(v.id),
+    'driven: no longer hosted',
+  );
   const entity = vehicleEntity(room.world, v.id, v.state);
   assert.ok(alive(room.world, entity) && !has(room.world, entity, Rig), 'driven: bodiless');
   v.seats.clear();
@@ -212,6 +216,9 @@ for (const type of TYPES)
     room.pilots.get(player.id).seen = now;
     game.advance(room);
   }
-  assert.ok(!room.vehicles.has(v.id) && !alive(room.world, entity), 'the wreck left the world');
+  assert.ok(
+    !(vehicleById(room.world, v.id) !== undefined) && !alive(room.world, entity),
+    'the wreck left the world',
+  );
 }
 console.log('test-ecs-host ok');

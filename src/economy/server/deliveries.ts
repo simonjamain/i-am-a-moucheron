@@ -9,6 +9,7 @@ import { initialStation } from '../equipment.ts';
 import type { RoomSystem } from '../../common/server/room.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 import type { Room } from '../../common/server/room.ts';
+import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 /** The parcel an entity stands for. */
 export const Dropped = new Refs<Parcel>();
@@ -40,7 +41,7 @@ export const landDeliveries: RoomSystem<DeliveryRules> = (world, _seconds, { gam
     const landing = deliveryLanding(parcel, groundFor(room.layout, game.solids), [
       ...room.equipment,
       initialStation(),
-      ...[...room.vehicles.values()]
+      ...[...roomVehicles(room.world)]
         .filter((vehicle) => vehicle.state.landed)
         .map((vehicle) => ({
           x: vehicle.state.p[0],

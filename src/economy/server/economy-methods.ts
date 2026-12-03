@@ -6,7 +6,6 @@ import {
   type Received,
 } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf } from '../../common/server/room.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SHOP } from '../equipment.ts';
@@ -33,6 +32,7 @@ import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
 import { realmOf } from '../../player/pilot.ts';
 import { randomUUID } from 'node:crypto';
+import { roomVehicles, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
 
 export const economyMethods = {
   purchaseSign(this: any, room: Room, player: Pilot, body: Received) {
@@ -75,7 +75,7 @@ export const economyMethods = {
         [
           ...room.equipment,
           ...parcels(room.world),
-          ...[...room.vehicles.values()].map((v: RoomVehicle) => ({
+          ...[...roomVehicles(room.world)].map((v: RoomVehicle) => ({
             x: v.state.p[0],
             y: v.state.p[1],
             z: v.state.p[2],

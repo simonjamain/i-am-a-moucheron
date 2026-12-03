@@ -4,6 +4,7 @@ import { IMPACT_GRACE_MS } from '../../combat/server/ordnance.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
 import { inFlight } from '../../combat/server/ordnance.ts';
+import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 // Heavy weapons are simulated by their shooter; the server records launches,
 // applies the shooter's impact report once, capped by the launch's power.
@@ -80,7 +81,7 @@ r.plan = {
   ),
 };
 record.wave = 1;
-const vehicle = [...r.vehicles.values()][0];
+const vehicle = [...roomVehicles(r.world)][0];
 const report = {
   shot: 'one',
   weapon: 'antitank',

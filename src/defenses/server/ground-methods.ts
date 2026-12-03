@@ -1,6 +1,6 @@
 import { isInteger, isRequestToken, type Received } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf, type Room } from '../../common/server/room.ts';
+import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { FIXED_DCA } from '../fixed-dca.ts';
 import { HEAVY } from '../../combat/armament.ts';
@@ -16,6 +16,7 @@ import { money } from '../../common/balance.ts';
 import { inFlight, launch } from '../../combat/server/ordnance.ts';
 import { MAX_ORDNANCE } from '../../combat/server/ordnance.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
+import { vehicleOf } from '../../vehicles/server/room-vehicles.ts';
 
 export const groundMethods = {
   groundDefenseCommand(this: any, r: Room, p: Pilot, request: Received) {

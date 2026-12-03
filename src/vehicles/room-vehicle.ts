@@ -33,8 +33,6 @@ export interface VehicleRecord {
     revision: number;
     servicing?: boolean;
   };
-  /** Simulated by the room's physics while nobody drives it (src/vehicles/server/ecs-host.ts). */
-  hosted?: boolean;
   settleUntil?: number;
   airSince?: number | null;
   /** Insects touched at the last step (roster indices), the wave and the position then. */

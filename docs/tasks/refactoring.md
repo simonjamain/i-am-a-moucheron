@@ -202,8 +202,17 @@ Prochaines tranches, dans l'ordre :
    En 6m, le client n'a plus qu'un monde ECS (décision « un seul monde par côté ») : engins,
    essaim et âmes y sont des entités, chaque vue gardant ses systèmes ; `Model` remplace
    `InsectModel` et `SoulModel`, trois noms d'une même chose.
-   Suite : un seul `Schedule` pour ce monde, que `frame.ts` fait tourner ; les contextes se
-   réduisent à mesure que leur état devient des composants ECS.
+   Un seul `Schedule` pour ce monde a été écarté : chaque vue tourne à son moment de l'image,
+   et son résultat sert aussitôt (caméra du purgatoire sur les âmes, tourelles sur les
+   modèles d'engins) ; les regrouper en fin d'image décalerait l'affichage d'une image.
+   En 6n, côté serveur, un engin n'a plus qu'un registre : sa fiche est un composant de son
+   entité (`Vehicle`, `src/vehicles/server/room-vehicles.ts`), `room.vehicles` et la table
+   d'`EcsVehicleHost` sont supprimées (`Hosted` les remplace).
+   En 6o, le drapeau `hosted` de la fiche disparaît : `Hosted` est la seule marque d'un engin
+   que la physique de la salle simule (`hostVehicle`, `unhostVehicle`).
+   La pose de la fiche (`state.p`, `q`, `v`) reste où elle est : c'est le format des
+   instantanés et des relais de mouvement, lu par une centaine d'endroits (règles partagées
+   comprises) ; `Transform` n'en est que la copie de la physique, pour les engins hébergés.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

@@ -8,6 +8,7 @@ import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { GameSession } from './session.ts';
 import { ReplyAssembler } from '../../engine/net/udp-protocol.ts';
+import { vehicleById, roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 let now = 100000;
 const game = new Game({ now: () => now, roomTTL: 30000 });
@@ -121,7 +122,7 @@ function board(id, vehicle, seat) {
     call(id, 'vehicle-sign', { vehicle: vehicle.id, seat, signature: true, form, ground });
   }
 }
-const bomber = [...room.vehicles.values()].find((v) => v.type === 'bomber');
+const bomber = [...roomVehicles(room.world)].find((v) => v.type === 'bomber');
 board(a.id, bomber, 'pilot');
 board(b.id, bomber, 'dorsal');
 assert.equal(room.pilots.get(a.id).mode, 'flight');
@@ -168,7 +169,7 @@ now += 500;
 call(b.id, 'vehicle-exit');
 assert.equal(room.pilots.get(a.id).mode, 'crew');
 assert.equal(room.pilots.get(b.id).mode, 'foot');
-assert.equal(room.vehicles.has(bomber.id), true);
+assert.equal(vehicleById(room.world, bomber.id) !== undefined, true);
 call(a.id, 'vehicle-exit');
 assert.equal(room.pilots.get(a.id).state.walkSpawn.parachute, false);
 // No weapon on foot: a walker cannot hurt another walker.
@@ -240,7 +241,7 @@ const owner = session.player.id;
 let relayed = 0;
 const sessionRoom = game.rooms.get('SESSION'),
   sp = sessionRoom.pilots.get(owner);
-const [oldVehicle, newVehicle] = [...sessionRoom.vehicles.values()];
+const [oldVehicle, newVehicle] = [...roomVehicles(sessionRoom.world)];
 sp.mode = 'flight';
 sp.vehicle_id = newVehicle.id;
 sp.seat = 'pilot';
@@ -292,7 +293,7 @@ assert.equal(souls(sessionRoom.world).length, 0);
 now += 16000;
 sp.seen = now;
 game.advance(sessionRoom);
-assert.equal(sessionRoom.vehicles.has(oldVehicle.id), false);
+assert.equal(vehicleById(sessionRoom.world, oldVehicle.id) !== undefined, false);
 session.stop();
 game.disconnect('RAMTEST', a.id);
 game.disconnect('RAMTEST', b.id);

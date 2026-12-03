@@ -13,6 +13,8 @@ import {
   MOTION_CHANNEL,
 } from '../../engine/net/udp-protocol.ts';
 import { solidQuery } from '../../../scripts/solid-harness.mjs';
+import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
+import { unhostVehicle } from '../../vehicles/server/ecs-host.ts';
 
 const app = createGameServer({
   portBegin: 22000,
@@ -141,7 +143,7 @@ try {
   const snap = await b.request('sync', { mode: 'foot', state });
   assert.equal(snap.body.pilots.find((pilot) => pilot.id === aj.body.id).life, 'dead');
   const gameRoom = app.game.rooms.get('NATIVE'),
-    bomber = [...gameRoom.vehicles.values()].find((v) => v.type === 'bomber');
+    bomber = [...roomVehicles(gameRoom.world)].find((v) => v.type === 'bomber');
   app.game.assign(gameRoom, gameRoom.pilots.get(bj.body.id), bomber, 'pilot', null);
   // Place the airborne fixture clear of the pad furniture, so a 1 ms clock
   // advance cannot legitimately consume the bomb before this snapshot assertion.
@@ -207,8 +209,8 @@ try {
     incarnation: person.incarnation,
   });
   assert.equal(placed.status, 200);
-  const spit = [...gameRoom.vehicles.values()].find((v) => v.type === 'spitfire');
-  spit.hosted = false; // moved by hand below: the server's physics must not carry it elsewhere
+  const spit = [...roomVehicles(gameRoom.world)].find((v) => v.type === 'spitfire');
+  unhostVehicle(gameRoom.world, spit.id); // moved by hand below: the server's physics must not carry it elsewhere
   spit.state.p = [1.5, 2, -0.5];
   spit.state.landed = false;
   Object.assign(app.game.base(gameRoom, person), {

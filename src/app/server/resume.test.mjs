@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { Game, PRESENCE_MS, RESUME_MS } from './game.ts';
+import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 let now = 300000;
 const game = new Game({ now: () => now, resumable: true });
 const a = game.join({ code: 'RESUME', name: 'Alpha' });
 const r = game.rooms.get('RESUME');
 const pilot = r.pilots.get(a.id);
-const vehicle = [...r.vehicles.values()][0];
+const vehicle = [...roomVehicles(r.world)][0];
 // The pilot sits in an aircraft when its connection drops.
 pilot.mode = 'flight';
 pilot.vehicle_id = vehicle.id;
