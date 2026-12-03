@@ -1,5 +1,14 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { PurgatoryScene } from './purgatory-scene.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { XYZ } from '../../common/types.ts';
+import type { InsectStatus } from '../../creatures/insect-status.ts';
+import type { WalkerWorld } from '../../engine/physics/walker-world.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { FleetView } from '../../vehicles/client/fleet-view.ts';
+import type { SoulView } from './soul-view.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import { MAP } from '../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
@@ -20,8 +29,91 @@ import { stepWalker } from '../../office/sortie.ts';
 import { walkSpeed } from '../../common/scale.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
-/** What these functions read from the game: $, accept, action, aimedPurgatory, aimMouse, ANIMATED_QUEUE, api, boardingPosts, camera, canvas, clockOffset, deathSequence, enteringPurgatory, fleet, frameIndex, groundActive, groundCamera, groundView, id, insect, keys, localPlayer, notify, observationCamera, paperSuppressed, poseWalker, purgatory, purgatoryPosts, purgatoryRay, purgCamera, purgWorld, rapier, remoteBodies, renderPaper, skyTargets, skyTargetsFrame, skyView, snap, soulArena, soulBody, soulEventSeen, souls, soulStatus, sound, spectating, staffStatus, vipSelf, walkers, walkerSteps. */
-export function createPurgatoryFrame(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface PurgatoryFrameContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly ANIMATED_QUEUE: number;
+  readonly accept: (reply: any, force?: any) => void;
+  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  aimMouse: [number, number] | null;
+  aimedPurgatory: Untyped;
+  readonly api: (path: any, body: any) => Promise<any>;
+  readonly boardingPosts: Map<any, any>;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly canvas: HTMLElement;
+  clockOffset: number;
+  deathSequence: {
+    start: number;
+    ghost: THREE.Object3D;
+    from: THREE.Vector3;
+    sent: boolean;
+    arrived: number;
+  } | null;
+  enteringPurgatory: boolean;
+  // Combat
+  readonly fleet: FleetView;
+  frameIndex: number;
+  readonly groundActive: () => boolean;
+  readonly groundCamera: (cam: any, position: any, deltaSeconds: any, purg?: any) => void;
+  readonly groundView: {
+    yaw: number;
+    pitch: number;
+    distance: number;
+    scene: string;
+    pointer: number | null;
+    x: number;
+    y: number;
+  };
+  id: string;
+  readonly insect: (type?: string) => THREE.Group;
+  readonly keys: Record<string, boolean>;
+  readonly localPlayer: LocalPlayer;
+  readonly notify: (message: string, seconds?: number) => void;
+  observationCamera: THREE.PerspectiveCamera | null;
+  paperSuppressed: boolean;
+  readonly poseWalker: (
+    model: Untyped,
+    body: Untyped,
+    deltaSeconds: number,
+    state?: Untyped,
+  ) => number;
+  readonly purgCamera: THREE.PerspectiveCamera;
+  readonly purgWorld: (
+    p: {
+      x: number;
+      z: number;
+    },
+    up?: number,
+  ) => XYZ;
+  readonly purgatory: PurgatoryScene;
+  readonly purgatoryPosts: {
+    object: THREE.Object3D<THREE.Object3DEventMap>;
+    usable: (body: Untyped) => boolean;
+    use: () => boolean;
+  }[];
+  readonly purgatoryRay: THREE.Raycaster;
+  rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  readonly remoteBodies: (arena: Untyped, scene: 'base' | 'soul') => void;
+  readonly renderPaper: () => void;
+  skyTargets: SkyTargets | null;
+  skyTargetsFrame: number;
+  skyView: boolean;
+  // Input
+  snap: RoomSnapshot | null;
+  soulArena: Untyped;
+  soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
+  soulEventSeen: number;
+  readonly soulStatus: InsectStatus;
+  readonly souls: SoulView;
+  readonly sound: GameSound;
+  spectating: boolean;
+  readonly staffStatus: (arena: Untyped, view: Untyped, now: number, keep: Untyped) => void;
+  readonly vipSelf: () => any;
+  readonly walkerSteps: (body: Untyped, speed: number, at: XYZ, key: string, ref?: number) => void;
+  readonly walkers: () => WalkerWorld;
+}
+
+export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   function soulIntent() {
     if (!ctx.groundActive() || ctx.spectating) return { x: 0, z: 0 };
     let x =

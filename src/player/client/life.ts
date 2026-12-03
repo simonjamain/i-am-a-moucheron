@@ -1,11 +1,55 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { LocalMotion } from '../../vehicles/client/boarding.ts';
+import type { GunSalvos } from '../../combat/salvos.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { WalkWorld } from '../../common/scale.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type * as THREE from 'three/webgpu';
+import type { LocalPlayer } from '../local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { MAP } from '../../common/scale.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
 import { pilotOf } from '../pilot.ts';
 
-/** What these functions read from the game: $, accept, api, camera, clearControls, gunSalvos, lastSelfPosition, localMotion, localPlayer, makeWalker, notify, omega, purgCamera, releaseMouse, resetMouseAim, scene, sound, spawnPos, vel. */
-export function createLife(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface LifeContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly accept: (reply: any, force?: any) => void;
+  readonly api: (path: any, body: any) => Promise<any>;
+  boardingOpen: boolean;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly clearControls: () => void;
+  deathPending: boolean;
+  deathSequence: {
+    start: number;
+    ghost: THREE.Object3D;
+    from: THREE.Vector3;
+    sent: boolean;
+    arrived: number;
+  } | null;
+  readonly gunSalvos: GunSalvos<unknown>;
+  id: string;
+  readonly lastSelfPosition: THREE.Vector3;
+  readonly localMotion: () => LocalMotion;
+  readonly localPlayer: LocalPlayer;
+  readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Group<THREE.Object3DEventMap>;
+  me: Untyped;
+  readonly notify: (message: string, seconds?: number) => void;
+  observationCamera: THREE.PerspectiveCamera | null;
+  observationRealm: string;
+  readonly omega: THREE.Vector3;
+  readonly purgCamera: THREE.PerspectiveCamera;
+  readonly releaseMouse: () => void;
+  readonly resetMouseAim: () => void;
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  snap: RoomSnapshot | null;
+  readonly sound: GameSound;
+  readonly spawnPos: THREE.Vector3;
+  spectating: boolean;
+  readonly vel: THREE.Vector3;
+}
+
+export function createLife(ctx: LifeContext) {
   async function submitDeath() {
     if (!ctx.deathPending) return;
     try {

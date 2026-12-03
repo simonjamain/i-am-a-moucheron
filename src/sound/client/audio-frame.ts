@@ -1,5 +1,13 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { LocalMotion } from '../../vehicles/client/boarding.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { XYZ } from '../../common/types.ts';
+import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { AirRibbons } from '../../vehicles/air-ribbons.ts';
+import type { FleetView } from '../../vehicles/client/fleet-view.ts';
+import type { GameSound } from './game-sound.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
@@ -9,8 +17,40 @@ import { diveIntensity } from '../../combat/combat.ts';
 import { isRotorcraft } from '../../vehicles/fleet.ts';
 import { swarmAudioGroups } from './swarm.ts';
 
-/** What these functions read from the game: airRibbons, camera, fleet, groundDefenseUI, insects, localMotion, localPlayer, purgCamera, purgWorld, remainingFuel, sound. */
-export function createAudioFrame(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface AudioFrameContext {
+  activeSwarmAudioKeys: Set<string>;
+  // Paper, signature and transfers
+  readonly airRibbons: AirRibbons;
+  readonly camera: THREE.PerspectiveCamera;
+  clockOffset: number;
+  readonly fleet: FleetView;
+  readonly groundDefenseUI: GroundDefenseUI;
+  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  joined: boolean;
+  lastCountdownTick: number | null;
+  lastSwarmAudioAt: number;
+  readonly localMotion: () => LocalMotion;
+  readonly localPlayer: LocalPlayer;
+  me: Untyped;
+  observationRealm: string;
+  readonly purgCamera: THREE.PerspectiveCamera;
+  readonly purgWorld: (
+    p: {
+      x: number;
+      z: number;
+    },
+    up?: number,
+  ) => XYZ;
+  readonly remainingFuel: () => any;
+  snap: RoomSnapshot | null;
+  soulArena: Untyped;
+  soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
+  readonly sound: GameSound;
+  spectating: boolean;
+}
+
+export function createAudioFrame(ctx: AudioFrameContext) {
   function updateAudio() {
     if (!ctx.joined) return;
     const purg = ctx.spectating ? ctx.observationRealm !== 'office' : !!ctx.localPlayer.respawnAt,

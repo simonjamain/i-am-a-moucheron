@@ -1,5 +1,20 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { LocalMotion } from './boarding.ts';
+import type { GunsFrame } from '../../combat/client/vehicle-guns.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
+import type { AircraftFire } from '../../combat/aircraft-fire.ts';
+import type { CombatEffects } from '../../combat/combat.ts';
+import type { ControlFocus } from '../../common/control-focus.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { ServiceZones } from '../../economy/service-zones.ts';
+import type { ServerClock } from '../../engine/net/server-clock.ts';
+import type { SolidQuery } from '../../engine/physics/solid-query.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { AirRibbons } from '../air-ribbons.ts';
+import type { EngineSmoke } from '../engine-smoke.ts';
+import type { FleetView } from './fleet-view.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
@@ -34,8 +49,128 @@ import { stepHeliAim } from '../helicopter.ts';
 import { tankSight } from '../tank-view.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
-/** What these functions read from the game: $, accept, action, activeTransfer, aircraftFire, airRibbons, airView, airViewCamera, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleet, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, paperContext, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
-export function createVehicleFrame(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface VehicleFrameContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly accept: (reply: any, force?: any) => void;
+  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  activeTransfer: Untyped;
+  // Purchases and placement
+  readonly airRibbons: AirRibbons;
+  readonly airView: () => boolean;
+  readonly airViewCamera: (deltaSeconds: any) => void;
+  readonly api: (path: any, body: any) => Promise<any>;
+  readonly aircraftFire: AircraftFire;
+  boardingOpen: boolean;
+  readonly bullet: (
+    pos: any,
+    dir: any,
+    color?: any,
+    owned?: any,
+    aa?: any,
+    muzzleNode?: any,
+    tag?: any,
+  ) => any;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly canCapture: () => boolean;
+  readonly clampTurretPitch: (value: any, min: any, max: any) => number;
+  clockOffset: number;
+  readonly combatEffects: CombatEffects;
+  readonly controlFocus: ControlFocus;
+  crewRenderKey: string;
+  readonly currentAmmoKey: () => string;
+  readonly engineSmoke: EngineSmoke;
+  readonly fireHeavy: (weapon?: any) => Promise<void>;
+  readonly fireRapidDca: (
+    station: any,
+    gun: any,
+    direction: any,
+    deltaSeconds: any,
+    interval: any,
+    firing: any,
+    owned: any,
+  ) => void;
+  readonly fleet: FleetView;
+  readonly followClear: (
+    target: THREE.Vector3Like,
+    wanted: THREE.Vector3Like,
+    velocity: THREE.Vector3,
+    deltaSeconds: number,
+  ) => void;
+  readonly freeLook: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly gunRecoilFor: (vehicleId: any) => number;
+  readonly hasAmmo: () => boolean;
+  readonly heliGunnerView: (
+    mount: any,
+    dir: any,
+    up: any,
+  ) => {
+    eye: any;
+    target: any;
+    muzzle: any;
+  };
+  readonly heliTurretAim: {
+    yaw: number;
+    pitch: number;
+  };
+  id: string;
+  joined: boolean;
+  readonly keys: Record<string, boolean>;
+  readonly launchLocal: (projectile: any) => any;
+  readonly localMotion: () => LocalMotion;
+  readonly localPlayer: LocalPlayer;
+  readonly localShots: Map<any, any>;
+  me: Untyped;
+  readonly mouseDirection: THREE.Vector3;
+  mouseFire: boolean;
+  readonly notify: (message: string, seconds?: number) => void;
+  paperContext: string;
+  readonly releaseMouse: () => void;
+  readonly remainingFuel: () => any;
+  readonly remoteFired: (
+    model: unknown,
+    role: string,
+    shooter: string | null | undefined,
+    motion: {
+      rounds?: unknown;
+      skids?: unknown;
+      [field: string]: unknown;
+    },
+    deltaSeconds: number,
+    interval: number,
+    firing: boolean,
+  ) => (number | null)[];
+  readonly remoteMotion: (pilot: Untyped) => any;
+  readonly renderPaper: () => void;
+  readonly selfBase: () => any;
+  readonly serverClock: ServerClock;
+  readonly serviceZones: ServiceZones;
+  shotSequence: number;
+  snap: RoomSnapshot | null;
+  readonly solids: () => SolidQuery | null;
+  readonly sound: GameSound;
+  readonly stationLabel: (st: any) => any;
+  stations: Untyped[];
+  readonly trackTankShots: () => void;
+  readonly turretAim: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly turretDirection: (aim?: any) => THREE.Vector3;
+  readonly turrets: any[];
+  uiWeaponFire: boolean;
+  readonly useHeliMissile: () => Promise<void> | undefined;
+  readonly vehicleColor: () => THREE.Color;
+  readonly vehicleGuns: (world: GameWorld, deltaSeconds: number, frame: GunsFrame) => void;
+  readonly vel: THREE.Vector3;
+  readonly weaponDirection: () => THREE.Vector3;
+  readonly wearAppearance: (model: Untyped, pilotId: string) => void;
+}
+
+export function createVehicleFrame(ctx: VehicleFrameContext) {
   function updateVehicles(deltaSeconds: any) {
     const visible = ctx.joined && !ctx.localPlayer.respawnAt,
       crew = !!ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot';

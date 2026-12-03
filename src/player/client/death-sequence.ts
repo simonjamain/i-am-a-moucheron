@@ -1,10 +1,29 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { LocalPlayer } from '../local-player.ts';
 import { MAP } from '../../common/scale.ts';
 import * as THREE from 'three/webgpu';
 
-/** What these functions read from the game: $, DEATH_FADE, DEATH_RISE, endDeathSequence, enterPurgatory, localPlayer. */
-export function createDeathSequence(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface DeathSequenceContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly DEATH_FADE: number;
+  readonly DEATH_RISE: number;
+  deathSequence: {
+    start: number;
+    ghost: THREE.Object3D;
+    from: THREE.Vector3;
+    sent: boolean;
+    arrived: number;
+  } | null;
+  readonly endDeathSequence: () => void;
+  readonly enterPurgatory: () => Promise<void>;
+  readonly localPlayer: LocalPlayer;
+  observationCamera: THREE.PerspectiveCamera | null;
+  soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
+  spectating: boolean;
+}
+
+export function createDeathSequence(ctx: DeathSequenceContext) {
   function updateDeathSequence(deltaSeconds: any) {
     const d = ctx.deathSequence;
     if (!d) return;

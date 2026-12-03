@@ -13,50 +13,12 @@ import type { UdpClient } from '../../engine/net/udp-client.ts';
 import type { createOffice } from '../../office/office.ts';
 import type { FlightTuning } from '../../vehicles/flight-tuning.ts';
 import type { PlanarPoint } from '../../office/sky-passage.ts';
-import type { Shell } from '../../combat/armament.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { Untyped } from '../../common/types.ts';
 
-/**
- * A value not typed yet (vehicle models, arenas, papers): named so that what is left to type
- * can be found. Snapshots are typed (`RoomSnapshot`, src/common/room-snapshot.ts).
- */
-export type Untyped = any;
-
-/** The local player's controls and situation (seat, views, aim), read by most systems. */
 declare global {
   /** Set by the server's page when it relays motion itself (UDP, src/app/server/client-assets.ts). */
   var MOUCHERON_UDP: boolean | undefined;
-}
-
-export interface LocalPlayer {
-  selectedVehicle: string | null;
-  selectedSeat: string;
-  flakRange: number;
-  selectedShell: Shell;
-  missilePressed: boolean;
-  mobileProximity: number;
-  selectedEquipment: number | null;
-  castorTacticalView: boolean;
-  topViewHeight: number;
-  airViewOn: boolean;
-  airViewHeight: number;
-  optimisticExitPending: boolean;
-  wing: number;
-  engine: number;
-  heliCollective: number;
-  heliRotorPower: number;
-  cooldown: number;
-  shooting: boolean;
-  damageCd: number;
-  /** The vehicle this player is in, as the last snapshot gives it. */
-  vehicle: Untyped;
-  seat: string | null;
-  turret: number;
-  onFoot: boolean;
-  respawnAt: number;
-  hp: number;
-  landed: boolean;
-  gas: number;
 }
 
 export interface ClientState {

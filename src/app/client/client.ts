@@ -130,7 +130,9 @@ import * as THREE from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 import { withAccessors } from './with-accessors.ts';
-import type { ClientState, LocalPlayer, Untyped } from './client-state.ts';
+import type { ClientState } from './client-state.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { pilotOf } from '../../player/pilot.ts';
 // The game's state on this client: data for what changes (`ClientState`), accessors for the
 // rest. The modules moved out of this file receive it as their context (docs/code-structure.md).
@@ -2135,4 +2137,3 @@ const rapierReady = loadRapier(() => import('@dimforge/rapier3d-compat')).then((
   game.office.buildDecor(RAPIER);
 });
 export const homeReady = Promise.all([characterReady, rapierReady]).then(() => {});
-export type ClientGame = typeof game;

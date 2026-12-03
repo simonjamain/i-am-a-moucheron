@@ -1,4 +1,16 @@
-import type { ClientGame } from '../../app/client/client.ts';
+import type { AircraftFire } from '../../combat/aircraft-fire.ts';
+import type { BodyMotion } from '../../office/walk-arena.ts';
+import type { GunSalvos } from '../../combat/salvos.ts';
+import type { InteractionTiming } from '../../common/interaction-timing.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
+import type { BedUI } from '../../economy/client/bed-ui.ts';
+import type { SolidQuery } from '../../engine/physics/solid-query.ts';
+import type { createOffice } from '../../office/office.ts';
+import type { PlanarPoint } from '../../office/sky-passage.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import type { CastorBuilder } from '../../defenses/client/ground-defense-ui.ts';
 import { crewPostOf } from '../../combat/client/crew-posts.ts';
 import { VEHICLE_PROFILES } from '../fleet.ts';
@@ -38,8 +50,94 @@ import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
-/** What these functions read from the game: $, accept, aircraftFire, api, bedUI, camera, captureMouse, castCamera, chooseEquipment, colliders, freezeObservation, groundDefenseUI, groundReport, groundView, gunSalvos, heliTurretAim, interactionTiming, localPlayer, mouseDirection, notify, omega, ownMissileMotion, postHighlights, releaseMouse, renderPaper, scene, skidReport, solidRayDistance, submitDeath, turretAim, turrets, upgradeUI, vel. */
-export function createBoarding(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface BoardingContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly accept: (reply: any, force?: any) => void;
+  aimedPost: Untyped;
+  readonly aircraftFire: AircraftFire;
+  readonly api: (path: any, body: any) => Promise<any>;
+  baseArena: Untyped;
+  readonly bedUI: BedUI<RoomSnapshot>;
+  boardingBusy: boolean;
+  boardingOpen: boolean;
+  boardingSelectionBusy: boolean;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly captureMouse: () => Promise<void>;
+  readonly castCamera: () => (
+    origin: THREE.Vector3Like,
+    direction: THREE.Vector3Like,
+    far: number,
+  ) => number;
+  readonly chooseEquipment: (index: any) => Promise<void>;
+  clockOffset: number;
+  damageSeen: number;
+  deathPending: boolean;
+  flightEntry: PlanarPoint | null;
+  readonly freezeObservation: (realm: any) => void;
+  readonly groundDefenseUI: GroundDefenseUI;
+  readonly groundReport: () => {
+    epoch: any;
+    body: BodyMotion;
+    npcs: any;
+  } | null;
+  readonly groundView: {
+    yaw: number;
+    pitch: number;
+    distance: number;
+    scene: string;
+    pointer: number | null;
+    x: number;
+    y: number;
+  };
+  readonly gunSalvos: GunSalvos<unknown>;
+  readonly heliTurretAim: {
+    yaw: number;
+    pitch: number;
+  };
+  id: string;
+  readonly interactionTiming: InteractionTiming;
+  readonly localPlayer: LocalPlayer;
+  me: Untyped;
+  readonly mouseDirection: THREE.Vector3;
+  readonly notify: (message: string, seconds?: number) => void;
+  office: ReturnType<typeof createOffice>;
+  readonly omega: THREE.Vector3;
+  readonly ownMissileMotion: () =>
+    | {
+        shot: any;
+        p: any[];
+        v: any[];
+      }
+    | undefined;
+  readonly postHighlights: Map<any, any>;
+  readonly releaseMouse: () => void;
+  readonly renderPaper: () => void;
+  roundsFired: number;
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly skidReport: (now: any) => any[] | undefined;
+  snap: RoomSnapshot | null;
+  readonly solidRayDistance: (ray: THREE.Ray, far: number) => number;
+  readonly solids: () => SolidQuery | null;
+  soulArena: Untyped;
+  soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
+  spectating: boolean;
+  stations: Untyped[];
+  readonly submitDeath: () => Promise<void>;
+  readonly turretAim: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly turrets: any[];
+  readonly upgradeUI: UpgradeUI;
+  vehicleBusy: boolean;
+  readonly vel: THREE.Vector3;
+}
+
+/** The local player's motion as sent to the server (`localMotion`). */
+export type LocalMotion = ReturnType<ReturnType<typeof createBoarding>['localMotion']>;
+
+export function createBoarding(ctx: BoardingContext) {
   function assignedBay() {
     return aircraftBay(pilotOf(ctx.snap, ctx.id)?.bay || 0);
   }

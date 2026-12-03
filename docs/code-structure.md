@@ -49,9 +49,12 @@ le serveur construit le sien contre ce type (`Game.roomSnapshot`), le client le 
 `VehicleRecord`, `Preparation`, `EquipmentStation`, `GroundDefenseSnapshot`…). Un module qui
 le lit vérifie qu'il existe (`pilotOf(snapshot, id)` pour un joueur).
 
-Un morceau en sort vers `src/<domaine>/client/` sous forme de fabrique `create…(ctx)` qui
-reçoit `game` comme contexte (`ctx: ClientGame`, le type de `game`) et le lit à chaque appel
-(`ctx.snap`, `ctx.localPlayer`). Le test du module passe un contexte en valeurs simples.
+Un morceau en sort vers `src/<domaine>/client/` sous forme de fabrique `create…(ctx)`. Le
+module déclare son contexte (`export interface BoardingContext`) : les seuls membres de
+`game` qu'il lit, typés, constantes et fonctions en `readonly`. `client.ts` lui passe `game`,
+que le compilateur vérifie contre ce contexte ; le module le lit à chaque appel (`ctx.snap`,
+`ctx.localPlayer`) et n'importe rien de `app/`. Le test du module passe un contexte en
+valeurs simples.
 Exemples :
 `src/combat/client/projectile-step.ts`, `explosion.ts`, `src/vehicles/client/vehicle-frame.ts`.
 

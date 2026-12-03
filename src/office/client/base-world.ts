@@ -1,5 +1,11 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { WalkWorld } from '../../common/scale.ts';
+import type { XYZ } from '../../common/types.ts';
+import type { WalkerWorld } from '../../engine/physics/walker-world.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../layout.ts';
@@ -11,8 +17,44 @@ import { skyPassage } from '../sky-passage.ts';
 import { stepWalker } from '../sortie.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
-/** What these functions read from the game: action, baseIntent, basePeople, camera, groundCamera, localPlayer, makeWalker, mat, notify, poseWalker, remoteBodies, renderPaper, scene, selfBase, sound, updateAimedPost, walkerSteps, walkerYaw, walkers. */
-export function createBaseWorld(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface BaseWorldContext {
+  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  baseArena: Untyped;
+  baseAudioSeq: number;
+  readonly baseIntent: () => {
+    x: number;
+    z: number;
+  };
+  readonly basePeople: Map<any, any>;
+  readonly camera: THREE.PerspectiveCamera;
+  clockOffset: number;
+  readonly groundCamera: (cam: any, position: any, deltaSeconds: any, purg?: any) => void;
+  id: string;
+  readonly localPlayer: LocalPlayer;
+  readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Group<THREE.Object3DEventMap>;
+  readonly mat: (color: THREE.ColorRepresentation) => THREE.MeshStandardMaterial;
+  readonly notify: (message: string, seconds?: number) => void;
+  readonly poseWalker: (
+    model: Untyped,
+    body: Untyped,
+    deltaSeconds: number,
+    state?: Untyped,
+  ) => number;
+  readonly remoteBodies: (arena: Untyped, scene: 'base' | 'soul') => void;
+  readonly renderPaper: () => void;
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly selfBase: () => any;
+  shotSequence: number;
+  snap: RoomSnapshot | null;
+  readonly sound: GameSound;
+  readonly updateAimedPost: () => void;
+  readonly walkerSteps: (body: Untyped, speed: number, at: XYZ, key: string, ref?: number) => void;
+  readonly walkerYaw: (world: WalkWorld, face: number) => number;
+  readonly walkers: () => WalkerWorld;
+}
+
+export function createBaseWorld(ctx: BaseWorldContext) {
   function updateBaseWorld(deltaSeconds: any, now: any) {
     if (!ctx.baseArena || !ctx.snap) return;
     for (const event of ctx.snap.base?.events || [])
