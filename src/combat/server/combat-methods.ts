@@ -1,6 +1,6 @@
-import { isKeyOf, isText, isVector, type Received } from '../../app/server/received.ts';
+import { isKeyOf, isText, isVector, type Received } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf, type Room } from '../../app/server/room-state.ts';
+import { vehicleOf, type Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { HEAVY } from '../armament.ts';
 import { PROJECTILES } from '../projectiles.ts';
@@ -12,7 +12,10 @@ import { canUseWeapon } from '../armament.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { createOrdnance } from '../ordnance.ts';
 import { inFlight, land, launch, launchOf } from './ordnance.ts';
-import { MAX_ORDNANCE, declaredDamage, requireGame, world } from '../../app/server/game.ts';
+import { MAX_ORDNANCE } from './ordnance.ts';
+import { requireGame } from '../../engine/net/require-game.ts';
+import { amountOf } from '../../engine/net/received.ts';
+import { realmOf } from '../../player/pilot.ts';
 
 export const combatMethods = {
   heavyFire(this: any, room: Room, player: Pilot, body: Received) {
@@ -228,11 +231,11 @@ export const combatMethods = {
       (rapid
         ? RAPID_DCA_DAMAGE
         : player.mode === 'turret'
-          ? Math.max(0, Math.round(declaredDamage(body.amount) || 80))
+          ? Math.max(0, Math.round(amountOf(body.amount) || 80))
           : (tankDamage ?? PROJECTILES.mg.damage)) * room.balance.damage;
     if (body.vehicle) {
       const v = typeof body.vehicle === 'string' ? room.vehicles.get(body.vehicle) : undefined;
-      requireGame(world(player) === 'office' && v, 'Appareil hors de cet espace.');
+      requireGame(realmOf(player) === 'office' && v, 'Appareil hors de cet espace.');
       this.once(room, JSON.stringify(['hull', v.id, player.id, body.shot]), () => {
         v.state.hp = Math.max(0, v.state.hp - amount);
       });
@@ -249,7 +252,7 @@ export const combatMethods = {
     requireGame(
       target &&
         target !== player &&
-        world(target) === world(player) &&
+        realmOf(target) === realmOf(player) &&
         (body.incarnation === undefined || body.incarnation === target.incarnation),
       'Cible absente de cet espace.',
     );

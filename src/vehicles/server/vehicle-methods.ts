@@ -1,6 +1,6 @@
-import type { Received } from '../../app/server/received.ts';
+import type { Received } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf, type Room } from '../../app/server/room-state.ts';
+import { vehicleOf, type Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../room-vehicle.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -26,17 +26,16 @@ import { vehicleAccess } from '../fleet.ts';
 import { isSeatOf } from '../fleet.ts';
 import { vehicleEntry } from '../fleet.ts';
 import { vehiclePad } from '../fleet.ts';
-import {
-  SETTLE_MS,
-  STARTER_GAP_MS,
-  decorFor,
-  groundFor,
-  initialStation,
-  requireGame,
-  signature,
-  uid,
-  values,
-} from '../../app/server/game.ts';
+import { decorFor, groundFor } from '../../office/server/office-physics.ts';
+import { initialStation } from '../../economy/equipment.ts';
+import { requireGame } from '../../engine/net/require-game.ts';
+import { isSigned } from '../../engine/net/received.ts';
+import { randomUUID } from 'node:crypto';
+
+// Parked-vehicle settling: grace after creation, and the minimum gap between two replacement
+// starters of a type.
+const SETTLE_MS = 5000;
+const STARTER_GAP_MS = 10000;
 
 export const vehicleMethods = {
   fleet(this: any, room: Room) {
@@ -53,7 +52,7 @@ export const vehicleMethods = {
       if (vehicle.origin === 'starter') used[vehicle.type] = !!vehicle.used;
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
-        !values(room.vehicles).some(
+        ![...room.vehicles.values()].some(
           (v: RoomVehicle) =>
             v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
         ) &&
@@ -87,7 +86,7 @@ export const vehicleMethods = {
     const elapsed = Math.max(0, now - (room.lastPaidServiceAt ?? room.created));
     if (elapsed >= 1000) {
       const result = advancePaidService(
-        values(room.vehicles),
+        [...room.vehicles.values()],
         [...room.equipment, initialStation()],
         room.dollars,
         room.balance,
@@ -102,9 +101,9 @@ export const vehicleMethods = {
     }
   },
   createVehicle(this: any, room: Room, type: any, origin: any = 'purchase', placement: any = null) {
-    const id = uid(),
+    const id = randomUUID(),
       state = vehiclePad(type);
-    const near = values(room.vehicles).filter(
+    const near = [...room.vehicles.values()].filter(
       (v: RoomVehicle) => v.type === type && v.state.hp > 0,
     ).length;
     if (placement) {
@@ -124,7 +123,7 @@ export const vehicleMethods = {
       );
       const crowd =
         origin === 'starter'
-          ? values(room.vehicles).filter(
+          ? [...room.vehicles.values()].filter(
               (v: RoomVehicle) =>
                 v.type === type &&
                 v.state.hp > 0 &&
@@ -264,11 +263,11 @@ export const vehicleMethods = {
     if (path === 'vehicle-select') {
       if (p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat) return;
       p.state.equipmentBoarding = null;
-      p.state.boarding = { vehicle: v.id, seat, token: uid() };
+      p.state.boarding = { vehicle: v.id, seat, token: randomUUID() };
       p.board_paper = 0;
       return;
     }
-    requireGame(signature(request.signature), 'Tracez votre signature dans le cadre.');
+    requireGame(isSigned(request.signature), 'Tracez votre signature dans le cadre.');
     requireGame(
       p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat,
       'Choisissez cet appareil avant de signer.',
@@ -288,11 +287,11 @@ export const vehicleMethods = {
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(
-        !values(room.requests).some((q: any) => q.requester === player.id),
+        ![...room.requests.values()].some((q: any) => q.requester === player.id),
         'Terminez ou annulez votre demande actuelle.',
       );
       const q = {
-        id: uid(),
+        id: randomUUID(),
         room: room.code,
         vehicle: v.id,
         requester: player.id,
@@ -316,7 +315,7 @@ export const vehicleMethods = {
       q.status = 'cancelled';
       return;
     }
-    requireGame(signature(body.signature), 'Signez le contrat de transfert.');
+    requireGame(isSigned(body.signature), 'Signez le contrat de transfert.');
     requireGame(
       player.id === (q.status === 'signing' ? q.requester : q.recipient),
       'La signature de l’autre joueur est nécessaire.',

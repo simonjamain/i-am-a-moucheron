@@ -42,3 +42,7 @@ export interface Pilot {
 /** A player of a snapshot (or of no snapshot yet), by id. */
 export const pilotOf = (snapshot: { pilots: Pilot[] } | null, id: string | null | undefined) =>
   snapshot?.pilots.find((pilot) => pilot.id === id);
+
+/** Where the player is: in the office, watching (dead, before the purgatory) or in it. */
+export const realmOf = (pilot: Pilot) =>
+  pilot.state.awaitingPurgatory ? 'observation' : pilot.life === 'alive' ? 'office' : 'purgatory';

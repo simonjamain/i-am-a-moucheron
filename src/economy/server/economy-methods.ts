@@ -4,9 +4,9 @@ import {
   isPlacement,
   isRequestToken,
   type Received,
-} from '../../app/server/received.ts';
+} from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf } from '../../app/server/room-state.ts';
+import { vehicleOf } from '../../common/server/room.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SHOP } from '../equipment.ts';
@@ -23,12 +23,16 @@ import { purchaseCount } from '../equipment.ts';
 import { shopPrice } from '../equipment.ts';
 import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
-import { type Room } from '../../app/server/room-state.ts';
+import { type Room } from '../../common/server/room.ts';
 import { initialState, type Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import { soulOf } from '../../purgatory/server/souls.ts';
 import { dropParcel, parcels } from './deliveries.ts';
-import { groundFor, requireGame, signature, uid, values, world } from '../../app/server/game.ts';
+import { groundFor } from '../../office/server/office-physics.ts';
+import { requireGame } from '../../engine/net/require-game.ts';
+import { isSigned } from '../../engine/net/received.ts';
+import { realmOf } from '../../player/pilot.ts';
+import { randomUUID } from 'node:crypto';
 
 export const economyMethods = {
   purchaseSign(this: any, room: Room, player: Pilot, body: Received) {
@@ -42,7 +46,7 @@ export const economyMethods = {
     requireGame(
       isKeyOf(SHOP, body.item) &&
         ['placement', 'vehicle'].includes(SHOP[body.item].kind) &&
-        signature(body.signature),
+        isSigned(body.signature),
       'Signez le bon de commande.',
     );
     requireGame(isRequestToken(body.request), 'Référence invalide.');
@@ -54,7 +58,7 @@ export const economyMethods = {
       );
       return;
     }
-    const pending = values(room.purchases).filter((o: any) => !o.placed);
+    const pending = [...room.purchases.values()].filter((o: any) => !o.placed);
     if (player.mode === 'foot')
       requireGame(
         room.equipment.length + pending.length < 24,
@@ -71,7 +75,7 @@ export const economyMethods = {
         [
           ...room.equipment,
           ...parcels(room.world),
-          ...values(room.vehicles).map((v: RoomVehicle) => ({
+          ...[...room.vehicles.values()].map((v: RoomVehicle) => ({
             x: v.state.p[0],
             y: v.state.p[1],
             z: v.state.p[2],
@@ -136,7 +140,7 @@ export const economyMethods = {
       // The player puts it where they want: where it stands is the client's business (trust).
       requireGame(
         room.equipment.length +
-          values(room.purchases).filter((o: any) => !o.placed && o !== prepaid).length <
+          [...room.purchases.values()].filter((o: any) => !o.placed && o !== prepaid).length <
           24,
         'Limite de 24 équipements atteinte.',
       );
@@ -187,13 +191,13 @@ export const economyMethods = {
     if (path === 'equipment-select') {
       if (p.state.equipmentBoarding?.station === request.station) return;
       p.state.boarding = null;
-      p.state.equipmentBoarding = { station: request.station, paper: 0, token: uid() };
+      p.state.equipmentBoarding = { station: request.station, paper: 0, token: randomUUID() };
       return;
     }
     const current = p.state.equipmentBoarding;
     requireGame(
       path === 'equipment-sign' &&
-        signature(request.signature) &&
+        isSigned(request.signature) &&
         current?.station === request.station &&
         isInteger(request.form) &&
         request.form === current.paper + 1 &&
@@ -217,8 +221,8 @@ export const economyMethods = {
     });
   },
   sign(this: any, r: Room, p: Pilot, request: Received) {
-    requireGame(p.life === 'dead' && signature(request.signature), 'Signez au purgatoire.');
-    const realm = world(p);
+    requireGame(p.life === 'dead' && isSigned(request.signature), 'Signez au purgatoire.');
+    const realm = realmOf(p);
     // Still watching their death from above: the purgatory has no soul for them yet.
     requireGame(realm === 'purgatory', 'Patientez : votre âme arrive au purgatoire.');
     const body = this.arena(r, realm, p, request.ground),

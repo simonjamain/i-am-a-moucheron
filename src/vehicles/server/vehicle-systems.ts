@@ -7,13 +7,27 @@ import { purgatorySolids } from '../../office/sky-passage.ts';
 import { segmentSphere } from '../../combat/ordnance.ts';
 import { sweptSphereMayTouch } from '../../engine/physics/swept-broadphase.ts';
 import { swarmFrame } from '../../waves/waves.ts';
-import { AIRBORNE_MS, CONTACT_FRAME_MS, decorFor, physicsEngine } from '../../app/server/game.ts';
-import type { RoomSystem } from '../../app/server/room-schedule.ts';
+import { decorFor, physicsEngine } from '../../office/server/office-physics.ts';
+import type { RoomSystem } from '../../common/server/room.ts';
+import type { Collider } from '../../engine/physics/oriented-collider.ts';
+import type { WavePlan } from '../../waves/waves.ts';
+import type { Room } from '../../common/server/room.ts';
 import { groundUnits } from '../../creatures/server/ground-walk.ts';
 // Parked vehicles (the pilot left them): the room's physics world brings them to rest
 // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
 // a pilot are simulated; the others keep their state without any computation.
-export const hostParked: RoomSystem = (_world, _seconds, { game, room, now }) => {
+// Airborne time before a parked vehicle counts as having left its pad.
+const AIRBORNE_MS = 1500;
+// Maximum age of cached enemy positions used for vehicle contacts (≤ 20 Hz).
+const CONTACT_FRAME_MS = 50;
+
+/** What the vehicles' systems ask of the room's rules (src/app/server/game.ts). */
+interface VehicleRules {
+  /** Solids a test gave instead of the layout's, if any. */
+  readonly fixedSolids: Collider[] | null;
+  plan(room: Room): WavePlan;
+}
+export const hostParked: RoomSystem<VehicleRules> = (_world, _seconds, { game, room, now }) => {
   const hosted = [];
   for (const vehicle of room.vehicles.values()) {
     if (!vehicle.hosted) continue;
@@ -53,7 +67,11 @@ export const hostParked: RoomSystem = (_world, _seconds, { game, room, now }) =>
 };
 
 /** The insects a flying vehicle runs into wear it down, once per contact. */
-export const vehicleContacts: RoomSystem = (_world, _seconds, { game, room, now }) => {
+export const vehicleContacts: RoomSystem<VehicleRules> = (
+  _world,
+  _seconds,
+  { game, room, now },
+) => {
   if (room.phase !== 'combat') {
     for (const vehicle of room.vehicles.values()) {
       vehicle.contacts = [];

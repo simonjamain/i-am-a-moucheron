@@ -23,6 +23,9 @@ export const isKeyOf = <Table extends object>(
   value: unknown,
 ): value is keyof Table & string => typeof value === 'string' && Object.hasOwn(table, value);
 
+/** A signed paper: the client sends `true` once the signature is drawn. */
+export const isSigned = (value: unknown): value is true => value === true;
+
 /** A finite number, or 0. */
 export const amountOf = (value: unknown): number => (isFiniteNumber(value) ? value : 0);
 

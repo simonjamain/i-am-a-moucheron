@@ -1,20 +1,43 @@
 // A room's record on the server, its players and its vehicles: what the room's systems
 // (src/app/server/room-schedule.ts) and commands read and write, and what its snapshots copy.
-import { DEFAULT_BALANCE } from '../../common/balance.ts';
+// Its ECS world and the shape of its systems are here too, for the domains' systems.
+import { DEFAULT_BALANCE } from '../balance.ts';
 import { newBank } from '../../economy/bank.ts';
 import { newGroundDefense, groundFlow } from '../../defenses/ground-defense-state.ts';
 import { setActiveLayout, DEFAULT_LAYOUT_ID } from '../../office/layouts.ts';
 import { STAFF_HP } from '../../purgatory/purgatory-queue.ts';
-import { openRoomWorld } from './room-schedule.ts';
+import { clear, createGameWorld, type GameWorld, type System } from '../../engine/ecs/ecs.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Arena } from '../../office/walk-arena.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
-import type { RoomState } from '../../common/room-snapshot.ts';
+import type { RoomState } from '../room-snapshot.ts';
 import type { Preparation } from '../../waves/preparation.ts';
 import type { EquipmentStation } from '../../economy/equipment.ts';
 import { randomUUID } from 'node:crypto';
+
+/**
+ * What a room's systems read: the room's rules (what the system asks of src/app/server/game.ts,
+ * declared by the system), the room's record and the server clock (ms).
+ */
+export interface RoomTick<Rules = unknown> {
+  game: Rules;
+  room: Room;
+  now: number;
+}
+/** A system of the room's step (src/app/server/room-schedule.ts orders them). */
+export type RoomSystem<Rules = unknown> = System<RoomTick<Rules>>;
+
+/** Entities a room may hold at once (vehicles, structures). */
+const ROOM_CAPACITY = 2048;
+export const openRoomWorld = (): GameWorld => createGameWorld(ROOM_CAPACITY);
+/** A room closes or restarts: its hosted vehicles and entities leave the process. */
+export function closeRoomWorld(room: { world: GameWorld; ecsHost?: { dispose(): void } | null }) {
+  room.ecsHost?.dispose();
+  room.ecsHost = null;
+  clear(room.world);
+}
 
 export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYOUT_ID) {
   setActiveLayout(layout);

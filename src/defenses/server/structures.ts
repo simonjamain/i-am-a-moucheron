@@ -17,7 +17,9 @@ import { isFortification } from '../ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
 import { fireGroundSentries, isTurret, turretSource, turretSpec } from '../ground-sentry.ts';
 import { swarmFrame } from '../../waves/waves.ts';
-import type { RoomSystem } from '../../app/server/room-schedule.ts';
+import type { RoomSystem } from '../../common/server/room.ts';
+import type { WavePlan, WaveEnemy } from '../../waves/waves.ts';
+import type { Room } from '../../common/server/room.ts';
 import { groundUnits } from '../../creatures/server/ground-walk.ts';
 
 /** The structure's record in the room's defense state. */
@@ -27,8 +29,22 @@ export const AutoTurret = defineTag('AutoTurret');
 
 const entityOf = new WeakMap<GroundStructure, Entity>();
 
+/** What the structures' systems ask of the room's rules (src/app/server/game.ts). */
+interface StructureRules {
+  plan(room: Room): WavePlan;
+  /** Credits the turret's kind with the share of the insect's power its damage removes. */
+  creditEnemy(
+    room: Room,
+    source: ReturnType<typeof turretSource>,
+    index: number,
+    enemy: WaveEnemy,
+    amount: number,
+  ): void;
+  defeatEnemy(room: Room, index: number, position?: number[] | null): boolean;
+  registerFortification(room: Room, id: string): void;
+}
 /** Structures built since the last step enter the world, removed ones leave it. */
-export const trackStructures: RoomSystem = (world, _seconds, { room }) => {
+export const trackStructures: RoomSystem<StructureRules> = (world, _seconds, { room }) => {
   const standing = new Set<GroundStructure>(room.groundDefense.structures);
   for (const slot of [...slots(world, [Placed])]) {
     const structure = Placed.get(slot)!;
@@ -52,7 +68,7 @@ export const trackStructures: RoomSystem = (world, _seconds, { room }) => {
  * The turrets fire at the swarm. A Gatling may owe several rounds per server tick (dueShots in
  * ground-sentry.ts): one effect per turret and tick carries the count, the client spreads them.
  */
-export const fireTurrets: RoomSystem = (world, _seconds, { game, room, now }) => {
+export const fireTurrets: RoomSystem<StructureRules> = (world, _seconds, { game, room, now }) => {
   if (room.phase !== 'combat') return;
   const turrets = slots(world, [AutoTurret, Placed]).map((slot) => Placed.get(slot)! as any);
   if (!turrets.some((turret) => turret.hp > 0 && turret.ammo >= 1)) return;
@@ -107,7 +123,11 @@ export const fireTurrets: RoomSystem = (world, _seconds, { game, room, now }) =>
 };
 
 /** A construction dropped by a Castor volant is built where it lands. */
-export const landGroundDrops: RoomSystem = (_world, _seconds, { game, room, now }) => {
+export const landGroundDrops: RoomSystem<StructureRules> = (
+  _world,
+  _seconds,
+  { game, room, now },
+) => {
   const drops = room.groundDefense.drops;
   if (!drops?.length) return;
   for (const drop of [...drops]) {

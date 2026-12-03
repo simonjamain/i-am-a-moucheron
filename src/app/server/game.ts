@@ -1,5 +1,5 @@
 import { COMMANDS } from './commands.ts';
-import { ROOM_SCHEDULE, closeRoomWorld } from './room-schedule.ts';
+import { ROOM_SCHEDULE } from './room-schedule.ts';
 import { inFlight, launchOf } from '../../combat/server/ordnance.ts';
 import { parcels } from '../../economy/server/deliveries.ts';
 import {
@@ -15,8 +15,8 @@ import {
   souls,
   soulsOfPlayer,
 } from '../../purgatory/server/souls.ts';
-import { newRoom, vehicleOf, type Room } from './room-state.ts';
-import { initialState, type Pilot } from '../../player/pilot.ts';
+import { closeRoomWorld, newRoom, vehicleOf, type Room } from '../../common/server/room.ts';
+import { initialState, realmOf, type Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import type { StatsSource } from './stats.ts';
 import type { CommandHandler } from './commands.ts';
@@ -27,7 +27,7 @@ import {
   isSafeInteger,
   isVector,
   type Received,
-} from './received.ts';
+} from '../../engine/net/received.ts';
 import type { MotionState } from '../../engine/net/network.ts';
 import type { Soul } from '../../purgatory/soul.ts';
 import type { RoomSnapshot, RoomState } from '../../common/room-snapshot.ts';
@@ -51,20 +51,14 @@ import { money } from '../../common/balance.ts';
 import { groundSnapshot } from '../../defenses/ground-defense-state.ts';
 import { randomUUID } from 'node:crypto';
 import { MAP } from '../../common/scale.ts';
-import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import {
   setActiveLayout,
   isLayoutId,
   DEFAULT_LAYOUT_ID,
   layoutSolids,
-  LAYOUTS,
 } from '../../office/layouts.ts';
-import { loadRapier } from '../../engine/physics/physics-world.ts';
-import { DecorCollision } from '../../office/office-collision.ts';
-import { MODEL_DATA } from '../../office/office-pack-data.ts';
 import { VEHICLES, vehicleMaxHP, TRAILER_LIMITS } from '../../vehicles/fleet.ts';
 import { baseWorld, reconcileBase } from '../../office/base.ts';
-import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { relayBodyReport, type BodyReport } from '../../office/walk-arena.ts';
 import { queueView, isStaff, STAFF_HP, vipPrice } from '../../purgatory/purgatory-queue.ts';
 import { inSky } from '../../office/sky-passage.ts';
@@ -87,14 +81,8 @@ import { PROJECTILES } from '../../combat/projectiles.ts';
 import { StatsLedger } from './stats.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 
-export const uid = () => randomUUID();
-export const values = <Value>(collection: { values(): Iterable<Value> }): Value[] => [
-  ...collection.values(),
-];
 const LAB_FUNDS = 1000000000;
 export const clone = <Value>(value: Value): Value => structuredClone(value);
-// Maximum age of cached enemy positions used for vehicle contacts (≤ 20 Hz).
-export const CONTACT_FRAME_MS = 50;
 // Production sharing window of sync snapshots between players of a room.
 export const SNAPSHOT_SHARE_MS = 50;
 // A pilot without any message for this long leaves the room.
@@ -102,75 +90,9 @@ export const PRESENCE_MS = 12000;
 // Resumable games keep a silent pilot (hidden after PRESENCE_MS) and its seat
 // this long, so that a reconnecting player gets it back. 'leave' ends it at once.
 export const RESUME_MS = 30000;
-// A launch whose impact has not been reported is forgotten this long after
-// the end of its lifetime.
-export const IMPACT_GRACE_MS = 3000;
-// Parked-vehicle settling: grace after creation, airborne time before a vehicle counts as
-// having left the pad, and the minimum gap between two replacement starters of a type.
-export const SETTLE_MS = 5000;
-export const AIRBORNE_MS = 1500;
-export const STARTER_GAP_MS = 10000;
-// Active launches kept per room: only protects the room, the shooters simulate them.
-export const MAX_ORDNANCE = 10_000;
-// Physics of the vehicles nobody drives (src/vehicles/server/ecs-host.ts). The engine (a 4 MB WebAssembly
-// module) is loaded the first time a pilot leaves such an aircraft, and the decor's
-// triangles of a layout are built once per process (about 150 ms).
-let rapier: any = null;
-let rapierLoading: Promise<unknown> | null = null;
-export function physicsEngine() {
-  rapierLoading ??= loadRapier(() => import('@dimforge/rapier3d-compat')).then(
-    (R) => (rapier = R),
-    (error) => {
-      console.warn('Physique serveur indisponible :', error?.message ?? error);
-    },
-  );
-  return rapier;
-}
-// Airdrops and deliveries query the solids synchronously: the server awaits this at start-up.
-export const loadServerPhysics = () => (physicsEngine(), rapierLoading);
-// One query world per layout for the airdrops and deliveries (boxes and props' triangles).
-const grounds = new Map();
-export function groundFor(layoutId: string, solids: readonly Collider[]) {
-  if (!rapier) return null;
-  let ground = grounds.get(layoutId);
-  if (!ground) grounds.set(layoutId, (ground = new SolidQuery(rapier)));
-  ground.sync(solids, decorFor(layoutId));
-  return ground;
-}
-const decors = new Map();
-export function decorFor(layoutId: string) {
-  if (!rapier) return null;
-  let decor = decors.get(layoutId);
-  if (!decor) {
-    const layout = LAYOUTS.find((l) => l.id === layoutId);
-    decor = layout ? new DecorCollision(rapier, MODEL_DATA, layout.props) : null;
-    decors.set(layoutId, decor);
-  }
-  return decor;
-}
-// Damage an impact declares. Clients are trusted (docs/trust-model.md): no ceiling, only a
-// finite number; 0 for anything else, so the caller's default applies.
-export function declaredDamage(amount: unknown) {
-  const value = Number(amount);
-  return Number.isFinite(value) ? value : 0;
-}
-export { requireGame } from './require-game.ts';
-import { requireGame } from './require-game.ts';
-export const world = (p: Pilot) =>
-  p.state.awaitingPurgatory ? 'observation' : p.life === 'alive' ? 'office' : 'purgatory';
-export const signature = (s: unknown): s is true => s === true;
-export function initialStation() {
-  const b = OFFICE_LAYOUT.base;
-  return {
-    x: b.originX + b.refuelOffsetX,
-    y: b.deckY + 0.00005,
-    z: b.originZ + b.refuelOffsetZ,
-    slot: -1,
-    kind: 'refuel',
-    name: 'Ravitaillement Alpha',
-    free: true,
-  };
-}
+import { requireGame } from '../../engine/net/require-game.ts';
+import { amountOf, isSigned } from '../../engine/net/received.ts';
+import { initialStation } from '../../economy/equipment.ts';
 
 // One synchronous domain operation is one atomic turn of Node's event loop.
 // No SQL adapter, database, disk state or asynchronous transaction boundary.
@@ -229,7 +151,7 @@ export class Game {
     return room;
   }
   live(room: Room) {
-    return values(room.pilots).filter((p) => p.seen > this.now() - PRESENCE_MS);
+    return [...room.pilots.values()].filter((p) => p.seen > this.now() - PRESENCE_MS);
   }
   // A number from 1 to 65535 that no present pilot of the room has (src/engine/net/motion-wire.ts).
   motionIndex(room: Room) {
@@ -287,7 +209,9 @@ export class Game {
     let bay = 0;
     while (used.has(bay)) bay++;
     const resumeKey =
-      typeof b.resumeKey === 'string' && r.bedContracts.has(b.resumeKey) ? b.resumeKey : uid();
+      typeof b.resumeKey === 'string' && r.bedContracts.has(b.resumeKey)
+        ? b.resumeKey
+        : randomUUID();
     if (!r.bedContracts.has(resumeKey)) {
       if (r.bedContracts.size >= 2048) {
         const activeTokens = new Set(r.identityTokens.values());
@@ -301,7 +225,7 @@ export class Game {
       r.bedContracts.set(resumeKey, null);
     }
     const p = {
-      id: uid(),
+      id: randomUUID(),
       // The pilot's number in the room's motion batches (2 bytes instead of its id, 16).
       motionIndex: this.motionIndex(r),
       bedId: r.bedContracts.get(resumeKey),
@@ -468,7 +392,10 @@ export class Game {
     room.dollars = lab.enabled ? LAB_FUNDS : balance.startingMoney;
     room.pilots = pilots;
     room.identityTokens = identities;
-    room.playerSequence = Math.max(0, ...values(pilots).map((pilot) => pilot.colorSequence || 0));
+    room.playerSequence = Math.max(
+      0,
+      ...[...pilots.values()].map((pilot) => pilot.colorSequence || 0),
+    );
     for (const pilot of pilots.values())
       room.playerColors.set(identities.get(pilot.id) ?? pilot.id, pilot.colorSequence);
     for (const token of identities.values()) room.bedContracts.set(token, null);
@@ -563,7 +490,7 @@ export class Game {
     const players = Math.max(1, room.pilots.size);
     room.upcomingPlan = prepareRoster(room.wave + 1, room.balance, undefined, players);
     room.preparation = {
-      id: uid(),
+      id: randomUUID(),
       wave: room.wave + 1,
       power: money(room.upcomingPlan.budget),
       players,
@@ -688,13 +615,13 @@ export class Game {
       initialStation: initialStation(),
       kills: valuesSet(room.kills),
       pilots: activePilots,
-      vehicles: values(room.vehicles).map(
+      vehicles: [...room.vehicles.values()].map(
         ({ shots, updated, seats, contacts, contactPosition, contactWave, ...v }) => ({
           ...v,
           seats: [...seats].map(([seat, pilot]) => ({ vehicle: v.id, seat, pilot })),
         }),
       ),
-      seatRequests: values(room.requests),
+      seatRequests: [...room.requests.values()],
       effects: room.effects.slice(-64),
       ordnance: inFlight(room.world),
       difficulty: room.wave ? money(plan.budget) : 0,
@@ -740,7 +667,7 @@ export class Game {
     if (incarnation == null && player.life === 'dead') return;
     // A death in the purgatory sends the soul back to the end of the queue
     // (papers to sign again), after the same observation as an office death.
-    const before = world(player);
+    const before = realmOf(player);
     const deathPosition = this.playerPosition(room, player) || player.state.p;
     this.release(room, player);
     for (const arena of [room.base, room.purgatory])
@@ -919,7 +846,7 @@ export class Game {
       pendingInstallations: Object.fromEntries(
         Object.keys(SHOP).map((k) => [
           k,
-          values(room.purchases).filter((o) => o.item === k && !o.placed).length,
+          [...room.purchases.values()].filter((o) => o.item === k && !o.placed).length,
         ]),
       ),
     };
@@ -1068,7 +995,7 @@ export class Game {
     if (rapid ? !this.rapidImpactAllowed(room, player, shot) : player.mode === 'foot') return;
     const damage = rapid
       ? RAPID_DCA_DAMAGE
-      : Math.max(1, declaredDamage(body.amount) || PROJECTILES.mg.damage);
+      : Math.max(1, amountOf(body.amount) || PROJECTILES.mg.damage);
     const amount = damage * room.balance.damage;
     this.once(
       room,
@@ -1106,7 +1033,10 @@ export class Game {
   // A soul climbs into an aircraft standing in Saint Pierre's sky (on the cloud): it
   // leaves the queue and lives again, in that seat (docs/purgatory-sky.md).
   soulBoard(room: Room, p: Pilot, request: Received) {
-    requireGame(p.life === 'dead' && world(p) === 'purgatory', 'Seule une âme peut embarquer ici.');
+    requireGame(
+      p.life === 'dead' && realmOf(p) === 'purgatory',
+      'Seule une âme peut embarquer ici.',
+    );
     const v = typeof request.vehicle === 'string' ? room.vehicles.get(request.vehicle) : undefined;
     requireGame(v && v.state.hp > 0 && inSky(v.state.p?.[1] ?? 0), 'Appareil hors du ciel.');
     const seat = VEHICLES[v.type].seats.find((seat) => !v.seats.has(seat));
@@ -1126,7 +1056,7 @@ export class Game {
   }
   vipPass(room: Room, player: Pilot, body: Received) {
     requireGame(
-      player.life === 'dead' && world(player) === 'purgatory' && signature(body.signature),
+      player.life === 'dead' && realmOf(player) === 'purgatory' && isSigned(body.signature),
       'Signez le coupe-file au purgatoire.',
     );
     requireGame(!room.staff.vipGuard.down, 'Le vigile est mort : l’accès VIP est fermé.');

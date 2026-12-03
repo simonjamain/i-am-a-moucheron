@@ -1,7 +1,8 @@
 // The server's ECS world for the vehicles nobody drives (src/vehicles/server/ecs-host.ts): the ground
 // vehicles (the aircraft: test-ecs-host-aircraft.mjs), then the same through Game.
 import assert from 'node:assert/strict';
-import { Game, loadServerPhysics } from '../../app/server/game.ts';
+import { Game } from '../../app/server/game.ts';
+import { loadServerPhysics } from '../../office/server/office-physics.ts';
 import { EcsVehicleHost, ECS_HOSTED, vehicleEntity } from './ecs-host.ts';
 import { alive, has } from '../../engine/ecs/ecs.ts';
 import { Rig } from '../ecs-vehicles.ts';

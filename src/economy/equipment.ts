@@ -1,6 +1,7 @@
 import { VEHICLES } from '../vehicles/fleet.ts';
 import { FIXED_DCA } from '../defenses/fixed-dca.ts';
 import { MAP } from '../common/scale.ts';
+import { OFFICE_LAYOUT } from '../office/layout.ts';
 import type { VehicleProfile } from '../vehicles/fleet.ts';
 
 /** How far from the builder equipment can be placed (horizontally), in world units. */
@@ -289,4 +290,18 @@ export function purchaseCount(snapshot: PurchaseSnapshot, kind: string): number 
     (snapshot.deliveries || []).filter((d) => d.item === kind).length +
     (snapshot.pendingInstallations?.[kind] || 0)
   );
+}
+
+/** The base's refuelling station, always there and free (`initialStation` of snapshots). */
+export function initialStation() {
+  const base = OFFICE_LAYOUT.base;
+  return {
+    x: base.originX + base.refuelOffsetX,
+    y: base.deckY + 0.00005,
+    z: base.originZ + base.refuelOffsetZ,
+    slot: -1,
+    kind: 'refuel',
+    name: 'Ravitaillement Alpha',
+    free: true,
+  };
 }
