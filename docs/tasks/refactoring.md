@@ -154,8 +154,11 @@ Prochaines tranches, dans l'ordre :
    refusés proprement : transférer un poste quand le demandeur est parti, signer au purgatoire
    avant que son âme y soit arrivée.
    En 6c, les armes lourdes en vol du serveur sont des entités de la salle
-   (`src/combat/server/ordnance.ts`, lancement typé `Launch`) ; `room.ordnance` supprimé. Suite côté serveur, domaine par domaine : créatures au sol
-   (`groundAgents`), livraisons, âmes, joueurs.
+   (`src/combat/server/ordnance.ts`, lancement typé `Launch`) ; `room.ordnance` supprimé. En 6d, les âmes de la file aussi
+   (`src/purgatory/server/souls.ts`) : une étiquette par sorte d'âme (joueur, insecte,
+   personnel) au lieu de `kind` et `isStaff` pour les trier ; `leaveQueue` remplace quatre
+   boucles identiques ; `room.souls` et `Game.soul` supprimés. Suite côté serveur, domaine par domaine : créatures au sol
+   (`groundAgents`), livraisons, joueurs.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

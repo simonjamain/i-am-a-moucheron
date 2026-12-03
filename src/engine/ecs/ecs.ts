@@ -15,6 +15,7 @@ import {
   type QueryTerm,
   type World,
 } from 'bitecs';
+export type { QueryTerm };
 
 /**
  * An entity id: the slot (index into every component array) and the slot's generation. The

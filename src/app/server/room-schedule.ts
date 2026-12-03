@@ -1,6 +1,7 @@
 // A room's ECS world on the server and the order of its step (Game.advance): one place to read
 // it. Each system is `(world, deltaSeconds, { game, room, now })`; the domain methods and systems
 // it calls live in src/<domain>/server/. See docs/ecs.md.
+import { leaveQueue, pruneSouls } from '../../purgatory/server/souls.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
 import { settleLoans } from '../../economy/bank.ts';
@@ -71,8 +72,7 @@ const absentPlayers: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const [id, pilot] of room.pilots)
     if (pilot.seen <= now - (game.resumable ? RESUME_MS : PRESENCE_MS)) {
       game.release(room, pilot);
-      for (const soul of room.souls.values())
-        if (soul.kind === 'player' && soul.entity === id) soul.status = 'gone';
+      leaveQueue(room.world, id);
       room.pilots.delete(id);
       room.identityTokens.delete(id);
       for (const [token, order] of room.purchases)
@@ -153,7 +153,7 @@ const pruneEvents: RoomSystem = (_world, _seconds, { game, room, now }) => {
   room.damageEvents = room.damageEvents
     .filter((damageEvent: any) => damageEvent.at > now - 15000)
     .slice(-256);
-  for (const [id, soul] of room.souls) if (soul.status === 'gone') room.souls.delete(id);
+  pruneSouls(room.world);
 };
 
 /** An empty wreck emits its crash once and leaves after 15 s. */

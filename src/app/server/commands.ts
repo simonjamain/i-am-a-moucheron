@@ -1,6 +1,7 @@
 // The commands a player sends to the room (Game.command): one handler per path. A handler
 // that answers at once returns { reply }; otherwise the room's snapshot answers.
 import { vehicleOf, type Pilot, type Room } from './room-state.ts';
+import { addSoul } from '../../purgatory/server/souls.ts';
 import { FLAK } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { SHOP } from '../../economy/equipment.ts';
@@ -21,7 +22,7 @@ export const COMMANDS = {
     requireGame(body.incarnation === player.incarnation && player.life === 'dead', 'Décès périmé.');
     if (player.state.awaitingPurgatory) {
       player.state.awaitingPurgatory = false;
-      game.soul(room, 'player', player.id, player.name, player.state.realm);
+      addSoul(room, 'player', player.id, player.name, player.state.realm);
     }
   },
   lab(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
