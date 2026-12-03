@@ -9,6 +9,7 @@ import { availableShell } from '../armament.ts';
 import { canUseWeapon } from '../armament.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { createOrdnance } from '../ordnance.ts';
+import { inFlight, land, launch, launchOf } from './ordnance.ts';
 import { MAX_ORDNANCE, declaredDamage, requireGame, world } from '../../app/server/game.js';
 
 export const combatMethods = {
@@ -41,7 +42,7 @@ export const combatMethods = {
       });
     if (weapon === 'missile') {
       requireGame(
-        !room.ordnance.some((s: any) => !s.done && s.vehicle === v.id && s.weapon === 'missile'),
+        !inFlight(room.world).some((s) => s.vehicle === v.id && s.weapon === 'missile'),
         'Un missile est déjà en vol.',
       );
       v.missileOccupation = player.occupation;
@@ -52,7 +53,7 @@ export const combatMethods = {
     const lane = selected === 'bomb' ? 'bomb' : 'cannon';
     v.lastHeavy ??= {};
     requireGame(
-      room.ordnance.length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
+      inFlight(room.world).length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
       'Trop de projectiles actifs.',
       429,
     );
@@ -71,18 +72,17 @@ export const combatMethods = {
     v.supplies.revision++;
     v.lastHeavy[lane] = this.now();
     room.ordnanceShots.add(player.id + ':' + body.shot);
-    room.ordnance.push(
-      createOrdnance({
-        shot: body.shot,
-        weapon: selected,
-        vehicle: v,
-        shooter: player.id,
-        direction,
-        now: this.now(),
-        wave: room.wave,
-      }),
-    );
-    room.ordnance.at(-1).bonus *= room.balance.damage;
+    const record = createOrdnance({
+      shot: body.shot,
+      weapon: selected,
+      vehicle: v,
+      shooter: player.id,
+      direction,
+      now: this.now(),
+      wave: room.wave,
+    });
+    record.bonus *= room.balance.damage;
+    launch(room.world, record);
     // A parked tank (nobody drives it) recoils on the server's physics.
     if (v.type === 'tank' && selected !== 'bomb') room.ecsHost?.kick(v.id, direction);
   },
@@ -90,11 +90,11 @@ export const combatMethods = {
   // shooter's decision too.
   heavyImpact(this: any, room: Room, player: Pilot, body: any) {
     requireGame(typeof body.shot === 'string' && body.shot.length <= 120, 'Impact invalide.', 400);
-    const shot = room.ordnance.find((s: any) => s.shot === body.shot && s.shooter === player.id);
+    const shot = launchOf(room.world, player.id, body.shot);
     if (!shot) return; // already applied, expired or unknown: idempotent
     // Ended without blast (inert contact, lifetime, lost helicopter).
     if (body.fizzle === true) {
-      room.ordnance = room.ordnance.filter((s: any) => s !== shot);
+      land(room.world, shot);
       this.endOrdnance(room, shot, this.now());
       return;
     }
@@ -106,13 +106,13 @@ export const combatMethods = {
       400,
     );
     const now = this.now(),
-      profile = HEAVY[shot.weapon as keyof typeof HEAVY],
+      profile = HEAVY[shot.weapon],
       // A piercing shell reports each enemy it crosses while it flies on.
       partial = shot.weapon === 'ap' && body.partial === true,
       // The shooter's report is trusted as is (cooperative game, no cheat control).
       amount = (n: any) => (Number.isFinite(n) ? Math.max(0, n) : 0);
     if (!partial) {
-      room.ordnance = room.ordnance.filter((s: any) => s !== shot);
+      land(room.world, shot);
       this.endOrdnance(room, shot, now);
     }
     room.effects.push({

@@ -152,8 +152,10 @@ Prochaines tranches, dans l'ordre :
    paramètres des méthodes de domaine et de `COMMANDS` sont typés ; `this` y reste `any` (le
    typer `Game` rend les types circulaires). Ce typage a révélé deux plantages possibles, désormais
    refusés proprement : transférer un poste quand le demandeur est parti, signer au purgatoire
-   avant que son âme y soit arrivée. Suite côté serveur, domaine par domaine : créatures au sol
-   (`groundAgents`), munitions (`ordnance`), livraisons, âmes, joueurs.
+   avant que son âme y soit arrivée.
+   En 6c, les armes lourdes en vol du serveur sont des entités de la salle
+   (`src/combat/server/ordnance.ts`, lancement typé `Launch`) ; `room.ordnance` supprimé. Suite côté serveur, domaine par domaine : créatures au sol
+   (`groundAgents`), livraisons, âmes, joueurs.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le
