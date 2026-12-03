@@ -3,6 +3,12 @@ import { ROOM_SCHEDULE, closeRoomWorld } from './room-schedule.ts';
 import { inFlight, launchOf } from '../../combat/server/ordnance.ts';
 import { parcels } from '../../economy/server/deliveries.ts';
 import {
+  clearGroundUnits,
+  escapedEnemies,
+  groundUnits,
+  groundUnitsView,
+} from '../../creatures/server/ground-walk.ts';
+import {
   PlayerSoul,
   addSoul,
   leaveQueue,
@@ -137,23 +143,6 @@ export function initialStation() {
     name: 'Ravitaillement Alpha',
     free: true,
   };
-}
-
-// What clients need to draw ground insects: position, heading and arrival.
-// Steering memory (baits tasted, meals, tapes, wall attacks) stays on the
-// server. Precision: 1e-6 map unit (~0.05 % of an ant), 1e-4 for the heading.
-const roundTo = (digits) => (value) => +value.toFixed(digits);
-const position = roundTo(6),
-  heading = roundTo(4);
-export function groundAgentsView(agents) {
-  const view = {};
-  for (const [id, unit] of Object.entries(agents))
-    view[id] = {
-      p: [position(unit.p[0]), position(unit.p[1])],
-      dir: [heading(unit.dir[0]), heading(unit.dir[1])],
-      ...(unit.arrived ? { arrived: true } : {}),
-    };
-  return view;
 }
 
 // One synchronous domain operation is one atomic turn of Node's event loop.
@@ -459,7 +448,7 @@ export class Game {
     room.enemyHits.clear();
     room.rosterRevision = 0;
     room.groundEnabled = false;
-    room.groundAgents = {};
+    clearGroundUnits(room.world);
     room.groundWave = -1;
     room.groundAt = 0;
     room.ordnanceShots.clear();
@@ -603,15 +592,7 @@ export class Game {
           body,
         });
     }
-    const elapsed = (now - room.started) / 1000;
-    for (const [index, enemy] of plan.roster.entries())
-      if (
-        !room.kills.has(index) &&
-        (enemy.ground && room.groundEnabled
-          ? room.groundAgents[enemy.id]?.arrived === true
-          : elapsed >= enemy.spawn + enemy.duration)
-      )
-        arrived.push(enemy.id);
+    for (const enemy of escapedEnemies(room.world, room, plan.roster, now)) arrived.push(enemy.id);
     const arrivedPower = arrived.reduce((sum, id) => sum + (plan.roster[id]?.power ?? 0), 0);
     return clone({
       code: room.code,
@@ -635,7 +616,7 @@ export class Game {
       rewardCount: room.rewardCount,
       equipment: room.equipment,
       groundDefense: groundSnapshot(room.groundDefense, this.now()),
-      groundAgents: room.groundEnabled ? groundAgentsView(room.groundAgents) : {},
+      groundAgents: room.groundEnabled ? groundUnitsView(room.world) : {},
       deliveries: parcels(room.world),
       pendingInstallations,
       purchases,
@@ -969,7 +950,7 @@ export class Game {
     addSoul(room, 'enemy', room.wave + ':' + index, e.name, 'purgatory', e.type);
     if (e.onDeath?.spawn) {
       const at = (this.now() - room.started) / 1000;
-      const location = position || swarmFrame(plan.roster, at, room.groundAgents)[index]?.p;
+      const location = position || swarmFrame(plan.roster, at, groundUnits(room.world))[index]?.p;
       if (location) {
         const children = spawnOffspring(
           e,

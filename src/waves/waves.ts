@@ -545,6 +545,7 @@ export function midgeDisplacement(
 // A sampled ground pose can be provided instead of a static snapshot map.
 export type GroundAgents =
   | ((id: number) => GroundPose | null | undefined)
+  | ReadonlyMap<number, GroundPose>
   | Readonly<Record<number, GroundPose | null | undefined>>
   | null;
 export function swarmFrame(
@@ -554,7 +555,8 @@ export function swarmFrame(
 ): (SwarmPose | null)[] {
   const groundAt = (id: number) => {
     if (typeof groundAgents === 'function') return groundAgents(id);
-    return groundAgents?.[id];
+    if (groundAgents instanceof Map) return groundAgents.get(id);
+    return (groundAgents as Readonly<Record<number, GroundPose | null | undefined>> | null)?.[id];
   };
   const samples = roster.map((e): SwarmSample | null => {
     // Debug-mode dummy (debug-enemies.ts): fixed pose from its placement on.

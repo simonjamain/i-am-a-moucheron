@@ -18,6 +18,7 @@ import { money } from '../../common/balance.ts';
 import { fireGroundSentries, isTurret, turretSource, turretSpec } from '../ground-sentry.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 import type { RoomSystem } from '../../app/server/room-schedule.ts';
+import { groundUnits } from '../../creatures/server/ground-walk.ts';
 
 /** The structure's record in the room's defense state. */
 export const Placed = new Refs<GroundStructure>();
@@ -65,7 +66,7 @@ export const fireTurrets: RoomSystem = (world, _seconds, { game, room, now }) =>
   if (now - room.sentryClock < fastest) return;
   room.sentryClock = now;
   const plan = game.plan(room);
-  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, room.groundAgents);
+  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, groundUnits(world));
   const targets = frames.map((frame: any, index: number) =>
     frame && !room.kills.has(index) && (room.enemyDamage[index] || 0) < plan.roster[index].hp
       ? { id: index, p: frame.p, dead: false }

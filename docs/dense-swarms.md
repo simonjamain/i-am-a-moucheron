@@ -49,7 +49,7 @@ en retard, voient la même nuée sans serveur temps réel dédié.
   alignement) entre voisins à moins de 24 m de référence, trouvés par une grille
   spatiale et sommés dans l'ordre des identifiants (résultat identique sur tous les
   clients). La correction est plafonnée et s'éteint aux extrémités du trajet.
-- **Terrestres** : le serveur simule leur position (`groundAgents`, foule de
+- **Terrestres** : le serveur simule leur position (une entité par insecte, `src/creatures/server/ground-walk.ts`, et la foule de
   `src/creatures/ground-crowd.ts`) ; `swarmFrame()` reprend cette pose autoritaire. Sans pose, le repli place les membres d'une meute en files côte à côte
   (`GROUND_LANES`). Affichage côté client :
   [bestiaire](enemy-bestiary.md#mouvement-des-terrestres-côté-client).

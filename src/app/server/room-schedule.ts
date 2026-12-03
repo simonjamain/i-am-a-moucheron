@@ -2,6 +2,7 @@
 // it. Each system is `(world, deltaSeconds, { game, room, now })`; the domain methods and systems
 // it calls live in src/<domain>/server/. See docs/ecs.md.
 import { leaveQueue, pruneSouls } from '../../purgatory/server/souls.ts';
+import { escapedEnemies } from '../../creatures/server/ground-walk.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
 import { settleLoans } from '../../economy/bank.ts';
@@ -106,7 +107,7 @@ const staleRequests: RoomSystem = (_world, _seconds, { game, room, now }) => {
 };
 
 /** Wave start, then the end of a wave once every enemy is killed or escaped. */
-const waves: RoomSystem = (_world, _seconds, { game, room, now }) => {
+const waves: RoomSystem = (world, _seconds, { game, room, now }) => {
   if (
     room.phase === 'prep' &&
     room.mission_started &&
@@ -115,13 +116,7 @@ const waves: RoomSystem = (_world, _seconds, { game, room, now }) => {
   )
     game.startWave(room);
   const plan = game.plan(room);
-  const escaped = plan.roster.filter(
-    (e: any, i: any) =>
-      !room.kills.has(i) &&
-      (e.ground && room.groundEnabled
-        ? room.groundAgents[e.id]?.arrived === true
-        : (now - room.started) / 1000 >= e.spawn + e.duration),
-  );
+  const escaped = escapedEnemies(world, room, plan.roster, now);
   if (room.phase === 'combat' && room.kills.size + escaped.length >= plan.roster.length) {
     const leaked = escaped.reduce((n: any, e: any) => n + e.power, 0);
     room.infestation = money(room.infestation + leaked);

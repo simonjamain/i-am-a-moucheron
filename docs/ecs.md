@@ -20,7 +20,11 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
   - les âmes de la file de Saint Pierre (`src/purgatory/server/souls.ts` : `Queued` vers leur
     fiche, et `PlayerSoul`, `InsectSoul` ou `StaffSoul` selon ce qu'elles sont) ;
   - les colis parachutés (`src/economy/server/deliveries.ts` : `Dropped`, jusqu'à ce qu'ils
-    deviennent leur engin ou leur équipement).
+    deviennent leur engin ou leur équipement) ;
+  - les insectes au sol de la vague (`src/creatures/server/ground-walk.ts` : `GroundWalker`
+    vers leur marche, de leur départ à la fin de la vague). Les insectes volants n'ont pas
+    d'état : leur position se calcule depuis la composition de la vague et l'heure
+    (`swarmFrame`).
 
 Côté client, tous les engins de la salle sont des entités d'un monde ECS
 (`src/vehicles/client/fleet-view.ts`), avec les mêmes rigs et systèmes que le serveur, sans

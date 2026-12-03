@@ -1,5 +1,5 @@
 import { INSECT_SCALE, enemySizeFactor } from '../common/scale.ts';
-import { advanceGroundUnit, groundUnit } from './ground-creatures.ts';
+import { advanceGroundUnit } from './ground-creatures.ts';
 import type { GroundEnemy, GroundUnit, GroundWorld } from './ground-creatures.ts';
 import type { Vec2 } from '../common/types.ts';
 
@@ -77,8 +77,12 @@ export function crowdSeparation(
   };
 }
 
+/**
+ * Walks the roster's living ground insects from `previous` to `elapsed` (seconds of the wave).
+ * `unitOf` gives an insect's walk, created when it starts walking.
+ */
 export function advanceGroundCrowd(
-  agents: Record<number, GroundUnit>,
+  unitOf: (enemy: CrowdEnemy, enteredAt: number) => GroundUnit,
   roster: readonly CrowdEnemy[],
   kills: { has(index: number): boolean },
   previous: number,
@@ -98,7 +102,7 @@ export function advanceGroundCrowd(
       entries: CrowdEntry[] = [];
     for (const { enemy, availableAt } of ground) {
       if (end < availableAt) continue;
-      const unit = (agents[enemy.id] ||= groundUnit(enemy, Math.max(previous, availableAt)));
+      const unit = unitOf(enemy, Math.max(previous, availableAt));
       if (!unit.arrived) entries.push({ unit, enemy, availableAt });
     }
     const stepWorld: GroundWorld = { ...world, separation: crowdSeparation(entries) };
