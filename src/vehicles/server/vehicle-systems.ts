@@ -9,6 +9,7 @@ import { sweptSphereMayTouch } from '../../engine/physics/swept-broadphase.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 import { AIRBORNE_MS, CONTACT_FRAME_MS, decorFor, physicsEngine } from '../../app/server/game.js';
 import type { RoomSystem } from '../../app/server/room-schedule.ts';
+import { groundUnits } from '../../creatures/server/ground-walk.ts';
 // Parked vehicles (the pilot left them): the room's physics world brings them to rest
 // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
 // a pilot are simulated; the others keep their state without any computation.
@@ -102,27 +103,26 @@ export const vehicleContacts: RoomSystem = (_world, _seconds, { game, room, now 
 // CONTACT_FRAME_MS, and recomputed at once if the roster, wave or clock
 // goes back. Vehicle segments are still swept exactly on every call.
 function contactFrames(room: any, plan: any, now: any) {
-  const c = room.contactFrameCache;
+  const c = room.contactFrameCache,
+    units = groundUnits(room.world);
   if (
     c &&
     c.roster === plan.roster &&
     c.revision === room.rosterRevision &&
     c.wave === room.wave &&
     c.started === room.started &&
-    c.ground === room.groundAgents &&
-    c.agents === Object.keys(room.groundAgents).length &&
+    c.agents === units.size &&
     now >= c.at &&
     now - c.at < CONTACT_FRAME_MS
   )
     return c.frames;
-  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, room.groundAgents);
+  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, units);
   room.contactFrameCache = {
     roster: plan.roster,
     revision: room.rosterRevision,
     wave: room.wave,
     started: room.started,
-    ground: room.groundAgents,
-    agents: Object.keys(room.groundAgents).length,
+    agents: units.size,
     at: now,
     frames,
   };

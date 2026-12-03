@@ -154,7 +154,7 @@ synchronisation (`src/engine/net/snapshot-wire.ts`) :
   qu'une fois par seconde (`MOTION_REFRESH_MS`) ; elles circulent à 20 Hz sur
   `motion-v2` et ne servent qu'en secours si ce canal se tait. Les champs de jeu
   et toute discontinuité (vie, siège, mode, véhicule) partent tout de suite.
-- **Insectes au sol** : `groundAgentsView` n'envoie que `p` (arrondi à 1e-6),
+- **Insectes au sol** : `groundUnitsView` (`src/creatures/server/ground-walk.ts`) n'envoie que `p` (arrondi à 1e-6),
   `dir` (1e-4) et `arrived` ; le serveur garde l'état complet.
 
 Les limites de file et de message ne déclenchent aucun autre transport. Pour

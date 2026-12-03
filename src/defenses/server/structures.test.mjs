@@ -6,6 +6,7 @@ import { swarmFrame } from '../../waves/waves.ts';
 import { SENTRY } from '../ground-sentry.ts';
 import { AutoTurret, Placed } from './structures.ts';
 import { slots } from '../../engine/ecs/ecs.ts';
+import { groundUnits } from '../../creatures/server/ground-walk.ts';
 
 let now = 100000;
 const game = new Game({ now: () => now });
@@ -16,7 +17,11 @@ now += 3000;
 game.advance(room);
 
 // A turret right under the first insect in flight.
-const frames = swarmFrame(game.plan(room).roster, (now - room.started) / 1000, room.groundAgents);
+const frames = swarmFrame(
+  game.plan(room).roster,
+  (now - room.started) / 1000,
+  groundUnits(room.world),
+);
 const index = frames.findIndex(Boolean);
 assert.ok(index >= 0, 'an insect is in flight');
 const [x, y, z] = frames[index].p;

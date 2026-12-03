@@ -158,8 +158,14 @@ Prochaines tranches, dans l'ordre :
    (`src/purgatory/server/souls.ts`) : une étiquette par sorte d'âme (joueur, insecte,
    personnel) au lieu de `kind` et `isStaff` pour les trier ; `leaveQueue` remplace quatre
    boucles identiques ; `room.souls` et `Game.soul` supprimés. En 6e, les colis parachutés
-   (`src/economy/server/deliveries.ts`) ; `room.deliveries` supprimé. Suite côté serveur, domaine par domaine : créatures au sol
-   (`groundAgents`), joueurs.
+   (`src/economy/server/deliveries.ts`) ; `room.deliveries` supprimé. En 6f, les
+   insectes au sol (`src/creatures/server/ground-walk.ts`) : une entité par insecte en marche,
+   `room.groundAgents` supprimé ; la règle « insecte arrivé » (`escapedEnemies`), recopiée dans
+   le pas et l'instantané, n'existe plus qu'une fois. Marche identique à l'octet près sur une
+   vague de 60 s. C'est la base d'une physique des créatures, après le gel : un corps Rapier
+   permanent, cinématique quand la créature marche ou grimpe, dynamique quand une explosion ou
+   un tir la projette (`Walking`, `Climbing`, `Tumbling`), comme les engins qui changent de
+   propriétaire. Suite côté serveur : joueurs, quand un système aura besoin de les parcourir.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

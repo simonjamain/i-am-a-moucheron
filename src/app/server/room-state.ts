@@ -10,7 +10,6 @@ import { openRoomWorld } from './room-schedule.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Arena } from '../../office/walk-arena.ts';
 import type { VehicleType } from '../../vehicles/fleet.ts';
-import type { GroundUnit } from '../../creatures/ground-creatures.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
 import { randomUUID } from 'node:crypto';
 
@@ -146,7 +145,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     groundDefenseOrders: new Map<string, unknown>(),
     sentryClock: 0,
     groundEnabled: false,
-    groundAgents: {} as Record<number, GroundUnit>,
     groundWave: -1,
     groundAt: 0,
     groundNavigation: null as ReturnType<typeof groundFlow> | null,
