@@ -1,5 +1,16 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { LocalMotion } from '../../vehicles/client/boarding.ts';
+import type { WaveEnemy } from '../../waves/waves.ts';
+import type { ControlFocus } from '../../common/control-focus.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { GroundMotionTrack } from '../../creatures/ground-motion.ts';
+import type { ServerClock } from '../../engine/net/server-clock.ts';
+import type { SolidQuery } from '../../engine/physics/solid-query.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { FleetView } from '../../vehicles/client/fleet-view.ts';
+import type { MissileExhaust } from '../missile-exhaust.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { HEAVY } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
 import * as THREE from 'three/webgpu';
@@ -11,8 +22,54 @@ import { heavyReadyAt } from './reload-hud.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
-/** What these functions read from the game: accept, api, baseArena, canCapture, clockOffset, controlFocus, currentRoster, detonateLocalMissile, displayedShots, fleet, groundMotion, gunKicks, id, joined, keys, kickSeen, localKills, localMotion, localPlayer, localShots, makeBomb, me, missileExhaust, notify, ordnanceModels, predictedReadyAt, predictedReloads, reloadKey, reloadNow, remoteMotion, rocketSides, scene, serverClock, SHELL_COLORS, shotSequence, snap, solids, sound, updateLocalHeavy, vel, weaponDirection. */
-export function createHeavyWeapons(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface HeavyWeaponsContext {
+  readonly SHELL_COLORS: {
+    [key: string]: string;
+  };
+  readonly accept: (reply: any, force?: any) => void;
+  readonly api: (path: any, body: any) => Promise<any>;
+  baseArena: Untyped;
+  readonly canCapture: () => boolean;
+  clockOffset: number;
+  readonly controlFocus: ControlFocus;
+  readonly currentRoster: () => WaveEnemy[];
+  readonly detonateLocalMissile: (projectile: any) => void;
+  readonly displayedShots: () => any[];
+  readonly fleet: FleetView;
+  readonly groundMotion: GroundMotionTrack;
+  readonly gunKicks: Map<any, any>;
+  id: string;
+  joined: boolean;
+  readonly keys: Record<string, boolean>;
+  readonly kickSeen: Set<unknown>;
+  localKills: Set<number>;
+  readonly localMotion: () => LocalMotion;
+  readonly localPlayer: LocalPlayer;
+  readonly localShots: Map<any, any>;
+  readonly makeBomb: () => THREE.Group<THREE.Object3DEventMap>;
+  me: Untyped;
+  readonly missileExhaust: MissileExhaust;
+  readonly notify: (message: string, seconds?: number) => void;
+  readonly ordnanceModels: Map<any, any>;
+  readonly predictedReadyAt: (vehicle: Untyped, weapon: string) => any;
+  readonly predictedReloads: Map<any, any>;
+  readonly reloadKey: (vehicle: Untyped, weapon: string) => string;
+  readonly reloadNow: () => number;
+  readonly remoteMotion: (pilot: Untyped) => any;
+  readonly rocketSides: Map<any, any>;
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly serverClock: ServerClock;
+  shotSequence: number;
+  snap: RoomSnapshot | null;
+  readonly solids: () => SolidQuery | null;
+  readonly sound: GameSound;
+  readonly updateLocalHeavy: () => void;
+  readonly vel: THREE.Vector3;
+  readonly weaponDirection: () => THREE.Vector3;
+}
+
+export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
   function activeMissile() {
     for (const shot of ctx.localShots.values())
       if (shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id) return shot;
@@ -201,7 +258,7 @@ export function createHeavyWeapons(ctx: ClientGame) {
       solidSegment: (a: any, b: any) => ctx.solids()?.segment(a, b) ?? null,
       solidNearest: (point: any, radius: any) => ctx.solids()?.nearest(point, radius) ?? null,
       roster,
-      killed: (i: any) => kills.has(i),
+      killed: (index: any) => kills.has(index),
       frames: (time: any, projectile: any) => {
         if (ctx.snap?.phase !== 'combat' || projectile.wave !== ctx.snap.wave) return [];
         const at = Math.round(time / 50) * 50;

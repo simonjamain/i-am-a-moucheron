@@ -1,5 +1,12 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { AircraftFire } from '../aircraft-fire.ts';
+import type { CombatEffects } from '../combat.ts';
+import type { GunSalvos } from '../salvos.ts';
+import type { TracerPool } from '../tracers.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { CASTOR_GUN_DAMAGE } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
 import { PROJECTILES } from '../projectiles.ts';
@@ -10,8 +17,28 @@ import { nearestWeaponMuzzle } from '../muzzle.ts';
 import { nextPilotMuzzle } from '../muzzle.ts';
 import { spreadDirection } from '../combat.ts';
 
-/** What these functions read from the game: aircraftFire, combatEffects, currentAmmoKey, gunSalvos, id, localPlayer, me, roundsFired, scene, shotSequence, snap, sound, spitSoundAt, tracerPool, trails, vehicleColor, vel. */
-export function createGunfire(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface GunfireContext {
+  readonly aircraftFire: AircraftFire;
+  readonly combatEffects: CombatEffects;
+  readonly currentAmmoKey: () => string;
+  readonly gunSalvos: GunSalvos<unknown>;
+  id: string;
+  readonly localPlayer: LocalPlayer;
+  me: Untyped;
+  roundsFired: number;
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  shotSequence: number;
+  snap: RoomSnapshot | null;
+  readonly sound: GameSound;
+  spitSoundAt: number;
+  readonly tracerPool: TracerPool;
+  readonly trails: any[];
+  readonly vehicleColor: () => THREE.Color;
+  readonly vel: THREE.Vector3;
+}
+
+export function createGunfire(ctx: GunfireContext) {
   function bullet(
     pos: any,
     dir: any,

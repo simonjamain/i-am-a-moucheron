@@ -1,5 +1,16 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { SkyHit } from '../sky-targets.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
+import type { WaveEnemy } from '../../waves/waves.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { BloodEffects } from '../../creatures/blood-effects.ts';
+import type { HitEffects } from '../../creatures/insect-hits.ts';
+import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { ServerClock } from '../../engine/net/server-clock.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { FleetView } from '../../vehicles/client/fleet-view.ts';
+import type { CombatEffects } from '../combat.ts';
+import type { Untyped } from '../../common/types.ts';
 import { HEAVY } from '../armament.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -17,8 +28,95 @@ import { spreadDirection } from '../combat.ts';
 import { stepHeavy } from '../heavy-sim.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
-/** What these functions read from the game: action, api, basePeople, bloodEffects, camera, combatEffects, currentRoster, effectSeen, emitBullet, fallEnemy, fleet, groundDefenseUI, gunKicks, heavyWorld, hitEffects, kickSeen, localShots, noteTankShot, notify, predictedReloads, rapidImpacts, recentSkids, reloadNow, remoteFlights, remoteMotion, reportSkyHits, serverClock, SKID_REPORT_MS, skyBlastHits, sound, stepProjectileSlice, turrets. */
-export function createCombatFrame(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface CombatFrameContext {
+  readonly SKID_REPORT_MS: number;
+  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  readonly api: (path: any, body: any) => Promise<any>;
+  baseArena: Untyped;
+  readonly basePeople: Map<any, any>;
+  readonly bloodEffects: BloodEffects;
+  readonly camera: THREE.PerspectiveCamera;
+  clockOffset: number;
+  readonly combatEffects: CombatEffects;
+  readonly currentRoster: () => WaveEnemy[];
+  readonly effectSeen: Set<string>;
+  readonly emitBullet: (
+    pos: any,
+    dir: any,
+    color: any,
+    owned: any,
+    aa: any,
+    launch?: any,
+    muzzleNode?: any,
+    silent?: any,
+    tag?: any,
+  ) => any;
+  readonly fallEnemy: (enemy: any) => void;
+  readonly fleet: FleetView;
+  frameTargets: Untyped[] | null;
+  /** Model of the vehicle this player flies or drives. */
+  readonly groundDefenseUI: GroundDefenseUI;
+  readonly gunKicks: Map<any, any>;
+  readonly heavyWorld: () => {
+    solidSegment: (
+      from: any,
+      to: any,
+    ) => {
+      t: number;
+      normal: [number, number, number];
+    } | null;
+    solidNearest: (point: any, radius: any) => number | null;
+    roster: WaveEnemy[];
+    killed: (index: any) => boolean;
+    frames: (time: any, projectile: any) => any;
+    vehicles: {
+      id: any;
+      type: any;
+      state: {
+        p: any;
+        q: any;
+        hp: any;
+      };
+    }[];
+    players: {
+      id: string;
+      p: number[];
+    }[];
+    equipment: EquipmentStation[];
+    guidance: (projectile: any) => THREE.Vector3Tuple | null;
+    missileLost: (projectile: any) => boolean;
+  };
+  readonly hitEffects: HitEffects;
+  id: string;
+  readonly kickSeen: Set<unknown>;
+  localEnemyDamage: Map<number, number>;
+  localKills: Set<number>;
+  readonly localShots: Map<any, any>;
+  nextRapidImpactReport: number;
+  // Arenas
+  readonly noteTankShot: (vehicleId: any, shot: any, aim: any, atMs: any) => void;
+  readonly notify: (message: string, seconds?: number) => void;
+  readonly predictedReloads: Map<any, any>;
+  readonly rapidImpacts: any[];
+  readonly recentSkids: {
+    at: number;
+    entry: number[];
+  }[];
+  readonly reloadNow: () => number;
+  readonly remoteFlights: Map<any, any>;
+  readonly remoteMotion: (pilot: Untyped) => any;
+  readonly reportSkyHits: (shot: any, targets: any) => void;
+  readonly serverClock: ServerClock;
+  readonly skyBlastHits: (point: any, radius: any) => SkyHit[];
+  snap: RoomSnapshot | null;
+  readonly sound: GameSound;
+  stations: Untyped[];
+  readonly stepProjectileSlice: (deltaSeconds: number) => void;
+  readonly turrets: any[];
+}
+
+export function createCombatFrame(ctx: CombatFrameContext) {
   function ownMissileMotion() {
     for (const shot of ctx.localShots.values())
       if (shot.weapon === 'missile') return { shot: shot.shot, p: [...shot.p], v: [...shot.v] };

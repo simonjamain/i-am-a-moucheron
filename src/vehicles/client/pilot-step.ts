@@ -1,4 +1,13 @@
-import type { ClientGame } from '../../app/client/client.ts';
+import type { ControlFocus } from '../../common/control-focus.ts';
+import type { LocalMotion } from './boarding.ts';
+import type { OfficeCollider } from '../../office/office.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { createOffice } from '../../office/office.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { FlightTuning } from '../flight-tuning.ts';
+import type { FleetView } from './fleet-view.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import type { DrivenState } from './fleet-view.ts';
 import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
@@ -17,8 +26,36 @@ import { mouseFlightControls } from '../mouse-flight.ts';
 import { pilotFireInterval } from '../fleet.ts';
 import { poseWheels } from '../aircraft-wheels.ts';
 
-/** What these functions read from the game: $, airView, canCapture, colliders, controlFocus, crash, fireHeavy, fleet, flightPassage, flightTuning, hasAmmo, keys, localMotion, localPlayer, me, mouseDirection, mouseFire, office, omega, rapier, remainingFuel, shoot, snap, sound, vel. */
-export function createPilotStep(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface PilotStepContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly airView: () => boolean;
+  readonly canCapture: () => boolean;
+  readonly colliders: OfficeCollider[];
+  readonly controlFocus: ControlFocus;
+  readonly crash: () => void;
+  readonly fireHeavy: (weapon?: any) => Promise<void>;
+  readonly fleet: FleetView;
+  readonly flightPassage: (previousY: any, position: any) => boolean;
+  flightTuning: FlightTuning;
+  readonly hasAmmo: () => boolean;
+  readonly keys: Record<string, boolean>;
+  readonly localMotion: () => LocalMotion;
+  readonly localPlayer: LocalPlayer;
+  me: Untyped;
+  readonly mouseDirection: THREE.Vector3;
+  mouseFire: boolean;
+  office: ReturnType<typeof createOffice>;
+  readonly omega: THREE.Vector3;
+  rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  readonly remainingFuel: () => any;
+  readonly shoot: (forward: any) => void;
+  snap: RoomSnapshot | null;
+  readonly sound: GameSound;
+  readonly vel: THREE.Vector3;
+}
+
+export function createPilotStep(ctx: PilotStepContext) {
   function physics(deltaSeconds: any) {
     if (ctx.localPlayer.respawnAt || ctx.localPlayer.onFoot || !ctx.localPlayer.vehicle) return;
     if (isRotorcraft(ctx.localPlayer.vehicle.type)) {

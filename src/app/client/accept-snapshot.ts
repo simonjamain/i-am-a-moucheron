@@ -1,5 +1,30 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from './client.ts';
+import type { Arena } from '../../office/walk-arena.ts';
+import type { AircraftFire } from '../../combat/aircraft-fire.ts';
+import type { CombatEffects } from '../../combat/combat.ts';
+import type { GunSalvos } from '../../combat/salvos.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { BloodEffects } from '../../creatures/blood-effects.ts';
+import type { GroundMotionTrack } from '../../creatures/ground-motion.ts';
+import type { HitEffects } from '../../creatures/insect-hits.ts';
+import type { InsectStatus } from '../../creatures/insect-status.ts';
+import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
+import type { BankUI } from '../../economy/client/bank-ui.ts';
+import type { BedUI } from '../../economy/client/bed-ui.ts';
+import type { PurchaseUI } from '../../economy/client/purchase-ui.ts';
+import type { ArrivalSignals } from '../../economy/reserve-feedback.ts';
+import type { RewardQueue } from '../../economy/rewards.ts';
+import type { ServerClock } from '../../engine/net/server-clock.ts';
+import type { SolidQuery } from '../../engine/physics/solid-query.ts';
+import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { FleetView } from '../../vehicles/client/fleet-view.ts';
+import type { CrashEffects } from '../../vehicles/crash-effects.ts';
+import type { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
+import type { LabUI } from './lab-ui.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { PeerMotion } from '../../engine/net/network.ts';
 import { UdpClient } from '../../engine/net/udp-client.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -12,8 +37,108 @@ import { VEHICLES } from '../../vehicles/fleet.ts';
 import { expandQueue } from '../../purgatory/purgatory-queue.ts';
 import { insectScale } from '../../creatures/insect-status.ts';
 
-/** What these functions read from the game: $, acceptGround, aircraftFire, applyLayout, arrivalSignals, bankUI, baseArena, baseAudioSeq, baseRevision, bedUI, bloodEffects, boardingOpen, camera, clearControls, clockOffset, combatEffects, crash, crashEffects, damageSeen, deathPending, disposeCorpse, effectSeen, entryNoticeWave, fallEnemy, fallingEnemies, fleet, freezeObservation, groundDefenseUI, groundMotion, groundView, gunSalvos, heliTurretAim, hitEffects, id, insects, insectStatus, labUI, lastSnap, lastWave, localEnemyDamage, localKills, localPlayer, me, motionTracks, networkStatus, notify, omega, paperContext, paperSuppressed, peerMotion, powerText, purchaseUI, rapidImpacts, reconcileEquipment, renderCrew, renderPurgatory, renderShop, resetMouseAim, respawn, rewardQueue, scene, sentryShotVisual, serverClock, signalSince, snap, solids, soulArena, soulArenaRevision, soulBody, soulEventSeen, sound, spawnPos, spectating, stationLabel, stations, track, trails, turretAim, updateCountdown, upgradeUI, vel, vipUI, waveCouncil. */
-export function createSnapshotAccept(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface SnapshotAcceptContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly acceptGround: (snapshot: Untyped, previous: Untyped, purg?: boolean) => Arena;
+  readonly aircraftFire: AircraftFire;
+  readonly applyLayout: (planId: string) => void;
+  readonly arrivalSignals: ArrivalSignals;
+  readonly bankUI: BankUI;
+  baseArena: Untyped;
+  baseAudioSeq: number;
+  baseRevision: number;
+  readonly bedUI: BedUI<RoomSnapshot>;
+  readonly bloodEffects: BloodEffects;
+  boardingOpen: boolean;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly clearControls: () => void;
+  clockOffset: number;
+  readonly combatEffects: CombatEffects;
+  readonly crash: () => void;
+  readonly crashEffects: CrashEffects;
+  damageSeen: number;
+  deathPending: boolean;
+  readonly disposeCorpse: (corpse: any) => void;
+  readonly effectSeen: Set<string>;
+  entryNoticeWave: number;
+  readonly fallEnemy: (enemy: any) => void;
+  readonly fallingEnemies: any[];
+  readonly fleet: FleetView;
+  readonly freezeObservation: (realm: any) => void;
+  readonly groundDefenseUI: GroundDefenseUI;
+  readonly groundMotion: GroundMotionTrack;
+  readonly groundView: {
+    yaw: number;
+    pitch: number;
+    distance: number;
+    scene: string;
+    pointer: number | null;
+    x: number;
+    y: number;
+  };
+  readonly gunSalvos: GunSalvos<unknown>;
+  readonly heliTurretAim: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly hitEffects: HitEffects;
+  id: string;
+  readonly insectStatus: InsectStatus;
+  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  readonly labUI: LabUI;
+  lastSnap: number;
+  lastWave: number;
+  localEnemyDamage: Map<number, number>;
+  localKills: Set<number>;
+  readonly localPlayer: LocalPlayer;
+  me: Untyped;
+  readonly motionTracks: Map<any, any>;
+  readonly networkStatus: () => void;
+  readonly notify: (message: string, seconds?: number) => void;
+  readonly omega: THREE.Vector3;
+  paperContext: string;
+  paperSuppressed: boolean;
+  peerMotion: UdpClient | PeerMotion | null;
+  readonly powerText: (v: number) => string;
+  readonly purchaseUI: PurchaseUI;
+  readonly rapidImpacts: any[];
+  readonly reconcileEquipment: (next: any) => void;
+  readonly renderCrew: () => void;
+  readonly renderPurgatory: () => void;
+  readonly renderShop: () => void;
+  readonly resetMouseAim: () => void;
+  readonly respawn: () => void;
+  readonly rewardQueue: RewardQueue;
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly sentryShotVisual: (sentry: any, target: any, fallback: any, silent: any) => void;
+  readonly serverClock: ServerClock;
+  signalSince: number;
+  snap: RoomSnapshot | null;
+  readonly solids: () => SolidQuery | null;
+  soulArena: Untyped;
+  soulArenaRevision: number;
+  soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
+  soulEventSeen: number;
+  readonly sound: GameSound;
+  readonly spawnPos: THREE.Vector3;
+  spectating: boolean;
+  readonly stationLabel: (st: any) => any;
+  stations: Untyped[];
+  readonly trails: any[];
+  readonly turretAim: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly updateCountdown: () => void;
+  readonly upgradeUI: UpgradeUI;
+  readonly vel: THREE.Vector3;
+  readonly vipUI: VipPassUI;
+  readonly waveCouncil: WaveCouncilUI;
+  readonly track: (peer: any) => any;
+}
+
+export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
   function accept(s: any, force: any = false) {
     // Every reply is a clock sample, even one too old to apply.
     if (Number.isFinite(s.receivedAt)) ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);

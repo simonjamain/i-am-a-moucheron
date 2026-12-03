@@ -1,5 +1,15 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
+import type { BankUI } from '../../economy/client/bank-ui.ts';
+import type { BedUI } from '../../economy/client/bed-ui.ts';
+import type { PurchaseUI } from '../../economy/client/purchase-ui.ts';
+import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
+import type { SelectionOutline } from '../post-highlight.ts';
+import type { FleetView } from './fleet-view.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { PostHighlight } from '../post-highlight.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
 import { SIGNAL_COLOR } from '../post-highlight.ts';
@@ -13,8 +23,38 @@ import { upgradeInReach } from '../../defenses/ground-sentry.ts';
 import { vehicleAccess } from '../fleet.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
-/** What these functions read from the game: $, bankUI, bedUI, camera, canvas, fleet, groundDefenseUI, localPlayer, postHighlight, postHighlights, postRay, postSelection, purchaseUI, selfBase, stationSphere, TURRET_AIM_RADIUS, turrets, upgradeUI, usableStation, vipUI. */
-export function createPostAim(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface PostAimContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly TURRET_AIM_RADIUS: number;
+  aimMouse: [number, number] | null;
+  aimedPost: Untyped;
+  readonly bankUI: BankUI;
+  readonly bedUI: BedUI<RoomSnapshot>;
+  boardingOpen: boolean;
+  boardingSelectionBusy: boolean;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly canvas: HTMLElement;
+  readonly fleet: FleetView;
+  readonly groundDefenseUI: GroundDefenseUI;
+  readonly localPlayer: LocalPlayer;
+  readonly postHighlight: (key: any) => any;
+  readonly postHighlights: Map<any, any>;
+  readonly postRay: THREE.Raycaster;
+  readonly postSelection: SelectionOutline;
+  readonly purchaseUI: PurchaseUI;
+  readonly selfBase: () => any;
+  shownPost: string | null;
+  snap: RoomSnapshot | null;
+  readonly stationSphere: (gun: any) => any;
+  stations: Untyped[];
+  readonly turrets: any[];
+  readonly upgradeUI: UpgradeUI;
+  readonly usableStation: (station: any, position: any, body: any) => boolean;
+  readonly vipUI: VipPassUI;
+}
+
+export function createPostAim(ctx: PostAimContext) {
   function updateAimedPost() {
     const body = ctx.selfBase();
     let next: any = null;

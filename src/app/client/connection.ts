@@ -1,5 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from './client.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { PeerMotion } from '../../engine/net/network.ts';
+import type * as THREE from 'three/webgpu';
 import { MAP } from '../../common/scale.ts';
 import { MotionTrack } from '../../engine/net/network.ts';
 import { RECONNECT_AFTER_MS } from '../../engine/net/udp-protocol.ts';
@@ -7,8 +9,36 @@ import { RECONNECT_WINDOW_MS } from '../../engine/net/udp-protocol.ts';
 import { UdpClient } from '../../engine/net/udp-client.ts';
 import { WsClient } from '../../engine/net/ws-client.ts';
 
-/** What these functions read from the game: $, UDP_OPEN_MS, accept, appearancePicker, motionTracks, notify. */
-export function createConnection(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface ConnectionContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly UDP_OPEN_MS: number;
+  readonly accept: (reply: any, force?: any) => void;
+  readonly appearancePicker: {
+    readonly value:
+      'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';
+    readonly active: boolean;
+    select: (id: unknown) => void;
+    draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number): undefined;
+    stop(): void;
+  };
+  clockOffset: number;
+  id: string;
+  identityKey: string | null;
+  /** The UDP (or its TCP fallback) connection when the server runs one, WebRTC otherwise. */
+  joined: boolean;
+  lastSnap: number;
+  readonly motionTracks: Map<any, any>;
+  readonly notify: (message: string, seconds?: number) => void;
+  peerMotion: UdpClient | PeerMotion | null;
+  reconnecting: boolean;
+  room: string;
+  snap: RoomSnapshot | null;
+  transport: 'udp' | 'tcp';
+  // Observation and death
+}
+
+export function createConnection(ctx: ConnectionContext) {
   function track(peer: any) {
     if (!ctx.motionTracks.has(peer))
       ctx.motionTracks.set(peer, new MotionTrack({ teleportDistance: MAP.metres(35) }));

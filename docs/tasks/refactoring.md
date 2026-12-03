@@ -189,8 +189,14 @@ Prochaines tranches, dans l'ordre :
    un texte), l'aperçu de construction qui jouait la commande sur un instantané sans compteurs,
    les postes de fortification sans type de poste, des tirs de canon fixe sans vérifier que le
    poste existe, et une quarantaine de lectures de `game.snap` sans vérifier qu'il existe.
-   Suite (6k) : un contexte étroit par module client, déclaré par le module lui-même, pour
-   qu'aucun domaine n'importe plus `app/client/client.ts`.
+   En 6k, chaque module client d'un domaine déclare son contexte (`BoardingContext`…) : ce
+   qu'il lit de `game`, typé, et rien d'autre ; `client.ts` lui passe `game`, que le
+   compilateur vérifie contre ce contexte. Plus aucun domaine n'importe `app/client/`
+   (`LocalPlayer` va dans `src/player/local-player.ts`, `Untyped` dans `src/common/types.ts`).
+   Les interfaces de départ sont tirées des types que le compilateur déduit de `game`.
+   Suite : côté serveur, les méthodes de domaine importent encore `Game`, `Room` et
+   `Received` de `app/server/` (24 imports) ; puis les contextes se réduisent à mesure que
+   leur état devient des composants ECS.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

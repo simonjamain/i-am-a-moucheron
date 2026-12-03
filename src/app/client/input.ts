@@ -1,5 +1,24 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from './client.ts';
+import type { TopCursor } from '../../vehicles/castor-top-view.ts';
+import type { LocalMotion } from '../../vehicles/client/boarding.ts';
+import type { HoldZoom } from '../../combat/equipment-controls.ts';
+import type { ControlFocus } from '../../common/control-focus.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
+import type { BankUI } from '../../economy/client/bank-ui.ts';
+import type { BedUI } from '../../economy/client/bed-ui.ts';
+import type { PurchaseUI } from '../../economy/client/purchase-ui.ts';
+import type { UdpClient } from '../../engine/net/udp-client.ts';
+import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
+import type { FlightTuning } from '../../vehicles/flight-tuning.ts';
+import type { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
+import type { DebugTools } from './debug-tools.ts';
+import type { ContextHUD } from './hud.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { crewPostOf } from '../../combat/client/crew-posts.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -25,8 +44,99 @@ import { toggleParachute } from '../../combat/ballistics.ts';
 import { zoomAirView } from '../../economy/airdrop.ts';
 import { zoomTopView } from '../../vehicles/castor-top-view.ts';
 
-/** What these functions read from the game: $, accept, action, airView, api, appearancePicker, bankUI, bedUI, camera, canCapture, cancelPlacement, canvas, captureMouse, castorTopView, clampTurretPitch, contextHUD, controlFocus, debugTools, flightTuningUI, freeLook, groundActive, groundDefenseUI, groundView, heavenRefuses, holdZoom, inHeaven, jumpPurgatory, keyBindings, keys, localMotion, localPlayer, mouseDirection, notify, placePurchased, purchaseUI, releaseMouse, resetMouseAim, selfBase, sheetOpen, sound, spawnPos, toggleBank, toggleShop, topCursor, track, turretAim, upgradeUI, useAimedPost, vehicleAction, vel, vipUI, waveCouncil, zoomScope. */
-export function createInput(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface InputContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly accept: (reply: any, force?: any) => void;
+  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  aimedPurgatory: Untyped;
+  readonly airView: () => boolean;
+  readonly api: (path: any, body: any) => Promise<any>;
+  readonly appearancePicker: {
+    readonly value:
+      'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';
+    readonly active: boolean;
+    select: (id: unknown) => void;
+    draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number): undefined;
+    stop(): void;
+  };
+  readonly bankUI: BankUI;
+  readonly bedUI: BedUI<RoomSnapshot>;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly canCapture: () => boolean;
+  readonly cancelPlacement: () => void;
+  readonly canvas: HTMLElement;
+  readonly captureMouse: () => Promise<void>;
+  readonly castorTopView: () => boolean;
+  readonly clampTurretPitch: (value: any, min: any, max: any) => number;
+  readonly contextHUD: ContextHUD;
+  readonly controlFocus: ControlFocus;
+  readonly debugTools: DebugTools;
+  flightTuning: FlightTuning;
+  readonly flightTuningUI: FlightTuningUI;
+  readonly freeLook: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly groundActive: () => boolean;
+  readonly groundDefenseUI: GroundDefenseUI;
+  readonly groundView: {
+    yaw: number;
+    pitch: number;
+    distance: number;
+    scene: string;
+    pointer: number | null;
+    x: number;
+    y: number;
+  };
+  readonly heavenRefuses: () => boolean;
+  readonly holdZoom: HoldZoom;
+  id: string;
+  identityKey: string | null;
+  /** The UDP (or its TCP fallback) connection when the server runs one, WebRTC otherwise. */
+  readonly inHeaven: () => boolean;
+  joined: boolean;
+  readonly jumpPurgatory: () => boolean;
+  readonly keyBindings: Map<any, any>;
+  readonly keys: Record<string, boolean>;
+  readonly localMotion: () => LocalMotion;
+  readonly localPlayer: LocalPlayer;
+  me: Untyped;
+  readonly mouseDirection: THREE.Vector3;
+  mouseFire: boolean;
+  readonly notify: (message: string, seconds?: number) => void;
+  peerMotion: UdpClient | PeerMotion | null;
+  readonly placePurchased: () => Promise<void>;
+  placingEquipment: boolean;
+  readonly purchaseUI: PurchaseUI;
+  readonly releaseMouse: () => void;
+  readonly resetMouseAim: () => void;
+  room: string;
+  readonly selfBase: () => any;
+  readonly sheetOpen: (name: any) => boolean;
+  soulArena: Untyped;
+  readonly sound: GameSound;
+  readonly spawnPos: THREE.Vector3;
+  spectating: boolean;
+  stations: Untyped[];
+  readonly toggleBank: () => void;
+  readonly toggleShop: () => void;
+  readonly topCursor: TopCursor;
+  readonly track: (peer: any) => any;
+  readonly turretAim: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly upgradeUI: UpgradeUI;
+  readonly useAimedPost: () => boolean;
+  readonly vehicleAction: (path: any, extra?: any) => Promise<void>;
+  readonly vel: THREE.Vector3;
+  readonly vipUI: VipPassUI;
+  readonly waveCouncil: WaveCouncilUI;
+  readonly zoomScope: () => string | null;
+}
+
+export function createInput(ctx: InputContext) {
   function onCanvasPointermove(e: any) {
     if (ctx.groundView.pointer !== e.pointerId || !ctx.groundActive()) return;
     if (

@@ -1,5 +1,9 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { BodyMotion } from '../../office/walk-arena.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { Untyped } from '../../common/types.ts';
 import { LAYOUTS } from '../../office/layouts.ts';
 import { SHOP } from '../equipment.ts';
 import * as THREE from 'three/webgpu';
@@ -10,8 +14,40 @@ import { purchaseCount } from '../equipment.ts';
 import { shopPrice } from '../equipment.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
-/** What these functions read from the game: $, accept, api, applyLayout, camera, canCapture, cancelPlacement, groundReport, ink, notify, paperInkHint, renderShop, sig, sound, updatePlacement, vipSelf, vipUI. */
-export function createPurchase(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface PurchaseContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly accept: (reply: any, force?: any) => void;
+  readonly api: (path: any, body: any) => Promise<any>;
+  readonly applyLayout: (planId: string) => void;
+  boardingBusy: boolean;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly canCapture: () => boolean;
+  readonly cancelPlacement: () => void;
+  readonly groundReport: () => {
+    epoch: any;
+    body: BodyMotion;
+    npcs: any;
+  } | null;
+  id: string;
+  readonly ink: CanvasRenderingContext2D;
+  readonly notify: (message: string, seconds?: number) => void;
+  readonly paperInkHint: () => string;
+  placementCandidate: Untyped;
+  placementToken: string | null;
+  purchaseBusy: boolean;
+  readonly renderShop: () => void;
+  readonly sig: HTMLCanvasElement;
+  signaturePointer: number | null;
+  signaturePoints: Untyped[];
+  snap: RoomSnapshot | null;
+  readonly sound: GameSound;
+  readonly updatePlacement: () => void;
+  readonly vipSelf: () => any;
+  readonly vipUI: VipPassUI;
+}
+
+export function createPurchase(ctx: PurchaseContext) {
   // A paper document is open while shown, except a stamped sheet that is leaving the
   // screen: the game (mouse capture, controls) takes over as soon as it is done.
   function sheetOpen(name: any) {

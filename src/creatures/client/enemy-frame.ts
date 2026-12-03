@@ -1,5 +1,15 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { WaveEnemy } from '../../waves/waves.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { ServerClock } from '../../engine/net/server-clock.ts';
+import type { SolidQuery } from '../../engine/physics/solid-query.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { GroundMotionTrack } from '../ground-motion.ts';
+import type { InsectHitboxes } from '../insect-hitboxes.ts';
+import type { InsectStatus } from '../insect-status.ts';
+import type { WalkerBatch } from '../walker-batch.ts';
+import type { SwarmView } from './swarm-view.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { REFERENCE } from '../../common/scale.ts';
@@ -8,8 +18,33 @@ import { entryStatus } from '../../waves/waves.ts';
 import { insectScale } from '../insect-status.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 
-/** What these functions read from the game: $, camera, clockOffset, currentRoster, disposeCorpse, entryNoticeWave, fallingEnemies, groundMotion, insect, insectBoxes, insectStatus, localEnemyDamage, localKills, localPlayer, notify, serverClock, snap, solids, sound, swarm, walkerBatch. */
-export function createEnemyFrame(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface EnemyFrameContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly camera: THREE.PerspectiveCamera;
+  clockOffset: number;
+  readonly currentRoster: () => WaveEnemy[];
+  readonly disposeCorpse: (corpse: any) => void;
+  entryNoticeWave: number;
+  readonly fallingEnemies: any[];
+  readonly groundMotion: GroundMotionTrack;
+  readonly insect: (type?: string) => THREE.Group;
+  readonly insectBoxes: () => InsectHitboxes | null;
+  readonly insectStatus: InsectStatus;
+  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  localEnemyDamage: Map<number, number>;
+  localKills: Set<number>;
+  readonly localPlayer: LocalPlayer;
+  readonly notify: (message: string, seconds?: number) => void;
+  readonly serverClock: ServerClock;
+  snap: RoomSnapshot | null;
+  readonly solids: () => SolidQuery | null;
+  readonly sound: GameSound;
+  readonly swarm: SwarmView;
+  readonly walkerBatch: WalkerBatch;
+}
+
+export function createEnemyFrame(ctx: EnemyFrameContext) {
   function enemies(now: any) {
     const snap = ctx.snap;
     if (!snap) return;

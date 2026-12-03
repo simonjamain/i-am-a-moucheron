@@ -1,5 +1,16 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from './client.ts';
+import type { TopCursor } from '../../vehicles/castor-top-view.ts';
+import type { OfficeCollider } from '../../office/office.ts';
+import type { CastorBuilder } from '../../defenses/client/ground-defense-ui.ts';
+import type { AircraftFire } from '../../combat/aircraft-fire.ts';
+import type { ReloadHUD } from '../../combat/client/reload-hud.ts';
+import type { ControlFocus } from '../../common/control-focus.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { FleetView } from '../../vehicles/client/fleet-view.ts';
+import type { ContextHUD } from './hud.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { HEAVY } from '../../combat/armament.ts';
@@ -25,8 +36,68 @@ import { reserveAlerts } from '../../economy/reserve-feedback.ts';
 import { seatReloads } from '../../combat/client/reload-hud.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 
-/** What these functions read from the game: $, activeMissile, aircraftFire, airView, basePeople, camera, canCapture, canvas, castorBuilder, castorTopView, clockOffset, colliders, contextHUD, controlFocus, currentAmmoKey, fleet, groundDefenseUI, groundView, inHeaven, insects, joined, keys, localPlayer, me, mouseDirection, nextHeavyTime, placingEquipment, predictedReadyAt, radar, reloadHUD, reloadNow, remainingFuel, reticleKey, selfBase, setBar, setGaugeLabel, snap, spectating, stations, topCursor, turretAim, turrets, vel, walkingSight, weaponDirection. */
-export function createHudFrame(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface HudFrameContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly activeMissile: () => any;
+  readonly airView: () => boolean;
+  readonly aircraftFire: AircraftFire;
+  readonly basePeople: Map<any, any>;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly canCapture: () => boolean;
+  readonly canvas: HTMLElement;
+  readonly castorBuilder: () => CastorBuilder | null;
+  readonly castorTopView: () => boolean;
+  clockOffset: number;
+  readonly colliders: OfficeCollider[];
+  readonly contextHUD: ContextHUD;
+  readonly controlFocus: ControlFocus;
+  readonly currentAmmoKey: () => string;
+  readonly fleet: FleetView;
+  readonly groundDefenseUI: GroundDefenseUI;
+  readonly groundView: {
+    yaw: number;
+    pitch: number;
+    distance: number;
+    scene: string;
+    pointer: number | null;
+    x: number;
+    y: number;
+  };
+  readonly inHeaven: () => boolean;
+  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  joined: boolean;
+  readonly keys: Record<string, boolean>;
+  readonly localPlayer: LocalPlayer;
+  me: Untyped;
+  readonly mouseDirection: THREE.Vector3;
+  readonly nextHeavyTime: (vehicle: any, weapon: any) => number;
+  placingEquipment: boolean;
+  readonly predictedReadyAt: (vehicle: Untyped, weapon: string) => any;
+  readonly radar: CanvasRenderingContext2D;
+  readonly reloadHUD: ReloadHUD;
+  readonly reloadNow: () => number;
+  readonly remainingFuel: () => any;
+  reticleKey: string;
+  readonly selfBase: () => any;
+  readonly setBar: (element: HTMLElement, value: number, max: number) => void;
+  readonly setGaugeLabel: (element: HTMLElement, label: string, value: string) => void;
+  snap: RoomSnapshot | null;
+  spectating: boolean;
+  stations: Untyped[];
+  readonly topCursor: TopCursor;
+  readonly turretAim: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly turrets: any[];
+  readonly vel: THREE.Vector3;
+  walkingSight: boolean;
+  // Messages and HUD
+  readonly weaponDirection: () => THREE.Vector3;
+}
+
+export function createHudFrame(ctx: HudFrameContext) {
   function updateAimHUD() {
     const enabled =
       ctx.joined &&

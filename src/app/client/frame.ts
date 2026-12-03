@@ -1,5 +1,29 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from './client.ts';
+import type { TopCursor } from '../../vehicles/castor-top-view.ts';
+import type { PurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
+import type { FpsCounter } from '../../engine/render/fps-counter.ts';
+import type { CombatEffects } from '../../combat/combat.ts';
+import type { HoldZoom } from '../../combat/equipment-controls.ts';
+import type { GunSalvos } from '../../combat/salvos.ts';
+import type { TracerPool } from '../../combat/tracers.ts';
+import type { ControlFocus } from '../../common/control-focus.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { BloodEffects } from '../../creatures/blood-effects.ts';
+import type { FlyerBatch } from '../../creatures/flyer-batch.ts';
+import type { HitEffects } from '../../creatures/insect-hits.ts';
+import type { MidgeBatch } from '../../creatures/midge-batch.ts';
+import type { WalkerBatch } from '../../creatures/walker-batch.ts';
+import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { ServiceZones } from '../../economy/service-zones.ts';
+import type { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
+import type { SolidQuery } from '../../engine/physics/solid-query.ts';
+import type { AirRibbons } from '../../vehicles/air-ribbons.ts';
+import type { CrashEffects } from '../../vehicles/crash-effects.ts';
+import type { EngineSmoke } from '../../vehicles/engine-smoke.ts';
+import type { SelectionOutline } from '../../vehicles/post-highlight.ts';
+import type { WaveForecastScene } from '../../waves/wave-forecast-scene.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
@@ -18,8 +42,121 @@ import { topViewGroundPoint } from '../../vehicles/castor-top-view.ts';
 import { topViewPose } from '../../vehicles/castor-top-view.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 
-/** What these functions read from the game: $, airRibbons, airView, airViewCamera, appearancePicker, bloodEffects, bullet, camera, canCapture, canvas, castorTopView, combatEffects, controlFocus, crashEffects, drawRadar, enemies, engineSmoke, flushRapidImpacts, flyerBatch, followClear, forecastScene, fpsCounter, freeLook, groundDefenseUI, gunSalvos, hitEffects, holdZoom, insects, keys, localPlayer, meTarget, meView, midgeBatch, mouseCameraQ, mouseDirection, networkStatus, observedPurgatory, physicalPurgatory, physics, postSelection, purgCamera, purgatory, renderDeliveries, renderer, scene, sentryShotVisual, serviceZones, setSkyView, solids, stepProjectiles, topCursor, tracerPool, trackSelfPosition, turrets, updateAimHUD, updateAimedPurgatory, updateAudio, updateBaseWorld, updateContextHUD, updateCountdown, updateDeathSequence, updateDebugTools, updateFallingEnemies, updateOrdnance, updateOthers, updatePlacement, updateTankReticle, updateVehicles, vehicleColor, vel, walkerBatch, zoomScope. */
-export function createFrame(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface FrameContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  acc: number;
+  // Connection and snapshots
+  aimedPurgatory: Untyped;
+  readonly airRibbons: AirRibbons;
+  readonly airView: () => boolean;
+  readonly airViewCamera: (deltaSeconds: any) => void;
+  readonly appearancePicker: {
+    readonly value:
+      'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';
+    readonly active: boolean;
+    select: (id: unknown) => void;
+    draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number): undefined;
+    stop(): void;
+  };
+  readonly bloodEffects: BloodEffects;
+  readonly bullet: (
+    pos: any,
+    dir: any,
+    color?: any,
+    owned?: any,
+    aa?: any,
+    muzzleNode?: any,
+    tag?: any,
+  ) => any;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly canCapture: () => boolean;
+  readonly canvas: HTMLElement;
+  readonly castorTopView: () => boolean;
+  readonly combatEffects: CombatEffects;
+  readonly controlFocus: ControlFocus;
+  readonly crashEffects: CrashEffects;
+  readonly drawRadar: () => void;
+  readonly enemies: (now: any) => void;
+  readonly engineSmoke: EngineSmoke;
+  readonly flushRapidImpacts: (now: any) => void;
+  readonly flyerBatch: FlyerBatch;
+  readonly followClear: (
+    target: THREE.Vector3Like,
+    wanted: THREE.Vector3Like,
+    velocity: THREE.Vector3,
+    deltaSeconds: number,
+  ) => void;
+  readonly forecastScene: WaveForecastScene;
+  readonly fpsCounter: FpsCounter;
+  frameIndex: number;
+  readonly freeLook: {
+    yaw: number;
+    pitch: number;
+  };
+  readonly groundDefenseUI: GroundDefenseUI;
+  readonly gunSalvos: GunSalvos<unknown>;
+  readonly hitEffects: HitEffects;
+  readonly holdZoom: HoldZoom;
+  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  joined: boolean;
+  readonly keys: Record<string, boolean>;
+  readonly localPlayer: LocalPlayer;
+  me: Untyped;
+  readonly meTarget: {
+    read: () => any[];
+    write: (p: number[]) => void;
+  };
+  readonly meView: RenderInterpolation;
+  readonly midgeBatch: MidgeBatch;
+  readonly mouseCameraQ: THREE.Quaternion;
+  readonly mouseDirection: THREE.Vector3;
+  msgUntil: number;
+  readonly networkStatus: () => void;
+  observationCamera: THREE.PerspectiveCamera | null;
+  readonly observedPurgatory: (deltaSeconds: any) => void;
+  readonly physicalPurgatory: (deltaSeconds: any, now: any) => void;
+  readonly physics: (deltaSeconds: any) => void;
+  readonly postSelection: SelectionOutline;
+  prev: number;
+  readonly purgCamera: THREE.PerspectiveCamera;
+  readonly purgatory: PurgatoryScene;
+  readonly renderDeliveries: () => void;
+  readonly renderer: THREE.WebGPURenderer;
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly sentryShotVisual: (sentry: any, target: any, fallback: any, silent: any) => void;
+  readonly serviceZones: ServiceZones;
+  readonly setSkyView: (on: boolean) => void;
+  snap: RoomSnapshot | null;
+  readonly solids: () => SolidQuery | null;
+  soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
+  spectating: boolean;
+  readonly stepProjectiles: (deltaSeconds: any) => void;
+  readonly topCursor: TopCursor;
+  readonly tracerPool: TracerPool;
+  readonly trackSelfPosition: () => void;
+  readonly turrets: any[];
+  readonly updateAimHUD: () => void;
+  readonly updateAimedPurgatory: () => void;
+  readonly updateAudio: () => void;
+  readonly updateBaseWorld: (deltaSeconds: any, now: any) => void;
+  readonly updateContextHUD: () => void;
+  readonly updateCountdown: () => void;
+  readonly updateDeathSequence: (deltaSeconds: any) => void;
+  readonly updateDebugTools: () => void;
+  readonly updateFallingEnemies: (deltaSeconds: any) => void;
+  readonly updateOrdnance: (deltaSeconds: any) => void;
+  readonly updateOthers: (deltaSeconds: any) => void;
+  readonly updatePlacement: () => void;
+  readonly updateTankReticle: () => void;
+  readonly updateVehicles: (deltaSeconds: any) => void;
+  readonly vehicleColor: () => THREE.Color;
+  readonly vel: THREE.Vector3;
+  readonly walkerBatch: WalkerBatch;
+  readonly zoomScope: () => string | null;
+}
+
+export function createFrame(ctx: FrameContext) {
   function frame(now: any) {
     requestAnimationFrame(frame);
     ctx.frameIndex++;

@@ -1,5 +1,20 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { ClientGame } from '../../app/client/client.ts';
+import type { BodyMotion } from '../../office/walk-arena.ts';
+import type { ContractDoc } from './contracts.ts';
+import type { OfficeCollider } from '../../office/office.ts';
+import type { InteractionHandle } from '../../common/interaction-timing.ts';
+import type { ControlFocus } from '../../common/control-focus.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
+import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
+import type { GameSound } from '../../sound/client/game-sound.ts';
+import type { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
+import type { BankUI } from './bank-ui.ts';
+import type { BedUI } from './bed-ui.ts';
+import type { ContractBook } from './contracts.ts';
+import type { PurchaseUI } from './purchase-ui.ts';
+import type { LocalPlayer } from '../../player/local-player.ts';
+import type { Untyped } from '../../common/types.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { MAP } from '../../common/scale.ts';
 import { SEAT_NAMES } from '../../vehicles/fleet.ts';
@@ -23,10 +38,86 @@ import { stamp } from './paper-form.ts';
 import { stationAccess } from '../../office/sortie.ts';
 import { vehicleAccess } from '../../vehicles/fleet.ts';
 import { pilotOf } from '../../player/pilot.ts';
-import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 
-/** What these functions read from the game: $, accept, activeTransfer, api, bankUI, bedUI, beginBoardingFeedback, beginPlacement, boardingBusy, boardingOpen, boardingSelectionBusy, camera, cancelPlacement, canvas, captureMouse, clearSignature, clockOffset, colliders, contractBook, controlFocus, debugTools, deliveryModels, documents, finishBoardingFeedback, flightTuningUI, groundReport, heavenRefuses, humanoid, id, inkReady, installationModel, joined, localPlayer, notify, paperContext, paperLingerTimer, paperLingerUntil, paperShown, paperSubmission, paperSuppressed, placingEquipment, purchase, purchaseBusy, purchaseUI, redrawInk, releaseMouse, room, scene, selfBase, sheetOpen, shopThumbs, signatureForm, snap, soulArena, sound, spectating, stationLabel, stations, turrets, upgradeUI, vehicleBusy, vipUI. */
-export function createEconomyFrame(ctx: ClientGame) {
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface EconomyFrameContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
+  readonly accept: (reply: any, force?: any) => void;
+  activeTransfer: Untyped;
+  // Purchases and placement
+  readonly api: (path: any, body: any) => Promise<any>;
+  readonly bankUI: BankUI;
+  readonly bedUI: BedUI<RoomSnapshot>;
+  readonly beginBoardingFeedback: (kind: any, seat: any) => InteractionHandle;
+  readonly beginPlacement: (order: any) => void;
+  boardingBusy: boolean;
+  boardingOpen: boolean;
+  boardingSelectionBusy: boolean;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly cancelPlacement: () => void;
+  readonly canvas: HTMLElement;
+  readonly captureMouse: () => Promise<void>;
+  readonly clearSignature: () => void;
+  clockOffset: number;
+  readonly colliders: OfficeCollider[];
+  readonly contractBook: ContractBook;
+  readonly controlFocus: ControlFocus;
+  /** The lab's tools (src/app/client/debug-tools.ts): its shop items and placement. */
+  readonly debugTools: { cancel(): void; shopSections(): HTMLElement[] };
+  readonly deliveryModels: Map<any, any>;
+  readonly documents: {
+    [key: string]: ContractDoc[][];
+  };
+  readonly finishBoardingFeedback: (timing: any, status: any) => void;
+  readonly flightTuningUI: FlightTuningUI;
+  readonly groundReport: () => {
+    epoch: any;
+    body: BodyMotion;
+    npcs: any;
+  } | null;
+  readonly heavenRefuses: () => boolean;
+  readonly humanoid: (
+    color?: THREE.ColorRepresentation,
+    _unused?: boolean,
+    appearance?: unknown,
+  ) => THREE.Group;
+  id: string;
+  readonly inkReady: () => boolean;
+  readonly installationModel: (st: any) => THREE.Group<THREE.Object3DEventMap>;
+  joined: boolean;
+  readonly localPlayer: LocalPlayer;
+  readonly notify: (message: string, seconds?: number) => void;
+  paperContext: string;
+  paperLingerTimer: ReturnType<typeof setTimeout> | 0;
+  paperLingerUntil: number;
+  paperShown: boolean;
+  paperSubmission: Untyped;
+  paperSuppressed: boolean;
+  placingEquipment: boolean;
+  readonly purchase: (item: any) => Promise<void>;
+  purchaseBusy: boolean;
+  readonly purchaseUI: PurchaseUI;
+  readonly redrawInk: () => void;
+  readonly releaseMouse: () => void;
+  room: string;
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly selfBase: () => any;
+  readonly sheetOpen: (name: any) => boolean;
+  shopThumbs: ShopThumbnails | undefined;
+  signatureForm: number;
+  snap: RoomSnapshot | null;
+  soulArena: Untyped;
+  readonly sound: GameSound;
+  spectating: boolean;
+  readonly stationLabel: (st: any) => any;
+  stations: Untyped[];
+  readonly turrets: any[];
+  readonly upgradeUI: UpgradeUI;
+  vehicleBusy: boolean;
+  readonly vipUI: VipPassUI;
+}
+
+export function createEconomyFrame(ctx: EconomyFrameContext) {
   // Paper dossier (docs/ui-guidelines.md): every document is signed as it is; only
   // workshop orders ask for a motive.
   function paperInkHint() {
