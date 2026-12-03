@@ -15,14 +15,9 @@ import {
   souls,
   soulsOfPlayer,
 } from '../../purgatory/server/souls.ts';
-import {
-  initialState,
-  newRoom,
-  vehicleOf,
-  type Pilot,
-  type Room,
-  type RoomVehicle,
-} from './room-state.ts';
+import { newRoom, vehicleOf, type Room } from './room-state.ts';
+import { initialState, type Pilot } from '../../player/pilot.ts';
+import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import type { StatsSource } from './stats.ts';
 import type { CommandHandler } from './commands.ts';
 import {
@@ -34,8 +29,9 @@ import {
   type Received,
 } from './received.ts';
 import type { MotionState } from '../../engine/net/network.ts';
-import type { Soul } from '../../purgatory/server/souls.ts';
-import type { Launch } from '../../combat/server/ordnance.ts';
+import type { Soul } from '../../purgatory/soul.ts';
+import type { RoomSnapshot, RoomState } from '../../common/room-snapshot.ts';
+import type { Launch } from '../../combat/ordnance.ts';
 import type { WavePlan, WaveEnemy } from '../../waves/waves.ts';
 
 /** The methods each domain attaches to Game's prototype (src/<domain>/server/*-methods.ts). */
@@ -598,7 +594,7 @@ export class Game {
       rosterMeta = null,
       share = false,
     }: { rosterKey?: string | null; rosterMeta?: any; share?: boolean } = {},
-  ) {
+  ): RoomSnapshot {
     const now = this.now(),
       cached = room.sharedSnapshot;
     let roomSnapshot;
@@ -634,7 +630,7 @@ export class Game {
       sentAt: now,
     };
   }
-  roomSnapshot(room: Room) {
+  roomSnapshot(room: Room): RoomState {
     this.use(room);
     const now = this.now(),
       plan = this.plan(room),
@@ -875,12 +871,15 @@ export class Game {
     const structure = room.groundDefense.structures.find((structure) => structure.id === id);
     // Built by the same command (groundDefenseCommand): it stands.
     if (!structure?.position) return;
-    structure.slot = room.equipment.length;
-    structure.x = structure.position[0];
-    structure.y = Math.max(0.00005, structure.y || 0);
-    structure.z = structure.position[1];
-    structure.name = FORTIFICATIONS[structure.kind as keyof typeof FORTIFICATIONS].name;
-    room.equipment.push(structure);
+    // The same object as the ground defense's: what the post spends, the structure loses.
+    const station = Object.assign(structure, {
+      slot: room.equipment.length,
+      x: structure.position[0]!,
+      y: Math.max(0.00005, structure.y || 0),
+      z: structure.position[1]!,
+      name: FORTIFICATIONS[structure.kind as keyof typeof FORTIFICATIONS].name,
+    });
+    room.equipment.push(station);
   }
 
   fixedDcaFire(room: Room, player: Pilot, body: Received) {
@@ -890,6 +889,7 @@ export class Game {
         player.mode === 'turret' &&
         Number.isInteger(body.station) &&
         player.state.turret === body.station &&
+        gun !== undefined &&
         (isFixedDca(gun?.kind) || (isFortification(gun?.kind) && gun.hp > 0)) &&
         player.incarnation === body.incarnation,
       'Occupez ce poste pour tirer.',
@@ -904,9 +904,10 @@ export class Game {
     );
     const key = player.id + ':' + player.incarnation + ':' + body.shot;
     if (room.fixedDcaShots.has(key)) return;
-    requireGame(gun.ammo >= 1, 'Cette arme est à court de munitions.');
+    const ammo = gun.ammo ?? 0;
+    requireGame(ammo >= 1, 'Cette arme est à court de munitions.');
     requireGame(room.fixedDcaShots.size < 128000, 'Trop de tirs enregistrés.', 429);
-    gun.ammo -= 1;
+    gun.ammo = ammo - 1;
     gun.lastShotAt = this.now();
     room.fixedDcaShots.add(key);
   }

@@ -1,6 +1,7 @@
 import { isInteger, isRequestToken, type Received } from '../../app/server/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf, type Pilot, type Room } from '../../app/server/room-state.ts';
+import { vehicleOf, type Room } from '../../app/server/room-state.ts';
+import type { Pilot } from '../../player/pilot.ts';
 import { FIXED_DCA } from '../fixed-dca.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { VEHICLES } from '../../vehicles/fleet.ts';
@@ -177,7 +178,8 @@ export const groundMethods = {
         player.mode === 'turret' &&
         isInteger(body.station) &&
         player.state.turret === body.station &&
-        gun?.kind === weapon &&
+        gun !== undefined &&
+        gun.kind === weapon &&
         (weapon !== 'antitank' || gun.hp > 0) &&
         player.incarnation === body.incarnation,
       'Occupez ce canon lourd pour tirer.',
@@ -198,7 +200,8 @@ export const groundMethods = {
       'Visée invalide.',
       400,
     );
-    requireGame(gun.ammo >= 1, 'Ce canon est à court d’obus.');
+    const ammo = gun.ammo ?? 0;
+    requireGame(ammo >= 1, 'Ce canon est à court d’obus.');
     const profile = HEAVY[weapon as keyof typeof HEAVY];
     requireGame(
       inFlight(room.world).length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
@@ -207,7 +210,7 @@ export const groundMethods = {
     );
     const n = Math.hypot(...direction),
       dir = direction.map((component: number) => component / n);
-    gun.ammo -= 1;
+    gun.ammo = ammo - 1;
     gun.lastShotAt = this.now();
     room.ordnanceShots.add(key);
     launch(room.world, {

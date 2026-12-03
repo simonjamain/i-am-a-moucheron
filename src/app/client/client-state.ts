@@ -14,10 +14,11 @@ import type { createOffice } from '../../office/office.ts';
 import type { FlightTuning } from '../../vehicles/flight-tuning.ts';
 import type { PlanarPoint } from '../../office/sky-passage.ts';
 import type { Shell } from '../../combat/armament.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 
 /**
- * A decoded server snapshot, or a part of one. Not typed yet: its shape is the server's
- * `roomSnapshot`, and giving it a shared type is a step of its own.
+ * A value not typed yet (vehicle models, arenas, papers): named so that what is left to type
+ * can be found. Snapshots are typed (`RoomSnapshot`, src/common/room-snapshot.ts).
  */
 export type Untyped = any;
 
@@ -86,7 +87,7 @@ export interface ClientState {
   joined: boolean;
   id: string;
   room: string;
-  snap: Untyped;
+  snap: RoomSnapshot | null;
   clockOffset: number;
   lastSnap: number;
   pending: boolean;

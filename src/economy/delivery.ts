@@ -18,6 +18,15 @@ export interface Delivery {
   at?: number;
   landingY?: number;
 }
+/** A parcel falling toward its drop point, as the room keeps it and its snapshots send it. */
+export interface Parcel extends Delivery {
+  /** The purchase it fulfils. */
+  token: string;
+  fromY: number;
+  startedAt: number;
+  /** Server clock (ms) of its last height (`y`). */
+  at: number;
+}
 /** The carrier fields read to pick a drop point. */
 export interface DeliveryCarrier {
   type: VehicleType;

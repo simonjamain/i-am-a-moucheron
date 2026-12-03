@@ -2,6 +2,7 @@
 import type { ClientGame } from '../../app/client/client.ts';
 import { MAP } from '../../common/scale.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
+import { pilotOf } from '../pilot.ts';
 
 /** What these functions read from the game: $, accept, api, camera, clearControls, gunSalvos, lastSelfPosition, localMotion, localPlayer, makeWalker, notify, omega, purgCamera, releaseMouse, resetMouseAim, scene, sound, spawnPos, vel. */
 export function createLife(ctx: ClientGame) {
@@ -11,7 +12,7 @@ export function createLife(ctx: ClientGame) {
       ctx.accept(
         await ctx.api('death', {
           id: ctx.id,
-          incarnation: ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id)?.incarnation,
+          incarnation: pilotOf(ctx.snap, ctx.id)?.incarnation,
           state: ctx.localMotion(),
         }),
       );

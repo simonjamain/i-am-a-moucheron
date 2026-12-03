@@ -15,6 +15,7 @@ import { recoilAmount } from '../../vehicles/tank-recoil.ts';
 import { solidTarget } from '../../creatures/insect-hits.ts';
 import { spreadDirection } from '../combat.ts';
 import { stepHeavy } from '../heavy-sim.ts';
+import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game: action, api, basePeople, bloodEffects, camera, combatEffects, currentRoster, effectSeen, emitBullet, fallEnemy, fleet, groundDefenseUI, gunKicks, heavyWorld, hitEffects, kickSeen, localShots, noteTankShot, notify, predictedReloads, rapidImpacts, recentSkids, reloadNow, remoteFlights, remoteMotion, reportSkyHits, serverClock, SKID_REPORT_MS, skyBlastHits, sound, stepProjectileSlice, turrets. */
 export function createCombatFrame(ctx: ClientGame) {
@@ -32,12 +33,14 @@ export function createCombatFrame(ctx: ClientGame) {
     firing: any,
     owned: any,
   ) {
+    const snap = ctx.snap;
+    if (!snap) return;
     const state = gun.userData;
     const queue = owned ? (state.rapidQueue ??= new Map()) : null;
     const ammo = Math.max(
       0,
       Math.floor(
-        (state.rapidReserve?.at >= ctx.snap.now ? state.rapidReserve.ammo : station.ammo) ?? 0,
+        (state.rapidReserve?.at >= snap.now ? state.rapidReserve.ammo : station.ammo) ?? 0,
       ) -
         (state.pendingRounds || 0) -
         (queue?.size || 0),
@@ -76,8 +79,8 @@ export function createCombatFrame(ctx: ClientGame) {
     const shots = queue;
     state.rapidQueue = new Map();
     state.pendingRounds = (state.pendingRounds || 0) + shots.size;
-    const incarnation = ctx.snap.pilots.find((pilot: any) => pilot.id === ctx.id)?.incarnation;
-    const epoch = ctx.snap.base?.epoch;
+    const incarnation = pilotOf(ctx.snap, ctx.id)?.incarnation;
+    const epoch = snap.base.epoch;
     function resolveRounds(accepted: any) {
       for (const [shot, authorization] of shots) {
         authorization.accepted = ctx.snap?.base?.epoch === epoch && accepted.includes(shot);
@@ -99,13 +102,14 @@ export function createCombatFrame(ctx: ClientGame) {
   function damageEnemy(enemy: any, amount: any, shot: any, point: any, report: any = ctx.action) {
     if (ctx.localKills.has(enemy)) return;
     const profile = ctx.currentRoster()[enemy];
-    if (!profile) return;
+    const snap = ctx.snap;
+    if (!profile || !snap) return;
     const damage =
       (ctx.localEnemyDamage.get(enemy) || 0) +
-      Math.max(1, Math.min(800, amount)) * (ctx.snap.balance?.damage ?? 1);
+      Math.max(1, Math.min(800, amount)) * (snap.balance.damage ?? 1);
     ctx.localEnemyDamage.set(enemy, damage);
     ctx.bloodEffects.burst(point, { size: insectScale(profile.type, INSECT_SCALE, profile.size) });
-    report('hit', { wave: ctx.snap.wave, enemy, amount, shot });
+    report('hit', { wave: snap.wave, enemy, amount, shot });
     if (damage >= profile.hp) {
       ctx.localKills.add(enemy);
       ctx.fallEnemy(enemy);
@@ -206,10 +210,12 @@ export function createCombatFrame(ctx: ClientGame) {
     ctx.frameTargets = null;
   }
   function trackTankShots() {
+    const snap = ctx.snap;
+    if (!snap) return;
     const now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
-    for (const record of ctx.snap?.ordnance || []) {
+    for (const record of snap.ordnance) {
       if (ctx.kickSeen.has(record.shot)) continue;
-      const owner = ctx.snap.vehicles.find((vehicle: any) => vehicle.id === record.vehicle);
+      const owner = snap.vehicles.find((vehicle: any) => vehicle.id === record.vehicle);
       if (
         owner?.type !== 'tank' ||
         !HEAVY[record.weapon as keyof typeof HEAVY] ||
@@ -350,7 +356,7 @@ export function createCombatFrame(ctx: ClientGame) {
       // A ricochet reported by the shooter (heavy-bounce) replaces the flight from the new launch.
       if (!flight || (record.bounces ?? 0) !== (flight.bounces ?? 0))
         ctx.remoteFlights.set(record.shot, (flight = structuredClone(record)));
-      const owner = ctx.snap.pilots.find((pilot: any) => pilot.id === record.shooter);
+      const owner = pilotOf(ctx.snap, record.shooter);
       const relayed = owner && ctx.remoteMotion(owner)?.missile;
       if (record.weapon === 'missile' && relayed?.shot === record.shot) {
         flight.p = [...relayed.p];

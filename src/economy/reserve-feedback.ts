@@ -16,7 +16,8 @@ export interface MissileVehicle {
 }
 /** The ordnance fields read by the missile status line. */
 export interface OrdnanceShot {
-  vehicle: number | string;
+  /** The firing vehicle, or null for a fixed gun. */
+  vehicle: number | string | null;
   weapon: string;
   done?: boolean;
 }

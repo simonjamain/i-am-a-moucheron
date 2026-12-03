@@ -17,7 +17,7 @@ interface GroundFrame {
 /** Snapshot fields read by the track; the rest of the room snapshot is ignored. */
 export interface GroundSnapshot {
   code?: string;
-  base?: { epoch?: number };
+  base?: { epoch?: string };
   wave?: number;
   started?: number | boolean;
   phase?: string;

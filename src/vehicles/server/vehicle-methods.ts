@@ -1,6 +1,8 @@
 import type { Received } from '../../app/server/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf, type Pilot, type Room, type RoomVehicle } from '../../app/server/room-state.ts';
+import { vehicleOf, type Room } from '../../app/server/room-state.ts';
+import type { Pilot } from '../../player/pilot.ts';
+import type { RoomVehicle } from '../room-vehicle.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { AIRDROP_KINDS } from '../../economy/airdrop.ts';
 import { FUEL_SECONDS } from '../../economy/logistics.ts';

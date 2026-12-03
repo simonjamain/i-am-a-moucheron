@@ -2,7 +2,8 @@ import type { Game } from './game.ts';
 import { isInteger, isSafeInteger, isFiniteNumber, type Received } from './received.ts';
 // The commands a player sends to the room (Game.command): one handler per path. A handler
 // that answers at once returns { reply }; otherwise the room's snapshot answers.
-import { vehicleOf, type Pilot, type Room } from './room-state.ts';
+import { vehicleOf, type Room } from './room-state.ts';
+import type { Pilot } from '../../player/pilot.ts';
 import { addSoul } from '../../purgatory/server/souls.ts';
 import { FLAK } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';

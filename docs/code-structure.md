@@ -40,9 +40,14 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 propriétés de données pour ce qui change (snapshot, salle, engins, papiers…), typées par
 `ClientState` (`src/app/client/client-state.ts`), et des accesseurs pour ses constantes et
 ses fonctions, dont le type est déduit. L'état du joueur local (engin, siège, tourelle, à
-pied, points de vie, visées, vues) est dans `localPlayer` (`LocalPlayer`). L'instantané du
-serveur et ses parties restent de type `Untyped` (`any`) tant qu'ils n'ont pas de type
-partagé.
+pied, points de vie, visées, vues) est dans `localPlayer` (`LocalPlayer`). Ce qui n'a pas
+encore de type porte le nom `Untyped` (`any`), pour qu'on le retrouve.
+
+L'instantané d'une salle a un type partagé, `RoomSnapshot` (`src/common/room-snapshot.ts`) :
+le serveur construit le sien contre ce type (`Game.roomSnapshot`), le client le lit tel quel
+(`game.snap`, nul avant le premier). Ses parties sont typées dans leur domaine (`Pilot`,
+`VehicleRecord`, `Preparation`, `EquipmentStation`, `GroundDefenseSnapshot`…). Un module qui
+le lit vérifie qu'il existe (`pilotOf(snapshot, id)` pour un joueur).
 
 Un morceau en sort vers `src/<domaine>/client/` sous forme de fabrique `create…(ctx)` qui
 reçoit `game` comme contexte (`ctx: ClientGame`, le type de `game`) et le lit à chaque appel

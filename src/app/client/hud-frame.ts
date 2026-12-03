@@ -327,18 +327,18 @@ export function createHudFrame(ctx: ClientGame) {
         stats.ammo,
         Math.max(
           1,
-          ammoCapacity(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey(), ctx.snap.balance),
+          ammoCapacity(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance),
         ),
       );
       ctx
         .$('cursorAmmoBar')
         .classList.toggle(
           'hidden',
-          ammoCapacity(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey(), ctx.snap.balance) <= 0,
+          ammoCapacity(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance) <= 0,
         );
       const fuelPercent = Math.max(
         0,
-        Math.min(100, (ctx.remainingFuel() / (300 * (ctx.snap.balance?.fuel ?? 1))) * 100),
+        Math.min(100, (ctx.remainingFuel() / (300 * (ctx.snap?.balance.fuel ?? 1))) * 100),
       );
       const power = Math.max(
         0,

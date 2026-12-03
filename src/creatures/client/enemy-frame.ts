@@ -11,24 +11,23 @@ import { swarmFrame } from '../../waves/waves.ts';
 /** What these functions read from the game: $, camera, clockOffset, currentRoster, disposeCorpse, entryNoticeWave, fallingEnemies, groundMotion, insect, insectBoxes, insectStatus, localEnemyDamage, localKills, localPlayer, notify, serverClock, snap, solids, sound, swarm, walkerBatch. */
 export function createEnemyFrame(ctx: ClientGame) {
   function enemies(now: any) {
-    if (!ctx.snap) return;
+    const snap = ctx.snap;
+    if (!snap) return;
     // Smoothed, monotonic server time: re-anchoring on each reply made swarms
     // jump by the variation of its transit time (see server-clock.js).
     const serverNow =
       ctx.serverClock.now(performance.now()) ??
-      (ctx.snap.sentAt
-        ? ctx.snap.sentAt + performance.now() - ctx.snap.receivedAt
+      (snap.sentAt
+        ? snap.sentAt + performance.now() - (snap.receivedAt ?? performance.now())
         : now + ctx.clockOffset);
-    const t = (serverNow - ctx.snap.started) / 1000,
+    const t = (serverNow - snap.started) / 1000,
       roster = ctx.currentRoster(),
       states =
-        ctx.snap.phase === 'combat'
-          ? swarmFrame(roster, t, ctx.groundMotion.sample(serverNow))
-          : [];
+        snap.phase === 'combat' ? swarmFrame(roster, t, ctx.groundMotion.sample(serverNow)) : [];
     ctx.swarm.update(
       states,
       roster,
-      ctx.snap.wave,
+      snap.wave,
       (index: number) => ctx.localKills.has(index),
       {
         now,
@@ -42,16 +41,16 @@ export function createEnemyFrame(ctx: ClientGame) {
         if (
           entryStatus(profile, t) === 'in-flight' &&
           !profile.debug &&
-          ctx.entryNoticeWave !== ctx.snap.wave
+          ctx.entryNoticeWave !== snap.wave
         ) {
-          ctx.entryNoticeWave = ctx.snap.wave;
+          ctx.entryNoticeWave = snap.wave;
           ctx.notify('Ennemis déjà en route · découverte tardive de la vague', 4);
         }
       },
     );
     ctx.insectBoxes()?.sync(ctx.insects, ctx.localKills);
     ctx.$('enemies').textContent =
-      ctx.snap.phase === 'combat' && ctx.snap.total > ctx.snap.kills.length + ctx.snap.leaked
+      snap.phase === 'combat' && snap.total > snap.kills.length + snap.leaked
         ? 'Ennemis restants'
         : 'Aucun ennemi restant';
   }
@@ -87,7 +86,7 @@ export function createEnemyFrame(ctx: ClientGame) {
     ctx.fallingEnemies.push({
       g,
       ground: !!ctx.currentRoster()[enemy]?.ground,
-      soundKey: 'fall:' + ctx.snap.wave + ':' + enemy,
+      soundKey: 'fall:' + ctx.snap?.wave + ':' + enemy,
       sounded: false,
       landed: false,
       materials: [...clones.values()],

@@ -16,16 +16,13 @@ export interface UpgradeTurret {
 export interface UpgradeSnapshot {
   base: { epoch: unknown };
   dollars?: number;
-  groundDefense?: { structures?: readonly { id: string; kind: string; hp: number }[] };
+  groundDefense?: { structures?: readonly { id: string; kind: string; hp?: number }[] };
 }
 
-export class UpgradeUI extends BedUI {
+export class UpgradeUI extends BedUI<UpgradeSnapshot> {
   turret: UpgradeTurret | null = null;
-  upgradeSnapshot(): UpgradeSnapshot {
-    return this.snapshot() as UpgradeSnapshot;
-  }
   cash(): number {
-    return this.upgradeSnapshot().dollars ?? 0;
+    return this.snapshot()?.dollars ?? 0;
   }
   /** Variant ticked on the form, or the first one offered while none is. */
   variant(): TurretKind | null {
@@ -96,7 +93,7 @@ export class UpgradeUI extends BedUI {
       }),
     );
   }
-  openTurret(turret: UpgradeTurret, self: BedSelf): void {
+  openTurret(turret: UpgradeTurret, self: BedSelf | undefined): void {
     if (this.busy || !upgradesOf(turret.kind).length) return;
     this.turret = { id: turret.id, kind: turret.kind };
     super.open({ slot: -1 }, self);
@@ -109,10 +106,10 @@ export class UpgradeUI extends BedUI {
   override observe(self: BedSelf | null | undefined): void {
     super.observe(self);
     if (!this.opened || !this.turret) return;
-    const structure = this.upgradeSnapshot().groundDefense?.structures?.find(
+    const structure = this.snapshot()?.groundDefense?.structures?.find(
       (structure) => structure.id === this.turret!.id,
     );
-    if (structure && structure.kind === this.turret.kind && structure.hp > 0) return;
+    if (structure && structure.kind === this.turret.kind && (structure.hp ?? 0) > 0) return;
     this.invalidated = true;
     if (!this.busy) this.close();
   }

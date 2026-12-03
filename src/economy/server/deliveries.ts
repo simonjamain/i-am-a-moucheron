@@ -3,19 +3,9 @@
 import { Refs, despawn, idOf, slots, spawn, tag, type GameWorld } from '../../engine/ecs/ecs.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
-import { deliveryHeightAt, deliveryLanding, type Delivery } from '../delivery.ts';
+import { deliveryHeightAt, deliveryLanding, type Parcel } from '../delivery.ts';
 import { groundFor, initialStation, values } from '../../app/server/game.ts';
 import type { RoomSystem } from '../../app/server/room-schedule.ts';
-
-/** A bought item dropped from its carrier, as the room keeps it and its snapshots send it. */
-export interface Parcel extends Delivery {
-  /** The purchase it fulfils. */
-  token: string;
-  fromY: number;
-  startedAt: number;
-  /** Server clock (ms) of its last height (`y`). */
-  at: number;
-}
 
 /** The parcel an entity stands for. */
 export const Dropped = new Refs<Parcel>();

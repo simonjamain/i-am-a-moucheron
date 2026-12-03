@@ -276,7 +276,7 @@ export function createSnapshotAccept(ctx: ClientGame) {
       for (const [enemy, damage] of Object.entries(s.enemyDamage || {}) as [string, number][]) {
         const index = Number(enemy);
         if (
-          damage <= (previous.enemyDamage?.[enemy] || 0) ||
+          damage <= (previous.enemyDamage[index] || 0) ||
           damage <= (ctx.localEnemyDamage.get(index) || 0)
         )
           continue;

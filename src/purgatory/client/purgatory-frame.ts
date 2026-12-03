@@ -18,6 +18,7 @@ import { jumpWalker } from '../../engine/physics/field-physics.ts';
 import { saintWindowX } from '../purgatory-queue.ts';
 import { stepWalker } from '../../office/sortie.ts';
 import { walkSpeed } from '../../common/scale.ts';
+import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game: $, accept, action, aimedPurgatory, aimMouse, ANIMATED_QUEUE, api, boardingPosts, camera, canvas, clockOffset, deathSequence, enteringPurgatory, fleet, frameIndex, groundActive, groundCamera, groundView, id, insect, keys, localPlayer, notify, observationCamera, paperSuppressed, poseWalker, purgatory, purgatoryPosts, purgatoryRay, purgCamera, purgWorld, rapier, remoteBodies, renderPaper, skyTargets, skyTargetsFrame, skyView, snap, soulArena, soulBody, soulEventSeen, souls, soulStatus, sound, spectating, staffStatus, vipSelf, walkers, walkerSteps. */
 export function createPurgatoryFrame(ctx: ClientGame) {
@@ -271,7 +272,7 @@ export function createPurgatoryFrame(ctx: ClientGame) {
     if (targets.length) ctx.action('purgatory-hit', { shot, targets });
   }
   async function enterPurgatory() {
-    const self = ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id);
+    const self = pilotOf(ctx.snap, ctx.id);
     if (ctx.enteringPurgatory || !self?.state.awaitingPurgatory) return;
     ctx.enteringPurgatory = true;
     try {

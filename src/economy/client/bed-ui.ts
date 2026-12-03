@@ -28,9 +28,10 @@ export interface BedSelf {
   incarnation?: number;
   life?: string;
 }
-export interface BedUIOptions {
+export interface BedUIOptions<Snapshot extends BedSnapshot = BedSnapshot> {
   root: HTMLElement;
-  snapshot: () => BedSnapshot;
+  /** The last snapshot, or none before the first. */
+  snapshot: () => Snapshot | null;
   command: (body: BedContractBody) => Promise<unknown>;
   accept: (result: unknown) => void;
   ground: () => unknown;
@@ -38,9 +39,9 @@ export interface BedUIOptions {
   onClose: () => void;
 }
 type InkPoint = [number, number];
-export class BedUI {
+export class BedUI<Snapshot extends BedSnapshot = BedSnapshot> {
   root!: HTMLElement;
-  snapshot!: BedUIOptions['snapshot'];
+  snapshot!: BedUIOptions<Snapshot>['snapshot'];
   command!: BedUIOptions['command'];
   accept!: BedUIOptions['accept'];
   ground!: BedUIOptions['ground'];
@@ -62,7 +63,15 @@ export class BedUI {
   epoch?: unknown;
   incarnation?: number;
   clauses?: ClauseSheet | null;
-  constructor({ root, snapshot, command, accept, ground, onOpen, onClose }: BedUIOptions) {
+  constructor({
+    root,
+    snapshot,
+    command,
+    accept,
+    ground,
+    onOpen,
+    onClose,
+  }: BedUIOptions<Snapshot>) {
     Object.assign(this, { root, snapshot, command, accept, ground, onOpen, onClose });
     this.opened = false;
     this.busy = false;
@@ -168,8 +177,10 @@ export class BedUI {
     if (this.points.length > 300)
       this.points = this.points.filter((point, i, a) => i % 2 === 0 || i === a.length - 1);
   }
-  open(bed: { slot: number }, self: BedSelf): void {
-    if (this.busy) return;
+  /** Opens the document for this player; not before the first snapshot nor without its record. */
+  open(bed: { slot: number }, self: BedSelf | undefined): void {
+    const snapshot = this.snapshot();
+    if (this.busy || !snapshot || !self) return;
     clearTimeout(this.linger);
     this.root.classList.remove('leaving');
     this.root.querySelector<HTMLElement>('[data-stamp]')?.classList.remove('printed');
@@ -180,7 +191,7 @@ export class BedUI {
     this.invalidated = false;
     this.bed = bed.slot;
     this.cancel = self.bedId === bed.slot;
-    this.epoch = this.snapshot().base.epoch;
+    this.epoch = snapshot.base.epoch;
     this.incarnation = self.incarnation;
     this.clear();
     this.root.querySelector('h2')!.textContent = this.cancel
@@ -200,7 +211,7 @@ export class BedUI {
   observe(self: BedSelf | null | undefined): void {
     if (
       this.opened &&
-      (this.snapshot().base.epoch !== this.epoch ||
+      (this.snapshot()?.base.epoch !== this.epoch ||
         self?.incarnation !== this.incarnation ||
         self?.life !== 'alive')
     ) {

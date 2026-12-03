@@ -4,40 +4,10 @@
 // launch (origin, velocity, time) for the other players' display and forgets it on its impact
 // report or after its lifetime plus a delay.
 import { Refs, despawn, idOf, slots, spawn, tag, type GameWorld } from '../../engine/ecs/ecs.ts';
-import { HEAVY, type HeavyKind } from '../armament.ts';
+import { HEAVY } from '../armament.ts';
+import type { Launch } from '../ordnance.ts';
 import { IMPACT_GRACE_MS } from '../../app/server/game.ts';
 import type { RoomSystem } from '../../app/server/room-schedule.ts';
-
-/** A heavy projectile's launch, as the room keeps it and its snapshots send it. */
-export interface Launch {
-  /** The shooter's id for this shot. */
-  shot: string;
-  weapon: HeavyKind;
-  /** The firing vehicle, or null for a fixed gun (`station`). */
-  vehicle: string | null;
-  station?: number;
-  /** The firing vehicle's supply sequence at launch. */
-  sequence?: number;
-  shooter: string;
-  /** Position and velocity at `updated` (map units). */
-  p: number[];
-  v: number[];
-  /** Seconds of flight at `updated`. */
-  age: number;
-  /** Server clock (ms) of the launch and of the last restart (ricochet). */
-  at: number;
-  updated: number;
-  wave: number;
-  radiusFactor: number;
-  /** Damage multiplier. */
-  bonus: number;
-  /** Fuse distance of a proximity shell (metres). */
-  proximity?: number;
-  /** The copilot's post when it fired a missile. */
-  occupation?: unknown;
-  /** Ricochets reported so far. */
-  bounces?: number;
-}
 
 /** The launch an entity stands for. */
 export const Launched = new Refs<Launch>();

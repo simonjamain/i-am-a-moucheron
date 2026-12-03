@@ -22,11 +22,11 @@ import {
 export interface ArenaBody {
   id: number;
   kind: string;
-  entity?: string;
+  entity?: string | null;
   enemyType?: string;
   x: number;
   z: number;
-  y?: number;
+  y?: number | null;
   vy?: number;
   face?: number;
   grounded?: boolean;

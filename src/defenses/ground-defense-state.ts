@@ -157,6 +157,8 @@ export function groundSnapshot(state: GroundDefenseState, now: number = Date.now
       : {}),
   };
 }
+/** The ground defense as snapshots send it. */
+export type GroundDefenseSnapshot = ReturnType<typeof groundSnapshot>;
 // Structures that block ground movement (and that ground insects may break).
 export const BLOCKING_KINDS = Object.freeze(['barricade']);
 export function navigationStructures(

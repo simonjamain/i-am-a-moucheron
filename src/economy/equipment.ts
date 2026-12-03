@@ -15,6 +15,18 @@ export const PLACEMENT_PREVIEW_FRACTION = 0.97;
 export const PLACEMENT_SLACK = MAP.metres(0.5);
 
 /** A shop entry: a vehicle bought to place, or a fixed installation. */
+/** A fixed gun or installation of the base, by its slot in the room's equipment. */
+export interface EquipmentStation {
+  x: number;
+  y: number;
+  z: number;
+  kind: string;
+  slot: number;
+  name?: string;
+  angle?: number;
+  ammo?: number;
+  [field: string]: any;
+}
 export interface ShopItem {
   name: string;
   cost: number;

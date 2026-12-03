@@ -80,13 +80,14 @@ export const upgradesOf = (kind: unknown): readonly TurretKind[] =>
  * within the reach of every post (vehicles included, src/vehicles/seat-posts.ts) of its edge.
  */
 export function upgradeInReach(
-  turret: { kind: string; hp: number; y?: number; position: readonly number[] },
+  turret: { kind: string; hp?: number; y?: number; position?: readonly number[] },
   p: { x: number; y: number; z: number } | null | undefined,
 ): boolean {
   return (
     !!p &&
+    !!turret.position &&
     isTurret(turret.kind) &&
-    turret.hp > 0 &&
+    (turret.hp ?? 0) > 0 &&
     upgradesOf(turret.kind).length > 0 &&
     Math.abs(p.y - (turret.y || 0)) < MAP.metres(2) &&
     Math.hypot(p.x - turret.position[0], p.z - turret.position[1]) <
