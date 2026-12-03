@@ -1,11 +1,10 @@
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
+import { crewPostOf } from '../../combat/client/crew-posts.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
-import { HELI } from '../../vehicles/helicopter.ts';
 import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
 import { PeerMotion } from '../../engine/net/network.ts';
 import * as THREE from 'three/webgpu';
-import { TANK_GUN_MAX_PITCH } from '../../combat/armament.ts';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { activeLayout } from '../../office/layouts.ts';
 import { availableShell } from '../../combat/armament.ts';
@@ -25,7 +24,7 @@ import { toggleParachute } from '../../combat/ballistics.ts';
 import { zoomAirView } from '../../economy/airdrop.ts';
 import { zoomTopView } from '../../vehicles/castor-top-view.ts';
 
-/** What these functions read from the game: $, accept, action, airView, api, appearancePicker, bankUI, bedUI, camera, canCapture, cancelPlacement, canvas, captureMouse, castorTopView, clampTurretPitch, contextHUD, controlFocus, debugTools, flightTuningUI, freeLook, groundActive, groundDefenseUI, groundView, heavenRefuses, holdZoom, inHeaven, jumpPurgatory, keyBindings, keys, localMotion, localPlayer, mouseDirection, notify, placePurchased, purchaseUI, releaseMouse, resetMouseAim, selfBase, sheetOpen, sound, spawnPos, tankCannonSeat, toggleBank, toggleShop, topCursor, track, turretAim, upgradeUI, useAimedPost, vehicleAction, vel, vipUI, waveCouncil, zoomScope. */
+/** What these functions read from the game: $, accept, action, airView, api, appearancePicker, bankUI, bedUI, camera, canCapture, cancelPlacement, canvas, captureMouse, castorTopView, clampTurretPitch, contextHUD, controlFocus, debugTools, flightTuningUI, freeLook, groundActive, groundDefenseUI, groundView, heavenRefuses, holdZoom, inHeaven, jumpPurgatory, keyBindings, keys, localMotion, localPlayer, mouseDirection, notify, placePurchased, purchaseUI, releaseMouse, resetMouseAim, selfBase, sheetOpen, sound, spawnPos, toggleBank, toggleShop, topCursor, track, turretAim, upgradeUI, useAimedPost, vehicleAction, vel, vipUI, waveCouncil, zoomScope. */
 export function createInput(ctx: any) {
   function onCanvasPointermove(e: any) {
     if (ctx.groundView.pointer !== e.pointerId || !ctx.groundActive()) return;
@@ -34,11 +33,7 @@ export function createInput(ctx: any) {
         (ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot')) &&
       !ctx.localPlayer.respawnAt
     ) {
-      if (
-        ctx.localPlayer.vehicle?.type === 'tank' &&
-        ctx.localPlayer.seat === 'cannon' &&
-        ctx.keys.KeyC
-      ) {
+      if (crewPostOf(ctx.localPlayer)?.observe && ctx.keys.KeyC) {
         lookDelta(ctx.freeLook, e.clientX - ctx.groundView.x, e.clientY - ctx.groundView.y);
         ctx.groundView.x = e.clientX;
         ctx.groundView.y = e.clientY;
@@ -47,20 +42,8 @@ export function createInput(ctx: any) {
       ctx.turretAim.yaw -= (e.clientX - ctx.groundView.x) * 0.003;
       ctx.turretAim.pitch = ctx.clampTurretPitch(
         ctx.turretAim.pitch - (e.clientY - ctx.groundView.y) * 0.003,
-        ctx.localPlayer.seat === 'ventral'
-          ? -1.5
-          : ctx.localPlayer.vehicle?.type === 'helicopter'
-            ? HELI.minPitch
-            : ctx.localPlayer.vehicle?.type === 'tank'
-              ? -0.65
-              : -0.1,
-        ctx.localPlayer.seat === 'ventral'
-          ? -0.05
-          : ctx.localPlayer.vehicle?.type === 'helicopter'
-            ? HELI.maxPitch
-            : ctx.tankCannonSeat()
-              ? TANK_GUN_MAX_PITCH
-              : 1.35,
+        crewPostOf(ctx.localPlayer)?.pitch.min ?? -0.1,
+        crewPostOf(ctx.localPlayer)?.pitch.max ?? 1.35,
       );
       ctx.groundView.x = e.clientX;
       ctx.groundView.y = e.clientY;
@@ -91,11 +74,7 @@ export function createInput(ctx: any) {
       dx = event.movementX,
       dy = event.movementY;
     if (ctx.airView()) return; // vertical view: keyboard only, no mouse
-    if (
-      ctx.localPlayer.vehicle?.type === 'tank' &&
-      ctx.localPlayer.seat === 'cannon' &&
-      ctx.keys.KeyC
-    ) {
+    if (crewPostOf(ctx.localPlayer)?.observe && ctx.keys.KeyC) {
       lookDelta(ctx.freeLook, dx, dy, scale);
       return;
     }
@@ -107,20 +86,8 @@ export function createInput(ctx: any) {
       ctx.turretAim.yaw -= dx * 0.003 * scale;
       ctx.turretAim.pitch = ctx.clampTurretPitch(
         ctx.turretAim.pitch - dy * 0.003 * scale,
-        ctx.localPlayer.seat === 'ventral'
-          ? -1.5
-          : ctx.localPlayer.vehicle?.type === 'helicopter'
-            ? HELI.minPitch
-            : ctx.localPlayer.vehicle?.type === 'tank'
-              ? -0.65
-              : -0.1,
-        ctx.localPlayer.seat === 'ventral'
-          ? -0.05
-          : ctx.localPlayer.vehicle?.type === 'helicopter'
-            ? HELI.maxPitch
-            : ctx.tankCannonSeat()
-              ? TANK_GUN_MAX_PITCH
-              : 1.35,
+        crewPostOf(ctx.localPlayer)?.pitch.min ?? -0.1,
+        crewPostOf(ctx.localPlayer)?.pitch.max ?? 1.35,
       );
       return;
     }
@@ -219,7 +186,7 @@ export function createInput(ctx: any) {
     }
     if (
       (ctx.stations[ctx.localPlayer.turret]?.kind === 'dcaHeavy' ||
-        (ctx.localPlayer.vehicle?.type === 'flaktruck' && ctx.localPlayer.seat === 'cannon')) &&
+        crewPostOf(ctx.localPlayer)?.antiAir) &&
       ctx.controlFocus.active &&
       ctx.canCapture()
     ) {
@@ -546,7 +513,7 @@ export function createInput(ctx: any) {
       );
     }
     // R changes the tank gun's shell (HE ↔ AP); it never kills (former test shortcut).
-    if (code === 'KeyR' && !event.repeat && ctx.tankCannonSeat()) {
+    if (code === 'KeyR' && !event.repeat && crewPostOf(ctx.localPlayer)?.shells) {
       const ammo = ctx.localPlayer.vehicle.supplies?.ammo || {};
       ctx.localPlayer.selectedShell =
         availableShell(ammo, ctx.localPlayer.selectedShell === 'he' ? 'ap' : 'he') ||

@@ -3,14 +3,15 @@ import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { HEAVY } from '../../combat/armament.ts';
-import { HELI } from '../helicopter.ts';
 import { HOWITZER } from '../../defenses/client/howitzer-model.ts';
 import { MAP } from '../../common/scale.ts';
 import { SEAT_NAMES } from '../fleet.ts';
 import * as THREE from 'three/webgpu';
-import { TANK_GUN_MAX_PITCH } from '../../combat/armament.ts';
-import { TANK_MG } from '../../combat/armament.ts';
 import { TRACER_COLOR } from '../../combat/tracers.ts';
+import { crewPost } from '../../combat/client/crew-posts.ts';
+
+/** Cadence a post without a machine gun keeps its (idle) clock at. */
+const GUNNER_INTERVAL = 0.09;
 import { VEHICLES } from '../fleet.ts';
 import { advanceAutomaticFire } from '../../combat/salvos.ts';
 import { advanceFuse } from '../../combat/equipment-controls.ts';
@@ -31,7 +32,7 @@ import { spreadDirection } from '../../combat/combat.ts';
 import { stepHeliAim } from '../helicopter.ts';
 import { tankSight } from '../tank-view.ts';
 
-/** What these functions read from the game: $, accept, action, activeTransfer, aircraftFire, airRibbons, airView, airViewCamera, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleet, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, paperContext, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, tankCannonSeat, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
+/** What these functions read from the game: $, accept, action, activeTransfer, aircraftFire, airRibbons, airView, airViewCamera, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleet, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, paperContext, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
 export function createVehicleFrame(ctx: any) {
   function updateVehicles(deltaSeconds: any) {
     const visible = ctx.joined && !ctx.localPlayer.respawnAt,
@@ -100,7 +101,7 @@ export function createVehicleFrame(ctx: any) {
             (ctx.localPlayer.vehicle.supplies?.ammo.bomb !== undefined
               ? ' · Bombes ' + Math.floor(ctx.localPlayer.vehicle.supplies.ammo.bomb) + ' · Espace'
               : '') +
-            (ctx.localPlayer.vehicle.type === 'tank'
+            (ctx.localPlayer.vehicle.supplies?.ammo.he !== undefined
               ? ' · HE ' +
                 Math.floor(ctx.localPlayer.vehicle.supplies.ammo.he) +
                 ' / AP ' +
@@ -152,86 +153,55 @@ export function createVehicleFrame(ctx: any) {
         );
       }
     } else if (crew) {
-      if (ctx.localPlayer.vehicle.type === 'helicopter' && ctx.localPlayer.seat === 'copilot') {
+      // The seat's post (src/combat/client/crew-posts.ts) decides the gun, the sight and the fire.
+      const post = crewPost(ctx.localPlayer.vehicle.type, ctx.localPlayer.seat);
+      if (post.missile) {
         // Space: the guided missile (a second press detonates it); the click keeps the MG.
         const pressed = !!ctx.keys.Space && ctx.controlFocus.active && ctx.canCapture();
         if (pressed && !ctx.localPlayer.missilePressed) ctx.useHeliMissile();
         ctx.localPlayer.missilePressed = pressed;
       } else ctx.localPlayer.missilePressed = false;
-      const observing =
-        ctx.localPlayer.vehicle.type === 'tank' &&
-        ctx.localPlayer.seat === 'cannon' &&
-        !!ctx.keys.KeyC &&
-        ctx.controlFocus.active;
-      if (
-        ['tank', 'flaktruck'].includes(ctx.localPlayer.vehicle.type) &&
-        ctx.localPlayer.seat === 'cannon' &&
-        (ctx.mouseFire || ctx.uiWeaponFire) &&
-        !observing &&
-        ctx.canCapture()
-      )
+      const observing = !!post.observe && !!ctx.keys.KeyC && ctx.controlFocus.active;
+      if (post.heavyGun && (ctx.mouseFire || ctx.uiWeaponFire) && !observing && ctx.canCapture())
         ctx.fireHeavy();
-      if (ctx.controlFocus.active && !observing) {
+      if (ctx.controlFocus.active && !observing)
         ctx.turretAim.pitch = ctx.clampTurretPitch(
           ctx.turretAim.pitch,
-          ctx.localPlayer.seat === 'ventral'
-            ? -1.5
-            : ctx.localPlayer.vehicle?.type === 'helicopter'
-              ? HELI.minPitch
-              : ctx.localPlayer.vehicle?.type === 'tank'
-                ? -0.65
-                : -0.05,
-          ctx.localPlayer.seat === 'ventral'
-            ? -0.05
-            : ctx.localPlayer.vehicle?.type === 'helicopter'
-              ? HELI.maxPitch
-              : ctx.tankCannonSeat()
-                ? TANK_GUN_MAX_PITCH
-                : 1.2,
+          post.pitch.min,
+          post.pitch.max,
         );
-      }
-      if (ctx.localPlayer.vehicle.type === 'helicopter' && ctx.localPlayer.seat === 'copilot') {
+      if (post.sight === 'chin') {
         if (ctx.controlFocus.active && ctx.canCapture())
           stepHeliAim(ctx.heliTurretAim, ctx.turretAim, deltaSeconds);
         else Object.assign(ctx.turretAim, ctx.heliTurretAim);
       }
       const dir = ctx.weaponDirection(),
-        mount =
-          ctx.me.userData.turrets[
-            ctx.localPlayer.seat === 'ventral'
-              ? 2
-              : ctx.localPlayer.seat === 'tail' || ctx.localPlayer.seat === 'top'
-                ? 1
-                : 0
-          ],
+        mount = ctx.me.userData.turrets[post.mount],
         up = new THREE.Vector3(0, 1, 0).applyQuaternion(ctx.me.quaternion);
       aimGun(THREE, mount, dir, mount.parent.getWorldQuaternion(new THREE.Quaternion()));
-      if (ctx.localPlayer.vehicle.type === 'tank' && ctx.localPlayer.seat === 'cannon') {
+      if (post.recoil) {
         applyGunRecoil(mount.userData.barrel, ctx.gunRecoilFor(ctx.localPlayer.vehicle.id));
         mount.updateWorldMatrix(true, true);
       }
-      const scoped =
-        ['tank', 'flaktruck'].includes(ctx.localPlayer.vehicle.type) &&
-        ctx.localPlayer.seat === 'cannon';
+      const scoped = post.sight === 'scope';
       const view =
-        ctx.localPlayer.vehicle.type === 'helicopter'
+        post.sight === 'chin'
           ? ctx.heliGunnerView(mount, dir, up)
           : scoped
             ? tankSight(THREE, mount, dir, up, observing ? ctx.freeLook : null)
-            : gunnerView(THREE, mount, dir, up, ctx.localPlayer.seat === 'ventral');
-      if (scoped)
-        ctx.me.visible = true; // the gun and the hull stay in view, over the shoulder
-      else if (ctx.localPlayer.vehicle.type === 'helicopter') ctx.me.visible = true;
+            : gunnerView(THREE, mount, dir, up, post.sight === 'belly');
+      // Through a scope or the chin turret, the gun and the hull stay in view.
+      if (scoped || post.sight === 'chin') ctx.me.visible = true;
       ctx.camera.position.copy(view.eye);
       ctx.camera.up.copy(up);
-      if (ctx.localPlayer.vehicle.type === 'flaktruck')
-        mount.userData.pitch.getWorldQuaternion(ctx.camera.quaternion);
+      if (post.sightOnBarrel) mount.userData.pitch.getWorldQuaternion(ctx.camera.quaternion);
       else ctx.camera.lookAt(view.target);
       ctx.$('crosshair').classList.remove('hidden', 'offscreen');
+      const interval = post.gunInterval(ctx.currentAmmoKey());
       ctx.localPlayer.shooting =
-        ctx.localPlayer.vehicle.type !== 'flaktruck' &&
+        interval !== null &&
         !observing &&
-        // The tank gunner's Space is the coaxial MG (secondary); everyone else fires with the click.
+        // With a heavy gun, Space is the coaxial MG (secondary); everyone else fires with the click.
         ((ctx.controlFocus.active && (scoped ? ctx.keys.Space : ctx.mouseFire)) ||
           (!scoped && ctx.uiWeaponFire)) &&
         ctx.canCapture() &&
@@ -239,12 +209,7 @@ export function createVehicleFrame(ctx: any) {
       const burst = advanceAutomaticFire(
         ctx.localPlayer.cooldown,
         deltaSeconds,
-        (ctx.localPlayer.vehicle.type === 'helicopter'
-          ? HELI.gunInterval
-          : ctx.localPlayer.vehicle.type === 'tank'
-            ? TANK_MG[ctx.currentAmmoKey() as keyof typeof TANK_MG].interval
-            : 0.09) *
-          (1 / (ctx.snap?.balance?.fireRate ?? 1)),
+        (interval ?? GUNNER_INTERVAL) * (1 / (ctx.snap?.balance?.fireRate ?? 1)),
         ctx.localPlayer.shooting,
       );
       ctx.localPlayer.cooldown = burst.cooldown;
