@@ -136,7 +136,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     playerColors: new Map<string, number>(),
     playerSequence: 0,
     purchases: new Map<string, any>(),
-    deliveries: [] as any[],
     bedContracts: new Map<string, number | null | undefined>(),
     identityTokens: new Map<string, string>(),
     hits: new Set<string>(),

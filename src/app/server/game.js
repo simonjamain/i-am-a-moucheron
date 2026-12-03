@@ -1,6 +1,7 @@
 import { COMMANDS } from './commands.ts';
 import { ROOM_SCHEDULE, closeRoomWorld } from './room-schedule.ts';
 import { inFlight, launchOf } from '../../combat/server/ordnance.ts';
+import { parcels } from '../../economy/server/deliveries.ts';
 import {
   PlayerSoul,
   addSoul,
@@ -635,7 +636,7 @@ export class Game {
       equipment: room.equipment,
       groundDefense: groundSnapshot(room.groundDefense, this.now()),
       groundAgents: room.groundEnabled ? groundAgentsView(room.groundAgents) : {},
-      deliveries: room.deliveries,
+      deliveries: parcels(room.world),
       pendingInstallations,
       purchases,
       initialStation: initialStation(),
@@ -873,7 +874,7 @@ export class Game {
   purchaseSnapshot(room) {
     return {
       equipment: room.equipment,
-      deliveries: room.deliveries,
+      deliveries: parcels(room.world),
       pendingInstallations: Object.fromEntries(
         Object.keys(SHOP).map((k) => [
           k,

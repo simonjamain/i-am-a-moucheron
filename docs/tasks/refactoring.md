@@ -157,8 +157,9 @@ Prochaines tranches, dans l'ordre :
    (`src/combat/server/ordnance.ts`, lancement typé `Launch`) ; `room.ordnance` supprimé. En 6d, les âmes de la file aussi
    (`src/purgatory/server/souls.ts`) : une étiquette par sorte d'âme (joueur, insecte,
    personnel) au lieu de `kind` et `isStaff` pour les trier ; `leaveQueue` remplace quatre
-   boucles identiques ; `room.souls` et `Game.soul` supprimés. Suite côté serveur, domaine par domaine : créatures au sol
-   (`groundAgents`), livraisons, joueurs.
+   boucles identiques ; `room.souls` et `Game.soul` supprimés. En 6e, les colis parachutés
+   (`src/economy/server/deliveries.ts`) ; `room.deliveries` supprimé. Suite côté serveur, domaine par domaine : créatures au sol
+   (`groundAgents`), joueurs.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le
