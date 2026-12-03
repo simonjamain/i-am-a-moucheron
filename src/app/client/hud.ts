@@ -13,7 +13,7 @@ export interface EquipmentVehicle {
   type: string;
   supplies?: { ammo?: Partial<Record<string, number>>; servicing?: unknown } | null;
 }
-/** What the player is using this frame, as client.js gathers it. */
+/** What the player is using this frame, as client.ts gathers it. */
 export interface EquipmentOptions {
   vehicle?: EquipmentVehicle | null;
   seat?: string | null;

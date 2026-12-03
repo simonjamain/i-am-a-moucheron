@@ -1,4 +1,4 @@
-// The frame loop of src/app/client/client.js (fixed 1/120 s steps from an accumulator) against screens of
+// The frame loop of src/app/client/client.ts (fixed 1/120 s steps from an accumulator) against screens of
 // several refresh rates, with and without jitter: how evenly a vehicle moving at constant speed
 // advances from one displayed frame to the next, and whether it ever steps back.
 import assert from 'node:assert/strict';

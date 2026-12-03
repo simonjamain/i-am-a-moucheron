@@ -14,7 +14,7 @@ Code :
 - `src/purgatory/client/purgatory-scene.ts` : lieu, brume du ciel ;
 - `src/purgatory/purgatory-queue.ts` : `STAFF_HP`, `isStaff`, guichets fermés ;
 - `src/app/server/game.ts` : `purgatoryHit`, `soulBoard`, état `staff` ;
-- `client.js` : `setSkyView`, `flightPassage`, `purgatoryTargets`, `soulBoardingPosts`.
+- `client.ts` : `setSkyView`, `flightPassage`, `purgatoryTargets`, `soulBoardingPosts`.
 
 ## La mort, un passage
 
@@ -25,7 +25,7 @@ comme au bureau.
 - **Mourir** (au bureau, dans le ciel ou au purgatoire) : la caméra reste sur la scène, le
   personnage monte en fantôme translucide, la caméra le suit, puis fondu au noir ; le
   client entre seul au purgatoire et le fondu s’ouvre sur l’âme (`startDeathSequence`,
-  `updateDeathSequence` dans `client.js`).
+  `updateDeathSequence` dans `client.ts`).
 - L’âme apparaît près du canapé côté VIP (`SOUL_ENTRANCE`).
 - **Descendre d’un appareil posé sur le nuage, c’est rejoindre la file** (`toPurgatory`) :
   on apparaît là où l’on est sorti, sans passage, et signer chez Saint Pierre redescend

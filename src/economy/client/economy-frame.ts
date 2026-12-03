@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { MAP } from '../../common/scale.ts';
 import { SEAT_NAMES } from '../../vehicles/fleet.ts';
@@ -23,7 +24,7 @@ import { stationAccess } from '../../office/sortie.ts';
 import { vehicleAccess } from '../../vehicles/fleet.ts';
 
 /** What these functions read from the game: $, accept, activeTransfer, api, bankUI, bedUI, beginBoardingFeedback, beginPlacement, boardingBusy, boardingOpen, boardingSelectionBusy, camera, cancelPlacement, canvas, captureMouse, clearSignature, clockOffset, colliders, contractBook, controlFocus, debugTools, deliveryModels, documents, finishBoardingFeedback, flightTuningUI, groundReport, heavenRefuses, humanoid, id, inkReady, installationModel, joined, localPlayer, notify, paperContext, paperLingerTimer, paperLingerUntil, paperShown, paperSubmission, paperSuppressed, placingEquipment, purchase, purchaseBusy, purchaseUI, redrawInk, releaseMouse, room, scene, selfBase, sheetOpen, shopThumbs, signatureForm, snap, soulArena, sound, spectating, stationLabel, stations, turrets, upgradeUI, vehicleBusy, vipUI. */
-export function createEconomyFrame(ctx: any) {
+export function createEconomyFrame(ctx: ClientGame) {
   // Paper dossier (docs/ui-guidelines.md): every document is signed as it is; only
   // workshop orders ask for a motive.
   function paperInkHint() {
@@ -100,7 +101,7 @@ export function createEconomyFrame(ctx: any) {
       !ctx.boardingSelectionBusy &&
       eligible &&
       index < ctx.documents[context]?.length;
-    ctx.$('paperClose').disabled = ctx.boardingBusy;
+    ctx.$<HTMLButtonElement>('paperClose').disabled = ctx.boardingBusy;
     ctx.paperShown = visible;
     // A stamped or refused sheet stays a moment on screen while the game goes on.
     const lingering = !visible && performance.now() < ctx.paperLingerUntil;
@@ -156,7 +157,7 @@ export function createEconomyFrame(ctx: any) {
               : ctx.activeTransfer.from_seat
             : ctx.localPlayer.selectedSeat,
           context === 'equipment'
-            ? ctx.stations[ctx.localPlayer.selectedEquipment]?.kind
+            ? ctx.stations[ctx.localPlayer.selectedEquipment ?? -1]?.kind
             : ctx.snap?.vehicles.find(
                 (vehicle: any) =>
                   vehicle.id === (ctx.activeTransfer?.vehicle || ctx.localPlayer.selectedVehicle),
@@ -179,7 +180,7 @@ export function createEconomyFrame(ctx: any) {
         ' ↔ ' +
         SEAT_NAMES[ctx.activeTransfer.to_seat as keyof typeof SEAT_NAMES]
       : context === 'equipment'
-        ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment])
+        ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment ?? -1])
         : context === 'boarding'
           ? (VEHICLES[
               ctx.snap.vehicles?.find(
@@ -191,7 +192,7 @@ export function createEconomyFrame(ctx: any) {
           : 'Retour à la base Alpha';
     ctx.$('paperProgress').textContent = `${index + 1} sur ${total}`;
 
-    ctx.$('signSubmit').disabled = !ctx.inkReady() || ctx.boardingBusy;
+    ctx.$<HTMLButtonElement>('signSubmit').disabled = !ctx.inkReady() || ctx.boardingBusy;
     ctx.$('signSubmit').textContent = ctx.boardingBusy
       ? 'Signature apposée…'
       : context !== 'purgatory' && index === 1
@@ -408,7 +409,7 @@ export function createEconomyFrame(ctx: any) {
       heading.textContent = column.title;
       section.append(heading);
       for (const item of column.items)
-        if ((globalThis as any).MOUCHERON_UDP || !['dcaRapid', 'dcaHeavy'].includes(item))
+        if (globalThis.MOUCHERON_UDP || !['dcaRapid', 'dcaHeavy'].includes(item))
           section.append(shopCard(item));
       ctx.$('shopItems').append(section);
     }

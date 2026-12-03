@@ -1,6 +1,6 @@
 // A shell's blast where it bursts (flak fuse or impact): its sound and flash, the damage to the
 // insects, vehicles and players it reaches in the open, and the sky's souls. The game hands its
-// state through `ExplosionContext` (src/app/client/client.js).
+// state through `ExplosionContext` (src/app/client/client.ts).
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import { FLAK, MAP } from '../../common/scale.ts';

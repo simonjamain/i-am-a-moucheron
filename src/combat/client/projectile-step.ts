@@ -1,6 +1,6 @@
 // The client's projectile step (one slice of every live trail): flight, hits on vehicles,
 // insects, decor and Saint Pierre's sky, ricochets, fuses. The game hands its state and effects
-// through `ProjectileContext`, read at each call (src/app/client/client.js).
+// through `ProjectileContext`, read at each call (src/app/client/client.ts).
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import { FLAK, MAP } from '../../common/scale.ts';

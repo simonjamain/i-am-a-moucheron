@@ -373,6 +373,8 @@ export interface BodyReport {
   npcs?: BodyMotion[];
 }
 
+export function bodyMotion(b: WalkBody): BodyMotion;
+export function bodyMotion(b: WalkBody | null | undefined): BodyMotion | null;
 export function bodyMotion(b: WalkBody | null | undefined): BodyMotion | null {
   if (!b) return null;
   return {

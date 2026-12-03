@@ -53,7 +53,7 @@ Contrat :
 - `scores.ts` : score = priorité du son × niveau × atténuation inverse
   (`ref`, roll-off 1,3, distance max 200 ou 55 au purgatoire). Les sons d'interface
   (récompense, compte à rebours) passent avant le combat, l'ambiance en dernier.
-- `game-sound.ts` : `GameSound`, façade appelée par `client.js` : `play`,
+- `game-sound.ts` : `GameSound`, façade appelée par `client.ts` : `play`,
   `loop` puis `keep` à chaque image, `followOnce`/`moveFollowing`/`endFollowing`
   pour les corps qui tombent. 48 voix réelles au total (`MAX_VOICES`), tous types
   confondus. Les sons spatialisés du jeu sont rendus en HRTF ; le moteur du joueur a

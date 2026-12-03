@@ -29,8 +29,7 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
    `as const` / `Object.freeze` et des unions de chaînes.
 2. **Imports avec extension réelle** : `import { MAP } from './scale.ts'`. Les
    imports de types s'écrivent `import type { Vec3 } from './types.ts'`
-   (`verbatimModuleSyntax`). Les URL absolues du navigateur dans `client.js`
-   (`'/scale.js'`) restent en `.js`.
+   (`verbatimModuleSyntax`).
 3. **Three.js** : un seul nom, `THREE`, pour les valeurs et les types. Le code partagé reçoit
    l'espace de noms en paramètre, `THREE: Three` (`src/common/types.ts`, le build WebGPU, qui
    contient aussi les classes de base et `THREE.TSL`), car le serveur ne charge pas Three.js ;
@@ -66,9 +65,8 @@ directement ces chemins `.ts`. Ne jamais les éditer à la main ; les régénér
 ## Migrer un module
 
 Renommer le fichier en `.ts` avec `git mv`, corriger les imports qui le citent, puis
-ajouter les types jusqu'à ce que `npm run typecheck` passe. Restent en `.js` :
-`src/app/client/client.js` et `src/app/server/index.js`, qui seront découpés par domaine
-plutôt que migrés d'un bloc.
+ajouter les types jusqu'à ce que `npm run typecheck` passe. Reste en `.js` :
+`src/app/server/index.js`.
 
 ## Pièges connus
 

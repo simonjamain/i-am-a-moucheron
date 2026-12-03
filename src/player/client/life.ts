@@ -1,9 +1,10 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { MAP } from '../../common/scale.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
 
 /** What these functions read from the game: $, accept, api, camera, clearControls, gunSalvos, lastSelfPosition, localMotion, localPlayer, makeWalker, notify, omega, purgCamera, releaseMouse, resetMouseAim, scene, sound, spawnPos, vel. */
-export function createLife(ctx: any) {
+export function createLife(ctx: ClientGame) {
   async function submitDeath() {
     if (!ctx.deathPending) return;
     try {
@@ -74,7 +75,7 @@ export function createLife(ctx: any) {
     ghost.position.copy(from);
     ctx.scene.add(ghost);
     ctx.deathSequence = { start: performance.now(), ghost, from, sent: false, arrived: 0 };
-    ctx.$('deathFade').style.opacity = 0;
+    ctx.$('deathFade').style.opacity = '0';
   }
   function endDeathSequence() {
     if (!ctx.deathSequence) return;
@@ -84,7 +85,7 @@ export function createLife(ctx: any) {
       for (const m of [o.material].flat()) m.dispose();
     });
     ctx.deathSequence = null;
-    ctx.$('deathFade').style.opacity = 0;
+    ctx.$('deathFade').style.opacity = '0';
   }
   return {
     startDeathSequence,

@@ -77,7 +77,7 @@ la souris par « instructeur », `src/vehicles/mouse-flight.ts`).
 
 ## Intégration
 
-Pour un type de `PLANE_TYPES`, `client.js` remplace le pas de vol, la pose au sol
+Pour un type de `PLANE_TYPES`, `client.ts` remplace le pas de vol, la pose au sol
 et les tests de boîtes par `planeRig.step` (un rig par type piloté) ;
 l'instructeur reçoit les vitesses angulaires dans le repère de l'avion. Le décor
 est copié dans le monde de l'avion (`useDecor`). Le décrochage se voit et

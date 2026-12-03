@@ -25,7 +25,7 @@ export interface GroundSnapshot {
   now?: number;
   groundAgents?: GroundUnits;
 }
-export type GroundSampler = (id: string) => GroundPose | undefined;
+export type GroundSampler = (id: number) => GroundPose | undefined;
 
 export class GroundMotionTrack {
   key: string | null;
@@ -63,18 +63,18 @@ export class GroundMotionTrack {
     const target = serverNow - GROUND_VISUAL_DELAY_MS;
     if (!Number.isFinite(target) || target <= frames[0].time) {
       const units = frames[0].units;
-      return (id: string) => units[id];
+      return (id: number) => units[id];
     }
     let next = 1;
     while (next < frames.length && frames[next].time < target) next++;
     if (next === frames.length || frames[next].time === target) {
       const units = frames[Math.min(next, frames.length - 1)].units;
-      return (id: string) => units[id];
+      return (id: number) => units[id];
     }
     const older = frames[next - 1];
     const newer = frames[next];
     const t = (target - older.time) / (newer.time - older.time);
-    return (id: string): GroundPose | undefined => {
+    return (id: number): GroundPose | undefined => {
       const a = older.units[id];
       const b = newer.units[id];
       // A newly spawned agent has no earlier pose to blend from. Likewise,

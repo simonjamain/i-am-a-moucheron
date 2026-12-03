@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from './client.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
@@ -18,7 +19,7 @@ import { topViewPose } from '../../vehicles/castor-top-view.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 
 /** What these functions read from the game: $, airRibbons, airView, airViewCamera, appearancePicker, bloodEffects, bullet, camera, canCapture, canvas, castorTopView, combatEffects, controlFocus, crashEffects, drawRadar, enemies, engineSmoke, flushRapidImpacts, flyerBatch, followClear, forecastScene, fpsCounter, freeLook, groundDefenseUI, gunSalvos, hitEffects, holdZoom, insects, keys, localPlayer, meTarget, meView, midgeBatch, mouseCameraQ, mouseDirection, networkStatus, observedPurgatory, physicalPurgatory, physics, postSelection, purgCamera, purgatory, renderDeliveries, renderer, scene, sentryShotVisual, serviceZones, setSkyView, solids, stepProjectiles, topCursor, tracerPool, trackSelfPosition, turrets, updateAimHUD, updateAimedPurgatory, updateAudio, updateBaseWorld, updateContextHUD, updateCountdown, updateDeathSequence, updateDebugTools, updateFallingEnemies, updateOrdnance, updateOthers, updatePlacement, updateTankReticle, updateVehicles, vehicleColor, vel, walkerBatch, zoomScope. */
-export function createFrame(ctx: any) {
+export function createFrame(ctx: ClientGame) {
   function frame(now: any) {
     requestAnimationFrame(frame);
     ctx.frameIndex++;
@@ -146,7 +147,7 @@ export function createFrame(ctx: any) {
       ctx.updateAimHUD();
       ctx.$('speed').textContent = formatSpeed(ctx.vel.length());
       ctx.$('alt').textContent = formatDistance(ctx.me.position.y);
-      ctx.$('gas').textContent = Math.round(ctx.localPlayer.gas * 100);
+      ctx.$('gas').textContent = String(Math.round(ctx.localPlayer.gas * 100));
       ctx.$('health').textContent = Math.max(0, Math.round(ctx.localPlayer.hp)) + ' PV';
       ctx.$('hpbar').style.width =
         (ctx.localPlayer.hp / vehicleMaxHP(ctx.localPlayer.vehicle?.type)) * 100 + '%';
@@ -154,7 +155,7 @@ export function createFrame(ctx: any) {
       ctx.drawRadar();
       ctx.updateCountdown();
     } else {
-      ctx.$('altitudeFog').style.opacity = 0;
+      ctx.$('altitudeFog').style.opacity = '0';
       ctx.serviceZones.update([]);
       ctx.engineSmoke.clear();
       ctx.airRibbons.clear();
@@ -204,8 +205,9 @@ export function createFrame(ctx: any) {
     ctx.setSkyView(sky);
     // The queue's souls, Saint Pierre and the guard, seen from the sky by the living.
     if (sky && !dead) ctx.observedPurgatory(dt);
-    ctx.$('altitudeFog').style.opacity =
-      ctx.joined && !dead ? passageWhiteness(view.position.y) : 0;
+    ctx.$('altitudeFog').style.opacity = String(
+      ctx.joined && !dead ? passageWhiteness(view.position.y) : 0,
+    );
     if (sky) ctx.purgatory.prerender(ctx.renderer, view);
     ctx.renderer.render(ctx.scene, view);
     if (dead) {
@@ -232,7 +234,7 @@ export function createFrame(ctx: any) {
         ctx.bullet(
           node.getWorldPosition(new THREE.Vector3()),
           spreadDirection(THREE, new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion)),
-          ctx.vehicleColor(ctx.localPlayer.vehicle),
+          ctx.vehicleColor(),
           true,
         );
       },

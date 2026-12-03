@@ -1,9 +1,10 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { MAP } from '../../common/scale.ts';
 import * as THREE from 'three/webgpu';
 
 /** What these functions read from the game: $, DEATH_FADE, DEATH_RISE, endDeathSequence, enterPurgatory, localPlayer. */
-export function createDeathSequence(ctx: any) {
+export function createDeathSequence(ctx: ClientGame) {
   function updateDeathSequence(deltaSeconds: any) {
     const d = ctx.deathSequence;
     if (!d) return;

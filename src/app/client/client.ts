@@ -25,154 +25,71 @@ import { createGunfire } from '../../combat/client/gunfire.ts';
 import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
 import { createExplosion } from '../../combat/client/explosion.ts';
 import { createProjectileStep } from '../../combat/client/projectile-step.ts';
-import { animateRunningGear } from '../../vehicles/client/running-gear.ts';
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
 import { MIDGE } from '../../creatures/client/midge-model.ts';
 import { WALKERS } from '../../creatures/walker-batch.ts';
 import { FLYERS, FlyerBatch } from '../../creatures/flyer-batch.ts';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { WalkerWorld } from '../../engine/physics/walker-world.ts';
-import {
-  makeServiceStation,
-  animateRadar,
-  makeInstallationCollider,
-} from '../../economy/client/station-model.ts';
-import {
-  ReloadHUD,
-  seatReloads,
-  heavyReadyAt,
-  heavyLane,
-  reloadProgress,
-} from '../../combat/client/reload-hud.ts';
-import { makeBed } from '../../economy/client/bed-model.ts';
+import { ReloadHUD, heavyLane } from '../../combat/client/reload-hud.ts';
 import { installOfficeFog, applyOfficeFog, OFFICE_HAZE } from '../../office/office-fog.ts';
 import { makeFortificationStation } from '../../defenses/client/fortification-model.ts';
-import { hullGunDirection } from '../../vehicles/hull-gun.ts';
-import { placementFacing } from '../../defenses/placement-aim.ts';
-import { placementAim, reachClampedPlacement } from '../../defenses/placement-aim.ts';
 import { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
 import { WaveForecastScene, speciesSymbols } from '../../waves/wave-forecast-scene.ts';
 import { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
 import { GroundMotionTrack } from '../../creatures/ground-motion.ts';
 import { LabUI } from './lab-ui.ts';
 import { DebugTools } from './debug-tools.ts';
-import { SENTRY, upgradeInReach } from '../../defenses/ground-sentry.ts';
+import { SENTRY } from '../../defenses/ground-sentry.ts';
 import { mountChangelog } from './changelog.ts';
-import { deliveryHeightAt } from '../../economy/delivery.ts';
-import { reserveAlerts, missileStatus, ArrivalSignals } from '../../economy/reserve-feedback.ts';
-import { controlHints, cursorStats, cursorAmmoText } from './live-hud.ts';
+import { ArrivalSignals } from '../../economy/reserve-feedback.ts';
 import { GunSalvos } from '../../combat/salvos.ts';
-import { nextPilotMuzzle, nearestWeaponMuzzle } from '../../combat/muzzle.ts';
-import { advanceAutomaticFire } from '../../combat/salvos.ts';
-import { ammoCapacity } from '../../economy/logistics.ts';
-import {
-  FIXED_DCA,
-  RAPID_DCA_DAMAGE,
-  heavyDcaMuzzle,
-  isFixedDca,
-} from '../../defenses/fixed-dca.ts';
-import { makeFixedDca, positionHeavyFlakSight } from '../../defenses/client/fixed-dca-model.ts';
-import { FORTIFICATIONS, isFortification } from '../../defenses/ground-fortifications.ts';
-import { HOWITZER } from '../../defenses/client/howitzer-model.ts';
-import { TracerPool, TRACER_COLOR } from '../../combat/tracers.ts';
+import { FIXED_DCA, isFixedDca } from '../../defenses/fixed-dca.ts';
+import type { FixedDcaKind } from '../../defenses/fixed-dca.ts';
+import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
+import { TracerPool } from '../../combat/tracers.ts';
 import { PurchaseUI } from '../../economy/client/purchase-ui.ts';
-import { purchaseCount } from '../../economy/equipment.ts';
-import { HELI, stepHeliAim } from '../../vehicles/helicopter.ts';
 import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
-import { PoseSmoother } from '../../engine/net/pose-smoother.ts';
-import { clampProximity, MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
-import { ballisticMarks } from '../../combat/tank-reticle.ts';
+import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
 import { InteractionTiming } from '../../common/interaction-timing.ts';
 import { BedUI } from '../../economy/client/bed-ui.ts';
 import { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
-import { bedAccess } from '../../economy/beds.ts';
-import { tankSight } from '../../vehicles/tank-view.ts';
-import { applyGunRecoil, recoilAmount } from '../../vehicles/tank-recoil.ts';
 import { followMoving } from '../../player/camera-follow.ts';
 import { clearEye } from '../../player/camera-clearance.ts';
-import { exitSpot } from '../../player/exit-spot.ts';
-import {
-  shoulderCamera,
-  GROUND_VIEW_DISTANCE,
-  GROUND_VIEW_PITCH,
-} from '../../player/personal-aim.ts';
+import { GROUND_VIEW_DISTANCE, GROUND_VIEW_PITCH } from '../../player/personal-aim.ts';
 import { BankUI } from '../../economy/client/bank-ui.ts';
-import { ContextHUD, equipmentHUD } from './hud.ts';
-import { paintVehicle, updateInscriptions } from '../../vehicles/client/vehicle-livery.ts';
+import { ContextHUD } from './hud.ts';
 import { AircraftFire } from '../../combat/aircraft-fire.ts';
-import { inRadarCoverage } from '../../economy/logistics.ts';
 import { InsectStatus, insectScale } from '../../creatures/insect-status.ts';
 import { BloodEffects } from '../../creatures/blood-effects.ts';
 import { CONTRACTS, ContractBook, contractKey } from '../../economy/client/contracts.ts';
-import { stamp } from '../../economy/client/paper-form.ts';
 import { RewardQueue } from '../../economy/rewards.ts';
-import {
-  SHOP,
-  shopPrice,
-  supportedPlacement,
-  PLACEMENT_REACH,
-  PLACEMENT_PREVIEW_FRACTION,
-} from '../../economy/equipment.ts';
 import { stepBallisticVelocity, toggleParachute } from '../../combat/ballistics.ts';
-import { jumpWalker } from '../../engine/physics/field-physics.ts';
 import { PURGATORY_FRAME, arenaWorld } from '../../office/arena-frame.ts';
-import { inSky, passageWhiteness, skyPassage } from '../../office/sky-passage.ts';
-import { SkyTargets } from '../../combat/sky-targets.ts';
 import { updateTracer } from '../../combat/tracers.ts';
-import { wavePlan, swarmFrame, entryStatus, ENEMY_TYPES } from '../../waves/waves.ts';
+import { wavePlan, ENEMY_TYPES } from '../../waves/waves.ts';
+import type { EnemyType } from '../../waves/waves.ts';
 import {
   MAP,
   ACTOR_UNIT,
   INSECT_SCALE,
-  REFERENCE,
   FLAK,
   WALK_WORLDS,
   humanoidScale,
   walkSpeed,
 } from '../../common/scale.ts';
-import {
-  VEHICLES,
-  SEAT_NAMES,
-  vehicleAccess,
-  pilotFireInterval,
-  isRotorcraft,
-  isBomber,
-  isPassengerSeat,
-  vehicleMaxHP,
-  vehicleUnit,
-} from '../../vehicles/fleet.ts';
-import { headingOf, airdropSurface, AIR_VIEW_HEIGHT, zoomAirView } from '../../economy/airdrop.ts';
-import { spreadDirection, fuseRange, diveIntensity, CombatEffects } from '../../combat/combat.ts';
-import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import {
-  LAYOUTS,
-  DEFAULT_LAYOUT_ID,
-  activeLayout,
-  setActiveLayout,
-  isLayoutId,
-  layoutThumbnail,
-} from '../../office/layouts.ts';
-import { aimGun, gunnerView, stationAccess, stationExit, stepWalker } from '../../office/sortie.ts';
-import { solidTarget, HitEffects } from '../../creatures/insect-hits.ts';
+import type { WalkWorld } from '../../common/scale.ts';
+import type { XYZ } from '../../common/types.ts';
+import { VEHICLES, vehicleUnit } from '../../vehicles/fleet.ts';
+import { AIR_VIEW_HEIGHT } from '../../economy/airdrop.ts';
+import { fuseRange, CombatEffects } from '../../combat/combat.ts';
+import { DEFAULT_LAYOUT_ID, setActiveLayout, isLayoutId } from '../../office/layouts.ts';
+import { HitEffects } from '../../creatures/insect-hits.ts';
 import { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
-import {
-  ControlFocus,
-  airplaneSteering,
-  equipmentExitAction,
-  gameKey,
-  flightInput,
-  lookDelta,
-  lookScale,
-} from '../../common/control-focus.ts';
+import { ControlFocus, gameKey } from '../../common/control-focus.ts';
 import { createRenderer } from '../../engine/render/renderer.ts';
-import { SEAT_POSTS, aimPost, pickPost, freeSeat } from '../../vehicles/seat-posts.ts';
-import {
-  PostHighlight,
-  SelectionOutline,
-  SIGNAL_COLOR,
-  TAKEN_COLOR,
-} from '../../vehicles/post-highlight.ts';
+import { SelectionOutline } from '../../vehicles/post-highlight.ts';
 import { renderInfo } from '../../engine/render/render-info.ts';
 import { createGraphics } from '../../engine/render/graphics.ts';
 import {
@@ -185,89 +102,141 @@ import { createFpsCounter } from '../../engine/render/fps-counter.ts';
 import { MidgeBatch } from '../../creatures/midge-batch.ts';
 import { WalkerBatch } from '../../creatures/walker-batch.ts';
 import { createOffice } from '../../office/office.ts';
-import {
-  aircraftBay,
-  baseBody,
-  baseWorld,
-  advanceBase,
-  aircraftPose,
-  footstepsAudible,
-} from '../../office/base.ts';
+import { baseWorld, aircraftPose, footstepsAudible } from '../../office/base.ts';
 import { GameSound } from '../../sound/client/game-sound.ts';
-import { swarmAudioGroups } from '../../sound/client/swarm.ts';
 import { bodyMotion, mergeOwnedArena } from '../../office/walk-arena.ts';
 import {
-  advancePurgatory,
-  expandQueue,
   clipboardWindow,
-  isStaff,
   STAFF_HP,
   STAFF_ROLES,
-  deskOccupant,
   nearVipGuard,
-  saintWindowX,
   QUEUE_SPACING,
 } from '../../purgatory/purgatory-queue.ts';
 import { createPurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
-import {
-  flightClickAction,
-  rotateMouseAim,
-  mouseFlightControls,
-  mouseCameraRotation,
-} from '../../vehicles/mouse-flight.ts';
-import { PeerMotion, MotionTrack } from '../../engine/net/network.ts';
 import { UdpClient } from '../../engine/net/udp-client.ts';
-import { WsClient } from '../../engine/net/ws-client.ts';
 import { ServerClock } from '../../engine/net/server-clock.ts';
-import { stepHeavy, heavyImpact } from '../../combat/heavy-sim.ts';
 import { PROJECTILES } from '../../combat/projectiles.ts';
-import { bounce } from '../../combat/ricochet.ts';
 import { createRemoteShots } from '../../combat/client/remote-shots.ts';
-import { createOrdnance, integrateOrdnance } from '../../combat/ordnance.ts';
-import { howitzerMuzzle } from '../../defenses/howitzer-geometry.ts';
-import { RECONNECT_AFTER_MS, RECONNECT_WINDOW_MS } from '../../engine/net/udp-protocol.ts';
-import {
-  HoldZoom,
-  advanceFuse,
-  contextKey,
-  rangeReadout,
-} from '../../combat/equipment-controls.ts';
-import { formatDistance, formatSpeed } from '../../common/units.ts';
-import {
-  CASTOR_GUN_DAMAGE,
-  HEAVY,
-  TANK_GUN_MAX_PITCH,
-  TANK_MG,
-  availableShell,
-  heavyInterval,
-} from '../../combat/armament.ts';
+import { HoldZoom } from '../../combat/equipment-controls.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
-import { PLANE_CRASH_IMPACT, PLANE_TYPES, planeSpec } from '../../vehicles/plane-physics.ts';
-import { parkedCompression, poseWheels } from '../../vehicles/aircraft-wheels.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
-import { ServiceZones, serviceZoneList } from '../../economy/service-zones.ts';
-import { EngineSmoke, damageRatio } from '../../vehicles/engine-smoke.ts';
+import { ServiceZones } from '../../economy/service-zones.ts';
+import { EngineSmoke } from '../../vehicles/engine-smoke.ts';
 import { AirRibbons } from '../../vehicles/air-ribbons.ts';
-import { shopColumns } from '../../economy/shop-catalog.ts';
-import { ShopThumbnails } from '../../economy/client/shop-thumbs.ts';
-import {
-  moveTopCursor,
-  resetTopCursor,
-  topViewGroundPoint,
-  topViewPose,
-  TOP_VIEW_HEIGHT,
-  zoomTopView,
-  topViewRay,
-} from '../../vehicles/castor-top-view.ts';
+import { resetTopCursor, TOP_VIEW_HEIGHT, topViewRay } from '../../vehicles/castor-top-view.ts';
 import { CrashEffects } from '../../vehicles/crash-effects.ts';
 import { MissileExhaust } from '../../combat/missile-exhaust.ts';
 import * as THREE from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
-// The game's state on this client: data for what changes, accessors for the rest. The
-// modules moved out of this file receive it as their context (docs/code-structure.md).
+import { withAccessors } from './with-accessors.ts';
+import type { ClientState, LocalPlayer, Untyped } from './client-state.ts';
+// The game's state on this client: data for what changes (`ClientState`), accessors for the
+// rest. The modules moved out of this file receive it as their context (docs/code-structure.md).
+let flightStorage: Storage | undefined;
+try {
+  flightStorage = localStorage;
+} catch {
+  // Private browsing may disable localStorage entirely.
+}
+// `office` is set during start-up below, before anything reads it.
+const state: Omit<ClientState, 'office'> = {
+  flightTuning: loadFlightTuning(flightStorage),
+  me: null,
+  ghost: null,
+  flightStorage,
+  storedPlan: null,
+  solidWorld: null,
+  solidWorldSize: -1,
+  solidWorldFrame: -1,
+  frameIndex: 0,
+  walkWorld: null,
+  walkWorldSize: -1,
+  walkWorldFrame: -1,
+  insectHitboxes: null,
+  joined: false,
+  id: '',
+  snap: null,
+  clockOffset: 0,
+  lastSnap: 0,
+  room: '',
+  pending: false,
+  spectating: false,
+  observationCamera: null,
+  observationRealm: 'office',
+  deathPending: false,
+  localKills: new Set(),
+  localEnemyDamage: new Map(),
+  lastWave: -1,
+  vehicleBusy: false,
+  damageSeen: 0,
+  shotSequence: 0,
+  baseArena: null,
+  baseRevision: -1,
+  baseAudioSeq: 0,
+  boardingOpen: false,
+  boardingBusy: false,
+  boardingSelectionBusy: false,
+  paperContext: '',
+  appearanceIndex: { pilots: null, byId: new Map() },
+  soulArena: null,
+  soulArenaRevision: -1,
+  soulEventSeen: 0,
+  reconnecting: false,
+  identityKey: null,
+  peerMotion: null,
+  signalSince: 0,
+  mouseFire: false,
+  uiWeaponFire: false,
+  mousePrevious: null,
+  aimMouse: null,
+  walkingSight: false,
+  storedAppearance: null,
+  transport: 'udp',
+  nextSync: 0,
+  msgUntil: 0,
+  paperShown: false,
+  paperLingerUntil: 0,
+  paperLingerTimer: 0,
+  soulBody: null,
+  signatureForm: -1,
+  signaturePoints: [],
+  signaturePointer: null,
+  paperSuppressed: true,
+  paperSubmission: null,
+  activeTransfer: null,
+  skyView: false,
+  flightEntry: null,
+  aimedPurgatory: null,
+  stations: [],
+  aimedPost: null,
+  shownPost: null,
+  entryNoticeWave: -1,
+  roundsFired: 0,
+  spitSoundAt: -Infinity,
+  skyTargets: null,
+  skyTargetsFrame: -1,
+  nextRapidImpactReport: 0,
+  rapier: null,
+  frameTargets: null,
+  lastCountdownTick: null,
+  lastSwarmAudioAt: -Infinity,
+  activeSwarmAudioKeys: new Set(),
+  prev: 0,
+  acc: 0,
+  placementKind: 'dca',
+  placingEquipment: false,
+  placementCandidate: null,
+  purchaseBusy: false,
+  placementToken: null,
+  shopThumbs: undefined,
+  crewRenderKey: '',
+  reticleKey: '',
+  deathSequence: null,
+  enteringPurgatory: false,
+};
 // prettier-ignore
-const game = {
+const game = withAccessors(state as ClientState, {
   get jumpPurgatory() { return jumpPurgatory; },
   get keyBindings() { return keyBindings; },
   get placePurchased() { return placePurchased; },
@@ -338,100 +307,6 @@ const game = {
   get mat() { return mat; },
   get updateAimedPost() { return updateAimedPost; },
   get walkerYaw() { return walkerYaw; },
-  flightStorage: undefined,
-  flightTuning: undefined,
-  storedPlan: null,
-  office: undefined,
-  solidWorld: null,
-  solidWorldSize: -1,
-  solidWorldFrame: -1,
-  frameIndex: 0,
-  walkWorld: null,
-  walkWorldSize: -1,
-  walkWorldFrame: -1,
-  me: undefined,
-  insectHitboxes: null,
-  joined: false,
-  id: '',
-  snap: null,
-  clockOffset: 0,
-  lastSnap: 0,
-  room: '',
-  pending: false,
-  spectating: false,
-  observationCamera: null,
-  observationRealm: 'office',
-  deathPending: false,
-  localKills: undefined,
-  localEnemyDamage: undefined,
-  lastWave: -1,
-  vehicleBusy: false,
-  damageSeen: 0,
-  shotSequence: 0,
-  baseArena: null,
-  baseRevision: -1,
-  baseAudioSeq: 0,
-  boardingOpen: false,
-  boardingBusy: false,
-  boardingSelectionBusy: false,
-  paperContext: '',
-  appearanceIndex: undefined,
-  soulArena: null,
-  soulArenaRevision: -1,
-  soulEventSeen: 0,
-  reconnecting: false,
-  identityKey: null,
-  peerMotion: null,
-  signalSince: 0,
-  mouseFire: false,
-  uiWeaponFire: false,
-  mousePrevious: null,
-  aimMouse: null,
-  walkingSight: false,
-  storedAppearance: null,
-  transport: 'udp',
-  nextSync: 0,
-  msgUntil: 0,
-  paperShown: false,
-  paperLingerUntil: 0,
-  paperLingerTimer: 0,
-  soulBody: null,
-  signatureForm: -1,
-  signaturePoints: [],
-  signaturePointer: null,
-  paperSuppressed: true,
-  paperSubmission: null,
-  activeTransfer: null,
-  skyView: false,
-  flightEntry: null,
-  aimedPurgatory: null,
-  stations: [],
-  aimedPost: null,
-  shownPost: null,
-  entryNoticeWave: -1,
-  roundsFired: 0,
-  spitSoundAt: undefined,
-  skyTargets: null,
-  skyTargetsFrame: -1,
-  nextRapidImpactReport: 0,
-  rapier: null,
-  frameTargets: null,
-  lastCountdownTick: null,
-  lastSwarmAudioAt: undefined,
-  activeSwarmAudioKeys: undefined,
-  prev: undefined,
-  acc: 0,
-  placementKind: 'dca',
-  placingEquipment: false,
-  placementCandidate: null,
-  purchaseBusy: false,
-  placementToken: null,
-  ghost: undefined,
-  shopThumbs: undefined,
-  crewRenderKey: '',
-  reticleKey: '',
-  deathSequence: null,
-  enteringPurgatory: false,
   get acceptGround() { return acceptGround; },
   get applyLayout() { return applyLayout; },
   get arrivalSignals() { return arrivalSignals; },
@@ -634,8 +509,10 @@ const game = {
   get vehicleColor() { return vehicleColor; },
   get vel() { return vel; },
   get weaponDirection() { return weaponDirection; },
-};
-const $ = (id) => document.getElementById(id),
+});
+// A page element by id; index.html holds every id the game asks for.
+const $ = <Element extends HTMLElement = HTMLElement>(id: string): Element =>
+    document.getElementById(id) as Element,
   canvas = $('view'),
   scene = new THREE.Scene();
 scene.background = new THREE.Color(OFFICE_HAZE);
@@ -646,12 +523,6 @@ applyOfficeFog(THREE, scene);
 // soon as the browser allows it (first user gesture); old saved settings ignored.
 const audioSettings = { volume: 0.55, muted: false };
 
-try {
-  game.flightStorage = localStorage;
-} catch {
-  // Private browsing may disable localStorage entirely.
-}
-game.flightTuning = loadFlightTuning(game.flightStorage);
 const sound = new GameSound(audioSettings);
 const rewardQueue = new RewardQueue(() => sound.play('dollar', camera.position, { ref: 100000 }));
 setInterval(() => rewardQueue.tick(performance.now()), 40);
@@ -667,7 +538,7 @@ document.addEventListener('visibilitychange', () => {
   sound.visibility(document.hidden);
 });
 addEventListener('pagehide', () => sound.close());
-const renderer = await createRenderer(THREE, canvas);
+const renderer = await createRenderer(THREE, canvas as HTMLCanvasElement);
 const postSelection = new SelectionOutline(THREE, renderer);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
@@ -681,7 +552,7 @@ const zoomScope = () =>
         localPlayer.vehicle?.id,
         localPlayer.seat,
         localPlayer.turret,
-        game.snap?.pilots.find((pilot) => pilot.id === game.id)?.occupation,
+        game.snap?.pilots.find((pilot: Untyped) => pilot.id === game.id)?.occupation,
       ])
     : null;
 camera.position.set(-1.65, 1.05, 2.6);
@@ -697,7 +568,6 @@ const {
   mat,
   box,
   cyl,
-  ball,
   textLabel,
   makePlane,
   makeSpitfire,
@@ -729,15 +599,15 @@ setActiveLayout(
       ? game.storedPlan
       : DEFAULT_LAYOUT_ID,
 );
-game.office = createOffice(THREE, scene, { box, cyl, ball });
+game.office = createOffice(THREE, scene, { box, cyl });
 game.office.bakeShadows(renderer);
 const colliders = game.office.colliders;
 // Swaps the drawn room and its colliders in place (shared arrays keep working).
-function applyLayout(planId) {
+function applyLayout(planId: string) {
   if (!isLayoutId(planId) || planId === game.office.layout.id) return;
   setActiveLayout(planId);
   game.office.dispose();
-  game.office = createOffice(THREE, scene, { box, cyl, ball });
+  game.office = createOffice(THREE, scene, { box, cyl });
   game.office.bakeShadows(renderer);
   game.office.buildDecor(game.rapier);
   colliders.splice(0, colliders.length, ...game.office.colliders, ...purgatory.colliders);
@@ -764,7 +634,7 @@ function solids() {
 // controller (walker-world.ts), refreshed like the ray queries.
 
 function walkers() {
-  if (!game.walkWorld) game.walkWorld = new WalkerWorld(game.rapier);
+  if (!game.walkWorld) game.walkWorld = new WalkerWorld(game.rapier!);
   if (game.walkWorldFrame !== game.frameIndex || game.walkWorldSize !== colliders.length) {
     game.walkWorld.sync(colliders, game.office.decor);
     game.walkWorldFrame = game.frameIndex;
@@ -774,25 +644,30 @@ function walkers() {
 }
 const solidRayOrigin = [0, 0, 0],
   solidRayDirection = [0, 0, 0];
-function solidRayHit(ray, far) {
+function solidRayHit(ray: THREE.Ray, far: number) {
   ray.origin.toArray(solidRayOrigin);
   ray.direction.toArray(solidRayDirection);
   return solids()?.hit(solidRayOrigin, solidRayDirection, far) ?? null;
 }
-function solidRayDistance(ray, far) {
+function solidRayDistance(ray: THREE.Ray, far: number) {
   return solidRayHit(ray, far)?.distance ?? Infinity;
 }
 // Camera clearance (camera-clearance.ts): the nearest solid between a followed point and
 // the wanted eye, in the office or in the purgatory.
 function castCamera() {
-  return (o, d, far) =>
+  return (o: THREE.Vector3Like, d: THREE.Vector3Like, far: number) =>
     solidRayDistance(
       new THREE.Ray(new THREE.Vector3(o.x, o.y, o.z), new THREE.Vector3(d.x, d.y, d.z)),
       far,
     );
 }
 // Chase camera: follows the wanted eye (eased), but never ends behind a solid.
-function followClear(target, wanted, velocity, deltaSeconds) {
+function followClear(
+  target: THREE.Vector3Like,
+  wanted: THREE.Vector3Like,
+  velocity: THREE.Vector3,
+  deltaSeconds: number,
+) {
   const cast = castCamera();
   const eye = clearEye(target, wanted, cast);
   followMoving(camera.position, eye, velocity, 10, deltaSeconds);
@@ -805,7 +680,7 @@ const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPl
 game.me = makePlane('#e3ebc0');
 game.me.scale.setScalar(ACTOR_UNIT);
 game.me.visible = false;
-const trails = [];
+const trails: Untyped[] = [];
 // The insects' hit volumes (sphere for a midge, capsule for the others) in a Rapier world, moved
 // onto their models every frame (insect-hitboxes.ts); only shots look at them.
 
@@ -818,11 +693,11 @@ const groundMotion = new GroundMotionTrack();
 // Prepare animation textures cooperatively before starting the main loop.
 // Awaiting microtasks alone would still freeze the loading screen.
 const midgeVat = renderer.isWebGPURenderer ? await prepareCreatureVat(THREE, MIDGE) : null;
-const walkerVats = {};
+const walkerVats: Record<string, Untyped> = {};
 if (renderer.isWebGPURenderer)
   for (const [type, walker] of Object.entries(WALKERS))
     walkerVats[type] = await prepareCreatureVat(THREE, walker.creature);
-const flyerVats = {};
+const flyerVats: Record<string, Untyped> = {};
 if (renderer.isWebGPURenderer)
   for (const [type, flyer] of Object.entries(FLYERS))
     flyerVats[type] = await prepareCreatureVat(THREE, flyer.creature);
@@ -856,12 +731,12 @@ const swarm = new SwarmView(
   },
   (model) => {
     scene.remove(model);
-    model.traverse((part) => part.geometry?.dispose());
+    model.traverse((part) => (part as THREE.Mesh).geometry?.dispose());
     for (const material of model.userData.disposables || []) material.dispose();
   },
 );
 game.me.position.fromArray(aircraftPose(0).p);
-const localPlayer = {
+const localPlayer: LocalPlayer = {
   selectedVehicle: null,
   selectedSeat: 'pilot',
   flakRange: FLAK.range,
@@ -890,10 +765,8 @@ const localPlayer = {
   landed: false,
   gas: 0.65,
 };
-game.localKills = new Set();
-game.localEnemyDamage = new Map();
 
-const effectSeen = new Set();
+const effectSeen = new Set<string>();
 
 const arrivalSignals = new ArrivalSignals();
 const turretAim = { yaw: 0, pitch: 0.2 };
@@ -914,21 +787,19 @@ const castorTopView = () =>
 const airView = () =>
   localPlayer.airViewOn && localPlayer.vehicle?.type === 'flyingcastor' && !localPlayer.respawnAt;
 
-const basePeople = new Map(),
-  parkedPlanes = new Map();
+const basePeople = new Map();
 // Appearance a pilot picked on the home screen, drawn once its model is loaded
 // (the default meanwhile; humanoid models swap in place when it arrives).
-game.appearanceIndex = { pilots: null, byId: new Map() };
-function appearanceOf(pilotId) {
+function appearanceOf(pilotId: string) {
   const pilots = game.snap?.pilots;
   if (game.appearanceIndex.pilots !== pilots)
     game.appearanceIndex = {
       pilots,
-      byId: new Map((pilots || []).map((p) => [p.id, p.appearance])),
+      byId: new Map((pilots || []).map((pilot: Untyped) => [pilot.id, pilot.appearance])),
     };
   return availableAppearance(game.appearanceIndex.byId.get(pilotId));
 }
-function wearAppearance(model, pilotId) {
+function wearAppearance(model: Untyped, pilotId: string) {
   model?.userData.setAppearance?.(appearanceOf(pilotId));
 }
 function baseIntent() {
@@ -936,11 +807,9 @@ function baseIntent() {
   return { x: i.x, z: -i.z };
 }
 function selfBase() {
-  return game.baseArena?.bodies.find((body) => body.entity === game.id && !body.gone);
+  return game.baseArena?.bodies.find((body: Untyped) => body.entity === game.id && !body.gone);
 }
 const {
-  optimisticExit,
-  chooseVehicle,
   vehicleAction,
   interactVehicle,
   useAimedPost,
@@ -954,7 +823,6 @@ const {
   crash,
   flightPassage,
   heliGunnerView,
-  heliAimPoint,
   turretDirection,
   clampTurretPitch,
   weaponDirection,
@@ -966,11 +834,18 @@ const {
   usableStation,
   postHighlight,
   installationModel,
-  assignedBay,
 } = createBoarding(game);
 
 // Shared ground camera: yaw is world-space in both scenes; baseIntent maps back to deck coordinates.
-const groundView = {
+const groundView: {
+  yaw: number;
+  pitch: number;
+  distance: number;
+  scene: string;
+  pointer: number | null;
+  x: number;
+  y: number;
+} = {
   yaw: 0,
   pitch: GROUND_VIEW_PITCH,
   distance: GROUND_VIEW_DISTANCE.initial,
@@ -987,8 +862,8 @@ function groundActive() {
       localPlayer.turret >= 0 ||
       !!localPlayer.respawnAt) &&
     !sheetOpen('papers') &&
-    !$('changelogDialog').open &&
-    !$('waveCouncil').open &&
+    !$<HTMLDialogElement>('changelogDialog').open &&
+    !$<HTMLDialogElement>('waveCouncil').open &&
     !sheetOpen('bedPanel') &&
     !sheetOpen('purchasePanel') &&
     $('flightSettingsPanel').classList.contains('hidden') &&
@@ -1001,20 +876,14 @@ const {
   soulIntent,
   renderPurgatory,
   openPurgatoryPapers,
-  soulBoardingPosts,
   updateAimedPurgatory,
-  soulSlot,
-  soulImpact,
   jumpPurgatory,
   physicalPurgatory,
-  purgatoryTargets,
-  skyBoxes,
   nearestSkyHit,
   skyBlastHits,
   reportSkyHits,
   enterPurgatory,
   soulInsect,
-  staffSouls,
   observedPurgatory,
 } = createPurgatoryFrame(game);
 
@@ -1041,7 +910,7 @@ const {
   onWindowKeydown,
 } = createInput(game);
 
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
   canvas.addEventListener(type, (event) => {
     if (groundView.pointer === event.pointerId) groundView.pointer = null;
   });
@@ -1060,18 +929,18 @@ canvas.addEventListener(
 );
 // One person on foot, whatever the world (office or purgatories): same model,
 // size, facing, gait, footsteps and camera, from scale.ts WALK_WORLDS.
-function makeWalker(entity, world) {
+function makeWalker(entity: string, world: WalkWorld) {
   const g = humanoid(entity === game.id ? '#d5ef73' : '#8bc9d6', false, appearanceOf(entity));
   g.scale.setScalar(humanoidScale(world));
   g.userData.walkWorld = world;
   return g;
 }
-function walkerYaw(world, face) {
+function walkerYaw(world: WalkWorld, face: number) {
   return world.mirrorZ ? Math.PI - face : face;
 }
 // Turns the model toward the body's facing and plays its animation; returns the
 // ground speed in m/s. `state`: { falling, parachute } (character-model.ts).
-function poseWalker(g, body, deltaSeconds, state = {}) {
+function poseWalker(g: Untyped, body: Untyped, deltaSeconds: number, state: Untyped = {}) {
   const world = g.userData.walkWorld;
   wearAppearance(g, body.entity);
   g.rotation.y = turnToward(g.rotation.y, walkerYaw(world, body.face || 0), deltaSeconds);
@@ -1081,16 +950,21 @@ function poseWalker(g, body, deltaSeconds, state = {}) {
 }
 const STEP_MIN_SPEED = 1.1, // m/s
   STEP_STRIDE = 1.76; // metres between two footstep sounds
-function walkerSteps(body, speed, at, key, ref) {
+function walkerSteps(body: Untyped, speed: number, at: XYZ, key: string, ref?: number) {
   if (footstepsAudible(body, speed, STEP_MIN_SPEED))
     sound.play('step', at, { key, cooldown: Math.max(0.18, STEP_STRIDE / speed), ref });
 }
 
-const walkRelay = { epoch: null, seq: 0, events: 0, pending: [] };
+const walkRelay: { epoch: unknown; seq: number; events: number; pending: Untyped[] } = {
+  epoch: null,
+  seq: 0,
+  events: 0,
+  pending: [],
+};
 function groundReport() {
   const a = localPlayer.respawnAt ? game.soulArena : localPlayer.onFoot ? game.baseArena : null;
   if (!a) return null;
-  const self = a.bodies.find((body) => body.entity === game.id && !body.gone);
+  const self = a.bodies.find((body: Untyped) => body.entity === game.id && !body.gone);
   if (!self) return null;
   return {
     epoch: a.epoch,
@@ -1100,26 +974,26 @@ function groundReport() {
     npcs:
       a.host === game.id
         ? a.bodies
-            .filter((body) => body.kind === 'enemy' && (body.served > 0 || body.gone))
+            .filter((body: Untyped) => body.kind === 'enemy' && (body.served > 0 || body.gone))
             .map(bodyMotion)
         : [],
   };
 }
-function acceptGround(snapshot, previous, purg = false) {
+function acceptGround(snapshot: Untyped, previous: Untyped, purg = false) {
   const a = mergeOwnedArena(snapshot, previous, game.id);
   if (purg) {
     if (walkRelay.epoch !== a.epoch) {
       walkRelay.epoch = a.epoch;
       walkRelay.seq = 0;
-      walkRelay.events = Math.max(0, ...(snapshot.events || []).map((e) => e.id));
+      walkRelay.events = Math.max(0, ...(snapshot.events || []).map((event: Untyped) => event.id));
       walkRelay.pending = [];
     }
-    const actor = snapshot.bodies.find((body) => body.entity === game.id);
-    walkRelay.pending = walkRelay.pending.filter((e) => e.seq > (actor?.impactSeq || 0));
+    const actor = snapshot.bodies.find((body: Untyped) => body.entity === game.id);
+    walkRelay.pending = walkRelay.pending.filter((impact) => impact.seq > (actor?.impactSeq || 0));
   }
   return a;
 }
-function remoteBodies(a, scene) {
+function remoteBodies(a: Untyped, scene: 'base' | 'soul') {
   for (const body of a.bodies) {
     if (body.kind !== 'player' || body.entity === game.id) continue;
     const state = remoteMotion({ id: body.entity, state: null }),
@@ -1141,16 +1015,12 @@ const serverClock = new ServerClock();
 const localShots = new Map();
 
 const motionTracks = new Map();
-const { networkStatus, api, openConnection, reconnect, action, track } = createConnection(game);
+const { networkStatus, api, action, track } = createConnection(game);
 
 const {
   fireRapidDca,
   displayedShots,
-  finishHeavy,
   trackTankShots,
-  showHeavyImpact,
-  flushPierces,
-  flushBounces,
   damageEnemy,
   solidTargets,
   sentryShotVisual,
@@ -1166,14 +1036,13 @@ const {
   blastPilotPositions,
 } = createCombatFrame(game);
 
-function remoteMotion(p) {
+function remoteMotion(p: Untyped) {
   return motionTracks.get(p.id)?.sample(performance.now()) || p.state;
 }
 const vel = new THREE.Vector3(0, 0, 0),
   omega = new THREE.Vector3(),
-  keys = {},
-  spawnPos = new THREE.Vector3(-48, 16, 62),
-  upWorld = new THREE.Vector3(0, 1, 0);
+  keys: Record<string, boolean> = {},
+  spawnPos = new THREE.Vector3(-48, 16, 62);
 
 const mouseDirection = new THREE.Vector3(0, 0, -1),
   mouseCameraQ = new THREE.Quaternion();
@@ -1233,8 +1102,8 @@ function canCapture() {
     game.joined &&
     !game.spectating &&
     !sheetOpen('papers') &&
-    !$('changelogDialog').open &&
-    !$('waveCouncil').open &&
+    !$<HTMLDialogElement>('changelogDialog').open &&
+    !$<HTMLDialogElement>('waveCouncil').open &&
     $('shop').classList.contains('hidden') &&
     $('flightSettingsPanel').classList.contains('hidden') &&
     $('bank').classList.contains('hidden') &&
@@ -1281,11 +1150,11 @@ const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } = createH
 updateControlHUD();
 const params = new URLSearchParams(location.search);
 if (params.has('room'))
-  $('code').value = params
-    .get('room')
+  $<HTMLInputElement>('code').value = params
+    .get('room')!
     .replace(/[^a-z0-9]/gi, '')
     .slice(0, 10);
-$('name').value = localStorage.getItem('moucheron-name') || '';
+$<HTMLInputElement>('name').value = localStorage.getItem('moucheron-name') || '';
 
 try {
   game.storedAppearance = localStorage.getItem('moucheron-appearance');
@@ -1356,7 +1225,7 @@ const groundDefenseUI = new GroundDefenseUI({
       );
       return true;
     } catch (error) {
-      notify(error.message, 3);
+      notify((error as Error).message, 3);
       return false;
     }
   },
@@ -1375,7 +1244,7 @@ mountChangelog({
   },
 });
 {
-  const report = renderInfo(THREE, renderer).join('\n');
+  const report = renderInfo(THREE, renderer as Parameters<typeof renderInfo>[1]).join('\n');
   $('renderInfoText').textContent = report;
   $('renderInfoCopy').onclick = async () => {
     try {
@@ -1405,14 +1274,14 @@ addEventListener('keyup', (event) => {
   keyBindings.delete(event.code);
 });
 addEventListener('blur', clearControls);
-for (const b of document.querySelectorAll('[data-key]')) {
+for (const b of document.querySelectorAll<HTMLElement>('[data-key]')) {
   b.onpointerdown = (e) => {
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
     if (!canCapture()) return;
-    keys[b.dataset.key] = true;
+    keys[b.dataset.key!] = true;
   };
-  b.onpointerup = b.onpointercancel = () => (keys[b.dataset.key] = false);
+  b.onpointerup = b.onpointercancel = () => (keys[b.dataset.key!] = false);
 }
 
 setInterval(async () => {
@@ -1424,7 +1293,7 @@ setInterval(async () => {
     performance.now() < game.nextSync
   )
     return;
-  if (globalThis.MOUCHERON_UDP && game.peerMotion?.closed) return;
+  if (game.peerMotion instanceof UdpClient && game.peerMotion.closed) return;
   game.pending = true;
   game.nextSync = performance.now() + (localPlayer.respawnAt || localPlayer.onFoot ? 100 : 250);
   try {
@@ -1450,7 +1319,7 @@ setInterval(async () => {
     );
   } catch (error) {
     // A refused burst (429) is not a lost connection: the next sync retries.
-    if (error.status === 429 || game.reconnecting) return;
+    if ((error as { status?: number }).status === 429 || game.reconnecting) return;
     $('net').textContent = globalThis.MOUCHERON_UDP
       ? '● CONNEXION INTERROMPUE — RECHARGEZ'
       : '● RECONNEXION…';
@@ -1465,7 +1334,7 @@ setInterval(() => {
   if (game.joined) game.peerMotion?.measure().catch(() => {});
 }, 2000);
 addEventListener('pagehide', () =>
-  game.peerMotion?.leave ? game.peerMotion.leave() : game.peerMotion?.stop(),
+  game.peerMotion instanceof UdpClient ? game.peerMotion.leave() : game.peerMotion?.stop(),
 );
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden)
@@ -1473,27 +1342,20 @@ document.addEventListener('visibilitychange', () => {
       if (a) a.time = Math.max(a.time, Date.now() + game.clockOffset);
 });
 
-function notify(m, t = 2) {
+function notify(m: string, t = 2) {
   $('notice').textContent = m;
   game.msgUntil = performance.now() + t * 1000;
 }
-const {
-  startDeathSequence,
-  endDeathSequence,
-  submitDeath,
-  respawn,
-  deathPoint,
-  disposeCorpse,
-  freezeObservation,
-} = createLife(game);
+const { endDeathSequence, submitDeath, respawn, disposeCorpse, freezeObservation } =
+  createLife(game);
 
 setInterval(() => {
   if (game.deathPending) submitDeath();
 }, 1500);
 // Paper dossier state.
 
-const sig = $('signature'),
-  ink = sig.getContext('2d');
+const sig = $<HTMLCanvasElement>('signature'),
+  ink = sig.getContext('2d')!;
 sig.onpointerdown = (e) => {
   e.preventDefault();
   if (game.boardingBusy || game.boardingSelectionBusy || game.signaturePointer !== null) return;
@@ -1541,8 +1403,6 @@ $('paperClose').onclick = (event) => {
   renderPaper();
   if (event?.isTrusted) captureMouse();
 };
-$('signSubmit').onclick = submitPaper;
-
 const {
   paperInkHint,
   paperSource,
@@ -1552,11 +1412,10 @@ const {
   chooseEquipment,
   toggleShop,
   renderShop,
-  shopPicture,
-  shopCard,
   renderDeliveries,
   toggleBank,
 } = createEconomyFrame(game);
+$('signSubmit').onclick = submitPaper;
 
 const contractBook = new ContractBook();
 const documents = Object.fromEntries(
@@ -1581,13 +1440,14 @@ const purgScene = purgatory.place,
 colliders.push(...purgColliders);
 const officeLook = { background: scene.background, fog: scene.fog, fogNode: scene.fogNode };
 
-function setSkyView(on) {
+function setSkyView(on: boolean) {
   if (on === game.skyView) return;
   game.skyView = on;
   purgatory.place.visible = on;
   game.office.root.visible = !on;
   for (const light of scene.children)
-    if (light.isHemisphereLight || light.isDirectionalLight) light.visible = !on;
+    if (light instanceof THREE.HemisphereLight || light instanceof THREE.DirectionalLight)
+      light.visible = !on;
   scene.background = on ? purgatory.look.background : officeLook.background;
   scene.fog = on ? purgatory.look.fog : officeLook.fog;
   scene.fogNode = on ? purgatory.look.fogNode : officeLook.fogNode;
@@ -1601,7 +1461,7 @@ const souls = new SoulView(
   (body) => {
     const model =
       body.kind === 'player'
-        ? makeWalker(body.entity, WALK_WORLDS.purgatory)
+        ? makeWalker(body.entity!, WALK_WORLDS.purgatory)
         : soulInsect(body.enemyType);
     purgScene.add(model);
     return model;
@@ -1611,14 +1471,15 @@ const souls = new SoulView(
     model.traverse((part) => {
       // The player character's geometry and texture are shared by everyone.
       if (part.userData.meshyShared) return;
-      part.geometry?.dispose();
-      part.material?.map?.dispose();
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      mesh.geometry?.dispose();
+      mesh.material?.map?.dispose();
     });
   },
 );
 const soulStatus = new InsectStatus(THREE, purgScene, { scale: PURGATORY_FRAME.unit });
 /** World position of a point of the purgatory arena, `up` local units above its floor. */
-const purgWorld = (p, up = 0) =>
+const purgWorld = (p: { x: number; z: number }, up = 0) =>
   arenaWorld(PURGATORY_FRAME, {
     x: p.x,
     z: p.z,
@@ -1631,12 +1492,13 @@ const purgWorld = (p, up = 0) =>
 const purgatoryPosts = [
   {
     object: purgatory.guard,
-    usable: (body) => !body.vip && nearVipGuard(body) && !vipUI.opened,
+    usable: (body: Untyped) => !body.vip && nearVipGuard(body) && !vipUI.opened,
     use: openVipPass,
   },
-  ...['desk', 'vip'].map((window) => ({
+  ...(['desk', 'vip'] as const).map((window) => ({
     object: purgatory.clipboards[window],
-    usable: (body) => !sheetOpen('papers') && clipboardWindow(game.soulArena, body) === window,
+    usable: (body: Untyped) =>
+      !sheetOpen('papers') && clipboardWindow(game.soulArena, body) === window,
     use: openPurgatoryPapers,
   })),
 ];
@@ -1647,7 +1509,7 @@ const purgatoryRay = new THREE.Raycaster();
 const boardingPosts = new Map();
 // The queue's places that are animated (arena units from the desk): the rest stand still.
 const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
-const turrets = [];
+const turrets: Untyped[] = [];
 
 $('vehicleInteract').onclick = interactVehicle;
 $('parachuteToggle').onclick = () => {
@@ -1655,7 +1517,7 @@ $('parachuteToggle').onclick = () => {
 };
 $('turretFire').onpointerdown = (e) => {
   e.preventDefault();
-  e.currentTarget.setPointerCapture(e.pointerId);
+  $('turretFire').setPointerCapture(e.pointerId);
   game.uiWeaponFire = true;
 };
 $('turretFire').onpointerup = $('turretFire').onpointercancel = () => (game.uiWeaponFire = false);
@@ -1699,9 +1561,10 @@ const fleet = new FleetView(
   (id, model) => {
     scene.remove(model);
     model.traverse((part) => {
-      part.geometry?.dispose();
-      part.material?.map?.dispose();
-      part.material?.dispose?.();
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      mesh.geometry?.dispose();
+      mesh.material?.map?.dispose();
+      mesh.material?.dispose?.();
     });
     airRibbons.forget(id);
     for (const key of [...postHighlights.keys()])
@@ -1731,13 +1594,12 @@ const { bullet, emitBullet, shoot } = createGunfire(game);
 // Rounds this player has fired, in the order they left (reported in the motion state).
 
 // Ricochets off moving surfaces (tank, beetle), reported for the other players for a short while.
-const recentSkids = [];
+const recentSkids: { at: number; entry: number[] }[] = [];
 const SKID_REPORT_MS = 600;
 const tracerPool = new TracerPool(THREE, scene, 256, {
   instanced: renderer.isWebGPURenderer === true,
 });
 const gunSalvos = new GunSalvos();
-game.spitSoundAt = -Infinity;
 const aircraftFire = new AircraftFire(
   (request) => api('aircraft-fire', { id: game.id, ...request }),
   () => {
@@ -1749,7 +1611,7 @@ const aircraftFire = new AircraftFire(
       localPlayer.vehicle.state.hp <= 0
     )
       return null;
-    const self = game.snap?.pilots.find((pilot) => pilot.id === game.id);
+    const self = game.snap?.pilots.find((pilot: Untyped) => pilot.id === game.id);
     if (self?.life !== 'alive') return null;
     return JSON.stringify([
       game.room,
@@ -1771,7 +1633,7 @@ const aircraftFire = new AircraftFire(
 
 // A shell's blast (src/combat/client/explosion.ts).
 const explosion = createExplosion(game);
-const rapidImpacts = [];
+const rapidImpacts: Untyped[] = [];
 
 // Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
 // drives (docs/physics-engine.md).
@@ -1781,7 +1643,6 @@ const rapidImpacts = [];
 
 // Vehicles and pilots a shot can hit, prepared once per frame (matrices, solid
 // meshes, padded box) instead of once per projectile and per slice.
-const projectileRay = new THREE.Raycaster();
 
 // The material a bullet meets and the surface normal there, for the ricochet decision.
 // One slice of every live trail (src/combat/client/projectile-step.ts).
@@ -1789,14 +1650,12 @@ const stepProjectileSlice = createProjectileStep(game);
 
 const { physics } = createPilotStep(game);
 
-const radar = $('radar').getContext('2d');
+const radar = $<HTMLCanvasElement>('radar').getContext('2d')!;
 
-game.lastSwarmAudioAt = -Infinity;
-game.activeSwarmAudioKeys = new Set();
 const { updateAudio } = createAudioFrame(game);
 
 game.prev = performance.now();
-const powerText = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+const powerText = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
 function updateCountdown() {
   const seconds = Math.max(
     0,
@@ -1804,7 +1663,7 @@ function updateCountdown() {
   );
   waveCouncil.countdown(seconds);
   if (game.snap?.phase !== 'prep') {
-    $('start').disabled = false;
+    $<HTMLButtonElement>('start').disabled = false;
     return;
   }
   $('phaseText').textContent = game.snap.mission_started
@@ -1813,12 +1672,12 @@ function updateCountdown() {
   $('start').textContent = !game.snap.mission_started
     ? 'Lancer la partie →'
     : 'Lancer la vague maintenant →';
-  $('start').disabled = !!game.snap.mission_started && !game.snap.preparation;
+  $<HTMLButtonElement>('start').disabled = !!game.snap.mission_started && !game.snap.preparation;
 }
 const meView = new RenderInterpolation();
 const meTarget = {
   read: () => [...game.me.position.toArray(), ...game.me.quaternion.toArray()],
-  write: (p) => {
+  write: (p: number[]) => {
     game.me.position.set(p[0], p[1], p[2]);
     game.me.quaternion.set(p[3], p[4], p[5], p[6]);
   },
@@ -1836,9 +1695,12 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const ghosts = {
+const ghosts: Record<string, THREE.Object3D> = {
   ...Object.fromEntries(
-    Object.keys(FIXED_DCA).map((kind) => [kind, makeFixedDca(THREE, { kind })]),
+    Object.keys(FIXED_DCA).map((kind) => [
+      kind,
+      makeFixedDca(THREE, { kind: kind as FixedDcaKind }),
+    ]),
   ),
   refuel: installationModel({ kind: 'refuel', x: 0, y: 0, z: 0 }),
   radar: installationModel({ kind: 'radar', x: 0, y: 0, z: 0 }),
@@ -1849,11 +1711,11 @@ const ghosts = {
 };
 game.ghost = ghosts.dca;
 for (const [kind, model] of Object.entries(ghosts)) {
-  if (VEHICLES[kind]) model.scale.setScalar(vehicleUnit(kind));
+  if (kind in VEHICLES) model.scale.setScalar(vehicleUnit(kind));
   if (isFixedDca(kind)) scene.add(model);
   model.visible = false;
   model.traverse((o) => {
-    if (o.isMesh) {
+    if (o instanceof THREE.Mesh) {
       o.material = o.material.clone();
       o.material.transparent = true;
       o.material.opacity = 0.45;
@@ -1876,7 +1738,7 @@ function heavenRefuses() {
 $('shopOpen').onclick = toggleShop;
 $('shopClose').onclick = toggleShop;
 
-const fallingEnemies = [];
+const fallingEnemies: Untyped[] = [];
 
 const deliveryModels = new Map();
 
@@ -1884,7 +1746,6 @@ const {
   activeMissile,
   useHeliMissile,
   nextHeavyTime,
-  launchVehicle,
   launchLocal,
   noteTankShot,
   fireHeavy,
@@ -1893,9 +1754,10 @@ const {
 } = createHeavyWeapons(game);
 
 const predictedReloads = new Map();
-const reloadKey = (vehicle, weapon) => vehicle.id + ':' + heavyLane(weapon);
+const reloadKey = (vehicle: Untyped, weapon: string) => vehicle.id + ':' + heavyLane(weapon);
 const reloadNow = () => serverClock.now(performance.now()) ?? Date.now() + game.clockOffset;
-const predictedReadyAt = (vehicle, weapon) => predictedReloads.get(reloadKey(vehicle, weapon)) || 0;
+const predictedReadyAt = (vehicle: Untyped, weapon: string) =>
+  predictedReloads.get(reloadKey(vehicle, weapon)) || 0;
 // Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the shell
 // leaves the displayed muzzle at once, flies and collides in this browser, and
 // its impact (damage included, friends too) is reported to the server, which
@@ -1960,7 +1822,7 @@ const debugTools = new DebugTools({
       accept(await api('lab', { id: game.id, epoch: game.snap.base.epoch, ...body }));
       return true;
     } catch (error) {
-      notify(error.message, 3);
+      notify((error as Error).message, 3);
       return false;
     }
   },
@@ -1979,8 +1841,12 @@ const debugTools = new DebugTools({
     $('shop').classList.add('hidden');
     captureMouse();
   },
-  names: Object.fromEntries(Object.entries(ENEMY_TYPES).map(([k, e]) => [k, e.name])),
-  grounded: Object.fromEntries(Object.entries(ENEMY_TYPES).map(([k, e]) => [k, !!e.ground])),
+  names: Object.fromEntries(
+    Object.entries(ENEMY_TYPES).map(([type, enemy]) => [type, enemy.name]),
+  ) as Record<EnemyType, string>,
+  grounded: Object.fromEntries(
+    Object.entries(ENEMY_TYPES).map(([type, enemy]) => [type, !!enemy.ground]),
+  ) as Record<EnemyType, boolean>,
   symbols: speciesSymbols,
   sentryRange: SENTRY.range,
 });
@@ -1992,7 +1858,7 @@ const debugTools = new DebugTools({
 const physicsOverlay = new PhysicsOverlay(THREE, scene);
 // The enemies' hit volumes ("Volumes" view), drawn from their Rapier world.
 const hitVolumesOverlay = new PhysicsOverlay(THREE, scene);
-const views = { volumes: false, physics: false };
+const views: Record<string, boolean> = { volumes: false, physics: false };
 function setupViewToggles() {
   for (const [key, id] of [
     ['volumes', 'viewVolumes'],
@@ -2029,7 +1895,8 @@ function updateDebugTools() {
   physicsOverlay.update(physicsRigs(), game.joined && views.physics);
   if (debugTools.active && !lab) debugTools.cancel();
   else if (debugTools.active) debugTools.render();
-  hitVolumesOverlay.update(on && insectBoxes() ? [insectBoxes()] : [], on);
+  const hitboxes = insectBoxes();
+  hitVolumesOverlay.update(on && hitboxes ? [hitboxes] : [], on);
   debugTools.showRanges(game.snap?.groundDefense?.structures, on);
   debugTools.showColliders(colliders, on, game.office.decorWire);
   if (game.snap)
@@ -2105,7 +1972,7 @@ function vipSelf() {
   if (!localPlayer.respawnAt || game.spectating) return null;
   return (
     game.soulArena?.bodies.find(
-      (body) => body.kind === 'player' && body.entity === game.id && !body.gone,
+      (body: Untyped) => body.kind === 'player' && body.entity === game.id && !body.gone,
     ) || null
   );
 }
@@ -2120,7 +1987,7 @@ const upgradeUI = new UpgradeUI({
       epoch: game.snap.base.epoch,
       ground: groundReport(),
       action: 'upgrade',
-      target: upgradeUI.turret.id,
+      target: upgradeUI.turret!.id,
       variant: upgradeUI.variant(),
     }),
   accept,
@@ -2163,7 +2030,7 @@ const purchaseUI = new PurchaseUI({
   onClose: () => {
     renderPaper();
     const order = game.snap?.purchases?.find(
-      (purchase) => purchase.token === purchaseUI.request && purchase.owner === game.id,
+      (purchase: Untyped) => purchase.token === purchaseUI.request && purchase.owner === game.id,
     );
     if (order && !purchaseUI.invalidated) beginPlacement(order);
     else {
@@ -2175,11 +2042,11 @@ const purchaseUI = new PurchaseUI({
 });
 
 // Gauge bars are plain boxes: native <progress> ignores a 4 px height in most browsers.
-function setBar(element, value, max) {
+function setBar(element: HTMLElement, value: number, max: number) {
   const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
-  element.firstElementChild.style.width = ratio * 100 + '%';
+  (element.firstElementChild as HTMLElement).style.width = ratio * 100 + '%';
 }
-function setGaugeLabel(element, label, value) {
+function setGaugeLabel(element: HTMLElement, label: string, value: string) {
   const strong = document.createElement('strong');
   strong.textContent = value;
   element.replaceChildren(label, strong);
@@ -2196,7 +2063,7 @@ const lastSelfPosition = new THREE.Vector3();
 function trackSelfPosition() {
   if (game.spectating) return;
   if (localPlayer.respawnAt) {
-    const b = game.soulArena?.bodies.find((body) => body.entity === game.id && !body.gone);
+    const b = game.soulArena?.bodies.find((body: Untyped) => body.entity === game.id && !body.gone);
     if (b) lastSelfPosition.copy(purgWorld(b)).setY(b.y ?? PURGATORY_FRAME.originY);
     return;
   }
@@ -2207,10 +2074,10 @@ function trackSelfPosition() {
 const { updateDeathSequence } = createDeathSequence(game);
 
 // Life bars of Saint Pierre and the guard: hurt at their posts, or as souls in the queue.
-function staffStatus(arena, view, now, keep) {
+function staffStatus(arena: Untyped, view: Untyped, now: number, keep: Untyped) {
   for (const role of STAFF_ROLES) {
     const anchor = role === 'saint' ? purgatory.saint : purgatory.guard;
-    const soul = arena?.bodies.find((body) => !body.gone && body.enemyType === role);
+    const soul = arena?.bodies.find((body: Untyped) => !body.gone && body.enemyType === role);
     const staff = game.snap?.staff?.[role];
     if (soul) {
       soulStatus.update(soul.id, anchor, soul.health, STAFF_HP, view, now / 1000);
@@ -2249,7 +2116,7 @@ function warmShaders() {
 // the Rapier physics engine (4 MB), which the Castor cannot be driven without.
 const characterReady = loadCharacter(appearancePicker.value).then(
   () =>
-    new Promise((resolve) =>
+    new Promise<void>((resolve) =>
       requestAnimationFrame(() => {
         try {
           warmShaders();
@@ -2266,3 +2133,4 @@ const rapierReady = loadRapier(() => import('@dimforge/rapier3d-compat')).then((
   game.office.buildDecor(RAPIER);
 });
 export const homeReady = Promise.all([characterReady, rapierReady]).then(() => {});
+export type ClientGame = typeof game;

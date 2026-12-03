@@ -175,6 +175,14 @@ Prochaines tranches, dans l'ordre :
    est vérifié contre `CommandHandler`. Le compilateur a trouvé `releaseSoul` appelé sans âme
    (corps resté dans l'arène), `Solid` et `Collider` décrivant la même chose (unifiés) et
    `CrowdEnemy.dummy` mal typé.
+   En 6i, côté client, `client.js` devient `client.ts` : les données de `game` sont typées
+   par `ClientState` (`src/app/client/client-state.ts`, avec `LocalPlayer`), ses accesseurs
+   par déduction, et les modules `*-frame.ts` reçoivent `ctx: ClientGame` au lieu de `any`.
+   L'instantané du serveur reste `Untyped`. Le compilateur a trouvé le largage du Castor
+   volant cassé depuis la #367 (`airdropSurface` recevait la liste des solides au lieu de la
+   requête `SolidQuery`), le bouton « Signer » branché avant la création de `submitPaper`
+   (donc inerte), un argument `ball` mort et environ 130 imports et liaisons inutilisés.
+   Suite : un contexte étroit par module (`Pick<ClientGame, …>`), puis l'instantané typé.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

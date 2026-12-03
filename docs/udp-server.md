@@ -179,7 +179,7 @@ Les commandes en cours au moment de la coupure sont perdues.
 ## Secours TCP (WebSocket)
 
 Le navigateur essaie toujours l'UDP d'abord. Si les canaux ne s'ouvrent pas en
-5 s (`UDP_OPEN_MS`, `src/app/client/client.js`), il ouvre un WebSocket sur `/ws` (même
+5 s (`UDP_OPEN_MS`, `src/app/client/client.ts`), il ouvre un WebSocket sur `/ws` (même
 domaine, même proxy HTTPS) avec le même protocole : trames texte pour les
 commandes et réponses, trames binaires pour les mouvements. Session, reprise,
 limites et lots de mouvements sont les mêmes ; joueurs TCP et UDP partagent la

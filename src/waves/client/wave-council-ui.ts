@@ -21,6 +21,7 @@ export interface CouncilSnapshot {
 interface CouncilElement {
   textContent: string | null;
   hidden: boolean;
+  click(): void;
   onclick: ((this: unknown, event?: unknown) => unknown) | null;
   append(...nodes: CouncilElement[]): void;
   replaceChildren(...nodes: CouncilElement[]): void;

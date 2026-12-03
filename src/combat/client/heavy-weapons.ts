@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { HEAVY } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
 import * as THREE from 'three/webgpu';
@@ -10,7 +11,7 @@ import { heavyReadyAt } from './reload-hud.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 
 /** What these functions read from the game: accept, api, baseArena, canCapture, clockOffset, controlFocus, currentRoster, detonateLocalMissile, displayedShots, fleet, groundMotion, gunKicks, id, joined, keys, kickSeen, localKills, localMotion, localPlayer, localShots, makeBomb, me, missileExhaust, notify, ordnanceModels, predictedReadyAt, predictedReloads, reloadKey, reloadNow, remoteMotion, rocketSides, scene, serverClock, SHELL_COLORS, shotSequence, snap, solids, sound, updateLocalHeavy, vel, weaponDirection. */
-export function createHeavyWeapons(ctx: any) {
+export function createHeavyWeapons(ctx: ClientGame) {
   function activeMissile() {
     for (const shot of ctx.localShots.values())
       if (shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id) return shot;

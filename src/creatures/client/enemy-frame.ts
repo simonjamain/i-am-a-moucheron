@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { REFERENCE } from '../../common/scale.ts';
@@ -8,7 +9,7 @@ import { insectScale } from '../insect-status.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 
 /** What these functions read from the game: $, camera, clockOffset, currentRoster, disposeCorpse, entryNoticeWave, fallingEnemies, groundMotion, insect, insectBoxes, insectStatus, localEnemyDamage, localKills, localPlayer, notify, serverClock, snap, solids, sound, swarm, walkerBatch. */
-export function createEnemyFrame(ctx: any) {
+export function createEnemyFrame(ctx: ClientGame) {
   function enemies(now: any) {
     if (!ctx.snap) return;
     // Smoothed, monotonic server time: re-anchoring on each reply made swarms

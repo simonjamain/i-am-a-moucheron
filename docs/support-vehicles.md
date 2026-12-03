@@ -38,7 +38,7 @@ assisté de jeu sur un corps Rapier (`src/vehicles/heli-physics.ts`), pas une si
   axe pendant l'appui ; la souris garde l'axe non forcé. Les touches opposées se
   neutralisent, les alias ne se cumulent pas.
 - Au relâchement de Maj/Ctrl, le collectif revient au neutre : l'assistance tient le
-  stationnaire et freine progressivement. `heliCollective` (`src/app/client/client.js`) garde
+  stationnaire et freine progressivement. `heliCollective` (`src/app/client/client.ts`) garde
   l'état du pilote local entre les réponses réseau et part dans le mouvement.
 - Menu, perte de focus ou pointeur non capturé neutralisent toutes les commandes.
 - Sans carburant ou sans pilote, il ne reste que la gravité ; un choc à plus de 8 m/s

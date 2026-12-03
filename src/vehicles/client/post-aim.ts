@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { PostHighlight } from '../post-highlight.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
 import { SIGNAL_COLOR } from '../post-highlight.ts';
@@ -12,7 +13,7 @@ import { upgradeInReach } from '../../defenses/ground-sentry.ts';
 import { vehicleAccess } from '../fleet.ts';
 
 /** What these functions read from the game: $, bankUI, bedUI, camera, canvas, fleet, groundDefenseUI, localPlayer, postHighlight, postHighlights, postRay, postSelection, purchaseUI, selfBase, stationSphere, TURRET_AIM_RADIUS, turrets, upgradeUI, usableStation, vipUI. */
-export function createPostAim(ctx: any) {
+export function createPostAim(ctx: ClientGame) {
   function updateAimedPost() {
     const body = ctx.selfBase();
     let next: any = null;
@@ -36,8 +37,8 @@ export function createPostAim(ctx: any) {
       ctx.camera.updateMatrixWorld();
       ctx.postRay.setFromCamera(
         new THREE.Vector2(
-          free ? ((ctx.aimMouse[0] - rect.left) / rect.width) * 2 - 1 : 0,
-          free ? 1 - ((ctx.aimMouse[1] - rect.top) / rect.height) * 2 : 0,
+          free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
+          free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
         ),
         ctx.camera,
       );
@@ -119,7 +120,7 @@ export function createPostAim(ctx: any) {
       if (!highlight) {
         highlight = new PostHighlight(
           THREE,
-          ctx.fleet.modelOf(next.vehicle.id),
+          ctx.fleet.modelOf(next.vehicle.id)!,
           SEAT_POSTS[next.vehicle.type].find((post: any) => post.seats[0] === next.seat)!,
         );
         ctx.postHighlights.set(key, highlight);
@@ -152,8 +153,8 @@ export function createPostAim(ctx: any) {
     if (taken) {
       label.textContent = names.filter(Boolean).join(', ') || 'Occupé';
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
-      label.style.left = (free ? ctx.aimMouse[0] : innerWidth / 2) + 'px';
-      label.style.top = (free ? ctx.aimMouse[1] : innerHeight / 2) + 'px';
+      label.style.left = (free ? free[0] : innerWidth / 2) + 'px';
+      label.style.top = (free ? free[1] : innerHeight / 2) + 'px';
     }
   }
   return { updateAimedPost };

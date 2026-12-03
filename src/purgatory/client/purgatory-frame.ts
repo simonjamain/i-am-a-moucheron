@@ -1,10 +1,12 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import { MAP } from '../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
 import { PostHighlight } from '../../vehicles/post-highlight.ts';
 import { STAFF_ROLES } from '../purgatory-queue.ts';
-import { SkyTargets } from '../../combat/sky-targets.ts';
+import { SkyTargets, type SkyTarget } from '../../combat/sky-targets.ts';
+import type { InsectId } from '../../creatures/insect-hitboxes.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
@@ -18,7 +20,7 @@ import { stepWalker } from '../../office/sortie.ts';
 import { walkSpeed } from '../../common/scale.ts';
 
 /** What these functions read from the game: $, accept, action, aimedPurgatory, aimMouse, ANIMATED_QUEUE, api, boardingPosts, camera, canvas, clockOffset, deathSequence, enteringPurgatory, fleet, frameIndex, groundActive, groundCamera, groundView, id, insect, keys, localPlayer, notify, observationCamera, paperSuppressed, poseWalker, purgatory, purgatoryPosts, purgatoryRay, purgCamera, purgWorld, rapier, remoteBodies, renderPaper, skyTargets, skyTargetsFrame, skyView, snap, soulArena, soulBody, soulEventSeen, souls, soulStatus, sound, spectating, staffStatus, vipSelf, walkers, walkerSteps. */
-export function createPurgatoryFrame(ctx: any) {
+export function createPurgatoryFrame(ctx: ClientGame) {
   function soulIntent() {
     if (!ctx.groundActive() || ctx.spectating) return { x: 0, z: 0 };
     let x =
@@ -120,8 +122,8 @@ export function createPurgatoryFrame(ctx: any) {
       ctx.purgCamera.updateMatrixWorld();
       ctx.purgatoryRay.setFromCamera(
         new THREE.Vector2(
-          free ? ((ctx.aimMouse[0] - rect.left) / rect.width) * 2 - 1 : 0,
-          free ? 1 - ((ctx.aimMouse[1] - rect.top) / rect.height) * 2 : 0,
+          free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
+          free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
         ),
         ctx.purgCamera,
       );
@@ -212,7 +214,7 @@ export function createPurgatoryFrame(ctx: any) {
       deltaSeconds,
       soulFrame(now, ctx.purgCamera),
     );
-    const statusKeep = new Set(
+    const statusKeep = new Set<InsectId>(
       ctx.soulArena.bodies
         .filter((body: any) => body.kind === 'enemy' && !body.gone)
         .map((b: any) => b.id),
@@ -225,10 +227,10 @@ export function createPurgatoryFrame(ctx: any) {
     renderPurgatory();
   }
   // Targets of shots in Saint Pierre's sky (docs/purgatory-sky.md), drawn only there.
-  function purgatoryTargets() {
+  function purgatoryTargets(): SkyTarget[] {
     if (!ctx.skyView || !ctx.snap?.arena) return [];
     const u = PURGATORY_FRAME.unit,
-      out = [];
+      out: SkyTarget[] = [];
     for (const body of ctx.snap.arena.bodies) {
       if (body.gone || body.kind !== 'enemy' || isStaff(body.enemyType)) continue;
       const g = ctx.souls.models.get(body.id);
@@ -333,7 +335,7 @@ export function createPurgatoryFrame(ctx: any) {
       deltaSeconds,
       soulFrame(performance.now(), view),
     );
-    const keep = new Set(
+    const keep = new Set<InsectId>(
       (arena?.bodies || []).filter((b: any) => b.kind === 'enemy' && !b.gone).map((b: any) => b.id),
     );
     ctx.staffStatus(arena, view, performance.now(), keep);

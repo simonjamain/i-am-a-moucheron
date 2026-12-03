@@ -88,7 +88,7 @@ Composant partagé : `src/economy/client/paper-form.ts` (cases, coche au crayon,
 (`src/economy/client/bed-ui.ts`, contrat du lit) sert de base au bon de commande (`src/economy/client/purchase-ui.ts`),
 au coupe-file VIP (`src/purgatory/client/vip-pass-ui.ts`) et à l'ordre de refonte (`src/defenses/client/upgrade-ui.ts`) ;
 le dossier est rendu par `renderPaper`
-(`src/app/client/client.js`) et le prospectus bancaire par `src/economy/client/bank-ui.ts` (coupons cochés au crayon,
+(`src/app/client/client.ts`) et le prospectus bancaire par `src/economy/client/bank-ui.ts` (coupons cochés au crayon,
 tampons « SIGNÉ » et « PAYÉ » sur le contrat et ses échéances). Le banquier s’ouvre à
 distance (touche N, « ligne directe ») ; un guichet visable dans le bureau viendra avec les
 autres objets. Jetons (`--paper`, `--ink`, `--pencil`, `--stamp-ink`, `--typewriter`) et
