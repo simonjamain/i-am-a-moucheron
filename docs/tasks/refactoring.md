@@ -78,7 +78,8 @@ transfert d'autorité), ce qu'un test automatique ne prouve pas.
   `x`, `y`, `z` restent (convention universelle). Champs du protocole (`p`, `q`, `v`…) : en
   dernier, en une PR qui mesure la taille des messages JSON avant et après (le relais binaire
   des mouvements n'envoie pas les noms).
-- **Typage des modules extraits** : tous passent `tsc`, mais lâchement : paramètres et
+- **Typage des modules extraits** : tous passent `tsc`, mais lâchement (le serveur moins,
+  voir 6b) : paramètres et
   contexte `ctx` en `any` (`annotate-any.mjs`), `this: any` sur les méthodes de `Game`
   déplacées, quelques objets littéraux en `Record<string, any>`. Les vrais types viendront
   avec leur passage en systèmes ECS (composants typés au lieu de `ctx`). Le typage a déjà
@@ -139,7 +140,19 @@ Prochaines tranches, dans l'ordre :
    missile, obus, DCA) lue par `vehicle-frame`, `input` et `boarding` ; les sons du synthé
    sont une table de recettes (échantillons identiques) ; les tourelles et constructions au
    sol prennent leur comportement de leur modèle (`spinState` d'une Gatling) et leur modèle
-   d'une table (`GROUND_MODELS`). Branches `kind ===` / `type ===` : 357 → 289. Suite côté serveur, domaine par domaine : créatures au sol
+   d'une table (`GROUND_MODELS`). Branches `kind ===` / `type ===` : 357 → 289.
+   En 6a-6b, côté serveur : la relation `SeatedIn` (et `board`, `leave`), jamais utilisée, est
+   supprimée plutôt qu'étendue aux joueurs. Les sièges ont déjà une seule source,
+   `vehicle.seats` et `player.vehicle_id`/`seat`, écrits seulement par `assign` et `release`
+   (`vehicle-methods.ts`) ; une relation ECS en aurait fait une troisième copie. Un joueur
+   deviendra une entité quand un système aura besoin de l'itérer.
+   Typage du serveur : l'état d'une salle, d'un joueur (`Pilot`) et d'un engin
+   (`RoomVehicle`) est déclaré dans `src/app/server/room-state.ts` (`newRoom`, `vehicleOf`) ;
+   `Game` est typé par `game-type.ts` ; `requireGame` est une assertion TypeScript. Les
+   paramètres des méthodes de domaine et de `COMMANDS` sont typés ; `this` y reste `any` (le
+   typer `Game` rend les types circulaires). Ce typage a révélé deux plantages possibles, désormais
+   refusés proprement : transférer un poste quand le demandeur est parti, signer au purgatoire
+   avant que son âme y soit arrivée. Suite côté serveur, domaine par domaine : créatures au sol
    (`groundAgents`), munitions (`ordnance`), livraisons, âmes, joueurs.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont

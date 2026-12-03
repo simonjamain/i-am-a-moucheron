@@ -29,8 +29,16 @@ export interface DeliveryCarrier {
 export const DELIVERY_SPEED = 1 / 3;
 // Absolute server time is shared by simulation and rendering; no accumulated
 // snapshot deltas and no visual freeze while waiting for the next snapshot.
-export function deliveryHeightAt(delivery: Delivery, now: number): number {
-  const from = delivery.fromY ?? delivery.y;
+/** What a falling thing's height is read from: a parcel, or a Castor volant's construction. */
+export interface Falling {
+  fromY?: number;
+  y?: number;
+  startedAt?: number;
+  at?: number;
+  landingY?: number;
+}
+export function deliveryHeightAt(delivery: Falling, now: number): number {
+  const from = (delivery.fromY ?? delivery.y) as number;
   const at = (delivery.startedAt ?? delivery.at) as number;
   return Math.max(
     delivery.landingY ?? 0.00005,

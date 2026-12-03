@@ -57,6 +57,8 @@ export interface ArenaEvent {
   id: number;
   at: number;
   kind: 'stamp';
+  /** The player who caused it, if any. */
+  origin?: string;
   target: number;
   x: number;
   z: number;
@@ -90,7 +92,7 @@ export interface Arena {
   /** Body served at Saint Pierre's desk (purgatories only). */
   desk?: number | null;
   bounds?: ArenaBounds;
-  obstacles?: ArenaObstacle[];
+  obstacles?: readonly ArenaObstacle[];
   revision?: number;
   /** Saint Pierre is dead (docs/purgatory-sky.md): nobody is served at his desk. */
   saintDown?: boolean;

@@ -1,4 +1,5 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
+import { vehicleOf, type Pilot, type Room } from '../../app/server/room-state.ts';
 import { FIXED_DCA } from '../fixed-dca.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { VEHICLES } from '../../vehicles/fleet.ts';
@@ -13,10 +14,10 @@ import { money } from '../../common/balance.ts';
 import { MAX_ORDNANCE, requireGame } from '../../app/server/game.js';
 
 export const groundMethods = {
-  groundDefenseCommand(this: any, r: any, p: any, request: any) {
+  groundDefenseCommand(this: any, r: Room, p: Pilot, request: any) {
     // The pilot may place a defense while driving, but the server uses only
     // its accepted vehicle position (never coordinates supplied by the client).
-    const vehicle = r.vehicles.get(p.vehicle_id);
+    const vehicle = vehicleOf(r, p);
     const castor =
       p.life === 'alive' &&
       p.mode === 'flight' &&
@@ -28,7 +29,7 @@ export const groundMethods = {
     const airborne =
       p.life === 'alive' &&
       vehicle?.type === 'flyingcastor' &&
-      vehicle.seats.get(p.seat) === p.id &&
+      vehicle.seats.get(p.seat ?? '') === p.id &&
       vehicle.state.hp > 0;
     requireGame(
       (p.life === 'alive' && p.mode === 'foot') || castor || airborne,
@@ -128,7 +129,7 @@ export const groundMethods = {
     }
     this.rememberGroundOrder(r, key);
   },
-  rapidDcaFire(this: any, room: any, player: any, gun: any, shots: any) {
+  rapidDcaFire(this: any, room: Room, player: Pilot, gun: any, shots: any) {
     requireGame(
       Array.isArray(shots) &&
         shots.length > 0 &&
@@ -170,7 +171,7 @@ export const groundMethods = {
   },
   // Issue #113: the anti-materiel howitzer fires a server-simulated shell, like
   // the tank cannon, from its real muzzle along the barrel direction.
-  fixedShellFire(this: any, room: any, player: any, body: any, weapon: any) {
+  fixedShellFire(this: any, room: Room, player: Pilot, body: any, weapon: any) {
     const gun = room.equipment[body.station];
     requireGame(
       player.life === 'alive' &&
@@ -206,7 +207,7 @@ export const groundMethods = {
       429,
     );
     const n = Math.hypot(...direction),
-      dir = direction.map((v: any) => v / n);
+      dir = direction.map((component: number) => component / n);
     gun.ammo -= 1;
     gun.lastShotAt = this.now();
     room.ordnanceShots.add(key);
@@ -218,7 +219,7 @@ export const groundMethods = {
       shooter: player.id,
       p: weapon === 'antitank' ? howitzerMuzzle(gun, dir) : heavyDcaMuzzle(gun, dir),
       ...(weapon === 'dcaHeavy' ? { proximity: clampProximity(body.proximity) } : {}),
-      v: dir.map((v: any) => v * profile.speed),
+      v: dir.map((component: number) => component * profile.speed),
       age: 0,
       at: this.now(),
       updated: this.now(),

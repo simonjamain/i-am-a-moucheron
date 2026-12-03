@@ -163,8 +163,8 @@ engins créés dans le même monde se chevauchent pendant le premier pas et se p
 l'a montré : un Castor lancé à 19 m de haut puis retourné).
 
 Limites connues, à lever en le branchant sur la partie : `encode` alloue un petit tableau par
-entité envoyée, ni la disparition d'une entité ni les relations (`SeatedIn`) ne sont
-répliquées, l'interpolation des engins distants n'est pas reprise, un engin distant est placé
+entité envoyée, la disparition d’une entité n’est pas
+répliquée, l'interpolation des engins distants n'est pas reprise, un engin distant est placé
 à sa dernière pose reçue sans extrapolation, rien n'est mesuré en partie.
 
 ## Ajouter un type d'entité

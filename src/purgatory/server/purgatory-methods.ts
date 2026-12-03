@@ -1,4 +1,5 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
+import type { Pilot, Room } from '../../app/server/room-state.ts';
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import { SOUL_ENTRANCE } from '../purgatory-queue.ts';
 import { STAFF_HP } from '../purgatory-queue.ts';
@@ -12,7 +13,13 @@ import { relayBodyReport } from '../../office/walk-arena.ts';
 import { requireGame, values } from '../../app/server/game.js';
 
 export const purgatoryMethods = {
-  arena(this: any, room: any, realm: any, player: any = null, report: any = null) {
+  arena(
+    this: any,
+    room: Room,
+    realm: 'purgatory',
+    player: Pilot | null = null,
+    report: any = null,
+  ) {
     const a = room[realm],
       now = this.now();
     const rows = values(room.souls).filter((s: any) => s.realm === realm && s.status === 'waiting');
@@ -80,7 +87,7 @@ export const purgatoryMethods = {
   // - Saint Pierre or the guard loses life (STAFF_HP); killed, his soul joins the queue;
   // - a staff soul loses life too; freed at STAFF_HP, he goes back to his post.
   // Players' souls are never hurt (no friendly fire on players).
-  purgatoryHit(this: any, r: any, p: any, request: any) {
+  purgatoryHit(this: any, r: Room, p: Pilot, request: any) {
     requireGame(p.life === 'alive', 'Les âmes ne tirent pas.');
     requireGame(
       typeof request.shot === 'string' && request.shot.length <= 160,

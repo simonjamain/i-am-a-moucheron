@@ -1,5 +1,6 @@
 // The commands a player sends to the room (Game.command): one handler per path. A handler
 // that answers at once returns { reply }; otherwise the room's snapshot answers.
+import { vehicleOf, type Pilot, type Room } from './room-state.ts';
 import { FLAK } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { SHOP } from '../../economy/equipment.ts';
@@ -11,44 +12,44 @@ import { signLoan } from '../../economy/bank.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { RESUME_MS, clone, requireGame, signature } from './game.js';
 export const COMMANDS = {
-  leave(game: any, room: any, player: any, body: any, options: any, path: any) {
+  leave(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     // Deliberate departure (tab closed): free the seat and leave at once.
     game.release(room, player);
     player.seen = game.now() - (RESUME_MS + 1);
   },
-  'enter-purgatory'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'enter-purgatory'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     requireGame(body.incarnation === player.incarnation && player.life === 'dead', 'Décès périmé.');
     if (player.state.awaitingPurgatory) {
       player.state.awaitingPurgatory = false;
       game.soul(room, 'player', player.id, player.name, player.state.realm);
     }
   },
-  lab(game: any, room: any, player: any, body: any, options: any, path: any) {
+  lab(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.labCommand(room, body);
   },
-  'ground-defense'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'ground-defense'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.groundDefenseCommand(room, player, body);
   },
-  sync(game: any, room: any, player: any, body: any, options: any, path: any) {
+  sync(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.sync(room, player, body);
   },
-  'purchase-sign'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'purchase-sign'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.purchaseSign(room, player, body);
   },
-  'place-purchase'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'place-purchase'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.placePurchase(room, player, body);
   },
-  'fixed-dca-fire'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'fixed-dca-fire'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     const result = game.fixedDcaFire(room, player, body);
     if (result) return { reply: result };
   },
-  'antitank-fire'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'antitank-fire'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.fixedShellFire(room, player, body, path === 'antitank-fire' ? 'antitank' : 'dcaHeavy');
   },
-  'heavy-dca-fire'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'heavy-dca-fire'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.fixedShellFire(room, player, body, path === 'antitank-fire' ? 'antitank' : 'dcaHeavy');
   },
-  start(game: any, room: any, player: any, body: any, options: any, path: any) {
+  start(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     if (!room.mission_started && !body.preparation) {
       room.mission_started = 1;
       room.next_wave_at = game.now() + room.balance.initialDelay * 1000;
@@ -61,12 +62,12 @@ export const COMMANDS = {
       // Any player may launch the announced wave before the countdown ends.
       game.startWave(room);
   },
-  reset(game: any, room: any, player: any, body: any, options: any, path: any) {
+  reset(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     if (body.epoch !== undefined && body.epoch !== room.base.epoch)
       return { reply: game.snapshot(room, options) };
     game.resetRoom(room);
   },
-  'bank-sign'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'bank-sign'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     requireGame(
       body.epoch === undefined || body.epoch === room.base.epoch,
       'La partie a changé. Relisez le contrat.',
@@ -87,7 +88,7 @@ export const COMMANDS = {
       requireGame(false, error.message);
     }
   },
-  'bed-contract'(game: any, r: any, p: any, request: any, options: any, path: any) {
+  'bed-contract'(game: any, r: Room, p: Pilot, request: any, options: any, path: any) {
     requireGame(
       p.life === 'alive' &&
         p.mode === 'foot' &&
@@ -105,9 +106,10 @@ export const COMMANDS = {
     if (request.cancel) requireGame(p.bedId === bed.slot, 'Ce lit n’est pas votre point actif.');
     else requireGame(bedSpawn(bed), 'Lit impraticable.');
     p.bedId = request.cancel ? null : bed.slot;
-    r.bedContracts.set(r.identityTokens.get(p.id), p.bedId);
+    const token = r.identityTokens.get(p.id);
+    if (token) r.bedContracts.set(token, p.bedId);
   },
-  'fall-impact'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'fall-impact'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     requireGame(
       player.life === 'alive' && player.mode === 'foot' && body.incarnation === player.incarnation,
       'Corps périmé.',
@@ -130,71 +132,71 @@ export const COMMANDS = {
       if (!player.health) game.kill(room, player, player.incarnation);
     }
   },
-  buy(game: any, room: any, player: any, body: any, options: any, path: any) {
+  buy(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     requireGame(
       SHOP[body.item as keyof typeof SHOP]?.kind !== 'vehicle',
       'Signez le bon puis posez le véhicule.',
     );
     game.buy(room, player, body);
   },
-  'vehicle-select'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'vehicle-select'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.vehicle(room, player, path, body);
   },
-  'vehicle-sign'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'vehicle-sign'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.vehicle(room, player, path, body);
   },
-  'vehicle-exit'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'vehicle-exit'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.vehicle(room, player, path, body);
   },
-  'equipment-select'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'equipment-select'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.equipment(room, player, path, body);
   },
-  'equipment-sign'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'equipment-sign'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.equipment(room, player, path, body);
   },
-  turret(game: any, room: any, player: any, body: any, options: any, path: any) {
+  turret(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.equipment(room, player, path, body);
   },
-  'seat-request'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'seat-request'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.seat(room, player, path, body);
   },
-  'seat-sign'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'seat-sign'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.seat(room, player, path, body);
   },
-  'seat-reject'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'seat-reject'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.seat(room, player, path, body);
   },
-  'aircraft-fire'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'aircraft-fire'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     return { reply: clone(game.fire(room, player, body)) };
   },
-  'fixed-dca-impacts'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'fixed-dca-impacts'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     return { reply: game.rapidDcaImpacts(room, player, body.impacts) };
   },
-  'heavy-impact'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'heavy-impact'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.heavyImpact(room, player, body);
   },
-  'heavy-bounce'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'heavy-bounce'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.heavyBounce(room, player, body);
   },
-  'heavy-fire'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'heavy-fire'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.heavyFire(room, player, body);
   },
-  hit(game: any, room: any, player: any, body: any, options: any, path: any) {
+  hit(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.hit(room, player, body);
   },
-  'friendly-hit'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'friendly-hit'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.friendly(room, player, body);
   },
-  'vip-pass'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'vip-pass'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.vipPass(room, player, body);
   },
-  'purgatory-hit'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'purgatory-hit'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.purgatoryHit(room, player, body);
   },
-  'soul-board'(game: any, room: any, player: any, body: any, options: any, path: any) {
+  'soul-board'(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.soulBoard(room, player, body);
   },
-  blast(game: any, room: any, player: any, body: any, options: any, path: any) {
+  blast(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     requireGame(
       player.life === 'alive' &&
         player.mode === 'turret' &&
@@ -218,13 +220,13 @@ export const COMMANDS = {
         at: game.now(),
       });
   },
-  death(game: any, room: any, player: any, body: any, options: any, path: any) {
+  death(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     if (
       player.life === 'alive' &&
       player.seat === 'pilot' &&
       (body.incarnation === undefined || body.incarnation === player.incarnation)
     ) {
-      const v = room.vehicles.get(player.vehicle_id);
+      const v = vehicleOf(room, player);
       if (v) {
         if (body.state && validMotion(body.state)) v.state = { ...v.state, ...body.state };
         v.state.hp = 0;
@@ -237,7 +239,7 @@ export const COMMANDS = {
     }
     game.kill(room, player, body.incarnation);
   },
-  sign(game: any, room: any, player: any, body: any, options: any, path: any) {
+  sign(game: any, room: Room, player: Pilot, body: any, options: any, path: any) {
     game.sign(room, player, body);
   },
 };

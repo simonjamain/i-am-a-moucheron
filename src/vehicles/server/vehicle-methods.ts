@@ -1,4 +1,5 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
+import { vehicleOf, type Pilot, type Room, type RoomVehicle } from '../../app/server/room-state.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { AIRDROP_KINDS } from '../../economy/airdrop.ts';
 import { FUEL_SECONDS } from '../../economy/logistics.ts';
@@ -34,7 +35,7 @@ import {
 } from '../../app/server/game.js';
 
 export const vehicleMethods = {
-  fleet(this: any, room: any) {
+  fleet(this: any, room: Room) {
     // The parked ones are judged by hostParked (with its tolerance); the others, here.
     for (const vehicle of room.vehicles.values())
       if (!vehicle.state.landed && !vehicle.hosted) vehicle.ready = 0;
@@ -49,7 +50,8 @@ export const vehicleMethods = {
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
         !values(room.vehicles).some(
-          (v: any) => v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
+          (v: RoomVehicle) =>
+            v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
         ) &&
         // None left, or a pilot has used the previous one: replace at once. Otherwise (it died
         // or left the pad unflown) wait, so that nothing can refill the pad in a loop.
@@ -95,10 +97,12 @@ export const vehicleMethods = {
           this.stats.service(room, item, dollars);
     }
   },
-  createVehicle(this: any, room: any, type: any, origin: any = 'purchase', placement: any = null) {
+  createVehicle(this: any, room: Room, type: any, origin: any = 'purchase', placement: any = null) {
     const id = uid(),
       state = vehiclePad(type);
-    const near = values(room.vehicles).filter((v: any) => v.type === type && v.state.hp > 0).length;
+    const near = values(room.vehicles).filter(
+      (v: RoomVehicle) => v.type === type && v.state.hp > 0,
+    ).length;
     if (placement) {
       state.p = [
         placement.x,
@@ -117,7 +121,7 @@ export const vehicleMethods = {
       const crowd =
         origin === 'starter'
           ? values(room.vehicles).filter(
-              (v: any) =>
+              (v: RoomVehicle) =>
                 v.type === type &&
                 v.state.hp > 0 &&
                 Math.hypot(v.state.p[0] - state.p[0], v.state.p[2] - state.p[2]) < reach,
@@ -129,7 +133,7 @@ export const vehicleMethods = {
           Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].length + 5);
       }
     }
-    const vehicle: Record<string, any> = {
+    const vehicle: RoomVehicle = {
       id,
       origin,
       room: room.code,
@@ -159,7 +163,7 @@ export const vehicleMethods = {
   },
   // Castor volant drop: paid now, validated on a copy, built when it lands on
   // the first surface below the helicopter (refunded if the spot got taken).
-  airdrop(this: any, room: any, vehicle: any, kind: any) {
+  airdrop(this: any, room: Room, vehicle: RoomVehicle, kind: any) {
     requireGame(AIRDROP_KINDS.includes(kind), 'Le Castor volant ne largue pas de mur LEGO.');
     const [x, y, z] = vehicle.state.p;
     const fromY = y - VEHICLES.flyingcastor.gear;
@@ -199,9 +203,9 @@ export const vehicleMethods = {
     });
     room.groundDefense.revision++;
   },
-  vehicle(this: any, r: any, p: any, path: any, request: any) {
+  vehicle(this: any, r: Room, p: Pilot, path: any, request: any) {
     if (path === 'vehicle-exit') {
-      const v = r.vehicles.get(p.vehicle_id);
+      const v = vehicleOf(r, p);
       requireGame(v, 'Vous n’êtes pas à bord.');
       if (p.seat === 'pilot' && request.state && validMotion(request.state))
         v.state = { ...v.state, ...request.state, hp: Math.min(v.state.hp, request.state.hp) };
@@ -214,7 +218,9 @@ export const vehicleMethods = {
         v.state = { ...v.state, gas: 0 };
       }
       // At the door, or the nearest free spot when a prop or a desk's edge is there (exit-spot.ts).
-      const e = grounded ? exitSpot(v, p.seat, decorFor(r.layout)) : vehicleEntry(v, p.seat);
+      const e = grounded
+        ? exitSpot(v, p.seat ?? 'pilot', decorFor(r.layout))
+        : vehicleEntry(v, p.seat ?? 'pilot');
       const occupants = [p];
       for (const mate of occupants) {
         const pos = grounded ? e : { x: v.state.p[0], y: v.state.p[1], z: v.state.p[2] };
@@ -270,9 +276,9 @@ export const vehicleMethods = {
     if (request.form === 2) this.assign(r, p, v, seat, p.state.boarding.token);
     else p.board_paper = 1;
   },
-  seat(this: any, room: any, player: any, path: any, body: any) {
+  seat(this: any, room: Room, player: Pilot, path: any, body: any) {
     if (path === 'seat-request') {
-      const v = room.vehicles.get(player.vehicle_id);
+      const v = vehicleOf(room, player);
       requireGame(
         player.life === 'alive' &&
           v &&
@@ -323,6 +329,7 @@ export const vehicleMethods = {
       other = room.pilots.get(q.recipient);
     requireGame(
       v &&
+        a &&
         v.seats.get(q.from_seat) === q.requester &&
         (q.recipient ? v.seats.get(q.to_seat) === q.recipient : !v.seats.has(q.to_seat)),
       'Postes modifiés : transfert annulé.',
