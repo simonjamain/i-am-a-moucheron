@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Game } from '../app/server/game.js';
+import { Game } from '../app/server/game.ts';
 import { VEHICLES } from '../vehicles/fleet.ts';
 import { newGroundDefense, groundCommand } from './ground-defense-state.ts';
 import { SENTRY, fireGroundSentries } from './ground-sentry.ts';

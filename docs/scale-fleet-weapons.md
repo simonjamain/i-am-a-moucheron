@@ -58,7 +58,7 @@ la poussée sans figer le vol.
 - **Réserves gratuites.** Chasseur biplan, bombardier biplan et char sont des
   `starter` : chaque type garde un exemplaire prêt sur son emplacement (`PAD_OFFSET`).
   Dès que le prêt est utilisé ou détruit, un successeur apparaît, au plus un toutes les
-  10 s par type (`STARTER_GAP_MS`, `src/app/server/game.js`) ; les coques utilisées restent.
+  10 s par type (`STARTER_GAP_MS`, `src/app/server/game.ts`) ; les coques utilisées restent.
 - **Achats.** Les autres exemplaires (`purchase`) se paient avec un bon signé et se
   posent à l'emplacement choisi ; ils ne sont pas remplacés gratuitement, mais on peut
   en racheter.

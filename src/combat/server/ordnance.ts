@@ -5,7 +5,7 @@
 // report or after its lifetime plus a delay.
 import { Refs, despawn, idOf, slots, spawn, tag, type GameWorld } from '../../engine/ecs/ecs.ts';
 import { HEAVY, type HeavyKind } from '../armament.ts';
-import { IMPACT_GRACE_MS } from '../../app/server/game.js';
+import { IMPACT_GRACE_MS } from '../../app/server/game.ts';
 import type { RoomSystem } from '../../app/server/room-schedule.ts';
 
 /** A heavy projectile's launch, as the room keeps it and its snapshots send it. */

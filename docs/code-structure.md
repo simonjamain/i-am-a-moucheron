@@ -2,7 +2,7 @@
 
 Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en cours
 ([note du chantier](tasks/refactoring.md)) fait passer chaque domaine au modèle
-[ECS](ecs.md) ; `client.js` et `game.js` sont les deux gros fichiers encore à découper.
+[ECS](ecs.md) ; `client.js` et `game.ts` sont les deux gros fichiers encore à découper.
 
 ## Arborescence
 
@@ -14,7 +14,7 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 | `src/<domaine>/client/` | Ce qui ne tourne que dans le navigateur : modèles 3D, données Meshy générées, interfaces, HUD.                                                                                                                                                                                                    |
 | `src/<domaine>/server/` | Ce qui ne tourne que sur le serveur (ex. `vehicles/server/ecs-host.ts`).                                                                                                                                                                                                                          |
 | `src/app/client/`       | Point d'entrée navigateur (`boot.ts`, puis `client.js`), HUD général, outils de debug, nouveautés.                                                                                                                                                                                                |
-| `src/app/server/`       | Point d'entrée Node (`index.js`), salles et règles (`game.js`), sessions, statistiques, service du client (`client-assets.ts`).                                                                                                                                                                   |
+| `src/app/server/`       | Point d'entrée Node (`index.js`), salles et règles (`game.ts`), sessions, statistiques, service du client (`client-assets.ts`).                                                                                                                                                                   |
 | `src/index.html`        | Page d'entrée, compilée par Vite (`vite.config.ts`).                                                                                                                                                                                                                                              |
 | `scripts/`              | Outils hors jeu : importeurs d'assets (`import-*.py`, `rig-*.mjs`…), version (`build-info.ts`), site de doc, test de fumée Docker (`smoke-image.ts`), scénario navigateur (`e2e-browser-motion.mjs`).                                                                                             |
 

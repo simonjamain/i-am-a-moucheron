@@ -1,7 +1,7 @@
 // A command's body comes from the network: whatever its fields hold, the room either applies
 // the command or refuses it with a status (src/app/server/received.ts), never by crashing.
 import assert from 'node:assert/strict';
-import { Game, loadServerPhysics } from './game.js';
+import { Game, loadServerPhysics } from './game.ts';
 import { COMMANDS } from './commands.ts';
 import { closeRoomWorld } from './room-schedule.ts';
 

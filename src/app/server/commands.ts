@@ -1,3 +1,4 @@
+import type { Game } from './game.ts';
 import { isInteger, isSafeInteger, isFiniteNumber, type Received } from './received.ts';
 // The commands a player sends to the room (Game.command): one handler per path. A handler
 // that answers at once returns { reply }; otherwise the room's snapshot answers.
@@ -12,46 +13,105 @@ import { bedSpawn } from '../../economy/beds.ts';
 import { impactDamage } from '../../engine/physics/field-physics.ts';
 import { signLoan } from '../../economy/bank.ts';
 import { validMotion } from '../../engine/net/network.ts';
-import { RESUME_MS, clone, requireGame, signature } from './game.js';
+import { RESUME_MS, clone, requireGame, signature } from './game.ts';
+/** A command's handler: `{ reply }` answers at once, nothing lets the room's snapshot answer. */
+export type CommandHandler = (
+  game: Game,
+  room: Room,
+  player: Pilot,
+  body: Received,
+  options: any,
+  path: string,
+) => { reply: unknown } | void;
+
 export const COMMANDS = {
-  leave(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  leave(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     // Deliberate departure (tab closed): free the seat and leave at once.
     game.release(room, player);
     player.seen = game.now() - (RESUME_MS + 1);
   },
-  'enter-purgatory'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'enter-purgatory'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     requireGame(body.incarnation === player.incarnation && player.life === 'dead', 'Décès périmé.');
     if (player.state.awaitingPurgatory) {
       player.state.awaitingPurgatory = false;
       addSoul(room, 'player', player.id, player.name, player.state.realm);
     }
   },
-  lab(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  lab(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.labCommand(room, body);
   },
-  'ground-defense'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'ground-defense'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.groundDefenseCommand(room, player, body);
   },
-  sync(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  sync(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.sync(room, player, body);
   },
-  'purchase-sign'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'purchase-sign'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.purchaseSign(room, player, body);
   },
-  'place-purchase'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'place-purchase'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.placePurchase(room, player, body);
   },
-  'fixed-dca-fire'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'fixed-dca-fire'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     const result = game.fixedDcaFire(room, player, body);
     if (result) return { reply: result };
   },
-  'antitank-fire'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'antitank-fire'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.fixedShellFire(room, player, body, path === 'antitank-fire' ? 'antitank' : 'dcaHeavy');
   },
-  'heavy-dca-fire'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'heavy-dca-fire'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.fixedShellFire(room, player, body, path === 'antitank-fire' ? 'antitank' : 'dcaHeavy');
   },
-  start(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  start(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     if (!room.mission_started && !body.preparation) {
       room.mission_started = 1;
       room.next_wave_at = game.now() + room.balance.initialDelay * 1000;
@@ -64,12 +124,12 @@ export const COMMANDS = {
       // Any player may launch the announced wave before the countdown ends.
       game.startWave(room);
   },
-  reset(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  reset(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     if (body.epoch !== undefined && body.epoch !== room.base.epoch)
       return { reply: game.snapshot(room, options) };
     game.resetRoom(room);
   },
-  'bank-sign'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'bank-sign'(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     requireGame(
       body.epoch === undefined || body.epoch === room.base.epoch,
       'La partie a changé. Relisez le contrat.',
@@ -87,7 +147,7 @@ export const COMMANDS = {
       requireGame(false, error.message);
     }
   },
-  'bed-contract'(game: any, r: Room, p: Pilot, request: Received, options: any, path: any) {
+  'bed-contract'(game: Game, r: Room, p: Pilot, request: Received, options: any, path: string) {
     requireGame(
       p.life === 'alive' &&
         p.mode === 'foot' &&
@@ -108,7 +168,7 @@ export const COMMANDS = {
     const token = r.identityTokens.get(p.id);
     if (token) r.bedContracts.set(token, p.bedId);
   },
-  'fall-impact'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'fall-impact'(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     requireGame(
       player.life === 'alive' && player.mode === 'foot' && body.incarnation === player.incarnation,
       'Corps périmé.',
@@ -131,24 +191,45 @@ export const COMMANDS = {
       if (!player.health) game.kill(room, player, player.incarnation);
     }
   },
-  buy(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  buy(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     requireGame(
       SHOP[body.item as keyof typeof SHOP]?.kind !== 'vehicle',
       'Signez le bon puis posez le véhicule.',
     );
     game.buy(room, player, body);
   },
-  'vehicle-select'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'vehicle-select'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.vehicle(room, player, path, body);
   },
-  'vehicle-sign'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'vehicle-sign'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.vehicle(room, player, path, body);
   },
-  'vehicle-exit'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'vehicle-exit'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.vehicle(room, player, path, body);
   },
   'equipment-select'(
-    game: any,
+    game: Game,
     room: Room,
     player: Pilot,
     body: Received,
@@ -157,26 +238,47 @@ export const COMMANDS = {
   ) {
     game.equipment(room, player, path, body);
   },
-  'equipment-sign'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'equipment-sign'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.equipment(room, player, path, body);
   },
-  turret(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  turret(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.equipment(room, player, path, body);
   },
-  'seat-request'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'seat-request'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.seat(room, player, path, body);
   },
-  'seat-sign'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'seat-sign'(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.seat(room, player, path, body);
   },
-  'seat-reject'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'seat-reject'(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.seat(room, player, path, body);
   },
-  'aircraft-fire'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'aircraft-fire'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     return { reply: clone(game.fire(room, player, body)) };
   },
   'fixed-dca-impacts'(
-    game: any,
+    game: Game,
     room: Room,
     player: Pilot,
     body: Received,
@@ -185,31 +287,59 @@ export const COMMANDS = {
   ) {
     return { reply: game.rapidDcaImpacts(room, player, body.impacts) };
   },
-  'heavy-impact'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'heavy-impact'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.heavyImpact(room, player, body);
   },
-  'heavy-bounce'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'heavy-bounce'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.heavyBounce(room, player, body);
   },
-  'heavy-fire'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'heavy-fire'(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.heavyFire(room, player, body);
   },
-  hit(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  hit(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.hit(room, player, body);
   },
-  'friendly-hit'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'friendly-hit'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.friendly(room, player, body);
   },
-  'vip-pass'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'vip-pass'(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.vipPass(room, player, body);
   },
-  'purgatory-hit'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'purgatory-hit'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
     game.purgatoryHit(room, player, body);
   },
-  'soul-board'(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  'soul-board'(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.soulBoard(room, player, body);
   },
-  blast(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  blast(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     requireGame(
       player.life === 'alive' &&
         player.mode === 'turret' &&
@@ -233,7 +363,7 @@ export const COMMANDS = {
         at: game.now(),
       });
   },
-  death(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  death(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     if (
       player.life === 'alive' &&
       player.seat === 'pilot' &&
@@ -252,7 +382,7 @@ export const COMMANDS = {
     }
     game.kill(room, player, body.incarnation);
   },
-  sign(game: any, room: Room, player: Pilot, body: Received, options: any, path: any) {
+  sign(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
     game.sign(room, player, body);
   },
-};
+} satisfies Record<string, CommandHandler>;

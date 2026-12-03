@@ -15,7 +15,35 @@ import {
   souls,
   soulsOfPlayer,
 } from '../../purgatory/server/souls.ts';
-import { initialState, newRoom } from './room-state.ts';
+import {
+  initialState,
+  newRoom,
+  vehicleOf,
+  type Pilot,
+  type Room,
+  type RoomVehicle,
+} from './room-state.ts';
+import type { StatsSource } from './stats.ts';
+import type { CommandHandler } from './commands.ts';
+import {
+  isFiniteNumber,
+  isInteger,
+  isKeyOf,
+  isSafeInteger,
+  isVector,
+  type Received,
+} from './received.ts';
+import type { MotionState } from '../../engine/net/network.ts';
+import type { Soul } from '../../purgatory/server/souls.ts';
+import type { Launch } from '../../combat/server/ordnance.ts';
+import type { WavePlan, WaveEnemy } from '../../waves/waves.ts';
+
+/** The methods each domain attaches to Game's prototype (src/<domain>/server/*-methods.ts). */
+type DomainMethods = typeof combatMethods &
+  typeof economyMethods &
+  typeof groundMethods &
+  typeof purgatoryMethods &
+  typeof vehicleMethods;
 import { purgatoryMethods } from '../../purgatory/server/purgatory-methods.ts';
 import { economyMethods } from '../../economy/server/economy-methods.ts';
 import { combatMethods } from '../../combat/server/combat-methods.ts';
@@ -41,7 +69,7 @@ import { MODEL_DATA } from '../../office/office-pack-data.ts';
 import { VEHICLES, vehicleMaxHP, TRAILER_LIMITS } from '../../vehicles/fleet.ts';
 import { baseWorld, reconcileBase } from '../../office/base.ts';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
-import { relayBodyReport } from '../../office/walk-arena.ts';
+import { relayBodyReport, type BodyReport } from '../../office/walk-arena.ts';
 import { queueView, isStaff, STAFF_HP, vipPrice } from '../../purgatory/purgatory-queue.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { PURGATORY_FRAME, worldArena } from '../../office/arena-frame.ts';
@@ -61,11 +89,14 @@ import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot
 import { appendDebugEnemy, debugPlacement, standingDummies } from '../client/debug-enemies.ts';
 import { PROJECTILES } from '../../combat/projectiles.ts';
 import { StatsLedger } from './stats.ts';
+import type { Collider } from '../../engine/physics/oriented-collider.ts';
 
 export const uid = () => randomUUID();
-export const values = (m) => [...m.values()];
+export const values = <Value>(collection: { values(): Iterable<Value> }): Value[] => [
+  ...collection.values(),
+];
 const LAB_FUNDS = 1000000000;
-export const clone = (x) => structuredClone(x);
+export const clone = <Value>(value: Value): Value => structuredClone(value);
 // Maximum age of cached enemy positions used for vehicle contacts (≤ 20 Hz).
 export const CONTACT_FRAME_MS = 50;
 // Production sharing window of sync snapshots between players of a room.
@@ -88,8 +119,8 @@ export const MAX_ORDNANCE = 10_000;
 // Physics of the vehicles nobody drives (src/vehicles/server/ecs-host.ts). The engine (a 4 MB WebAssembly
 // module) is loaded the first time a pilot leaves such an aircraft, and the decor's
 // triangles of a layout are built once per process (about 150 ms).
-let rapier = null;
-let rapierLoading = null;
+let rapier: any = null;
+let rapierLoading: Promise<unknown> | null = null;
 export function physicsEngine() {
   rapierLoading ??= loadRapier(() => import('@dimforge/rapier3d-compat')).then(
     (R) => (rapier = R),
@@ -103,7 +134,7 @@ export function physicsEngine() {
 export const loadServerPhysics = () => (physicsEngine(), rapierLoading);
 // One query world per layout for the airdrops and deliveries (boxes and props' triangles).
 const grounds = new Map();
-export function groundFor(layoutId, solids) {
+export function groundFor(layoutId: string, solids: readonly Collider[]) {
   if (!rapier) return null;
   let ground = grounds.get(layoutId);
   if (!ground) grounds.set(layoutId, (ground = new SolidQuery(rapier)));
@@ -111,7 +142,7 @@ export function groundFor(layoutId, solids) {
   return ground;
 }
 const decors = new Map();
-export function decorFor(layoutId) {
+export function decorFor(layoutId: string) {
   if (!rapier) return null;
   let decor = decors.get(layoutId);
   if (!decor) {
@@ -123,15 +154,15 @@ export function decorFor(layoutId) {
 }
 // Damage an impact declares. Clients are trusted (docs/trust-model.md): no ceiling, only a
 // finite number; 0 for anything else, so the caller's default applies.
-export function declaredDamage(amount) {
+export function declaredDamage(amount: unknown) {
   const value = Number(amount);
   return Number.isFinite(value) ? value : 0;
 }
 export { requireGame } from './require-game.ts';
 import { requireGame } from './require-game.ts';
-export const world = (p) =>
+export const world = (p: Pilot) =>
   p.state.awaitingPurgatory ? 'observation' : p.life === 'alive' ? 'office' : 'purgatory';
-export const signature = (s) => s === true;
+export const signature = (s: unknown): s is true => s === true;
 export function initialStation() {
   const b = OFFICE_LAYOUT.base;
   return {
@@ -147,7 +178,16 @@ export function initialStation() {
 
 // One synchronous domain operation is one atomic turn of Node's event loop.
 // No SQL adapter, database, disk state or asynchronous transaction boundary.
+export interface Game extends DomainMethods {}
 export class Game {
+  rooms: Map<string, Room>;
+  stats: StatsLedger;
+  now: () => number;
+  snapshotShareMs: number;
+  resumable: boolean;
+  fixedSolids: Collider[] | null;
+  roomTTL: number;
+  maxRooms: number;
   constructor({
     now = Date.now,
     solids = null,
@@ -156,6 +196,14 @@ export class Game {
     snapshotShareMs = 0,
     resumable = false,
     stats = new StatsLedger(),
+  }: {
+    now?: () => number;
+    solids?: Collider[] | null;
+    roomTTL?: number;
+    maxRooms?: number;
+    snapshotShareMs?: number;
+    resumable?: boolean;
+    stats?: StatsLedger;
   } = {}) {
     this.rooms = new Map();
     // Puissance pratique des équipements (docs/stats.md).
@@ -180,21 +228,21 @@ export class Game {
     this.fixedSolids = list;
   }
   // Every operation on a room runs with that room's layout active.
-  use(room) {
+  use(room: Room) {
     setActiveLayout(room.layout);
     return room;
   }
-  live(room) {
+  live(room: Room) {
     return values(room.pilots).filter((p) => p.seen > this.now() - PRESENCE_MS);
   }
   // A number from 1 to 65535 that no present pilot of the room has (src/engine/net/motion-wire.ts).
-  motionIndex(room) {
+  motionIndex(room: Room) {
     const used = new Set([...room.pilots.values()].map((p) => p.motionIndex));
     do room.motionSequence = (room.motionSequence % 65535) + 1;
     while (used.has(room.motionSequence));
     return room.motionSequence;
   }
-  join(b) {
+  join(b: Received) {
     const code = String(b.code || 'BUREAU').toUpperCase();
     requireGame(/^[A-Z0-9]{3,10}$/.test(code), 'Code : 3 à 10 lettres ou chiffres.', 400);
     this.sweep();
@@ -204,7 +252,11 @@ export class Game {
       // The plan is chosen by whoever opens the room, then fixed for its life.
       this.rooms.set(
         code,
-        (r = newRoom(code, this.now(), isLayoutId(b.layout) ? b.layout : DEFAULT_LAYOUT_ID)),
+        (r = newRoom(
+          code,
+          this.now(),
+          typeof b.layout === 'string' && isLayoutId(b.layout) ? b.layout : DEFAULT_LAYOUT_ID,
+        )),
       );
     }
     this.use(r);
@@ -212,7 +264,7 @@ export class Game {
     // Reconnection: reattach the same pilot (body, seat, life, papers) while it
     // is still present. Never creates another pilot: the caller reloads instead.
     if (b.resume !== undefined) {
-      const resumed = r.pilots.get(b.resume);
+      const resumed = typeof b.resume === 'string' ? r.pilots.get(b.resume) : undefined;
       requireGame(
         this.resumable &&
           typeof b.resume === 'string' &&
@@ -285,23 +337,24 @@ export class Game {
     r.touched = this.now();
     return clone({ id: p.id, resumeKey, state: p.state, snapshot: this.snapshot(r) });
   }
-  player(code, id) {
+  player(code: string, id: string) {
     const r = this.rooms.get(code),
       p = r?.pilots.get(id);
-    requireGame(p, 'Connexion expirée. Rechargez la page.', 401);
+    requireGame(r && p, 'Connexion expirée. Rechargez la page.', 401);
     return { r: this.use(r), p };
   }
-  release(room, player) {
+  release(room: Room, player: Pilot) {
     player.occupation++;
-    const v = room.vehicles.get(player.vehicle_id);
-    if (v?.seats.get(player.seat) === player.id) v.seats.delete(player.seat);
+    const v = vehicleOf(room, player);
+    if (player.seat !== null && v?.seats.get(player.seat) === player.id)
+      v.seats.delete(player.seat);
     player.vehicle_id = null;
     player.seat = null;
   }
-  disconnect(code, id) {
+  disconnect(code: string, id: string) {
     const r = this.rooms.get(code),
       p = r?.pilots.get(id);
-    if (!p) return;
+    if (!r || !p) return;
     this.use(r);
     // A resumable pilot stays until its presence expires (advance() then
     // releases its seat and refunds its orders), unless a connection resumes it.
@@ -317,23 +370,26 @@ export class Game {
       }
   }
 
-  base(room, player = null, report = null) {
+  // `report` is the player's motion report, as received: relayBodyReport checks its shape.
+  base(room: Room, player: Pilot | null = null, report: unknown = null) {
     // The pilots as they are: their states are read, never copied through JSON.
     reconcileBase(room.base, this.live(room), this.now());
     room.base.time = this.now();
     room.base.revision = (room.base.revision || 0) + 1;
     const body = player && room.base.bodies.find((body) => body.entity === player.id);
-    if (body) relayBodyReport(room.base, body, report, this.now());
+    if (body) relayBodyReport(room.base, body, report as BodyReport | null, this.now());
     return body;
   }
-  releaseSoul(room, s) {
-    if (s.status !== 'waiting') return;
+  releaseSoul(room: Room, s: Soul | undefined) {
+    // A body whose soul already left the queue (the arena keeps it until its next update).
+    if (s?.status !== 'waiting') return;
     s.status = 'gone';
     // A freed staff soul goes back to its post, unhurt; an insect's pays the team.
     if (isStaff(s.enemy_type)) room.staff[s.enemy_type] = { hp: STAFF_HP, down: false };
-    else if (s.kind === 'enemy') this.reward(room, ENEMY_TYPES[s.enemy_type].power);
+    else if (s.kind === 'enemy')
+      this.reward(room, ENEMY_TYPES[s.enemy_type as keyof typeof ENEMY_TYPES].power);
   }
-  reward(room, amount) {
+  reward(room: Room, amount: number) {
     const credit = money(amount, room.balance.rewards);
     room.dollars = money(room.dollars + credit);
     const accumulated = money((room.rewardFraction || 0) + credit);
@@ -343,7 +399,7 @@ export class Game {
 
   // ------------------------------------------------------------ statistiques
   // Poste tenu par un pilote vivant : { item, seat }, ou null (docs/stats.md).
-  statSeat(room, player) {
+  statSeat(room: Room, player: Pilot) {
     if (player.life !== 'alive') return null;
     if (player.mode === 'turret') {
       const kind = room.equipment[player.state?.turret]?.kind;
@@ -353,13 +409,13 @@ export class Game {
     if (v && player.seat) return { item: v.type, seat: player.seat };
     return null;
   }
-  hitSource(room, player, body, rapid) {
+  hitSource(room: Room, player: Pilot, body: Received, rapid: boolean) {
     const seat = this.statSeat(room, player);
     if (!seat) return null;
     if (rapid) return { ...seat, weapon: 'rapid' };
     return { ...seat, weapon: typeof body.weapon === 'string' ? body.weapon.slice(0, 24) : 'mg' };
   }
-  heavySource(room, player, shot) {
+  heavySource(room: Room, player: Pilot, shot: Launch) {
     const station = shot.station == null ? null : room.equipment[shot.station];
     if (station?.kind) return { item: station.kind, seat: 'operator', weapon: shot.weapon };
     const v = shot.vehicle ? room.vehicles.get(shot.vehicle) : null;
@@ -372,7 +428,13 @@ export class Game {
   }
   // Credits the shooter's seat with the share of the enemy's power the damage
   // removes: no last-hit bias, nothing for damage beyond the remaining HP.
-  creditEnemy(room, source, index, enemy, amount) {
+  creditEnemy(
+    room: Room,
+    source: StatsSource | null,
+    index: number,
+    enemy: WaveEnemy,
+    amount: number,
+  ) {
     if (room.lab.enabled || !source || !enemy || !(enemy.hp > 0)) return;
     const done = room.enemyDamage[index] || 0,
       effective = Math.max(0, Math.min(amount, enemy.hp - done));
@@ -384,7 +446,7 @@ export class Game {
         enemy.ground ? 'ground' : 'air',
       );
   }
-  advance(room) {
+  advance(room: Room) {
     this.use(room);
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
     const now = this.now();
@@ -394,7 +456,7 @@ export class Game {
     ROOM_SCHEDULE.run(room.world, deltaSeconds, { game: this, room, now });
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
   }
-  resetRoom(room, lab = room.lab) {
+  resetRoom(room: Room, lab = room.lab) {
     this.stats.discard(room);
     const pilots = room.pilots;
     const identities = room.identityTokens;
@@ -412,7 +474,7 @@ export class Game {
     room.identityTokens = identities;
     room.playerSequence = Math.max(0, ...values(pilots).map((pilot) => pilot.colorSequence || 0));
     for (const pilot of pilots.values())
-      room.playerColors.set(identities.get(pilot.id), pilot.colorSequence);
+      room.playerColors.set(identities.get(pilot.id) ?? pilot.id, pilot.colorSequence);
     for (const token of identities.values()) room.bedContracts.set(token, null);
     for (const pilot of pilots.values())
       Object.assign(pilot, {
@@ -428,7 +490,7 @@ export class Game {
         bedId: null,
       });
   }
-  setLabWave(room, wave) {
+  setLabWave(room: Room, wave: number) {
     requireGame(
       Number.isSafeInteger(wave) && wave >= 1 && wave <= 100,
       'Vague : entier de 1 à 100.',
@@ -456,7 +518,7 @@ export class Game {
     room.rapidDcaShots.clear();
     this.prepareWave(room);
   }
-  labCommand(room, body) {
+  labCommand(room: Room, body: Received) {
     requireGame(body.epoch === room.base.epoch, 'La partie a changé ; rouvrez le mode debug.', 409);
     const action = body.action;
     if (action === 'enable') {
@@ -479,7 +541,7 @@ export class Game {
       let placement;
       try {
         placement = debugPlacement(body);
-      } catch (error) {
+      } catch (error: any) {
         requireGame(false, error.message, 400);
       }
       appendDebugEnemy(plan.roster, placement, {
@@ -497,10 +559,10 @@ export class Game {
     requireGame(room.lab.enabled, 'Le mode debug est déjà inactif.');
     this.resetRoom(room, { enabled: false });
   }
-  plan(room) {
+  plan(room: Room): WavePlan {
     return room.plan || wavePlan(room.code, room.wave, room.started);
   }
-  prepareWave(room) {
+  prepareWave(room: Room) {
     // N counts every pilot of the room, those in purgatory included.
     const players = Math.max(1, room.pilots.size);
     room.upcomingPlan = prepareRoster(room.wave + 1, room.balance, undefined, players);
@@ -512,7 +574,7 @@ export class Game {
       groups: forecast(room.upcomingPlan.roster),
     };
   }
-  startWave(room) {
+  startWave(room: Room) {
     if (room.preparation?.wave !== room.wave + 1) this.prepareWave(room);
     room.phase = 'combat';
     room.wave++;
@@ -529,7 +591,14 @@ export class Game {
   // cloned once; with snapshotShareMs and `share`, sync replies of all players
   // reuse it for at most that long instead of rebuilding and cloning the room
   // per player. Any other command rebuilds it, so its effects are seen at once.
-  snapshot(room, { rosterKey = null, rosterMeta = null, share = false } = {}) {
+  snapshot(
+    room: Room,
+    {
+      rosterKey = null,
+      rosterMeta = null,
+      share = false,
+    }: { rosterKey?: string | null; rosterMeta?: any; share?: boolean } = {},
+  ) {
     const now = this.now(),
       cached = room.sharedSnapshot;
     let roomSnapshot;
@@ -565,7 +634,7 @@ export class Game {
       sentAt: now,
     };
   }
-  roomSnapshot(room) {
+  roomSnapshot(room: Room) {
     this.use(room);
     const now = this.now(),
       plan = this.plan(room),
@@ -646,10 +715,10 @@ export class Game {
       arena: queueView(room.purgatory),
       base: room.base,
       staff: room.staff,
-      damage: [],
+      damage: [] as Room['damageEvents'],
     });
   }
-  assign(room, player, v, seat, token) {
+  assign(room: Room, player: Pilot, v: RoomVehicle, seat: string, token?: string) {
     this.release(room, player);
     player.occupation++;
     v.seats.set(seat, player.id);
@@ -668,7 +737,7 @@ export class Game {
       permits: [...new Set([...(player.state.permits || []), v.id])],
     };
   }
-  kill(room, player, incarnation) {
+  kill(room: Room, player: Pilot, incarnation: unknown) {
     if (player.state.awaitingPurgatory) return;
     if (incarnation !== undefined && incarnation !== null && incarnation !== player.incarnation)
       return;
@@ -694,7 +763,7 @@ export class Game {
       deathPosition,
     };
   }
-  sync(room, player, body) {
+  sync(room: Room, player: Pilot, body: Received) {
     if (player.state.awaitingPurgatory) return;
     if (
       (body.incarnation !== undefined && body.incarnation !== player.incarnation) ||
@@ -702,7 +771,7 @@ export class Game {
     )
       return;
     requireGame(validMotion(body.state), 'État invalide.', 400);
-    const s = body.state,
+    const s = body.state as MotionState & Received,
       old = player.state,
       flying = player.life === 'alive' && player.mode === 'flight' && body.mode === 'flight';
     const safe = {
@@ -710,52 +779,38 @@ export class Game {
       p: flying ? s.p : old.p,
       q: flying ? s.q : old.q,
       v: flying ? s.v : old.v,
-      hp: Math.max(0, Math.min(vehicleMaxHP(room.vehicles.get(player.vehicle_id)?.type), s.hp)),
-      type: room.vehicles.get(player.vehicle_id)?.type,
-      rotorPower: Number.isFinite(s.rotorPower) ? Math.max(0, Math.min(1, s.rotorPower)) : 1,
-      collective: Number.isFinite(s.collective) ? Math.max(-1, Math.min(1, s.collective)) : 0,
+      hp: Math.max(0, Math.min(vehicleMaxHP(vehicleOf(room, player)?.type ?? ''), s.hp)),
+      type: vehicleOf(room, player)?.type,
+      rotorPower: isFiniteNumber(s.rotorPower) ? Math.max(0, Math.min(1, s.rotorPower)) : 1,
+      collective: isFiniteNumber(s.collective) ? Math.max(-1, Math.min(1, s.collective)) : 0,
       wing: s.wing,
       engine: s.engine,
       fire: (flying || ['crew', 'turret'].includes(player.mode)) && s.fire,
       // Rounds fired so far and the ricochets off moving surfaces reported lately: the other
       // players replay them (src/combat/remote-rounds.ts). Only their shape is checked.
-      rounds: Number.isInteger(s.rounds) && s.rounds >= 0 ? Math.min(s.rounds, 2 ** 31 - 1) : 0,
+      rounds: isInteger(s.rounds) && s.rounds >= 0 ? Math.min(s.rounds, 2 ** 31 - 1) : 0,
       skids: Array.isArray(s.skids)
-        ? s.skids
-            .filter(
-              (skid) => Array.isArray(skid) && skid.length === 8 && skid.every(Number.isFinite),
-            )
-            .slice(0, 8)
+        ? s.skids.filter((skid: unknown) => isVector(skid, 8)).slice(0, 8)
         : undefined,
       ground: s.ground || null,
-      gas: Number.isFinite(s.gas) ? Math.max(0, Math.min(1, s.gas)) : (old.gas ?? 0.65),
-      omega:
-        Array.isArray(s.omega) && s.omega.length === 3 && s.omega.every(Number.isFinite)
-          ? s.omega
-          : old.omega || [0, 0, 0],
-      trailerAngle: Number.isFinite(s.trailerAngle)
+      gas: isFiniteNumber(s.gas) ? Math.max(0, Math.min(1, s.gas)) : (old.gas ?? 0.65),
+      omega: isVector(s.omega) ? s.omega : old.omega || [0, 0, 0],
+      trailerAngle: isFiniteNumber(s.trailerAngle)
         ? Math.max(-TRAILER_LIMITS.yaw, Math.min(TRAILER_LIMITS.yaw, s.trailerAngle))
         : 0,
-      trailerPitch: Number.isFinite(s.trailerPitch)
+      trailerPitch: isFiniteNumber(s.trailerPitch)
         ? Math.max(-TRAILER_LIMITS.pitch, Math.min(TRAILER_LIMITS.pitch, s.trailerPitch))
         : 0,
-      steer: Number.isFinite(s.steer) ? Math.max(-1, Math.min(1, s.steer)) : 0,
+      steer: isFiniteNumber(s.steer) ? Math.max(-1, Math.min(1, s.steer)) : 0,
       landed: flying ? !!s.landed : !!old.landed,
       aimPoint:
-        Array.isArray(s.aimPoint) &&
-        s.aimPoint.length === 3 &&
-        s.aimPoint.every((v) => Number.isFinite(v) && Math.abs(v) < 10000)
+        isVector(s.aimPoint) && s.aimPoint.every((component) => Math.abs(component) < 10000)
           ? [...s.aimPoint]
           : undefined,
-      turretDirection:
-        Array.isArray(s.turretDirection) &&
-        s.turretDirection.length === 3 &&
-        s.turretDirection.every(Number.isFinite)
-          ? s.turretDirection
-          : [0, 0.3, -1],
+      turretDirection: isVector(s.turretDirection) ? s.turretDirection : [0, 0.3, -1],
     };
     player.state = safe;
-    const v = room.vehicles.get(player.vehicle_id);
+    const v = vehicleOf(room, player);
     if (v && player.seat === 'pilot' && flying) {
       v.state = {
         ...safe,
@@ -767,10 +822,12 @@ export class Game {
     }
     // Motion reports have no vacant aircraft. Avoid sorting all connected pilots
     // 20 times/second per player just to iterate over an empty report list.
-    if (player.life === 'alive' && player.mode === 'foot') this.base(room, player, body.ground);
-    if (player.life === 'dead') this.arena(room, world(player), player, body.ground);
+    if (player.life === 'alive' && player.mode === 'foot')
+      this.base(room, player, body.ground as Received | null);
+    if (player.life === 'dead')
+      this.arena(room, 'purgatory', player, body.ground as Received | null);
   }
-  command(code, id, path, b = {}, options = {}) {
+  command(code: string, id: string, path: string, b: Received = {}, options: any = {}) {
     const { r, p } = this.player(code, id);
     this.advance(r);
     requireGame(r.pilots.has(id), 'Connexion expirée. Rechargez la page.', 401);
@@ -792,8 +849,8 @@ export class Game {
         ].includes(path),
       'Accédez au purgatoire avant d’agir.',
     );
-    const handler = Object.hasOwn(COMMANDS, path) ? COMMANDS[path] : null;
-    if (!handler) requireGame(false, 'Action inconnue.', 404);
+    requireGame(isKeyOf(COMMANDS, path), 'Action inconnue.', 404);
+    const handler: CommandHandler = COMMANDS[path];
     const answer = handler(this, r, p, b, options, path);
     if (answer) return answer.reply;
     const result = this.snapshot(r, { ...options, share: path === 'sync' });
@@ -801,31 +858,33 @@ export class Game {
       r.damageEvents.filter(
         (damageEvent) =>
           damageEvent.target === p.id &&
-          damageEvent.id > (Number.isSafeInteger(b.damageSince) ? b.damageSince : 0),
+          damageEvent.id > (isSafeInteger(b.damageSince) ? b.damageSince : 0),
       ),
     );
     return result;
   }
 
-  rememberGroundOrder(room, key) {
+  rememberGroundOrder(room: Room, key: string | null | undefined) {
     if (!key) return;
     room.groundDefenseOrders.set(key, true);
     if (room.groundDefenseOrders.size > 2048)
-      room.groundDefenseOrders.delete(room.groundDefenseOrders.keys().next().value);
+      room.groundDefenseOrders.delete(room.groundDefenseOrders.keys().next().value!);
   }
   // Occupiable posts are also equipment slots (signatures, seats, refills).
-  registerFortification(room, id) {
+  registerFortification(room: Room, id: string) {
     const structure = room.groundDefense.structures.find((structure) => structure.id === id);
+    // Built by the same command (groundDefenseCommand): it stands.
+    if (!structure?.position) return;
     structure.slot = room.equipment.length;
     structure.x = structure.position[0];
     structure.y = Math.max(0.00005, structure.y || 0);
     structure.z = structure.position[1];
-    structure.name = FORTIFICATIONS[structure.kind].name;
+    structure.name = FORTIFICATIONS[structure.kind as keyof typeof FORTIFICATIONS].name;
     room.equipment.push(structure);
   }
 
-  fixedDcaFire(room, player, body) {
-    const gun = room.equipment[body.station];
+  fixedDcaFire(room: Room, player: Pilot, body: Received) {
+    const gun = isInteger(body.station) ? room.equipment[body.station] : undefined;
     requireGame(
       player.life === 'alive' &&
         player.mode === 'turret' &&
@@ -852,7 +911,7 @@ export class Game {
     room.fixedDcaShots.add(key);
   }
 
-  purchaseSnapshot(room) {
+  purchaseSnapshot(room: Room) {
     return {
       equipment: room.equipment,
       deliveries: parcels(room.world),
@@ -865,8 +924,8 @@ export class Game {
     };
   }
 
-  placePurchase(room, player, body) {
-    const order = room.purchases.get(body.token);
+  placePurchase(room: Room, player: Pilot, body: Received) {
+    const order = typeof body.token === 'string' ? room.purchases.get(body.token) : undefined;
     requireGame(order && order.owner === player.id, 'Cet achat ne vous appartient pas.');
     if (order.placed) return;
     requireGame(
@@ -883,34 +942,37 @@ export class Game {
     order.placed = true;
   }
 
-  installEquipment(room, kind, placement) {
+  installEquipment(
+    room: Room,
+    kind: string,
+    placement: { x: number; y: number; z: number; angle?: number },
+  ) {
     room.equipment.push({
       ...placement,
       kind,
-      name: SHOP[kind].name,
+      name: SHOP[kind as keyof typeof SHOP].name,
       slot: room.equipment.length,
       ...(isFixedDca(kind) ? { ammo: FIXED_DCA[kind].ammo } : {}),
     });
   }
 
-  endOrdnance(room, shot, now) {
+  endOrdnance(room: Room, shot: Launch, now: number) {
     if (shot.weapon !== 'missile') return;
-    const v = room.vehicles.get(shot.vehicle);
+    const v = shot.vehicle === null ? undefined : room.vehicles.get(shot.vehicle);
     if (v) v.nextMissileAt = now + 2000 / room.balance.fireRate;
   }
   // A shell that ricocheted: its flight restarts from the shooter's new position and velocity,
   // for the players who fly it from the record. Same trust as the impact.
-  heavyBounce(room, player, body) {
+  heavyBounce(room: Room, player: Pilot, body: Received) {
     requireGame(typeof body.shot === 'string' && body.shot.length <= 120, 'Rebond invalide.', 400);
     const shot = launchOf(room.world, player.id, body.shot);
     if (!shot) return;
-    const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
     requireGame(
-      vector(body.p) &&
-        vector(body.v) &&
-        Number.isFinite(body.age) &&
-        Number.isFinite(body.updated) &&
-        Number.isInteger(body.bounces),
+      isVector(body.p) &&
+        isVector(body.v) &&
+        isFiniteNumber(body.age) &&
+        isFiniteNumber(body.updated) &&
+        isInteger(body.bounces),
       'Rebond invalide.',
       400,
     );
@@ -925,7 +987,7 @@ export class Game {
     });
   }
 
-  playerPosition(room, player) {
+  playerPosition(room: Room, player: Pilot): number[] | null {
     if (player.mode === 'turret') {
       const s = room.equipment[player.state.turret];
       return s ? [s.x, s.y + MAP.metres(1), s.z] : null;
@@ -935,13 +997,13 @@ export class Game {
     return position ? [position.x, position.y + MAP.metres(0.9), position.z] : null;
   }
 
-  once(room, key, action, ledger = room.hits) {
+  once(room: Room, key: string, action: () => void, ledger: Set<string> = room.hits) {
     if (ledger.has(key)) return;
     requireGame(ledger.size < 128000, 'Limite d’impacts atteinte ; relancez la partie.', 429);
     action();
     ledger.add(key);
   }
-  defeatEnemy(room, index, position = null) {
+  defeatEnemy(room: Room, index: number, position: number[] | null | undefined = null) {
     if (room.kills.has(index)) return false;
     const plan = this.plan(room),
       e = plan.roster[index];
@@ -970,7 +1032,7 @@ export class Game {
     }
     return true;
   }
-  rapidDcaImpacts(room, player, impacts) {
+  rapidDcaImpacts(room: Room, player: Pilot, impacts: unknown) {
     requireGame(Array.isArray(impacts) && impacts.length <= 16, 'Impacts invalides.', 400);
     for (const impact of impacts) {
       if (typeof impact?.shot !== 'string' || !this.rapidImpactAllowed(room, player, impact.shot))
@@ -981,7 +1043,7 @@ export class Game {
       ) {
         try {
           this.friendly(room, player, impact);
-        } catch (error) {
+        } catch (error: any) {
           // The target can disappear or move between realms before arrival.
           if (error.status !== 409) throw error;
         }
@@ -989,23 +1051,20 @@ export class Game {
     }
     return {};
   }
-  rapidImpactAllowed(room, player, shot) {
+  rapidImpactAllowed(room: Room, player: Pilot, shot: string) {
     return room.rapidDcaShots.has(player.id + ':' + player.incarnation + ':' + shot);
   }
-  hit(room, player, body) {
-    const e = this.plan(room).roster[body.enemy];
-    if (
-      player.life !== 'alive' ||
-      room.phase !== 'combat' ||
-      body.wave !== room.wave ||
-      !Number.isInteger(body.enemy) ||
-      !e
-    )
-      return;
-    if (room.kills.has(body.enemy)) return;
-    const rapid = typeof body.shot === 'string' && body.shot.startsWith(player.id + ':rapid:');
+  hit(room: Room, player: Pilot, body: Received) {
+    if (player.life !== 'alive' || room.phase !== 'combat' || body.wave !== room.wave) return;
+    if (!isInteger(body.enemy)) return;
+    const index = body.enemy,
+      e = this.plan(room).roster[index];
+    if (!e) return;
+    if (room.kills.has(index)) return;
+    const shot = body.shot,
+      rapid = typeof shot === 'string' && shot.startsWith(player.id + ':rapid:');
     // Nobody carries a weapon on foot (docs/gameplay.md).
-    if (rapid ? !this.rapidImpactAllowed(room, player, body.shot) : player.mode === 'foot') return;
+    if (rapid ? !this.rapidImpactAllowed(room, player, shot) : player.mode === 'foot') return;
     const damage = rapid
       ? RAPID_DCA_DAMAGE
       : Math.max(1, declaredDamage(body.amount) || PROJECTILES.mg.damage);
@@ -1015,14 +1074,14 @@ export class Game {
       JSON.stringify([
         'enemy',
         room.wave,
-        body.enemy,
+        index,
         player.id,
         String(body.shot || 'legacy').slice(0, 120),
       ]),
       () => {
-        this.creditEnemy(room, this.hitSource(room, player, body, rapid), body.enemy, e, amount);
-        room.enemyDamage[body.enemy] = (room.enemyDamage[body.enemy] || 0) + amount;
-        if (room.enemyDamage[body.enemy] >= e.hp) this.defeatEnemy(room, body.enemy);
+        this.creditEnemy(room, this.hitSource(room, player, body, rapid), index, e, amount);
+        room.enemyDamage[index] = (room.enemyDamage[index] || 0) + amount;
+        if (room.enemyDamage[index] >= e.hp) this.defeatEnemy(room, index);
       },
       room.enemyHits,
     );
@@ -1030,7 +1089,7 @@ export class Game {
 
   // A player on foot on Saint Pierre's cloud is in the purgatory (docs/purgatory-sky.md):
   // a soul of the queue, whatever brought him there, standing where he stepped out.
-  toPurgatory(room, player, world) {
+  toPurgatory(room: Room, player: Pilot, world: { x: number; z: number }) {
     for (const arena of [room.base, room.purgatory])
       if (arena.bodies) arena.bodies = arena.bodies.filter((body) => body.entity !== player.id);
     leaveQueue(room.world, player.id);
@@ -1045,9 +1104,9 @@ export class Game {
   }
   // A soul climbs into an aircraft standing in Saint Pierre's sky (on the cloud): it
   // leaves the queue and lives again, in that seat (docs/purgatory-sky.md).
-  soulBoard(room, p, request) {
+  soulBoard(room: Room, p: Pilot, request: Received) {
     requireGame(p.life === 'dead' && world(p) === 'purgatory', 'Seule une âme peut embarquer ici.');
-    const v = room.vehicles.get(request.vehicle);
+    const v = typeof request.vehicle === 'string' ? room.vehicles.get(request.vehicle) : undefined;
     requireGame(v && v.state.hp > 0 && inSky(v.state.p?.[1] ?? 0), 'Appareil hors du ciel.');
     const seat = VEHICLES[v.type].seats.find((seat) => !v.seats.has(seat));
     requireGame(seat, 'Aucune place libre.');
@@ -1064,7 +1123,7 @@ export class Game {
     p.state = initialState();
     this.assign(room, p, v, seat);
   }
-  vipPass(room, player, body) {
+  vipPass(room: Room, player: Pilot, body: Received) {
     requireGame(
       player.life === 'dead' && world(player) === 'purgatory' && signature(body.signature),
       'Signez le coupe-file au purgatoire.',
@@ -1093,6 +1152,6 @@ Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(economy
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(combatMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(vehicleMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(groundMethods));
-function valuesSet(s) {
+function valuesSet<Value>(s: Set<Value>) {
   return [...s];
 }

@@ -24,7 +24,7 @@ requêtes prennent et rendent des mètres du jeu :
 
 Le client construit ce monde dès que Rapier est chargé, puis à chaque changement
 de plan (`office.buildDecor`, `office.decor`). Le serveur en construit un par plan
-et par processus pour les engins sans pilote (`decorFor`, `src/app/server/game.js`).
+et par processus pour les engins sans pilote (`decorFor`, `src/app/server/game.ts`).
 Les boîtes des objets du pack (marquées `decor` par `layoutPieces`) sont ignorées
 dès que le monde du décor existe.
 

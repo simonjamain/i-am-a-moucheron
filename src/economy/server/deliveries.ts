@@ -4,7 +4,7 @@ import { Refs, despawn, idOf, slots, spawn, tag, type GameWorld } from '../../en
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
 import { deliveryHeightAt, deliveryLanding, type Delivery } from '../delivery.ts';
-import { groundFor, initialStation, values } from '../../app/server/game.js';
+import { groundFor, initialStation, values } from '../../app/server/game.ts';
 import type { RoomSystem } from '../../app/server/room-schedule.ts';
 
 /** A bought item dropped from its carrier, as the room keeps it and its snapshots send it. */

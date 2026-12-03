@@ -14,7 +14,7 @@ règle de confiance dans [confiance envers les clients](trust-model.md).
 - **Les autres corps sont des proxies cinématiques** interpolés (`MotionTrack`,
   `src/engine/net/network.ts`). Une collision ne déplace que le corps local : on peut se
   pousser approximativement, sans simulation rigide globale déterministe.
-- **Le serveur** (`src/app/server/game.js`) garde les règles partagées : PV, sièges,
+- **Le serveur** (`src/app/server/game.ts`) garde les règles partagées : PV, sièges,
   contrats, stocks, argent. Il stocke et relaie les corps rapportés et
   n'avance jamais l'arène du bureau. Il simule lui-même les insectes au sol,
   les tourelles automatiques et les engins sans pilote

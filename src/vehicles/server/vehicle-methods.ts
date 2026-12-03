@@ -34,7 +34,7 @@ import {
   signature,
   uid,
   values,
-} from '../../app/server/game.js';
+} from '../../app/server/game.ts';
 
 export const vehicleMethods = {
   fleet(this: any, room: Room) {

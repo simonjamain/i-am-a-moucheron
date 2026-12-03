@@ -7,7 +7,7 @@ import { purgatorySolids } from '../../office/sky-passage.ts';
 import { segmentSphere } from '../../combat/ordnance.ts';
 import { sweptSphereMayTouch } from '../../engine/physics/swept-broadphase.ts';
 import { swarmFrame } from '../../waves/waves.ts';
-import { AIRBORNE_MS, CONTACT_FRAME_MS, decorFor, physicsEngine } from '../../app/server/game.js';
+import { AIRBORNE_MS, CONTACT_FRAME_MS, decorFor, physicsEngine } from '../../app/server/game.ts';
 import type { RoomSystem } from '../../app/server/room-schedule.ts';
 import { groundUnits } from '../../creatures/server/ground-walk.ts';
 // Parked vehicles (the pilot left them): the room's physics world brings them to rest

@@ -1,7 +1,7 @@
 // The automatic turrets as entities of the room's world: a built turret fires at the insect in
 // range when the room advances, an upgraded one keeps firing, a removed one leaves the world.
 import assert from 'node:assert/strict';
-import { Game } from '../../app/server/game.js';
+import { Game } from '../../app/server/game.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 import { SENTRY } from '../ground-sentry.ts';
 import { AutoTurret, Placed } from './structures.ts';

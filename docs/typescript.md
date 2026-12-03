@@ -67,8 +67,8 @@ directement ces chemins `.ts`. Ne jamais les éditer à la main ; les régénér
 
 Renommer le fichier en `.ts` avec `git mv`, corriger les imports qui le citent, puis
 ajouter les types jusqu'à ce que `npm run typecheck` passe. Restent en `.js` :
-`src/app/client/client.js`, `src/app/server/game.js` et `src/app/server/index.js`, qui
-seront découpés par domaine plutôt que migrés d'un bloc.
+`src/app/client/client.js` et `src/app/server/index.js`, qui seront découpés par domaine
+plutôt que migrés d'un bloc.
 
 ## Pièges connus
 

@@ -31,7 +31,7 @@ import {
 } from '../../app/server/room-state.ts';
 import { soulOf } from '../../purgatory/server/souls.ts';
 import { dropParcel, parcels } from './deliveries.ts';
-import { groundFor, requireGame, signature, uid, values, world } from '../../app/server/game.js';
+import { groundFor, requireGame, signature, uid, values, world } from '../../app/server/game.ts';
 
 export const economyMethods = {
   purchaseSign(this: any, room: Room, player: Pilot, body: Received) {

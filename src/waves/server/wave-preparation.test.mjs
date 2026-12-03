@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Game } from '../../app/server/game.js';
+import { Game } from '../../app/server/game.ts';
 import { prepareRoster, forecast, directorBudget, packSize, PACKS } from './wave-preparation.ts';
 import { DEFAULT_BALANCE } from '../../common/balance.ts';
 import { ENEMY_TYPES } from '../waves.ts';

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Game, IMPACT_GRACE_MS } from './game.js';
+import { Game, IMPACT_GRACE_MS } from './game.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
 import { inFlight } from '../../combat/server/ordnance.ts';

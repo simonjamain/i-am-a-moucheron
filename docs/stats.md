@@ -86,5 +86,5 @@ comptées.
 ## Code
 
 `src/app/server/stats.ts` (registre, rapport, persistance), `src/app/server/stats-page.ts` (page),
-`src/app/server/game.js` (`statSeat`, `creditEnemy`, les points d'attribution ; le temps aux postes est le système `sampleStats` de `src/app/server/room-schedule.ts`),
+`src/app/server/game.ts` (`statSeat`, `creditEnemy`, les points d'attribution ; le temps aux postes est le système `sampleStats` de `src/app/server/room-schedule.ts`),
 `src/economy/paid-service.ts` (`spentBy`). Test : `scripts/test-stats.mjs`.

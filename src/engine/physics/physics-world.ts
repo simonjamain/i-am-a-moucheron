@@ -1,15 +1,15 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Collider as RapierCollider, World } from '@dimforge/rapier3d-compat';
-import type * as THREE from 'three/webgpu';
 import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
 import { colliderBounds } from './oriented-collider.ts';
-import type { OrientedFrame } from './oriented-collider.ts';
+import type { Collider } from './oriented-collider.ts';
 import type { XYZ } from '../../common/types.ts';
 
 /** The Rapier module (the default export of `rapier.compat.mjs`). */
 export type Rapier = typeof RAPIER;
-/** A room solid: a Box3, optionally carrying a yaw frame (oriented-collider.ts). */
-export type Solid = THREE.Box3 & { oriented?: OrientedFrame };
+/** A room solid as the physics reads it: its corners and, for a turned piece, its yaw frame
+ * (oriented-collider.ts). A THREE.Box3 is one. */
+export type Solid = Collider;
 
 // Physics runs in real human units: a pilot is 1.8 m tall, gravity is 9.81 m/s².
 // The game world is much smaller (a pilot is ~3 cm in the office), so every value

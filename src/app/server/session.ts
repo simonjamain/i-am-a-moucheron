@@ -57,7 +57,7 @@ export interface SessionPilot {
   seen: number;
   state: { fire: unknown };
 }
-/** The part of src/app/server/game.js Game used by a session. */
+/** The part of src/app/server/game.ts Game used by a session. */
 export interface SessionGame {
   join(body: object): SessionJoinReply;
   command(

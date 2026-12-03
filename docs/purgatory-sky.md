@@ -13,7 +13,7 @@ Code :
 - `src/combat/sky-targets.ts` : cibles des tirs ;
 - `src/purgatory/client/purgatory-scene.ts` : lieu, brume du ciel ;
 - `src/purgatory/purgatory-queue.ts` : `STAFF_HP`, `isStaff`, guichets fermés ;
-- `src/app/server/game.js` : `purgatoryHit`, `soulBoard`, état `staff` ;
+- `src/app/server/game.ts` : `purgatoryHit`, `soulBoard`, état `staff` ;
 - `client.js` : `setSkyView`, `flightPassage`, `purgatoryTargets`, `soulBoardingPosts`.
 
 ## La mort, un passage
