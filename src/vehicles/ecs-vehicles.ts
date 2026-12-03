@@ -12,7 +12,9 @@ import {
   attach,
   defineComponent,
   despawn,
+  detach,
   entities,
+  has,
   slotOf,
   slots,
   tag,
@@ -142,11 +144,19 @@ export interface Pose {
 }
 
 /** A vehicle entity at its pose; with a rig in the world's Rapier world, if it has one. */
-export function spawnVehicle(
-  w: GameWorld,
-  { p, q = [0, 0, 0, 1], v = [0, 0, 0], omega, type = 'castor', state = {}, bodiless }: Pose,
-): Entity {
+export function spawnVehicle(w: GameWorld, pose: Pose): Entity {
   const e = spawn(w);
+  placeVehicle(w, e, pose);
+  if (!pose.bodiless) rigVehicle(w, e, pose.type ?? 'castor', pose.state ?? {});
+  return e;
+}
+
+/** Puts a vehicle entity at a pose, at rest, the server's (its rig, if any, is not moved). */
+export function placeVehicle(
+  w: GameWorld,
+  e: Entity,
+  { p, q = [0, 0, 0, 1], v = [0, 0, 0], omega }: Pose,
+): void {
   attach(w, e, Transform, { px: p[0], py: p[1], pz: p[2], qx: q[0], qy: q[1], qz: q[2], qw: q[3] });
   attach(w, e, Motion, {
     vx: v[0],
@@ -160,8 +170,6 @@ export function spawnVehicle(
   attach(w, e, Drive);
   attach(w, e, Rest);
   attach(w, e, Crash);
-  if (!bodiless) rigVehicle(w, e, type, state);
-  return e;
 }
 
 /**
@@ -222,12 +230,18 @@ export function kickVehicle(_w: GameWorld, e: Entity, aim: readonly number[]): v
 }
 
 /** Removes a vehicle and its bodies from the world. */
-export function despawnVehicle(w: GameWorld, e: Entity): void {
+/** Takes the vehicle's bodies out of the Rapier world; the entity stays, bodiless. */
+export function unrigVehicle(w: GameWorld, e: Entity): void {
   const entry = Rig.get(e);
   const world = physicsOf.get(w)?.world;
   if (entry && world) for (const body of bodiesOf(entry.rig)) world.world.removeRigidBody(body);
   Rig.set(e, undefined);
   Piloting.set(e, undefined);
+  if (has(w, e, Rig)) detach(w, e, Rig);
+}
+
+export function despawnVehicle(w: GameWorld, e: Entity): void {
+  unrigVehicle(w, e);
   despawn(w, e);
 }
 

@@ -130,7 +130,10 @@ Prochaines tranches, dans l'ordre :
    (fuite) : `closeRoomWorld`. En 5x, les autres étapes du pas quittent `Game` pour devenir des
    systèmes de leur domaine (`walkGroundCreatures`, `expireOrdnance`, `hostParked`,
    `vehicleContacts`, `landDeliveries`, `landGroundDrops`, `sampleStats`) ; 56 imports morts
-   retirés de `game.js`. Suite côté serveur, domaine par domaine : créatures au sol
+   retirés de `game.js`.
+   En 5y, un engin du serveur garde la même entité toute sa vie : être hébergé lui ajoute un
+   rig, monter dedans le lui retire (comme `setOwner` côté client), au lieu de détruire et
+   recréer l'entité. Suite côté serveur, domaine par domaine : créatures au sol
    (`groundAgents`), munitions (`ordnance`), livraisons, âmes, joueurs.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont

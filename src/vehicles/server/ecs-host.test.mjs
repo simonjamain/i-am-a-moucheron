@@ -2,9 +2,10 @@
 // vehicles (the aircraft: test-ecs-host-aircraft.mjs), then the same through Game.
 import assert from 'node:assert/strict';
 import { Game, loadServerPhysics } from '../../app/server/game.js';
-import { EcsVehicleHost, ECS_HOSTED } from './ecs-host.ts';
+import { EcsVehicleHost, ECS_HOSTED, vehicleEntity } from './ecs-host.ts';
+import { alive, has } from '../../engine/ecs/ecs.ts';
 import { Rig } from '../ecs-vehicles.ts';
-import { loadRapier } from '../../engine/physics/physics-world.ts';
+import { loadRapier, toPhysics } from '../../engine/physics/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../fleet.ts';
 import { MAP } from '../../common/scale.ts';
 
@@ -123,7 +124,8 @@ for (const type of TYPES)
   host.dispose();
 }
 
-// 4. Taken by a driver (sync without it), its bodies leave the world; its slot is freed.
+// 4. Taken by a driver (sync without it), its bodies leave the world; it keeps its entity,
+// bodiless, which a new parking rigs again where the driver left it.
 {
   const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([
@@ -133,9 +135,20 @@ for (const type of TYPES)
   run(host, 1);
   assert.equal(host.physics.world.bodies.len(), 2);
   host.sync([castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0])]);
-  assert.ok(!host.has('a') && host.size === 1 && host.w.size === 1);
+  assert.ok(!host.has('a') && host.size === 1 && host.w.size === 2);
   assert.equal(host.physics.world.bodies.len(), 1, 'its body left the world');
+  const entity = vehicleEntity(host.w, 'a', { p: [0, 0, 0] });
+  assert.ok(!has(host.w, entity, Rig), 'bodiless');
+  const parked = [MAP.metres(-20), VEHICLES.castor.gear, MAP.metres(5)];
+  host.sync([castor('a', parked), castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0])]);
+  assert.equal(host.entity('a'), entity, 'the same entity');
+  assert.ok(
+    Math.abs(body(host, 'a').translation().x - toPhysics(parked[0])) < 1e-3,
+    'rigged where the driver left it',
+  );
+  assert.equal(host.physics.world.bodies.len(), 2);
   host.dispose();
+  assert.equal(host.w.size, 0, 'its own world is cleared with it');
 }
 
 // 4b. Vehicles taken and left in random order (drivers boarding and leaving): the host never
@@ -161,7 +174,8 @@ for (const type of TYPES)
 }
 
 // 5. Through Game: a bought Castor is born hosted by the room's ECS world, settles and sleeps
-// where it was placed; a driver taking it removes it from the world.
+// where it was placed; a driver taking it takes its rig, not its entity, which leaves the room
+// with the wreck.
 {
   await loadServerPhysics();
   let now = 100000;
@@ -188,5 +202,15 @@ for (const type of TYPES)
   now += 50;
   game.advance(room);
   assert.ok(!v.hosted && !room.ecsHost.has(v.id), 'driven: no longer hosted');
+  const entity = vehicleEntity(room.world, v.id, v.state);
+  assert.ok(alive(room.world, entity) && !has(room.world, entity, Rig), 'driven: bodiless');
+  v.seats.clear();
+  v.state.hp = 0;
+  for (let i = 0; i < 2; i++) {
+    now += 16000;
+    room.pilots.get(player.id).seen = now;
+    game.advance(room);
+  }
+  assert.ok(!room.vehicles.has(v.id) && !alive(room.world, entity), 'the wreck left the world');
 }
 console.log('test-ecs-host ok');

@@ -6,6 +6,7 @@ import { money } from '../../common/balance.ts';
 import { settleLoans } from '../../economy/bank.ts';
 import { PRESENCE_MS, RESUME_MS } from './game.js';
 import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
+import { forgetVehicle } from '../../vehicles/server/ecs-host.ts';
 import {
   Schedule,
   clear,
@@ -171,7 +172,10 @@ const retireWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
         });
       }
       vehicle.retiredAt ??= now;
-      if (now - vehicle.retiredAt > 15000) room.vehicles.delete(id);
+      if (now - vehicle.retiredAt > 15000) {
+        room.vehicles.delete(id);
+        forgetVehicle(room.world, id);
+      }
     }
   }
 };

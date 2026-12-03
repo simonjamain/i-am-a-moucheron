@@ -194,6 +194,11 @@ terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une tabl
 (`RIGS`, `src/vehicles/ecs-vehicles.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un
 seul monde Rapier :
 
+Un engin est une seule entité de la salle pour toute sa vie (`vehicleEntity`, créée à l'achat,
+retirée avec l'épave par `forgetVehicle`). Être hébergé lui donne un rig (`rigVehicle`, à la
+pose où le conducteur l'a laissé) ; un conducteur qui monte le lui reprend (`unrigVehicle`),
+l'entité reste. Un hôte sans monde de salle (les tests) a son monde à lui, vidé avec lui.
+
 - horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
 - règle de repos (`restRigs`), jugée sur l'état écrit par le rig (qui ignore déjà le résidu
   horizontal d'un char garé) : un engin calme ne rapporte ni vitesse ni rotation (le résidu

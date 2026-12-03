@@ -1,10 +1,13 @@
 // The vehicles nobody drives, in the room's ECS world (docs/ecs.md), with a Rapier world and the
 // decor, for every type (ground vehicles and aircraft). `sync` the hosted vehicles, `step` to
-// now, and read back the vehicles that moved.
+// now, and read back the vehicles that moved. A vehicle is one entity of the room for its whole
+// life (`vehicleEntity`): being hosted only gives it a rig, which it loses when a pilot boards.
 import { SERVER } from '../../engine/ecs/components.ts';
 import {
   FixedStep,
+  clear,
   createGameWorld,
+  despawn,
   slotOf,
   type Entity,
   type GameWorld,
@@ -17,14 +20,18 @@ import {
   isVehicleType,
   wrecked,
   Rest,
-  despawnVehicle,
   kickVehicle,
+  placeVehicle,
+  rigVehicle,
+  setOwner,
   spawnVehicle,
+  unrigVehicle,
   usePhysics,
   syncPoses,
   vehicleSteps,
   vehicleState,
   worldStepped,
+  type Pose,
 } from '../ecs-vehicles.ts';
 import type { PhysicsWorld, Rapier, Solid } from '../../engine/physics/physics-world.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
@@ -37,6 +44,27 @@ const STEP = 1 / 60;
 const MAX_STEPS = 15; // a stalled server catches up at most a quarter of a second
 /** Slots of a world of its own (the tests'): a room holds far fewer vehicles. */
 const CAPACITY = 1024;
+
+const named = new WeakMap<GameWorld, Map<string, Entity>>();
+const namesOf = (w: GameWorld): Map<string, Entity> => {
+  let names = named.get(w);
+  if (!names) named.set(w, (names = new Map()));
+  return names;
+};
+/** The entity of the room's vehicle `id`, born bodiless at `pose` the first time it is asked. */
+export function vehicleEntity(w: GameWorld, id: string, pose: Pose): Entity {
+  const names = namesOf(w);
+  let entity = names.get(id);
+  if (entity === undefined) names.set(id, (entity = spawnVehicle(w, { ...pose, bodiless: true })));
+  return entity;
+}
+/** The vehicle left the room (its host has already released it). */
+export function forgetVehicle(w: GameWorld, id: string): void {
+  const entity = namesOf(w).get(id);
+  if (entity === undefined) return;
+  namesOf(w).delete(id);
+  despawn(w, entity);
+}
 
 export interface HostedVehicle {
   id: string;
@@ -62,16 +90,20 @@ export class EcsVehicleHost {
   private readonly clock = new FixedStep(STEP, MAX_STEPS);
   private readonly schedule = vehicleSteps();
   private readonly side = { me: SERVER };
+  /** The hosted vehicles' entities, by vehicle id. */
   private readonly entities = new Map<string, Entity>();
+  /** A world of its own (the tests'): cleared with the host. */
+  private readonly ownsWorld: boolean;
 
   /** `w` is the room's world; without one the host has a world of its own. */
   constructor(
     R: Rapier,
     decor: Parameters<PhysicsWorld['useDecor']>[0],
     solids: readonly Solid[],
-    w: GameWorld = createGameWorld(CAPACITY),
+    w?: GameWorld,
   ) {
-    this.w = w;
+    this.ownsWorld = !w;
+    this.w = w ?? createGameWorld(CAPACITY);
     this.physics = usePhysics(this.w, R, solids, decor);
   }
 
@@ -95,23 +127,25 @@ export class EcsVehicleHost {
     return e === undefined ? undefined : bodyOf(e);
   }
 
-  /** The vehicles to simulate now: new ones enter where they stand, the others leave. */
+  /**
+   * The vehicles to simulate now: new ones get a rig where they stand, the server's; those
+   * that leave lose it (a pilot boarded, or it was wrecked) and keep their entity.
+   */
   sync(wanted: Iterable<HostedVehicle>): void {
     const ids = new Set<string>();
     for (const vehicle of wanted) {
       if (!isVehicleType(vehicle.type)) continue;
       ids.add(vehicle.id);
       if (this.entities.has(vehicle.id)) continue;
-      const e = spawnVehicle(this.w, {
-        ...vehicle.state,
-        type: vehicle.type,
-        state: vehicle.state,
-      });
-      this.entities.set(vehicle.id, e);
+      const entity = vehicleEntity(this.w, vehicle.id, vehicle.state);
+      placeVehicle(this.w, entity, vehicle.state);
+      setOwner(this.w, entity, SERVER);
+      rigVehicle(this.w, entity, vehicle.type, vehicle.state);
+      this.entities.set(vehicle.id, entity);
     }
     for (const [id, entity] of this.entities)
       if (!ids.has(id)) {
-        despawnVehicle(this.w, entity);
+        unrigVehicle(this.w, entity);
         this.entities.delete(id);
       }
   }
@@ -143,8 +177,9 @@ export class EcsVehicleHost {
   }
 
   dispose(): void {
-    for (const entity of this.entities.values()) despawnVehicle(this.w, entity);
+    for (const entity of this.entities.values()) unrigVehicle(this.w, entity);
     this.entities.clear();
     this.physics.dispose();
+    if (this.ownsWorld) clear(this.w);
   }
 }
