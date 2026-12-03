@@ -10,7 +10,6 @@ import { clear, createGameWorld, type GameWorld, type System } from '../../engin
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Arena } from '../../office/walk-arena.ts';
 import type { Pilot } from '../../player/pilot.ts';
-import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
 import type { RoomState } from '../room-snapshot.ts';
 import type { Preparation } from '../../waves/preparation.ts';
@@ -70,7 +69,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     pilots: new Map<string, Pilot>(),
     // Last motion index given (see Game.motionIndex).
     motionSequence: 0,
-    vehicles: new Map<string, RoomVehicle>(),
     requests: new Map<string, any>(),
     orders: new Map<string, any>(),
     playerColors: new Map<string, number>(),
@@ -132,7 +130,3 @@ export type Room = ReturnType<typeof newRoom> & {
   /** Rewards earned below one dollar, carried to the next (Game.reward). */
   rewardFraction?: number;
 };
-
-/** The vehicle the player is aboard, if any. */
-export const vehicleOf = (room: Room, pilot: Pilot): RoomVehicle | undefined =>
-  pilot.vehicle_id === null ? undefined : room.vehicles.get(pilot.vehicle_id);

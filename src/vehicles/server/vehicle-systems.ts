@@ -13,6 +13,7 @@ import type { Collider } from '../../engine/physics/oriented-collider.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Room } from '../../common/server/room.ts';
 import { groundUnits } from '../../creatures/server/ground-walk.ts';
+import { vehicleById, roomVehicles } from './room-vehicles.ts';
 // Parked vehicles (the pilot left them): the room's physics world brings them to rest
 // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
 // a pilot are simulated; the others keep their state without any computation.
@@ -29,7 +30,7 @@ interface VehicleRules {
 }
 export const hostParked: RoomSystem<VehicleRules> = (_world, _seconds, { game, room, now }) => {
   const hosted = [];
-  for (const vehicle of room.vehicles.values()) {
+  for (const vehicle of roomVehicles(room.world)) {
     if (!vehicle.hosted) continue;
     if (vehicle.seats.has('pilot') || vehicle.state.hp <= 0) {
       vehicle.hosted = false;
@@ -54,7 +55,7 @@ export const hostParked: RoomSystem<VehicleRules> = (_world, _seconds, { game, r
   room.ecsHost.sync(hosted);
   const updates = room.ecsHost.step(now);
   for (const update of updates) {
-    const v = room.vehicles.get(update.id);
+    const v = vehicleById(room.world, update.id);
     if (!v) continue;
     v.state = { ...v.state, ...update.state, ...(update.destroyed ? { hp: 0 } : {}) };
     if (update.destroyed) v.hosted = false;
@@ -73,7 +74,7 @@ export const vehicleContacts: RoomSystem<VehicleRules> = (
   { game, room, now },
 ) => {
   if (room.phase !== 'combat') {
-    for (const vehicle of room.vehicles.values()) {
+    for (const vehicle of roomVehicles(room.world)) {
       vehicle.contacts = [];
       vehicle.contactWave = room.wave;
       vehicle.contactPosition = [...vehicle.state.p];
@@ -82,7 +83,7 @@ export const vehicleContacts: RoomSystem<VehicleRules> = (
   }
   const plan = game.plan(room),
     frames = contactFrames(room, plan, now);
-  for (const vehicle of room.vehicles.values()) {
+  for (const vehicle of roomVehicles(room.world)) {
     if (vehicle.state.hp <= 0) continue;
     const previous =
       vehicle.contactWave === room.wave

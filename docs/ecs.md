@@ -15,7 +15,10 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
   déclare ce qu'il demande à `game` (`StructureRules`…), et le compilateur vérifie que `Game`
   le fournit quand `ROOM_SCHEDULE` l'ajoute.
   Une salle fermée ou relancée rend ses emplacements (`closeRoomWorld`, `clear`). Il porte :
-  - les engins hébergés ;
+  - les engins de la salle (`src/vehicles/server/room-vehicles.ts` : `VehicleId`, et `Vehicle`
+    vers leur fiche, envoyée par les instantanés ; `Hosted` quand la physique de la salle les
+    simule). Leur identifiant mène à leur entité (`vehicleById`), et `roomVehicles` les rend
+    dans leur ordre d'arrivée ;
   - les défenses au sol (`src/defenses/server/structures.ts` : `Placed` vers leur
     enregistrement répliqué, `AutoTurret` pour celles qui tirent seules) ;
   - les armes lourdes en vol (`src/combat/server/ordnance.ts` : `Launched` vers leur lancement,
@@ -210,10 +213,10 @@ terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une tabl
 (`RIGS`, `src/vehicles/ecs-vehicles.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un
 seul monde Rapier :
 
-Un engin est une seule entité de la salle pour toute sa vie (`vehicleEntity`, créée à l'achat,
-retirée avec l'épave par `forgetVehicle`). Être hébergé lui donne un rig (`rigVehicle`, à la
-pose où le conducteur l'a laissé) ; un conducteur qui monte le lui reprend (`unrigVehicle`),
-l'entité reste. Un hôte sans monde de salle (les tests) a son monde à lui, vidé avec lui.
+Un engin est une seule entité de la salle pour toute sa vie (`addVehicle` à l'achat,
+`removeVehicle` avec l'épave, `src/vehicles/server/room-vehicles.ts`). Être hébergé (`Hosted`)
+lui donne un rig (`rigVehicle`, à la pose où le conducteur l'a laissé) ; un conducteur qui
+monte le lui reprend (`unrigVehicle`), l'entité reste. Un hôte sans monde de salle (les tests) a son monde à lui, vidé avec lui.
 
 - horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
 - règle de repos (`restRigs`), jugée sur l'état écrit par le rig (qui ignore déjà le résidu

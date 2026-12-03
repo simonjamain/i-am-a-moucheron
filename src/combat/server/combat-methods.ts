@@ -1,6 +1,6 @@
 import { isKeyOf, isText, isVector, type Received } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf, type Room } from '../../common/server/room.ts';
+import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { HEAVY } from '../armament.ts';
 import { PROJECTILES } from '../projectiles.ts';
@@ -16,6 +16,7 @@ import { MAX_ORDNANCE } from './ordnance.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { amountOf } from '../../engine/net/received.ts';
 import { realmOf } from '../../player/pilot.ts';
+import { vehicleById, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
 
 export const combatMethods = {
   heavyFire(this: any, room: Room, player: Pilot, body: Received) {
@@ -136,7 +137,7 @@ export const combatMethods = {
       }
     }
     for (const [id, damage] of list(body.vehicles)) {
-      const v = room.vehicles.get(id);
+      const v = vehicleById(room.world, id);
       if (!v || v.state.hp <= 0) continue;
       v.state.hp = Math.max(0, v.state.hp - amount(damage));
       if (v.state.hp === 0) {
@@ -234,7 +235,8 @@ export const combatMethods = {
           ? Math.max(0, Math.round(amountOf(body.amount) || 80))
           : (tankDamage ?? PROJECTILES.mg.damage)) * room.balance.damage;
     if (body.vehicle) {
-      const v = typeof body.vehicle === 'string' ? room.vehicles.get(body.vehicle) : undefined;
+      const v =
+        typeof body.vehicle === 'string' ? vehicleById(room.world, body.vehicle) : undefined;
       requireGame(realmOf(player) === 'office' && v, 'Appareil hors de cet espace.');
       this.once(room, JSON.stringify(['hull', v.id, player.id, body.shot]), () => {
         v.state.hp = Math.max(0, v.state.hp - amount);

@@ -1,14 +1,18 @@
 // The vehicles nobody drives, in the room's ECS world (docs/ecs.md), with a Rapier world and the
 // decor, for every type (ground vehicles and aircraft). `sync` the hosted vehicles, `step` to
 // now, and read back the vehicles that moved. A vehicle is one entity of the room for its whole
-// life (`vehicleEntity`): being hosted only gives it a rig, which it loses when a pilot boards.
+// life (src/vehicles/server/room-vehicles.ts): being hosted (`Hosted`) only gives it a rig,
+// which it loses when a pilot boards.
 import { SERVER } from '../../engine/ecs/components.ts';
 import {
   FixedStep,
   clear,
   createGameWorld,
-  despawn,
-  slotOf,
+  defineTag,
+  detach,
+  has,
+  slots,
+  tag,
   type Entity,
   type GameWorld,
 } from '../../engine/ecs/ecs.ts';
@@ -24,15 +28,14 @@ import {
   placeVehicle,
   rigVehicle,
   setOwner,
-  spawnVehicle,
   unrigVehicle,
   usePhysics,
   syncPoses,
   vehicleSteps,
   vehicleState,
   worldStepped,
-  type Pose,
 } from '../ecs-vehicles.ts';
+import { VehicleId, entityOfVehicle, vehicleEntity } from './room-vehicles.ts';
 import type { PhysicsWorld, Rapier, Solid } from '../../engine/physics/physics-world.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
 
@@ -40,31 +43,13 @@ import type { RigidBody } from '@dimforge/rapier3d-compat';
 export const ECS_HOSTED: ReadonlySet<string> = new Set([...GROUND_TYPES, ...AIR_TYPES]);
 export const isHosted = (type: string): boolean => ECS_HOSTED.has(type);
 
+/** A vehicle the room's physics simulates (it has a rig, the server's). */
+export const Hosted = defineTag('Hosted');
+
 const STEP = 1 / 60;
 const MAX_STEPS = 15; // a stalled server catches up at most a quarter of a second
 /** Slots of a world of its own (the tests'): a room holds far fewer vehicles. */
 const CAPACITY = 1024;
-
-const named = new WeakMap<GameWorld, Map<string, Entity>>();
-const namesOf = (w: GameWorld): Map<string, Entity> => {
-  let names = named.get(w);
-  if (!names) named.set(w, (names = new Map()));
-  return names;
-};
-/** The entity of the room's vehicle `id`, born bodiless at `pose` the first time it is asked. */
-export function vehicleEntity(w: GameWorld, id: string, pose: Pose): Entity {
-  const names = namesOf(w);
-  let entity = names.get(id);
-  if (entity === undefined) names.set(id, (entity = spawnVehicle(w, { ...pose, bodiless: true })));
-  return entity;
-}
-/** The vehicle left the room (its host has already released it). */
-export function forgetVehicle(w: GameWorld, id: string): void {
-  const entity = namesOf(w).get(id);
-  if (entity === undefined) return;
-  namesOf(w).delete(id);
-  despawn(w, entity);
-}
 
 export interface HostedVehicle {
   id: string;
@@ -90,8 +75,6 @@ export class EcsVehicleHost {
   private readonly clock = new FixedStep(STEP, MAX_STEPS);
   private readonly schedule = vehicleSteps();
   private readonly side = { me: SERVER };
-  /** The hosted vehicles' entities, by vehicle id. */
-  private readonly entities = new Map<string, Entity>();
   /** A world of its own (the tests'): cleared with the host. */
   private readonly ownsWorld: boolean;
 
@@ -108,22 +91,24 @@ export class EcsVehicleHost {
   }
 
   get size(): number {
-    return this.entities.size;
+    return slots(this.w, [Hosted]).length;
   }
   has(id: string): boolean {
-    return this.entities.has(id);
+    return this.entity(id) !== undefined;
   }
+  /** The entity of a hosted vehicle. */
   entity(id: string): Entity | undefined {
-    return this.entities.get(id);
+    const entity = entityOfVehicle(this.w, id);
+    return entity !== undefined && has(this.w, entity, Hosted) ? entity : undefined;
   }
   /** Every body of the vehicle is asleep. */
   asleep(id: string): boolean {
-    const e = this.entities.get(id);
+    const e = this.entity(id);
     return e !== undefined && asleepOf(e);
   }
   /** The vehicle's main rigid body (tests and the debug view). */
   body(id: string): RigidBody | undefined {
-    const e = this.entities.get(id);
+    const e = this.entity(id);
     return e === undefined ? undefined : bodyOf(e);
   }
 
@@ -136,23 +121,20 @@ export class EcsVehicleHost {
     for (const vehicle of wanted) {
       if (!isVehicleType(vehicle.type)) continue;
       ids.add(vehicle.id);
-      if (this.entities.has(vehicle.id)) continue;
       const entity = vehicleEntity(this.w, vehicle.id, vehicle.state);
+      if (has(this.w, entity, Hosted)) continue;
       placeVehicle(this.w, entity, vehicle.state);
       setOwner(this.w, entity, SERVER);
       rigVehicle(this.w, entity, vehicle.type, vehicle.state);
-      this.entities.set(vehicle.id, entity);
+      tag(this.w, entity, Hosted);
     }
-    for (const [id, entity] of this.entities)
-      if (!ids.has(id)) {
-        unrigVehicle(this.w, entity);
-        this.entities.delete(id);
-      }
+    for (const slot of [...slots(this.w, [Hosted])])
+      if (!ids.has(VehicleId.get(slot)!)) this.release(slot);
   }
 
   /** The recoil of a gun on a parked tank (fired by its gunner): wakes it. */
   kick(id: string, aim: readonly number[]): void {
-    const e = this.entities.get(id);
+    const e = this.entity(id);
     if (e !== undefined) kickVehicle(this.w, e, aim);
   }
 
@@ -161,25 +143,34 @@ export class EcsVehicleHost {
     const steps = this.clock.due(now);
     // Once a step finds every vehicle asleep, the rest of the call is skipped (nothing moves
     // until a command wakes one).
-    for (let i = 0; i < steps; i++) {
+    for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
       this.schedule.run(this.w, STEP, this.side);
       if (!worldStepped(this.w)) break;
     }
     // The poses are read once per call, not at every step (Rapier calls are the cost).
     syncPoses(this.w, STEP, this.side);
     const updates: HostUpdate[] = [];
-    for (const [id, entity] of this.entities) {
-      if (!Rest.moved.array[slotOf(entity)]) continue;
-      Rest.moved.set(entity, 0);
-      updates.push({ id, state: vehicleState(entity), destroyed: wrecked(entity) });
+    for (const slot of slots(this.w, [Hosted])) {
+      if (!Rest.moved.array[slot]) continue;
+      Rest.moved.array[slot] = 0;
+      updates.push({
+        id: VehicleId.get(slot)!,
+        state: vehicleState(slot),
+        destroyed: wrecked(slot),
+      });
     }
     return updates;
   }
 
   dispose(): void {
-    for (const entity of this.entities.values()) unrigVehicle(this.w, entity);
-    this.entities.clear();
+    for (const slot of [...slots(this.w, [Hosted])]) this.release(slot);
     this.physics.dispose();
     if (this.ownsWorld) clear(this.w);
+  }
+
+  /** The vehicle loses its rig and keeps its entity. */
+  private release(slot: number): void {
+    unrigVehicle(this.w, slot);
+    detach(this.w, slot, Hosted);
   }
 }

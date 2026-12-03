@@ -15,7 +15,7 @@ import {
   souls,
   soulsOfPlayer,
 } from '../../purgatory/server/souls.ts';
-import { closeRoomWorld, newRoom, vehicleOf, type Room } from '../../common/server/room.ts';
+import { closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
 import { initialState, realmOf, type Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import type { StatsSource } from './stats.ts';
@@ -93,6 +93,7 @@ export const RESUME_MS = 30000;
 import { requireGame } from '../../engine/net/require-game.ts';
 import { amountOf, isSigned } from '../../engine/net/received.ts';
 import { initialStation } from '../../economy/equipment.ts';
+import { roomVehicles, vehicleById, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
 
 // One synchronous domain operation is one atomic turn of Node's event loop.
 // No SQL adapter, database, disk state or asynchronous transaction boundary.
@@ -325,7 +326,7 @@ export class Game {
       const kind = room.equipment[player.state?.turret]?.kind;
       return kind ? { item: kind, seat: 'operator' } : null;
     }
-    const v = player.vehicle_id ? room.vehicles.get(player.vehicle_id) : null;
+    const v = player.vehicle_id ? vehicleById(room.world, player.vehicle_id) : null;
     if (v && player.seat) return { item: v.type, seat: player.seat };
     return null;
   }
@@ -338,7 +339,7 @@ export class Game {
   heavySource(room: Room, player: Pilot, shot: Launch) {
     const station = shot.station == null ? null : room.equipment[shot.station];
     if (station?.kind) return { item: station.kind, seat: 'operator', weapon: shot.weapon };
-    const v = shot.vehicle ? room.vehicles.get(shot.vehicle) : null;
+    const v = shot.vehicle ? vehicleById(room.world, shot.vehicle) : null;
     if (!v) return null;
     return {
       item: v.type,
@@ -615,7 +616,7 @@ export class Game {
       initialStation: initialStation(),
       kills: valuesSet(room.kills),
       pilots: activePilots,
-      vehicles: [...room.vehicles.values()].map(
+      vehicles: [...roomVehicles(room.world)].map(
         ({ shots, updated, seats, contacts, contactPosition, contactWave, ...v }) => ({
           ...v,
           seats: [...seats].map(([seat, pilot]) => ({ vehicle: v.id, seat, pilot })),
@@ -886,7 +887,7 @@ export class Game {
 
   endOrdnance(room: Room, shot: Launch, now: number) {
     if (shot.weapon !== 'missile') return;
-    const v = shot.vehicle === null ? undefined : room.vehicles.get(shot.vehicle);
+    const v = shot.vehicle === null ? undefined : vehicleById(room.world, shot.vehicle);
     if (v) v.nextMissileAt = now + 2000 / room.balance.fireRate;
   }
   // A shell that ricocheted: its flight restarts from the shooter's new position and velocity,
@@ -967,7 +968,9 @@ export class Game {
         continue;
       if (Number.isInteger(impact.enemy)) this.hit(room, player, impact);
       else if (
-        impact.vehicle ? room.vehicles.has(impact.vehicle) : room.pilots.has(impact.target)
+        impact.vehicle
+          ? vehicleById(room.world, impact.vehicle) !== undefined
+          : room.pilots.has(impact.target)
       ) {
         try {
           this.friendly(room, player, impact);
@@ -1037,7 +1040,8 @@ export class Game {
       p.life === 'dead' && realmOf(p) === 'purgatory',
       'Seule une âme peut embarquer ici.',
     );
-    const v = typeof request.vehicle === 'string' ? room.vehicles.get(request.vehicle) : undefined;
+    const v =
+      typeof request.vehicle === 'string' ? vehicleById(room.world, request.vehicle) : undefined;
     requireGame(v && v.state.hp > 0 && inSky(v.state.p?.[1] ?? 0), 'Appareil hors du ciel.');
     const seat = VEHICLES[v.type].seats.find((seat) => !v.seats.has(seat));
     requireGame(seat, 'Aucune place libre.');

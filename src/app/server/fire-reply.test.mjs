@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler } from '../../engine/net/udp-protocol.ts';
+import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 // Regression: firing a machine gun from a vehicle sent a reply that is not a
 // room snapshot (aircraft-fire), encoded as a snapshot patch since v248. The
@@ -30,7 +31,7 @@ const call = (path, body = {}) => {
 const joined = call('join', { code: 'FIRE', name: 'Gunner' }).body;
 const room = game.rooms.get('FIRE');
 const pilot = room.pilots.get(joined.id);
-const plane = [...room.vehicles.values()].find((v) => v.type === 'fighter');
+const plane = [...roomVehicles(room.world)].find((v) => v.type === 'fighter');
 game.assign(room, pilot, plane, 'pilot', null);
 const state = () => ({ ...plane.state, vehicle: plane.id, seat: 'pilot' });
 now += 100;

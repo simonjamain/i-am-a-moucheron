@@ -5,6 +5,7 @@ import { Game } from './game.ts';
 import { vehicleEntry } from '../../vehicles/fleet.ts';
 import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
+import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 let now = 100000;
 const game = new Game({ now: () => now });
@@ -16,7 +17,7 @@ const tick = () => {
   room.pilots.get(player.id).seen = now;
   game.advance(room);
 };
-const biplane = [...room.vehicles.values()].find((v) => v.type === 'fighter');
+const biplane = [...roomVehicles(room.world)].find((v) => v.type === 'fighter');
 assert.ok(biplane, 'a starter biplane');
 const entry = vehicleEntry(biplane, 'pilot');
 const ground = () => {

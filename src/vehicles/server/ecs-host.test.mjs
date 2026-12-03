@@ -3,12 +3,13 @@
 import assert from 'node:assert/strict';
 import { Game } from '../../app/server/game.ts';
 import { loadServerPhysics } from '../../office/server/office-physics.ts';
-import { EcsVehicleHost, ECS_HOSTED, vehicleEntity } from './ecs-host.ts';
+import { EcsVehicleHost, ECS_HOSTED } from './ecs-host.ts';
 import { alive, has } from '../../engine/ecs/ecs.ts';
 import { Rig } from '../ecs-vehicles.ts';
 import { loadRapier, toPhysics } from '../../engine/physics/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../fleet.ts';
 import { MAP } from '../../common/scale.ts';
+import { vehicleById, vehicleEntity } from './room-vehicles.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const TYPES = ['castor', 'tank', 'flaktruck'];
@@ -212,6 +213,9 @@ for (const type of TYPES)
     room.pilots.get(player.id).seen = now;
     game.advance(room);
   }
-  assert.ok(!room.vehicles.has(v.id) && !alive(room.world, entity), 'the wreck left the world');
+  assert.ok(
+    !(vehicleById(room.world, v.id) !== undefined) && !alive(room.world, entity),
+    'the wreck left the world',
+  );
 }
 console.log('test-ecs-host ok');

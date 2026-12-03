@@ -1,6 +1,6 @@
 import type { Received } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
-import { vehicleOf, type Room } from '../../common/server/room.ts';
+import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../room-vehicle.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -19,7 +19,7 @@ import { fullAmmo } from '../../economy/logistics.ts';
 import { groundCommand } from '../../defenses/ground-defense-state.ts';
 import { headingOf } from '../../economy/airdrop.ts';
 import { inSky } from '../../office/sky-passage.ts';
-import { isHosted, vehicleEntity } from './ecs-host.ts';
+import { isHosted } from './ecs-host.ts';
 import { money } from '../../common/balance.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { vehicleAccess } from '../fleet.ts';
@@ -31,6 +31,7 @@ import { initialStation } from '../../economy/equipment.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
 import { randomUUID } from 'node:crypto';
+import { addVehicle, roomVehicles, vehicleById, vehicleOf } from './room-vehicles.ts';
 
 // Parked-vehicle settling: grace after creation, and the minimum gap between two replacement
 // starters of a type.
@@ -40,19 +41,19 @@ const STARTER_GAP_MS = 10000;
 export const vehicleMethods = {
   fleet(this: any, room: Room) {
     // The parked ones are judged by hostParked (with its tolerance); the others, here.
-    for (const vehicle of room.vehicles.values())
+    for (const vehicle of roomVehicles(room.world))
       if (!vehicle.state.landed && !vehicle.hosted) vehicle.ready = 0;
     // A replacement starter at most every STARTER_GAP_MS per type: whatever happens to the
     // vehicles, the pad never refills in a loop.
     room.starterAt ??= {};
     const used: Record<string, boolean> = {};
-    for (const vehicle of room.vehicles.values())
+    for (const vehicle of roomVehicles(room.world))
       if (vehicle.origin === 'starter' && vehicle.seats.size) vehicle.used = true;
-    for (const vehicle of room.vehicles.values())
+    for (const vehicle of roomVehicles(room.world))
       if (vehicle.origin === 'starter') used[vehicle.type] = !!vehicle.used;
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
-        ![...room.vehicles.values()].some(
+        ![...roomVehicles(room.world)].some(
           (v: RoomVehicle) =>
             v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
         ) &&
@@ -64,7 +65,7 @@ export const vehicleMethods = {
         room.starterAt[type] = this.now();
         this.createVehicle(room, type, 'starter');
       }
-    for (const vehicle of room.vehicles.values()) {
+    for (const vehicle of roomVehicles(room.world)) {
       const now = Math.max(this.now(), vehicle.updated);
       // Fuel burns here; refuelling and rearming are the paid service below.
       vehicle.supplies = {
@@ -86,7 +87,7 @@ export const vehicleMethods = {
     const elapsed = Math.max(0, now - (room.lastPaidServiceAt ?? room.created));
     if (elapsed >= 1000) {
       const result = advancePaidService(
-        [...room.vehicles.values()],
+        [...roomVehicles(room.world)],
         [...room.equipment, initialStation()],
         room.dollars,
         room.balance,
@@ -103,7 +104,7 @@ export const vehicleMethods = {
   createVehicle(this: any, room: Room, type: any, origin: any = 'purchase', placement: any = null) {
     const id = randomUUID(),
       state = vehiclePad(type);
-    const near = [...room.vehicles.values()].filter(
+    const near = [...roomVehicles(room.world)].filter(
       (v: RoomVehicle) => v.type === type && v.state.hp > 0,
     ).length;
     if (placement) {
@@ -123,7 +124,7 @@ export const vehicleMethods = {
       );
       const crowd =
         origin === 'starter'
-          ? [...room.vehicles.values()].filter(
+          ? [...roomVehicles(room.world)].filter(
               (v: RoomVehicle) =>
                 v.type === type &&
                 v.state.hp > 0 &&
@@ -160,8 +161,7 @@ export const vehicleMethods = {
       vehicle.hosted = true;
       vehicle.settleUntil = vehicle.created + SETTLE_MS;
     }
-    room.vehicles.set(id, vehicle);
-    vehicleEntity(room.world, id, state);
+    addVehicle(room.world, vehicle);
     return vehicle;
   },
   // Castor volant drop: paid now, validated on a copy, built when it lands on
@@ -250,7 +250,8 @@ export const vehicleMethods = {
       }
       return;
     }
-    const v = typeof request.vehicle === 'string' ? r.vehicles.get(request.vehicle) : undefined,
+    const v =
+        typeof request.vehicle === 'string' ? vehicleById(r.world, request.vehicle) : undefined,
       seat = request.seat || 'pilot';
     requireGame(
       p.life === 'alive' && p.mode === 'foot' && v,
@@ -324,7 +325,7 @@ export const vehicleMethods = {
       q.status = 'offered';
       return;
     }
-    const v = room.vehicles.get(q.vehicle),
+    const v = vehicleById(room.world, q.vehicle),
       a = room.pilots.get(q.requester),
       other = room.pilots.get(q.recipient);
     requireGame(

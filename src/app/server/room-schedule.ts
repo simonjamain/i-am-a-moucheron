@@ -10,13 +10,13 @@ import { PRESENCE_MS, RESUME_MS } from './game.ts';
 import type { Game } from './game.ts';
 import type { RoomTick } from '../../common/server/room.ts';
 import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
-import { forgetVehicle } from '../../vehicles/server/ecs-host.ts';
 import { Schedule, type System } from '../../engine/ecs/ecs.ts';
 import { fireTurrets, landGroundDrops, trackStructures } from '../../defenses/server/structures.ts';
 import { walkGroundCreatures } from '../../creatures/server/ground-walk.ts';
 import { expireOrdnance } from '../../combat/server/ordnance.ts';
 import { hostParked, vehicleContacts } from '../../vehicles/server/vehicle-systems.ts';
 import { landDeliveries } from '../../economy/server/deliveries.ts';
+import { removeVehicle, roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 /** What the room's own systems read: the whole game. */
 type RoomSystem = System<RoomTick<Game>>;
@@ -31,7 +31,7 @@ const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
     if (isFortification(station?.kind) && station.hp <= 0)
       game.kill(room, pilot, pilot.incarnation);
   }
-  for (const vehicle of room.vehicles.values())
+  for (const vehicle of roomVehicles(room.world))
     if (vehicle.state.hp <= 0) {
       if (!vehicle.statLost && !room.lab.enabled) {
         vehicle.statLost = true;
@@ -132,7 +132,7 @@ const pruneEvents: RoomSystem = (_world, _seconds, { game, room, now }) => {
 
 /** An empty wreck emits its crash once and leaves after 15 s. */
 const retireWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
-  for (const [id, vehicle] of room.vehicles) {
+  for (const vehicle of [...roomVehicles(room.world)]) {
     if (vehicle.state.hp <= 0 && !vehicle.seats.size) {
       if (!vehicle.crashEmitted) {
         vehicle.crashEmitted = true;
@@ -149,8 +149,7 @@ const retireWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
       }
       vehicle.retiredAt ??= now;
       if (now - vehicle.retiredAt > 15000) {
-        room.vehicles.delete(id);
-        forgetVehicle(room.world, id);
+        removeVehicle(room.world, vehicle.id);
       }
     }
   }
@@ -171,7 +170,7 @@ export const sampleStats: RoomSystem = (_world, _seconds, { game, room, now }) =
     const seat = game.statSeat(room, pilot);
     if (seat) game.stats.occupy(room, seat.item, seat.seat, dt);
   }
-  for (const vehicle of room.vehicles.values())
+  for (const vehicle of roomVehicles(room.world))
     if (vehicle.seats.size && vehicle.state.hp > 0)
       game.stats.vehicleTime(
         room,
