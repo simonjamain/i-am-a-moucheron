@@ -15,7 +15,7 @@ import { fullAmmo } from '../../economy/logistics.ts';
 import { groundCommand } from '../../defenses/ground-defense-state.ts';
 import { headingOf } from '../../economy/airdrop.ts';
 import { inSky } from '../../office/sky-passage.ts';
-import { isHosted } from './ecs-host.ts';
+import { isHosted, vehicleEntity } from './ecs-host.ts';
 import { money } from '../../common/balance.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { vehicleAccess } from '../fleet.ts';
@@ -154,6 +154,7 @@ export const vehicleMethods = {
       vehicle.settleUntil = vehicle.created + SETTLE_MS;
     }
     room.vehicles.set(id, vehicle);
+    vehicleEntity(room.world, id, state);
     return vehicle;
   },
   // Castor volant drop: paid now, validated on a copy, built when it lands on
