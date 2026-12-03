@@ -1,5 +1,6 @@
 import { COMMANDS } from './commands.ts';
-import { ROOM_SCHEDULE, closeRoomWorld, openRoomWorld } from './room-schedule.ts';
+import { ROOM_SCHEDULE, closeRoomWorld } from './room-schedule.ts';
+import { initialState, newRoom } from './room-state.ts';
 import { purgatoryMethods } from '../../purgatory/server/purgatory-methods.ts';
 import { economyMethods } from '../../economy/server/economy-methods.ts';
 import { combatMethods } from '../../combat/server/combat-methods.ts';
@@ -7,8 +8,8 @@ import { vehicleMethods } from '../../vehicles/server/vehicle-methods.ts';
 import { groundMethods } from '../../defenses/server/ground-methods.ts';
 import { appearanceId } from '../../characters/character-appearances.ts';
 import { prepareRoster, forecast } from '../../waves/server/wave-preparation.ts';
-import { DEFAULT_BALANCE, money } from '../../common/balance.ts';
-import { newGroundDefense, groundSnapshot } from '../../defenses/ground-defense-state.ts';
+import { money } from '../../common/balance.ts';
+import { groundSnapshot } from '../../defenses/ground-defense-state.ts';
 import { randomUUID } from 'node:crypto';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
@@ -43,7 +44,6 @@ import { FIXED_DCA, RAPID_DCA_DAMAGE, isFixedDca } from '../../defenses/fixed-dc
 import { validMotion } from '../../engine/net/network.ts';
 import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot-wire.ts';
 import { appendDebugEnemy, debugPlacement, standingDummies } from '../client/debug-enemies.ts';
-import { newBank } from '../../economy/bank.ts';
 import { PROJECTILES } from '../../combat/projectiles.ts';
 import { StatsLedger } from './stats.ts';
 
@@ -112,21 +112,11 @@ export function declaredDamage(amount) {
   const value = Number(amount);
   return Number.isFinite(value) ? value : 0;
 }
-export function requireGame(ok, message, status = 409) {
-  if (!ok) throw Object.assign(new Error(message), { status });
-}
+export { requireGame } from './require-game.ts';
+import { requireGame } from './require-game.ts';
 export const world = (p) =>
   p.state.awaitingPurgatory ? 'observation' : p.life === 'alive' ? 'office' : 'purgatory';
 export const signature = (s) => s === true;
-export const initialState = () => ({
-  p: [OFFICE_LAYOUT.base.originX, OFFICE_LAYOUT.base.departureY, OFFICE_LAYOUT.base.originZ - 8],
-  q: [0, 0, 0, 1],
-  v: [0, 0, -12],
-  hp: 100,
-  wing: 1,
-  engine: 1,
-  fire: false,
-});
 export function initialStation() {
   const b = OFFICE_LAYOUT.base;
   return {
@@ -137,77 +127,6 @@ export function initialStation() {
     kind: 'refuel',
     name: 'Ravitaillement Alpha',
     free: true,
-  };
-}
-function roomState(code, now, layout = DEFAULT_LAYOUT_ID) {
-  setActiveLayout(layout);
-  return {
-    code,
-    layout,
-    // The room's ECS world (src/app/server/room-schedule.ts).
-    world: openRoomWorld(),
-    advancedAt: now,
-    balance: { ...DEFAULT_BALANCE },
-    lab: { enabled: false },
-    balanceRevision: 0,
-    rosterRevision: 0,
-    balanceOwnerToken: null,
-    plan: null,
-    upcomingPlan: null,
-    preparation: null,
-    created: now,
-    touched: now,
-    wave: 0,
-    started: 0,
-    phase: 'prep',
-    infestation: 0,
-    mission_started: 0,
-    next_wave_at: 0,
-    dollars: 0,
-    rewardCount: 0,
-    bank: newBank(),
-    pilots: new Map(),
-    // Last motion index given (see Game.motionIndex).
-    motionSequence: 0,
-    vehicles: new Map(),
-    requests: new Map(),
-    souls: new Map(),
-    orders: new Map(),
-    playerColors: new Map(),
-    playerSequence: 0,
-    purchases: new Map(),
-    deliveries: [],
-    bedContracts: new Map(),
-    identityTokens: new Map(),
-    hits: new Set(),
-    kills: new Set(),
-    enemyDamage: {},
-    equipment: [],
-    groundDefense: newGroundDefense(),
-    groundDefenseOrders: new Map(),
-    sentryClock: 0,
-    groundEnabled: false,
-    groundAgents: {},
-    groundWave: -1,
-    groundAt: 0,
-    groundNavigation: null,
-    groundNavRevision: -1,
-    groundBaitFlows: new Map(),
-    effects: [],
-    ordnance: [],
-    ordnanceShots: new Set(),
-    fixedDcaShots: new Set(),
-    rapidDcaShots: new Map(),
-    damageEvents: [],
-    damageSeq: 0,
-    enemyHits: new Set(),
-    sequence: 0,
-    soulSeq: 0,
-    effectSeq: 0,
-    base: { epoch: uid() },
-    purgatory: { epoch: uid() },
-    // Saint Pierre and the VIP guard (docs/purgatory-sky.md): alive at their posts.
-    staff: { saint: { hp: STAFF_HP, down: false }, vipGuard: { hp: STAFF_HP, down: false } },
   };
 }
 
@@ -287,7 +206,7 @@ export class Game {
       // The plan is chosen by whoever opens the room, then fixed for its life.
       this.rooms.set(
         code,
-        (r = roomState(code, this.now(), isLayoutId(b.layout) ? b.layout : DEFAULT_LAYOUT_ID)),
+        (r = newRoom(code, this.now(), isLayoutId(b.layout) ? b.layout : DEFAULT_LAYOUT_ID)),
       );
     }
     this.use(r);
@@ -502,7 +421,7 @@ export class Game {
     const owner = room.balanceOwnerToken;
     const revision = room.balanceRevision;
     closeRoomWorld(room);
-    Object.assign(room, roomState(room.code, this.now(), room.layout));
+    Object.assign(room, newRoom(room.code, this.now(), room.layout));
     room.balance = balance;
     room.balanceOwnerToken = owner;
     room.balanceRevision = revision + 1;

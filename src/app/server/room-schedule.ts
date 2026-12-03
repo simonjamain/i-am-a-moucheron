@@ -5,6 +5,8 @@ import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
 import { settleLoans } from '../../economy/bank.ts';
 import { PRESENCE_MS, RESUME_MS } from './game.js';
+import type { Game } from './game-type.ts';
+import type { Room } from './room-state.ts';
 import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
 import { forgetVehicle } from '../../vehicles/server/ecs-host.ts';
 import {
@@ -22,8 +24,8 @@ import { landDeliveries } from '../../economy/server/deliveries.ts';
 
 /** What a room's systems read: the game, the room's record and the server clock (ms). */
 export interface RoomTick {
-  game: any;
-  room: any;
+  game: Game;
+  room: Room;
   now: number;
 }
 export type RoomSystem = System<RoomTick>;

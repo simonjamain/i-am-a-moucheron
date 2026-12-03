@@ -1,4 +1,5 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
+import { vehicleOf, type Pilot, type Room } from '../../app/server/room-state.ts';
 import { HEAVY } from '../armament.ts';
 import { PROJECTILES } from '../projectiles.ts';
 import { RAPID_DCA_DAMAGE } from '../../defenses/fixed-dca.ts';
@@ -11,8 +12,8 @@ import { createOrdnance } from '../ordnance.ts';
 import { MAX_ORDNANCE, declaredDamage, requireGame, world } from '../../app/server/game.js';
 
 export const combatMethods = {
-  heavyFire(this: any, room: any, player: any, body: any) {
-    const v = room.vehicles.get(player.vehicle_id),
+  heavyFire(this: any, room: Room, player: Pilot, body: any) {
+    const v = vehicleOf(room, player),
       weapon = body.weapon;
     requireGame(
       typeof body.shot === 'string' && body.shot.length > 0 && body.shot.length <= 120,
@@ -24,7 +25,7 @@ export const combatMethods = {
       player.life === 'alive' &&
         v &&
         HEAVY[weapon as keyof typeof HEAVY] &&
-        canUseWeapon(v.type, player.seat, weapon),
+        canUseWeapon(v.type, player.seat ?? '', weapon),
       'Arme indisponible.',
     );
     requireGame(
@@ -87,7 +88,7 @@ export const combatMethods = {
   },
   // Impact computed by the shooter and trusted: applied once. Damage to friends is the
   // shooter's decision too.
-  heavyImpact(this: any, room: any, player: any, body: any) {
+  heavyImpact(this: any, room: Room, player: Pilot, body: any) {
     requireGame(typeof body.shot === 'string' && body.shot.length <= 120, 'Impact invalide.', 400);
     const shot = room.ordnance.find((s: any) => s.shot === body.shot && s.shooter === player.id);
     if (!shot) return; // already applied, expired or unknown: idempotent
@@ -169,9 +170,9 @@ export const combatMethods = {
         if (t) this.kill(room, t, t.incarnation);
       }
   },
-  fire(this: any, room: any, player: any, body: any) {
+  fire(this: any, room: Room, player: Pilot, body: any) {
     const shots = Array.isArray(body.shots) ? body.shots : [body.shot],
-      v = room.vehicles.get(player.vehicle_id),
+      v = vehicleOf(room, player),
       seat = player.seat,
       weapon = body.weapon || seat;
     requireGame(
@@ -195,7 +196,7 @@ export const combatMethods = {
         (!body.vehicle || body.vehicle === v.id) &&
         (!body.seat || body.seat === seat) &&
         !HEAVY[weapon as keyof typeof HEAVY] &&
-        canUseWeapon(v.type, seat, weapon) &&
+        canUseWeapon(v.type, seat ?? '', weapon) &&
         ammoCapacity(v.type, weapon),
       'Poste armé requis.',
     );
@@ -227,14 +228,14 @@ export const combatMethods = {
       revision: v.supplies.revision,
     };
   },
-  friendly(this: any, room: any, player: any, body: any) {
+  friendly(this: any, room: Room, player: Pilot, body: any) {
     requireGame(typeof body.shot === 'string' && body.shot.length <= 120, 'Impact invalide.');
     const rapid = body.shot.startsWith(player.id + ':rapid:');
     if (rapid ? !this.rapidImpactAllowed(room, player, body.shot) : player.mode === 'foot') return;
-    const vehicle = room.vehicles.get(player.vehicle_id),
+    const vehicle = vehicleOf(room, player),
       key = body.weapon || player.seat;
     const tankDamage =
-      vehicle?.type === 'tank' && canUseWeapon('tank', player.seat, key)
+      vehicle?.type === 'tank' && canUseWeapon('tank', player.seat ?? '', key)
         ? TANK_MG[key as keyof typeof TANK_MG]?.damage
         : undefined;
     const amount =

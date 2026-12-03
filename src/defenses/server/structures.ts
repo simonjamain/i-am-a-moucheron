@@ -111,19 +111,21 @@ export const landGroundDrops: RoomSystem = (_world, _seconds, { game, room, now 
   if (!drops?.length) return;
   for (const drop of [...drops]) {
     if (deliveryHeightAt(drop, now) > drop.landingY) continue;
+    // Paid when dropped (Game.airdrop): a server drop always has its price.
+    const price = drop.price ?? 0;
     drops.splice(drops.indexOf(drop), 1);
     try {
       const { ids } = groundCommand(
         room.groundDefense,
         drop.command,
         [drop.x, drop.z],
-        drop.price,
+        price,
         now,
         { castor: true, y: drop.landingY },
       );
       if (isFortification(drop.kind)) game.registerFortification(room, ids[0]);
     } catch {
-      room.dollars = money(room.dollars + drop.price); // the spot was taken meanwhile
+      room.dollars = money(room.dollars + price); // the spot was taken meanwhile
     }
     room.groundDefense.revision++;
   }

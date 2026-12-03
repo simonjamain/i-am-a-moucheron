@@ -15,8 +15,6 @@ import { DeltaSender, applyDelta } from '../engine/ecs/ecs-replication.ts';
 import {
   Rest,
   Drive,
-  board,
-  leave,
   owned,
   physicsWorld,
   setOwner,
@@ -85,9 +83,9 @@ for (const [sender, to] of [
   assert.equal(again.bytes.byteLength, 6, 'acknowledged and unchanged: an empty packet');
 }
 
-// 3. Boarding: the server hands the vehicle to the driver. The packet carrying it is lost;
+// 3. Boarding: the server hands the vehicle to the driver (`setOwner`). The packet carrying it is lost;
 // the next one carries the change again, until it is acknowledged.
-board(S, player, vehicle, player);
+setOwner(S, vehicle, player);
 const lost = send(toDriver, driver);
 assert.ok(lost.bytes.byteLength > 6, 'the owner change is sent');
 const repaired = send(toDriver, driver);
@@ -135,7 +133,7 @@ toServer.ack(
 close(pos(vehicle), driven, 'the server has the driver’s pose');
 
 // 6. Leaving a stopped vehicle: it goes back to the server and stays where it was left.
-leave(S, player, vehicle);
+setOwner(S, vehicle, SERVER);
 assert.equal(Authority.owner.get(vehicle), SERVER);
 run(S, server, 3);
 const left = pos(vehicle);

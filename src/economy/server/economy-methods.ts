@@ -1,4 +1,5 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
+import { vehicleOf } from '../../app/server/room-state.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SHOP } from '../equipment.ts';
@@ -16,20 +17,18 @@ import { shopPrice } from '../equipment.ts';
 import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
 import {
-  groundFor,
   initialState,
-  requireGame,
-  signature,
-  uid,
-  values,
-  world,
-} from '../../app/server/game.js';
+  type Pilot,
+  type Room,
+  type RoomVehicle,
+} from '../../app/server/room-state.ts';
+import { groundFor, requireGame, signature, uid, values, world } from '../../app/server/game.js';
 
 export const economyMethods = {
-  purchaseSign(this: any, room: any, player: any, body: any) {
+  purchaseSign(this: any, room: Room, player: Pilot, body: any) {
     requireGame(
       player.life === 'alive' &&
-        (player.mode === 'foot' || !!room.vehicles.get(player.vehicle_id)) &&
+        (player.mode === 'foot' || !!vehicleOf(room, player)) &&
         body.epoch === room.base.epoch &&
         body.incarnation === player.incarnation,
       'Approchez à pied avec votre corps actuel.',
@@ -57,7 +56,7 @@ export const economyMethods = {
         room.equipment.length + pending.length < 24,
         'Limite de 24 équipements atteinte.',
       );
-    const carrier = room.vehicles.get(player.vehicle_id);
+    const carrier = vehicleOf(room, player);
     const drop =
       carrier &&
       deliveryStart(
@@ -68,7 +67,7 @@ export const economyMethods = {
         [
           ...room.equipment,
           ...room.deliveries,
-          ...values(room.vehicles).map((v: any) => ({
+          ...values(room.vehicles).map((v: RoomVehicle) => ({
             x: v.state.p[0],
             y: v.state.p[1],
             z: v.state.p[2],
@@ -101,7 +100,7 @@ export const economyMethods = {
         at: this.now(),
       });
   },
-  buy(this: any, room: any, player: any, body: any, prepaid: any = null) {
+  buy(this: any, room: Room, player: Pilot, body: any, prepaid: any = null) {
     const item = SHOP[body.item as keyof typeof SHOP],
       request = body.request;
     requireGame(
@@ -158,7 +157,7 @@ export const economyMethods = {
     }
     room.orders.set(request, body.item);
   },
-  equipment(this: any, r: any, p: any, path: any, request: any) {
+  equipment(this: any, r: Room, p: Pilot, path: any, request: any) {
     requireGame(p.life === 'alive', 'Revenez à la vie avant de servir une défense.');
     if (p.mode === 'turret') {
       const s = r.equipment[p.state.turret];
@@ -218,10 +217,12 @@ export const economyMethods = {
       fire: false,
     });
   },
-  sign(this: any, r: any, p: any, request: any) {
+  sign(this: any, r: Room, p: Pilot, request: any) {
     requireGame(p.life === 'dead' && signature(request.signature), 'Signez au purgatoire.');
-    const realm = world(p),
-      body = this.arena(r, realm, p, request.ground),
+    const realm = world(p);
+    // Still watching their death from above: the purgatory has no soul for them yet.
+    requireGame(realm === 'purgatory', 'Patientez : votre âme arrive au purgatoire.');
+    const body = this.arena(r, realm, p, request.ground),
       a = r[realm],
       s = body && r.souls.get(body.id),
       forms = 3;

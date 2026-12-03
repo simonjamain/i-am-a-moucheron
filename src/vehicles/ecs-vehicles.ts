@@ -5,7 +5,6 @@
 // vehicles: it simulates the vehicles it owns and holds the others as kinematic bodies at their
 // received pose, so that its own vehicles meet them. In the game, the server's room world
 // simulates them while nobody drives them (src/vehicles/server/ecs-host.ts).
-import { addComponent, createRelation, makeExclusive, removeComponent } from 'bitecs';
 import {
   Refs,
   Schedule,
@@ -15,7 +14,6 @@ import {
   detach,
   entities,
   has,
-  slotOf,
   slots,
   tag,
   spawn,
@@ -94,8 +92,6 @@ export const bodyOf = (e: Entity): RigidBody | undefined => {
 };
 /** Strongest contact impulse an aircraft took since its last report (crash rule). */
 export const Crash = defineComponent('Crash', { impact: Float32Array });
-/** A player sits in one vehicle at a time. */
-export const SeatedIn = createRelation(makeExclusive);
 
 export interface Side {
   /** The owner id this side simulates for: SERVER, or the local player's net id. */
@@ -243,17 +239,6 @@ export function unrigVehicle(w: GameWorld, e: Entity): void {
 export function despawnVehicle(w: GameWorld, e: Entity): void {
   unrigVehicle(w, e);
   despawn(w, e);
-}
-
-export function board(w: GameWorld, player: Entity, vehicle: Entity, owner: number): void {
-  // bitECS knows entities by their slot (src/engine/ecs/ecs.ts).
-  addComponent(w.ecs, slotOf(player), SeatedIn(slotOf(vehicle)));
-  setOwner(w, vehicle, owner);
-}
-
-export function leave(w: GameWorld, player: Entity, vehicle: Entity): void {
-  removeComponent(w.ecs, slotOf(player), SeatedIn(slotOf(vehicle)));
-  setOwner(w, vehicle, SERVER);
 }
 
 /** Vehicles with a rig, as slots (no allocation: what the systems iterate). */
