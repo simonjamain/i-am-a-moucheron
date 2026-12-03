@@ -4,8 +4,11 @@ import { Refs, despawn, idOf, slots, spawn, tag, type GameWorld } from '../../en
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
 import { deliveryHeightAt, deliveryLanding, type Parcel } from '../delivery.ts';
-import { groundFor, initialStation, values } from '../../app/server/game.ts';
-import type { RoomSystem } from '../../app/server/room-schedule.ts';
+import { groundFor } from '../../office/server/office-physics.ts';
+import { initialStation } from '../equipment.ts';
+import type { RoomSystem } from '../../common/server/room.ts';
+import type { Collider } from '../../engine/physics/oriented-collider.ts';
+import type { Room } from '../../common/server/room.ts';
 
 /** The parcel an entity stands for. */
 export const Dropped = new Refs<Parcel>();
@@ -22,16 +25,24 @@ export const parcels = (world: GameWorld): Parcel[] =>
     .map((slot) => Dropped.get(slot)!)
     .sort((first, second) => first.startedAt - second.startedAt);
 
+/** What the landing of parcels asks of the room's rules (src/app/server/game.ts). */
+interface DeliveryRules {
+  /** The layout's solids the parcels land on. */
+  readonly solids: readonly Collider[];
+  createVehicle(room: Room, type: string, origin: string, placement: Placement): unknown;
+  installEquipment(room: Room, kind: string, placement: Placement): void;
+}
+type Placement = { x: number; y: number; z: number; angle?: number };
 /** A parcel lands on what is under it, then becomes its vehicle or equipment. */
-export const landDeliveries: RoomSystem = (world, _seconds, { game, room, now }) => {
+export const landDeliveries: RoomSystem<DeliveryRules> = (world, _seconds, { game, room, now }) => {
   for (const slot of [...slots(world, [Dropped])]) {
     const parcel = Dropped.get(slot)!;
     const landing = deliveryLanding(parcel, groundFor(room.layout, game.solids), [
       ...room.equipment,
       initialStation(),
-      ...values(room.vehicles)
-        .filter((vehicle: any) => vehicle.state.landed)
-        .map((vehicle: any) => ({
+      ...[...room.vehicles.values()]
+        .filter((vehicle) => vehicle.state.landed)
+        .map((vehicle) => ({
           x: vehicle.state.p[0],
           y: vehicle.state.p[1],
           z: vehicle.state.p[2],

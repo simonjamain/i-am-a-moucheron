@@ -8,39 +8,18 @@ import { money } from '../../common/balance.ts';
 import { settleLoans } from '../../economy/bank.ts';
 import { PRESENCE_MS, RESUME_MS } from './game.ts';
 import type { Game } from './game.ts';
-import type { Room } from './room-state.ts';
+import type { RoomTick } from '../../common/server/room.ts';
 import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
 import { forgetVehicle } from '../../vehicles/server/ecs-host.ts';
-import {
-  Schedule,
-  clear,
-  createGameWorld,
-  type GameWorld,
-  type System,
-} from '../../engine/ecs/ecs.ts';
+import { Schedule, type System } from '../../engine/ecs/ecs.ts';
 import { fireTurrets, landGroundDrops, trackStructures } from '../../defenses/server/structures.ts';
 import { walkGroundCreatures } from '../../creatures/server/ground-walk.ts';
 import { expireOrdnance } from '../../combat/server/ordnance.ts';
 import { hostParked, vehicleContacts } from '../../vehicles/server/vehicle-systems.ts';
 import { landDeliveries } from '../../economy/server/deliveries.ts';
 
-/** What a room's systems read: the game, the room's record and the server clock (ms). */
-export interface RoomTick {
-  game: Game;
-  room: Room;
-  now: number;
-}
-export type RoomSystem = System<RoomTick>;
-
-/** Entities a room may hold at once (vehicles, structures). */
-const ROOM_CAPACITY = 2048;
-export const openRoomWorld = (): GameWorld => createGameWorld(ROOM_CAPACITY);
-/** A room closes or restarts: its hosted vehicles and entities leave the process. */
-export function closeRoomWorld(room: { world: GameWorld; ecsHost?: { dispose(): void } | null }) {
-  room.ecsHost?.dispose();
-  room.ecsHost = null;
-  clear(room.world);
-}
+/** What the room's own systems read: the whole game. */
+type RoomSystem = System<RoomTick<Game>>;
 
 /** A destroyed hull or fortification takes its crew with it, even if their client left. */
 const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
@@ -202,7 +181,7 @@ export const sampleStats: RoomSystem = (_world, _seconds, { game, room, now }) =
       );
 };
 
-export const ROOM_SCHEDULE = new Schedule<RoomTick>()
+export const ROOM_SCHEDULE = new Schedule<RoomTick<Game>>()
   .add('input', sampleStats)
   .add('input', trackStructures)
   .add('simulate', walkGroundCreatures)

@@ -9,7 +9,7 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 | Dossier                 | Contenu                                                                                                                                                                                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/engine/`           | Rien de spécifique au jeu : `ecs/` (noyau sur bitECS, réplication), `physics/` (monde Rapier, requêtes, collisions), `net/` (protocole UDP, codecs de mouvements et de snapshots, horloge, interpolation), `render/` (renderer WebGPU, matériaux, rigs Meshy), `audio/` (bibliothèque Web Audio). |
-| `src/common/`           | Utilisé par plusieurs domaines : échelle et unités, équilibrage, types partagés.                                                                                                                                                                                                                  |
+| `src/common/`           | Utilisé par plusieurs domaines : échelle et unités, équilibrage, types partagés ; `server/`, le dossier d'une salle.                                                                                                                                                                              |
 | `src/<domaine>/`        | Modèle partagé client et serveur : composants, systèmes, règles. Domaines : `vehicles`, `creatures`, `waves`, `combat`, `defenses`, `economy`, `characters`, `office`, `purgatory`, `player`, `sound`.                                                                                            |
 | `src/<domaine>/client/` | Ce qui ne tourne que dans le navigateur : modèles 3D, données Meshy générées, interfaces, HUD.                                                                                                                                                                                                    |
 | `src/<domaine>/server/` | Ce qui ne tourne que sur le serveur (ex. `vehicles/server/ecs-host.ts`).                                                                                                                                                                                                                          |
@@ -25,7 +25,13 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
   moins deux domaines ; dans `engine/` s'il ne sait rien du jeu.
 - **Dépendances** : `engine` n'importe rien du jeu ; un domaine importe `engine`, `common`
   et, pour l'instant, d'autres domaines (à réduire au fil du découpage) ; rien n'importe
-  `app/`. Le code partagé n'importe jamais un dossier `client/` : le serveur l'exécute.
+  `app/`, sauf les tests qui font jouer une salle entière (`new Game()`). Le code partagé
+  n'importe jamais un dossier `client/` : le serveur l'exécute.
+- **Ce que le serveur partage** : le dossier d'une salle, son monde ECS et la forme de ses
+  systèmes (`Room`, `RoomSystem`) sont dans `src/common/server/room.ts` ; les gardes des
+  commandes reçues (`Received`, `isText`…, `requireGame`) dans `src/engine/net/`. Un système
+  de domaine ne connaît `Game` que par ce qu'il en déclare (`…Rules`) ; les méthodes de
+  domaine (`*-methods.ts`) sont mêlées à `Game` et le lisent par `this: any`.
 - **Ordre d'un pas** : côté serveur, `src/app/server/room-schedule.ts` (`ROOM_SCHEDULE`) range
   par phase les systèmes du pas d'une salle, sur son monde ECS ; côté client, `src/app/client/frame.ts`.
 - **Commandes** : les commandes qu'un joueur envoie à sa salle sont la table `COMMANDS`

@@ -6,9 +6,14 @@
 import { Refs, despawn, idOf, slots, spawn, tag, type GameWorld } from '../../engine/ecs/ecs.ts';
 import { HEAVY } from '../armament.ts';
 import type { Launch } from '../ordnance.ts';
-import { IMPACT_GRACE_MS } from '../../app/server/game.ts';
-import type { RoomSystem } from '../../app/server/room-schedule.ts';
+import type { RoomSystem } from '../../common/server/room.ts';
+import type { Room } from '../../common/server/room.ts';
 
+// A launch whose impact has not been reported is forgotten this long after the end of its
+// lifetime.
+export const IMPACT_GRACE_MS = 3000;
+// Active launches kept per room: only protects the room, the shooters simulate them.
+export const MAX_ORDNANCE = 10_000;
 /** The launch an entity stands for. */
 export const Launched = new Refs<Launch>();
 
@@ -36,8 +41,12 @@ export function land(world: GameWorld, record: Launch): void {
     }
 }
 
+/** What the ordnance's systems ask of the room's rules (src/app/server/game.ts). */
+interface OrdnanceRules {
+  endOrdnance(room: Room, shot: Launch, now: number): void;
+}
 /** A launch nobody reported is forgotten after its lifetime plus a delay. */
-export const expireOrdnance: RoomSystem = (world, _seconds, { game, room, now }) => {
+export const expireOrdnance: RoomSystem<OrdnanceRules> = (world, _seconds, { game, room, now }) => {
   for (const record of inFlight(world))
     if (now > record.at + HEAVY[record.weapon].lifetime * 1000 + IMPACT_GRACE_MS) {
       land(world, record);

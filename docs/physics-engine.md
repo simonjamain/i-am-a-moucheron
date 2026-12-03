@@ -26,7 +26,7 @@ Rapier 0.21.0 (`@dimforge/rapier3d-compat`, WASM en base64, 4,3 Mo, environ
 compresse pas les ressources : sur une connexion lente, ces 4,3 Mo allongent le
 premier chargement (URL versionnée, téléchargée une fois). Le serveur charge
 `@dimforge/rapier3d-compat` au démarrage, avant d'écouter (`loadServerPhysics`,
-`src/app/server/game.ts`) : largages et livraisons interrogent les solides de façon
+`src/office/server/office-physics.ts`) : largages et livraisons interrogent les solides de façon
 synchrone.
 
 ## Unités : l'échelle humaine

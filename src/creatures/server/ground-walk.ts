@@ -10,7 +10,9 @@ import {
   floorStructures,
   groundFlow,
 } from '../../defenses/ground-defense-state.ts';
-import type { RoomSystem } from '../../app/server/room-schedule.ts';
+import type { RoomSystem } from '../../common/server/room.ts';
+import type { WavePlan } from '../../waves/waves.ts';
+import type { Room } from '../../common/server/room.ts';
 
 /** The insect's walk on the office floor; its roster index is `id`. */
 export const GroundWalker = new Refs<GroundUnit>();
@@ -73,7 +75,15 @@ export function escapedEnemies<
   );
 }
 
-export const walkGroundCreatures: RoomSystem = (world, _seconds, { game, room, now }) => {
+/** What the walk of ground insects asks of the room's rules (src/app/server/game.ts). */
+interface GroundWalkRules {
+  plan(room: Room): WavePlan;
+}
+export const walkGroundCreatures: RoomSystem<GroundWalkRules> = (
+  world,
+  _seconds,
+  { game, room, now },
+) => {
   // Ground insects always walk the shared flow field, with or without defenses,
   // with local crowd avoidance around the preparation forecast.
   if (room.phase !== 'combat') return;

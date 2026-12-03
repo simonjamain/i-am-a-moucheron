@@ -1,8 +1,13 @@
 import type { Game } from './game.ts';
-import { isInteger, isSafeInteger, isFiniteNumber, type Received } from './received.ts';
+import {
+  isInteger,
+  isSafeInteger,
+  isFiniteNumber,
+  type Received,
+} from '../../engine/net/received.ts';
 // The commands a player sends to the room (Game.command): one handler per path. A handler
 // that answers at once returns { reply }; otherwise the room's snapshot answers.
-import { vehicleOf, type Room } from './room-state.ts';
+import { vehicleOf, type Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { addSoul } from '../../purgatory/server/souls.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -14,7 +19,9 @@ import { bedSpawn } from '../../economy/beds.ts';
 import { impactDamage } from '../../engine/physics/field-physics.ts';
 import { signLoan } from '../../economy/bank.ts';
 import { validMotion } from '../../engine/net/network.ts';
-import { RESUME_MS, clone, requireGame, signature } from './game.ts';
+import { RESUME_MS, clone } from './game.ts';
+import { requireGame } from '../../engine/net/require-game.ts';
+import { isSigned } from '../../engine/net/received.ts';
 /** A command's handler: `{ reply }` answers at once, nothing lets the room's snapshot answer. */
 export type CommandHandler = (
   game: Game,
@@ -140,7 +147,7 @@ export const COMMANDS = {
       'Contrat bancaire invalide.',
       400,
     );
-    requireGame(signature(body.signature), 'Signez le contrat bancaire.');
+    requireGame(isSigned(body.signature), 'Signez le contrat bancaire.');
     try {
       const cents = Math.round(room.dollars * 100);
       room.dollars = (cents + signLoan(room.bank, body.slot, body.serial, cents, room.wave)) / 100;
@@ -162,7 +169,7 @@ export const COMMANDS = {
       bed && body && body.grounded && bedAccess(baseWorld(body), bed),
       'Approchez du lit avant de signer.',
     );
-    requireGame(signature(request.signature), 'Signez le contrat personnel.');
+    requireGame(isSigned(request.signature), 'Signez le contrat personnel.');
     if (request.cancel) requireGame(p.bedId === bed.slot, 'Ce lit n’est pas votre point actif.');
     else requireGame(bedSpawn(bed), 'Lit impraticable.');
     p.bedId = request.cancel ? null : bed.slot;

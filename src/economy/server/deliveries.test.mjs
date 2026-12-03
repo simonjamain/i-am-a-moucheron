@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { Game, loadServerPhysics } from '../../app/server/game.ts';
+import { Game } from '../../app/server/game.ts';
+import { loadServerPhysics } from '../../office/server/office-physics.ts';
 import { DELIVERY_SPEED } from '../delivery.ts';
 import { dropParcel, parcels } from './deliveries.ts';
 

@@ -194,9 +194,12 @@ Prochaines tranches, dans l'ordre :
    compilateur vérifie contre ce contexte. Plus aucun domaine n'importe `app/client/`
    (`LocalPlayer` va dans `src/player/local-player.ts`, `Untyped` dans `src/common/types.ts`).
    Les interfaces de départ sont tirées des types que le compilateur déduit de `game`.
-   Suite : côté serveur, les méthodes de domaine importent encore `Game`, `Room` et
-   `Received` de `app/server/` (24 imports) ; puis les contextes se réduisent à mesure que
-   leur état devient des composants ECS.
+   En 6l, côté serveur, plus aucun domaine n'importe `app/server/` : le dossier d'une salle et
+   la forme de ses systèmes vont dans `src/common/server/room.ts`, les gardes des commandes
+   dans `src/engine/net/`, la physique du décor dans `src/office/server/office-physics.ts`,
+   les constantes dans le domaine qui les lit. Chaque fichier de systèmes déclare ce qu'il
+   demande à `game` (`StructureRules`…). `declaredDamage` doublait `amountOf` : supprimé.
+   Suite : les contextes se réduisent à mesure que leur état devient des composants ECS.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le
