@@ -15,7 +15,9 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
   une entité par construction, `Placed` vers son enregistrement répliqué, `AutoTurret` pour
   celles qui tirent seules), ainsi que les armes lourdes en vol
   (`src/combat/server/ordnance.ts` : une entité par tir, `Launched` vers son lancement typé,
-  envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration). Une salle fermée ou relancée rend ses emplacements
+  envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration) et les âmes de la file
+  de Saint Pierre (`src/purgatory/server/souls.ts` : `Queued` vers leur fiche typée, et
+  `PlayerSoul`, `InsectSoul` ou `StaffSoul` selon ce qu'elles sont). Une salle fermée ou relancée rend ses emplacements
   (`closeRoomWorld`, `clear`).
 
 Côté client, tous les engins de la salle sont des entités d'un monde ECS
@@ -35,7 +37,7 @@ partagée de l'essaim ; ce qu'est son modèle (lot GPU ou maillage, marcheur, ma
 ailes, cycle de vol) choisit ses systèmes. Les âmes de la file de Saint Pierre de même
 (`src/purgatory/client/soul-view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
 que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied,
-protocole, état des salles du serveur hors engins, constructions et armes lourdes) est encore l'ancien code.
+protocole, reste de l'état des salles du serveur) est encore l'ancien code.
 Chaque étape du pas d'une salle est déjà un système de son domaine (`src/<domaine>/server/`),
 mais la plupart lisent et écrivent encore les enregistrements de la salle plutôt que des
 entités.

@@ -10,7 +10,8 @@ import { createSoul } from '../purgatory-queue.ts';
 import { deskOccupant } from '../purgatory-queue.ts';
 import { isStaff } from '../purgatory-queue.ts';
 import { relayBodyReport } from '../../office/walk-arena.ts';
-import { requireGame, values } from '../../app/server/game.js';
+import { requireGame } from '../../app/server/game.js';
+import { InsectSoul, PlayerSoul, StaffSoul, addSoul, soulOf, souls, type Soul } from './souls.ts';
 
 export const purgatoryMethods = {
   arena(
@@ -22,14 +23,14 @@ export const purgatoryMethods = {
   ) {
     const a = room[realm],
       now = this.now();
-    const rows = values(room.souls).filter((s: any) => s.realm === realm && s.status === 'waiting');
-    // Staff souls always walk the queue (shown before the insects).
+    const waiting = (soul: Soul) => soul.realm === realm && soul.status === 'waiting';
+    // Players first, then the staff, who always walk the queue, then the insects.
     const shown = [
-      ...rows.filter((row: any) => row.kind === 'player'),
-      ...rows.filter((row: any) => isStaff(row.enemy_type)),
-      ...rows.filter((row: any) => row.kind === 'enemy' && !isStaff(row.enemy_type)),
+      ...souls(room.world, PlayerSoul).filter(waiting),
+      ...souls(room.world, StaffSoul).filter(waiting),
+      ...souls(room.world, InsectSoul).filter(waiting),
     ];
-    const ids = new Set(shown.map((s: any) => s.id));
+    const ids = new Set(shown.map((s) => s.id));
     a.bodies = (a.bodies || []).filter((b: any) => ids.has(b.id));
     a.events ??= [];
     a.eventSeq ??= 0;
@@ -73,7 +74,8 @@ export const purgatoryMethods = {
     const body =
       player && a.bodies.find((body: any) => body.entity === player.id && body.kind === 'player');
     if (body) relayBodyReport(a, body, report, now);
-    for (const body of a.bodies) if (body.gone) this.releaseSoul(room, room.souls.get(body.id));
+    const byId = new Map(shown.map((soul) => [soul.id, soul]));
+    for (const body of a.bodies) if (body.gone) this.releaseSoul(room, byId.get(body.id));
     a.desk = deskOccupant(a)?.id ?? null;
     a.events = a.events.slice(-128);
     a.revision = (a.revision || 0) + 1;
@@ -106,7 +108,7 @@ export const purgatoryMethods = {
           staff.hp = Math.max(0, staff.hp - amount);
           if (staff.hp > 0) return;
           staff.down = true;
-          this.soul(
+          addSoul(
             r,
             'enemy',
             'staff:' + key,
@@ -117,7 +119,7 @@ export const purgatoryMethods = {
         });
       else if (kind === 'soul' && Number.isInteger(key))
         this.once(r, JSON.stringify(['soul', key, request.shot]), () => {
-          const soul = r.souls.get(key);
+          const soul = soulOf(r.world, key);
           if (!soul || soul.status !== 'waiting' || soul.kind !== 'enemy') return;
           if (isStaff(soul.enemy_type)) {
             soul.damage = (soul.damage || 0) + amount;

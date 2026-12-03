@@ -132,7 +132,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     motionSequence: 0,
     vehicles: new Map<string, RoomVehicle>(),
     requests: new Map<string, any>(),
-    souls: new Map<number, any>(),
     orders: new Map<string, any>(),
     playerColors: new Map<string, number>(),
     playerSequence: 0,

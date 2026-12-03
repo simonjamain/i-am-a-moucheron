@@ -1,6 +1,7 @@
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import assert from 'node:assert/strict';
 import { Game } from './game.js';
+import { addSoul, souls } from '../../purgatory/server/souls.ts';
 import { baseWorld } from '../../office/base.ts';
 import { vehicleEntry } from '../../vehicles/fleet.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -207,7 +208,7 @@ if (abody) abody.z = 20;
 signAll(b.id, 'purgatory', 3);
 assert.equal(room.pilots.get(b.id).life, 'alive');
 assert.equal(room.pilots.get(b.id).health, 100);
-const enemy = [...room.souls.values()].find((s) => s.kind === 'enemy' && s.status === 'waiting');
+const enemy = souls(room.world).find((s) => s.kind === 'enemy' && s.status === 'waiting');
 const dollars = room.dollars;
 assert.throws(() => call(a.id, 'soul-hit', { soul: enemy.id, shot: 'soul0' }), /inconnue/);
 game.releaseSoul(room, enemy);
@@ -221,7 +222,7 @@ const epoch = room.base.epoch;
 call(b.id, 'reset');
 assert.notEqual(room.base.epoch, epoch);
 assert.equal(room.dollars, 0);
-assert.equal(room.souls.size, 0);
+assert.equal(souls(room.world).length, 0);
 // Session binding ignores claimed identity and retains an execution high-water
 // mark after its bounded response cache evicts an old command.
 const packets = [],
@@ -280,14 +281,14 @@ assert.equal(new ReplyAssembler().receive(last).status, 409);
 assert.equal(game.rooms.get('SESSION').pilots.size, 1);
 assert.ok(game.rooms.get('SESSION').pilots.has(owner));
 // Terminal records are removed; only materialized souls enter snapshots.
-for (let i = 0; i < 100; i++) game.soul(sessionRoom, 'enemy', 'e' + i, 'Moucheron');
+for (let i = 0; i < 100; i++) addSoul(sessionRoom, 'enemy', 'e' + i, 'Moucheron');
 let capped = game.snapshot(sessionRoom);
 assert.equal(capped.arena.queue.length, 100, 'all of them stand in the queue (no longer 24)');
-for (const soul of sessionRoom.souls.values()) soul.status = 'gone';
+for (const soul of souls(sessionRoom.world)) soul.status = 'gone';
 oldVehicle.state.hp = 0;
 oldVehicle.ready = 0;
 game.advance(sessionRoom);
-assert.equal(sessionRoom.souls.size, 0);
+assert.equal(souls(sessionRoom.world).length, 0);
 now += 16000;
 sp.seen = now;
 game.advance(sessionRoom);

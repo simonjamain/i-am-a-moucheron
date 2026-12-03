@@ -22,6 +22,7 @@ import {
   type Room,
   type RoomVehicle,
 } from '../../app/server/room-state.ts';
+import { soulOf } from '../../purgatory/server/souls.ts';
 import { groundFor, requireGame, signature, uid, values, world } from '../../app/server/game.js';
 
 export const economyMethods = {
@@ -224,7 +225,7 @@ export const economyMethods = {
     requireGame(realm === 'purgatory', 'Patientez : votre âme arrive au purgatoire.');
     const body = this.arena(r, realm, p, request.ground),
       a = r[realm],
-      s = body && r.souls.get(body.id),
+      s = body && soulOf(r.world, body.id),
       forms = 3;
     requireGame(!r.staff.saint.down, 'Saint Pierre est mort : plus personne ne ressuscite.');
     requireGame(
