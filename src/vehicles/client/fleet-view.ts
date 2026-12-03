@@ -3,11 +3,11 @@
 // components. Every vehicle has its rig in the world's Rapier world (src/vehicles/ecs-vehicles.ts):
 // the one this client pilots is owned by this side and simulated (`drive`); every other one
 // follows the pose it receives (`Follower`) as a kinematic body the driven one collides with.
+import { Model } from '../../engine/render/model-component.ts';
 import type * as THREE from 'three/webgpu';
 import {
   Refs,
   Schedule,
-  createGameWorld,
   detach,
   has,
   slots,
@@ -77,7 +77,6 @@ export type Equip = (
   model: THREE.Object3D,
 ) => void;
 
-export const Model = new Refs<THREE.Object3D>();
 export const Snapshot = new Refs<Received>();
 /** Follows the pose it receives, smoothed; absent on the vehicle this client pilots. */
 export const Follower = new Refs<PoseSmoother>();
@@ -153,7 +152,8 @@ export type DrivenState = Record<string, unknown> & {
 };
 
 export class FleetView {
-  readonly world: GameWorld = createGameWorld(128);
+  /** The client's world (shared with the swarm and the souls). */
+  readonly world: GameWorld;
   private readonly ids = new Map<string, Entity>();
   private readonly schedule: Schedule<FleetFrame>;
   private readonly side: Side = { me: ME };
@@ -172,11 +172,13 @@ export class FleetView {
    * `onRemove` is called with a model that leaves the scene (effects keyed by the vehicle forget it).
    */
   constructor(
+    world: GameWorld,
     THREE: Three,
     makeModel: (type: VehicleType, colour: string) => THREE.Object3D,
     onRemove: (id: string, model: THREE.Object3D) => void,
     equip: Equip = () => {},
   ) {
+    this.world = world;
     this.THREE = THREE;
     this.makeModel = makeModel;
     this.onRemove = onRemove;

@@ -13,12 +13,8 @@ import { applyGunRecoil } from '../../vehicles/tank-recoil.ts';
 import { hullGunDirection } from '../../vehicles/hull-gun.ts';
 import { nearestWeaponMuzzle, nextPilotMuzzle } from '../muzzle.ts';
 import { GunSalvos } from '../salvos.ts';
-import {
-  Model,
-  Snapshot,
-  type Received,
-  type VehicleMotion,
-} from '../../vehicles/client/fleet-view.ts';
+import { Model } from '../../engine/render/model-component.ts';
+import { Snapshot, type Received, type VehicleMotion } from '../../vehicles/client/fleet-view.ts';
 
 /** A turret crewed from a seat; its index is the model's turret of the same rank. */
 interface TurretGun {

@@ -3,11 +3,11 @@
 // (src/waves/waves.ts). What its model is decides its systems: batched on the GPU or a scene
 // mesh, a walker that strides, a debug dummy that stays put, legs, wings, a flight cycle.
 // `models` indexes the models by roster index for impacts, sound, the HUD and the batches.
+import { Model } from '../../engine/render/model-component.ts';
 import type * as THREE from 'three/webgpu';
 import {
   Refs,
   Schedule,
-  createGameWorld,
   defineTag,
   despawn,
   slots,
@@ -48,7 +48,6 @@ interface Movement {
   placed: boolean;
 }
 
-export const InsectModel = new Refs<THREE.Object3D>();
 export const Swarming = new Refs<Movement>();
 /** Turns towards where it goes. */
 export const FacesTravel = defineTag('FacesTravel');
@@ -96,7 +95,8 @@ export interface SwarmFrame {
 const TURN_RATE = 0.25;
 
 export class SwarmView {
-  readonly world: GameWorld = createGameWorld(4096);
+  /** The client's world (shared with the vehicles and the souls). */
+  readonly world: GameWorld;
   /** The living insects' models by roster index. */
   readonly models = new Map<number, THREE.Object3D>();
   private readonly entities = new Map<number, Entity>();
@@ -109,10 +109,12 @@ export class SwarmView {
    * the scene for good.
    */
   constructor(
+    world: GameWorld,
     THREE: Three,
     makeModel: (profile: InsectProfile) => THREE.Object3D,
     dispose: (model: THREE.Object3D) => void,
   ) {
+    this.world = world;
     this.makeModel = makeModel;
     this.dispose = dispose;
     const forward = new THREE.Vector3(0, 0, -1);
@@ -120,9 +122,9 @@ export class SwarmView {
     const target = new THREE.Quaternion();
     this.schedule = new Schedule<SwarmFrame>()
       .add('simulate', (world, _seconds, frame) => {
-        for (const slot of slots(world, [Swarming, InsectModel])) {
+        for (const slot of slots(world, [Swarming, Model])) {
           const movement = Swarming.get(slot)!;
-          const model = InsectModel.get(slot)!;
+          const model = Model.get(slot)!;
           const [x, y, z] = movement.state.p;
           movement.step.set(x - model.position.x, y - model.position.y, z - model.position.z);
           movement.stepSeconds = Math.max(0.01, (frame.now - movement.lastMoveAt) / 1000);
@@ -131,43 +133,43 @@ export class SwarmView {
         }
       })
       .add('simulate', (world) => {
-        for (const slot of slots(world, [FacesTravel, Swarming, InsectModel])) {
+        for (const slot of slots(world, [FacesTravel, Swarming, Model])) {
           const { step, placed } = Swarming.get(slot)!;
           if (!placed || step.lengthSq() <= 1e-12) continue;
           target.setFromUnitVectors(forward, heading.copy(step).normalize());
-          InsectModel.get(slot)!.quaternion.slerp(target, TURN_RATE);
+          Model.get(slot)!.quaternion.slerp(target, TURN_RATE);
         }
       })
       .add('simulate', (world) => {
-        for (const slot of slots(world, [FacesDirection, Swarming, InsectModel])) {
+        for (const slot of slots(world, [FacesDirection, Swarming, Model])) {
           heading.fromArray(Swarming.get(slot)!.state.dir).normalize();
-          InsectModel.get(slot)!.quaternion.setFromUnitVectors(forward, heading);
+          Model.get(slot)!.quaternion.setFromUnitVectors(forward, heading);
         }
       })
       .add('simulate', (world, _seconds, frame) => {
-        for (const slot of slots(world, [Strides, Swarming, InsectModel])) {
+        for (const slot of slots(world, [Strides, Swarming, Model])) {
           const { step, stepSeconds } = Swarming.get(slot)!;
-          frame.walkerBatch.step(InsectModel.get(slot)!, step.x, step.z, stepSeconds);
+          frame.walkerBatch.step(Model.get(slot)!, step.x, step.z, stepSeconds);
         }
       })
       .add('simulate', (world, _seconds, frame) => {
-        for (const slot of slots(world, [Treadmill, Swarming, InsectModel])) {
+        for (const slot of slots(world, [Treadmill, Swarming, Model])) {
           const { state, profile, stepSeconds } = Swarming.get(slot)!;
           const speed = profile.travelSpeed || profile.speedMps || 0;
-          frame.walkerBatch.treadmill(InsectModel.get(slot)!, state.dir, speed, stepSeconds);
+          frame.walkerBatch.treadmill(Model.get(slot)!, state.dir, speed, stepSeconds);
         }
       })
       .add('sync', (world, _seconds, frame) => {
-        for (const slot of slots(world, [Swarming, InsectModel])) {
+        for (const slot of slots(world, [Swarming, Model])) {
           const movement = Swarming.get(slot)!;
-          InsectModel.get(slot)!.position.fromArray(movement.state.p);
+          Model.get(slot)!.position.fromArray(movement.state.p);
           movement.lastMoveAt = frame.now;
           movement.placed = true;
         }
       })
       .add('render', (world) => {
-        for (const slot of slots(world, [Upright, InsectModel])) {
-          const model = InsectModel.get(slot)!;
+        for (const slot of slots(world, [Upright, Model])) {
+          const model = Model.get(slot)!;
           model.rotation.x = 0;
           model.rotation.z = 0;
         }
@@ -192,12 +194,12 @@ export class SwarmView {
       })
       .add('render', (world, _seconds, frame) => {
         const shown = new Set<number>();
-        for (const slot of slots(world, [HealthBar, Swarming, InsectModel])) {
+        for (const slot of slots(world, [HealthBar, Swarming, Model])) {
           const { index, profile } = Swarming.get(slot)!;
           shown.add(index);
           frame.insectStatus.update(
             index,
-            InsectModel.get(slot)!,
+            Model.get(slot)!,
             profile.hp - frame.damageOf(index),
             profile.hp,
             frame.camera,
@@ -237,7 +239,7 @@ export class SwarmView {
       }
       if (entity === undefined) {
         entity = this.add(index, wave, profile, state, frame.now);
-        onNew(index, InsectModel.get(entity)!, profile);
+        onNew(index, Model.get(entity)!, profile);
       }
       Swarming.get(entity)!.state = state;
     }
@@ -250,8 +252,8 @@ export class SwarmView {
   remove(index: number): THREE.Object3D | undefined {
     const entity = this.entities.get(index);
     if (entity === undefined) return undefined;
-    const model = InsectModel.get(entity)!;
-    for (const refs of [InsectModel, Swarming, Legs, Wings, FlightCycle] as Refs<unknown>[])
+    const model = Model.get(entity)!;
+    for (const refs of [Model, Swarming, Legs, Wings, FlightCycle] as Refs<unknown>[])
       refs.set(entity, undefined);
     despawn(this.world, entity);
     this.entities.delete(index);
@@ -269,8 +271,8 @@ export class SwarmView {
     const { world } = this;
     const model = this.makeModel(profile);
     const entity = spawn(world);
-    InsectModel.set(entity, model);
-    tag(world, entity, InsectModel);
+    Model.set(entity, model);
+    tag(world, entity, Model);
     Swarming.set(entity, {
       index,
       wave,

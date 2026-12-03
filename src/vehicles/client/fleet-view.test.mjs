@@ -8,11 +8,13 @@ import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { VEHICLES } from '../fleet.ts';
 import * as THREE from 'three/webgpu';
 import { FleetView } from './fleet-view.ts';
+import { createGameWorld } from '../../engine/ecs/ecs.ts';
 
 const R = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const DT = 1 / 60;
 const solids = [];
 const fleet = new FleetView(
+  createGameWorld(),
   THREE,
   () => new THREE.Group(),
   () => {},
@@ -77,6 +79,7 @@ for (let t = 0; t < 3; t += DT) driven.step('h1', 'helicopter', heli, up, DT, nu
 assert.ok(heli.p[1] - ground > MAP.metres(0.3), `the helicopter climbs: ${ground} -> ${heli.p[1]}`);
 // Another vehicle of the room, parked ahead of a driven Castor: a kinematic obstacle.
 const room = new FleetView(
+  createGameWorld(),
   THREE,
   () => new THREE.Group(),
   () => {},

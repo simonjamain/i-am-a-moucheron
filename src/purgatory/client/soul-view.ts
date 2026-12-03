@@ -3,12 +3,12 @@
 // themselves). What a soul is decides its systems: a walker is posed by its stride, an insect
 // hovers in the queue. Inside the purgatory the souls ease towards the simulated arena
 // (`inside`); watched from outside they take the snapshot's places (`watched`).
+import { Model } from '../../engine/render/model-component.ts';
 import type * as THREE from 'three/webgpu';
 import type { XYZ } from '../../common/types.ts';
 import {
   Refs,
   Schedule,
-  createGameWorld,
   defineTag,
   despawn,
   slots,
@@ -35,7 +35,6 @@ export interface ArenaBody {
   maxHealth?: number;
 }
 
-export const SoulModel = new Refs<THREE.Object3D>();
 export const SoulBody = new Refs<ArenaBody>();
 /** A player's walker. */
 export const Walker = defineTag('Walker');
@@ -83,7 +82,8 @@ export interface SoulFrame {
 const ease = (rate: number, deltaSeconds: number) => 1 - Math.exp(-rate * deltaSeconds);
 
 export class SoulView {
-  readonly world: GameWorld = createGameWorld(1024);
+  /** The client's world (shared with the vehicles and the swarm). */
+  readonly world: GameWorld;
   /** Models by arena body id. */
   readonly models = new Map<number, THREE.Object3D>();
   private readonly entities = new Map<number, Entity>();
@@ -93,19 +93,21 @@ export class SoulView {
   private readonly dispose: (model: THREE.Object3D) => void;
 
   constructor(
+    world: GameWorld,
     makeModel: (body: ArenaBody) => THREE.Object3D,
     dispose: (model: THREE.Object3D) => void,
   ) {
+    this.world = world;
     this.makeModel = makeModel;
     this.dispose = dispose;
     const healthBars =
       (seconds: (frame: SoulFrame) => number) =>
       (world: GameWorld, _dt: number, frame: SoulFrame) => {
-        for (const slot of slots(world, [QueuedInsect, SoulBody, SoulModel])) {
+        for (const slot of slots(world, [QueuedInsect, SoulBody, Model])) {
           const body = SoulBody.get(slot)!;
           frame.soulStatus.update(
             body.id,
-            SoulModel.get(slot)!,
+            Model.get(slot)!,
             body.health ?? 0,
             body.maxHealth || 100,
             frame.camera,
@@ -115,28 +117,28 @@ export class SoulView {
       };
     this.inside = new Schedule<SoulFrame>()
       .add('sync', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [SoulBody, SoulModel])) {
-          const model = SoulModel.get(slot)!;
+        for (const slot of slots(world, [SoulBody, Model])) {
+          const model = Model.get(slot)!;
           const at = frame.place(SoulBody.get(slot)!);
           model.position.x += (at.x - model.position.x) * ease(20, deltaSeconds);
           model.position.z += (at.z - model.position.z) * ease(20, deltaSeconds);
         }
       })
       .add('sync', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [Walker, SoulBody, SoulModel])) {
-          const model = SoulModel.get(slot)!;
+        for (const slot of slots(world, [Walker, SoulBody, Model])) {
+          const model = Model.get(slot)!;
           const body = SoulBody.get(slot)!;
           const floor = body.y ?? frame.floorY;
           model.position.y += (floor - model.position.y) * ease(30, deltaSeconds);
         }
         // A jump keeps its apex: our own height is simulated every frame, not eased.
-        for (const slot of slots(world, [OwnSoul, SoulBody, SoulModel]))
-          SoulModel.get(slot)!.position.y = SoulBody.get(slot)!.y ?? frame.floorY;
+        for (const slot of slots(world, [OwnSoul, SoulBody, Model]))
+          Model.get(slot)!.position.y = SoulBody.get(slot)!.y ?? frame.floorY;
       })
       .add('render', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [Walker, SoulBody, SoulModel])) {
+        for (const slot of slots(world, [Walker, SoulBody, Model])) {
           const body = SoulBody.get(slot)!;
-          const speed = frame.poseWalker(SoulModel.get(slot)!, body, deltaSeconds, {
+          const speed = frame.poseWalker(Model.get(slot)!, body, deltaSeconds, {
             falling: body.grounded === false,
             vy: (body.vy || 0) / frame.mapRatio,
           });
@@ -145,9 +147,9 @@ export class SoulView {
         }
       })
       .add('render', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [QueuedInsect, SoulBody, SoulModel])) {
+        for (const slot of slots(world, [QueuedInsect, SoulBody, Model])) {
           const body = SoulBody.get(slot)!;
-          const model = SoulModel.get(slot)!;
+          const model = Model.get(slot)!;
           model.rotation.x = Math.sin(frame.now * 0.009 + body.id) * 0.06;
           model.position.y =
             frame.hoverY + Math.sin(frame.now * 0.008 + body.id) * 0.08 * frame.unit;
@@ -161,18 +163,18 @@ export class SoulView {
       );
     this.watched = new Schedule<SoulFrame>()
       .add('sync', (world, _dt, frame) => {
-        for (const slot of slots(world, [SoulBody, SoulModel]))
-          SoulModel.get(slot)!.position.copy(frame.place(SoulBody.get(slot)!));
-        for (const slot of slots(world, [Walker, SoulBody, SoulModel]))
-          SoulModel.get(slot)!.position.y = SoulBody.get(slot)!.y ?? frame.floorY;
-        for (const slot of slots(world, [QueuedInsect, SoulModel]))
-          SoulModel.get(slot)!.position.y = frame.hoverY;
+        for (const slot of slots(world, [SoulBody, Model]))
+          Model.get(slot)!.position.copy(frame.place(SoulBody.get(slot)!));
+        for (const slot of slots(world, [Walker, SoulBody, Model]))
+          Model.get(slot)!.position.y = SoulBody.get(slot)!.y ?? frame.floorY;
+        for (const slot of slots(world, [QueuedInsect, Model]))
+          Model.get(slot)!.position.y = frame.hoverY;
       })
       .add('render', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [Walker, SoulBody, SoulModel]))
-          frame.poseWalker(SoulModel.get(slot)!, SoulBody.get(slot)!, deltaSeconds);
-        for (const slot of slots(world, [QueuedInsect, SoulBody, SoulModel]))
-          SoulModel.get(slot)!.userData.animate?.(deltaSeconds, {
+        for (const slot of slots(world, [Walker, SoulBody, Model]))
+          frame.poseWalker(Model.get(slot)!, SoulBody.get(slot)!, deltaSeconds);
+        for (const slot of slots(world, [QueuedInsect, SoulBody, Model]))
+          Model.get(slot)!.userData.animate?.(deltaSeconds, {
             speed: frame.insectSpeed(SoulBody.get(slot)!),
           });
       })
@@ -201,7 +203,7 @@ export class SoulView {
       let entity = this.entities.get(body.id);
       if (entity === undefined) {
         entity = this.add(body, localId);
-        const model = SoulModel.get(entity)!;
+        const model = Model.get(entity)!;
         model.position.copy(frame.place(body));
         model.rotation.y = from === 'watched' ? body.face || 0 : model.rotation.y;
       }
@@ -209,8 +211,8 @@ export class SoulView {
     }
     for (const [id, entity] of [...this.entities])
       if (!present.has(id)) {
-        this.dispose(SoulModel.get(entity)!);
-        SoulModel.set(entity, undefined);
+        this.dispose(Model.get(entity)!);
+        Model.set(entity, undefined);
         SoulBody.set(entity, undefined);
         despawn(this.world, entity);
         this.entities.delete(id);
@@ -223,8 +225,8 @@ export class SoulView {
     const { world } = this;
     const model = this.makeModel(body);
     const entity = spawn(world);
-    SoulModel.set(entity, model);
-    tag(world, entity, SoulModel);
+    Model.set(entity, model);
+    tag(world, entity, Model);
     SoulBody.set(entity, body);
     tag(world, entity, SoulBody);
     if (body.kind === 'player') {

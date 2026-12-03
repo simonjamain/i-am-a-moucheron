@@ -29,8 +29,11 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     d'état : leur position se calcule depuis la composition de la vague et l'heure
     (`swarmFrame`).
 
-Côté client, tous les engins de la salle sont des entités d'un monde ECS
-(`src/vehicles/client/fleet-view.ts`), avec les mêmes rigs et systèmes que le serveur, sans
+Côté client, un seul monde ECS (créé par `src/app/client/client.ts`) porte les engins,
+l'essaim et les âmes ; un seul composant `Model` (`src/engine/render/model-component.ts`) y
+tient le modèle 3D de chaque entité, et ses autres composants choisissent les systèmes qui le
+bougent. Tous les engins de la salle en sont des entités (`src/vehicles/client/fleet-view.ts`),
+avec les mêmes rigs et systèmes que le serveur, sans
 règle de repos. L'engin que ce client pilote lui appartient (`setOwner` à la montée, rendu au
 serveur à la descente) et y est simulé ; un aéronef reçoit les commandes de son pilote par
 `Piloting`. Les autres sont des corps cinématiques à leur pose reçue. Composants d'affichage :
@@ -40,8 +43,8 @@ l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
 armes viennent d'une table par type (`VEHICLE_GUNS`, `src/combat/client/vehicle-guns.ts`),
 donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `GunRecoil`,
 `AnimatedGun`) : les systèmes visent et rejouent les tirs des autres joueurs sans demander son
-type à l'engin. L'essaim aussi est un monde ECS du client
-(`src/creatures/client/swarm-view.ts`) : une entité par insecte vivant, placée à l'heure
+type à l'engin. L'essaim aussi (`src/creatures/client/swarm-view.ts`) : une entité par
+insecte vivant, placée à l'heure
 partagée de l'essaim ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
 ailes, cycle de vol) choisit ses systèmes. Les âmes de la file de Saint Pierre de même
 (`src/purgatory/client/soul-view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon

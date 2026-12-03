@@ -1,4 +1,5 @@
 import { SoulView } from '../../purgatory/client/soul-view.ts';
+import { createGameWorld } from '../../engine/ecs/ecs.ts';
 import { SwarmView } from '../../creatures/client/swarm-view.ts';
 import { createVehicleGuns, equipGuns } from '../../combat/client/vehicle-guns.ts';
 import { FleetView } from '../../vehicles/client/fleet-view.ts';
@@ -716,8 +717,12 @@ const flyerBatch = new FlyerBatch(THREE, scene, {
   enabled: !!renderer.isWebGPURenderer,
   vats: flyerVats,
 });
-// The swarm as entities of a client ECS world (src/creatures/client/swarm-view.ts).
+// The client's one ECS world (docs/ecs.md): the room's vehicles, the swarm and the souls of the
+// purgatory's queue are its entities, each with the systems of its view.
+const clientWorld = createGameWorld();
+// The swarm as entities of the client's world (src/creatures/client/swarm-view.ts).
 const swarm = new SwarmView(
+  clientWorld,
   THREE,
   (profile) => {
     const model =
@@ -1461,6 +1466,7 @@ function setSkyView(on: boolean) {
 const purgCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
 // The queue's souls as entities of a client ECS world (src/purgatory/client/soul-view.ts).
 const souls = new SoulView(
+  clientWorld,
   (body) => {
     const model =
       body.kind === 'player'
@@ -1559,6 +1565,7 @@ const VEHICLE_MODEL_MAKERS = {
 // Turrets, recoil and the rounds others fire from the room's vehicles.
 const vehicleGuns = createVehicleGuns(THREE);
 const fleet = new FleetView(
+  clientWorld,
   THREE,
   (type, colour) => (VEHICLE_MODEL_MAKERS[type] ?? makePlane)(colour),
   (id, model) => {

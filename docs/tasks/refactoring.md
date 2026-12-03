@@ -199,7 +199,11 @@ Prochaines tranches, dans l'ordre :
    dans `src/engine/net/`, la physique du décor dans `src/office/server/office-physics.ts`,
    les constantes dans le domaine qui les lit. Chaque fichier de systèmes déclare ce qu'il
    demande à `game` (`StructureRules`…). `declaredDamage` doublait `amountOf` : supprimé.
-   Suite : les contextes se réduisent à mesure que leur état devient des composants ECS.
+   En 6m, le client n'a plus qu'un monde ECS (décision « un seul monde par côté ») : engins,
+   essaim et âmes y sont des entités, chaque vue gardant ses systèmes ; `Model` remplace
+   `InsectModel` et `SoulModel`, trois noms d'une même chose.
+   Suite : un seul `Schedule` pour ce monde, que `frame.ts` fait tourner ; les contextes se
+   réduisent à mesure que leur état devient des composants ECS.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le
