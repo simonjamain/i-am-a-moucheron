@@ -10,15 +10,17 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
 - les engins sur Rapier, `src/vehicles/ecs-vehicles.ts` ; le serveur y simule tous les engins
   sans pilote (`src/vehicles/server/ecs-host.ts`) ;
 - le monde de chaque salle sur le serveur (`room.world`, `src/app/server/room-schedule.ts`) :
-  son pas est le `Schedule` `ROOM_SCHEDULE`, dont les systèmes reçoivent `{ game, room, now }` ;
-  il porte les engins hébergés et les défenses au sol (`src/defenses/server/structures.ts` :
-  une entité par construction, `Placed` vers son enregistrement répliqué, `AutoTurret` pour
-  celles qui tirent seules), ainsi que les armes lourdes en vol
-  (`src/combat/server/ordnance.ts` : une entité par tir, `Launched` vers son lancement typé,
-  envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration) et les âmes de la file
-  de Saint Pierre (`src/purgatory/server/souls.ts` : `Queued` vers leur fiche typée, et
-  `PlayerSoul`, `InsectSoul` ou `StaffSoul` selon ce qu'elles sont). Une salle fermée ou relancée rend ses emplacements
-  (`closeRoomWorld`, `clear`).
+  son pas est le `Schedule` `ROOM_SCHEDULE`, dont les systèmes reçoivent `{ game, room, now }`.
+  Une salle fermée ou relancée rend ses emplacements (`closeRoomWorld`, `clear`). Il porte :
+  - les engins hébergés ;
+  - les défenses au sol (`src/defenses/server/structures.ts` : `Placed` vers leur
+    enregistrement répliqué, `AutoTurret` pour celles qui tirent seules) ;
+  - les armes lourdes en vol (`src/combat/server/ordnance.ts` : `Launched` vers leur lancement,
+    envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration) ;
+  - les âmes de la file de Saint Pierre (`src/purgatory/server/souls.ts` : `Queued` vers leur
+    fiche, et `PlayerSoul`, `InsectSoul` ou `StaffSoul` selon ce qu'elles sont) ;
+  - les colis parachutés (`src/economy/server/deliveries.ts` : `Dropped`, jusqu'à ce qu'ils
+    deviennent leur engin ou leur équipement).
 
 Côté client, tous les engins de la salle sont des entités d'un monde ECS
 (`src/vehicles/client/fleet-view.ts`), avec les mêmes rigs et systèmes que le serveur, sans

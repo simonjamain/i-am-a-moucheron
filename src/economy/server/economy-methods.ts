@@ -23,6 +23,7 @@ import {
   type RoomVehicle,
 } from '../../app/server/room-state.ts';
 import { soulOf } from '../../purgatory/server/souls.ts';
+import { dropParcel, parcels } from './deliveries.ts';
 import { groundFor, requireGame, signature, uid, values, world } from '../../app/server/game.js';
 
 export const economyMethods = {
@@ -63,11 +64,11 @@ export const economyMethods = {
       deliveryStart(
         carrier,
         body.item,
-        room.deliveries.length,
+        parcels(room.world).length,
         groundFor(room.layout, this.solids),
         [
           ...room.equipment,
-          ...room.deliveries,
+          ...parcels(room.world),
           ...values(room.vehicles).map((v: RoomVehicle) => ({
             x: v.state.p[0],
             y: v.state.p[1],
@@ -93,7 +94,7 @@ export const economyMethods = {
       placed: !!drop,
     });
     if (drop)
-      room.deliveries.push({
+      dropParcel(room.world, {
         ...drop,
         fromY: drop.y,
         startedAt: this.now(),
