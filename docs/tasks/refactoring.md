@@ -166,6 +166,11 @@ Prochaines tranches, dans l'ordre :
    permanent, cinématique quand la créature marche ou grimpe, dynamique quand une explosion ou
    un tir la projette (`Walking`, `Climbing`, `Tumbling`), comme les engins qui changent de
    propriétaire. Suite côté serveur : joueurs, quand un système aura besoin de les parcourir.
+   En 6g, le corps des commandes est typé `Received` (`src/app/server/received.ts`) : champs
+   `unknown` jusqu'à leur vérification par un garde du module, ce qui a fait trouver les
+   lectures faites avant vérification (`room.equipment[body.station]`…) ; la vérification
+   de jeton de commande et de point de pose n'existent plus qu'une fois. Test de robustesse
+   `received.test.mjs`. Reste `game.js`, à passer en TypeScript.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

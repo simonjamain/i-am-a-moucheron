@@ -1,3 +1,4 @@
+import { isInteger, isRequestToken, type Received } from '../../app/server/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { vehicleOf, type Pilot, type Room } from '../../app/server/room-state.ts';
 import { FIXED_DCA } from '../fixed-dca.ts';
@@ -15,7 +16,7 @@ import { inFlight, launch } from '../../combat/server/ordnance.ts';
 import { MAX_ORDNANCE, requireGame } from '../../app/server/game.js';
 
 export const groundMethods = {
-  groundDefenseCommand(this: any, r: Room, p: Pilot, request: any) {
+  groundDefenseCommand(this: any, r: Room, p: Pilot, request: Received) {
     // The pilot may place a defense while driving, but the server uses only
     // its accepted vehicle position (never coordinates supplied by the client).
     const vehicle = vehicleOf(r, p);
@@ -44,10 +45,7 @@ export const groundMethods = {
     );
     const token = request.request;
     if (token !== undefined)
-      requireGame(
-        typeof token === 'string' && /^[a-zA-Z0-9:_-]{8,120}$/.test(token),
-        'Identifiant de construction invalide.',
-      );
+      requireGame(isRequestToken(token), 'Identifiant de construction invalide.');
     const key = token && p.id + ':' + token;
     if (key && r.groundDefenseOrders.has(key)) return;
     let w;
@@ -172,12 +170,12 @@ export const groundMethods = {
   },
   // Issue #113: the anti-materiel howitzer fires a server-simulated shell, like
   // the tank cannon, from its real muzzle along the barrel direction.
-  fixedShellFire(this: any, room: Room, player: Pilot, body: any, weapon: any) {
-    const gun = room.equipment[body.station];
+  fixedShellFire(this: any, room: Room, player: Pilot, body: Received, weapon: any) {
+    const gun = isInteger(body.station) ? room.equipment[body.station] : undefined;
     requireGame(
       player.life === 'alive' &&
         player.mode === 'turret' &&
-        Number.isInteger(body.station) &&
+        isInteger(body.station) &&
         player.state.turret === body.station &&
         gun?.kind === weapon &&
         (weapon !== 'antitank' || gun.hp > 0) &&

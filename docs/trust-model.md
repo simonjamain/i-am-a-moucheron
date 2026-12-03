@@ -24,7 +24,13 @@ Ces contrôles ne visent pas un tricheur ; ils gardent la partie cohérente et l
   bord ou s'asseoir.
 - **Robustesse des entrées** : types, nombres finis (pas de `NaN`), longueurs bornées, identifiants
   de tir présents, idempotence (un même tir ou un même impact ne compte qu'une fois : un réseau
-  qui rejoue une commande ne doit pas la doubler), éléments inconnus ignorés.
+  qui rejoue une commande ne doit pas la doubler), éléments inconnus ignorés. Le corps d'une
+  commande est typé `Received` (`src/app/server/received.ts`) : chaque champ est `unknown`
+  tant qu'un garde de ce module (`isText`, `isVector`, `isKeyOf`, `isRequestToken`…) ne l'a
+  pas vérifié, et TypeScript refuse qu'on le lise avant. `received.test.mjs` envoie des
+  champs malformés à chaque commande, depuis plusieurs postes : toutes refusent avec un
+  statut, aucune ne plante. `game.js`, encore en JavaScript, n'est pas vérifié par le
+  compilateur.
 - **Protection de la salle** : limites de taille des registres et débit maximal de commandes
   (statut 429), contre l'emballement ou un bogue, pas contre la triche.
 - **Autorité de propriété** : seul le tireur déclare l'impact de son obus, pour que deux clients ne

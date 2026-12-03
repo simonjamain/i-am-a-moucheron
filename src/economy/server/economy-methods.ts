@@ -1,3 +1,10 @@
+import {
+  isInteger,
+  isKeyOf,
+  isPlacement,
+  isRequestToken,
+  type Received,
+} from '../../app/server/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { vehicleOf } from '../../app/server/room-state.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -27,7 +34,7 @@ import { dropParcel, parcels } from './deliveries.ts';
 import { groundFor, requireGame, signature, uid, values, world } from '../../app/server/game.js';
 
 export const economyMethods = {
-  purchaseSign(this: any, room: Room, player: Pilot, body: any) {
+  purchaseSign(this: any, room: Room, player: Pilot, body: Received) {
     requireGame(
       player.life === 'alive' &&
         (player.mode === 'foot' || !!vehicleOf(room, player)) &&
@@ -36,14 +43,12 @@ export const economyMethods = {
       'Approchez à pied avec votre corps actuel.',
     );
     requireGame(
-      ['placement', 'vehicle'].includes(SHOP[body.item as keyof typeof SHOP]?.kind) &&
+      isKeyOf(SHOP, body.item) &&
+        ['placement', 'vehicle'].includes(SHOP[body.item].kind) &&
         signature(body.signature),
       'Signez le bon de commande.',
     );
-    requireGame(
-      typeof body.request === 'string' && /^[a-zA-Z0-9:_-]{8,120}$/.test(body.request),
-      'Référence invalide.',
-    );
+    requireGame(isRequestToken(body.request), 'Référence invalide.');
     const existing = room.purchases.get(body.request);
     if (existing) {
       requireGame(
@@ -102,16 +107,13 @@ export const economyMethods = {
         at: this.now(),
       });
   },
-  buy(this: any, room: Room, player: Pilot, body: any, prepaid: any = null) {
-    const item = SHOP[body.item as keyof typeof SHOP],
-      request = body.request;
+  buy(this: any, room: Room, player: Pilot, body: Received, prepaid: any = null) {
+    const request = body.request;
     requireGame(
-      item &&
-        typeof request === 'string' &&
-        /^[a-zA-Z0-9:_-]{8,120}$/.test(request) &&
-        player.life === 'alive',
+      isKeyOf(SHOP, body.item) && isRequestToken(request) && player.life === 'alive',
       'Achat invalide.',
     );
+    const item = SHOP[body.item];
     if (room.orders.has(request)) {
       requireGame(room.orders.get(request) === body.item, 'Référence d’achat déjà utilisée.');
       return;
@@ -131,10 +133,7 @@ export const economyMethods = {
     );
     if (item.kind === 'placement' || (item.kind === 'vehicle' && prepaid)) {
       requireGame(
-        player.mode === 'foot' &&
-          body.position &&
-          ['x', 'y', 'z'].every((k: any) => Number.isFinite(body.position[k])) &&
-          (body.position.angle === undefined || Number.isFinite(body.position.angle)),
+        player.mode === 'foot' && isPlacement(body.position),
         'Posez cet équipement à pied.',
       );
       // The player puts it where they want: where it stands is the client's business (trust).
@@ -159,7 +158,7 @@ export const economyMethods = {
     }
     room.orders.set(request, body.item);
   },
-  equipment(this: any, r: Room, p: Pilot, path: any, request: any) {
+  equipment(this: any, r: Room, p: Pilot, path: any, request: Received) {
     requireGame(p.life === 'alive', 'Revenez à la vie avant de servir une défense.');
     if (p.mode === 'turret') {
       const s = r.equipment[p.state.turret];
@@ -177,11 +176,11 @@ export const economyMethods = {
       p.state.fire = false;
       return;
     }
-    const s = r.equipment[request.station],
+    const s = isInteger(request.station) ? r.equipment[request.station] : undefined,
       body = this.base(r, p, request.ground);
     requireGame(
       p.mode === 'foot' &&
-        Number.isInteger(request.station) &&
+        isInteger(request.station) &&
         (isFixedDca(s?.kind) || (isFortification(s?.kind) && s.hp > 0)) &&
         body &&
         !body.parachute &&
@@ -199,6 +198,7 @@ export const economyMethods = {
       path === 'equipment-sign' &&
         signature(request.signature) &&
         current?.station === request.station &&
+        isInteger(request.form) &&
         request.form === current.paper + 1 &&
         request.form <= 2,
       'Signez le dossier dans l’ordre.',
@@ -219,7 +219,7 @@ export const economyMethods = {
       fire: false,
     });
   },
-  sign(this: any, r: Room, p: Pilot, request: any) {
+  sign(this: any, r: Room, p: Pilot, request: Received) {
     requireGame(p.life === 'dead' && signature(request.signature), 'Signez au purgatoire.');
     const realm = world(p);
     // Still watching their death from above: the purgatory has no soul for them yet.
@@ -235,7 +235,7 @@ export const economyMethods = {
       'Placez votre corps dans la zone du guichet.',
     );
     requireGame(
-      Number.isInteger(request.form) && request.form === s.paper + 1 && request.form <= forms,
+      isInteger(request.form) && request.form === s.paper + 1 && request.form <= forms,
       'Signez les documents dans l’ordre.',
     );
     s.paper = request.form;
