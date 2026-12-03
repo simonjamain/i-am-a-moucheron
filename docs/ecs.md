@@ -214,9 +214,10 @@ terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une tabl
 seul monde Rapier :
 
 Un engin est une seule entité de la salle pour toute sa vie (`addVehicle` à l'achat,
-`removeVehicle` avec l'épave, `src/vehicles/server/room-vehicles.ts`). Être hébergé (`Hosted`)
-lui donne un rig (`rigVehicle`, à la pose où le conducteur l'a laissé) ; un conducteur qui
-monte le lui reprend (`unrigVehicle`), l'entité reste. Un hôte sans monde de salle (les tests) a son monde à lui, vidé avec lui.
+`removeVehicle` avec l'épave, `src/vehicles/server/room-vehicles.ts`). Être hébergé
+(`hostVehicle` à l'achat et quand son pilote descend, tag `Hosted`) lui donne un rig au pas
+suivant de l'hôte (`rigVehicle`, à la pose où le conducteur l'a laissé) ; un pilote qui monte
+ou l'épave le lui reprennent (`unhostVehicle`), l'entité reste. Un hôte sans monde de salle (les tests) a son monde à lui, vidé avec lui.
 
 - horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
 - règle de repos (`restRigs`), jugée sur l'état écrit par le rig (qui ignore déjà le résidu

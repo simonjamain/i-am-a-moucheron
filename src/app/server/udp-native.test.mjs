@@ -14,6 +14,7 @@ import {
 } from '../../engine/net/udp-protocol.ts';
 import { solidQuery } from '../../../scripts/solid-harness.mjs';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
+import { unhostVehicle } from '../../vehicles/server/ecs-host.ts';
 
 const app = createGameServer({
   portBegin: 22000,
@@ -209,7 +210,7 @@ try {
   });
   assert.equal(placed.status, 200);
   const spit = [...roomVehicles(gameRoom.world)].find((v) => v.type === 'spitfire');
-  spit.hosted = false; // moved by hand below: the server's physics must not carry it elsewhere
+  unhostVehicle(gameRoom.world, spit.id); // moved by hand below: the server's physics must not carry it elsewhere
   spit.state.p = [1.5, 2, -0.5];
   spit.state.landed = false;
   Object.assign(app.game.base(gameRoom, person), {

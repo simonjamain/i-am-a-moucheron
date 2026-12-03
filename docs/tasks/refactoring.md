@@ -208,8 +208,11 @@ Prochaines tranches, dans l'ordre :
    En 6n, côté serveur, un engin n'a plus qu'un registre : sa fiche est un composant de son
    entité (`Vehicle`, `src/vehicles/server/room-vehicles.ts`), `room.vehicles` et la table
    d'`EcsVehicleHost` sont supprimées (`Hosted` les remplace).
-   Suite (6o) : la pose de la fiche (`state.p`, `q`, `v`) vit dans `Transform` et `Motion`, ce
-   qui supprime la recopie de `hostParked` ; le drapeau `hosted` de la fiche devient `Hosted`.
+   En 6o, le drapeau `hosted` de la fiche disparaît : `Hosted` est la seule marque d'un engin
+   que la physique de la salle simule (`hostVehicle`, `unhostVehicle`).
+   La pose de la fiche (`state.p`, `q`, `v`) reste où elle est : c'est le format des
+   instantanés et des relais de mouvement, lu par une centaine d'endroits (règles partagées
+   comprises) ; `Transform` n'en est que la copie de la physique, pour les engins hébergés.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

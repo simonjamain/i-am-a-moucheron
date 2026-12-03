@@ -19,7 +19,7 @@ import { fullAmmo } from '../../economy/logistics.ts';
 import { groundCommand } from '../../defenses/ground-defense-state.ts';
 import { headingOf } from '../../economy/airdrop.ts';
 import { inSky } from '../../office/sky-passage.ts';
-import { isHosted } from './ecs-host.ts';
+import { hostVehicle, isHosted, isHostedVehicle } from './ecs-host.ts';
 import { money } from '../../common/balance.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { vehicleAccess } from '../fleet.ts';
@@ -42,7 +42,7 @@ export const vehicleMethods = {
   fleet(this: any, room: Room) {
     // The parked ones are judged by hostParked (with its tolerance); the others, here.
     for (const vehicle of roomVehicles(room.world))
-      if (!vehicle.state.landed && !vehicle.hosted) vehicle.ready = 0;
+      if (!vehicle.state.landed && !isHostedVehicle(room.world, vehicle.id)) vehicle.ready = 0;
     // A replacement starter at most every STARTER_GAP_MS per type: whatever happens to the
     // vehicles, the pad never refills in a loop.
     room.starterAt ??= {};
@@ -157,11 +157,11 @@ export const vehicleMethods = {
     };
     // Born in the room's physics world like any parked vehicle: it settles on the pad, then
     // sleeps. `settleUntil`: while it settles it cannot count as having left the pad.
+    addVehicle(room.world, vehicle);
     if (isHosted(type)) {
-      vehicle.hosted = true;
+      hostVehicle(room.world, id);
       vehicle.settleUntil = vehicle.created + SETTLE_MS;
     }
-    addVehicle(room.world, vehicle);
     return vehicle;
   },
   // Castor volant drop: paid now, validated on a copy, built when it lands on
@@ -217,7 +217,7 @@ export const vehicleMethods = {
       const grounded = !!v.state.landed && Math.hypot(...v.state.v) <= MAP.metres(3);
       // The server parks the vehicle the driver leaves (src/vehicles/server/ecs-host.ts): brakes on, engine off.
       if (p.seat === 'pilot' && isHosted(v.type)) {
-        v.hosted = true;
+        hostVehicle(r.world, v.id);
         v.state = { ...v.state, gas: 0 };
       }
       // At the door, or the nearest free spot when a prop or a desk's edge is there (exit-spot.ts).

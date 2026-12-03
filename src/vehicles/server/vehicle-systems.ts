@@ -1,6 +1,6 @@
 // The room's vehicles on the server, as systems of its step (src/app/server/room-schedule.ts).
 import { MAP, enemySizeFactor } from '../../common/scale.ts';
-import { EcsVehicleHost } from './ecs-host.ts';
+import { EcsVehicleHost, isHostedVehicle, unhostVehicle } from './ecs-host.ts';
 import { collisionDamage } from '../vehicle-care.ts';
 import { layoutSolids } from '../../office/layouts.ts';
 import { purgatorySolids } from '../../office/sky-passage.ts';
@@ -28,20 +28,17 @@ interface VehicleRules {
   readonly fixedSolids: Collider[] | null;
   plan(room: Room): WavePlan;
 }
-export const hostParked: RoomSystem<VehicleRules> = (_world, _seconds, { game, room, now }) => {
+export const hostParked: RoomSystem<VehicleRules> = (world, _seconds, { game, room, now }) => {
   const hosted = [];
-  for (const vehicle of roomVehicles(room.world)) {
-    if (!vehicle.hosted) continue;
+  for (const vehicle of roomVehicles(world)) {
+    if (!isHostedVehicle(world, vehicle.id)) continue;
     if (vehicle.seats.has('pilot') || vehicle.state.hp <= 0) {
-      vehicle.hosted = false;
+      unhostVehicle(world, vehicle.id);
       continue;
     }
     hosted.push({ id: vehicle.id, type: vehicle.type, state: vehicle.state });
   }
-  if (!hosted.length) {
-    room.ecsHost?.sync([]);
-    return;
-  }
+  if (!hosted.length) return;
   const R = physicsEngine();
   if (!R) return; // still loading: the vehicle stays where it was left
   // The room's hosted vehicles (src/vehicles/server/ecs-host.ts). Vacant aircraft also rest on Saint Pierre's
@@ -58,7 +55,7 @@ export const hostParked: RoomSystem<VehicleRules> = (_world, _seconds, { game, r
     const v = vehicleById(room.world, update.id);
     if (!v) continue;
     v.state = { ...v.state, ...update.state, ...(update.destroyed ? { hp: 0 } : {}) };
-    if (update.destroyed) v.hosted = false;
+    if (update.destroyed) unhostVehicle(world, update.id);
     // Left the pad: dead, or in the air for a while once it has settled (a bounce or a
     // gust on the pad is not leaving it).
     if (v.state.landed || now < (v.settleUntil ?? 0)) v.airSince = null;
