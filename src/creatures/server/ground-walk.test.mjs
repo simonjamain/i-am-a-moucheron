@@ -2,7 +2,7 @@
 // when it starts walking, walks toward the bin, is reported to clients, counts as escaped once
 // it arrives, and the insects of a former wave leave the world.
 import assert from 'node:assert/strict';
-import { Game } from '../../app/server/game.js';
+import { Game } from '../../app/server/game.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
 import { escapedEnemies, groundUnits } from './ground-walk.ts';
 

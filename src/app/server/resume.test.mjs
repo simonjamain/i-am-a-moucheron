@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Game, PRESENCE_MS, RESUME_MS } from './game.js';
+import { Game, PRESENCE_MS, RESUME_MS } from './game.ts';
 
 let now = 300000;
 const game = new Game({ now: () => now, resumable: true });

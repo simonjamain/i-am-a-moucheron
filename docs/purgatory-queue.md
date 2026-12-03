@@ -2,7 +2,7 @@
 
 Règles de la file d’âmes devant Saint Pierre, du guichet et de la file VIP. Code :
 `src/purgatory/purgatory-queue.ts` (`PURGATORY_RULES`, `advancePurgatory`), sur le moteur de marche
-commun `src/office/walk-arena.ts` ; serveur : `arena`, `sign`, `vipPass` dans `src/app/server/game.js`.
+commun `src/office/walk-arena.ts` ; serveur : `arena`, `sign`, `vipPass` dans `src/app/server/game.ts`.
 Le décor est décrit dans [décor du purgatoire](purgatory-scene.md), le ciel autour, la mort
 et les tirs dans [ciel du purgatoire](purgatory-sky.md).
 

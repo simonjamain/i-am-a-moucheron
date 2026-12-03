@@ -19,7 +19,7 @@ type EnemyId = string | number;
  */
 export interface WireSnapshot {
   code?: string;
-  base?: { epoch?: number; bodies?: WireBody[] } & JsonObject;
+  base?: { epoch?: string; bodies?: WireBody[] } & JsonObject;
   wave?: number;
   started?: number | boolean;
   balanceRevision?: number;
@@ -66,11 +66,19 @@ export interface WireState {
   roster?: RosterEnemy[];
 }
 
-export function snapshotRosterCore(s: WireSnapshot): string {
+/** What a roster's identity is read from: a snapshot, or the room it is made of. */
+type RosterSource = Pick<
+  WireSnapshot,
+  'code' | 'wave' | 'started' | 'balanceRevision' | 'rosterRevision'
+> & {
+  base?: { epoch?: string };
+};
+
+export function snapshotRosterCore(s: RosterSource): string {
   return [s.code, s.base?.epoch, s.wave, s.started, s.balanceRevision].join(':');
 }
 
-export function snapshotRosterKey(s: WireSnapshot): string {
+export function snapshotRosterKey(s: RosterSource): string {
   return [snapshotRosterCore(s), s.rosterRevision].join(':');
 }
 

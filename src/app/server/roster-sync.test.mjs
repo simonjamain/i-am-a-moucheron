@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Game } from './game.js';
+import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler } from '../../engine/net/udp-protocol.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';

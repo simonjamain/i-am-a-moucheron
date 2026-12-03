@@ -4,7 +4,7 @@ import { PeerConnection } from 'node-datachannel';
 import { WebSocketServer } from 'ws';
 import { readFileSync } from 'node:fs';
 import { clientAssets } from './client-assets.ts';
-import { Game, SNAPSHOT_SHARE_MS, loadServerPhysics } from './game.js';
+import { Game, SNAPSHOT_SHARE_MS, loadServerPhysics } from './game.ts';
 import { GameSession } from './session.ts';
 import { StatsLedger } from './stats.ts';
 import { STATS_PAGE } from './stats-page.ts';

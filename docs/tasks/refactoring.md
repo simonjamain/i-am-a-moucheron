@@ -148,7 +148,7 @@ Prochaines tranches, dans l'ordre :
    deviendra une entité quand un système aura besoin de l'itérer.
    Typage du serveur : l'état d'une salle, d'un joueur (`Pilot`) et d'un engin
    (`RoomVehicle`) est déclaré dans `src/app/server/room-state.ts` (`newRoom`, `vehicleOf`) ;
-   `Game` est typé par `game-type.ts` ; `requireGame` est une assertion TypeScript. Les
+   `Game` est typé (aujourd'hui dans `game.ts`) ; `requireGame` est une assertion TypeScript. Les
    paramètres des méthodes de domaine et de `COMMANDS` sont typés ; `this` y reste `any` (le
    typer `Game` rend les types circulaires). Ce typage a révélé deux plantages possibles, désormais
    refusés proprement : transférer un poste quand le demandeur est parti, signer au purgatoire
@@ -170,7 +170,11 @@ Prochaines tranches, dans l'ordre :
    `unknown` jusqu'à leur vérification par un garde du module, ce qui a fait trouver les
    lectures faites avant vérification (`room.equipment[body.station]`…) ; la vérification
    de jeton de commande et de point de pose n'existent plus qu'une fois. Test de robustesse
-   `received.test.mjs`. Reste `game.js`, à passer en TypeScript.
+   `received.test.mjs`. En 6h, `game.js` devient `game.ts` : une `interface Game` fusionnée
+   avec la classe lui ajoute les méthodes des domaines (`game-type.ts` supprimé) ; `COMMANDS`
+   est vérifié contre `CommandHandler`. Le compilateur a trouvé `releaseSoul` appelé sans âme
+   (corps resté dans l'arène), `Solid` et `Collider` décrivant la même chose (unifiés) et
+   `CrowdEnemy.dummy` mal typé.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont
    des corps cinématiques que l'engin piloté heurte (nouveau côté client, comme sur le

@@ -11,7 +11,7 @@ import { canUseWeapon } from '../armament.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { createOrdnance } from '../ordnance.ts';
 import { inFlight, land, launch, launchOf } from './ordnance.ts';
-import { MAX_ORDNANCE, declaredDamage, requireGame, world } from '../../app/server/game.js';
+import { MAX_ORDNANCE, declaredDamage, requireGame, world } from '../../app/server/game.ts';
 
 export const combatMethods = {
   heavyFire(this: any, room: Room, player: Pilot, body: Received) {

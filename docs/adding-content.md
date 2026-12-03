@@ -58,5 +58,5 @@ sans liste de types à recopier ailleurs.
 6. Rendu et HUD : `src/engine/render/graphics.ts` (modèle), `src/app/client/hud.ts`, `src/economy/client/shop-thumbs.ts` ;
    postes visables de chaque siège dans `src/vehicles/seat-posts.ts` (`scripts/test-seat-posts.mjs`
    exige un poste par siège).
-7. Autorité : `src/app/server/game.js` pour toute arme lourde ou règle simulée au serveur.
+7. Autorité : `src/app/server/game.ts` pour toute arme lourde ou règle simulée au serveur.
 8. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

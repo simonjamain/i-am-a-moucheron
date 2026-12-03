@@ -4,7 +4,8 @@ import type { GroundEnemy, GroundUnit, GroundWorld } from './ground-creatures.ts
 import type { Vec2 } from '../common/types.ts';
 
 /** A walking roster entry, as the crowd reads it (a `WaveEnemy`). */
-export type CrowdEnemy = GroundEnemy & { size?: number; ground?: boolean; dummy?: boolean };
+/** `dummy`: a debug-mode dummy (debug-enemies.ts) stands still, it never walks. */
+export type CrowdEnemy = GroundEnemy & { size?: number; ground?: boolean; dummy?: unknown };
 interface CrowdEntry {
   unit: GroundUnit;
   enemy: CrowdEnemy;

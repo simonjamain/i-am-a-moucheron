@@ -11,7 +11,7 @@ import { createSoul } from '../purgatory-queue.ts';
 import { deskOccupant } from '../purgatory-queue.ts';
 import { isStaff } from '../purgatory-queue.ts';
 import { relayBodyReport } from '../../office/walk-arena.ts';
-import { requireGame } from '../../app/server/game.js';
+import { requireGame } from '../../app/server/game.ts';
 import { InsectSoul, PlayerSoul, StaffSoul, addSoul, soulOf, souls, type Soul } from './souls.ts';
 
 export const purgatoryMethods = {

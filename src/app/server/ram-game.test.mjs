@@ -1,6 +1,6 @@
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import assert from 'node:assert/strict';
-import { Game } from './game.js';
+import { Game } from './game.ts';
 import { addSoul, souls } from '../../purgatory/server/souls.ts';
 import { baseWorld } from '../../office/base.ts';
 import { vehicleEntry } from '../../vehicles/fleet.ts';

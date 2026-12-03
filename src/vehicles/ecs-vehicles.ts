@@ -419,7 +419,7 @@ export const restRigs: System<Side> = (w, deltaSeconds, side) => {
 };
 
 /**
- * The state the game keeps for a simulated vehicle (src/app/server/game.js `v.state`): what its rig
+ * The state the game keeps for a simulated vehicle (src/app/server/game.ts `v.state`): what its rig
  * adds (the truck's trailer angles, the helicopter's rotor), then the pose and speeds of the
  * arrays.
  */

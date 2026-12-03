@@ -1,7 +1,7 @@
 # Caisse commune, achats et services
 
 La room a une seule caisse en dollars, tenue en RAM par le serveur Node
-(`src/app/server/game.js`) : une opération est un tour synchrone de la boucle d’événements, sans
+(`src/app/server/game.ts`) : une opération est un tour synchrone de la boucle d’événements, sans
 base de données ni état disque ; un redémarrage ou une remise à zéro efface caisse,
 achats, équipements et colis. Revenus et prix catalogue :
 [progression](progression.md#revenus-et-prix). Le serveur fait confiance aux positions

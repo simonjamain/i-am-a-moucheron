@@ -11,6 +11,7 @@ import type { WavePlan } from '../../waves/waves.ts';
 import type { Arena } from '../../office/walk-arena.ts';
 import type { VehicleType } from '../../vehicles/fleet.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
+import type { Game } from './game.ts';
 import { randomUUID } from 'node:crypto';
 
 /** A player's motion and what its client last sent (merged as received: an open record). */
@@ -155,13 +156,20 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     fixedDcaShots: new Set<string>(),
     /** Launch time (ms) of each rapid DCA round, by shot id. */
     rapidDcaShots: new Map<string, number>(),
-    damageEvents: [] as any[],
+    damageEvents: [] as {
+      id: number;
+      target: string;
+      shooter: string;
+      amount: number;
+      at: number;
+    }[],
     damageSeq: 0,
     enemyHits: new Set<string>(),
     sequence: 0,
     soulSeq: 0,
     effectSeq: 0,
-    base: { epoch: randomUUID() } as { epoch: string; [field: string]: any },
+    // Its arena fields are set on its first use (Game.base).
+    base: { epoch: randomUUID() } as Arena & { epoch: string; [field: string]: any },
     // Its arena fields are set on its first use (Game.arena).
     purgatory: { epoch: randomUUID() } as Arena & { epoch: string; [field: string]: any },
     // Saint Pierre and the VIP guard (docs/purgatory-sky.md): alive at their posts.
@@ -179,7 +187,10 @@ export type Room = ReturnType<typeof newRoom> & {
   contactFrameCache?: Record<string, any>;
   lastPaidServiceAt?: number;
   debugEnemySeq?: number;
-  sharedSnapshot?: unknown;
+  /** The last sync snapshot, shared by the room's players for a moment (Game.snapshot). */
+  sharedSnapshot?: { at: number; key: string; room: ReturnType<Game['roomSnapshot']> } | null;
+  /** Rewards earned below one dollar, carried to the next (Game.reward). */
+  rewardFraction?: number;
 };
 
 /** The vehicle the player is aboard, if any. */

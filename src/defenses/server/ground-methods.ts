@@ -13,7 +13,7 @@ import { inSky } from '../../office/sky-passage.ts';
 import { isFortification } from '../ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
 import { inFlight, launch } from '../../combat/server/ordnance.ts';
-import { MAX_ORDNANCE, requireGame } from '../../app/server/game.js';
+import { MAX_ORDNANCE, requireGame } from '../../app/server/game.ts';
 
 export const groundMethods = {
   groundDefenseCommand(this: any, r: Room, p: Pilot, request: Received) {

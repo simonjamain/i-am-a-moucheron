@@ -62,7 +62,7 @@ export const OFFICE_FRAME: ArenaFrame = Object.freeze({
   unit: ACTOR_UNIT,
   mirrorZ: true,
 });
-export function baseWorld(p: { x: number; y?: number; z: number }): XYZ {
+export function baseWorld(p: { x: number; y?: number | null; z: number }): XYZ {
   return arenaWorld(OFFICE_FRAME, p);
 }
 // Walking collision radius in actor units, for players and furniture alike: the

@@ -145,7 +145,7 @@ synchronisation (`src/engine/net/snapshot-wire.ts`) :
   Les autres réponses (par exemple `aircraft-fire`) partent telles quelles. Une
   réponse rejouée ne modifie jamais la base.
 - **Snapshot partagé** : en production (`SNAPSHOT_SHARE_MS`, 50 ms,
-  `src/app/server/game.js`), les `sync` d'une salle réutilisent la partie « salle »
+  `src/app/server/game.ts`), les `sync` d'une salle réutilisent la partie « salle »
   construite au plus 50 ms plus tôt ; roster, dégâts reçus et heure restent
   propres à chaque réponse. Toute autre commande ou changement de clé de roster
   la reconstruit.
@@ -189,7 +189,7 @@ suit : le jeu est moins fluide sur un réseau qui perd des paquets.
 
 ## État en mémoire
 
-`src/app/server/game.js` garde objets, `Map` et `Set` par salle ; ses opérations sont
+`src/app/server/game.ts` garde objets, `Map` et `Set` par salle ; ses opérations sont
 synchrones, sans SQL, disque ni attente réseau. Le tick de `src/app/server/index.js`
 avance chaque salle active toutes les 250 ms et ferme une connexion muette
 depuis 15 s. Les salles inactives expirent après 30 minutes. Les engins détruits

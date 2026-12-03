@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { advancePaidService } from './paid-service.ts';
 import { newGroundDefense } from '../defenses/ground-defense-state.ts';
-import { Game } from '../app/server/game.js';
+import { Game } from '../app/server/game.ts';
 
 const station = { kind: 'refuel', x: 0, y: 0.01, z: 0 };
 const wall = (id, a, b, hp = 50) => ({
