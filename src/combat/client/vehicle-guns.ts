@@ -159,13 +159,13 @@ export interface GunsFrame {
   bullet(
     origin: THREE.Vector3,
     direction: THREE.Vector3,
-    colour: string,
+    colour: THREE.ColorRepresentation,
     owned: boolean,
     antiAircraft: boolean,
     tracer: THREE.Object3D | null,
     shot?: { shooter?: string; round: Round },
   ): void;
-  vehicleColor(vehicle: Received['vehicle']): string;
+  vehicleColor(vehicle: Received['vehicle']): THREE.ColorRepresentation;
   gunRecoilFor(vehicleId: string): number;
   trackTankShots(): void;
 }

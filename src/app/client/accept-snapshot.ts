@@ -1,4 +1,7 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from './client.ts';
+import { PeerMotion } from '../../engine/net/network.ts';
+import { UdpClient } from '../../engine/net/udp-client.ts';
 import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -10,14 +13,14 @@ import { expandQueue } from '../../purgatory/purgatory-queue.ts';
 import { insectScale } from '../../creatures/insect-status.ts';
 
 /** What these functions read from the game: $, acceptGround, aircraftFire, applyLayout, arrivalSignals, bankUI, baseArena, baseAudioSeq, baseRevision, bedUI, bloodEffects, boardingOpen, camera, clearControls, clockOffset, combatEffects, crash, crashEffects, damageSeen, deathPending, disposeCorpse, effectSeen, entryNoticeWave, fallEnemy, fallingEnemies, fleet, freezeObservation, groundDefenseUI, groundMotion, groundView, gunSalvos, heliTurretAim, hitEffects, id, insects, insectStatus, labUI, lastSnap, lastWave, localEnemyDamage, localKills, localPlayer, me, motionTracks, networkStatus, notify, omega, paperContext, paperSuppressed, peerMotion, powerText, purchaseUI, rapidImpacts, reconcileEquipment, renderCrew, renderPurgatory, renderShop, resetMouseAim, respawn, rewardQueue, scene, sentryShotVisual, serverClock, signalSince, snap, solids, soulArena, soulArenaRevision, soulBody, soulEventSeen, sound, spawnPos, spectating, stationLabel, stations, track, trails, turretAim, updateCountdown, upgradeUI, vel, vipUI, waveCouncil. */
-export function createSnapshotAccept(ctx: any) {
+export function createSnapshotAccept(ctx: ClientGame) {
   function accept(s: any, force: any = false) {
     // Every reply is a clock sample, even one too old to apply.
     if (Number.isFinite(s.receivedAt)) ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
     if (ctx.localPlayer.optimisticExitPending && !force) return;
     if (s.signals?.length) {
       ctx.signalSince = Math.max(ctx.signalSince, ...s.signals.map((signal: any) => signal.id));
-      ctx.peerMotion?.receive(s.signals);
+      if (ctx.peerMotion instanceof PeerMotion) ctx.peerMotion.receive(s.signals);
     }
     if (
       ctx.snap &&
@@ -37,7 +40,7 @@ export function createSnapshotAccept(ctx: any) {
       s.rosterRevision === ctx.snap.rosterRevision
     )
       s.roster = ctx.snap.roster;
-    if ((globalThis as any).MOUCHERON_UDP) ctx.peerMotion?.observe(s, ctx.id);
+    if (ctx.peerMotion instanceof UdpClient) ctx.peerMotion.observe(s, ctx.id);
     const previous = ctx.snap;
     if (previous && previous.base?.epoch !== s.base?.epoch) {
       ctx.gunSalvos.clear();
@@ -252,7 +255,7 @@ export function createSnapshotAccept(ctx: any) {
         ctx.sound.play('crash', { x: e.p[0], y: e.p[1], z: e.p[2] }, { ref: 20 });
       }
     }
-    if (ctx.effectSeen.size > 512) ctx.effectSeen.delete(ctx.effectSeen.values().next().value);
+    if (ctx.effectSeen.size > 512) ctx.effectSeen.delete(ctx.effectSeen.values().next().value!);
     for (const event of s.damage || []) {
       if (event.id <= ctx.damageSeen) continue;
       ctx.damageSeen = event.id;
@@ -330,7 +333,7 @@ export function createSnapshotAccept(ctx: any) {
     // The UDP client also takes the motion indexes: its batches name pilots by them
     // (src/engine/net/motion-wire.ts). The browser mesh (PeerMotion) only takes ids.
     ctx.peerMotion?.reconcile(
-      (globalThis as any).MOUCHERON_UDP ? s.pilots : s.pilots.map((pilot: any) => pilot.id),
+      globalThis.MOUCHERON_UDP ? s.pilots : s.pilots.map((pilot: any) => pilot.id),
     );
     const active = new Set(s.pilots.map((pilot: any) => pilot.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);
@@ -375,7 +378,7 @@ export function createSnapshotAccept(ctx: any) {
     ctx.$('infest').textContent = s.lab?.enabled
       ? ctx.powerText(20 - (s.infestation + s.leakedPower)) + ' / 20 PV'
       : ctx.powerText(s.infestation + s.leakedPower) + ' / 20';
-    ctx.$('infest').previousElementSibling.textContent = s.lab?.enabled
+    ctx.$('infest').previousElementSibling!.textContent = s.lab?.enabled
       ? 'Poubelle'
       : 'Infestation';
     for (const arrived of ctx.arrivalSignals.update(

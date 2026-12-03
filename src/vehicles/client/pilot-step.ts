@@ -1,5 +1,7 @@
+import type { ClientGame } from '../../app/client/client.ts';
+import type { DrivenState } from './fleet-view.ts';
 import { VEHICLE_PROFILES } from '../fleet.ts';
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLANE_CRASH_IMPACT } from '../plane-physics.ts';
 import * as THREE from 'three/webgpu';
@@ -16,7 +18,7 @@ import { pilotFireInterval } from '../fleet.ts';
 import { poseWheels } from '../aircraft-wheels.ts';
 
 /** What these functions read from the game: $, airView, canCapture, colliders, controlFocus, crash, fireHeavy, fleet, flightPassage, flightTuning, hasAmmo, keys, localMotion, localPlayer, me, mouseDirection, mouseFire, office, omega, rapier, remainingFuel, shoot, snap, sound, vel. */
-export function createPilotStep(ctx: any) {
+export function createPilotStep(ctx: ClientGame) {
   function physics(deltaSeconds: any) {
     if (ctx.localPlayer.respawnAt || ctx.localPlayer.onFoot || !ctx.localPlayer.vehicle) return;
     if (isRotorcraft(ctx.localPlayer.vehicle.type)) {
@@ -59,7 +61,7 @@ export function createPilotStep(ctx: any) {
       };
       // The physics engine flies it (src/vehicles/heli-physics.ts), in the client's ECS world.
       {
-        ctx.fleet.usePhysics(ctx.rapier, ctx.colliders);
+        ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
         state.omega = ctx.omega.clone().applyQuaternion(ctx.me.quaternion).toArray();
         ctx.fleet.drive(
           ctx.localPlayer.vehicle,
@@ -104,7 +106,7 @@ export function createPilotStep(ctx: any) {
         manual = flightInput(ctx.keys, active);
       const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };
       const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
-      ctx.fleet.usePhysics(ctx.rapier, ctx.colliders);
+      ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
       ctx.fleet.drive(ctx.localPlayer.vehicle, state, drive, deltaSeconds, ctx.office.decor);
       if (state.hp <= 0) {
         ctx.crash();
@@ -167,8 +169,8 @@ export function createPilotStep(ctx: any) {
       1,
     );
     let forward, stall, previousPosition, landing;
-    ctx.fleet.usePhysics(ctx.rapier, ctx.colliders);
-    const state: Record<string, any> = {
+    ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
+    const state: DrivenState & Record<string, any> = {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
       v: ctx.vel.toArray(),

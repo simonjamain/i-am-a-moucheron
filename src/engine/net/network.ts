@@ -8,7 +8,7 @@ export interface GroundBody {
   vx: number;
   vz: number;
   face: number;
-  y?: number;
+  y?: number | null;
   vy?: number;
   id?: unknown;
 }
@@ -26,12 +26,13 @@ export interface MotionState {
   q: number[];
   v: number[];
   hp: number;
-  type: string;
+  /** The vehicle's type; none on foot. */
+  type?: string;
   wing: number;
   engine: number;
   fire: boolean;
-  ground?: { scene: 'base' | 'soul'; epoch: string; body: GroundBody };
-  soul?: SoulBody;
+  ground?: { scene: 'base' | 'soul'; epoch: string; body: GroundBody } | null;
+  soul?: SoulBody | null;
 }
 export type MotionSource = 'http' | 'rtc';
 interface MotionSample {

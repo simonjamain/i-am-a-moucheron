@@ -1,4 +1,4 @@
-// The running gear of a vehicle model, from how it moves (src/app/client/client.js passes the
+// The running gear of a vehicle model, from how it moves (src/app/client/client.ts passes the
 // driven vehicle's own speed or the received one): truck and trailer wheels, tank tracks and
 // suspension, Castor wheels. Rendering only.
 import type * as THREE from 'three/webgpu';

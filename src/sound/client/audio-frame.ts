@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
@@ -9,7 +10,7 @@ import { isRotorcraft } from '../../vehicles/fleet.ts';
 import { swarmAudioGroups } from './swarm.ts';
 
 /** What these functions read from the game: airRibbons, camera, fleet, groundDefenseUI, insects, localMotion, localPlayer, purgCamera, purgWorld, remainingFuel, sound. */
-export function createAudioFrame(ctx: any) {
+export function createAudioFrame(ctx: ClientGame) {
   function updateAudio() {
     if (!ctx.joined) return;
     const purg = ctx.spectating ? ctx.observationRealm !== 'office' : !!ctx.localPlayer.respawnAt,
@@ -30,7 +31,7 @@ export function createAudioFrame(ctx: any) {
         : ctx.me.position;
       ctx.sound.play('spawn', pos, { ref: purg ? 8 : 16, level: 0.65 });
     }
-    const keep = new Set();
+    const keep = new Set<string>();
     if (!purg) {
       keep.add('office-ambience');
       ctx.sound.loop('office-ambience', 'ambience', { x: -2, y: 1.2, z: 1.1 }, { ref: 500 });

@@ -37,19 +37,31 @@ interface UIDocument {
   createElement<K extends keyof HTMLElementTagNameMap>(tag: K): HTMLElementTagNameMap[K];
   body: { append(...nodes: Node[]): void };
 }
-/** The Castor (ground truck or Castor volant) the player builds from. */
-interface CastorBuilder {
-  air?: boolean;
-  grounded?: boolean;
+/** The Castor truck on the ground: walls and sticky trails are laid from its rear. */
+interface GroundCastor {
+  air?: undefined;
+  grounded: boolean;
+  parachute?: boolean;
   /** Rear point [x, z] where trails are laid. */
   rear: [number, number];
-  direction?: number[];
+  direction: number[];
   x: number;
   y: number;
   z: number;
-  yaw?: number;
-  landingY?: number;
 }
+/** The Castor volant: what it builds is dropped below it. */
+interface AirCastor {
+  air: true;
+  grounded: false;
+  parachute?: boolean;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  landingY: number;
+}
+/** The Castor (ground truck or Castor volant) the player builds from. */
+export type CastorBuilder = GroundCastor | AirCastor;
 interface FootState {
   grounded?: boolean;
   parachute?: unknown;
@@ -441,7 +453,7 @@ export class GroundDefenseUI {
     }
   }
   // Stopping keeps the section already laid behind the truck, billed pro rata.
-  async finishTrail(castor: CastorBuilder): Promise<void> {
+  async finishTrail(castor: GroundCastor): Promise<void> {
     const from = this.trailAnchor!;
     this.trailAnchor = null;
     this.previewModel.clear();
@@ -535,10 +547,11 @@ export class GroundDefenseUI {
       this.anchor = null;
       return;
     }
-    if (this.trailAnchor && this.builder()) {
+    const castor = this.builder();
+    if (this.trailAnchor && castor && !castor.air) {
       this.candidate = null;
       this.status.disabled = false;
-      const laid = this.showTrail(this.builder()!);
+      const laid = this.showTrail(castor);
       this.status.textContent =
         'Castor · ' +
         (this.mode === 'sticky' ? 'ruban' : 'mur LEGO') +
@@ -710,7 +723,7 @@ export class GroundDefenseUI {
   // Live section between the last committed point and the truck's rear. The
   // brick count only grows by whole bricks, so bricks appear one at a time and
   // the instanced preview is rebuilt only when a brick is added.
-  showTrail(castor: CastorBuilder): number {
+  showTrail(castor: GroundCastor): number {
     const a = this.trailAnchor!,
       b = castor.rear;
     const length = Math.min(TRAIL_MAX, Math.hypot(b[0] - a[0], b[1] - a[1]));

@@ -40,7 +40,7 @@ export interface ControlHintContext {
 type HintItem = string | false | null;
 
 // Single source of the bottom-left command help. Each context lists only the inputs
-// that client.js really routes for the current role, seat, station or tool.
+// that client.ts really routes for the current role, seat, station or tool.
 const AIR_EXIT = 'F : sauter / sortir · Espace en chute : parachute';
 const GROUND_EXIT = 'F : sortir';
 const BUILD = 'G / clic molette : construire';

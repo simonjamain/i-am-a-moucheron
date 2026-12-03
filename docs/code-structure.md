@@ -2,7 +2,7 @@
 
 Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en cours
 ([note du chantier](tasks/refactoring.md)) fait passer chaque domaine au modèle
-[ECS](ecs.md) ; `client.js` et `game.ts` sont les deux gros fichiers encore à découper.
+[ECS](ecs.md) ; `client.ts` et `game.ts` sont les deux gros fichiers encore à découper.
 
 ## Arborescence
 
@@ -13,7 +13,7 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 | `src/<domaine>/`        | Modèle partagé client et serveur : composants, systèmes, règles. Domaines : `vehicles`, `creatures`, `waves`, `combat`, `defenses`, `economy`, `characters`, `office`, `purgatory`, `player`, `sound`.                                                                                            |
 | `src/<domaine>/client/` | Ce qui ne tourne que dans le navigateur : modèles 3D, données Meshy générées, interfaces, HUD.                                                                                                                                                                                                    |
 | `src/<domaine>/server/` | Ce qui ne tourne que sur le serveur (ex. `vehicles/server/ecs-host.ts`).                                                                                                                                                                                                                          |
-| `src/app/client/`       | Point d'entrée navigateur (`boot.ts`, puis `client.js`), HUD général, outils de debug, nouveautés.                                                                                                                                                                                                |
+| `src/app/client/`       | Point d'entrée navigateur (`boot.ts`, puis `client.ts`), HUD général, outils de debug, nouveautés.                                                                                                                                                                                                |
 | `src/app/server/`       | Point d'entrée Node (`index.js`), salles et règles (`game.ts`), sessions, statistiques, service du client (`client-assets.ts`).                                                                                                                                                                   |
 | `src/index.html`        | Page d'entrée, compilée par Vite (`vite.config.ts`).                                                                                                                                                                                                                                              |
 | `scripts/`              | Outils hors jeu : importeurs d'assets (`import-*.py`, `rig-*.mjs`…), version (`build-info.ts`), site de doc, test de fumée Docker (`smoke-image.ts`), scénario navigateur (`e2e-browser-motion.mjs`).                                                                                             |
@@ -34,16 +34,20 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 - **Tests** : `<module>.test.mjs` à côté du module testé, trouvé par `node --test`.
 - **Un petit domaine** peut tenir dans un seul fichier : pas de découpage par principe.
 
-## Sortir du code de `client.js`
+## Sortir du code de `client.ts`
 
-`client.js` garde l'état de la partie côté navigateur dans un seul objet, `game` : des
-propriétés de données pour ce qui change (snapshot, salle, engins, papiers…), des accesseurs
-pour ses constantes et ses fonctions. L'état du joueur local (engin, siège, tourelle, à pied,
-points de vie, visées, vues) est dans `localPlayer`.
+`client.ts` garde l'état de la partie côté navigateur dans un seul objet, `game` : des
+propriétés de données pour ce qui change (snapshot, salle, engins, papiers…), typées par
+`ClientState` (`src/app/client/client-state.ts`), et des accesseurs pour ses constantes et
+ses fonctions, dont le type est déduit. L'état du joueur local (engin, siège, tourelle, à
+pied, points de vie, visées, vues) est dans `localPlayer` (`LocalPlayer`). L'instantané du
+serveur et ses parties restent de type `Untyped` (`any`) tant qu'ils n'ont pas de type
+partagé.
 
 Un morceau en sort vers `src/<domaine>/client/` sous forme de fabrique `create…(ctx)` qui
-reçoit `game` comme contexte et le lit à chaque appel (`ctx.snap`, `ctx.localPlayer`). Le
-test du module passe un contexte en valeurs simples. Exemples :
+reçoit `game` comme contexte (`ctx: ClientGame`, le type de `game`) et le lit à chaque appel
+(`ctx.snap`, `ctx.localPlayer`). Le test du module passe un contexte en valeurs simples.
+Exemples :
 `src/combat/client/projectile-step.ts`, `explosion.ts`, `src/vehicles/client/vehicle-frame.ts`.
 
 ## Qui fait autorité

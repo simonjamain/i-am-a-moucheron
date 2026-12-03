@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { LAYOUTS } from '../../office/layouts.ts';
 import { SHOP } from '../equipment.ts';
 import * as THREE from 'three/webgpu';
@@ -9,7 +10,7 @@ import { purchaseCount } from '../equipment.ts';
 import { shopPrice } from '../equipment.ts';
 
 /** What these functions read from the game: $, accept, api, applyLayout, camera, canCapture, cancelPlacement, groundReport, ink, notify, paperInkHint, renderShop, sig, sound, updatePlacement, vipSelf, vipUI. */
-export function createPurchase(ctx: any) {
+export function createPurchase(ctx: ClientGame) {
   // A paper document is open while shown, except a stamped sheet that is leaving the
   // screen: the game (mouse capture, controls) takes over as soon as it is done.
   function sheetOpen(name: any) {
@@ -68,7 +69,7 @@ export function createPurchase(ctx: any) {
     ctx.signaturePoints = [];
     if (ctx.$('inkState')) ctx.$('inkState').textContent = ctx.paperInkHint();
     ctx.ink.clearRect(0, 0, ctx.sig.width, ctx.sig.height);
-    ctx.$('signSubmit').disabled = true;
+    ctx.$<HTMLButtonElement>('signSubmit').disabled = true;
   }
   function signaturePoint(e: any) {
     const r = ctx.sig.getBoundingClientRect();
@@ -104,7 +105,7 @@ export function createPurchase(ctx: any) {
       }
     }
     ctx.ink.stroke();
-    ctx.$('signSubmit').disabled = !inkReady() || ctx.boardingBusy;
+    ctx.$<HTMLButtonElement>('signSubmit').disabled = !inkReady() || ctx.boardingBusy;
     ctx.$('inkState').textContent = inkReady() ? 'Relâchez pour signer' : ctx.paperInkHint();
   }
   async function purchase(item: any) {

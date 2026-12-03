@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
@@ -33,7 +34,7 @@ import { stepHeliAim } from '../helicopter.ts';
 import { tankSight } from '../tank-view.ts';
 
 /** What these functions read from the game: $, accept, action, activeTransfer, aircraftFire, airRibbons, airView, airViewCamera, api, boardingOpen, bullet, camera, canCapture, clampTurretPitch, clockOffset, combatEffects, controlFocus, crewRenderKey, currentAmmoKey, engineSmoke, fireHeavy, fireRapidDca, fleet, followClear, freeLook, gunRecoilFor, hasAmmo, heliGunnerView, heliTurretAim, id, joined, keys, launchLocal, localMotion, localPlayer, localShots, makeBomber, makeCastor, makeFlakTruck, makeFlyingCastor, makeHelicopter, makeLightFighter, makeMediumBomber, makePlane, makeSpitfire, makeStuka, makeTank, me, mouseDirection, mouseFire, notify, paperContext, postHighlights, releaseMouse, remainingFuel, remoteFired, remoteMotion, renderPaper, scene, selfBase, serverClock, serviceZones, shotSequence, snap, solids, sound, stationLabel, stations, trackTankShots, turretAim, turretDirection, turrets, uiWeaponFire, useHeliMissile, vehicleColor, vel, weaponDirection, wearAppearance. */
-export function createVehicleFrame(ctx: any) {
+export function createVehicleFrame(ctx: ClientGame) {
   function updateVehicles(deltaSeconds: any) {
     const visible = ctx.joined && !ctx.localPlayer.respawnAt,
       crew = !!ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot';
@@ -93,7 +94,7 @@ export function createVehicleFrame(ctx: any) {
             (ctx.localPlayer.vehicle.supplies?.ammo[ctx.currentAmmoKey()] !== undefined
               ? ctx.aircraftFire.available(
                   ctx.localPlayer.vehicle.id,
-                  ctx.localPlayer.seat,
+                  ctx.localPlayer.seat ?? '',
                   ctx.localPlayer.vehicle.supplies,
                   ctx.currentAmmoKey(),
                 )
@@ -154,7 +155,7 @@ export function createVehicleFrame(ctx: any) {
       }
     } else if (crew) {
       // The seat's post (src/combat/client/crew-posts.ts) decides the gun, the sight and the fire.
-      const post = crewPost(ctx.localPlayer.vehicle.type, ctx.localPlayer.seat);
+      const post = crewPost(ctx.localPlayer.vehicle.type, ctx.localPlayer.seat ?? '');
       if (post.missile) {
         // Space: the guided missile (a second press detonates it); the click keeps the MG.
         const pressed = !!ctx.keys.Space && ctx.controlFocus.active && ctx.canCapture();

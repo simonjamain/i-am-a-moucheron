@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from './client.ts';
 import { MAP } from '../../common/scale.ts';
 import { MotionTrack } from '../../engine/net/network.ts';
 import { RECONNECT_AFTER_MS } from '../../engine/net/udp-protocol.ts';
@@ -7,7 +8,7 @@ import { UdpClient } from '../../engine/net/udp-client.ts';
 import { WsClient } from '../../engine/net/ws-client.ts';
 
 /** What these functions read from the game: $, UDP_OPEN_MS, accept, appearancePicker, motionTracks, notify. */
-export function createConnection(ctx: any) {
+export function createConnection(ctx: ClientGame) {
   function track(peer: any) {
     if (!ctx.motionTracks.has(peer))
       ctx.motionTracks.set(peer, new MotionTrack({ teleportDistance: MAP.metres(35) }));
@@ -15,8 +16,8 @@ export function createConnection(ctx: any) {
   }
   function networkStatus() {
     if (!ctx.snap) return;
-    if ((globalThis as any).MOUCHERON_UDP) {
-      const s = ctx.peerMotion?.stats();
+    if (globalThis.MOUCHERON_UDP) {
+      const s = ctx.peerMotion instanceof UdpClient ? ctx.peerMotion.stats() : undefined;
       ctx.$('net').textContent =
         (s?.udp
           ? '● UDP'
@@ -103,20 +104,18 @@ export function createConnection(ctx: any) {
   }
   async function api(path: any, body: any) {
     const sent = Date.now();
-    if ((globalThis as any).MOUCHERON_UDP) {
+    if (globalThis.MOUCHERON_UDP) {
       if (path === 'join') {
         ctx.peerMotion?.stop();
         ctx.peerMotion = null;
         ctx.peerMotion = await openConnection();
       }
-      const v = await ctx.peerMotion.request(
+      const client = ctx.peerMotion;
+      if (!(client instanceof UdpClient)) throw Error('Connexion au serveur absente.');
+      const v: any = await client.request(
         path,
         path === 'sync'
-          ? {
-              ...body,
-              incarnation: ctx.peerMotion.incarnation,
-              occupation: ctx.peerMotion.occupation,
-            }
+          ? { ...body, incarnation: client.incarnation, occupation: client.occupation }
           : body,
       );
       if (v.now) v.receivedAt = performance.now();
@@ -153,8 +152,7 @@ export function createConnection(ctx: any) {
   // life and papers) while the server still holds it. Local physics keeps running
   // meanwhile. The server answers 410 when the pilot can no longer be resumed.
   async function reconnect() {
-    if (!ctx.joined || ctx.reconnecting || !(globalThis as any).MOUCHERON_UDP || !ctx.identityKey)
-      return;
+    if (!ctx.joined || ctx.reconnecting || !globalThis.MOUCHERON_UDP || !ctx.identityKey) return;
     ctx.reconnecting = true;
     const deadline = performance.now() + RECONNECT_WINDOW_MS;
     let wait = 300;
@@ -163,7 +161,7 @@ export function createConnection(ctx: any) {
         ctx.$('net').textContent = '● RECONNEXION…';
         try {
           const r = await api('join', {
-            name: ctx.$('name').value,
+            name: ctx.$<HTMLInputElement>('name').value,
             appearance: ctx.appearancePicker.value,
             code: ctx.room,
             resumeKey: ctx.identityKey,

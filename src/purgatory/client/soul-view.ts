@@ -4,6 +4,7 @@
 // hovers in the queue. Inside the purgatory the souls ease towards the simulated arena
 // (`inside`); watched from outside they take the snapshot's places (`watched`).
 import type * as THREE from 'three/webgpu';
+import type { XYZ } from '../../common/types.ts';
 import {
   Refs,
   Schedule,
@@ -49,7 +50,7 @@ export interface SoulFrame {
   now: number;
   camera: THREE.Camera;
   /** The arena's place of a body in the world, `lift` units above its floor. */
-  place(body: ArenaBody, lift?: number): THREE.Vector3;
+  place(body: ArenaBody, lift?: number): XYZ;
   floorY: number;
   hoverY: number;
   /** Purgatory units in world units. */
@@ -62,7 +63,7 @@ export interface SoulFrame {
     deltaSeconds: number,
     fall?: { falling: boolean; vy: number },
   ): number;
-  walkerSteps(body: ArenaBody, speed: number, at: THREE.Vector3, key: string): void;
+  walkerSteps(body: ArenaBody, speed: number, at: XYZ, key: string): void;
   insectSpeed(body: ArenaBody): number;
   /** Map units in metres (a walker's vertical speed). */
   mapRatio: number;

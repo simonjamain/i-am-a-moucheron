@@ -1,6 +1,6 @@
 // The other players' shots as this client replays them: the rounds each shooter reports fired
 // leave one by one (RemoteRounds), and a ricochet the shooter reports against a moving surface
-// turns that round where it did. The game hands its trails and effects (src/app/client/client.js).
+// turns that round where it did. The game hands its trails and effects (src/app/client/client.ts).
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import { RemoteRounds } from '../remote-rounds.ts';
@@ -50,8 +50,8 @@ export function createRemoteShots(ctx: RemoteShotsContext) {
   function remoteFired(
     model: unknown,
     role: string,
-    shooter: string | null,
-    motion: { rounds?: unknown; skids?: unknown },
+    shooter: string | null | undefined,
+    motion: { rounds?: unknown; skids?: unknown; [field: string]: unknown },
     deltaSeconds: number,
     interval: number,
     firing: boolean,

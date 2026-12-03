@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { CASTOR_GUN_DAMAGE } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
 import { PROJECTILES } from '../projectiles.ts';
@@ -10,7 +11,7 @@ import { nextPilotMuzzle } from '../muzzle.ts';
 import { spreadDirection } from '../combat.ts';
 
 /** What these functions read from the game: aircraftFire, combatEffects, currentAmmoKey, gunSalvos, id, localPlayer, me, roundsFired, scene, shotSequence, snap, sound, spitSoundAt, tracerPool, trails, vehicleColor, vel. */
-export function createGunfire(ctx: any) {
+export function createGunfire(ctx: ClientGame) {
   function bullet(
     pos: any,
     dir: any,
@@ -27,7 +28,7 @@ export function createGunfire(ctx: any) {
       if (
         ctx.aircraftFire.available(
           ctx.localPlayer.vehicle.id,
-          ctx.localPlayer.seat,
+          ctx.localPlayer.seat ?? '',
           ctx.localPlayer.vehicle.supplies,
           ctx.currentAmmoKey(),
         ) < 1
@@ -55,7 +56,7 @@ export function createGunfire(ctx: any) {
             : new THREE.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
       };
       const vehicle = ctx.localPlayer.vehicle.id,
-        seat = ctx.localPlayer.seat,
+        seat = ctx.localPlayer.seat ?? '',
         origin = pos.clone(),
         direction = dir.clone();
       if (
@@ -64,7 +65,7 @@ export function createGunfire(ctx: any) {
         emitBullet(
           origin,
           direction,
-          ctx.vehicleColor(ctx.localPlayer.vehicle),
+          ctx.vehicleColor(),
           owned,
           aa,
           launch,
@@ -149,7 +150,7 @@ export function createGunfire(ctx: any) {
         6,
         ctx.aircraftFire.available(
           ctx.localPlayer.vehicle.id,
-          ctx.localPlayer.seat,
+          ctx.localPlayer.seat ?? '',
           ctx.localPlayer.vehicle.supplies,
           ctx.currentAmmoKey(),
         ),

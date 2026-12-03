@@ -117,7 +117,7 @@ try {
   } catch {
     // A missing GPU backend must not block loading: the game has a software fallback.
   }
-  const module = (await import('./client.js')) as { homeReady: Promise<unknown> };
+  const module = (await import('./client.ts')) as { homeReady: Promise<unknown> };
   await module.homeReady;
   const deadline = performance.now() + 30000;
   while (pending > 0 && performance.now() < deadline) await new Promise((r) => setTimeout(r, 30));

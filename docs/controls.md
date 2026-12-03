@@ -5,7 +5,7 @@ manette, aucune commande affichée à l’écran. La souris est toujours captur�
 Pointer Lock, quel que soit le pointeur principal du navigateur. Les règles de jeu
 derrière chaque commande sont dans [gameplay](gameplay.md).
 
-Sources : `src/app/client/client.js` (gestionnaires clavier et souris), `src/common/control-focus.ts`
+Sources : `src/app/client/client.ts` (gestionnaires clavier et souris), `src/common/control-focus.ts`
 (capture, `gameKey`, `flightInput`, `airplaneSteering`, `lookScale`,
 `equipmentExitAction`), `src/combat/equipment-controls.ts` (fusée de la DCA fixe, zoom
 maintenu), `src/app/client/live-hud.ts` (aide contextuelle).
@@ -114,7 +114,7 @@ libre. `ControlFocus` (`src/common/control-focus.ts`) porte ce cycle.
 ## Aide contextuelle
 
 `controlHintItems()` (`src/app/client/live-hud.ts`) est la source unique de l’aide affichée en
-bas à gauche (`#commandHelp`). `client.js` lui transmet véhicule et siège, poste
+bas à gauche (`#commandHelp`). `client.ts` lui transmet véhicule et siège, poste
 fixe occupé, état à pied, en chute, en observation ou dans le ciel, disponibilité
 de la construction, roue ouverte et outil actif. Chaque contexte ne liste que les
 entrées réellement routées ; postes fixes et véhicules terrestres n’affichent ni

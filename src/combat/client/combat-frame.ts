@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { HEAVY } from '../armament.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -16,7 +17,7 @@ import { spreadDirection } from '../combat.ts';
 import { stepHeavy } from '../heavy-sim.ts';
 
 /** What these functions read from the game: action, api, basePeople, bloodEffects, camera, combatEffects, currentRoster, effectSeen, emitBullet, fallEnemy, fleet, groundDefenseUI, gunKicks, heavyWorld, hitEffects, kickSeen, localShots, noteTankShot, notify, predictedReloads, rapidImpacts, recentSkids, reloadNow, remoteFlights, remoteMotion, reportSkyHits, serverClock, SKID_REPORT_MS, skyBlastHits, sound, stepProjectileSlice, turrets. */
-export function createCombatFrame(ctx: any) {
+export function createCombatFrame(ctx: ClientGame) {
   function ownMissileMotion() {
     for (const shot of ctx.localShots.values())
       if (shot.weapon === 'missile') return { shot: shot.shot, p: [...shot.p], v: [...shot.v] };

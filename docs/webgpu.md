@@ -17,7 +17,7 @@ même `three/webgpu`.
 ## Démarrage
 
 `createRenderer` (`src/engine/render/renderer.ts`) est asynchrone : `new WebGPURenderer({ canvas,
-antialias, logarithmicDepthBuffer })` puis `await renderer.init()`. `client.js` l'attend
+antialias, logarithmicDepthBuffer })` puis `await renderer.init()`. `client.ts` l'attend
 (module à `await` de tête) ; l'écran de chargement (`src/app/client/boot.ts`) crée son propre
 renderer de la même façon. `isGpuRenderer` distingue le renderer GPU du rendu logiciel
 (`renderer.isWebGPURenderer`).

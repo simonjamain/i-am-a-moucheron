@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from './client.ts';
 import { crewPostOf } from '../../combat/client/crew-posts.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -25,7 +26,7 @@ import { zoomAirView } from '../../economy/airdrop.ts';
 import { zoomTopView } from '../../vehicles/castor-top-view.ts';
 
 /** What these functions read from the game: $, accept, action, airView, api, appearancePicker, bankUI, bedUI, camera, canCapture, cancelPlacement, canvas, captureMouse, castorTopView, clampTurretPitch, contextHUD, controlFocus, debugTools, flightTuningUI, freeLook, groundActive, groundDefenseUI, groundView, heavenRefuses, holdZoom, inHeaven, jumpPurgatory, keyBindings, keys, localMotion, localPlayer, mouseDirection, notify, placePurchased, purchaseUI, releaseMouse, resetMouseAim, selfBase, sheetOpen, sound, spawnPos, toggleBank, toggleShop, topCursor, track, turretAim, upgradeUI, useAimedPost, vehicleAction, vel, vipUI, waveCouncil, zoomScope. */
-export function createInput(ctx: any) {
+export function createInput(ctx: ClientGame) {
   function onCanvasPointermove(e: any) {
     if (ctx.groundView.pointer !== e.pointerId || !ctx.groundActive()) return;
     if (
@@ -219,16 +220,16 @@ export function createInput(ctx: any) {
   }
   async function onFormSubmit(e: any) {
     e.preventDefault();
-    ctx.$('join').disabled = true;
+    ctx.$<HTMLButtonElement>('join').disabled = true;
     ctx.$('error').textContent = 'Connexion au salon…';
     try {
-      const code = ctx.$('code').value.toUpperCase();
+      const code = ctx.$<HTMLInputElement>('code').value.toUpperCase();
       let resumeKey;
       try {
         resumeKey = sessionStorage.getItem('moucheron-identity:' + code);
       } catch {}
       const r = await ctx.api('join', {
-        name: ctx.$('name').value,
+        name: ctx.$<HTMLInputElement>('name').value,
         code,
         resumeKey,
         appearance: ctx.appearancePicker.value,
@@ -240,7 +241,7 @@ export function createInput(ctx: any) {
           sessionStorage.setItem('moucheron-identity:' + code, r.resumeKey);
         } catch {}
       ctx.id = r.id;
-      if (!(globalThis as any).MOUCHERON_UDP)
+      if (!globalThis.MOUCHERON_UDP)
         ctx.peerMotion = new PeerMotion({
           self: ctx.id,
           signal: (to: any, message: any) => ctx.api('signal', { id: ctx.id, to, message }),
@@ -252,7 +253,7 @@ export function createInput(ctx: any) {
       ctx.spawnPos.fromArray(r.state.p);
       ctx.me.position.copy(ctx.spawnPos);
       ctx.vel.fromArray(r.state.v);
-      localStorage.setItem('moucheron-name', ctx.$('name').value);
+      localStorage.setItem('moucheron-name', ctx.$<HTMLInputElement>('name').value);
       ctx.joined = true;
       ctx.localPlayer.onFoot = true;
       ctx.appearancePicker.stop();
@@ -270,11 +271,15 @@ export function createInput(ctx: any) {
     } catch (err: any) {
       ctx.$('error').textContent = err.message;
     } finally {
-      ctx.$('join').disabled = false;
+      ctx.$<HTMLButtonElement>('join').disabled = false;
     }
   }
   function onWindowKeydown(event: any) {
-    if (ctx.$('changelogDialog').open || ctx.$('waveCouncil').open) return; // Escape closes the native dialog.
+    if (
+      ctx.$<HTMLDialogElement>('changelogDialog').open ||
+      ctx.$<HTMLDialogElement>('waveCouncil').open
+    )
+      return; // Escape closes the native dialog.
     if (event.code === 'Escape' && ctx.flightTuningUI.opened) {
       ctx.flightTuningUI.close(false);
       return;
@@ -467,7 +472,7 @@ export function createInput(ctx: any) {
     const contextual = contextKey(
       {
         type: ctx.localPlayer.vehicle?.type,
-        seat: ctx.localPlayer.seat,
+        seat: ctx.localPlayer.seat ?? undefined,
         turret: ctx.localPlayer.turret >= 0,
       },
       code,

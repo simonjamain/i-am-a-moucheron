@@ -91,7 +91,7 @@ la poussée sans figer le vol.
 ## Armement
 
 Stocks pleins par `fullAmmo()` (`src/economy/logistics.ts`), cadences dans `src/vehicles/fleet.ts`,
-`src/combat/armament.ts` et `src/app/client/client.js`, dégâts par type dans [projectiles](projectiles.md).
+`src/combat/armament.ts` et `src/app/client/client.ts`, dégâts par type dans [projectiles](projectiles.md).
 Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 
 | Engin / poste                 | Arme (type)                          |   Stock | Cadence |

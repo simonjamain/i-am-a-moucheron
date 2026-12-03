@@ -1,6 +1,8 @@
+import type { ClientGame } from '../../app/client/client.ts';
+import type { CastorBuilder } from '../../defenses/client/ground-defense-ui.ts';
 import { crewPostOf } from '../../combat/client/crew-posts.ts';
 import { VEHICLE_PROFILES } from '../fleet.ts';
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
@@ -36,7 +38,7 @@ import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
 
 /** What these functions read from the game: $, accept, aircraftFire, api, bedUI, camera, captureMouse, castCamera, chooseEquipment, colliders, freezeObservation, groundDefenseUI, groundReport, groundView, gunSalvos, heliTurretAim, interactionTiming, localPlayer, mouseDirection, notify, omega, ownMissileMotion, postHighlights, releaseMouse, renderPaper, scene, skidReport, solidRayDistance, submitDeath, turretAim, turrets, upgradeUI, vel. */
-export function createBoarding(ctx: any) {
+export function createBoarding(ctx: ClientGame) {
   function assignedBay() {
     return aircraftBay(ctx.snap?.pilots.find((pilot: any) => pilot.id === ctx.id)?.bay || 0);
   }
@@ -158,14 +160,14 @@ export function createBoarding(ctx: any) {
       missile: ctx.ownMissileMotion(),
       ground: self
         ? {
-            scene: ctx.localPlayer.respawnAt ? 'soul' : 'base',
+            scene: ctx.localPlayer.respawnAt ? ('soul' as const) : ('base' as const),
             epoch: a.epoch,
             body: bodyMotion(self),
           }
         : null,
     };
   }
-  function castorBuilder() {
+  function castorBuilder(): CastorBuilder | null {
     // Castor volant: pilot and passengers drop below the helicopter.
     if (
       ctx.localPlayer.vehicle?.type === 'flyingcastor' &&
@@ -181,7 +183,7 @@ export function createBoarding(ctx: any) {
         y,
         z,
         yaw: headingOf(ctx.me.quaternion.toArray()),
-        landingY: airdropSurface(ctx.colliders, x, z, Math.max(0, y)),
+        landingY: airdropSurface(ctx.solids(), x, z, Math.max(0, y)),
         grounded: false,
         parachute: false,
       };
@@ -315,7 +317,7 @@ export function createBoarding(ctx: any) {
         : true,
       p = vehicle
         ? grounded
-          ? exitSpot({ ...vehicle, state: pose }, ctx.localPlayer.seat, ctx.office.decor)
+          ? exitSpot({ ...vehicle, state: pose }, ctx.localPlayer.seat ?? '', ctx.office.decor)
           : { x: pose.p[0], y: pose.p[1], z: pose.p[2] }
         : stationExit(ctx.stations[ctx.localPlayer.turret]);
     const walkSpawn = {
@@ -381,7 +383,7 @@ export function createBoarding(ctx: any) {
   function airViewCamera(deltaSeconds: any) {
     const yaw = headingOf(ctx.me.quaternion.toArray());
     const ground = airdropSurface(
-      ctx.colliders,
+      ctx.solids(),
       ctx.me.position.x,
       ctx.me.position.z,
       Math.max(0, ctx.me.position.y - VEHICLES.flyingcastor.gear),
@@ -535,14 +537,14 @@ export function createBoarding(ctx: any) {
     if (ctx.localPlayer.vehicle?.type === 'flaktruck') return 'proximity';
     return ctx.localPlayer.vehicle?.type === 'tank' && ctx.localPlayer.seat === 'cannon'
       ? 'coax'
-      : ctx.localPlayer.seat;
+      : (ctx.localPlayer.seat ?? '');
   }
   function hasAmmo() {
     return (
       !ctx.localPlayer.vehicle ||
       ctx.aircraftFire.available(
         ctx.localPlayer.vehicle.id,
-        ctx.localPlayer.seat,
+        ctx.localPlayer.seat ?? '',
         ctx.localPlayer.vehicle.supplies,
         currentAmmoKey(),
       ) >= 1

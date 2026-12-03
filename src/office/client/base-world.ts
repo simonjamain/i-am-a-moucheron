@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../layout.ts';
@@ -10,7 +11,7 @@ import { skyPassage } from '../sky-passage.ts';
 import { stepWalker } from '../sortie.ts';
 
 /** What these functions read from the game: action, baseIntent, basePeople, camera, groundCamera, localPlayer, makeWalker, mat, notify, poseWalker, remoteBodies, renderPaper, scene, selfBase, sound, updateAimedPost, walkerSteps, walkerYaw, walkers. */
-export function createBaseWorld(ctx: any) {
+export function createBaseWorld(ctx: ClientGame) {
   function updateBaseWorld(deltaSeconds: any, now: any) {
     if (!ctx.baseArena || !ctx.snap) return;
     for (const event of ctx.snap.base?.events || [])

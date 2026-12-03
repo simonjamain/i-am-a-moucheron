@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from '../../app/client/client.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLACEMENT_PREVIEW_FRACTION } from '../../economy/equipment.ts';
 import { PLACEMENT_REACH } from '../../economy/equipment.ts';
@@ -11,7 +12,7 @@ import { reachClampedPlacement } from '../placement-aim.ts';
 import { supportedPlacement } from '../../economy/equipment.ts';
 
 /** What these functions read from the game: $, camera, captureMouse, ghost, ghosts, localPlayer, notify, placementCandidate, placementKind, placementToken, placingEquipment, selfBase, snap, solids, stations. */
-export function createPlacementFrame(ctx: any) {
+export function createPlacementFrame(ctx: ClientGame) {
   // Placement aim on top faces (placement-aim.ts): the boxes and, once the decor world is
   // built, the props' real triangles (solid-query.ts).
   function aimPlacement(body: any, origin: any, direction: any, reach: any) {

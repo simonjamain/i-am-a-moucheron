@@ -1,4 +1,5 @@
-// Moved out of client.js with its state passed as a context (docs/code-structure.md).
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { ClientGame } from './client.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { HEAVY } from '../../combat/armament.ts';
@@ -25,7 +26,7 @@ import { seatReloads } from '../../combat/client/reload-hud.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 
 /** What these functions read from the game: $, activeMissile, aircraftFire, airView, basePeople, camera, canCapture, canvas, castorBuilder, castorTopView, clockOffset, colliders, contextHUD, controlFocus, currentAmmoKey, fleet, groundDefenseUI, groundView, inHeaven, insects, joined, keys, localPlayer, me, mouseDirection, nextHeavyTime, placingEquipment, predictedReadyAt, radar, reloadHUD, reloadNow, remainingFuel, reticleKey, selfBase, setBar, setGaugeLabel, snap, spectating, stations, topCursor, turretAim, turrets, vel, walkingSight, weaponDirection. */
-export function createHudFrame(ctx: any) {
+export function createHudFrame(ctx: ClientGame) {
   function updateAimHUD() {
     const enabled =
       ctx.joined &&
@@ -174,7 +175,7 @@ export function createHudFrame(ctx: any) {
       ctx.joined && !modal
         ? equipmentHUD({
             vehicle: ctx.localPlayer.vehicle,
-            seat: ctx.localPlayer.seat,
+            seat: ctx.localPlayer.seat ?? '',
             turret: ctx.localPlayer.turret >= 0,
             station: ctx.stations[ctx.localPlayer.turret]?.kind || 'dca',
             stationAmmo: ctx.stations[ctx.localPlayer.turret]?.ammo ?? 0,
@@ -190,7 +191,7 @@ export function createHudFrame(ctx: any) {
             ammo: ctx.localPlayer.vehicle
               ? ctx.aircraftFire.available(
                   ctx.localPlayer.vehicle.id,
-                  ctx.localPlayer.seat,
+                  ctx.localPlayer.seat ?? '',
                   ctx.localPlayer.vehicle.supplies,
                   ctx.currentAmmoKey(),
                 )
@@ -221,7 +222,7 @@ export function createHudFrame(ctx: any) {
       !modal && !ctx.localPlayer.respawnAt
         ? seatReloads({
             vehicle: ctx.localPlayer.vehicle,
-            seat: ctx.localPlayer.seat,
+            seat: ctx.localPlayer.seat ?? '',
             now: ctx.reloadNow(),
             fireRate: ctx.snap?.balance?.fireRate ?? 1,
             automaticCooldown: ctx.localPlayer.cooldown,
@@ -252,7 +253,7 @@ export function createHudFrame(ctx: any) {
       !modal && !ctx.localPlayer.respawnAt
         ? cursorStats({
             vehicle: ctx.localPlayer.vehicle,
-            seat: ctx.localPlayer.seat,
+            seat: ctx.localPlayer.seat ?? '',
             hp:
               ctx.localPlayer.seat === 'pilot'
                 ? Math.min(
@@ -268,7 +269,7 @@ export function createHudFrame(ctx: any) {
             ammo: ctx.localPlayer.vehicle
               ? ctx.aircraftFire.available(
                   ctx.localPlayer.vehicle.id,
-                  ctx.localPlayer.seat,
+                  ctx.localPlayer.seat ?? '',
                   ctx.localPlayer.vehicle.supplies,
                   ctx.currentAmmoKey(),
                 )
@@ -389,7 +390,7 @@ export function createHudFrame(ctx: any) {
     ctx.$('aimRange').classList.toggle('hidden', !range);
     if (range) {
       ctx.$('aimDistance').textContent = formatDistance(MAP.metres(range.metres));
-      ctx.$('aimGauge').value = range.fraction;
+      ctx.$<HTMLProgressElement>('aimGauge').value = range.fraction;
       ctx.$('aimRange').style.left = `calc(${ctx.$('crosshair').style.left || '50%'} + 25px)`;
       ctx.$('aimRange').style.top = `calc(${ctx.$('crosshair').style.top || '50%'} + 18px)`;
     }

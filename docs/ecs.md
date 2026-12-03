@@ -51,7 +51,7 @@ entités.
 ## Pourquoi
 
 Le code actuel varie les comportements par branches (`kind === 'gatling'`) dans des fichiers de
-plusieurs milliers de lignes (`src/app/server/game.ts`, `src/app/client/client.js`), ce qui le rend ingérable. Une
+plusieurs milliers de lignes (`src/app/server/game.ts`, `src/app/client/client.ts`), ce qui le rend ingérable. Une
 entité est ici **ce que ses composants disent qu'elle est** : un nouveau type s'ajoute par
 déclaration, sans toucher au code générique. La performance passe en premier, la lisibilité
 juste derrière ; l'ECS ne règle pas à lui seul les goulots du rendu ni du réseau, mais il donne
@@ -241,7 +241,7 @@ tranche qu'elle migre. Le modèle est validé d'abord sur ses cas les plus durs 
 2. un type très nombreux (créatures au sol : stockage dense, réplication, interpolation).
 
 Viennent ensuite les tourelles, les projectiles, le reste des engins, puis `src/app/server/game.ts` et
-`src/app/client/client.js` par domaine. Chaque tranche se mesure avant et après
+`src/app/client/client.ts` par domaine. Chaque tranche se mesure avant et après
 ([performance](performance.md)) ; les traces d'une session de jeu servent de référence.
 
 ## Points ouverts
