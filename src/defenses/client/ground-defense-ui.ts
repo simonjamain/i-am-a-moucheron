@@ -21,6 +21,7 @@ import {
   firingBarrel,
 } from './gatling-model.ts';
 import { GATLING, isTurret } from '../ground-sentry.ts';
+import { isFortification } from '../ground-fortifications.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import type { GroundDefenseState, GroundDrop, GroundStructure } from '../ground-defense-state.ts';
@@ -624,7 +625,7 @@ export class GroundDefenseUI {
 
   // A construction centred on the origin, for previews and falling drops.
   modelOf(kind: string, length = 0, radius = 0.15): THREE.Group | null | undefined {
-    if (kind === 'antitank')
+    if (isFortification(kind))
       return this.fortificationModel?.({ kind, x: 0, y: 0.00005, z: 0, angle: 0 });
     return createGroundModel(this.THREE, {
       kind,
@@ -748,7 +749,6 @@ export class GroundDefenseUI {
       if (!isTurret(structure.kind)) continue;
       const model = this.sentries.get(String(structure.id));
       if (!model) continue;
-      const gatling = model.kind === 'gatling';
       const { height, limits, recoilDecay, recoilTravel } = turretGeometry(model.kind);
       if (
         structure.hp! > 0 &&
@@ -771,11 +771,11 @@ export class GroundDefenseUI {
       const kick = model.barrel || model.pitch;
       kick.position.z = (model.basePitchZ ??= kick.position.z) + model.recoil * recoilTravel;
       model.pitch.rotation.x += (model.targetPitch - model.pitch.rotation.x) * weight;
-      if (gatling) {
+      if (model.spinState) {
         // The whole bundle (barrels and collars) turns about the central axis;
         // it only winds up while rounds are really leaving the turret.
-        stepGatlingSpin(model.spinState!, dt, structure.hp! > 0 && now < (model.fireUntil || 0));
-        model.spin!.rotation.z = model.spinState!.angle;
+        stepGatlingSpin(model.spinState, dt, structure.hp! > 0 && now < (model.fireUntil || 0));
+        model.spin!.rotation.z = model.spinState.angle;
       }
       model.lens.material.color.set(structure.ammo! > 0 ? '#1ecbd9' : '#87574c');
     }
@@ -789,7 +789,7 @@ export class GroundDefenseUI {
     now = performance.now(),
   ): boolean {
     const model = this.sentries.get(String(id));
-    if (model?.kind !== 'gatling') return false;
+    if (!model?.spinState) return false;
     model.queued = Math.min(6, (model.queued || 0) + Math.max(1, shots));
     if (target) model.queuedTarget = target;
     model.nextShotAt = Math.max(model.nextShotAt || 0, now);
@@ -803,7 +803,7 @@ export class GroundDefenseUI {
   takeGatlingShots(now = performance.now()): { id: string; target?: readonly number[] }[] {
     const due: { id: string; target?: readonly number[] }[] = [];
     for (const [id, model] of this.sentries) {
-      if (model.kind !== 'gatling' || !model.queued) continue;
+      if (!model.spinState || !model.queued) continue;
       let taken = 0;
       while (model.queued > 0 && now >= model.nextShotAt! && taken < 2) {
         model.queued--;
@@ -824,10 +824,10 @@ export class GroundDefenseUI {
   ): GatlingSound[] {
     const sounds: GatlingSound[] = [];
     for (const [id, model] of this.sentries) {
-      if (model.kind !== 'gatling' || !(now < (model.fireUntil || 0))) continue;
+      if (!model.spinState || !(now < (model.fireUntil || 0))) continue;
       const p = model.container.position;
       const position = { x: p.x, y: p.y + GATLING_MUZZLE_HEIGHT, z: p.z };
-      const spin = Math.min(1, model.spinState!.speed / GATLING_MAX_SPIN);
+      const spin = Math.min(1, model.spinState.speed / GATLING_MAX_SPIN);
       sounds.push({
         key: 'gatling-' + id,
         position,
@@ -848,7 +848,8 @@ export class GroundDefenseUI {
     const model = this.sentries.get(String(id));
     if (!model?.muzzle) return null;
     const THREE = this.THREE;
-    const gatling = model.kind === 'gatling';
+    // A rotary gun (a barrel bundle that spins) stacks its recoil and fires from its top barrel.
+    const rotary = model.spinState;
     const { height, limits } = turretGeometry(model.kind);
     if (target) {
       // Snap toward the server's target so the tracer leaves along the barrel.
@@ -859,12 +860,10 @@ export class GroundDefenseUI {
         model.targetPitch = angles.pitch;
       }
     }
-    model.recoil = gatling ? Math.min(1, (model.recoil || 0) + 0.6) : 1;
+    model.recoil = rotary ? Math.min(1, (model.recoil || 0) + 0.6) : 1;
     model.container.updateMatrixWorld(true);
     // Each Gatling round leaves from the barrel that is at the top of the bundle.
-    const node = gatling
-      ? model.barrels![firingBarrel(model.spinState!.angle)] || model.muzzle
-      : model.muzzle;
+    const node = rotary ? model.barrels![firingBarrel(rotary.angle)] || model.muzzle : model.muzzle;
     const position = node.getWorldPosition(new THREE.Vector3());
     const direction = target
       ? new THREE.Vector3().fromArray(target).sub(position).normalize()
@@ -913,7 +912,7 @@ export class GroundDefenseUI {
       ...wallVisualRuns(structures as (GroundStructure & WallStructure)[]),
     ]) {
       // Occupied fortifications are already rendered with their articulated gun and operator.
-      if (structure.kind === 'antitank') continue;
+      if (isFortification(structure.kind)) continue;
       if (isTurret(structure.kind) && this.sentries.has(String(structure.id))) continue;
       const group = createGroundModel(THREE, structure as unknown as GroundModelStructure);
       group.position.y += structure.y || 0; // dropped on furniture by a Castor volant

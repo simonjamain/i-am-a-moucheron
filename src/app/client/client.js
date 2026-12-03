@@ -483,7 +483,6 @@ const game = {
   get postHighlights() { return postHighlights; },
   get remoteFired() { return remoteFired; },
   get serviceZones() { return serviceZones; },
-  get tankCannonSeat() { return tankCannonSeat; },
   get trackTankShots() { return trackTankShots; },
   get turretDirection() { return turretDirection; },
   get useHeliMissile() { return useHeliMissile; },
@@ -1650,7 +1649,6 @@ const boardingPosts = new Map();
 const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
 const turrets = [];
 
-const tankCannonSeat = () => localPlayer.vehicle?.type === 'tank' && localPlayer.seat === 'cannon';
 $('vehicleInteract').onclick = interactVehicle;
 $('parachuteToggle').onclick = () => {
   if (toggleParachute(selfBase())) renderShop();

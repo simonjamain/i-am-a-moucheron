@@ -133,7 +133,13 @@ Prochaines tranches, dans l'ordre :
    retirés de `game.js`.
    En 5y, un engin du serveur garde la même entité toute sa vie : être hébergé lui ajoute un
    rig, monter dedans le lui retire (comme `setOwner` côté client), au lieu de détruire et
-   recréer l'entité. Suite côté serveur, domaine par domaine : créatures au sol
+   recréer l'entité.
+   En 5z, côté client : les postes d'équipage sont une table par engin et par siège
+   (`src/combat/client/crew-posts.ts` : affût visé, limites de site, viseur, arme lourde,
+   missile, obus, DCA) lue par `vehicle-frame`, `input` et `boarding` ; les sons du synthé
+   sont une table de recettes (échantillons identiques) ; les tourelles et constructions au
+   sol prennent leur comportement de leur modèle (`spinState` d'une Gatling) et leur modèle
+   d'une table (`GROUND_MODELS`). Branches `kind ===` / `type ===` : 357 → 289. Suite côté serveur, domaine par domaine : créatures au sol
    (`groundAgents`), munitions (`ordnance`), livraisons, âmes, joueurs.
 2. **Montée et descente** par `setOwner` (fait en 5r) : une seule entité par engin dans
    `FleetView`, qui change de propriétaire ; `DrivenVehicle` supprimé. Les autres engins sont

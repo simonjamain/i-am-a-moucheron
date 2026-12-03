@@ -1,3 +1,4 @@
+import { crewPostOf } from '../../combat/client/crew-posts.ts';
 import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.js with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -152,10 +153,7 @@ export function createBoarding(ctx: any) {
       omega: ctx.omega.toArray(),
       turret: ctx.localPlayer.turret,
       turretDirection: weaponDirection().toArray(),
-      aimPoint:
-        ctx.localPlayer.vehicle?.type === 'helicopter' && ctx.localPlayer.seat === 'copilot'
-          ? heliAimPoint()
-          : undefined,
+      aimPoint: crewPostOf(ctx.localPlayer)?.sight === 'chin' ? heliAimPoint() : undefined,
       // Own guided missile, so that other players draw it where it really flies.
       missile: ctx.ownMissileMotion(),
       ground: self
@@ -236,7 +234,7 @@ export function createBoarding(ctx: any) {
   function clampTurretPitch(value: any, min: any, max: any) {
     const antiAir =
       isFixedDca(ctx.stations[ctx.localPlayer.turret]?.kind) ||
-      (ctx.localPlayer.vehicle?.type === 'flaktruck' && ctx.localPlayer.seat === 'cannon');
+      !!crewPostOf(ctx.localPlayer)?.antiAir;
     return THREE.MathUtils.clamp(
       value,
       antiAir ? FLAK.minPitch : min,
@@ -258,9 +256,7 @@ export function createBoarding(ctx: any) {
     if (isRotorcraft(ctx.localPlayer.vehicle?.type) && ctx.localPlayer.seat === 'pilot')
       return new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
     const d = turretDirection(
-      ctx.localPlayer.vehicle?.type === 'helicopter' && ctx.localPlayer.seat === 'copilot'
-        ? ctx.heliTurretAim
-        : ctx.turretAim,
+      crewPostOf(ctx.localPlayer)?.sight === 'chin' ? ctx.heliTurretAim : ctx.turretAim,
     );
     return ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot'
       ? d.applyQuaternion(ctx.me.quaternion)

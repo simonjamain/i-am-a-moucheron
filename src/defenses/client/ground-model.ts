@@ -2,7 +2,7 @@ import { splitBarricade } from '../ground-defense.ts';
 import { createBrickWall } from '../brick-wall.ts';
 import { createSentryModel } from './sentry-model.ts';
 import { createGatlingModel } from './gatling-model.ts';
-import { isTurret, type TurretKind } from '../ground-sentry.ts';
+import type { TurretKind } from '../ground-sentry.ts';
 
 const TURRET_MODELS: Readonly<
   Record<TurretKind, typeof createSentryModel | typeof createGatlingModel>
@@ -13,8 +13,8 @@ import type { Three, Vec2 } from '../../common/types.ts';
 
 type WallEnds = Pick<WallStructure, 'a' | 'b' | 'hp'>;
 
-/** A placed structure or a placement preview; the fields read depend on `kind`
- * (sugar/sentry/gatling: position, angle, radius; walls and sticky: a, b, hp). */
+/** A placed structure or a placement preview; the fields read depend on its model
+ * (sugar, turrets: position, angle, radius; walls and sticky: a, b, hp). */
 export interface GroundModelStructure {
   kind: string;
   position: readonly number[];
@@ -27,10 +27,20 @@ export interface GroundModelStructure {
   wholeWall?: boolean;
 }
 
-// One model factory for both placed structures and placement previews.
-export function createGroundModel(THREE: Three, structure: GroundModelStructure): THREE.Group {
-  const group = new THREE.Group();
-  if (structure.kind === 'sugar') {
+type ModelMaker = (THREE: Three, structure: GroundModelStructure, group: THREE.Group) => void;
+
+const turretModel: ModelMaker = (THREE, structure, group) => {
+  const [x, z] = structure.position;
+  group.position.set(x, 0, z);
+  group.rotation.y = structure.angle || 0;
+  const sentry = TURRET_MODELS[structure.kind as TurretKind](THREE);
+  group.userData.sentry = sentry;
+  group.add(sentry.group);
+};
+
+/** The model of each kind of construction (the fortifications have their own, with a gunner). */
+const GROUND_MODELS: Readonly<Record<string, ModelMaker>> = {
+  sugar: (THREE, structure, group) => {
     const [x, z] = structure.position;
     const paper = new THREE.Mesh(
       new THREE.BoxGeometry(0.042, 0.002, 0.03),
@@ -70,14 +80,10 @@ export function createGroundModel(THREE: Three, structure: GroundModelStructure)
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(0, 0.002, 0);
     group.add(ring);
-  } else if (isTurret(structure.kind)) {
-    const [x, z] = structure.position;
-    group.position.set(x, 0, z);
-    group.rotation.y = structure.angle || 0;
-    const sentry = TURRET_MODELS[structure.kind](THREE);
-    group.userData.sentry = sentry;
-    group.add(sentry.group);
-  } else if (structure.kind === 'barricade') {
+  },
+  sentry: turretModel,
+  gatling: turretModel,
+  barricade: (THREE, structure, group) => {
     for (const segment of structure.wholeWall
       ? [structure]
       : splitBarricade(structure.a, structure.b, structure.id || 'preview'))
@@ -85,37 +91,32 @@ export function createGroundModel(THREE: Three, structure: GroundModelStructure)
         // splitBarricade returns plain number[] endpoints; brick walls read [x, z].
         createBrickWall(THREE, { ...segment, hp: structure.hp } as WallEnds),
       );
-  } else {
+  },
+  sticky: (THREE, structure, group) => {
     const dx = structure.b[0] - structure.a[0];
     const dz = structure.b[1] - structure.a[1];
     const length = Math.hypot(dx, dz);
     const x = (structure.a[0] + structure.b[0]) / 2;
     const z = (structure.a[1] + structure.b[1]) / 2;
-    const intact = structure.kind !== 'barricade' || structure.hp > 0;
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(
-        length,
-        structure.kind === 'sticky' ? 0.001 : 0.02,
-        structure.kind === 'sticky' ? 0.03 : 0.008,
-      ),
-      new THREE.MeshBasicMaterial({
-        color: structure.kind === 'sticky' ? '#dcd3a8' : intact ? '#ab8354' : '#574637',
-        transparent: structure.kind === 'sticky',
-        opacity: structure.kind === 'sticky' ? 0.6 : 1,
-      }),
+      new THREE.BoxGeometry(length, 0.001, 0.03),
+      new THREE.MeshBasicMaterial({ color: '#dcd3a8', transparent: true, opacity: 0.6 }),
     );
-    mesh.position.set(x, structure.kind === 'sticky' ? 0.001 : 0.01, z);
+    mesh.position.set(x, 0.001, z);
     mesh.rotation.y = -Math.atan2(dz, dx);
-    mesh.visible = intact;
     group.add(mesh);
-    if (structure.kind === 'sticky') {
-      const sheen = new THREE.Mesh(
-        new THREE.BoxGeometry(length, 0.0002, 0.003),
-        new THREE.MeshBasicMaterial({ color: '#f8efcf' }),
-      );
-      sheen.position.set(0, 0.0006, 0.01);
-      mesh.add(sheen);
-    }
-  }
+    const sheen = new THREE.Mesh(
+      new THREE.BoxGeometry(length, 0.0002, 0.003),
+      new THREE.MeshBasicMaterial({ color: '#f8efcf' }),
+    );
+    sheen.position.set(0, 0.0006, 0.01);
+    mesh.add(sheen);
+  },
+};
+
+// One model factory for both placed structures and placement previews.
+export function createGroundModel(THREE: Three, structure: GroundModelStructure): THREE.Group {
+  const group = new THREE.Group();
+  GROUND_MODELS[structure.kind]?.(THREE, structure, group);
   return group;
 }
