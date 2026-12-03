@@ -33,7 +33,8 @@ export const MOBILE_FUSE = Object.freeze({
   initial: 5,
   armedAt: 0.3,
 });
-export const clampProximity = (value: number | undefined | null): number =>
+/** A fuse distance (metres) within the allowed range; anything else gives the initial one. */
+export const clampProximity = (value: unknown): number =>
   Math.max(
     MOBILE_FUSE.min,
     Math.min(MOBILE_FUSE.max, Number.isFinite(value) ? (value as number) : MOBILE_FUSE.initial),

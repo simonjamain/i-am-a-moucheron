@@ -1,3 +1,4 @@
+import type { Received } from '../../app/server/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { vehicleOf, type Pilot, type Room, type RoomVehicle } from '../../app/server/room-state.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -20,6 +21,7 @@ import { isHosted, vehicleEntity } from './ecs-host.ts';
 import { money } from '../../common/balance.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { vehicleAccess } from '../fleet.ts';
+import { isSeatOf } from '../fleet.ts';
 import { vehicleEntry } from '../fleet.ts';
 import { vehiclePad } from '../fleet.ts';
 import {
@@ -203,7 +205,7 @@ export const vehicleMethods = {
     });
     room.groundDefense.revision++;
   },
-  vehicle(this: any, r: Room, p: Pilot, path: any, request: any) {
+  vehicle(this: any, r: Room, p: Pilot, path: any, request: Received) {
     if (path === 'vehicle-exit') {
       const v = vehicleOf(r, p);
       requireGame(v, 'Vous n’êtes pas à bord.');
@@ -247,7 +249,7 @@ export const vehicleMethods = {
       }
       return;
     }
-    const v = r.vehicles.get(request.vehicle),
+    const v = typeof request.vehicle === 'string' ? r.vehicles.get(request.vehicle) : undefined,
       seat = request.seat || 'pilot';
     requireGame(
       p.life === 'alive' && p.mode === 'foot' && v,
@@ -255,7 +257,7 @@ export const vehicleMethods = {
     );
     const body = this.base(r, p, request.ground);
     requireGame(body && vehicleAccess(baseWorld(body), v), 'Approchez-vous de cet appareil.');
-    requireGame(VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(seat), 'Poste invalide.');
+    requireGame(isSeatOf(v.type, seat), 'Poste invalide.');
     requireGame(!v.seats.has(seat), 'Ce poste est occupé.');
     if (path === 'vehicle-select') {
       if (p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat) return;
@@ -276,14 +278,11 @@ export const vehicleMethods = {
     if (request.form === 2) this.assign(r, p, v, seat, p.state.boarding.token);
     else p.board_paper = 1;
   },
-  seat(this: any, room: Room, player: Pilot, path: any, body: any) {
+  seat(this: any, room: Room, player: Pilot, path: any, body: Received) {
     if (path === 'seat-request') {
       const v = vehicleOf(room, player);
       requireGame(
-        player.life === 'alive' &&
-          v &&
-          body.seat !== player.seat &&
-          VEHICLES[v.type as keyof typeof VEHICLES].seats.includes(body.seat),
+        player.life === 'alive' && v && body.seat !== player.seat && isSeatOf(v.type, body.seat),
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(
@@ -304,7 +303,7 @@ export const vehicleMethods = {
       room.requests.set(q.id, q);
       return;
     }
-    const q = room.requests.get(body.request);
+    const q = typeof body.request === 'string' ? room.requests.get(body.request) : undefined;
     requireGame(
       q &&
         ['signing', 'offered'].includes(q.status) &&

@@ -232,6 +232,10 @@ export const TRAILER_LIMITS = Object.freeze({ yaw: 1.8, pitch: 0.5 });
 export type VehicleType = keyof typeof VEHICLES;
 // Typed view for lookups by a runtime string (snapshots, commands).
 const PROFILES: Readonly<Record<string, VehicleProfile | undefined>> = VEHICLES;
+/** A post of this vehicle type (a name received from a client, say). */
+export const isSeatOf = (type: string, seat: unknown): seat is SeatName =>
+  typeof seat === 'string' &&
+  (PROFILES[type]?.seats as readonly string[] | undefined)?.includes(seat) === true;
 /** The fleet as a plain table of profiles: optional fields (`ground`, `maxHP`…) readable on any. */
 export const VEHICLE_PROFILES: Readonly<Record<string, VehicleProfile>> = VEHICLES;
 

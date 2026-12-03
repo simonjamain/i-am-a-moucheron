@@ -1,3 +1,4 @@
+import type { Received } from '../../app/server/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import type { Pilot, Room } from '../../app/server/room-state.ts';
 import { ENEMY_TYPES } from '../../waves/waves.ts';
@@ -19,7 +20,7 @@ export const purgatoryMethods = {
     room: Room,
     realm: 'purgatory',
     player: Pilot | null = null,
-    report: any = null,
+    report: Received | null = null,
   ) {
     const a = room[realm],
       now = this.now();
@@ -31,12 +32,12 @@ export const purgatoryMethods = {
       ...souls(room.world, InsectSoul).filter(waiting),
     ];
     const ids = new Set(shown.map((s) => s.id));
-    a.bodies = (a.bodies || []).filter((b: any) => ids.has(b.id));
+    a.bodies = (a.bodies || []).filter((b) => ids.has(b.id));
     a.events ??= [];
     a.eventSeq ??= 0;
     a.time ??= now;
     for (const [i, s] of shown.entries()) {
-      let b = a.bodies.find((body: any) => body.id === s.id);
+      let b = a.bodies.find((body) => body.id === s.id);
       if (!b) {
         b = createSoul(s, i, now);
         // Players appear by the sofa on the VIP side, from where both queues show; one
@@ -72,7 +73,7 @@ export const purgatoryMethods = {
     if (!a.host) advancePurgatory(a, now);
     else a.time = now;
     const body =
-      player && a.bodies.find((body: any) => body.entity === player.id && body.kind === 'player');
+      player && a.bodies.find((body) => body.entity === player.id && body.kind === 'player');
     if (body) relayBodyReport(a, body, report, now);
     const byId = new Map(shown.map((soul) => [soul.id, soul]));
     for (const body of a.bodies) if (body.gone) this.releaseSoul(room, byId.get(body.id));
@@ -89,7 +90,7 @@ export const purgatoryMethods = {
   // - Saint Pierre or the guard loses life (STAFF_HP); killed, his soul joins the queue;
   // - a staff soul loses life too; freed at STAFF_HP, he goes back to his post.
   // Players' souls are never hurt (no friendly fire on players).
-  purgatoryHit(this: any, r: Room, p: Pilot, request: any) {
+  purgatoryHit(this: any, r: Room, p: Pilot, request: Received) {
     requireGame(p.life === 'alive', 'Les âmes ne tirent pas.');
     requireGame(
       typeof request.shot === 'string' && request.shot.length <= 160,
