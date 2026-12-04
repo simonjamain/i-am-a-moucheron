@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { MAP } from '../../common/scale.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { EcsVehicleHost, isHosted } from './ecs-host.ts';
-import { AIR_TYPES } from '../ecs-vehicles.ts';
+import { AIR_TYPES, poseOf } from '../ecs-vehicles.ts';
 import { PLANE_TYPES } from '../plane-physics.ts';
 import { VEHICLES } from '../fleet.ts';
 
@@ -25,10 +25,16 @@ const plane = (id, x, y, extra = {}, type = 'fighter') => ({
     ...extra,
   },
 });
+// Each update with the pose and speeds its vehicle's columns hold then.
+const steps = (host, now) =>
+  host.step(now).map((update) => ({
+    ...update,
+    state: { ...update.state, ...poseOf(host.entity(update.id)) },
+  }));
 const run = (host, seconds, from = 0) => {
   let t = from,
     updates = [];
-  for (; t < from + seconds * 1000; t += 50) updates = updates.concat(host.step(t));
+  for (; t < from + seconds * 1000; t += 50) updates = updates.concat(steps(host, t));
   return { t, updates };
 };
 assert.ok(AIR_TYPES.has('fighter'));

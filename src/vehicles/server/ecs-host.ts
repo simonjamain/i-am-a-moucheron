@@ -33,7 +33,7 @@ import {
   usePhysics,
   syncPoses,
   vehicleSteps,
-  vehicleState,
+  rigReport,
   worldStepped,
 } from '../ecs-vehicles.ts';
 import { VehicleId, entityOfVehicle, vehicleEntity } from './room-vehicles.ts';
@@ -87,7 +87,8 @@ export interface HostedVehicle {
 }
 export interface HostUpdate {
   id: string;
-  state: ReturnType<typeof vehicleState>;
+  /** What its rig reports besides the columns (src/vehicles/ecs-vehicles.ts `rigReport`). */
+  state: ReturnType<typeof rigReport>;
   destroyed: boolean;
 }
 
@@ -181,7 +182,7 @@ export class EcsVehicleHost {
       Rest.moved.array[slot] = 0;
       updates.push({
         id: VehicleId.get(slot)!,
-        state: vehicleState(slot),
+        state: rigReport(slot),
         destroyed: wrecked(slot),
       });
     }

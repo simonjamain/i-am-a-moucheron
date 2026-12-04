@@ -13,7 +13,7 @@ import type { Collider } from '../../engine/physics/oriented-collider.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Room } from '../../common/server/room.ts';
 import { groundPoses } from '../../creatures/server/ground-walk.ts';
-import { vehicleById, roomVehicles } from './room-vehicles.ts';
+import { roomVehicles, updateState, vehicleById } from './room-vehicles.ts';
 // Parked vehicles (the pilot left them): the room's physics world brings them to rest
 // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
 // a pilot are simulated; the others keep their state without any computation.
@@ -54,7 +54,8 @@ export const hostParked: RoomSystem<VehicleRules> = (world, _seconds, { game, ro
   for (const update of updates) {
     const v = vehicleById(room.world, update.id);
     if (!v) continue;
-    v.state = { ...v.state, ...update.state, ...(update.destroyed ? { hp: 0 } : {}) };
+    updateState(v.state, update.state);
+    if (update.destroyed) v.state.hp = 0;
     if (update.destroyed) unhostVehicle(world, update.id);
     // Left the pad: dead, or in the air for a while once it has settled (a bounce or a
     // gust on the pad is not leaving it).

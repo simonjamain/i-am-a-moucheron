@@ -21,7 +21,6 @@ import {
   spawnVehicle,
   usePhysics,
   vehicleSchedule,
-  vehicleState,
 } from './ecs-vehicles.ts';
 
 const R = await loadRapier(() => import('@dimforge/rapier3d-compat'));
@@ -168,7 +167,11 @@ assert.ok(
   assert.ok(metres(early) > 1, `it keeps rolling (${metres(early)} m in 0.25 s)`);
   run(w, server, 8);
   assert.equal(Rest.frozen.get(rolling), 1, 'stopped, then put to sleep');
-  assert.deepEqual(vehicleState(rolling).v, [0, 0, 0], 'no motion reported at rest');
+  assert.deepEqual(
+    [Motion.vx.get(rolling), Motion.vy.get(rolling), Motion.vz.get(rolling)],
+    [0, 0, 0],
+    'no motion left at rest',
+  );
 }
 
 // 8. One Rapier world per side, for every vehicle and the decor. Ahead of the driven Castor

@@ -7,6 +7,7 @@ import { VEHICLES } from './fleet.ts';
 import { loadRapier } from '../engine/physics/physics-world.ts';
 import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig, heliSpec } from './heli-physics.ts';
 import { EcsVehicleHost } from './server/ecs-host.ts';
+import { poseOf } from './ecs-vehicles.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const m = (v) => MAP.metres(v);
@@ -146,7 +147,7 @@ for (const type of HELI_TYPES) {
         destroyed ||= u.destroyed;
       }
     assert.ok(!destroyed, `${type} ${name}: not destroyed`);
-    assert.ok(Math.hypot(...last.state.v) < m(0.1), `${type} ${name}: at rest`);
+    assert.ok(Math.hypot(...poseOf(host.entity('h')).v) < m(0.1), `${type} ${name}: at rest`);
     assert.ok(host.asleep('h'), `${type} ${name}: asleep`);
     assert.ok((last.state.rotorPower ?? 1) < 0.02, `${type} ${name}: rotor stopped`);
   }

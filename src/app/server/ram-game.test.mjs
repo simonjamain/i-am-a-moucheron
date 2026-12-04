@@ -10,7 +10,7 @@ import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { GameSession } from './session.ts';
 import { ReplyAssembler } from '../../engine/net/udp-protocol.ts';
-import { vehicleById, roomVehicles } from '../../vehicles/server/room-vehicles.ts';
+import { roomVehicles, stateView, vehicleById } from '../../vehicles/server/room-vehicles.ts';
 
 let now = 100000;
 const game = new Game({ now: () => now, roomTTL: 30000 });
@@ -44,7 +44,7 @@ extra.live = originalLive;
 const emptyVehicle = extra.createVehicle(motionRoom, 'helicopter', 'purchase');
 const elected = [...motionRoom.pilots.values()].sort((x, y) => x.id.localeCompare(y.id))[0];
 const nonElected = [...motionRoom.pilots.values()].find((p) => p.id !== elected.id);
-const vacantState = { ...emptyVehicle.state, p: [0.25, 0.8, 0.2] };
+const vacantState = { ...stateView(emptyVehicle.state), p: [0.25, 0.8, 0.2] };
 for (const reporter of [nonElected, elected])
   extra.sync(motionRoom, reporter, {
     mode: reporter.mode,
@@ -159,8 +159,8 @@ bomber.state.landed = false;
 bomber.state.gas = 1;
 // An aircraft now receives paid service while flying through a station's sphere.
 // Move it away to test fuel consumption with no available service.
-bomber.state.p = [...bomber.state.p];
-bomber.state.p[0] += 0.8;
+const [bomberX, bomberY, bomberZ] = bomber.state.p;
+bomber.state.p = [bomberX + 0.8, bomberY, bomberZ];
 const fuel = bomber.supplies.fuel;
 now += 1000;
 call(a.id, 'aircraft-fire', { shots: ['d'] });

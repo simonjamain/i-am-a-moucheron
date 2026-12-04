@@ -189,8 +189,8 @@ export function rigVehicle(
   tag(w, e, Rig);
 }
 
-/** The pose and speeds of the arrays, in the rig's state form (hit points stay the game's). */
-function poseOf(e: Entity): Omit<CastorState, 'hp'> {
+/** The pose and speeds of the columns, in the rig's state form (hit points stay the game's). */
+export function poseOf(e: Entity): Omit<CastorState, 'hp'> {
   return {
     p: [Transform.px.get(e), Transform.py.get(e), Transform.pz.get(e)],
     q: [Transform.qx.get(e), Transform.qy.get(e), Transform.qz.get(e), Transform.qw.get(e)],
@@ -419,31 +419,19 @@ export const restRigs: System<Side> = (w, deltaSeconds, side) => {
 };
 
 /**
- * The state the game keeps for a simulated vehicle (src/app/server/game.ts `v.state`): what its rig
- * adds (the truck's trailer angles, the helicopter's rotor), then the pose and speeds of the
- * arrays.
+ * What a simulated vehicle's rig reports besides its pose, speeds and hit points (those are the
+ * entity's columns): the truck's trailer angles, the helicopter's rotor, whether it is landed;
+ * the engine off.
  */
-export function vehicleState(e: Entity): Record<string, unknown> & {
-  p: number[];
-  q: number[];
-  v: number[];
-  omega: number[];
-  landed: boolean;
-  gas: number;
-  hp: number;
-} {
+export function rigReport(e: Entity): Record<string, unknown> & { landed: boolean; gas: number } {
   const entry = Rig.get(e);
   const air = entry && isAir(entry.rig) ? entry.rig : null;
+  const { p, q, v, omega, hp, ...reported } = entry?.state ?? {};
   return {
-    ...entry?.state,
+    ...reported,
     ...(air instanceof HeliRig ? { rotorPower: air.rotorPower } : {}),
-    p: [Transform.px.get(e), Transform.py.get(e), Transform.pz.get(e)],
-    q: [Transform.qx.get(e), Transform.qy.get(e), Transform.qz.get(e), Transform.qw.get(e)],
-    v: [Motion.vx.get(e), Motion.vy.get(e), Motion.vz.get(e)],
-    omega: [Motion.wx.get(e), Motion.wy.get(e), Motion.wz.get(e)],
     landed: air ? air.compression[0] > 0 || air.compression[1] > 0 : !!entry?.state.landed,
     gas: 0,
-    hp: entry?.state.hp ?? 100,
   };
 }
 

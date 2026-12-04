@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL } from '../../engine/net/udp-protocol.ts';
-import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
+import { roomVehicles, stateView } from '../../vehicles/server/room-vehicles.ts';
 
 const now = () => 100000;
 for (const count of [2, 39, 40, 50]) {
@@ -25,7 +25,7 @@ for (const count of [2, 39, 40, 50]) {
   session.player = { code: room.code, id: player.id };
   for (let seq = 1; seq <= 20; seq++) {
     const state = {
-      ...vehicle.state,
+      ...stateView(vehicle.state),
       vehicle: vehicle.id,
       seat: 'pilot',
       p: [seq / 100, 1, 0],
