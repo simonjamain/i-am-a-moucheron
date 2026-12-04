@@ -1,4 +1,4 @@
-// The ECS layer over bitECS (src/engine/ecs/ecs.ts, vendor/bitecs.js): ids with a 12-bit generation,
+// The ECS layer over bitECS (src/engine/ecs/ecs.ts, npm bitecs): ids with a 12-bit generation,
 // component arrays indexed by slot, cleared values on reuse, phases, network ids.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -122,6 +122,22 @@ const fuzz = (spawnOne, despawnOne, exists) => {
   despawn(w, ids[0]);
   assert.equal(w.size, 2, 'a stale id is not despawned twice');
   spawn(w);
+}
+
+// 3a. The process holds more entities than its first arrays: they grow, values kept.
+{
+  const Count = defineComponent('Count', { n: Uint32Array });
+  const w = createGameWorld();
+  const first = spawn(w);
+  attach(w, first, Count, { n: 7 });
+  const crowd = Array.from({ length: 20000 }, () => spawn(w));
+  const last = crowd.at(-1);
+  attach(w, last, Count, { n: 9 });
+  assert.ok(slotOf(last) >= 1 << 14, 'beyond the first arrays');
+  assert.equal(Count.n.get(first), 7, 'a value written before the growth stays');
+  assert.equal(Count.n.get(last), 9);
+  assert.ok(alive(w, first) && alive(w, last));
+  clear(w);
 }
 
 // 3b. Several worlds in one process (the server's rooms, a test's server and clients) never

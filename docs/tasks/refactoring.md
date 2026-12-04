@@ -27,6 +27,8 @@ travaillent de façon cadrée.
   vol, âmes du purgatoire, colis, insectes au sol.
 - Chaque salle avance par pas fixes de 1/30 s, menés par la boucle des salles du serveur ;
   une commande rattrape les pas dus avant d'agir ([serveur](../udp-server.md#état-en-mémoire)).
+- Les tableaux des composants grandissent à la demande (jusqu'à 2²⁰ entités par processus) ;
+  chaque monde a son budget.
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
   `setOwner`), essaim et âmes, avec un composant `Model`.
 
@@ -36,9 +38,7 @@ travaillent de façon cadrée.
    minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
    pour ce qui n'est pas une donnée (modèle Three, corps Rapier). Les fiches rangées dans un
    `Refs` (`Vehicle`, `Placed`, `GroundWalker`, `Queued`, `Dropped`, `Launched`, `Snapshot`) se
-   décomposent à mesure que des systèmes les parcourent, insectes d'abord. La capacité
-   d'entités devient propre à chaque monde (aujourd'hui `SLOT_CAPACITY`, 16 384 pour tout le
-   processus).
+   décomposent à mesure que des systèmes les parcourent, insectes d'abord.
 2. **Le serveur envoie l'état.** Aujourd'hui chaque client demande `sync` toutes les 100 à
    250 ms sur le canal fiable et reçoit un instantané JSON complet. Cible : à chaque pas, le
    serveur pousse ce qui a changé, en binaire par deltas acquittés pour ce qui bouge

@@ -29,14 +29,17 @@ export const GENERATION_BITS = 12;
 const GENERATION_MASK = (1 << GENERATION_BITS) - 1;
 export const SLOT_MASK = (1 << SLOT_BITS) - 1;
 /**
- * Slots of the process: every component array has this length. All worlds of a process (the
- * server's rooms, the worlds of a test) share one entity index, so that no two entities ever
- * share a slot of the component arrays, which are one per process.
+ * Slots of the process. All worlds of a process (the server's rooms, the worlds of a test) share
+ * one entity index, so that no two entities ever share a slot of the component arrays, which are
+ * one per process. The arrays start at `INITIAL_SLOTS` and double when a slot beyond them is
+ * taken, up to `MAX_SLOTS`; each world has its own budget (`createGameWorld(capacity)`).
  */
-export const SLOT_CAPACITY = 1 << 14;
+export const MAX_SLOTS = 1 << SLOT_BITS;
+const INITIAL_SLOTS = 1 << 14;
+let slotCount = INITIAL_SLOTS;
 const INDEX = createEntityIndex();
 /** Current generation of each slot, incremented when its entity is despawned. */
-const GENERATIONS = new Uint16Array(SLOT_CAPACITY);
+let GENERATIONS = new Uint16Array(slotCount);
 /** The current id of the entity in a slot (a query yields slots). */
 export const idOf = (slot: number): Entity => ((GENERATIONS[slot] << SLOT_BITS) | slot) >>> 0;
 
@@ -55,12 +58,25 @@ export type NumberArray =
   | Uint8Array;
 export type ArrayType = new (length: number) => NumberArray;
 
+/** Every field of the process, grown together with the slots. */
+const FIELDS: Field[] = [];
+
 /** One numeric field of a component: a dense array indexed by slot. */
 export class Field {
-  /** Hot loops read the array directly, at `slotOf(e)`. */
-  readonly array: NumberArray;
-  constructor(Type: ArrayType, capacity: number) {
-    this.array = new Type(capacity);
+  /**
+   * Hot loops read the array directly, at `slotOf(e)`. It is replaced when the slots grow: read
+   * it through the field, never keep it across a spawn.
+   */
+  array: NumberArray;
+  constructor(Type: ArrayType) {
+    this.array = new Type(slotCount);
+    FIELDS.push(this);
+  }
+  /** The same values in an array of `length` slots. */
+  grow(length: number): void {
+    const grown = new (this.array.constructor as ArrayType)(length);
+    grown.set(this.array);
+    this.array = grown;
   }
   get(e: Entity): number {
     return this.array[e & SLOT_MASK];
@@ -91,7 +107,7 @@ export type Component<S extends Schema = Schema> = { readonly [K in keyof S]: Fi
 /** A component: one dense array per field. The object itself is the bitECS component. */
 export function defineComponent<S extends Schema>(name: string, schema: S): Component<S> {
   const fields = Object.fromEntries(
-    Object.entries(schema).map(([key, Type]) => [key, new Field(Type, SLOT_CAPACITY)]),
+    Object.entries(schema).map(([key, Type]) => [key, new Field(Type)]),
   ) as { [K in keyof S]: Field };
   const list = Object.values(fields) as Field[];
   return Object.freeze({
@@ -117,17 +133,29 @@ export interface GameWorld {
   size: number;
 }
 
-export function createGameWorld(capacity = SLOT_CAPACITY): GameWorld {
+/** The slots grow to hold `slot` (doubling). */
+function growSlots(slot: number): void {
+  let length = slotCount;
+  while (length <= slot) length *= 2;
+  for (const field of FIELDS) field.grow(length);
+  const generations = new Uint16Array(length);
+  generations.set(GENERATIONS);
+  GENERATIONS = generations;
+  slotCount = length;
+}
+
+export function createGameWorld(capacity = MAX_SLOTS): GameWorld {
   return { ecs: createWorld(INDEX), capacity, size: 0 };
 }
 
 export function spawn(w: GameWorld): Entity {
   if (w.size >= w.capacity) throw RangeError(`ECS: world full (${w.capacity} entities)`);
   const slot = addEntity(w.ecs);
-  if (slot >= SLOT_CAPACITY) {
+  if (slot >= MAX_SLOTS) {
     removeEntity(w.ecs, slot);
-    throw RangeError(`ECS: no free slot in the process (${SLOT_CAPACITY})`);
+    throw RangeError(`ECS: no free slot in the process (${MAX_SLOTS})`);
   }
+  if (slot >= slotCount) growSlots(slot);
   w.size++;
   return idOf(slot);
 }
