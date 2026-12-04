@@ -1,6 +1,6 @@
 import { COMMANDS } from './commands.ts';
 import { ROOM_SCHEDULE } from './room-schedule.ts';
-import { inFlight, launchOf } from '../../combat/server/ordnance.ts';
+import { inFlight, launchOf, rebound } from '../../combat/server/ordnance.ts';
 import { parcels } from '../../economy/server/deliveries.ts';
 import {
   clearGroundUnits,
@@ -844,7 +844,7 @@ export class Game {
     );
     // Only the latest bounce counts if reports arrive out of order.
     if (body.bounces <= (shot.bounces ?? 0)) return;
-    Object.assign(shot, {
+    rebound(room.world, shot, {
       p: [...body.p],
       v: [...body.v],
       age: body.age,

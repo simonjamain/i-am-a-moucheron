@@ -35,7 +35,9 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     partie : les joueurs le désignent par lui (postes occupés, lits), et une fortification
     retirée laisse à sa place un poste `retired` ;
   - les armes lourdes en vol (`src/combat/server/ordnance.ts` : `Launched` vers leur lancement,
-    envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration) ;
+    envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration). Le serveur ne les
+    fait pas voler : un lancement ne change jamais, un rebond signalé par le tireur en pose un
+    nouveau (`rebound`) ;
   - les âmes de la file de Saint Pierre (`src/purgatory/server/souls.ts` : `Queued` vers leur
     fiche, et `PlayerSoul`, `InsectSoul` ou `StaffSoul` selon ce qu'elles sont) ;
   - les colis parachutés (`src/economy/server/deliveries.ts` : `Dropped` pour ce qui ne change
