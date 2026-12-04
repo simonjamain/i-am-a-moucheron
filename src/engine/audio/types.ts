@@ -47,7 +47,7 @@ export interface SoundOutput<P> {
   /** One-shot length in seconds; missing = when every source has ended. */
   duration?: number;
   /** Receives the current params at every frame while the voice is real. */
-  update?: (params: P) => void;
+  update?(params: P): void;
 }
 
 export interface SoundDef<P = void> {
@@ -62,7 +62,7 @@ export interface SoundDef<P = void> {
   distance?: DistanceOptions;
 }
 
-export type Catalog = Record<string, SoundDef<any>>;
+export type Catalog = Record<string, SoundDef<unknown>>;
 export type ParamsOf<D> = D extends SoundDef<infer P> ? P : never;
 
 /** Ends the sound; idempotent and valid in every state. */

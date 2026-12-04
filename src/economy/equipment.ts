@@ -26,7 +26,9 @@ export interface EquipmentStation {
   name?: string;
   angle?: number;
   ammo?: number;
-  [field: string]: any;
+  /** Hit points, for a station that can be destroyed (fortifications). */
+  hp?: number;
+  maxHp?: number;
 }
 export interface ShopItem {
   name: string;

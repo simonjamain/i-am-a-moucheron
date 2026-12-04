@@ -144,6 +144,8 @@ import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 import { withAccessors } from './with-accessors.ts';
 import type { FlyingRound } from '../../combat/client/gunfire.ts';
+import type { MotionTrack } from '../../engine/net/network.ts';
+import type { PostHighlight } from '../../vehicles/post-highlight.ts';
 import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
 import type { Launch } from '../../combat/ordnance.ts';
 import type { ClientState } from './client-state.ts';
@@ -1027,7 +1029,7 @@ const serverClock = new ServerClock();
 // Own heavy shells in flight, simulated here (see fireHeavy()).
 const localShots = new Map<string, HeavyProjectile>();
 
-const motionTracks = new Map();
+const motionTracks = new Map<string, MotionTrack>();
 const { networkStatus, api, action, track } = createConnection(game);
 
 const {
@@ -1078,7 +1080,7 @@ function clearControls() {
   for (const key of Object.keys(keys)) keys[key] = false;
   keyBindings.clear();
 }
-const keyBindings = new Map(),
+const keyBindings = new Map<string, string>(),
   freeLook = { yaw: 0, pitch: 0 };
 canvas.tabIndex = 0;
 const controlFocus = new ControlFocus({
@@ -1525,7 +1527,7 @@ const { updateBaseWorld } = createBaseWorld(game);
 // vehicle posts, fixed defences and beds. The object under the crosshair (or the free
 // cursor) gets an outline, signal blue when free; a click or the interaction key uses it.
 
-const postHighlights = new Map();
+const postHighlights = new Map<string, PostHighlight>();
 // The room's vehicles as entities of a client ECS world (src/vehicles/client/fleet-view.ts).
 const VEHICLE_MODEL_MAKERS = {
   fighter: makePlane,
@@ -1874,9 +1876,8 @@ function setupViewToggles() {
 }
 setupViewToggles();
 function physicsRigs() {
-  const rigs = [];
-  if (fleet.drivenRig()) rigs.push(fleet.drivenRig());
-  return rigs;
+  const rig = fleet.drivenRig();
+  return rig ? [rig] : [];
 }
 function updateDebugTools() {
   const lab = game.joined && !!game.snap?.lab?.enabled;

@@ -70,7 +70,7 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     ecsHost: null as EcsVehicleHost | null,
     clock: roomClock(now),
     balance: { ...DEFAULT_BALANCE },
-    lab: { enabled: false } as { enabled: boolean; [field: string]: any },
+    lab: { enabled: false } as { enabled: boolean },
     balanceRevision: 0,
     rosterRevision: 0,
     balanceOwnerToken: null as string | null,

@@ -82,7 +82,6 @@ export interface HostedVehicle {
     v: number[];
     omega?: number[];
     hp?: number;
-    [field: string]: unknown;
   };
 }
 export interface HostUpdate {

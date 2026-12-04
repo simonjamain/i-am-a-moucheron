@@ -32,7 +32,7 @@ export interface BaseWorldContext {
     x: number;
     z: number;
   };
-  readonly basePeople: Map<any, any>;
+  readonly basePeople: Map<string, THREE.Object3D>;
   readonly camera: THREE.PerspectiveCamera;
   clockOffset: number;
   readonly groundCamera: Boarding['groundCamera'];
@@ -121,11 +121,11 @@ export function createBaseWorld(ctx: BaseWorldContext) {
     for (const body of walkersOf(ctx.clientWorld, OnDeck)) {
       if (body.gone || (body.entity === ctx.id && ctx.localPlayer.turret >= 0)) continue;
       active.add(body.entity);
-      let g = ctx.basePeople.get(body.entity);
+      let g = ctx.basePeople.get(body.entity!);
       if (!g) {
         g = ctx.makeWalker(body.entity!, WALK_WORLDS.office);
         ctx.scene.add(g);
-        ctx.basePeople.set(body.entity, g);
+        ctx.basePeople.set(body.entity!, g);
         const w = baseWorld(body);
         g.position.set(w.x, w.y, w.z);
         g.rotation.y = ctx.walkerYaw(WALK_WORLDS.office, body.face);

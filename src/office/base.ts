@@ -25,8 +25,8 @@ export interface BasePilot {
   name?: string;
   life?: string;
   mode?: string;
-  /** The pilot's state, as an object (the server) or as JSON (older callers). */
-  state?: string | Readonly<Record<string, unknown>> | null;
+  /** The pilot's state: where its body steps on the deck after the shop. */
+  state?: (Readonly<Record<string, unknown>> & { readonly walkSpawn?: WalkSpawn | null }) | null;
   board_paper?: unknown;
   walkSpawn?: WalkSpawn | null;
 }
@@ -123,8 +123,6 @@ export function baseAccess(body: WalkBody | null | undefined, bay: BayPosition):
     Math.hypot(body.x - bay.entryX, body.z - bay.entryZ) < 1.25
   );
 }
-const pilotState = (p: BasePilot): Record<string, any> =>
-  typeof p.state === 'string' ? JSON.parse(p.state) : (p.state ?? {});
 
 /** The player's body on the deck, if the player walks there. */
 export const deckWalker = (world: GameWorld, playerId: string): WalkBody | undefined =>
@@ -164,7 +162,7 @@ export function reconcileBase(
           bay: walker.bay,
           name: walker.name,
           board_paper: walker.board_paper,
-          walkSpawn: pilotState(walker).walkSpawn ?? null,
+          walkSpawn: walker.state?.walkSpawn ?? null,
         },
         now,
       );

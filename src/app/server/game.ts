@@ -799,7 +799,7 @@ export class Game {
         Number.isInteger(body.station) &&
         player.state.turret === body.station &&
         gun !== undefined &&
-        (isFixedDca(gun?.kind) || (isFortification(gun?.kind) && gun.hp > 0)) &&
+        (isFixedDca(gun?.kind) || (isFortification(gun?.kind) && (gun.hp ?? 0) > 0)) &&
         player.incarnation === body.incarnation,
       'Occupez ce poste pour tirer.',
     );

@@ -208,7 +208,7 @@ export const economyMethods = {
     requireGame(
       p.mode === 'foot' &&
         isInteger(request.station) &&
-        (isFixedDca(s?.kind) || (isFortification(s?.kind) && s.hp > 0)) &&
+        (isFixedDca(s?.kind) || (isFortification(s?.kind) && (s.hp ?? 0) > 0)) &&
         body &&
         !body.parachute &&
         stationAccess(baseWorld(body), s),

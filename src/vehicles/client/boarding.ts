@@ -13,7 +13,7 @@ import type { ObservationRealm } from '../../player/client/life.ts';
 import type { XYZ } from '../../common/types.ts';
 import type { WorldPoint } from '../../office/sky-passage.ts';
 import type { ServiceStationKind } from '../../economy/client/station-model.ts';
-import type { SnapshotVehicleRecord } from '../../common/room-snapshot.ts';
+import type { VehicleRecord } from '../room-vehicle.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
 import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
@@ -151,7 +151,7 @@ export function createBoarding(ctx: BoardingContext) {
   function assignedBay() {
     return aircraftBay(pilotOf(ctx.snap, ctx.id)?.bay || 0);
   }
-  async function chooseVehicle(vehicle: SnapshotVehicleRecord, seat: string) {
+  async function chooseVehicle(vehicle: VehicleRecord, seat: string) {
     if (ctx.boardingBusy || ctx.boardingSelectionBusy) return;
     ctx.localPlayer.selectedEquipment = null;
     ctx.localPlayer.selectedVehicle = vehicle.id;
@@ -189,7 +189,7 @@ export function createBoarding(ctx: BoardingContext) {
   }
   function groundCamera(
     cam: THREE.PerspectiveCamera,
-    position: THREE.Vector3,
+    position: XYZ,
     deltaSeconds: number,
     purg = false,
   ) {

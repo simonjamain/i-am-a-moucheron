@@ -101,7 +101,7 @@ export interface SnapshotAcceptContext {
   localKills: Set<number>;
   readonly localPlayer: LocalPlayer;
   me: THREE.Object3D;
-  readonly motionTracks: Map<any, any>;
+  readonly motionTracks: Map<string, MotionTrack>;
   readonly networkStatus: () => void;
   readonly notify: (message: string, seconds?: number) => void;
   readonly omega: THREE.Vector3;
@@ -275,8 +275,8 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
           ctx.vel.fromArray(ctx.localPlayer.vehicle.state.v);
           ctx.omega.set(0, 0, 0);
           ctx.localPlayer.hp = ctx.localPlayer.vehicle.state.hp;
-          ctx.localPlayer.wing = ctx.localPlayer.vehicle.state.wing;
-          ctx.localPlayer.engine = ctx.localPlayer.vehicle.state.engine;
+          ctx.localPlayer.wing = ctx.localPlayer.vehicle.state.wing ?? 1;
+          ctx.localPlayer.engine = ctx.localPlayer.vehicle.state.engine ?? 1;
           ctx.localPlayer.landed = !!ctx.localPlayer.vehicle.state.landed;
           ctx.localPlayer.gas =
             ctx.localPlayer.vehicle.state.gas ?? (ctx.localPlayer.landed ? 0 : 0.65);
@@ -310,8 +310,8 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         }
         ctx.localPlayer.hp = ctx.localPlayer.vehicle.state.hp;
         if (ctx.localPlayer.vehicle.supplies?.servicing) {
-          ctx.localPlayer.engine = ctx.localPlayer.vehicle.state.engine;
-          ctx.localPlayer.wing = ctx.localPlayer.vehicle.state.wing;
+          ctx.localPlayer.engine = ctx.localPlayer.vehicle.state.engine ?? 1;
+          ctx.localPlayer.wing = ctx.localPlayer.vehicle.state.wing ?? 1;
         }
         if (ctx.localPlayer.hp <= 0 && ctx.localPlayer.seat === 'pilot') ctx.crash();
       }

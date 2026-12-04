@@ -33,7 +33,7 @@ export interface GearMotion {
 export function animateRunningGear(
   THREE: Three,
   // The model's parts are found in its userData, set by each vehicle's model builder.
-  g: THREE.Object3D & { userData: Record<string, any> },
+  g: THREE.Object3D,
   type: string,
   motion: GearMotion,
   solids: SolidProbe | null,

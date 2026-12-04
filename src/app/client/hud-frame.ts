@@ -45,7 +45,7 @@ export interface HudFrameContext {
   readonly activeMissile: HeavyWeapons['activeMissile'];
   readonly airView: () => boolean;
   readonly aircraftFire: AircraftFire;
-  readonly basePeople: Map<any, any>;
+  readonly basePeople: Map<string, THREE.Object3D>;
   readonly camera: THREE.PerspectiveCamera;
   readonly canCapture: () => boolean;
   readonly canvas: HTMLElement;

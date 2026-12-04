@@ -30,7 +30,7 @@ const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const pilot of roomPlayers(room.world)) {
     if (pilot.mode !== 'turret' || pilot.life !== 'alive') continue;
     const station = stationOf(room.world, pilot.state.turret);
-    if (isFortification(station?.kind) && station.hp <= 0)
+    if (isFortification(station?.kind) && station.hp !== undefined && station.hp <= 0)
       game.kill(room, pilot, pilot.incarnation);
   }
   for (const vehicle of roomVehicles(room.world))

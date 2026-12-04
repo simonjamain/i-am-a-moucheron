@@ -20,15 +20,21 @@ import { Durability } from '../../common/server/components.ts';
 import { spawnVehicle, type Pose } from '../ecs-vehicles.ts';
 import { VEHICLES, vehicleMaxHP, type VehicleType } from '../fleet.ts';
 import { fullAmmo, type AmmoLoad } from '../../economy/logistics.ts';
-import type { VehicleArmament, VehicleMotionState, VehicleRecord } from '../room-vehicle.ts';
+import type {
+  ReportedVehicleFields,
+  VehicleArmament,
+  VehicleMotionState,
+  VehicleRecord,
+} from '../room-vehicle.ts';
 
 /**
  * A vehicle's state: its pose, speeds and hit points read and written in its columns, and as
  * plain properties what its driver or the room's physics reports besides (engine, steering,
  * trailer, landed…). The same object for the vehicle's whole life: change it, never replace it.
  */
+// The reported fields are plain properties of the class (declaration merging).
+export interface VehicleState extends ReportedVehicleFields {}
 export class VehicleState implements VehicleMotionState {
-  [field: string]: any;
   readonly #entity: Entity;
   constructor(entity: Entity) {
     this.#entity = entity;
@@ -92,13 +98,15 @@ const COLUMN_FIELDS = new Set(['p', 'q', 'v', 'omega', 'hp']);
 
 /** Changes the fields given (columns or reported); the others stay. */
 export function updateState(state: VehicleMotionState, fields: object): void {
+  const record = state as unknown as Record<string, unknown>;
   for (const [field, value] of Object.entries(fields) as [string, unknown][])
-    if (value !== undefined || !COLUMN_FIELDS.has(field)) state[field] = value;
+    if (value !== undefined || !COLUMN_FIELDS.has(field)) record[field] = value;
 }
 
 /** The state becomes `fields`: reported fields not given are dropped. */
 export function replaceState(state: VehicleMotionState, fields: object): void {
-  for (const field of Object.keys(state)) if (!(field in fields)) delete state[field];
+  const record = state as unknown as Record<string, unknown>;
+  for (const field of Object.keys(state)) if (!(field in fields)) delete record[field];
   updateState(state, fields);
 }
 

@@ -1,6 +1,7 @@
 // Uniform horizontal layer, kept at its original altitude when the flight limit
 // rises. Integrating along each view ray makes it visible from below and inside.
 import type * as THREE from 'three/webgpu';
+import { tsl } from '../engine/render/gpu-passes.ts';
 import type { Three } from '../common/types.ts';
 
 export const OFFICE_DISTANCE_FOG = 0.018;
@@ -62,7 +63,7 @@ export function applyOfficeFog(THREE: Three, scene: THREE.Scene): void {
     length,
     exp,
     fog: fogEffect,
-  } = (THREE as unknown as { TSL: Record<string, any> }).TSL; // eslint-disable-line @typescript-eslint/no-explicit-any
+  } = tsl(THREE);
   const density = reference('density', 'float', fog),
     color = reference('color', 'color', fog);
   const a = max(0, cameraPosition.y.sub(layer.start)),

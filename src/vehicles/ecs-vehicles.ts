@@ -52,6 +52,8 @@ export const Rest = defineComponent('Rest', {
 });
 /** The rigs of the ground vehicles, by type: the only place a type chooses its physics. */
 type GroundRig = CastorRig | TankRig | TruckRig;
+/** The physics rig of a vehicle the ECS simulates: ground or air. */
+export type VehicleRig = GroundRig | AirRig;
 const RIGS = {
   castor: (R: Rapier, world: PhysicsWorld): GroundRig => new CastorRig(R, CASTOR_PHYSICS, world),
   tank: (R: Rapier, world: PhysicsWorld): GroundRig => new TankRig(R, TANK_PHYSICS, world),
