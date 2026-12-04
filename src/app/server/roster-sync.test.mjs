@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { GameSession } from './session.ts';
-import { PROTOCOL, ReplyAssembler } from '../../engine/net/udp-protocol.ts';
+import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
 
 let now = 123000,
@@ -18,8 +18,16 @@ const assembler = new ReplyAssembler();
 function command(path, body = {}) {
   chunks = [];
   session.command(JSON.stringify({ v: PROTOCOL, id: ++id, path, body }));
-  let reply;
-  for (const packet of chunks) reply = assembler.receive(JSON.parse(packet)) || reply;
+  let reply, state;
+  for (const packet of chunks) {
+    const decoded = assembler.receive(JSON.parse(packet));
+    if (!decoded) continue;
+    // The room's state that follows a reply is the command's result, as the browser reads it.
+    if (JSON.parse(packet).id === STATE_PUSH_ID) state = decoded.body;
+    else reply = decoded;
+  }
+  if (reply?.state)
+    reply = { ...reply, body: reply.body ? { ...reply.body, snapshot: state } : state };
   assert.equal(reply?.status, 200, 'command succeeds: ' + path);
   return reply.body;
 }

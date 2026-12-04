@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { GameSession } from './session.ts';
-import { PROTOCOL, ReplyAssembler } from '../../engine/net/udp-protocol.ts';
+import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { MOTION_REFRESH_MS } from '../../engine/net/snapshot-wire.ts';
 
 // 1. Shared room snapshots: pushed states reuse one snapshot for at most
@@ -60,8 +60,16 @@ let id = 0;
 const call = (path, body = {}) => {
   sent.length = 0;
   session.command(JSON.stringify({ v: PROTOCOL, id: ++id, path, body }));
-  let reply;
-  for (const packet of sent) reply = assembler.receive(JSON.parse(packet)) || reply;
+  let reply, state;
+  for (const packet of sent) {
+    const decoded = assembler.receive(JSON.parse(packet));
+    if (!decoded) continue;
+    // The room's state that follows a reply is the command's result, as the browser reads it.
+    if (JSON.parse(packet).id === STATE_PUSH_ID) state = decoded.body;
+    else reply = decoded;
+  }
+  if (reply?.state)
+    reply = { ...reply, body: reply.body ? { ...reply.body, snapshot: state } : state };
   assert.equal(reply?.status, 200, path);
   return reply.body;
 };

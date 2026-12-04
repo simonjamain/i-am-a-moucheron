@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { GameSession } from './session.ts';
-import { PROTOCOL, ReplyAssembler } from '../../engine/net/udp-protocol.ts';
+import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 // Regression: firing a machine gun from a vehicle sent a reply that is not a
@@ -22,9 +22,17 @@ let id = 0;
 const call = (path, body = {}) => {
   sent.length = 0;
   session.command(JSON.stringify({ v: PROTOCOL, id: ++id, path, body }));
-  let reply;
+  let reply, state;
   // The browser decodes every reply in order; any exception closes the link.
-  for (const packet of sent) reply = assembler.receive(JSON.parse(packet)) || reply;
+  for (const packet of sent) {
+    const decoded = assembler.receive(JSON.parse(packet));
+    if (!decoded) continue;
+    // The room's state that follows a reply is the command's result, as the browser reads it.
+    if (JSON.parse(packet).id === STATE_PUSH_ID) state = decoded.body;
+    else reply = decoded;
+  }
+  if (reply?.state)
+    reply = { ...reply, body: reply.body ? { ...reply.body, snapshot: state } : state };
   assert.ok(reply, 'reply to ' + path);
   return reply;
 };

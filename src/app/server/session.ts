@@ -93,7 +93,14 @@ export interface GameSessionOptions {
 export type SessionCommandReply = WireSnapshot & { snapshot?: never };
 interface SessionReply {
   status: number;
-  body: unknown;
+  body?: unknown;
+  /** The room's state follows the reply (STATE_PUSH_ID): it is the command's result. */
+  state?: true;
+}
+/** A reply kept for a repeated command: its JSON, and whether a state followed it. */
+interface KeptReply {
+  text: string;
+  state: boolean;
 }
 type StatusError = Error & { status?: number };
 
@@ -110,7 +117,7 @@ export class GameSession {
   close: (() => void) | undefined;
   onJoin: ((player: SessionPlayer) => void) | undefined;
   now: () => number;
-  replies: Map<number, string>;
+  replies: Map<number, KeptReply>;
   replyBytes: number;
   highWater: number;
   lastSeq: number;
@@ -194,8 +201,11 @@ export class GameSession {
       this.output({ status: 429, body: { error: 'Trop de commandes ; réessayez.' } }, m.id);
       return;
     }
-    if (this.replies.has(m.id)) {
-      this.output(this.replies.get(m.id)!, m.id);
+    const kept = this.replies.get(m.id);
+    if (kept) {
+      this.output(kept.text, m.id);
+      // A repeated command gets the room's state as it is now.
+      if (kept.state) this.sendState();
       return;
     }
     if (m.id <= this.highWater) {
@@ -207,6 +217,7 @@ export class GameSession {
     }
     this.highWater = m.id;
     let reply: SessionReply;
+    let state: WireSnapshot | undefined;
     try {
       let body: SessionJoinReply | SessionCommandReply | null | undefined;
       if (m.path === 'join') {
@@ -225,18 +236,16 @@ export class GameSession {
       // Only room snapshots share the per-connection baseline. Some replies are
       // not snapshots (aircraft-fire returns its fire report): encoding one as
       // a snapshot patch broke the browser's next decode and closed the link.
-      const isSnapshot = m.path === 'join' || Object.hasOwn(body ?? {}, 'rosterRevision');
-      if (!isSnapshot) reply = { status: 200, body };
-      else {
-        const snapshot = this.toWire(
-          m.path === 'join' ? (body as SessionJoinReply).snapshot : (body as SessionCommandReply),
-        );
-        // Do not mutate the domain object or the response retained by a caller.
-        reply = {
-          status: 200,
-          body: m.path === 'join' ? { ...body, snapshot } : snapshot,
-        };
-      }
+      // A room snapshot never travels in a reply: it follows it as the room's state. Other
+      // replies (aircraft-fire returns its fire report) go as they are.
+      if (m.path === 'join') {
+        const { snapshot, ...joined } = body as SessionJoinReply;
+        state = snapshot;
+        reply = { status: 200, body: joined, state: true };
+      } else if (Object.hasOwn(body ?? {}, 'rosterRevision')) {
+        state = body as SessionCommandReply;
+        reply = { status: 200, state: true };
+      } else reply = { status: 200, body };
     } catch (error) {
       reply = {
         status: (error as StatusError).status || 500,
@@ -250,18 +259,19 @@ export class GameSession {
     }
     // Cache JSON strings, not references to mutable domain state.
     const encoded = JSON.stringify(reply);
-    this.replies.set(m.id, encoded);
+    this.replies.set(m.id, { text: encoded, state: !!reply.state });
     this.replyBytes += encoded.length;
-    while (this.replies.size > 32 || this.replyBytes > 4 * 1024 * 1024) {
+    while (this.replies.size > 32 || this.replyBytes > 1024 * 1024) {
       const oldest = this.replies.keys().next().value;
-      this.replyBytes -= this.replies.get(oldest!)!.length;
+      this.replyBytes -= this.replies.get(oldest!)!.text.length;
       this.replies.delete(oldest!);
     }
     this.output(encoded, m.id);
+    if (reply.state) this.sendState(state);
   }
   /**
-   * A room snapshot as this connection sends it: pushed states and command replies share one
-   * roster baseline and one differential baseline, in the order they are sent.
+   * A room snapshot as this connection sends it, as a pushed state: one roster baseline and
+   * one differential baseline, in the order the states are sent.
    */
   toWire(domainSnapshot: WireSnapshot): WireSnapshot {
     // Omit the roster BEFORE snapshot cloning, then compact initial rosters and event deltas.
@@ -290,18 +300,26 @@ export class GameSession {
    * every STATE_INTERVAL_MS otherwise. Driven by the server's room loop.
    */
   pushStateIfDue(): void {
+    if (this.closed || !this.player || this.now() < this.stateDueAt) return;
+    this.sendState();
+  }
+  /**
+   * Sends the room's state now: `snapshot` when a command just built it, the room as it is
+   * otherwise. The next one is due a period later.
+   */
+  sendState(snapshot?: WireSnapshot): void {
     if (this.closed || !this.player) return;
-    const now = this.now();
-    if (now < this.stateDueAt) return;
     try {
       const { p } = this.game.player(this.player.code, this.player.id);
       this.stateDueAt =
-        now +
+        this.now() +
         (p.life !== 'alive' || p.mode === 'foot' ? STATE_INTERVAL_WALKING_MS : STATE_INTERVAL_MS);
-      const state = this.game.state(this.player.code, this.player.id, {
-        rosterKey: this.lastRosterKey,
-        rosterMeta: this.lastRosterMeta,
-      });
+      const state =
+        snapshot ??
+        this.game.state(this.player.code, this.player.id, {
+          rosterKey: this.lastRosterKey,
+          rosterMeta: this.lastRosterMeta,
+        });
       this.output(JSON.stringify({ status: 200, body: this.toWire(state) }), STATE_PUSH_ID);
     } catch (error) {
       if ((error as StatusError).status === 401) this.stop();
