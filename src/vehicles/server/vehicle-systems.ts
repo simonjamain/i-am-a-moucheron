@@ -12,7 +12,7 @@ import type { RoomSystem } from '../../common/server/room.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Room } from '../../common/server/room.ts';
-import { groundUnits } from '../../creatures/server/ground-walk.ts';
+import { groundPoses } from '../../creatures/server/ground-walk.ts';
 import { vehicleById, roomVehicles } from './room-vehicles.ts';
 // Parked vehicles (the pilot left them): the room's physics world brings them to rest
 // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
@@ -120,25 +120,25 @@ export const vehicleContacts: RoomSystem<VehicleRules> = (
 // goes back. Vehicle segments are still swept exactly on every call.
 function contactFrames(room: any, plan: any, now: any) {
   const c = room.contactFrameCache,
-    units = groundUnits(room.world);
+    poses = groundPoses(room.world);
   if (
     c &&
     c.roster === plan.roster &&
     c.revision === room.rosterRevision &&
     c.wave === room.wave &&
     c.started === room.started &&
-    c.agents === units.size &&
+    c.agents === poses.size &&
     now >= c.at &&
     now - c.at < CONTACT_FRAME_MS
   )
     return c.frames;
-  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, units);
+  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, poses);
   room.contactFrameCache = {
     roster: plan.roster,
     revision: room.rosterRevision,
     wave: room.wave,
     started: room.started,
-    agents: units.size,
+    agents: poses.size,
     at: now,
     frames,
   };

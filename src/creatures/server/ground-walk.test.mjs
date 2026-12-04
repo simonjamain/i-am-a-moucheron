@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { Game } from '../../app/server/game.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
-import { escapedEnemies, groundUnits } from './ground-walk.ts';
+import { escapedEnemies, groundPoses, walkersByRosterIndex } from './ground-walk.ts';
+import { Walk } from '../ground-creatures.ts';
 
 let now = 300000;
 const game = new Game({ now: () => now });
@@ -24,27 +25,31 @@ const empty = room.world.size;
 
 now += 200;
 game.advance(room);
-assert.equal(groundUnits(room.world).size, 0, 'nobody walks before its entry hold ends');
+assert.equal(groundPoses(room.world).size, 0, 'nobody walks before its entry hold ends');
 
 now += 3000;
 keepAlive();
 game.advance(room);
-const units = groundUnits(room.world);
-assert.equal(units.size, 3, 'each insect enters the world when it starts walking');
+const walkers = walkersByRosterIndex(room.world);
+assert.equal(walkers.size, 3, 'each insect enters the world when it starts walking');
 assert.equal(room.world.size, empty + 3);
-const start = [...units.get(0).p];
+const start = groundPoses(room.world).get(0).p;
 
 now += 2000;
 keepAlive();
 game.advance(room);
-assert.equal(groundUnits(room.world).get(0), units.get(0), 'the same walk, step after step');
-assert.notDeepEqual(units.get(0).p, start, 'it walks');
+assert.equal(
+  walkersByRosterIndex(room.world).get(0),
+  walkers.get(0),
+  'the same entity, step after step',
+);
+assert.notDeepEqual(groundPoses(room.world).get(0).p, start, 'it walks');
 const view = game.snapshot(room).groundAgents;
 assert.deepEqual(Object.keys(view).map(Number), [0, 1, 2], 'clients receive every walker');
 
 // Arrival at the bin counts as an escape.
 assert.equal(escapedEnemies(room.world, room, roster, now).length, 0);
-units.get(1).arrived = true;
+Walk.arrived.set(walkers.get(1), 1);
 assert.deepEqual(
   escapedEnemies(room.world, room, roster, now).map((enemy) => enemy.id),
   [1],
@@ -56,5 +61,5 @@ room.plan = { budget: 1, roster: [] };
 now += 250;
 keepAlive();
 game.advance(room);
-assert.equal(groundUnits(room.world).size, 0);
+assert.equal(groundPoses(room.world).size, 0);
 assert.equal(room.world.size, empty);
