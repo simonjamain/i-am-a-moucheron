@@ -36,7 +36,7 @@ export interface LifeContext {
   me: THREE.Object3D;
   readonly notify: (message: string, seconds?: number) => void;
   observationCamera: THREE.PerspectiveCamera | null;
-  observationRealm: string;
+  observationRealm: ObservationRealm;
   readonly omega: THREE.Vector3;
   readonly purgCamera: THREE.PerspectiveCamera;
   readonly releaseMouse: () => void;
@@ -48,6 +48,9 @@ export interface LifeContext {
   spectating: boolean;
   readonly vel: THREE.Vector3;
 }
+
+/** Where a dead player's frozen camera looks from: the office or the purgatory. */
+export type ObservationRealm = 'office' | 'purgatory';
 
 export function createLife(ctx: LifeContext) {
   async function submitDeath() {
@@ -86,7 +89,7 @@ export function createLife(ctx: LifeContext) {
     corpse.g.traverse((o: any) => o.geometry?.dispose());
     for (const material of corpse.materials) material.dispose();
   }
-  function freezeObservation(realm: any) {
+  function freezeObservation(realm: ObservationRealm) {
     ctx.observationRealm = realm;
     ctx.observationCamera = (realm === 'office' ? ctx.camera : ctx.purgCamera).clone();
     ctx.observationCamera.updateMatrixWorld();
@@ -96,12 +99,12 @@ export function createLife(ctx: LifeContext) {
     ctx.gunSalvos.clear();
     for (const name of ['papers', 'paperBackdrop', 'bank', 'bedPanel', 'purchasePanel', 'shop'])
       ctx.$(name).classList.add('hidden');
-    startDeathSequence(realm);
+    startDeathSequence();
   }
   function deathPoint() {
     return ctx.lastSelfPosition.clone();
   }
-  function startDeathSequence(realm: any) {
+  function startDeathSequence() {
     endDeathSequence();
     const ghost = ctx.makeWalker(ctx.id, WALK_WORLDS.office);
     ghost.traverse((o: any) => {
@@ -142,3 +145,6 @@ export function createLife(ctx: LifeContext) {
     freezeObservation,
   };
 }
+
+/** The functions this module gives the game. */
+export type Life = ReturnType<typeof createLife>;

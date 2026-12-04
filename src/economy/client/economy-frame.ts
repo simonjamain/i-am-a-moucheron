@@ -1,8 +1,12 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Purchase } from './purchase.ts';
+import type { Boarding } from '../../vehicles/client/boarding.ts';
+import type { Arena } from '../../office/walk-arena.ts';
+import type { EquipmentStation } from '../equipment.ts';
 import type { RoomApi } from '../../engine/net/room-command.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
-import type { BodyMotion } from '../../office/walk-arena.ts';
+import type { BodyMotion, OwnBodyReport } from '../../office/walk-arena.ts';
 import type { ContractDoc } from './contracts.ts';
 import type { OfficeCollider } from '../../office/office.ts';
 import type { InteractionHandle } from '../../common/interaction-timing.ts';
@@ -53,7 +57,7 @@ export interface EconomyFrameContext {
   readonly api: RoomApi;
   readonly bankUI: BankUI;
   readonly bedUI: BedUI<RoomSnapshot>;
-  readonly beginBoardingFeedback: (kind: any, seat: any) => InteractionHandle;
+  readonly beginBoardingFeedback: Boarding['beginBoardingFeedback'];
   readonly beginPlacement: (order: any) => void;
   boardingBusy: boolean;
   boardingOpen: boolean;
@@ -73,13 +77,9 @@ export interface EconomyFrameContext {
   readonly documents: {
     [key: string]: ContractDoc[][];
   };
-  readonly finishBoardingFeedback: (timing: any, status: any) => void;
+  readonly finishBoardingFeedback: Boarding['finishBoardingFeedback'];
   readonly flightTuningUI: FlightTuningUI;
-  readonly groundReport: () => {
-    epoch: any;
-    body: BodyMotion;
-    npcs: any;
-  } | null;
+  readonly groundReport: () => OwnBodyReport | null;
   readonly heavenRefuses: () => boolean;
   readonly humanoid: (
     color?: THREE.ColorRepresentation,
@@ -88,7 +88,7 @@ export interface EconomyFrameContext {
   ) => THREE.Group;
   id: string;
   readonly inkReady: () => boolean;
-  readonly installationModel: (st: any) => THREE.Group<THREE.Object3DEventMap>;
+  readonly installationModel: Boarding['installationModel'];
   joined: boolean;
   readonly localPlayer: LocalPlayer;
   readonly notify: (message: string, seconds?: number) => void;
@@ -99,7 +99,7 @@ export interface EconomyFrameContext {
   paperSubmission: Untyped;
   paperSuppressed: boolean;
   placingEquipment: boolean;
-  readonly purchase: (item: any) => Promise<void>;
+  readonly purchase: Purchase['purchase'];
   purchaseBusy: boolean;
   readonly purchaseUI: PurchaseUI;
   readonly redrawInk: () => void;
@@ -107,16 +107,16 @@ export interface EconomyFrameContext {
   room: string;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   readonly selfBase: () => any;
-  readonly sheetOpen: (name: any) => boolean;
+  readonly sheetOpen: Purchase['sheetOpen'];
   shopThumbs: ShopThumbnails | undefined;
   signatureForm: number;
   snap: RoomSnapshot | null;
-  soulArena: Untyped;
+  soulArena: Arena | null;
   readonly sound: GameSound;
   spectating: boolean;
-  readonly stationLabel: (st: any) => any;
-  stations: Untyped[];
-  readonly turrets: any[];
+  readonly stationLabel: Boarding['stationLabel'];
+  stations: EquipmentStation[];
+  readonly turrets: (THREE.Object3D | null)[];
   readonly upgradeUI: UpgradeUI;
   vehicleBusy: boolean;
   readonly vipUI: VipPassUI;
@@ -388,7 +388,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     for (const [i, station] of ctx.stations.entries()) {
       if (ctx.turrets[i] || station.kind === 'retired') continue;
       const gun = isFixedDca(station.kind)
-        ? makeFixedDca(THREE, station)
+        ? makeFixedDca(THREE, { ...station, kind: station.kind })
         : isFortification(station.kind)
           ? makeFortificationStation(THREE, station)
           : ctx.installationModel(station);
@@ -623,3 +623,6 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     toggleBank,
   };
 }
+
+/** The functions this module gives the game. */
+export type EconomyFrame = ReturnType<typeof createEconomyFrame>;

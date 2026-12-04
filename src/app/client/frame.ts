@@ -1,4 +1,8 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
+import type { PurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
+import type { CombatFrame } from '../../combat/client/combat-frame.ts';
+import type { Boarding } from '../../vehicles/client/boarding.ts';
 import type { FireBullet } from '../../combat/client/gunfire.ts';
 import type { TopCursor } from '../../vehicles/castor-top-view.ts';
 import type { PurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
@@ -51,7 +55,7 @@ export interface FrameContext {
   aimedPurgatory: Untyped;
   readonly airRibbons: AirRibbons;
   readonly airView: () => boolean;
-  readonly airViewCamera: (deltaSeconds: any) => void;
+  readonly airViewCamera: Boarding['airViewCamera'];
   readonly appearancePicker: {
     readonly value:
       'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';
@@ -72,7 +76,7 @@ export interface FrameContext {
   readonly drawRadar: () => void;
   readonly enemies: (now: any) => void;
   readonly engineSmoke: EngineSmoke;
-  readonly flushRapidImpacts: (now: any) => void;
+  readonly flushRapidImpacts: CombatFrame['flushRapidImpacts'];
   readonly flyerBatch: FlyerBatch;
   readonly followClear: (
     target: THREE.Vector3Like,
@@ -107,8 +111,8 @@ export interface FrameContext {
   msgUntil: number;
   readonly networkStatus: () => void;
   observationCamera: THREE.PerspectiveCamera | null;
-  readonly observedPurgatory: (deltaSeconds: any) => void;
-  readonly physicalPurgatory: (deltaSeconds: any, now: any) => void;
+  readonly observedPurgatory: PurgatoryFrame['observedPurgatory'];
+  readonly physicalPurgatory: PurgatoryFrame['physicalPurgatory'];
   readonly physics: (deltaSeconds: any) => void;
   readonly postSelection: SelectionOutline;
   prev: number;
@@ -117,18 +121,18 @@ export interface FrameContext {
   readonly renderDeliveries: () => void;
   readonly renderer: THREE.WebGPURenderer;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
-  readonly sentryShotVisual: (sentry: any, target: any, fallback: any, silent: any) => void;
+  readonly sentryShotVisual: CombatFrame['sentryShotVisual'];
   readonly serviceZones: ServiceZones;
   readonly setSkyView: (on: boolean) => void;
   snap: RoomSnapshot | null;
   readonly solids: () => SolidQuery | null;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
   spectating: boolean;
-  readonly stepProjectiles: (deltaSeconds: any) => void;
+  readonly stepProjectiles: CombatFrame['stepProjectiles'];
   readonly topCursor: TopCursor;
   readonly tracerPool: TracerPool;
   readonly trackSelfPosition: () => void;
-  readonly turrets: any[];
+  readonly turrets: (THREE.Object3D | null)[];
   readonly updateAimHUD: () => void;
   readonly updateAimedPurgatory: () => void;
   readonly updateAudio: () => void;
@@ -138,7 +142,7 @@ export interface FrameContext {
   readonly updateDeathSequence: (deltaSeconds: any) => void;
   readonly updateDebugTools: () => void;
   readonly updateFallingEnemies: (deltaSeconds: any) => void;
-  readonly updateOrdnance: (deltaSeconds: any) => void;
+  readonly updateOrdnance: HeavyWeapons['updateOrdnance'];
   readonly updateOthers: (deltaSeconds: any) => void;
   readonly updatePlacement: () => void;
   readonly updateTankReticle: () => void;
@@ -163,7 +167,7 @@ export function createFrame(ctx: FrameContext) {
     ctx.groundDefenseUI.update();
     if (!ctx.localPlayer.respawnAt)
       for (const round of ctx.groundDefenseUI.takeGatlingShots())
-        ctx.sentryShotVisual(round.id, round.target, null, true);
+        ctx.sentryShotVisual(round.id, round.target, undefined, true);
     ctx.forecastScene.update(
       ctx.snap,
       ctx.groundDefenseUI.active && ctx.groundDefenseUI.enabled()

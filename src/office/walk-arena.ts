@@ -289,7 +289,7 @@ export interface ArenaObstacle {
 
 /** An arena's state besides its bodies (which are entities). */
 export interface Arena {
-  epoch?: unknown;
+  epoch: string;
   /** Time the arena was advanced to (ms). */
   time: number;
   events: ArenaEvent[];
@@ -309,7 +309,7 @@ export interface Arena {
 export type ArenaSnapshot = Arena & { bodies: WalkBodyView[] };
 
 /** A new arena of the epoch `epoch`, not advanced yet. */
-export const newArena = (epoch: unknown): Arena => ({
+export const newArena = (epoch: string): Arena => ({
   epoch,
   time: NaN,
   events: [],
@@ -744,6 +744,12 @@ export type BodyMotion = Record<MotionKey, number> & {
   grounded: boolean;
 };
 
+/** What a client sends of its own body (and, as host, its NPCs) with its commands. */
+export interface OwnBodyReport {
+  epoch: string;
+  body: BodyMotion;
+  npcs: BodyMotion[];
+}
 /** Network report of a client's own body and, for the host, its NPCs. */
 export interface BodyReport {
   epoch?: unknown;

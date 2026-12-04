@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
@@ -30,7 +31,7 @@ export interface PlacementFrameContext {
   readonly selfBase: () => any;
   snap: RoomSnapshot | null;
   readonly solids: () => SolidQuery | null;
-  stations: Untyped[];
+  stations: EquipmentStation[];
 }
 
 export function createPlacementFrame(ctx: PlacementFrameContext) {

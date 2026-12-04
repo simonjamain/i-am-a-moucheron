@@ -1,4 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Boarding } from '../../vehicles/client/boarding.ts';
+import type { ObservationRealm } from '../../player/client/life.ts';
+import type { Arena } from '../../office/walk-arena.ts';
 import { InPurgatory, walkersOf } from '../../office/walk-arena.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { LocalMotion } from '../../vehicles/client/boarding.ts';
@@ -36,7 +39,7 @@ export interface AudioFrameContext {
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
   me: THREE.Object3D;
-  observationRealm: string;
+  observationRealm: ObservationRealm;
   readonly purgCamera: THREE.PerspectiveCamera;
   readonly purgWorld: (
     p: {
@@ -45,9 +48,9 @@ export interface AudioFrameContext {
     },
     up?: number,
   ) => XYZ;
-  readonly remainingFuel: () => any;
+  readonly remainingFuel: Boarding['remainingFuel'];
   snap: RoomSnapshot | null;
-  soulArena: Untyped;
+  soulArena: Arena | null;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
   readonly sound: GameSound;
   spectating: boolean;

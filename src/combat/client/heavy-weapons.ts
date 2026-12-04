@@ -355,3 +355,6 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     updateOrdnance,
   };
 }
+
+/** The functions this module gives the game. */
+export type HeavyWeapons = ReturnType<typeof createHeavyWeapons>;

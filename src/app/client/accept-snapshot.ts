@@ -1,4 +1,9 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Boarding } from '../../vehicles/client/boarding.ts';
+import type { CombatFrame } from '../../combat/client/combat-frame.ts';
+import type { EconomyFrame } from '../../economy/client/economy-frame.ts';
+import type { Life } from '../../player/client/life.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { Arena } from '../../office/walk-arena.ts';
 import type { AircraftFire } from '../../combat/aircraft-fire.ts';
 import type { CombatEffects } from '../../combat/combat.ts';
@@ -43,7 +48,7 @@ export interface SnapshotAcceptContext {
   readonly applyLayout: (planId: string) => void;
   readonly arrivalSignals: ArrivalSignals;
   readonly bankUI: BankUI;
-  baseArena: Untyped;
+  baseArena: Arena | null;
   baseAudioSeq: number;
   baseRevision: number;
   readonly bedUI: BedUI<RoomSnapshot>;
@@ -57,13 +62,13 @@ export interface SnapshotAcceptContext {
   readonly crashEffects: CrashEffects;
   damageSeen: number;
   deathPending: boolean;
-  readonly disposeCorpse: (corpse: any) => void;
+  readonly disposeCorpse: Life['disposeCorpse'];
   readonly effectSeen: Set<string>;
   entryNoticeWave: number;
   readonly fallEnemy: (enemy: any) => void;
   readonly fallingEnemies: any[];
   readonly fleet: FleetView;
-  readonly freezeObservation: (realm: any) => void;
+  readonly freezeObservation: Life['freezeObservation'];
   readonly groundDefenseUI: GroundDefenseUI;
   readonly groundMotion: GroundMotionTrack;
   readonly groundView: {
@@ -101,7 +106,7 @@ export interface SnapshotAcceptContext {
   readonly powerText: (v: number) => string;
   readonly purchaseUI: PurchaseUI;
   readonly rapidImpacts: any[];
-  readonly reconcileEquipment: (next: any) => void;
+  readonly reconcileEquipment: EconomyFrame['reconcileEquipment'];
   readonly renderCrew: () => void;
   readonly renderPurgatory: () => void;
   readonly renderShop: () => void;
@@ -109,19 +114,19 @@ export interface SnapshotAcceptContext {
   readonly respawn: () => void;
   readonly rewardQueue: RewardQueue;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
-  readonly sentryShotVisual: (sentry: any, target: any, fallback: any, silent: any) => void;
+  readonly sentryShotVisual: CombatFrame['sentryShotVisual'];
   readonly serverClock: ServerClock;
   snap: RoomSnapshot | null;
   readonly solids: () => SolidQuery | null;
-  soulArena: Untyped;
+  soulArena: Arena | null;
   soulArenaRevision: number;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
   soulEventSeen: number;
   readonly sound: GameSound;
   readonly spawnPos: THREE.Vector3;
   spectating: boolean;
-  readonly stationLabel: (st: any) => any;
-  stations: Untyped[];
+  readonly stationLabel: Boarding['stationLabel'];
+  stations: EquipmentStation[];
   readonly trails: any[];
   readonly turretAim: {
     yaw: number;

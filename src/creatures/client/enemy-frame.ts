@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Life } from '../../player/client/life.ts';
 import type { WaveEnemy } from '../../waves/waves.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { ServerClock } from '../../engine/net/server-clock.ts';
@@ -24,7 +25,7 @@ export interface EnemyFrameContext {
   readonly camera: THREE.PerspectiveCamera;
   clockOffset: number;
   readonly currentRoster: () => WaveEnemy[];
-  readonly disposeCorpse: (corpse: any) => void;
+  readonly disposeCorpse: Life['disposeCorpse'];
   entryNoticeWave: number;
   readonly fallingEnemies: any[];
   readonly groundMotion: GroundMotionTrack;

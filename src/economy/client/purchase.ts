@@ -1,6 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import type { RoomApi } from '../../engine/net/room-command.ts';
-import type { BodyMotion } from '../../office/walk-arena.ts';
+import type { BodyMotion, OwnBodyReport } from '../../office/walk-arena.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
@@ -25,11 +25,7 @@ export interface PurchaseContext {
   readonly camera: THREE.PerspectiveCamera;
   readonly canCapture: () => boolean;
   readonly cancelPlacement: () => void;
-  readonly groundReport: () => {
-    epoch: any;
-    body: BodyMotion;
-    npcs: any;
-  } | null;
+  readonly groundReport: () => OwnBodyReport | null;
   id: string;
   readonly ink: CanvasRenderingContext2D;
   readonly notify: (message: string, seconds?: number) => void;
@@ -230,3 +226,6 @@ export function createPurchase(ctx: PurchaseContext) {
     openVipPass,
   };
 }
+
+/** The functions this module gives the game. */
+export type Purchase = ReturnType<typeof createPurchase>;

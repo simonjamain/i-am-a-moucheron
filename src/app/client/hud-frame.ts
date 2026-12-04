@@ -1,4 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Boarding } from '../../vehicles/client/boarding.ts';
+import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { TopCursor } from '../../vehicles/castor-top-view.ts';
 import type { OfficeCollider } from '../../office/office.ts';
 import type { CastorBuilder } from '../../defenses/client/ground-defense-ui.ts';
@@ -39,7 +42,7 @@ import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface HudFrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly activeMissile: () => any;
+  readonly activeMissile: HeavyWeapons['activeMissile'];
   readonly airView: () => boolean;
   readonly aircraftFire: AircraftFire;
   readonly basePeople: Map<any, any>;
@@ -71,26 +74,26 @@ export interface HudFrameContext {
   readonly localPlayer: LocalPlayer;
   me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
-  readonly nextHeavyTime: (vehicle: any, weapon: any) => number;
+  readonly nextHeavyTime: HeavyWeapons['nextHeavyTime'];
   placingEquipment: boolean;
   readonly predictedReadyAt: (vehicle: Untyped, weapon: string) => any;
   readonly radar: CanvasRenderingContext2D;
   readonly reloadHUD: ReloadHUD;
   readonly reloadNow: () => number;
-  readonly remainingFuel: () => any;
+  readonly remainingFuel: Boarding['remainingFuel'];
   reticleKey: string;
   readonly selfBase: () => any;
   readonly setBar: (element: HTMLElement, value: number, max: number) => void;
   readonly setGaugeLabel: (element: HTMLElement, label: string, value: string) => void;
   snap: RoomSnapshot | null;
   spectating: boolean;
-  stations: Untyped[];
+  stations: EquipmentStation[];
   readonly topCursor: TopCursor;
   readonly turretAim: {
     yaw: number;
     pitch: number;
   };
-  readonly turrets: any[];
+  readonly turrets: (THREE.Object3D | null)[];
   readonly vel: THREE.Vector3;
   walkingSight: boolean;
   // Messages and HUD

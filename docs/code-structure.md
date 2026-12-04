@@ -59,8 +59,10 @@ Un morceau en sort vers `src/<domaine>/client/` sous forme de fabrique `create�
 module déclare son contexte (`export interface BoardingContext`) : les seuls membres de
 `game` qu'il lit, typés, constantes et fonctions en `readonly`. `client.ts` lui passe `game`,
 que le compilateur vérifie contre ce contexte ; le module le lit à chaque appel (`ctx.snap`,
-`ctx.localPlayer`) et n'importe rien de `app/`. Le test du module passe un contexte en
-valeurs simples.
+`ctx.localPlayer`) et n'importe rien de `app/`. Une fonction qu'un autre module de domaine
+fournit se type par renvoi à ce module (`readonly stationLabel: Boarding['stationLabel']`,
+avec `export type Boarding = ReturnType<typeof createBoarding>`) plutôt que d'en recopier la
+signature. Le test du module passe un contexte en valeurs simples.
 Exemples :
 `src/combat/client/projectile-step.ts`, `explosion.ts`, `src/vehicles/client/vehicle-frame.ts`.
 

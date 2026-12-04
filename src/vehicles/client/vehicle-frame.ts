@@ -1,4 +1,8 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { CombatFrame } from '../../combat/client/combat-frame.ts';
+import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
+import type { Boarding } from './boarding.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { FireBullet } from '../../combat/client/gunfire.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import type { LocalMotion } from './boarding.ts';
@@ -60,30 +64,22 @@ export interface VehicleFrameContext {
   // Purchases and placement
   readonly airRibbons: AirRibbons;
   readonly airView: () => boolean;
-  readonly airViewCamera: (deltaSeconds: any) => void;
+  readonly airViewCamera: Boarding['airViewCamera'];
   readonly api: RoomApi;
   readonly aircraftFire: AircraftFire;
   boardingOpen: boolean;
   readonly bullet: FireBullet;
   readonly camera: THREE.PerspectiveCamera;
   readonly canCapture: () => boolean;
-  readonly clampTurretPitch: (value: any, min: any, max: any) => number;
+  readonly clampTurretPitch: Boarding['clampTurretPitch'];
   clockOffset: number;
   readonly combatEffects: CombatEffects;
   readonly controlFocus: ControlFocus;
   crewRenderKey: string;
   readonly currentAmmoKey: () => string;
   readonly engineSmoke: EngineSmoke;
-  readonly fireHeavy: (weapon?: any) => Promise<void>;
-  readonly fireRapidDca: (
-    station: any,
-    gun: any,
-    direction: any,
-    deltaSeconds: any,
-    interval: any,
-    firing: any,
-    owned: any,
-  ) => void;
+  readonly fireHeavy: HeavyWeapons['fireHeavy'];
+  readonly fireRapidDca: CombatFrame['fireRapidDca'];
   readonly fleet: FleetView;
   readonly followClear: (
     target: THREE.Vector3Like,
@@ -95,17 +91,9 @@ export interface VehicleFrameContext {
     yaw: number;
     pitch: number;
   };
-  readonly gunRecoilFor: (vehicleId: any) => number;
+  readonly gunRecoilFor: CombatFrame['gunRecoilFor'];
   readonly hasAmmo: () => boolean;
-  readonly heliGunnerView: (
-    mount: any,
-    dir: any,
-    up: any,
-  ) => {
-    eye: any;
-    target: any;
-    muzzle: any;
-  };
+  readonly heliGunnerView: Boarding['heliGunnerView'];
   readonly heliTurretAim: {
     yaw: number;
     pitch: number;
@@ -113,7 +101,7 @@ export interface VehicleFrameContext {
   id: string;
   joined: boolean;
   readonly keys: Record<string, boolean>;
-  readonly launchLocal: (projectile: any) => any;
+  readonly launchLocal: HeavyWeapons['launchLocal'];
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
   readonly localShots: Map<any, any>;
@@ -123,7 +111,7 @@ export interface VehicleFrameContext {
   readonly notify: (message: string, seconds?: number) => void;
   paperContext: string;
   readonly releaseMouse: () => void;
-  readonly remainingFuel: () => any;
+  readonly remainingFuel: Boarding['remainingFuel'];
   readonly remoteFired: (
     model: unknown,
     role: string,
@@ -146,15 +134,15 @@ export interface VehicleFrameContext {
   snap: RoomSnapshot | null;
   readonly solids: () => SolidQuery | null;
   readonly sound: GameSound;
-  readonly stationLabel: (st: any) => any;
-  stations: Untyped[];
+  readonly stationLabel: Boarding['stationLabel'];
+  stations: EquipmentStation[];
   readonly trackTankShots: () => void;
   readonly turretAim: {
     yaw: number;
     pitch: number;
   };
-  readonly turretDirection: (aim?: any) => THREE.Vector3;
-  readonly turrets: any[];
+  readonly turretDirection: Boarding['turretDirection'];
+  readonly turrets: (THREE.Object3D | null)[];
   uiWeaponFire: boolean;
   readonly useHeliMissile: () => Promise<void> | undefined;
   readonly vehicleColor: () => THREE.Color;
@@ -201,54 +189,53 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       ' · Shift / Ctrl';
     const occupiedStation =
       ctx.localPlayer.turret >= 0 ? ctx.stations[ctx.localPlayer.turret] : null;
-    ctx.$('vehicleState').textContent =
-      ctx.localPlayer.turret >= 0
-        ? ctx.stationLabel(occupiedStation) +
+    ctx.$('vehicleState').textContent = occupiedStation
+      ? ctx.stationLabel(occupiedStation) +
+        ' · ' +
+        Math.round(occupiedStation.hp ?? ctx.localPlayer.hp) +
+        ' PV · ' +
+        (occupiedStation.kind === 'dcaRapid' ? 'Balles ' : 'Obus ') +
+        Math.floor(occupiedStation.ammo ?? 0) +
+        '/' +
+        (FORTIFICATIONS[occupiedStation.kind as keyof typeof FORTIFICATIONS]?.ammo ??
+          FIXED_DCA[occupiedStation.kind as keyof typeof FIXED_DCA]?.ammo ??
+          0)
+      : ctx.localPlayer.vehicle
+        ? VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].name +
           ' · ' +
-          Math.round(occupiedStation.hp ?? ctx.localPlayer.hp) +
-          ' PV · ' +
-          (occupiedStation.kind === 'dcaRapid' ? 'Balles ' : 'Obus ') +
-          Math.floor(occupiedStation.ammo ?? 0) +
-          '/' +
-          (FORTIFICATIONS[occupiedStation.kind as keyof typeof FORTIFICATIONS]?.ammo ??
-            FIXED_DCA[occupiedStation.kind as keyof typeof FIXED_DCA]?.ammo ??
-            0)
-        : ctx.localPlayer.vehicle
-          ? VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].name +
-            ' · ' +
-            SEAT_NAMES[ctx.localPlayer.seat as keyof typeof SEAT_NAMES] +
-            ' · ' +
-            Math.round(ctx.localPlayer.hp) +
-            ' PV · Carburant ' +
-            Math.ceil(ctx.remainingFuel()) +
-            ' s · Munitions ' +
-            (ctx.localPlayer.vehicle.supplies?.ammo[ctx.currentAmmoKey()] !== undefined
-              ? ctx.aircraftFire.available(
-                  ctx.localPlayer.vehicle.id,
-                  ctx.localPlayer.seat ?? '',
-                  ctx.localPlayer.vehicle.supplies,
-                  ctx.currentAmmoKey(),
-                )
-              : '—') +
-            (ctx.localPlayer.vehicle.supplies?.ammo.bomb !== undefined
-              ? ' · Bombes ' + Math.floor(ctx.localPlayer.vehicle.supplies.ammo.bomb) + ' · Espace'
-              : '') +
-            (ctx.localPlayer.vehicle.supplies?.ammo.he !== undefined
-              ? ' · HE ' +
-                Math.floor(ctx.localPlayer.vehicle.supplies.ammo.he) +
-                ' / AP ' +
-                Math.floor(ctx.localPlayer.vehicle.supplies.ammo.ap) +
-                ' · Actif ' +
-                (availableShell(
-                  ctx.localPlayer.vehicle.supplies.ammo,
-                  ctx.localPlayer.selectedShell,
-                ) || 'vide') +
-                ' · Clic : canon · Espace : coaxiale'
-              : '') +
-            (ctx.localPlayer.vehicle.supplies?.servicing ? ' · Ravitaillement' : '')
-          : ctx.selfBase()?.parachute
-            ? 'Descente sous voile'
-            : 'Échelle ' + MAP.numerator + '/' + MAP.denominator + ' · À pied';
+          SEAT_NAMES[ctx.localPlayer.seat as keyof typeof SEAT_NAMES] +
+          ' · ' +
+          Math.round(ctx.localPlayer.hp) +
+          ' PV · Carburant ' +
+          Math.ceil(ctx.remainingFuel()) +
+          ' s · Munitions ' +
+          (ctx.localPlayer.vehicle.supplies?.ammo[ctx.currentAmmoKey()] !== undefined
+            ? ctx.aircraftFire.available(
+                ctx.localPlayer.vehicle.id,
+                ctx.localPlayer.seat ?? '',
+                ctx.localPlayer.vehicle.supplies,
+                ctx.currentAmmoKey(),
+              )
+            : '—') +
+          (ctx.localPlayer.vehicle.supplies?.ammo.bomb !== undefined
+            ? ' · Bombes ' + Math.floor(ctx.localPlayer.vehicle.supplies.ammo.bomb) + ' · Espace'
+            : '') +
+          (ctx.localPlayer.vehicle.supplies?.ammo.he !== undefined
+            ? ' · HE ' +
+              Math.floor(ctx.localPlayer.vehicle.supplies.ammo.he) +
+              ' / AP ' +
+              Math.floor(ctx.localPlayer.vehicle.supplies.ammo.ap) +
+              ' · Actif ' +
+              (availableShell(
+                ctx.localPlayer.vehicle.supplies.ammo,
+                ctx.localPlayer.selectedShell,
+              ) || 'vide') +
+              ' · Clic : canon · Espace : coaxiale'
+            : '') +
+          (ctx.localPlayer.vehicle.supplies?.servicing ? ' · Ravitaillement' : '')
+        : ctx.selfBase()?.parachute
+          ? 'Descente sous voile'
+          : 'Échelle ' + MAP.numerator + '/' + MAP.denominator + ' · À pied';
     if (!visible) return;
     // Castor volant passengers: no gun, a chase view they turn with the mouse
     // (or the vertical view, V).
