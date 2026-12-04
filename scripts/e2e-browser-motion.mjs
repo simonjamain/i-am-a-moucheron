@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createGameServer } from '../src/app/server/index.js';
 import { decodeMotionBatch } from '../src/engine/net/motion-wire.ts';
+import { roomPlayers } from '../src/player/server/room-players.ts';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -87,7 +88,7 @@ try {
     pages.push(page);
   }
   const room = app.game.rooms.get('E2EMOTION');
-  const ids = [...room.pilots.keys()];
+  const ids = roomPlayers(room.world).map((player) => player.id);
   assert.equal(ids.length, 2);
   // Alpha joined alone and sends no command since: it learns of Bravo only from a room state
   // the server pushes (src/app/server/session.ts).
@@ -120,7 +121,7 @@ try {
     return { timed: [...timed], all: [...all], batches: batches.length };
   };
   // Batches name a pilot by its motion index in the room (src/engine/net/motion-wire.ts).
-  const bravo = room.pilots.get(ids.find((id) => room.pilots.get(id).name === 'Bravo')).motionIndex;
+  const bravo = roomPlayers(room.world).find((player) => player.name === 'Bravo').motionIndex;
   try {
     await until(
       async () => (await decodePeers()).timed.includes(bravo),
@@ -143,7 +144,7 @@ try {
         ' alpha-saw=' +
         JSON.stringify(await decodePeers()) +
         ' room=' +
-        JSON.stringify([...room.pilots.values()].map((p) => [p.id.slice(0, 4), p.name])) +
+        JSON.stringify(roomPlayers(room.world).map((p) => [p.id.slice(0, 4), p.name])) +
         ' server-sessions=' +
         JSON.stringify(sessions),
     );

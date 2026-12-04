@@ -10,6 +10,7 @@ import { loadRapier, toPhysics } from '../../engine/physics/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../fleet.ts';
 import { MAP } from '../../common/scale.ts';
 import { vehicleById, vehicleEntity } from './room-vehicles.ts';
+import { playerById } from '../../player/server/room-players.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const TYPES = ['castor', 'tank', 'flaktruck'];
@@ -201,7 +202,7 @@ for (const type of TYPES)
   const born = { p: v.state.p };
   for (let i = 0; i < 400; i++) {
     now += 50;
-    room.pilots.get(player.id).seen = now;
+    playerById(room.world, player.id).seen = now;
     game.advance(room);
     // Damage taken while parked and settling stays: the host never reports hit points back.
     if (i === 5) v.state.hp = 60;
@@ -214,7 +215,8 @@ for (const type of TYPES)
     Math.hypot(v.state.p[0] - born.p[0], v.state.p[2] - born.p[2]) < MAP.metres(1),
     'it stayed where it was placed',
   );
-  v.seats.set('pilot', player.id);
+  const driver = playerById(room.world, player.id);
+  Object.assign(driver, { mode: 'flight', vehicle_id: v.id, seat: 'pilot' });
   now += 50;
   game.advance(room);
   assert.ok(
@@ -223,11 +225,11 @@ for (const type of TYPES)
   );
   const entity = vehicleEntity(room.world, v.id, v.state);
   assert.ok(alive(room.world, entity) && !has(room.world, entity, Rig), 'driven: bodiless');
-  v.seats.clear();
+  Object.assign(driver, { mode: 'foot', vehicle_id: null, seat: null });
   v.state.hp = 0;
   for (let i = 0; i < 2; i++) {
     now += 16000;
-    room.pilots.get(player.id).seen = now;
+    playerById(room.world, player.id).seen = now;
     game.advance(room);
   }
   assert.ok(

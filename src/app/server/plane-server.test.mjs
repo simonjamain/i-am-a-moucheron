@@ -7,6 +7,7 @@ import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { roomVehicles, stateView } from '../../vehicles/server/room-vehicles.ts';
 import { isHostedVehicle, unhostVehicle } from '../../vehicles/server/ecs-host.ts';
+import { occupantOf, playerById } from '../../player/server/room-players.ts';
 
 let now = 100000;
 const game = new Game({ now: () => now });
@@ -15,14 +16,14 @@ const room = game.rooms.get('PARK');
 const call = (path, body = {}) => game.command('PARK', player.id, path, body);
 const tick = () => {
   now += 50;
-  room.pilots.get(player.id).seen = now;
+  playerById(room.world, player.id).seen = now;
   game.advance(room);
 };
 const biplane = [...roomVehicles(room.world)].find((v) => v.type === 'fighter');
 assert.ok(biplane, 'a starter biplane');
 const entry = vehicleEntry(biplane, 'pilot');
 const ground = () => {
-  const body = game.base(room, room.pilots.get(player.id));
+  const body = game.base(room, playerById(room.world, player.id));
   body.x = (entry.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT;
   body.z = (OFFICE_LAYOUT.base.originZ - entry.z) / ACTOR_UNIT;
   body.y = entry.y;
@@ -32,8 +33,8 @@ const g = ground();
 call('vehicle-select', { vehicle: biplane.id, seat: 'pilot', ground: g });
 for (const form of [1, 2])
   call('vehicle-sign', { vehicle: biplane.id, seat: 'pilot', signature: true, form, ground: g });
-assert.equal(biplane.seats.get('pilot'), player.id);
-assert.ok(biplane.seats.has('pilot'), 'flown');
+assert.equal(occupantOf(room.world, biplane.id, 'pilot')?.id, player.id);
+assert.ok(!!occupantOf(room.world, biplane.id, 'pilot'), 'flown');
 
 // The aircraft is stopped on the ground: the pilot gets out, the server parks it.
 const rest = stateView(biplane.state);
@@ -64,7 +65,7 @@ const g2 = ground();
 call('vehicle-select', { vehicle: biplane.id, seat: 'pilot', ground: g2 });
 for (const form of [1, 2])
   call('vehicle-sign', { vehicle: biplane.id, seat: 'pilot', signature: true, form, ground: g2 });
-assert.equal(biplane.seats.get('pilot'), player.id);
+assert.equal(occupantOf(room.world, biplane.id, 'pilot')?.id, player.id);
 tick();
 assert.ok(
   !isHostedVehicle(room.world, biplane.id) && !room.ecsHost.has(biplane.id),
@@ -78,7 +79,7 @@ call('vehicle-exit', { state: stateView(biplane.state) });
 const tank = game.createVehicle(room, 'tank', 'purchase');
 const tankEntry = vehicleEntry(tank, 'pilot');
 const tankGround = () => {
-  const body = game.base(room, room.pilots.get(player.id));
+  const body = game.base(room, playerById(room.world, player.id));
   body.x = (tankEntry.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT;
   body.z = (OFFICE_LAYOUT.base.originZ - tankEntry.z) / ACTOR_UNIT;
   body.y = tankEntry.y;
@@ -88,7 +89,7 @@ const tg = tankGround();
 call('vehicle-select', { vehicle: tank.id, seat: 'pilot', ground: tg });
 for (const form of [1, 2])
   call('vehicle-sign', { vehicle: tank.id, seat: 'pilot', signature: true, form, ground: tg });
-assert.equal(tank.seats.get('pilot'), player.id);
+assert.equal(occupantOf(room.world, tank.id, 'pilot')?.id, player.id);
 Object.assign(tank.state, { v: [0, 0, 0], landed: true });
 const tankRest = stateView(tank.state);
 call('vehicle-exit', { state: stateView(tank.state) });
@@ -112,9 +113,9 @@ const board = () => {
   call('vehicle-select', { vehicle: biplane.id, seat: 'pilot', ground: g });
   for (const form of [1, 2])
     call('vehicle-sign', { vehicle: biplane.id, seat: 'pilot', signature: true, form, ground: g });
-  assert.equal(biplane.seats.get('pilot'), player.id);
+  assert.equal(occupantOf(room.world, biplane.id, 'pilot')?.id, player.id);
 };
-const walker = () => room.pilots.get(player.id).state.walkSpawn;
+const walker = () => playerById(room.world, player.id).state.walkSpawn;
 for (const [name, motion, airborne] of [
   ['rolling fast', { landed: true, v: [0, 0, -MAP.metres(12)] }, true],
   ['in the air', { landed: false, v: [0, 0, -MAP.metres(40)] }, true],
@@ -125,7 +126,7 @@ for (const [name, motion, airborne] of [
   board();
   Object.assign(biplane.state, motion);
   call('vehicle-exit', { state: stateView(biplane.state) });
-  assert.equal(room.pilots.get(player.id).mode, 'foot', name + ': got out');
+  assert.equal(playerById(room.world, player.id).mode, 'foot', name + ': got out');
   assert.equal(
     walker().airborne,
     airborne,

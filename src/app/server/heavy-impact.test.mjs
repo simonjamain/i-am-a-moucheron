@@ -7,6 +7,7 @@ import { debugSwarmRoster } from '../../waves/waves.ts';
 import { inFlight, land, launch, launchOf } from '../../combat/server/ordnance.ts';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 import { applyGroundChange, registerFortification } from '../../defenses/server/structures.ts';
+import { playerById, roomPlayers } from '../../player/server/room-players.ts';
 
 // Heavy weapons are simulated by their shooter; the server records launches,
 // applies the shooter's impact report once, capped by the launch's power.
@@ -15,8 +16,8 @@ const game = new Game({ now: () => now });
 const a = game.join({ code: 'HEAVY', name: 'Tireur' }),
   b = game.join({ code: 'HEAVY', name: 'Allie' });
 const r = game.rooms.get('HEAVY'),
-  shooter = r.pilots.get(a.id),
-  friend = r.pilots.get(b.id);
+  shooter = playerById(r.world, a.id),
+  friend = playerById(r.world, b.id);
 applyGroundChange(r.world, r.groundDefense, {
   action: 'build',
   items: [
@@ -128,9 +129,9 @@ now += 5000;
 fire('three');
 now += HEAVY.antitank.lifetime * 500;
 // Players stay connected during the long flight.
-for (const pilot of r.pilots.values()) pilot.seen = now;
+for (const pilot of roomPlayers(r.world)) pilot.seen = now;
 now += HEAVY.antitank.lifetime * 500 + IMPACT_GRACE_MS - 10;
-for (const pilot of r.pilots.values()) pilot.seen = now;
+for (const pilot of roomPlayers(r.world)) pilot.seen = now;
 game.advance(r);
 assert.ok(
   inFlight(r.world).some((s) => s.shot === 'three'),
@@ -155,7 +156,7 @@ command(shooter, 'heavy-impact', {
 });
 assert.equal(vehicle.state.hp, 60);
 // 6. Cadence: launches brought closer by network jitter stay accepted.
-const shooter2 = r.pilots.get(game.join({ code: 'HEAVY', name: 'Second' }).id);
+const shooter2 = playerById(r.world, game.join({ code: 'HEAVY', name: 'Second' }).id);
 shooter2.mode = 'turret';
 shooter2.state.turret = 0;
 const fire2 = (shot) =>

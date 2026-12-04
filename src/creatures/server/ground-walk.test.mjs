@@ -6,13 +6,14 @@ import { Game } from '../../app/server/game.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
 import { escapedEnemies, groundPoses, walkersByRosterIndex } from './ground-walk.ts';
 import { Walk } from '../ground-creatures.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 
 let now = 300000;
 const game = new Game({ now: () => now });
 game.join({ code: 'ANTS', name: 'Garde' });
 const room = game.rooms.get('ANTS');
 const keepAlive = () => {
-  for (const pilot of room.pilots.values()) pilot.seen = now;
+  for (const pilot of roomPlayers(room.world)) pilot.seen = now;
 };
 Object.assign(room, { phase: 'combat', wave: 1, started: now, next_wave_at: 0 });
 room.upcomingPlan = room.preparation = null;

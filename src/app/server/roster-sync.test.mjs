@@ -3,6 +3,7 @@ import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
+import { playerById } from '../../player/server/room-players.ts';
 
 let now = 123000,
   id = 0,
@@ -79,7 +80,7 @@ assert.equal(added.roster.length, newWave.roster.length + 13);
 assert.ok(lastPushed.includes('rosterAddGroups'), 'spawn sends only appended insects');
 assert.ok(!Object.hasOwn(sync(), 'roster'), 'unchanged debug roster omitted');
 // Nobody fires on foot in the office: the hit comes from a fixed gun operator.
-room.pilots.get(joined.id).mode = 'turret';
+playerById(room.world, joined.id).mode = 'turret';
 const hit = command('hit', { wave: room.wave, enemy: 0, amount: 30, shot: 'roster-test' });
 assert.ok(!Object.hasOwn(hit, 'roster'), 'hit must not resend thousands of insects');
 assert.equal(hit.enemyDamage[0], 30, 'damage uses the fixed default multiplier');

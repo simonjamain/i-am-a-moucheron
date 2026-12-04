@@ -18,6 +18,7 @@ import { expireOrdnance } from '../../combat/server/ordnance.ts';
 import { hostParked, vehicleContacts } from '../../vehicles/server/vehicle-systems.ts';
 import { landDeliveries } from '../../economy/server/deliveries.ts';
 import { removeVehicle, roomVehicles } from '../../vehicles/server/room-vehicles.ts';
+import { crewOf, playerById, removePlayer, roomPlayers } from '../../player/server/room-players.ts';
 
 /** What the room's own systems read: the whole game. */
 type RoomSystem = System<RoomTick<Game>>;
@@ -26,7 +27,7 @@ type RoomSystem = System<RoomTick<Game>>;
 const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   // A destroyed hull can arrive through motion before the client's death
   // command. Resolve its crew here even if that client disconnects.
-  for (const pilot of room.pilots.values()) {
+  for (const pilot of roomPlayers(room.world)) {
     if (pilot.mode !== 'turret' || pilot.life !== 'alive') continue;
     const station = stationOf(room.world, pilot.state.turret);
     if (isFortification(station?.kind) && station.hp <= 0)
@@ -34,23 +35,18 @@ const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   }
   for (const vehicle of roomVehicles(room.world))
     if (vehicle.state.hp <= 0) {
-      for (const id of [...vehicle.seats.values()]) {
-        const mate = room.pilots.get(id);
-        if (mate) game.kill(room, mate, mate.incarnation);
-        else
-          for (const [seat, occupant] of vehicle.seats)
-            if (occupant === id) vehicle.seats.delete(seat);
-      }
+      for (const mate of crewOf(room.world, vehicle.id)) game.kill(room, mate, mate.incarnation);
     }
 };
 
 /** Players silent for too long leave the room; their unplaced orders are refunded. */
 const absentPlayers: RoomSystem = (_world, _seconds, { game, room, now }) => {
-  for (const [id, pilot] of room.pilots)
+  for (const pilot of roomPlayers(room.world))
     if (pilot.seen <= now - (game.resumable ? RESUME_MS : PRESENCE_MS)) {
+      const id = pilot.id;
       game.release(room, pilot);
       leaveQueue(room.world, id);
-      room.pilots.delete(id);
+      removePlayer(room.world, id);
       room.identityTokens.delete(id);
       for (const [token, order] of room.purchases)
         if (order.owner === id && !order.placed) {
@@ -64,8 +60,8 @@ const absentPlayers: RoomSystem = (_world, _seconds, { game, room, now }) => {
 const staleRequests: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const request of room.requests.values())
     if (isOpenRequest(request)) {
-      const a = room.pilots.get(request.requester),
-        b = room.pilots.get(request.recipient);
+      const a = playerById(room.world, request.requester),
+        b = playerById(room.world, request.recipient);
       if (
         now - request.created > 120000 ||
         !a ||
@@ -117,7 +113,7 @@ const pruneEvents: RoomSystem = (_world, _seconds, { game, room, now }) => {
 /** An empty wreck emits its crash once and leaves after 15 s. */
 const retireWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const vehicle of [...roomVehicles(room.world)]) {
-    if (vehicle.state.hp <= 0 && !vehicle.seats.size) {
+    if (vehicle.state.hp <= 0 && !crewOf(room.world, vehicle.id).length) {
       if (!vehicle.crashEmitted) {
         vehicle.crashEmitted = true;
         room.effects.push({

@@ -12,6 +12,7 @@ import {
   structureList,
 } from './server/structures.ts';
 import { advancePaidService } from '../economy/paid-service.ts';
+import { playerById } from '../player/server/room-players.ts';
 
 const world = createGameWorld();
 const defense = newGroundDefense();
@@ -74,11 +75,10 @@ let now = 100000;
 const game = new Game({ now: () => now });
 const joined = game.join({ code: 'SENTRY', name: 'Génie' });
 const room = game.rooms.get('SENTRY');
-const p = room.pilots.get(joined.id);
+const p = playerById(room.world, joined.id);
 const vehicle = game.createVehicle(room, 'castor');
 vehicle.state.p = [0, VEHICLES.castor.gear, 0];
 vehicle.state.landed = true;
-vehicle.seats.set('pilot', joined.id);
 p.mode = 'flight';
 p.seat = 'pilot';
 p.vehicle_id = vehicle.id;

@@ -5,6 +5,7 @@ import { Game } from './game.ts';
 import { loadServerPhysics } from '../../office/server/office-physics.ts';
 import { COMMANDS } from './commands.ts';
 import { closeRoomWorld } from '../../common/server/room.ts';
+import { playerById } from '../../player/server/room-players.ts';
 
 await loadServerPhysics();
 // Values a field may hold on the wire, right type or not.
@@ -101,7 +102,7 @@ for (const post of POSTS) {
   const game = new Game({ now: () => now });
   const player = game.join({ code: 'FUZZ', name: 'Fuzz' });
   const room = game.rooms.get('FUZZ');
-  const pilot = room.pilots.get(player.id);
+  const pilot = playerById(room.world, player.id);
   room.dollars = 1e6;
   post(game, room, pilot);
   // A plausible body (this room, this life, signed), one field at a time replaced.

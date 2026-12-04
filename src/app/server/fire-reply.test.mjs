@@ -3,6 +3,7 @@ import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
+import { playerById } from '../../player/server/room-players.ts';
 
 // Regression: firing a machine gun from a vehicle sent a reply that is not a
 // room snapshot (aircraft-fire), encoded as a snapshot patch since v248. The
@@ -48,7 +49,7 @@ const pushed = () => {
 };
 const joined = call('join', { code: 'FIRE', name: 'Gunner' }).body;
 const room = game.rooms.get('FIRE');
-const pilot = room.pilots.get(joined.id);
+const pilot = playerById(room.world, joined.id);
 const plane = [...roomVehicles(room.world)].find((v) => v.type === 'fighter');
 game.assign(room, pilot, plane, 'pilot', null);
 now += 100;

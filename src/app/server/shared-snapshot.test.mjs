@@ -5,6 +5,7 @@ import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { MOTION_REFRESH_MS } from '../../engine/net/snapshot-wire.ts';
+import { playerById } from '../../player/server/room-players.ts';
 
 // 1. Shared room snapshots: pushed states reuse one snapshot for at most
 // snapshotShareMs; commands and roster changes rebuild it at once.
@@ -87,8 +88,8 @@ const pushed = () => {
 const me = call('join', { code: 'HOLD', name: 'Me' });
 const other = g.join({ code: 'HOLD', name: 'Other' });
 const room = g.rooms.get('HOLD');
-const mine = room.pilots.get(me.id),
-  theirs = room.pilots.get(other.id);
+const mine = playerById(room.world, me.id),
+  theirs = playerById(room.world, other.id);
 const view = (s) => s.pilots.find((pilot) => pilot.id === other.id);
 now += 1000;
 const base = pushed();

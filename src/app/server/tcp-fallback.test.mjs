@@ -13,6 +13,7 @@ import {
   ReplyAssembler,
   TCP_PATH,
 } from '../../engine/net/udp-protocol.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 
 globalThis.performance ??= (await import('node:perf_hooks')).performance;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -136,7 +137,7 @@ try {
   });
   assert.equal(resumed.id, aj.id, 'same pilot resumed over TCP');
   await until(() => a.closed && a.closes.length === 1);
-  assert.equal(app.game.rooms.get('TCP').pilots.size, 3);
+  assert.equal(roomPlayers(app.game.rooms.get('TCP').world).length, 3);
 
   // Refusals: foreign origin, unknown path, fallback disabled.
   const refused = (target, headers) =>

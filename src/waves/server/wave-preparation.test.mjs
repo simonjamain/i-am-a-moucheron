@@ -4,6 +4,7 @@ import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { prepareRoster, forecast, directorBudget, packSize, PACKS } from './wave-preparation.ts';
 import { DEFAULT_BALANCE } from '../../common/balance.ts';
 import { ENEMY_TYPES } from '../waves.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 
 // Deterministic PRNG (mulberry32): a failure names its seed and replays exactly.
 const seeded = (seed) => {
@@ -92,12 +93,12 @@ const game = new Game({ now: () => now }),
   b = game.join({ code: 'PREP' });
 const room = game.rooms.get('PREP');
 const request = (id, path, body = {}) => {
-  for (const pilot of room.pilots.values()) pilot.seen = now;
+  for (const pilot of roomPlayers(room.world)) pilot.seen = now;
   return game.command(room.code, id, path, body);
 };
 // The room's state as the player's connection receives it.
 const stateOf = (id) => {
-  for (const pilot of room.pilots.values()) pilot.seen = now;
+  for (const pilot of roomPlayers(room.world)) pilot.seen = now;
   return game.state(room.code, id);
 };
 let snap = request(a.id, 'start'),

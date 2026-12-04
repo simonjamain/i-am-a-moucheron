@@ -1,4 +1,5 @@
 import { isKeyOf, isText, isVector, type Received } from '../../engine/net/received.ts';
+import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
@@ -75,7 +76,7 @@ export const combatMethods = {
         type: v.type,
         state: v.state,
         supplies: v.supplies,
-        seats: v.seats,
+        copilot: occupantOf(room.world, v.id, 'copilot')?.id,
       },
       shooter: player.id,
       direction,
@@ -147,14 +148,11 @@ export const combatMethods = {
       v.state.hp = Math.max(0, v.state.hp - amount(damage));
       if (v.state.hp === 0) {
         v.ready = 0;
-        for (const crew of [...v.seats.values()]) {
-          const mate = room.pilots.get(crew);
-          if (mate) this.kill(room, mate, mate.incarnation);
-        }
+        for (const mate of crewOf(room.world, v.id)) this.kill(room, mate, mate.incarnation);
       }
     }
     const target = (id: any) => {
-      const t = room.pilots.get(id);
+      const t = playerById(room.world, id);
       return t?.life === 'alive' && !t.vehicle_id ? t : null;
     };
     for (const [id, damage] of list(body.players)) {
@@ -248,14 +246,12 @@ export const combatMethods = {
       });
       if (v.state.hp <= 0) {
         v.ready = 0;
-        for (const id of [...v.seats.values()]) {
-          const mate = room.pilots.get(id);
-          if (mate) this.kill(room, mate, mate.incarnation);
-        }
+        for (const mate of crewOf(room.world, v.id)) this.kill(room, mate, mate.incarnation);
       }
       return;
     }
-    const target = typeof body.target === 'string' ? room.pilots.get(body.target) : undefined;
+    const target =
+      typeof body.target === 'string' ? playerById(room.world, body.target) : undefined;
     requireGame(
       target &&
         target !== player &&

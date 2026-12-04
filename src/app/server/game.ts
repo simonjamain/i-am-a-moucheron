@@ -30,6 +30,13 @@ import type { MotionState } from '../../engine/net/network.ts';
 import type { RoomSnapshot, RoomState, SnapshotSoul } from '../../common/room-snapshot.ts';
 import type { Launch } from '../../combat/ordnance.ts';
 import type { WavePlan } from '../../waves/waves.ts';
+import {
+  addPlayer,
+  crewOf,
+  occupantOf,
+  playerById,
+  roomPlayers,
+} from '../../player/server/room-players.ts';
 
 /** The methods each domain attaches to Game's prototype (src/<domain>/server/*-methods.ts). */
 type DomainMethods = typeof combatMethods &
@@ -163,11 +170,11 @@ export class Game {
     return room;
   }
   live(room: Room) {
-    return [...room.pilots.values()].filter((p) => p.seen > this.now() - PRESENCE_MS);
+    return roomPlayers(room.world).filter((p) => p.seen > this.now() - PRESENCE_MS);
   }
   // A number from 1 to 65535 that no present pilot of the room has (src/engine/net/motion-wire.ts).
   motionIndex(room: Room) {
-    const used = new Set([...room.pilots.values()].map((p) => p.motionIndex));
+    const used = new Set(roomPlayers(room.world).map((p) => p.motionIndex));
     do room.motionSequence = (room.motionSequence % 65535) + 1;
     while (used.has(room.motionSequence));
     return room.motionSequence;
@@ -194,7 +201,7 @@ export class Game {
     // Reconnection: reattach the same pilot (body, seat, life, papers) while it
     // is still present. Never creates another pilot: the caller reloads instead.
     if (b.resume !== undefined) {
-      const resumed = typeof b.resume === 'string' ? r.pilots.get(b.resume) : undefined;
+      const resumed = typeof b.resume === 'string' ? playerById(r.world, b.resume) : undefined;
       requireGame(
         this.resumable &&
           typeof b.resume === 'string' &&
@@ -264,28 +271,25 @@ export class Game {
       state: initialState(),
     };
     r.balanceOwnerToken ??= resumeKey;
-    r.pilots.set(p.id, p);
+    addPlayer(r.world, p);
     r.identityTokens.set(p.id, resumeKey);
     r.touched = this.now();
     return clone({ id: p.id, resumeKey, state: p.state, snapshot: this.snapshot(r) });
   }
   player(code: string, id: string) {
     const r = this.rooms.get(code),
-      p = r?.pilots.get(id);
+      p = r && playerById(r.world, id);
     requireGame(r && p, 'Connexion expirée. Rechargez la page.', 401);
     return { r: this.use(r), p };
   }
   release(room: Room, player: Pilot) {
     player.occupation++;
-    const v = vehicleOf(room, player);
-    if (player.seat !== null && v?.seats.get(player.seat) === player.id)
-      v.seats.delete(player.seat);
     player.vehicle_id = null;
     player.seat = null;
   }
   disconnect(code: string, id: string) {
     const r = this.rooms.get(code),
-      p = r?.pilots.get(id);
+      p = r && playerById(r.world, id);
     if (!r || !p) return;
     this.use(r);
     // A resumable pilot stays until its presence expires (advance() then
@@ -352,7 +356,7 @@ export class Game {
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
   }
   resetRoom(room: Room, lab = room.lab) {
-    const pilots = room.pilots;
+    const pilots = roomPlayers(room.world);
     const identities = room.identityTokens;
     const balance = room.balance;
     const owner = room.balanceOwnerToken;
@@ -364,16 +368,13 @@ export class Game {
     room.balanceRevision = revision + 1;
     room.lab = lab;
     room.dollars = lab.enabled ? LAB_FUNDS : balance.startingMoney;
-    room.pilots = pilots;
+    for (const pilot of pilots) addPlayer(room.world, pilot);
     room.identityTokens = identities;
-    room.playerSequence = Math.max(
-      0,
-      ...[...pilots.values()].map((pilot) => pilot.colorSequence || 0),
-    );
-    for (const pilot of pilots.values())
+    room.playerSequence = Math.max(0, ...pilots.map((pilot) => pilot.colorSequence || 0));
+    for (const pilot of pilots)
       room.playerColors.set(identities.get(pilot.id) ?? pilot.id, pilot.colorSequence);
     for (const token of identities.values()) room.bedContracts.set(token, null);
-    for (const pilot of pilots.values())
+    for (const pilot of pilots)
       Object.assign(pilot, {
         life: 'alive',
         health: 100,
@@ -461,7 +462,7 @@ export class Game {
   }
   prepareWave(room: Room) {
     // N counts every pilot of the room, those in purgatory included.
-    const players = Math.max(1, room.pilots.size);
+    const players = Math.max(1, roomPlayers(room.world).length);
     room.upcomingPlan = prepareRoster(room.wave + 1, room.balance, undefined, players);
     room.preparation = {
       id: randomUUID(),
@@ -587,7 +588,9 @@ export class Game {
       initialStation: initialStation(),
       kills: valuesSet(room.kills),
       pilots: activePilots,
-      vehicles: [...roomVehicles(room.world)].map(vehicleView),
+      vehicles: [...roomVehicles(room.world)].map((vehicle) =>
+        vehicleView(vehicle, crewOf(room.world, vehicle.id)),
+      ),
       seatRequests: [...room.requests.values()],
       effects: room.effects.slice(-64),
       ordnance: inFlight(room.world),
@@ -611,7 +614,6 @@ export class Game {
   assign(room: Room, player: Pilot, v: RoomVehicle, seat: string, token?: string) {
     this.release(room, player);
     player.occupation++;
-    v.seats.set(seat, player.id);
     player.vehicle_id = v.id;
     player.seat = seat;
     player.mode = seat === 'pilot' ? 'flight' : 'crew';
@@ -720,7 +722,7 @@ export class Game {
   command(code: string, id: string, path: string, b: Received = {}, options: any = {}) {
     const { r, p } = this.player(code, id);
     this.advance(r);
-    requireGame(r.pilots.has(id), 'Connexion expirée. Rechargez la page.', 401);
+    requireGame(!!playerById(r.world, id), 'Connexion expirée. Rechargez la page.', 401);
     p.seen = this.now();
     r.touched = this.now();
     requireGame(
@@ -752,7 +754,7 @@ export class Game {
   state(code: string, id: string, options: any = {}) {
     const { r, p } = this.player(code, id);
     this.advance(r);
-    requireGame(r.pilots.has(id), 'Connexion expirée. Rechargez la page.', 401);
+    requireGame(!!playerById(r.world, id), 'Connexion expirée. Rechargez la page.', 401);
     return this.stateOf(r, p, { ...options, share: true });
   }
   private stateOf(room: Room, player: Pilot, options: any) {
@@ -915,7 +917,7 @@ export class Game {
       else if (
         impact.vehicle
           ? vehicleById(room.world, impact.vehicle) !== undefined
-          : room.pilots.has(impact.target)
+          : !!playerById(room.world, impact.target)
       ) {
         try {
           this.friendly(room, player, impact);
@@ -988,7 +990,7 @@ export class Game {
     const v =
       typeof request.vehicle === 'string' ? vehicleById(room.world, request.vehicle) : undefined;
     requireGame(v && v.state.hp > 0 && inSky(v.state.p?.[1] ?? 0), 'Appareil hors du ciel.');
-    const seat = VEHICLES[v.type].seats.find((seat) => !v.seats.has(seat));
+    const seat = VEHICLES[v.type].seats.find((seat) => !occupantOf(room.world, v.id, seat));
     requireGame(seat, 'Aucune place libre.');
     leaveQueue(room.world, p.id);
     p.life = 'alive';

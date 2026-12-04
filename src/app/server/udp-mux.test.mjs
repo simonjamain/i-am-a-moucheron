@@ -10,6 +10,7 @@ import {
   MOTION_CHANNEL,
   ReplyAssembler,
 } from '../../engine/net/udp-protocol.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const until = async (check, timeout = 10000) => {
@@ -69,7 +70,11 @@ try {
     assert.equal(reply.status, 200, JSON.stringify(reply.body));
   }
   assert.equal(app.connections.size, 3);
-  assert.equal(app.game.rooms.get('MUX').pilots.size, 3, 'three pilots through one UDP port');
+  assert.equal(
+    roomPlayers(app.game.rooms.get('MUX').world).length,
+    3,
+    'three pilots through one UDP port',
+  );
 } finally {
   for (const pc of peers.splice(0)) pc.close();
   await app.close();
