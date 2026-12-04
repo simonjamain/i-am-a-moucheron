@@ -14,7 +14,7 @@ export interface ExplosionContext {
   insects: Map<number, THREE.Object3D>;
   localKills: Set<number>;
   fleet: { modelOf(id: string): THREE.Object3D | undefined };
-  effectSeen: Set<string>;
+  effectSeen: Set<number | string>;
   sound: { play(name: string, at?: unknown, options?: object): void };
   combatEffects: { blast(point: THREE.Vector3, radius: number): void };
   solidRayDistance(ray: THREE.Ray, far: number): number;

@@ -20,7 +20,7 @@ import type { SolidQuery } from '../../engine/physics/solid-query.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { AirRibbons } from '../air-ribbons.ts';
 import type { EngineSmoke } from '../engine-smoke.ts';
-import type { FleetView } from './fleet-view.ts';
+import type { FleetView, Received, SnapshotVehicle } from './fleet-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -342,7 +342,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       if (!gun) continue;
       const station = ctx.stations[index],
         occupant = ctx.snap?.pilots.find(
-          (pilot: any) =>
+          (pilot) =>
             pilot.life === 'alive' && pilot.mode === 'turret' && pilot.state.turret === index,
         );
       const heavyDca = station.kind === 'dcaHeavy';
@@ -441,7 +441,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
               shooter: ctx.id,
               p: heavyDca ? heavyDcaMuzzle(station, aim) : howitzerMuzzle(station, aim),
               ...(heavyDca ? { proximity: ctx.localPlayer.mobileProximity } : {}),
-              v: aim.map((v: any) => v * HEAVY[weapon].speed),
+              v: aim.map((component) => component * HEAVY[weapon].speed),
               age: 0,
               at: launchAt,
               updated: launchAt,
@@ -457,10 +457,10 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
                 direction: aim,
                 ...(heavyDca ? { proximity: ctx.localPlayer.mobileProximity } : {}),
               })
-              .then((v: any) => ctx.accept(v))
-              .catch((e: any) => {
+              .then((reply) => ctx.accept(reply))
+              .catch((error: Error) => {
                 ctx.localShots.delete(shot);
-                ctx.notify(e.message, 2);
+                ctx.notify(error.message, 2);
               });
           } else {
             const shot = ctx.bullet(muzzle, dir, TRACER_COLOR, true, true, muzzleNode);
@@ -486,8 +486,8 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
     }
   }
   /** A snapshot vehicle with the motion it is shown with: its pilot's relayed motion, or the server's state. */
-  function receivedOf(v: any) {
-    const seat = v.seats.find((seat: any) => seat.seat === 'pilot'),
+  function receivedOf(v: SnapshotVehicle): Received {
+    const seat = v.seats.find((seat) => seat.seat === 'pilot'),
       pilot = pilotOf(ctx.snap, seat?.pilot);
     return {
       vehicle: v,
@@ -496,7 +496,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       pilot,
     };
   }
-  function updateOthers(deltaSeconds: any) {
+  function updateOthers(deltaSeconds: number) {
     if (!ctx.snap) return;
     const drivenId =
       ctx.localPlayer.seat === 'pilot' ? (ctx.localPlayer.vehicle?.id ?? null) : null;
@@ -535,7 +535,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       gunRecoilFor: ctx.gunRecoilFor,
       trackTankShots: ctx.trackTankShots,
     });
-    ctx.serviceZones.update(serviceZoneList(ctx.stations, ctx.snap.vehicles || []), (zone: any) =>
+    ctx.serviceZones.update(serviceZoneList(ctx.stations, ctx.snap.vehicles || []), (zone) =>
       zone.vehicle !== undefined ? ctx.fleet.modelOf(zone.vehicle)?.position : null,
     );
   }
@@ -620,3 +620,6 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
   }
   return { updateVehicles, updateOthers, renderCrew };
 }
+
+/** The functions this module gives the game. */
+export type VehicleFrame = ReturnType<typeof createVehicleFrame>;

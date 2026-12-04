@@ -62,7 +62,7 @@ export interface BaseWorldContext {
 }
 
 export function createBaseWorld(ctx: BaseWorldContext) {
-  function updateBaseWorld(deltaSeconds: any, now: any) {
+  function updateBaseWorld(deltaSeconds: number, now: number) {
     if (!ctx.baseArena || !ctx.snap) return;
     for (const event of ctx.snap.base?.events || [])
       if (event.id > ctx.baseAudioSeq) {
@@ -188,3 +188,6 @@ export function createBaseWorld(ctx: BaseWorldContext) {
   }
   return { updateBaseWorld };
 }
+
+/** The functions this module gives the game. */
+export type BaseWorld = ReturnType<typeof createBaseWorld>;

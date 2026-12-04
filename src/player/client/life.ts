@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { FallingCorpse } from '../../creatures/client/enemy-frame.ts';
 import type { RoomApi } from '../../engine/net/room-command.ts';
 import type { LocalMotion } from '../../vehicles/client/boarding.ts';
 import type { GunSalvos } from '../../combat/salvos.ts';
@@ -83,10 +84,10 @@ export function createLife(ctx: LifeContext) {
     ctx.me.visible = false;
     ctx.notify('De retour à pied à la base', 2);
   }
-  function disposeCorpse(corpse: any) {
-    ctx.scene.remove(corpse.g);
+  function disposeCorpse(corpse: FallingCorpse) {
+    ctx.scene.remove(corpse.model);
     ctx.sound.endFollowing(corpse.soundKey);
-    corpse.g.traverse((o: any) => o.geometry?.dispose());
+    corpse.model.traverse((part) => (part as THREE.Mesh).geometry?.dispose());
     for (const material of corpse.materials) material.dispose();
   }
   function freezeObservation(realm: ObservationRealm) {

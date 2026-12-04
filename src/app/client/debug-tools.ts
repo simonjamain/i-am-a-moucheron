@@ -9,7 +9,8 @@
 //    structures): wireframe edges over faintly tinted boxes.
 // The server stays authoritative (labCommand 'place' / 'clear-dummies').
 import type * as THREE from 'three/webgpu';
-import { DEBUG_ENEMY_TYPES, type DebugEnemyKind } from './debug-enemies.ts';
+import { DEBUG_ENEMY_TYPES } from './debug-enemies.ts';
+import type { DebugEnemyKind } from '../../waves/waves.ts';
 import type { EnemyType, Three } from '../../common/types.ts';
 import { ENEMY_POWER } from '../../waves/waves.ts';
 

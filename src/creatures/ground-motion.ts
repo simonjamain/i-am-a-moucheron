@@ -1,15 +1,9 @@
-import type { Vec2 } from '../common/types.ts';
+import type { GroundPose } from '../waves/waves.ts';
 // Ground creatures are simulated by the server; display a short history of
 // authoritative poses instead of holding each snapshot until the next sync.
 export const GROUND_VISUAL_DELAY_MS = 300;
 
-/** Authoritative ground pose on the wire (horizontal position, unit heading). */
-export interface GroundPose {
-  p: Vec2;
-  dir: Vec2;
-  arrived?: boolean;
-}
-type GroundUnits = Record<string, GroundPose>;
+type GroundUnits = Record<number, GroundPose>;
 interface GroundFrame {
   time: number;
   units: GroundUnits;
@@ -81,7 +75,7 @@ export class GroundMotionTrack {
       // don't interpolate across a missing or already-arrived entity.
       if (!a) return b;
       if (!b || a.arrived) return a;
-      const p: Vec2 = [a.p[0] + (b.p[0] - a.p[0]) * t, a.p[1] + (b.p[1] - a.p[1]) * t];
+      const p = [a.p[0] + (b.p[0] - a.p[0]) * t, a.p[1] + (b.p[1] - a.p[1]) * t];
       const dx = a.dir[0] + (b.dir[0] - a.dir[0]) * t;
       const dz = a.dir[1] + (b.dir[1] - a.dir[1]) * t;
       const length = Math.hypot(dx, dz);

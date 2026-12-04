@@ -1,4 +1,5 @@
 import type { ControlFocus } from '../../common/control-focus.ts';
+import type { Gunfire } from '../../combat/client/gunfire.ts';
 import type { Boarding } from './boarding.ts';
 import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import type { LocalMotion } from './boarding.ts';
@@ -49,14 +50,14 @@ export interface PilotStepContext {
   readonly omega: THREE.Vector3;
   rapier: typeof import('@dimforge/rapier3d-compat') | null;
   readonly remainingFuel: Boarding['remainingFuel'];
-  readonly shoot: (forward: any) => void;
+  readonly shoot: Gunfire['shoot'];
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
   readonly vel: THREE.Vector3;
 }
 
 export function createPilotStep(ctx: PilotStepContext) {
-  function physics(deltaSeconds: any) {
+  function physics(deltaSeconds: number) {
     if (ctx.localPlayer.respawnAt || ctx.localPlayer.onFoot || !ctx.localPlayer.vehicle) return;
     if (isRotorcraft(ctx.localPlayer.vehicle.type)) {
       if (ctx.localPlayer.seat !== 'pilot') return;
@@ -289,3 +290,6 @@ export function createPilotStep(ctx: PilotStepContext) {
   }
   return { physics };
 }
+
+/** The functions this module gives the game. */
+export type PilotStep = ReturnType<typeof createPilotStep>;

@@ -1,4 +1,5 @@
 import { SoulView } from '../../purgatory/client/soul-view.ts';
+import type { FallingCorpse } from '../../creatures/client/enemy-frame.ts';
 import { createGameWorld } from '../../engine/ecs/ecs.ts';
 import { SwarmView } from '../../creatures/client/swarm-view.ts';
 import { createVehicleGuns, equipGuns } from '../../combat/client/vehicle-guns.ts';
@@ -61,7 +62,7 @@ import { clearEye } from '../../player/camera-clearance.ts';
 import { GROUND_VIEW_DISTANCE, GROUND_VIEW_PITCH } from '../../player/personal-aim.ts';
 import { BankUI } from '../../economy/client/bank-ui.ts';
 import { ContextHUD } from './hud.ts';
-import { AircraftFire } from '../../combat/aircraft-fire.ts';
+import { AircraftFire, type FireReply } from '../../combat/aircraft-fire.ts';
 import { InsectStatus, insectScale } from '../../creatures/insect-status.ts';
 import { BloodEffects } from '../../creatures/blood-effects.ts';
 import { CONTRACTS, ContractBook, contractKey } from '../../economy/client/contracts.ts';
@@ -108,14 +109,12 @@ import { GameSound } from '../../sound/client/game-sound.ts';
 import {
   InPurgatory,
   OnDeck,
-  acceptArena,
   bodyMotion,
   walkerOfPlayer,
   walkersOf,
   type OwnBodyReport,
   type Realm,
 } from '../../office/walk-arena.ts';
-import { acceptPurgatory } from '../../purgatory/purgatory-queue.ts';
 import {
   clipboardWindow,
   STAFF_HP,
@@ -322,7 +321,6 @@ const game = withAccessors(state as ClientState, {
   get mat() { return mat; },
   get updateAimedPost() { return updateAimedPost; },
   get walkerYaw() { return walkerYaw; },
-  get acceptGround() { return acceptGround; },
   get clientWorld() { return clientWorld; },
   get selfSoul() { return selfSoul; },
   get applyLayout() { return applyLayout; },
@@ -787,7 +785,7 @@ const localPlayer: LocalPlayer = {
   gas: 0.65,
 };
 
-const effectSeen = new Set<string>();
+const effectSeen = new Set<number | string>();
 
 const arrivalSignals = new ArrivalSignals();
 const turretAim = { yaw: 0, pitch: 0.2 };
@@ -981,12 +979,6 @@ function walkerSteps(body: Untyped, speed: number, at: XYZ, key: string, ref?: n
     sound.play('step', at, { key, cooldown: Math.max(0.18, STEP_STRIDE / speed), ref });
 }
 
-const walkRelay: { epoch: unknown; seq: number; events: number; pending: Untyped[] } = {
-  epoch: null,
-  seq: 0,
-  events: 0,
-  pending: [],
-};
 function groundReport(): OwnBodyReport | null {
   const [a, realm] = localPlayer.respawnAt
     ? [game.soulArena, InPurgatory]
@@ -1008,22 +1000,6 @@ function groundReport(): OwnBodyReport | null {
             .map((body) => bodyMotion(body))
         : [],
   };
-}
-function acceptGround(snapshot: Untyped, previous: Untyped, purg = false) {
-  const a = purg
-    ? acceptPurgatory(clientWorld, previous, snapshot, game.id)
-    : acceptArena(clientWorld, OnDeck, previous, snapshot, game.id);
-  if (purg) {
-    if (walkRelay.epoch !== a.epoch) {
-      walkRelay.epoch = a.epoch;
-      walkRelay.seq = 0;
-      walkRelay.events = Math.max(0, ...(snapshot.events || []).map((event: Untyped) => event.id));
-      walkRelay.pending = [];
-    }
-    const actor = snapshot.bodies.find((body: Untyped) => body.entity === game.id);
-    walkRelay.pending = walkRelay.pending.filter((impact) => impact.seq > (actor?.impactSeq || 0));
-  }
-  return a;
 }
 /** Other players' bodies take the motion their players last sent (peer motion). */
 function remoteBodies(a: Untyped, scene: 'base' | 'soul') {
@@ -1610,7 +1586,7 @@ const tracerPool = new TracerPool(THREE, scene, 256, {
 });
 const gunSalvos = new GunSalvos();
 const aircraftFire = new AircraftFire(
-  (request) => api('aircraft-fire', { id: game.id, ...request }),
+  (request) => api('aircraft-fire', { id: game.id, ...request }) as Promise<FireReply>,
   () => {
     if (
       !game.joined ||
@@ -1748,7 +1724,7 @@ function heavenRefuses() {
 $('shopOpen').onclick = toggleShop;
 $('shopClose').onclick = toggleShop;
 
-const fallingEnemies: Untyped[] = [];
+const fallingEnemies: FallingCorpse[] = [];
 
 const deliveryModels = new Map();
 

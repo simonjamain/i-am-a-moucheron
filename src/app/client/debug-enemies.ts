@@ -8,12 +8,11 @@
 //    nearest point of a vent's usual corridor, then follow it (routes.js).
 import { ENEMY_TYPES, assignMidgeSwarmSizes, enemyTravelSpeed } from '../../waves/waves.ts';
 import { routeDuration } from '../../waves/routes.ts';
-import type { WaveEnemy } from '../../waves/waves.ts';
+import type { DebugEnemyKind, WaveEnemy } from '../../waves/waves.ts';
 import { GROUND_BOUNDS } from '../../defenses/ground-defense.ts';
 import { GROUND_FOOT_DEPTH, INSECT_SCALE, enemySizeFactor } from '../../common/scale.ts';
 import type { EnemyType, Vec3 } from '../../common/types.ts';
 
-export type DebugEnemyKind = 'dummy' | 'live';
 export const DEBUG_ENEMY_KINDS: readonly DebugEnemyKind[] = Object.freeze(['dummy', 'live']);
 /** Shop order of the debug columns: every species, ground then air. */
 export const DEBUG_ENEMY_TYPES: readonly EnemyType[] = Object.freeze([
@@ -49,7 +48,6 @@ interface Balance {
   enemySpeed: number;
 }
 /** A roster entry (waves.ts) tagged with how the debug tool placed it. */
-type RosterEntry = WaveEnemy & { debug?: DebugEnemyKind };
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -90,7 +88,7 @@ export function standingHeight(type: EnemyType, size: number, y: number): number
 export function debugEnemy(
   placement: DebugPlacement,
   { id, time, balance, seq }: { id: number; time: number; balance: Balance; seq: number },
-): RosterEntry {
+): WaveEnemy {
   const { kind, type, p, dir } = placement;
   const profile = ENEMY_TYPES[type];
   // Own route seed: a placed midge is its own swarm of one.
@@ -106,7 +104,7 @@ export function debugEnemy(
     approach: 'debug',
     phase: ((seq * 2.399963) % (Math.PI * 2)) as number,
     spawn: time,
-  } as RosterEntry;
+  } as WaveEnemy;
   if (kind === 'dummy') {
     const y = profile.ground ? standingHeight(type, profile.size, p[1]) : p[1];
     Object.assign(enemy, {
@@ -130,7 +128,7 @@ export function debugEnemy(
 
 // Append one placed enemy to a running roster; returns its index.
 export function appendDebugEnemy(
-  roster: RosterEntry[],
+  roster: WaveEnemy[],
   placement: DebugPlacement,
   context: { time: number; balance: Balance; seq: number },
 ): number {
@@ -142,7 +140,7 @@ export function appendDebugEnemy(
 
 // Indices of the dummies still standing.
 export function standingDummies(
-  roster: readonly RosterEntry[],
+  roster: readonly WaveEnemy[],
   kills: ReadonlySet<number>,
 ): number[] {
   const out: number[] = [];

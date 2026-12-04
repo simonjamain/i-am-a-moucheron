@@ -1,4 +1,10 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { PurgatoryPost } from '../../purgatory/client/purgatory-frame.ts';
+import type { VehicleFrame } from '../../vehicles/client/vehicle-frame.ts';
+import type { DeathSequence } from '../../player/client/death-sequence.ts';
+import type { BaseWorld } from '../../office/client/base-world.ts';
+import type { PilotStep } from '../../vehicles/client/pilot-step.ts';
+import type { EnemyFrame } from '../../creatures/client/enemy-frame.ts';
 import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import type { PurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
 import type { CombatFrame } from '../../combat/client/combat-frame.ts';
@@ -28,7 +34,6 @@ import type { EngineSmoke } from '../../vehicles/engine-smoke.ts';
 import type { SelectionOutline } from '../../vehicles/post-highlight.ts';
 import type { WaveForecastScene } from '../../waves/wave-forecast-scene.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
@@ -52,7 +57,7 @@ export interface FrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   acc: number;
   // Connection and snapshots
-  aimedPurgatory: Untyped;
+  aimedPurgatory: PurgatoryPost | null;
   readonly airRibbons: AirRibbons;
   readonly airView: () => boolean;
   readonly airViewCamera: Boarding['airViewCamera'];
@@ -74,7 +79,7 @@ export interface FrameContext {
   readonly controlFocus: ControlFocus;
   readonly crashEffects: CrashEffects;
   readonly drawRadar: () => void;
-  readonly enemies: (now: any) => void;
+  readonly enemies: EnemyFrame['enemies'];
   readonly engineSmoke: EngineSmoke;
   readonly flushRapidImpacts: CombatFrame['flushRapidImpacts'];
   readonly flyerBatch: FlyerBatch;
@@ -101,7 +106,7 @@ export interface FrameContext {
   readonly localPlayer: LocalPlayer;
   me: THREE.Object3D;
   readonly meTarget: {
-    read: () => any[];
+    read: () => number[];
     write: (p: number[]) => void;
   };
   readonly meView: RenderInterpolation;
@@ -113,7 +118,7 @@ export interface FrameContext {
   observationCamera: THREE.PerspectiveCamera | null;
   readonly observedPurgatory: PurgatoryFrame['observedPurgatory'];
   readonly physicalPurgatory: PurgatoryFrame['physicalPurgatory'];
-  readonly physics: (deltaSeconds: any) => void;
+  readonly physics: PilotStep['physics'];
   readonly postSelection: SelectionOutline;
   prev: number;
   readonly purgCamera: THREE.PerspectiveCamera;
@@ -136,17 +141,17 @@ export interface FrameContext {
   readonly updateAimHUD: () => void;
   readonly updateAimedPurgatory: () => void;
   readonly updateAudio: () => void;
-  readonly updateBaseWorld: (deltaSeconds: any, now: any) => void;
+  readonly updateBaseWorld: BaseWorld['updateBaseWorld'];
   readonly updateContextHUD: () => void;
   readonly updateCountdown: () => void;
-  readonly updateDeathSequence: (deltaSeconds: any) => void;
+  readonly updateDeathSequence: DeathSequence['updateDeathSequence'];
   readonly updateDebugTools: () => void;
-  readonly updateFallingEnemies: (deltaSeconds: any) => void;
+  readonly updateFallingEnemies: EnemyFrame['updateFallingEnemies'];
   readonly updateOrdnance: HeavyWeapons['updateOrdnance'];
-  readonly updateOthers: (deltaSeconds: any) => void;
+  readonly updateOthers: VehicleFrame['updateOthers'];
   readonly updatePlacement: () => void;
   readonly updateTankReticle: () => void;
-  readonly updateVehicles: (deltaSeconds: any) => void;
+  readonly updateVehicles: VehicleFrame['updateVehicles'];
   readonly vehicleColor: () => THREE.Color;
   readonly vel: THREE.Vector3;
   readonly walkerBatch: WalkerBatch;
@@ -154,7 +159,7 @@ export interface FrameContext {
 }
 
 export function createFrame(ctx: FrameContext) {
-  function frame(now: any) {
+  function frame(now: number) {
     requestAnimationFrame(frame);
     ctx.frameIndex++;
     const dt = Math.min(Math.max(0, (now - ctx.prev) / 1000), 0.25);
@@ -362,7 +367,7 @@ export function createFrame(ctx: FrameContext) {
         ? ctx.localPlayer.vehicle.id + ':' + ctx.localPlayer.seat
         : null,
       now,
-      (index: any) => {
+      (index: number) => {
         const node = ctx.me.userData.muzzles[index];
         ctx.me.updateWorldMatrix(true, true);
         ctx.bullet(

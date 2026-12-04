@@ -1,4 +1,10 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { EnemyFrame, FallingCorpse } from '../../creatures/client/enemy-frame.ts';
+import type { MotionTrack } from '../../engine/net/network.ts';
+import type { FlyingRound } from '../../combat/client/gunfire.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
+import { OnDeck, acceptArena } from '../../office/walk-arena.ts';
+import { acceptPurgatory } from '../../purgatory/purgatory-queue.ts';
 import type { Boarding } from '../../vehicles/client/boarding.ts';
 import type { CombatFrame } from '../../combat/client/combat-frame.ts';
 import type { EconomyFrame } from '../../economy/client/economy-frame.ts';
@@ -29,7 +35,6 @@ import type { CrashEffects } from '../../vehicles/crash-effects.ts';
 import type { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
 import type { LabUI } from './lab-ui.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { UdpClient } from '../../engine/net/udp-client.ts';
 import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
@@ -43,7 +48,7 @@ import { insectScale } from '../../creatures/insect-status.ts';
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface SnapshotAcceptContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly acceptGround: (snapshot: Untyped, previous: Untyped, purg?: boolean) => Arena;
+  readonly clientWorld: GameWorld;
   readonly aircraftFire: AircraftFire;
   readonly applyLayout: (planId: string) => void;
   readonly arrivalSignals: ArrivalSignals;
@@ -63,10 +68,10 @@ export interface SnapshotAcceptContext {
   damageSeen: number;
   deathPending: boolean;
   readonly disposeCorpse: Life['disposeCorpse'];
-  readonly effectSeen: Set<string>;
+  readonly effectSeen: Set<number | string>;
   entryNoticeWave: number;
-  readonly fallEnemy: (enemy: any) => void;
-  readonly fallingEnemies: any[];
+  readonly fallEnemy: EnemyFrame['fallEnemy'];
+  readonly fallingEnemies: FallingCorpse[];
   readonly fleet: FleetView;
   readonly freezeObservation: Life['freezeObservation'];
   readonly groundDefenseUI: GroundDefenseUI;
@@ -105,7 +110,7 @@ export interface SnapshotAcceptContext {
   peerMotion: UdpClient | null;
   readonly powerText: (v: number) => string;
   readonly purchaseUI: PurchaseUI;
-  readonly rapidImpacts: any[];
+  readonly rapidImpacts: object[];
   readonly reconcileEquipment: EconomyFrame['reconcileEquipment'];
   readonly renderCrew: () => void;
   readonly renderPurgatory: () => void;
@@ -127,7 +132,7 @@ export interface SnapshotAcceptContext {
   spectating: boolean;
   readonly stationLabel: Boarding['stationLabel'];
   stations: EquipmentStation[];
-  readonly trails: any[];
+  readonly trails: FlyingRound[];
   readonly turretAim: {
     yaw: number;
     pitch: number;
@@ -137,14 +142,15 @@ export interface SnapshotAcceptContext {
   readonly vel: THREE.Vector3;
   readonly vipUI: VipPassUI;
   readonly waveCouncil: WaveCouncilUI;
-  readonly track: (peer: any) => any;
+  readonly track: (peer: string) => MotionTrack;
 }
 
 export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
   function accept(reply: unknown, force = false) {
-    const s = reply as Untyped;
+    const s = reply as RoomSnapshot;
     // Every reply is a clock sample, even one too old to apply.
-    if (Number.isFinite(s.receivedAt)) ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
+    if (s.receivedAt !== undefined && Number.isFinite(s.receivedAt))
+      ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
     if (ctx.localPlayer.optimisticExitPending && !force) return;
     if (
       ctx.snap &&
@@ -179,8 +185,8 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.entryNoticeWave = -1;
     }
     const wasDead = !!ctx.localPlayer.respawnAt;
-    const self = s.pilots.find((pilot: any) => pilot.id === ctx.id);
-    const previousSelf = previous?.pilots.find((pilot: any) => pilot.id === ctx.id);
+    const self = s.pilots.find((pilot) => pilot.id === ctx.id);
+    const previousSelf = previous?.pilots.find((pilot) => pilot.id === ctx.id);
     const worldChanged = previousSelf?.incarnation !== self?.incarnation;
     if (
       worldChanged ||
@@ -242,10 +248,11 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
     ctx.renderShop();
     ctx.bankUI.render();
     ctx.labUI.render();
-    if (s.base && s.base.revision > ctx.baseRevision) {
+    const baseRevision = s.base?.revision;
+    if (baseRevision !== undefined && baseRevision > ctx.baseRevision) {
       if (ctx.baseArena?.epoch !== s.base.epoch) ctx.baseAudioSeq = 0;
-      ctx.baseArena = ctx.acceptGround(s.base, ctx.baseArena);
-      ctx.baseRevision = s.base.revision;
+      ctx.baseArena = acceptArena(ctx.clientWorld, OnDeck, ctx.baseArena, s.base, ctx.id);
+      ctx.baseRevision = baseRevision;
     }
     if (self?.life === 'alive') {
       const previousVehicle = ctx.localPlayer.vehicle?.id,
@@ -253,7 +260,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         foot = self.mode !== 'flight' && self.mode !== 'turret',
         oldTurret = ctx.localPlayer.turret;
       ctx.localPlayer.vehicle =
-        s.vehicles?.find((vehicle: any) => vehicle.id === self.vehicle_id) || null;
+        s.vehicles?.find((vehicle) => vehicle.id === self.vehicle_id) || null;
       ctx.localPlayer.seat = self.seat || null;
       ctx.localPlayer.turret = self.mode === 'turret' ? self.state.turret : -1;
       if (ctx.localPlayer.vehicle) {
@@ -345,7 +352,8 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       }
     }
     for (const e of s.effects || []) {
-      if (ctx.effectSeen.has(e.id) || ctx.effectSeen.has(e.shot)) continue;
+      if (ctx.effectSeen.has(e.id) || (e.shot !== undefined && ctx.effectSeen.has(e.shot)))
+        continue;
       ctx.effectSeen.add(e.id);
       if (e.kind === 'crash')
         ctx.crashEffects.add(
@@ -447,15 +455,16 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.sound.play('clear', ctx.camera.position, { ref: 8 });
     if (!ctx.localPlayer.respawnAt && previous && previous.phase !== 'lost' && s.phase === 'lost')
       ctx.sound.play('defeat', ctx.camera.position, { ref: 10 });
-    if (s.arena && s.arena.revision > ctx.soulArenaRevision) {
+    const soulRevision = s.arena?.revision;
+    if (s.arena && soulRevision !== undefined && soulRevision > ctx.soulArenaRevision) {
       if (ctx.soulArena?.epoch !== s.arena.epoch) ctx.soulEventSeen = 0;
-      ctx.soulArena = ctx.acceptGround(s.arena, ctx.soulArena, true);
-      ctx.soulArenaRevision = s.arena.revision;
+      ctx.soulArena = acceptPurgatory(ctx.clientWorld, ctx.soulArena, s.arena, ctx.id);
+      ctx.soulArenaRevision = soulRevision;
     }
     // The connection takes the motion indexes: its batches name pilots by them
     // (src/engine/net/motion-wire.ts).
     ctx.peerMotion?.reconcile(s.pilots);
-    const active = new Set(s.pilots.map((pilot: any) => pilot.id));
+    const active = new Set(s.pilots.map((pilot) => pilot.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);
     for (const pilot of s.pilots)
       if (pilot.id !== ctx.id && !ctx.peerMotion?.fresh(pilot.id))
@@ -485,7 +494,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.localEnemyDamage.clear();
       ctx.lastWave = s.wave;
     }
-    s.kills.forEach((kill: any) => ctx.localKills.add(kill));
+    s.kills.forEach((kill) => ctx.localKills.add(kill));
     for (const [enemy, damage] of Object.entries(s.enemyDamage || {}) as [string, number][])
       ctx.localEnemyDamage.set(
         Number(enemy),
@@ -510,7 +519,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         key: 'arrival:' + s.wave + ':' + arrived,
       });
     ctx.$('players').replaceChildren(
-      ...s.pilots.map((pilot: any) => {
+      ...s.pilots.map((pilot) => {
         const e = document.createElement('div');
         e.textContent = (pilot.id === ctx.id ? '● Vous · ' : '○ ') + pilot.name;
         return e;
