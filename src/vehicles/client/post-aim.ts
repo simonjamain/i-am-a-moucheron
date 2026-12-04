@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Boarding } from './boarding.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
 import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
@@ -9,7 +11,8 @@ import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { SelectionOutline } from '../post-highlight.ts';
 import type { FleetView } from './fleet-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
+import type { SnapshotVehicleRecord } from '../../common/room-snapshot.ts';
+import type { UpgradeTurret } from '../../defenses/client/upgrade-ui.ts';
 import { PostHighlight } from '../post-highlight.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
 import { SIGNAL_COLOR } from '../post-highlight.ts';
@@ -19,16 +22,23 @@ import { aimPost } from '../seat-posts.ts';
 import { baseWorld } from '../../office/base.ts';
 import { freeSeat } from '../seat-posts.ts';
 import { pickPost } from '../seat-posts.ts';
-import { upgradeInReach } from '../../defenses/ground-sentry.ts';
+import { isTurret, upgradeInReach } from '../../defenses/ground-sentry.ts';
 import { vehicleAccess } from '../fleet.ts';
 import { pilotOf } from '../../player/pilot.ts';
+
+/** The post a player on foot aims at: a vehicle's seat, a station of the base or a sentry. */
+export type AimedPost = { seat: string; distance: number } & (
+  | { vehicle: SnapshotVehicleRecord; station?: never; turret?: never }
+  | { station: number; vehicle?: never; turret?: never }
+  | { turret: UpgradeTurret; model: THREE.Object3D; vehicle?: never; station?: never }
+);
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface PostAimContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly TURRET_AIM_RADIUS: number;
   aimMouse: [number, number] | null;
-  aimedPost: Untyped;
+  aimedPost: AimedPost | null;
   readonly bankUI: BankUI;
   readonly bedUI: BedUI<RoomSnapshot>;
   boardingOpen: boolean;
@@ -38,7 +48,7 @@ export interface PostAimContext {
   readonly fleet: FleetView;
   readonly groundDefenseUI: GroundDefenseUI;
   readonly localPlayer: LocalPlayer;
-  readonly postHighlight: (key: any) => any;
+  readonly postHighlight: Boarding['postHighlight'];
   readonly postHighlights: Map<any, any>;
   readonly postRay: THREE.Raycaster;
   readonly postSelection: SelectionOutline;
@@ -46,18 +56,18 @@ export interface PostAimContext {
   readonly selfBase: () => any;
   shownPost: string | null;
   snap: RoomSnapshot | null;
-  readonly stationSphere: (gun: any) => any;
-  stations: Untyped[];
-  readonly turrets: any[];
+  readonly stationSphere: Boarding['stationSphere'];
+  stations: EquipmentStation[];
+  readonly turrets: (THREE.Object3D | null)[];
   readonly upgradeUI: UpgradeUI;
-  readonly usableStation: (station: any, position: any, body: any) => boolean;
+  readonly usableStation: Boarding['usableStation'];
   readonly vipUI: VipPassUI;
 }
 
 export function createPostAim(ctx: PostAimContext) {
   function updateAimedPost() {
     const body = ctx.selfBase();
-    let next: any = null;
+    let next: AimedPost | null = null;
     if (
       ctx.localPlayer.onFoot &&
       !ctx.localPlayer.respawnAt &&
@@ -117,7 +127,7 @@ export function createPostAim(ctx: PostAimContext) {
       }
       for (const st of ctx.snap?.groundDefense?.structures || []) {
         const model = ctx.groundDefenseUI.sentries.get(String(st.id))?.container;
-        if (!model || !upgradeInReach(st, w)) continue;
+        if (!model || !isTurret(st.kind) || !upgradeInReach(st, w)) continue;
         const sphere = ctx.stationSphere(model);
         const hit = pickPost(origin, direction, [
           {
@@ -126,7 +136,8 @@ export function createPostAim(ctx: PostAimContext) {
             radius: Math.max(sphere.radius, ctx.TURRET_AIM_RADIUS),
           },
         ]);
-        if (hit && (!next || hit.distance < next.distance)) next = { ...hit, turret: st, model };
+        if (hit && (!next || hit.distance < next.distance))
+          next = { ...hit, turret: { id: st.id, kind: st.kind }, model };
       }
     }
     const key = !next
@@ -145,7 +156,7 @@ export function createPostAim(ctx: PostAimContext) {
       ctx.postSelection.color = null;
       return;
     }
-    let highlight: any, names;
+    let highlight: PostHighlight, names: (string | undefined)[];
     if (next.turret) {
       // The whole turret is outlined; a free post needs no label.
       next.model.userData.highlight ??= new PostHighlight(THREE, next.model, {
@@ -173,6 +184,7 @@ export function createPostAim(ctx: PostAimContext) {
             .map((s: any) => pilotOf(ctx.snap, s.pilot)?.name);
     } else {
       const gun = ctx.turrets[next.station];
+      if (!gun) return;
       // The whole installation is outlined (no mesh names: every visible part).
       gun.userData.highlight ??= new PostHighlight(THREE, gun, {
         seats: [],

@@ -128,8 +128,8 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     soulSeq: 0,
     effectSeq: 0,
     // The office deck's and the purgatory's arenas; their bodies are walkers of the world.
-    base: newArena(randomUUID()) as Arena & { epoch: string },
-    purgatory: newArena(randomUUID()) as Arena & { epoch: string },
+    base: newArena(randomUUID()),
+    purgatory: newArena(randomUUID()),
     // Saint Pierre and the VIP guard (docs/purgatory-sky.md): alive at their posts.
     staff: {
       saint: { hp: STAFF_HP, down: false },

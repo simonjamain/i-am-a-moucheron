@@ -1,10 +1,19 @@
 import type { AircraftFire } from '../../combat/aircraft-fire.ts';
+import type { Arena } from '../../office/walk-arena.ts';
+import type { AimedPost } from './post-aim.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { RoomApi } from '../../engine/net/room-command.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
-import type { BodyMotion } from '../../office/walk-arena.ts';
+import type { BodyMotion, OwnBodyReport } from '../../office/walk-arena.ts';
 import type { GunSalvos } from '../../combat/salvos.ts';
-import type { InteractionTiming } from '../../common/interaction-timing.ts';
+import type { InteractionHandle, InteractionTiming } from '../../common/interaction-timing.ts';
+import type { PostHighlight } from '../post-highlight.ts';
+import type { ObservationRealm } from '../../player/client/life.ts';
+import type { XYZ } from '../../common/types.ts';
+import type { WorldPoint } from '../../office/sky-passage.ts';
+import type { ServiceStationKind } from '../../economy/client/station-model.ts';
+import type { SnapshotVehicleRecord } from '../../common/room-snapshot.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
 import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
@@ -60,10 +69,10 @@ export interface BoardingContext {
   readonly selfBase: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly accept: (reply: unknown, force?: boolean) => void;
-  aimedPost: Untyped;
+  aimedPost: AimedPost | null;
   readonly aircraftFire: AircraftFire;
   readonly api: RoomApi;
-  baseArena: Untyped;
+  baseArena: Arena | null;
   readonly bedUI: BedUI<RoomSnapshot>;
   boardingBusy: boolean;
   boardingOpen: boolean;
@@ -75,18 +84,14 @@ export interface BoardingContext {
     direction: THREE.Vector3Like,
     far: number,
   ) => number;
-  readonly chooseEquipment: (index: any) => Promise<void>;
+  readonly chooseEquipment: (index: number) => Promise<void>;
   clockOffset: number;
   damageSeen: number;
   deathPending: boolean;
   flightEntry: PlanarPoint | null;
-  readonly freezeObservation: (realm: any) => void;
+  readonly freezeObservation: (realm: ObservationRealm) => void;
   readonly groundDefenseUI: GroundDefenseUI;
-  readonly groundReport: () => {
-    epoch: any;
-    body: BodyMotion;
-    npcs: any;
-  } | null;
+  readonly groundReport: () => OwnBodyReport | null;
   readonly groundView: {
     yaw: number;
     pitch: number;
@@ -104,37 +109,37 @@ export interface BoardingContext {
   id: string;
   readonly interactionTiming: InteractionTiming;
   readonly localPlayer: LocalPlayer;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
   readonly notify: (message: string, seconds?: number) => void;
   office: ReturnType<typeof createOffice>;
   readonly omega: THREE.Vector3;
   readonly ownMissileMotion: () =>
     | {
-        shot: any;
-        p: any[];
-        v: any[];
+        shot: string;
+        p: number[];
+        v: number[];
       }
     | undefined;
-  readonly postHighlights: Map<any, any>;
+  readonly postHighlights: Map<string, PostHighlight>;
   readonly releaseMouse: () => void;
   readonly renderPaper: () => void;
   roundsFired: number;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
-  readonly skidReport: (now: any) => any[] | undefined;
+  readonly skidReport: (now: number) => number[][] | undefined;
   snap: RoomSnapshot | null;
   readonly solidRayDistance: (ray: THREE.Ray, far: number) => number;
   readonly solids: () => SolidQuery | null;
-  soulArena: Untyped;
+  soulArena: Arena | null;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
   spectating: boolean;
-  stations: Untyped[];
+  stations: EquipmentStation[];
   readonly submitDeath: () => Promise<void>;
   readonly turretAim: {
     yaw: number;
     pitch: number;
   };
-  readonly turrets: any[];
+  readonly turrets: (THREE.Object3D | null)[];
   readonly upgradeUI: UpgradeUI;
   vehicleBusy: boolean;
   readonly vel: THREE.Vector3;
@@ -147,8 +152,8 @@ export function createBoarding(ctx: BoardingContext) {
   function assignedBay() {
     return aircraftBay(pilotOf(ctx.snap, ctx.id)?.bay || 0);
   }
-  async function chooseVehicle(vehicle: any, seat: any = vehicle?.entrySeat || 'pilot') {
-    if (!vehicle || ctx.boardingBusy || ctx.boardingSelectionBusy) return;
+  async function chooseVehicle(vehicle: SnapshotVehicleRecord, seat: string) {
+    if (ctx.boardingBusy || ctx.boardingSelectionBusy) return;
     ctx.localPlayer.selectedEquipment = null;
     ctx.localPlayer.selectedVehicle = vehicle.id;
     ctx.localPlayer.selectedSeat = seat;
@@ -173,9 +178,9 @@ export function createBoarding(ctx: BoardingContext) {
         confirmed.state.boarding?.vehicle === vehicle.id &&
         confirmed.state.boarding?.seat === seat;
       ctx.renderPaper();
-    } catch (error: any) {
+    } catch (error) {
       ctx.boardingOpen = false;
-      ctx.notify(error.message, 3);
+      ctx.notify((error as Error).message, 3);
       ctx.renderPaper();
     } finally {
       ctx.boardingSelectionBusy = false;
@@ -183,7 +188,12 @@ export function createBoarding(ctx: BoardingContext) {
       finishBoardingFeedback(timing, ctx.boardingOpen ? 'ready' : 'failed');
     }
   }
-  function groundCamera(cam: any, position: any, deltaSeconds: any, purg: any = false) {
+  function groundCamera(
+    cam: THREE.PerspectiveCamera,
+    position: THREE.Vector3,
+    deltaSeconds: number,
+    purg = false,
+  ) {
     const name = purg ? 'purgatory' : 'base',
       changed = ctx.groundView.scene !== name;
     if (changed) {
@@ -224,7 +234,7 @@ export function createBoarding(ctx: BoardingContext) {
     cam.updateProjectionMatrix();
   }
   function localMotion() {
-    const a = ctx.localPlayer.respawnAt
+    const arena = ctx.localPlayer.respawnAt
         ? ctx.soulArena
         : ctx.localPlayer.onFoot
           ? ctx.baseArena
@@ -264,13 +274,14 @@ export function createBoarding(ctx: BoardingContext) {
       aimPoint: crewPostOf(ctx.localPlayer)?.sight === 'chin' ? heliAimPoint() : undefined,
       // Own guided missile, so that other players draw it where it really flies.
       missile: ctx.ownMissileMotion(),
-      ground: self
-        ? {
-            scene: ctx.localPlayer.respawnAt ? ('soul' as const) : ('base' as const),
-            epoch: a.epoch,
-            body: bodyMotion(self),
-          }
-        : null,
+      ground:
+        self && arena
+          ? {
+              scene: ctx.localPlayer.respawnAt ? ('soul' as const) : ('base' as const),
+              epoch: arena.epoch,
+              body: bodyMotion(self),
+            }
+          : null,
     };
   }
   function castorBuilder(): CastorBuilder | null {
@@ -313,7 +324,7 @@ export function createBoarding(ctx: BoardingContext) {
       direction: new THREE.Vector3(0, 0, 1)
         .applyQuaternion(ctx.me.quaternion)
         .toArray()
-        .filter((_: any, i: any) => i !== 1),
+        .filter((_, axis) => axis !== 1),
     };
   }
   function crash() {
@@ -329,7 +340,7 @@ export function createBoarding(ctx: BoardingContext) {
     ctx.submitDeath();
   }
   /** Sky passage of the local flight: true when it was moved back over the room. */
-  function flightPassage(previousY: any, p: any) {
+  function flightPassage(previousY: number, p: WorldPoint) {
     const base = OFFICE_LAYOUT.base;
     const passage = skyPassage(previousY, p, ctx.flightEntry, OFFICE_LAYOUT.bounds, {
       x: base.originX,
@@ -339,7 +350,7 @@ export function createBoarding(ctx: BoardingContext) {
     if (passage.crossed === 'up') ctx.notify('Au-dessus des nuages · le ciel de Saint Pierre', 3);
     return passage.moved;
   }
-  function clampTurretPitch(value: any, min: any, max: any) {
+  function clampTurretPitch(value: number, min: number, max: number) {
     const antiAir =
       isFixedDca(ctx.stations[ctx.localPlayer.turret]?.kind) ||
       !!crewPostOf(ctx.localPlayer)?.antiAir;
@@ -349,7 +360,7 @@ export function createBoarding(ctx: BoardingContext) {
       antiAir ? FLAK.maxPitch : max,
     );
   }
-  function turretDirection(aim: any = ctx.turretAim) {
+  function turretDirection(aim: { yaw: number; pitch: number } = ctx.turretAim) {
     return new THREE.Vector3(
       -Math.sin(aim.yaw) * Math.cos(aim.pitch),
       Math.sin(aim.pitch),
@@ -371,7 +382,7 @@ export function createBoarding(ctx: BoardingContext) {
       : d;
   }
   // Player-facing names: only real DCA posts are called DCA.
-  function stationLabel(st: any) {
+  function stationLabel(st: EquipmentStation | null | undefined) {
     if (!st) return 'Poste';
     return isFixedDca(st.kind)
       ? SHOP[st.kind as keyof typeof SHOP].name
@@ -379,7 +390,7 @@ export function createBoarding(ctx: BoardingContext) {
         ? 'Canon lourd anti-matériel'
         : st.name || FORTIFICATIONS[st.kind as keyof typeof FORTIFICATIONS]?.name || 'Poste';
   }
-  async function vehicleAction(path: any, extra: any = {}) {
+  async function vehicleAction(path: string, extra: object = {}) {
     if (ctx.vehicleBusy || ctx.localPlayer.respawnAt) return;
     const exiting = path === 'vehicle-exit' || (path === 'turret' && ctx.localPlayer.turret >= 0);
     const backup = exiting ? optimisticExit() : null;
@@ -394,9 +405,9 @@ export function createBoarding(ctx: BoardingContext) {
       ctx.localPlayer.optimisticExitPending = false;
       ctx.accept(result, true);
       ctx.captureMouse();
-    } catch (error: any) {
+    } catch (error) {
       if (backup) backup();
-      ctx.notify(error.message, 3);
+      ctx.notify((error as Error).message, 3);
     } finally {
       ctx.localPlayer.optimisticExitPending = false;
       ctx.vehicleBusy = false;
@@ -497,7 +508,7 @@ export function createBoarding(ctx: BoardingContext) {
   // Castor volant vertical view: straight down under the helicopter, its nose
   // at the top of the screen. The eye stays at a fixed height above the landing
   // surface (wheel: zoom), so the drop preview keeps its size at any altitude.
-  function airViewCamera(deltaSeconds: any) {
+  function airViewCamera(deltaSeconds: number) {
     const yaw = headingOf(ctx.me.quaternion.toArray());
     const ground = airdropSurface(
       ctx.solids(),
@@ -524,23 +535,28 @@ export function createBoarding(ctx: BoardingContext) {
     ctx.camera.updateMatrixWorld();
   }
   /** Station (fixed defence or bed) usable from where the player stands. */
-  function usableStation(st: any, w: any, body: any) {
+  function usableStation(st: EquipmentStation, w: XYZ, body: { grounded?: boolean }) {
     if (st.kind === 'bed') return !!body.grounded && bedAccess(w, st);
-    return (isFixedDca(st.kind) || (isFortification(st.kind) && st.hp > 0)) && stationAccess(w, st);
+    return (
+      (isFixedDca(st.kind) || (isFortification(st.kind) && (st.hp ?? 0) > 0)) &&
+      stationAccess(w, st)
+    );
   }
   /** Aiming sphere of an installation, in world space (its bounding sphere, tightened). */
-  function stationSphere(gun: any) {
+  function stationSphere(gun: THREE.Object3D): THREE.Sphere {
     if (!gun.userData.aimSphere) {
       const box = new THREE.Box3();
       gun.updateMatrixWorld(true);
-      gun.traverseVisible((o: any) => o.isMesh && box.expandByObject(o));
+      gun.traverseVisible((part) => {
+        if ((part as THREE.Mesh).isMesh) box.expandByObject(part);
+      });
       const sphere = box.getBoundingSphere(new THREE.Sphere());
       sphere.radius *= 0.8;
       gun.userData.aimSphere = sphere;
     }
     return gun.userData.aimSphere;
   }
-  function postHighlight(key: any) {
+  function postHighlight(key: string): PostHighlight | null | undefined {
     if (key.startsWith('turret:'))
       return ctx.groundDefenseUI.sentries.get(key.slice(7))?.container.userData.highlight;
     if (!key.startsWith('station:')) return ctx.postHighlights.get(key);
@@ -550,19 +566,15 @@ export function createBoarding(ctx: BoardingContext) {
   }
   /** Uses the aimed object when it is free (boarding form, station, bed); true when handled. */
   function useAimedPost() {
-    if (
-      !ctx.aimedPost ||
-      !ctx.localPlayer.onFoot ||
-      ctx.localPlayer.vehicle ||
-      ctx.localPlayer.respawnAt
-    )
+    const aimed = ctx.aimedPost;
+    if (!aimed || !ctx.localPlayer.onFoot || ctx.localPlayer.vehicle || ctx.localPlayer.respawnAt)
       return false;
-    if (ctx.aimedPost.turret) {
-      ctx.upgradeUI.openTurret(ctx.aimedPost.turret, pilotOf(ctx.snap, ctx.id));
+    if (aimed.turret) {
+      ctx.upgradeUI.openTurret(aimed.turret, pilotOf(ctx.snap, ctx.id));
       return ctx.upgradeUI.opened;
     }
-    if (ctx.aimedPost.station !== undefined) {
-      const st = ctx.stations[ctx.aimedPost.station];
+    if (aimed.station !== undefined) {
+      const st = ctx.stations[aimed.station];
       if (!st) return false;
       if (st.kind === 'bed') {
         ctx.bedUI.open(st, pilotOf(ctx.snap, ctx.id));
@@ -570,18 +582,18 @@ export function createBoarding(ctx: BoardingContext) {
       }
       if (
         ctx.snap?.pilots.some(
-          (pilot) => pilot.mode === 'turret' && pilot.state.turret === ctx.aimedPost.station,
+          (pilot) => pilot.mode === 'turret' && pilot.state.turret === aimed.station,
         )
       )
         return false;
-      ctx.chooseEquipment(ctx.aimedPost.station);
+      ctx.chooseEquipment(aimed.station);
       return true;
     }
-    const { vehicle } = ctx.aimedPost;
-    const post = SEAT_POSTS[vehicle.type].find((p: any) => p.seats[0] === ctx.aimedPost.seat);
+    const { vehicle } = aimed;
+    const post = SEAT_POSTS[vehicle.type].find((post) => post.seats[0] === aimed.seat);
     const seat = post && freeSeat(post, vehicle.seats);
     if (!seat) return false;
-    chooseVehicle({ ...vehicle, entrySeat: seat }, seat);
+    chooseVehicle(vehicle, seat);
     return true;
   }
   // Issue #106: tracers no longer carry a per-vehicle colour.
@@ -608,8 +620,9 @@ export function createBoarding(ctx: BoardingContext) {
       ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.engine : vehicle.state.engine;
     return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
   }
-  function installationModel(st: any) {
-    const g = st.kind === 'bed' ? makeBed(THREE) : makeServiceStation(THREE, st.kind);
+  function installationModel(st: Pick<EquipmentStation, 'kind' | 'x' | 'y' | 'z'>) {
+    const g =
+      st.kind === 'bed' ? makeBed(THREE) : makeServiceStation(THREE, st.kind as ServiceStationKind);
     g.position.set(st.x, st.y, st.z);
     g.scale.setScalar(MAP.ratio);
     ctx.scene.add(g);
@@ -623,9 +636,9 @@ export function createBoarding(ctx: BoardingContext) {
     const distance = Math.min(reach, ctx.solidRayDistance(ray, reach));
     return origin.addScaledVector(direction, distance).toArray();
   }
-  function heliGunnerView(mount: any, dir: any, up: any) {
+  function heliGunnerView(mount: THREE.Object3D, dir: THREE.Vector3, up: THREE.Vector3) {
     mount.updateWorldMatrix(true, true);
-    const muzzle = mount.userData.muzzle.getWorldPosition(new THREE.Vector3());
+    const muzzle: THREE.Vector3 = mount.userData.muzzle.getWorldPosition(new THREE.Vector3());
     const right = dir.clone().cross(up).normalize();
     return {
       eye: muzzle
@@ -656,7 +669,7 @@ export function createBoarding(ctx: BoardingContext) {
       ) >= 1
     );
   }
-  function beginBoardingFeedback(kind: any, seat: any) {
+  function beginBoardingFeedback(kind: string, seat: string) {
     const timing = ctx.interactionTiming.begin(kind);
     ctx.$('boardingPending').textContent =
       'Préparation du dossier · ' + (SEAT_NAMES[seat as keyof typeof SEAT_NAMES] || seat) + '…';
@@ -664,7 +677,7 @@ export function createBoarding(ctx: BoardingContext) {
     timing.mark('feedback');
     return timing;
   }
-  function finishBoardingFeedback(timing: any, status: any) {
+  function finishBoardingFeedback(timing: InteractionHandle, status: string) {
     ctx.$('boardingPending').classList.add('hidden');
     timing.finish(status);
   }
@@ -699,3 +712,6 @@ export function createBoarding(ctx: BoardingContext) {
     assignedBay,
   };
 }
+
+/** The functions this module gives the game. */
+export type Boarding = ReturnType<typeof createBoarding>;

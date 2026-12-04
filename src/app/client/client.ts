@@ -112,6 +112,7 @@ import {
   bodyMotion,
   walkerOfPlayer,
   walkersOf,
+  type OwnBodyReport,
   type Realm,
 } from '../../office/walk-arena.ts';
 import { acceptPurgatory } from '../../purgatory/purgatory-queue.ts';
@@ -986,7 +987,7 @@ const walkRelay: { epoch: unknown; seq: number; events: number; pending: Untyped
   events: 0,
   pending: [],
 };
-function groundReport() {
+function groundReport(): OwnBodyReport | null {
   const [a, realm] = localPlayer.respawnAt
     ? [game.soulArena, InPurgatory]
     : localPlayer.onFoot
@@ -1004,7 +1005,7 @@ function groundReport() {
       a.host === game.id
         ? walkersOf(clientWorld, realm)
             .filter((body) => body.kind === 'enemy' && (body.served > 0 || body.gone))
-            .map(bodyMotion)
+            .map((body) => bodyMotion(body))
         : [],
   };
 }
@@ -1503,7 +1504,9 @@ const purgatoryPosts = [
   ...(['desk', 'vip'] as const).map((window) => ({
     object: purgatory.clipboards[window],
     usable: (body: Untyped) =>
-      !sheetOpen('papers') && clipboardWindow(clientWorld, game.soulArena, body) === window,
+      !sheetOpen('papers') &&
+      !!game.soulArena &&
+      clipboardWindow(clientWorld, game.soulArena, body) === window,
     use: openPurgatoryPapers,
   })),
 ];
@@ -1514,7 +1517,7 @@ const purgatoryRay = new THREE.Raycaster();
 const boardingPosts = new Map();
 // The queue's places that are animated (arena units from the desk): the rest stand still.
 const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
-const turrets: THREE.Object3D[] = [];
+const turrets: (THREE.Object3D | null)[] = [];
 
 $('vehicleInteract').onclick = interactVehicle;
 $('parachuteToggle').onclick = () => {

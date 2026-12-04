@@ -1,4 +1,6 @@
 import type { ControlFocus } from '../../common/control-focus.ts';
+import type { Boarding } from './boarding.ts';
+import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import type { LocalMotion } from './boarding.ts';
 import type { OfficeCollider } from '../../office/office.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
@@ -33,9 +35,9 @@ export interface PilotStepContext {
   readonly colliders: OfficeCollider[];
   readonly controlFocus: ControlFocus;
   readonly crash: () => void;
-  readonly fireHeavy: (weapon?: any) => Promise<void>;
+  readonly fireHeavy: HeavyWeapons['fireHeavy'];
   readonly fleet: FleetView;
-  readonly flightPassage: (previousY: any, position: any) => boolean;
+  readonly flightPassage: Boarding['flightPassage'];
   flightTuning: FlightTuning;
   readonly hasAmmo: () => boolean;
   readonly keys: Record<string, boolean>;
@@ -47,7 +49,7 @@ export interface PilotStepContext {
   office: ReturnType<typeof createOffice>;
   readonly omega: THREE.Vector3;
   rapier: typeof import('@dimforge/rapier3d-compat') | null;
-  readonly remainingFuel: () => any;
+  readonly remainingFuel: Boarding['remainingFuel'];
   readonly shoot: (forward: any) => void;
   snap: RoomSnapshot | null;
   readonly sound: GameSound;

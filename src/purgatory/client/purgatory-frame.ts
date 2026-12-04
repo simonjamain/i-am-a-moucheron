@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Boarding } from '../../vehicles/client/boarding.ts';
+import type { Arena } from '../../office/walk-arena.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import { InPurgatory, walkersOf, type WalkBody } from '../../office/walk-arena.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
@@ -59,7 +61,7 @@ export interface PurgatoryFrameContext {
   readonly fleet: FleetView;
   frameIndex: number;
   readonly groundActive: () => boolean;
-  readonly groundCamera: (cam: any, position: any, deltaSeconds: any, purg?: any) => void;
+  readonly groundCamera: Boarding['groundCamera'];
   readonly groundView: {
     yaw: number;
     pitch: number;
@@ -105,7 +107,7 @@ export interface PurgatoryFrameContext {
   skyView: boolean;
   // Input
   snap: RoomSnapshot | null;
-  soulArena: Untyped;
+  soulArena: Arena | null;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
   soulEventSeen: number;
   readonly soulStatus: InsectStatus;
@@ -464,3 +466,6 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     observedPurgatory,
   };
 }
+
+/** The functions this module gives the game. */
+export type PurgatoryFrame = ReturnType<typeof createPurgatoryFrame>;

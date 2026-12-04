@@ -94,7 +94,7 @@ export interface CombatFrameContext {
   readonly sound: GameSound;
   stations: EquipmentStation[];
   readonly stepProjectileSlice: (deltaSeconds: number) => void;
-  readonly turrets: THREE.Object3D[];
+  readonly turrets: (THREE.Object3D | null)[];
 }
 /** A vehicle or a player rounds and shells can hit. */
 export type CombatTarget = SolidTarget<{ vehicle?: string; target?: string }>;
@@ -230,8 +230,8 @@ export function createCombatFrame(ctx: CombatFrameContext) {
   // Tracer, muzzle flash and recoil of one automatic-turret round, from its real muzzle.
   function sentryShotVisual(
     sentry: string,
-    target: number[] | undefined,
-    fallback: number[] | undefined,
+    target: readonly number[] | undefined,
+    fallback: readonly number[] | undefined,
     silent: boolean,
   ) {
     const shot = ctx.groundDefenseUI.sentryShot(sentry, target);
@@ -497,3 +497,6 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     blastPilotPositions,
   };
 }
+
+/** The functions this module gives the game. */
+export type CombatFrame = ReturnType<typeof createCombatFrame>;

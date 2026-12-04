@@ -1,4 +1,8 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Purchase } from '../../economy/client/purchase.ts';
+import type { Boarding } from '../../vehicles/client/boarding.ts';
+import type { Arena } from '../../office/walk-arena.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { JoinReply } from '../../common/room-snapshot.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import type { TopCursor } from '../../vehicles/castor-top-view.ts';
@@ -69,7 +73,7 @@ export interface InputContext {
   readonly canvas: HTMLElement;
   readonly captureMouse: () => Promise<void>;
   readonly castorTopView: () => boolean;
-  readonly clampTurretPitch: (value: any, min: any, max: any) => number;
+  readonly clampTurretPitch: Boarding['clampTurretPitch'];
   readonly contextHUD: ContextHUD;
   readonly controlFocus: ControlFocus;
   readonly debugTools: DebugTools;
@@ -114,12 +118,12 @@ export interface InputContext {
   readonly resetMouseAim: () => void;
   room: string;
   readonly selfBase: () => any;
-  readonly sheetOpen: (name: any) => boolean;
-  soulArena: Untyped;
+  readonly sheetOpen: Purchase['sheetOpen'];
+  soulArena: Arena | null;
   readonly sound: GameSound;
   readonly spawnPos: THREE.Vector3;
   spectating: boolean;
-  stations: Untyped[];
+  stations: EquipmentStation[];
   readonly toggleBank: () => void;
   readonly toggleShop: () => void;
   readonly topCursor: TopCursor;
@@ -130,7 +134,7 @@ export interface InputContext {
   };
   readonly upgradeUI: UpgradeUI;
   readonly useAimedPost: () => boolean;
-  readonly vehicleAction: (path: any, extra?: any) => Promise<void>;
+  readonly vehicleAction: Boarding['vehicleAction'];
   readonly vel: THREE.Vector3;
   readonly vipUI: VipPassUI;
   readonly waveCouncil: WaveCouncilUI;

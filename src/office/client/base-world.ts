@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Boarding } from '../../vehicles/client/boarding.ts';
+import type { Arena } from '../walk-arena.ts';
 import type { RoomAction } from '../../engine/net/room-command.ts';
 import { OnDeck, walkersOf } from '../walk-arena.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
@@ -24,7 +26,7 @@ import { pilotOf } from '../../player/pilot.ts';
 export interface BaseWorldContext {
   readonly clientWorld: GameWorld;
   readonly action: RoomAction;
-  baseArena: Untyped;
+  baseArena: Arena | null;
   baseAudioSeq: number;
   readonly baseIntent: () => {
     x: number;
@@ -33,7 +35,7 @@ export interface BaseWorldContext {
   readonly basePeople: Map<any, any>;
   readonly camera: THREE.PerspectiveCamera;
   clockOffset: number;
-  readonly groundCamera: (cam: any, position: any, deltaSeconds: any, purg?: any) => void;
+  readonly groundCamera: Boarding['groundCamera'];
   id: string;
   readonly localPlayer: LocalPlayer;
   readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Group<THREE.Object3DEventMap>;

@@ -2,6 +2,10 @@
 // accessors to constants and functions. The modules moved out of client.ts read it through
 // their context (docs/code-structure.md). Fields will leave it as their domain becomes ECS
 // entities and components of the client world (docs/ecs.md).
+import type { ObservationRealm } from '../../player/client/life.ts';
+import type { Arena } from '../../office/walk-arena.ts';
+import type { AimedPost } from '../../vehicles/client/post-aim.ts';
+import type { EquipmentStation } from '../../economy/equipment.ts';
 import type * as THREE from 'three/webgpu';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
 import type { WalkerWorld } from '../../engine/physics/walker-world.ts';
@@ -54,7 +58,7 @@ export interface ClientState {
   // Observation and death
   spectating: boolean;
   observationCamera: THREE.PerspectiveCamera | null;
-  observationRealm: string;
+  observationRealm: ObservationRealm;
   deathPending: boolean;
   deathSequence: {
     start: number;
@@ -74,10 +78,10 @@ export interface ClientState {
   spitSoundAt: number;
   nextRapidImpactReport: number;
   // Arenas
-  baseArena: Untyped;
+  baseArena: Arena | null;
   baseRevision: number;
   baseAudioSeq: number;
-  soulArena: Untyped;
+  soulArena: Arena | null;
   soulArenaRevision: number;
   soulEventSeen: number;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
@@ -88,8 +92,8 @@ export interface ClientState {
   boardingBusy: boolean;
   boardingSelectionBusy: boolean;
   flightEntry: PlanarPoint | null;
-  stations: Untyped[];
-  aimedPost: Untyped;
+  stations: EquipmentStation[];
+  aimedPost: AimedPost | null;
   shownPost: string | null;
   aimedPurgatory: Untyped;
   crewRenderKey: string;
