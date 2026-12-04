@@ -54,13 +54,21 @@ for (const packet of splitChunks.toReversed())
 assert.deepEqual(splitResult, JSON.parse(splitText));
 
 // Exercise the session boundary, including its immutable cache rather than just
-// invoking the encoder twice with the same object.
+// invoking the encoder twice with the same object. The room's state follows the reply as a
+// pushed state (id 0): a repeated command gets the same reply, then the state as it is now.
 const { GameSession } = await import('./session.ts');
 let executions = 0;
 const packets = [];
 const body = {
   id: 'pilot',
-  snapshot: { code: 'REPLAY', roster: ['initial'], note: '🦟'.repeat(7000) },
+  resumeKey: '🦟'.repeat(7000),
+  snapshot: {
+    code: 'REPLAY',
+    roster: ['initial'],
+    kills: [],
+    enemyDamage: {},
+    note: 'at join',
+  },
 };
 const session = new GameSession(
   {
@@ -68,6 +76,8 @@ const session = new GameSession(
       executions++;
       return body;
     },
+    player: () => ({ r: {}, p: { life: 'alive', mode: 'foot' } }),
+    state: () => ({ ...body.snapshot }),
   },
   { send: (packet) => packets.push(packet), now: () => 100000, close() {} },
 );
@@ -77,20 +87,40 @@ const request = JSON.stringify({
   path: 'join',
   body: { code: 'REPLAY', name: 'Player' },
 });
+const replyPackets = (sent) => sent.filter((packet) => JSON.parse(packet).id === 1);
+// The browser decodes the states in order, each against the previous one.
+const stateAssembler = new ReplyAssembler();
+const stateOf = (sent) => {
+  const assembler = stateAssembler;
+  let state;
+  for (const packet of sent.filter((packet) => JSON.parse(packet).id === 0))
+    state = assembler.receive(JSON.parse(packet)) ?? state;
+  return state;
+};
 session.command(request);
 assert.equal(executions, 1);
 const initial = packets.splice(0);
-assert.ok(initial.length > 1);
-assert.deepEqual(body.snapshot.roster, ['initial'], 'session does not mutate domain output');
-body.snapshot.roster.push('must never appear in replay');
-body.snapshot.note = 'mutated';
+assert.ok(replyPackets(initial).length > 1, 'a multi-chunk reply');
+const joined = (() => {
+  const assembler = new ReplyAssembler();
+  let reply;
+  for (const packet of replyPackets(initial))
+    reply = assembler.receive(JSON.parse(packet)) ?? reply;
+  return reply;
+})();
+assert.equal(joined.state, true, 'the reply announces the state');
+assert.equal(joined.body.snapshot, undefined, 'the reply carries no snapshot');
+assert.equal(stateOf(initial).body.note, 'at join', 'the state follows the reply');
+body.resumeKey = 'mutated';
+body.snapshot.note = 'now';
 session.command(request);
 assert.equal(executions, 1);
 assert.deepEqual(
-  packets,
-  initial,
+  replyPackets(packets),
+  replyPackets(initial),
   'replay preserves the whole original reply after source mutation',
 );
+assert.equal(stateOf(packets).body.note, 'now', 'a replay is followed by the current state');
 console.log(
-  'PASS: split Unicode surrogate pairs and full immutable multi-chunk session replay after domain mutation.',
+  'PASS: split Unicode surrogate pairs, immutable multi-chunk session replay, state after the reply.',
 );

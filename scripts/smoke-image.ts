@@ -29,6 +29,8 @@ const bindAddress = host === '127.0.0.1' || host === 'localhost' ? '127.0.0.1' :
 interface Reply {
   status: number;
   body: any;
+  /** The room's state follows this reply. */
+  state?: boolean;
 }
 
 async function until(test: () => boolean, what: string, ms = 10000): Promise<void> {
@@ -53,10 +55,22 @@ async function peer(label: string) {
   const assembler = new ReplyAssembler();
   const replies = new Map<number, Reply>();
   const peers: unknown[] = [];
+  // A reply that announces the room's state gets it, as the browser does (UdpClient): as its
+  // body, or as its body's `snapshot`. The other states are pushed (STATE_PUSH_ID).
+  let awaitingState: { id: number; reply: Reply } | null = null;
   commands.onMessage((raw) => {
     const packet = JSON.parse(String(raw));
-    const value = assembler.receive(packet);
-    if (value) replies.set(packet.id, value as Reply);
+    const value = assembler.receive(packet) as Reply | null;
+    if (!value) return;
+    if (packet.id !== STATE_PUSH_ID && value.state) awaitingState = { id: packet.id, reply: value };
+    else if (packet.id === STATE_PUSH_ID && awaitingState) {
+      const { id, reply } = awaitingState;
+      awaitingState = null;
+      replies.set(id, {
+        ...reply,
+        body: reply.body ? { ...reply.body, snapshot: value.body } : value.body,
+      });
+    } else replies.set(packet.id, value);
   });
   motion.onMessage((raw) => {
     if (typeof raw === 'string') return;

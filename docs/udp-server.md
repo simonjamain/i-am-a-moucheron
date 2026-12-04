@@ -136,8 +136,14 @@ envoie l'état quand il est dû, toutes les 100 ms à pied ou mort
 `commands-v1` avec l'identifiant `STATE_PUSH_ID` (0, les commandes comptent à partir de
 1), dans l'ordre d'envoi entre les réponses ; le navigateur le reçoit par `onState`
 (`src/engine/net/udp-client.ts`) et l'écarte pendant qu'une montée ou une descente
-d'engin attend sa réponse. Les réponses aux commandes portent encore un instantané
-complet.
+d'engin attend sa réponse.
+
+Une réponse ne porte jamais d'instantané. Quand une commande change la salle, sa réponse
+l'annonce (`state: true`) et la session envoie aussitôt derrière l'état de la salle
+(`GameSession.sendState`) ; le navigateur résout alors la commande avec cet état, ou le
+range dans `snapshot` quand la réponse a son propre contenu (`join`). Une commande répétée
+reçoit sa réponse conservée suivie de l'état du moment. Les autres réponses (rapport de tir
+d'`aircraft-fire`, munitions de `fixed-dca-fire`…) partent telles quelles.
 
 ### Contenu des instantanés
 
@@ -149,12 +155,9 @@ synchronisation, commune aux états poussés et aux réponses (`GameSession.toWi
   état et à chaque changement de vague, d'équilibrage ou de révision ; un ajout
   d'apparitions à un roster inchangé part en tranche. Morts et dégâts n'envoient
   que les nouveaux indices et valeurs modifiées.
-- **Patchs** : les autres champs d'un snapshot de salle (`join`, états poussés et
-  réponses portant `rosterRevision`) partent en `$patch` contre l'instantané précédent de
+- **Patchs** : les autres champs d'un état partent en `$patch` contre l'état précédent de
   la connexion (valeur remplacée, clés retirées, longueur de liste) ; une liste
   de valeurs simples (`p`, `q`, `v`) est renvoyée entière dès qu'elle change.
-  Les autres réponses (par exemple `aircraft-fire`) partent telles quelles. Une
-  réponse rejouée ne modifie jamais la base.
 - **Snapshot partagé** : en production (`SNAPSHOT_SHARE_MS`, 50 ms,
   `src/app/server/game.ts`), les états poussés d'une salle réutilisent la partie
   « salle » construite au plus 50 ms plus tôt ; roster, dégâts reçus et heure restent

@@ -6,7 +6,7 @@ import {
   type Received,
 } from '../../engine/net/received.ts';
 // The commands a player sends to the room (Game.command): one handler per path. A handler
-// that answers at once returns { reply }; otherwise the room's snapshot answers.
+// that answers at once returns { reply }; otherwise the room's state follows the reply.
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { addSoul } from '../../purgatory/server/souls.ts';
@@ -23,7 +23,7 @@ import { RESUME_MS, clone } from './game.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
 import { vehicleOf } from '../../vehicles/server/room-vehicles.ts';
-/** A command's handler: `{ reply }` answers at once, nothing lets the room's snapshot answer. */
+/** A command's handler: `{ reply }` answers at once; nothing: the room's state follows the reply. */
 export type CommandHandler = (
   game: Game,
   room: Room,

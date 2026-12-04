@@ -93,12 +93,15 @@ try {
   pc.setRemoteDescription(offer.sdp, 'answer');
   await until(() => commands.isOpen() && motion.isOpen());
   const assembler = new ReplyAssembler();
-  let reply;
-  // The join's reply (id 1); the room states pushed after it are decoded, not kept.
+  let reply, joinReply;
+  // The join's reply (id 1), with the room's state that follows it; later states are pushed.
   commands.onMessage((raw) => {
     const packet = JSON.parse(String(raw)),
       received = assembler.receive(packet);
-    if (received && packet.id === 1) reply = received;
+    if (!received) return;
+    if (packet.id === 1) joinReply = received;
+    else if (joinReply && !reply)
+      reply = { ...joinReply, body: { ...joinReply.body, snapshot: received.body } };
   });
   commands.sendMessage(
     JSON.stringify({ v: PROTOCOL, id: 1, path: 'join', body: { code: 'TCP', name: 'Udp' } }),

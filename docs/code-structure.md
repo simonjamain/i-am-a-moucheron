@@ -36,7 +36,7 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
   par phase les systèmes du pas d'une salle, sur son monde ECS ; côté client, `src/app/client/frame.ts`.
 - **Commandes** : les commandes qu'un joueur envoie à sa salle sont la table `COMMANDS`
   (`src/app/server/commands.ts`), un gestionnaire par chemin ; il répond tout de suite en
-  renvoyant `{ reply }`, sinon l'instantané de la salle répond.
+  renvoyant `{ reply }`, sinon l'état de la salle suit sa réponse ([état poussé](udp-server.md#état-poussé)).
 - **Tests** : `<module>.test.mjs` à côté du module testé, trouvé par `node --test`.
 - **Un petit domaine** peut tenir dans un seul fichier : pas de découpage par principe.
 

@@ -7,6 +7,7 @@ import {
   udpDescription,
   udpCandidate,
   CHUNK_BYTES,
+  STATE_PUSH_ID,
 } from './udp-protocol.ts';
 
 let fetches = 0,
@@ -108,6 +109,36 @@ for (const chunk of encodeReply({ status: 409, body: { error: 'ordre' } }, last.
   client.commands.onmessage({ data: chunk });
 await assert.rejects(rejected, (e) => e.status === 409 && e.message === 'ordre');
 assert.equal(fetches, 2, 'gameplay never uses fetch');
+// A reply that announces the room's state resolves with the state the server sends right after
+// it; a state that follows no reply is pushed to onState.
+const pushedStates = [];
+client.onState = (pushed) => pushedStates.push(pushed);
+const deliver = (value, id) => {
+  for (const chunk of encodeReply(value, id)) client.commands.onmessage({ data: chunk });
+};
+const started = client.request('start', {}),
+  startId = JSON.parse(client.commands.sent.at(-1)).id;
+deliver({ status: 200, state: true }, startId);
+deliver(
+  { status: 200, body: { code: 'ROOM', rosterRevision: 0, rosterGroups: [], dollars: 1 } },
+  STATE_PUSH_ID,
+);
+assert.equal((await started).dollars, 1, 'the command resolves with the state after its reply');
+assert.equal(pushedStates.length, 0, 'that state is the reply, not a push');
+const joining = client.request('join', {}),
+  joinId = JSON.parse(client.commands.sent.at(-1)).id;
+deliver({ status: 200, body: { id: 'me' }, state: true }, joinId);
+deliver({ status: 200, body: { $patch: { o: { dollars: { $: 2 } } } } }, STATE_PUSH_ID);
+const joinedRoom = await joining;
+assert.equal(joinedRoom.id, 'me');
+assert.equal(joinedRoom.snapshot.dollars, 2, 'a reply with a body gets the state as its snapshot');
+deliver({ status: 200, body: { $patch: { o: { dollars: { $: 3 } } } } }, STATE_PUSH_ID);
+assert.equal(pushedStates.at(-1).dollars, 3, 'a state after no reply is pushed');
+const waiting = client.request('start', {}),
+  waitingId = JSON.parse(client.commands.sent.at(-1)).id;
+deliver({ status: 200, state: true }, waitingId);
+await Promise.resolve();
+client.onState = () => {};
 const state = {
   p: [0, 0, 0],
   q: [0, 0, 0, 1],
@@ -125,10 +156,11 @@ assert.equal(client.motion.sent.length, 1, 'drop congested movement');
 const pending = client.request('start', {});
 client.fail(Error('UDP lost'));
 await assert.rejects(pending, /UDP lost/);
+await assert.rejects(waiting, /UDP lost/, 'a command waiting for its state fails with the link');
 assert.equal(client.pending.size, 0);
 assert.equal(client.assembler.messages.size, 0);
 assert.equal(errors.length, 1);
-await assert.rejects(client.request('sync', {}), /indisponible/);
+await assert.rejects(client.request('start', {}), /indisponible/);
 assert.equal(fetches, 2, 'no HTTP fallback after failure');
 // A transient ICE 'disconnected' state must not end the game; a long one must.
 {

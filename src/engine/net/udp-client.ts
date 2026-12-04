@@ -42,6 +42,11 @@ interface PendingCommand {
   reject: (error: StatusError) => void;
   timer: Timer;
 }
+/** A command whose reply said that the room's state follows it. */
+interface AwaitedState {
+  resolve: (state: UdpReplyBody) => void;
+  reject: (error: StatusError) => void;
+}
 /** Batch entry before validation: checked field by field in receiveBatch(). */
 interface UncheckedBatchEntry {
   /** Motion index of the pilot in the room (snapshot `pilots[].motionIndex`). */
@@ -69,6 +74,8 @@ export class UdpClient {
   disconnectGrace: number;
   graceTimer: Timer | null;
   pending: Map<number, PendingCommand>;
+  /** Commands answered, waiting for the state the server sends right after their reply. */
+  awaitedStates: AwaitedState[];
   assembler: ReplyAssembler;
   seq: number;
   motionSeq: number;
@@ -113,6 +120,7 @@ export class UdpClient {
     this.disconnectGrace = disconnectGrace;
     this.graceTimer = null;
     this.pending = new Map();
+    this.awaitedStates = [];
     this.assembler = new ReplyAssembler();
     this.seq = 0;
     this.motionSeq = 0;
@@ -227,7 +235,11 @@ export class UdpClient {
       const reply = this.assembler.receive(packet);
       if (!reply) return;
       if (pushed) {
-        if (reply.status < 400 && reply.body) this.onState(reply.body);
+        if (reply.status >= 400 || !reply.body) return;
+        // The state right after a command's reply is that command's result.
+        const awaited = this.awaitedStates.shift();
+        if (awaited) awaited.resolve(reply.body);
+        else this.onState(reply.body);
         return;
       }
       const pending = this.pending.get(packet.id);
@@ -238,6 +250,14 @@ export class UdpClient {
         pending.reject(
           Object.assign(Error((reply.body as { error?: string }).error), { status: reply.status }),
         );
+      // The room's state follows the reply: the command resolves with it (as its body, or as the
+      // body's `snapshot` when the reply has one of its own, like `join`).
+      else if (reply.state)
+        this.awaitedStates.push({
+          resolve: (state) =>
+            pending.resolve(reply.body ? { ...reply.body, snapshot: state ?? undefined } : state),
+          reject: pending.reject,
+        });
       else pending.resolve(reply.body);
     } catch (error) {
       this.fail(error as Error);
@@ -452,6 +472,9 @@ export class UdpClient {
       p.reject(Error(this.lastError || 'Connexion UDP fermée.'));
     }
     this.pending.clear();
+    for (const awaited of this.awaitedStates)
+      awaited.reject(Error(this.lastError || 'Connexion UDP fermée.'));
+    this.awaitedStates = [];
     this.assembler.clear();
     this.commands?.close();
     this.motion?.close();

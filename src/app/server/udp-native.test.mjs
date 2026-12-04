@@ -47,10 +47,22 @@ async function client() {
   const assembler = new ReplyAssembler(),
     replies = new Map(),
     packets = [];
+  // A reply that announces the room's state gets it, as the browser does (UdpClient): as its
+  // body, or as its body's `snapshot`. The other states are pushed (STATE_PUSH_ID).
+  let awaitingState = null;
   commands.onMessage((raw) => {
     const p = JSON.parse(String(raw)),
       v = assembler.receive(p);
-    if (v) replies.set(p.id, v);
+    if (!v) return;
+    if (p.id !== STATE_PUSH_ID && v.state) awaitingState = { id: p.id, reply: v };
+    else if (p.id === STATE_PUSH_ID && awaitingState) {
+      const { id, reply } = awaitingState;
+      awaitingState = null;
+      replies.set(id, {
+        ...reply,
+        body: reply.body ? { ...reply.body, snapshot: v.body } : v.body,
+      });
+    } else replies.set(p.id, v);
   });
   // The server relays motion as shared binary batches (src/engine/net/motion-wire.ts).
   motion.onMessage((raw) => {

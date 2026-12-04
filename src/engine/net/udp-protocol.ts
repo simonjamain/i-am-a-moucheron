@@ -51,6 +51,8 @@ export interface ReplyPacket {
 /** A reassembled HTTP-like reply (`{ status, body }`). */
 export interface Reply {
   status: number;
+  /** The room's state follows this reply on the same channel (STATE_PUSH_ID). */
+  state?: boolean;
   body?: (WireSnapshot & { snapshot?: WireSnapshot }) | null;
   [key: string]: unknown;
 }
@@ -62,11 +64,9 @@ interface PendingReply {
 export class ReplyAssembler {
   messages: Map<number, PendingReply>;
   lastSnapshot: WireState | null;
-  lastAppliedId: number;
   constructor() {
     this.messages = new Map();
     this.lastSnapshot = null;
-    this.lastAppliedId = 0;
   }
   receive(packet: ReplyPacket | null | undefined): Reply | null {
     if (
@@ -100,23 +100,15 @@ export class ReplyAssembler {
     const reply: Reply = JSON.parse(
       Array.from({ length: m.count }, (_, i) => parts.get(i)).join(''),
     );
-    // Pushed states and new replies share the differential baseline in the order the server
-    // sent them. A replayed command can return an older snapshot: it never rolls the baseline
-    // backwards, new replies remain ordered by ID.
-    if (packet.id === STATE_PUSH_ID || packet.id > this.lastAppliedId) {
-      if (reply.status < 400 && reply.body) {
-        const snapshot: WireSnapshot = reply.body.snapshot || reply.body;
-        if (snapshot.rosterRevision !== undefined || Object.hasOwn(snapshot, '$patch'))
-          this.lastSnapshot = decodeSnapshotFromWire(snapshot, this.lastSnapshot);
-      }
-      if (packet.id !== STATE_PUSH_ID) this.lastAppliedId = packet.id;
-    }
+    // Room states arrive only pushed, decoded in the order the server sent them against the
+    // connection's differential baseline; replies carry no snapshot.
+    if (packet.id === STATE_PUSH_ID && reply.status < 400 && reply.body)
+      this.lastSnapshot = decodeSnapshotFromWire(reply.body, this.lastSnapshot);
     return reply;
   }
   clear(): void {
     this.messages.clear();
     this.lastSnapshot = null;
-    this.lastAppliedId = 0;
   }
 }
 export function udpCandidate(candidate: unknown): boolean {
