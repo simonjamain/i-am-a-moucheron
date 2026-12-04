@@ -1,5 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { JoinReply, RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { RoomCommandError } from '../../engine/net/room-command.ts';
+import type { UdpClientOptions } from '../../engine/net/udp-client.ts';
 import type * as THREE from 'three/webgpu';
 import { MAP } from '../../common/scale.ts';
 import { MotionTrack } from '../../engine/net/network.ts';
@@ -7,6 +9,13 @@ import { RECONNECT_AFTER_MS } from '../../engine/net/udp-protocol.ts';
 import { RECONNECT_WINDOW_MS } from '../../engine/net/udp-protocol.ts';
 import { UdpClient } from '../../engine/net/udp-client.ts';
 import { WsClient } from '../../engine/net/ws-client.ts';
+
+/** A command's reply, as far as its time stamps go: they keep the clock in step. */
+interface StampedReply {
+  now?: number;
+  receivedAt?: number;
+  snapshot?: { now?: number; receivedAt?: number };
+}
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface ConnectionContext {
@@ -26,7 +35,7 @@ export interface ConnectionContext {
   identityKey: string | null;
   joined: boolean;
   lastSnap: number;
-  readonly motionTracks: Map<any, any>;
+  readonly motionTracks: Map<string, MotionTrack>;
   readonly notify: (message: string, seconds?: number) => void;
   /** The connection to the server: UDP, or its TCP fallback. */
   peerMotion: UdpClient | null;
@@ -40,10 +49,13 @@ export interface ConnectionContext {
 }
 
 export function createConnection(ctx: ConnectionContext) {
-  function track(peer: any) {
-    if (!ctx.motionTracks.has(peer))
-      ctx.motionTracks.set(peer, new MotionTrack({ teleportDistance: MAP.metres(35) }));
-    return ctx.motionTracks.get(peer);
+  function track(peer: string): MotionTrack {
+    let motion = ctx.motionTracks.get(peer);
+    if (!motion) {
+      motion = new MotionTrack({ teleportDistance: MAP.metres(35) });
+      ctx.motionTracks.set(peer, motion);
+    }
+    return motion;
   }
   function networkStatus() {
     if (!ctx.snap) return;
@@ -67,20 +79,20 @@ export function createConnection(ctx: ConnectionContext) {
       (s?.error ? ' · ' + s.error : '');
   }
   async function openConnection() {
-    const open = async (Client: any, extra: any = {}) => {
+    const open = async (Client: typeof UdpClient, extra: UdpClientOptions = {}) => {
       const client = new Client({
         // A stuck connection is replaced by a fresh one well before the
         // server forgets this pilot (see reconnect()).
         disconnectGrace: RECONNECT_AFTER_MS,
-        onMotion: (peer: any, state: any, time: any, seq: any, captured: any) =>
-          track(peer).push(state, time, seq, 'relay', captured),
+        onMotion: (peer, state, time, seq, captured) =>
+          track(peer).push(state, time, seq, 'relay', captured ?? undefined),
         // The room's state, pushed by the server (src/app/server/session.ts).
-        onState: (state: any) => {
-          if (client !== ctx.peerMotion || !ctx.joined || ctx.vehicleBusy) return;
+        onState: (state) => {
+          if (!state || client !== ctx.peerMotion || !ctx.joined || ctx.vehicleBusy) return;
           state.receivedAt = performance.now();
           ctx.accept(state);
         },
-        onClose: (error: any) => {
+        onClose: (error) => {
           // A UDP attempt abandoned for the TCP fallback is not a lost game.
           if (client !== ctx.peerMotion) return;
           ctx.$('net').textContent = '● CONNEXION INTERROMPUE';
@@ -91,7 +103,7 @@ export function createConnection(ctx: ConnectionContext) {
       });
       try {
         return await client.connect();
-      } catch (error: any) {
+      } catch (error) {
         client.stop();
         throw error;
       }
@@ -100,18 +112,18 @@ export function createConnection(ctx: ConnectionContext) {
     if (ctx.transport === 'udp')
       try {
         return await open(UdpClient, { openTimeout: ctx.UDP_OPEN_MS });
-      } catch (error: any) {
-        udpError = error.message;
+      } catch (error) {
+        udpError = (error as Error).message;
       }
     try {
       const client = await open(WsClient);
       ctx.transport = 'tcp';
       return client;
-    } catch (error: any) {
-      throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + error.message);
+    } catch (error) {
+      throw Error((udpError ? 'UDP : ' + udpError + ' TCP : ' : '') + (error as Error).message);
     }
   }
-  async function api(path: any, body: any) {
+  async function api(path: string, body: object): Promise<unknown> {
     const sent = Date.now();
     if (path === 'join') {
       ctx.peerMotion?.stop();
@@ -120,7 +132,7 @@ export function createConnection(ctx: ConnectionContext) {
     }
     const client = ctx.peerMotion;
     if (!client) throw Error('Connexion au serveur absente.');
-    const v: any = await client.request(path, body);
+    const v = (await client.request(path, body)) as StampedReply;
     if (v.now) v.receivedAt = performance.now();
     if (v.snapshot?.now) v.snapshot.receivedAt = performance.now();
     const stamp = v.now || v.snapshot?.now;
@@ -142,20 +154,20 @@ export function createConnection(ctx: ConnectionContext) {
       while (ctx.joined && performance.now() < deadline) {
         ctx.$('net').textContent = '● RECONNEXION…';
         try {
-          const r = await api('join', {
+          const r = (await api('join', {
             name: ctx.$<HTMLInputElement>('name').value,
             appearance: ctx.appearancePicker.value,
             code: ctx.room,
             resumeKey: ctx.identityKey,
             resume: ctx.id,
-          });
+          })) as JoinReply;
           if (r.id !== ctx.id) throw Object.assign(Error('Session différente.'), { status: 410 });
           ctx.accept(r.snapshot, true);
           ctx.notify('Connexion rétablie', 2);
           return;
-        } catch (error: any) {
-          if (error.status === 410) break;
-          await new Promise((resolve: any) => setTimeout(resolve, wait));
+        } catch (error) {
+          if ((error as RoomCommandError).status === 410) break;
+          await new Promise((resolve) => setTimeout(resolve, wait));
           wait = Math.min(wait * 2, 2000);
         }
       }
@@ -164,12 +176,12 @@ export function createConnection(ctx: ConnectionContext) {
       ctx.reconnecting = false;
     }
   }
-  async function action(path: any, extra: any = {}) {
+  async function action(path: string, extra: object = {}): Promise<boolean> {
     try {
       ctx.accept(await api(path, { id: ctx.id, ...extra }));
       return true;
-    } catch (error: any) {
-      ctx.notify(error.message, 3);
+    } catch (error) {
+      ctx.notify((error as Error).message, 3);
       return false;
     }
   }

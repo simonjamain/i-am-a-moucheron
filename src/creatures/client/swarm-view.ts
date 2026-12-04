@@ -3,6 +3,7 @@
 // (src/waves/waves.ts). What its model is decides its systems: batched on the GPU or a scene
 // mesh, a walker that strides, a debug dummy that stays put, legs, wings, a flight cycle.
 // `models` indexes the models by roster index for impacts, sound, the HUD and the batches.
+import type { DebugEnemyKind } from '../../waves/waves.ts';
 import { Model } from '../../engine/render/model-component.ts';
 import type * as THREE from 'three/webgpu';
 import {
@@ -30,7 +31,8 @@ export interface InsectProfile {
   ground?: boolean;
   /** A debug dummy: where it was placed (truthy) instead of a flight. */
   dummy?: unknown;
-  debug?: boolean;
+  /** Placed by hand in the test room. */
+  debug?: DebugEnemyKind;
   travelSpeed?: number;
   speedMps?: number;
 }

@@ -22,6 +22,8 @@ export type RosterBalance = Pick<Balance, 'enemyHP' | 'enemySpeed'>;
  * One roster entry: a species profile copied onto a scheduled, routed enemy.
  * Server, clients and tests share this shape (snapshots carry it as is).
  */
+/** A test-room insect: a still dummy, or a live one that flies its route. */
+export type DebugEnemyKind = 'dummy' | 'live';
 export interface WaveEnemy extends RouteEnemy {
   id: number;
   type: EnemyType;
@@ -48,6 +50,8 @@ export interface WaveEnemy extends RouteEnemy {
   offspringOf?: number;
   swarmSize?: number;
   legacyCost?: number;
+  /** An insect placed by hand in the test room (src/app/client/debug-enemies.ts). */
+  debug?: DebugEnemyKind;
   debugFlock?: boolean;
   /** Debug-mode dummy (debug-enemies.ts): fixed pose once placed. */
   dummy?: { p: Vec3; dir: Vec3 };

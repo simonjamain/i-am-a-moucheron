@@ -24,7 +24,7 @@ export interface DeathSequenceContext {
 }
 
 export function createDeathSequence(ctx: DeathSequenceContext) {
-  function updateDeathSequence(deltaSeconds: any) {
+  function updateDeathSequence(deltaSeconds: number) {
     const d = ctx.deathSequence;
     if (!d) return;
     const t = (performance.now() - d.start) / 1000;
@@ -58,3 +58,6 @@ export function createDeathSequence(ctx: DeathSequenceContext) {
   }
   return { updateDeathSequence };
 }
+
+/** The functions this module gives the game. */
+export type DeathSequence = ReturnType<typeof createDeathSequence>;

@@ -19,6 +19,19 @@ import { entryStatus } from '../../waves/waves.ts';
 import { insectScale } from '../insect-status.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 
+/** An insect shot down, falling then fading on the floor. */
+export interface FallingCorpse {
+  model: THREE.Object3D;
+  /** A ground insect: it drops where it stands, without the falling sound. */
+  ground: boolean;
+  soundKey: string;
+  sounded: boolean;
+  landed: boolean;
+  materials: THREE.Material[];
+  age: number;
+  v: THREE.Vector3;
+}
+
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface EnemyFrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
@@ -27,7 +40,7 @@ export interface EnemyFrameContext {
   readonly currentRoster: () => WaveEnemy[];
   readonly disposeCorpse: Life['disposeCorpse'];
   entryNoticeWave: number;
-  readonly fallingEnemies: any[];
+  readonly fallingEnemies: FallingCorpse[];
   readonly groundMotion: GroundMotionTrack;
   readonly insect: (type?: string) => THREE.Group;
   readonly insectBoxes: () => InsectHitboxes | null;
@@ -46,7 +59,7 @@ export interface EnemyFrameContext {
 }
 
 export function createEnemyFrame(ctx: EnemyFrameContext) {
-  function enemies(now: any) {
+  function enemies(now: number) {
     const snap = ctx.snap;
     if (!snap) return;
     // Smoothed, monotonic server time: re-anchoring on each reply made swarms
@@ -71,12 +84,14 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
         insectStatus: ctx.insectStatus,
         camera: ctx.camera,
         damageOf: (index: number) => ctx.localEnemyDamage.get(index) || 0,
-        barScale: (profile: any) => insectScale(profile.type, 1, profile.size),
+        barScale: (profile) => insectScale(profile.type, 1, profile.size),
       },
-      (_index: number, _model: any, profile: any) => {
+      (index) => {
+        const enemy = roster[index];
         if (
-          entryStatus(profile, t) === 'in-flight' &&
-          !profile.debug &&
+          enemy &&
+          entryStatus(enemy, t) === 'in-flight' &&
+          !enemy.debug &&
           ctx.entryNoticeWave !== snap.wave
         ) {
           ctx.entryNoticeWave = snap.wave;
@@ -90,7 +105,7 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
         ? 'Ennemis restants'
         : 'Aucun ennemi restant';
   }
-  function fallEnemy(enemy: any) {
+  function fallEnemy(enemy: number) {
     let g = ctx.swarm.remove(enemy);
     if (!g) return;
     ctx.insectStatus.remove(enemy);
@@ -105,22 +120,23 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
       corpse.userData.velocity = g.userData.velocity;
       g = corpse;
     }
-    const clones = new Map();
-    g.traverse((o: any) => {
-      if (o.isMesh) {
-        if (!clones.has(o.material)) {
-          const m = o.material.clone();
-          m.transparent = true;
-          m.userData.fadeBase = m.opacity;
-          m.depthWrite = false;
-          clones.set(o.material, m);
-        }
-        o.material = clones.get(o.material);
+    const clones = new Map<THREE.Material, THREE.Material>();
+    g.traverse((part) => {
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      if (!mesh.isMesh) return;
+      let faded = clones.get(mesh.material);
+      if (!faded) {
+        faded = mesh.material.clone();
+        faded.transparent = true;
+        faded.userData.fadeBase = faded.opacity;
+        faded.depthWrite = false;
+        clones.set(mesh.material, faded);
       }
+      mesh.material = faded;
     });
     for (const material of g.userData.disposables || []) material.dispose();
     ctx.fallingEnemies.push({
-      g,
+      model: g,
       ground: !!ctx.currentRoster()[enemy]?.ground,
       soundKey: 'fall:' + ctx.snap?.wave + ':' + enemy,
       sounded: false,
@@ -132,49 +148,55 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
         .clampLength(0, MAP.metres(30))
         .multiplyScalar(0.4),
     });
-    while (ctx.fallingEnemies.length > 80) ctx.disposeCorpse(ctx.fallingEnemies.shift());
+    for (const oldest of ctx.fallingEnemies.splice(0, ctx.fallingEnemies.length - 80))
+      ctx.disposeCorpse(oldest);
   }
-  function updateFallingEnemies(deltaSeconds: any) {
-    for (let i = ctx.fallingEnemies.length - 1; i >= 0; i--) {
-      const c = ctx.fallingEnemies[i];
-      c.age += deltaSeconds;
-      if (!c.ground && !c.sounded) {
-        c.sounded = true;
+  function updateFallingEnemies(deltaSeconds: number) {
+    for (let corpseIndex = ctx.fallingEnemies.length - 1; corpseIndex >= 0; corpseIndex--) {
+      const corpse = ctx.fallingEnemies[corpseIndex];
+      corpse.age += deltaSeconds;
+      if (!corpse.ground && !corpse.sounded) {
+        corpse.sounded = true;
         if (!ctx.localPlayer.respawnAt)
-          ctx.sound.followOnce(c.soundKey, 'fall', c.g.position, { ref: 18 });
+          ctx.sound.followOnce(corpse.soundKey, 'fall', corpse.model.position, { ref: 18 });
       }
-      if (!c.ground && c.sounded && !ctx.localPlayer.respawnAt)
-        ctx.sound.moveFollowing(c.soundKey, c.g.position);
+      if (!corpse.ground && corpse.sounded && !ctx.localPlayer.respawnAt)
+        ctx.sound.moveFollowing(corpse.soundKey, corpse.model.position);
 
-      const previous = c.g.position.y;
-      c.v.y -= MAP.metres(REFERENCE.gravity) * deltaSeconds;
-      c.v.multiplyScalar(Math.exp(-0.35 * deltaSeconds));
-      c.g.position.addScaledVector(c.v, deltaSeconds);
+      const previous = corpse.model.position.y;
+      corpse.v.y -= MAP.metres(REFERENCE.gravity) * deltaSeconds;
+      corpse.v.multiplyScalar(Math.exp(-0.35 * deltaSeconds));
+      corpse.model.position.addScaledVector(corpse.v, deltaSeconds);
       // The top of whatever it falls onto, from just above where it was.
       const from = previous + INSECT_SCALE;
       const floor = Math.max(
         0,
-        ctx.solids()?.surfaceBelow(c.g.position.x, from, c.g.position.z, from + 1, 0) ?? 0,
+        ctx
+          .solids()
+          ?.surfaceBelow(corpse.model.position.x, from, corpse.model.position.z, from + 1, 0) ?? 0,
       );
-      if (c.g.position.y < floor + INSECT_SCALE * 0.25) {
-        c.g.position.y = floor + INSECT_SCALE * 0.25;
-        c.v.set(0, 0, 0);
-        if (!c.landed) {
-          c.landed = true;
-          ctx.sound.endFollowing(c.soundKey);
+      if (corpse.model.position.y < floor + INSECT_SCALE * 0.25) {
+        corpse.model.position.y = floor + INSECT_SCALE * 0.25;
+        corpse.v.set(0, 0, 0);
+        if (!corpse.landed) {
+          corpse.landed = true;
+          ctx.sound.endFollowing(corpse.soundKey);
         }
       } else {
-        c.g.rotation.x += deltaSeconds * 2.6;
-        c.g.rotation.z += deltaSeconds * 1.7;
+        corpse.model.rotation.x += deltaSeconds * 2.6;
+        corpse.model.rotation.z += deltaSeconds * 1.7;
       }
-      const opacity = Math.max(0, 1 - c.age / 4);
-      for (const material of c.materials)
+      const opacity = Math.max(0, 1 - corpse.age / 4);
+      for (const material of corpse.materials)
         material.opacity = (material.userData.fadeBase ?? 1) * opacity;
-      if (c.age >= 4) {
-        ctx.disposeCorpse(c);
-        ctx.fallingEnemies.splice(i, 1);
+      if (corpse.age >= 4) {
+        ctx.disposeCorpse(corpse);
+        ctx.fallingEnemies.splice(corpseIndex, 1);
       }
     }
   }
   return { enemies, fallEnemy, updateFallingEnemies };
 }
+
+/** The functions this module gives the game. */
+export type EnemyFrame = ReturnType<typeof createEnemyFrame>;

@@ -14,7 +14,6 @@ import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts
 import type { FleetView } from '../../vehicles/client/fleet-view.ts';
 import type { ContextHUD } from './hud.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { HEAVY } from '../../combat/armament.ts';
@@ -77,7 +76,7 @@ export interface HudFrameContext {
   readonly mouseDirection: THREE.Vector3;
   readonly nextHeavyTime: HeavyWeapons['nextHeavyTime'];
   placingEquipment: boolean;
-  readonly predictedReadyAt: (vehicle: Untyped, weapon: string) => any;
+  readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
   readonly radar: CanvasRenderingContext2D;
   readonly reloadHUD: ReloadHUD;
   readonly reloadNow: () => number;
@@ -142,7 +141,7 @@ export function createHudFrame(ctx: HudFrameContext) {
       gun.style.top = '50%';
       return;
     }
-    function place(el: any, direction: any) {
+    function place(el: HTMLElement, direction: THREE.Vector3) {
       if (ctx.airView()) {
         el.classList.remove('offscreen');
         el.style.left = '50%';
@@ -197,13 +196,13 @@ export function createHudFrame(ctx: HudFrameContext) {
       ctx.radar.lineTo(220, i);
       ctx.radar.stroke();
     }
-    function dot(p: any, c: any, r: any) {
+    function dot(p: { x: number; z: number }, c: string, r: number) {
       ctx.radar.fillStyle = c;
       ctx.radar.beginPath();
       ctx.radar.arc(110 + p.x / 0.04, 110 + (p.z / 0.04) * 0.88, r, 0, Math.PI * 2);
       ctx.radar.fill();
     }
-    for (const station of ctx.stations.filter((station: any) => station.kind === 'radar')) {
+    for (const station of ctx.stations.filter((station) => station.kind === 'radar')) {
       const x = 110 + station.x / 0.04,
         z = 110 + (station.z / 0.04) * 0.88;
       ctx.radar.strokeStyle = '#a1d7bd65';
@@ -294,15 +293,16 @@ export function createHudFrame(ctx: HudFrameContext) {
           })
         : null;
     ctx.contextHUD.update(model);
+    const reloading = ctx.localPlayer.vehicle;
     let arcs =
-      !modal && !ctx.localPlayer.respawnAt
+      !modal && !ctx.localPlayer.respawnAt && reloading
         ? seatReloads({
-            vehicle: ctx.localPlayer.vehicle,
+            vehicle: reloading,
             seat: ctx.localPlayer.seat ?? '',
             now: ctx.reloadNow(),
             fireRate: ctx.snap?.balance?.fireRate ?? 1,
             automaticCooldown: ctx.localPlayer.cooldown,
-            predicted: (weapon: any) => ctx.predictedReadyAt(ctx.localPlayer.vehicle, weapon),
+            predicted: (weapon) => ctx.predictedReadyAt(reloading, weapon),
             missileInFlight: !!ctx.activeMissile(),
           })
         : [];
@@ -380,7 +380,7 @@ export function createHudFrame(ctx: HudFrameContext) {
       if (status) alerts.push(status);
     }
     ctx.$('reserveAlerts').replaceChildren(
-      ...alerts.map((text: any) => {
+      ...alerts.map((text) => {
         const line = document.createElement('div');
         line.textContent = text;
         return line;
@@ -487,8 +487,8 @@ export function createHudFrame(ctx: HudFrameContext) {
     const carrier = tank.state.v,
       key = JSON.stringify([
         weapon,
-        direction.toArray().map((n: any) => Math.round(n * 100)),
-        carrier.map((n: any) => Math.round(n * 1000)),
+        direction.toArray().map((component) => Math.round(component * 100)),
+        carrier.map((component) => Math.round(component * 1000)),
         ctx.camera.fov,
         innerWidth,
         innerHeight,

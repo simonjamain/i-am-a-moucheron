@@ -243,3 +243,6 @@ export function createGunfire(ctx: GunfireContext) {
 export type FireBullet = ReturnType<typeof createGunfire>['bullet'];
 /** Puts a round in flight as is, past the player's ammunition checks. */
 export type EmitBullet = ReturnType<typeof createGunfire>['emitBullet'];
+
+/** The functions this module gives the game. */
+export type Gunfire = ReturnType<typeof createGunfire>;

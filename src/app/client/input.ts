@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { MotionTrack } from '../../engine/net/network.ts';
+import type { PurgatoryPost } from '../../purgatory/client/purgatory-frame.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Purchase } from '../../economy/client/purchase.ts';
 import type { Boarding } from '../../vehicles/client/boarding.ts';
@@ -25,7 +27,6 @@ import type { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
 import type { DebugTools } from './debug-tools.ts';
 import type { ContextHUD } from './hud.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { crewPostOf } from '../../combat/client/crew-posts.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -55,7 +56,7 @@ export interface InputContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly action: RoomAction;
-  aimedPurgatory: Untyped;
+  aimedPurgatory: PurgatoryPost | null;
   readonly airView: () => boolean;
   readonly api: RoomApi;
   readonly appearancePicker: {
@@ -128,7 +129,7 @@ export interface InputContext {
   readonly toggleBank: () => void;
   readonly toggleShop: () => void;
   readonly topCursor: TopCursor;
-  readonly track: (peer: any) => any;
+  readonly track: (peer: string) => MotionTrack;
   readonly turretAim: {
     yaw: number;
     pitch: number;
@@ -143,7 +144,7 @@ export interface InputContext {
 }
 
 export function createInput(ctx: InputContext) {
-  function onCanvasPointermove(e: any) {
+  function onCanvasPointermove(e: PointerEvent) {
     if (ctx.groundView.pointer !== e.pointerId || !ctx.groundActive()) return;
     if (
       (ctx.localPlayer.turret >= 0 ||
@@ -175,7 +176,7 @@ export function createInput(ctx: InputContext) {
     ctx.groundView.x = e.clientX;
     ctx.groundView.y = e.clientY;
   }
-  function onWindowPointermove(event: any) {
+  function onWindowPointermove(event: PointerEvent) {
     if (ctx.groundDefenseUI.radial) {
       ctx.groundDefenseUI.moveWheel(event.movementX, event.movementY);
       return;
@@ -240,7 +241,7 @@ export function createInput(ctx: InputContext) {
       );
     }
   }
-  function onCanvasMousedown(event: any) {
+  function onCanvasMousedown(event: MouseEvent) {
     if (
       ctx.placingEquipment &&
       ctx.canCapture() &&
@@ -290,7 +291,7 @@ export function createInput(ctx: InputContext) {
     )
       ctx.mouseFire = true;
   }
-  function onCanvasWheel(e: any) {
+  function onCanvasWheel(e: WheelEvent) {
     if (ctx.castorTopView() && ctx.controlFocus.active && ctx.canCapture()) {
       e.preventDefault();
       ctx.localPlayer.topViewHeight = zoomTopView(ctx.localPlayer.topViewHeight, e.deltaY);
@@ -334,7 +335,7 @@ export function createInput(ctx: InputContext) {
       1,
     );
   }
-  async function onFormSubmit(e: any) {
+  async function onFormSubmit(e: SubmitEvent) {
     e.preventDefault();
     ctx.$<HTMLButtonElement>('join').disabled = true;
     ctx.$('error').textContent = 'Connexion au salon…';
@@ -376,13 +377,13 @@ export function createInput(ctx: InputContext) {
         .copy(ctx.me.position)
         .add(new THREE.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
       ctx.captureMouse();
-    } catch (err: any) {
-      ctx.$('error').textContent = err.message;
+    } catch (err) {
+      ctx.$('error').textContent = (err as Error).message;
     } finally {
       ctx.$<HTMLButtonElement>('join').disabled = false;
     }
   }
-  function onWindowKeydown(event: any) {
+  function onWindowKeydown(event: KeyboardEvent) {
     if (
       ctx.$<HTMLDialogElement>('changelogDialog').open ||
       ctx.$<HTMLDialogElement>('waveCouncil').open
@@ -423,8 +424,9 @@ export function createInput(ctx: InputContext) {
       return;
     }
     if (
-      ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) ||
-      event.target.isContentEditable ||
+      (event.target instanceof HTMLElement &&
+        (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) ||
+          event.target.isContentEditable)) ||
       event.metaKey ||
       event.altKey
     )
