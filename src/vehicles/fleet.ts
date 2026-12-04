@@ -242,11 +242,14 @@ export const VEHICLE_PROFILES: Readonly<Record<string, VehicleProfile>> = VEHICL
 // Bombers: the pilot flies and drops bombs but has no machine gun.
 export const isBomber = (type: string): boolean => type === 'bomber' || type === 'medbomber';
 // Rotorcraft flight (H2 and Castor volant) and mobile support (both Castor).
-export const isRotorcraft = (type: string): boolean => !!PROFILES[type]?.helicopter;
+export const isRotorcraft = (type: string | undefined): boolean =>
+  type !== undefined && !!PROFILES[type]?.helicopter;
 export const isSupportVehicle = (type: string): boolean => !!PROFILES[type]?.support;
 export const isPassengerSeat = (seat: string | null | undefined): boolean =>
   /^passenger[1-3]$/.test(seat || '');
-export const vehicleMaxHP = (type: string): number => PROFILES[type]?.maxHP || 100;
+/** A vehicle's hull points; a player on foot (no type) has 100. */
+export const vehicleMaxHP = (type: string | undefined): number =>
+  (type === undefined ? undefined : PROFILES[type]?.maxHP) || 100;
 
 // Seconds between two pilot machine-gun rounds (0.06 s on the light fighters).
 export const PILOT_FIRE_INTERVAL = 0.06;

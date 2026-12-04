@@ -7,7 +7,6 @@ import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { FlightTuning } from '../flight-tuning.ts';
 import type { FleetView } from './fleet-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import type { DrivenState } from './fleet-view.ts';
 import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
@@ -42,7 +41,7 @@ export interface PilotStepContext {
   readonly keys: Record<string, boolean>;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
   mouseFire: boolean;
   office: ReturnType<typeof createOffice>;

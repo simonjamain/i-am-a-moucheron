@@ -1,7 +1,7 @@
 // The player of this browser: its controls and situation, held by the client's `game`
 // (src/app/client/client.ts) and read by most client systems.
 import type { Shell } from '../combat/armament.ts';
-import type { Untyped } from '../common/types.ts';
+import type { SnapshotVehicleRecord } from '../common/room-snapshot.ts';
 
 /** The local player's controls and situation (seat, views, aim), read by most systems. */
 export interface LocalPlayer {
@@ -25,7 +25,7 @@ export interface LocalPlayer {
   shooting: boolean;
   damageCd: number;
   /** The vehicle this player is in, as the last snapshot gives it. */
-  vehicle: Untyped;
+  vehicle: SnapshotVehicleRecord | null;
   seat: string | null;
   turret: number;
   onFoot: boolean;

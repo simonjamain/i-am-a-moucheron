@@ -90,7 +90,7 @@ export interface SnapshotAcceptContext {
   localEnemyDamage: Map<number, number>;
   localKills: Set<number>;
   readonly localPlayer: LocalPlayer;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly motionTracks: Map<any, any>;
   readonly networkStatus: () => void;
   readonly notify: (message: string, seconds?: number) => void;

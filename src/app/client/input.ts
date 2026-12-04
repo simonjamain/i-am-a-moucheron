@@ -102,7 +102,7 @@ export interface InputContext {
   readonly keys: Record<string, boolean>;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
   mouseFire: boolean;
   readonly notify: (message: string, seconds?: number) => void;
@@ -622,7 +622,7 @@ export function createInput(ctx: InputContext) {
     }
     // R changes the tank gun's shell (HE ↔ AP); it never kills (former test shortcut).
     if (code === 'KeyR' && !event.repeat && crewPostOf(ctx.localPlayer)?.shells) {
-      const ammo = ctx.localPlayer.vehicle.supplies?.ammo || {};
+      const ammo = ctx.localPlayer.vehicle?.supplies.ammo || {};
       ctx.localPlayer.selectedShell =
         availableShell(ammo, ctx.localPlayer.selectedShell === 'he' ? 'ap' : 'he') ||
         ctx.localPlayer.selectedShell;
