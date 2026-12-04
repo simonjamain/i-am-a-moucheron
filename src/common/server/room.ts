@@ -14,7 +14,7 @@ import {
   type System,
 } from '../../engine/ecs/ecs.ts';
 import type { SwarmPose, WaveEnemy, WavePlan } from '../../waves/waves.ts';
-import { newArena, type Arena } from '../../office/walk-arena.ts';
+import { newArena } from '../../office/walk-arena.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
 import type { RoomEffect, RoomState } from '../room-snapshot.ts';
 import type { Preparation } from '../../waves/preparation.ts';

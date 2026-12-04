@@ -16,7 +16,8 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
   passe par Vite en mode middleware.
 - **Vérification** : `npm run typecheck` (`tsc`, aucune émission). `tsconfig.json`
   ne contrôle que les `.ts` ; les `.js` restants sont lus pour l'inférence
-  (`allowJs`) sans être vérifiés (`checkJs: false`).
+  (`allowJs`) sans être vérifiés (`checkJs: false`). Mode `strict`, et
+  `noUnusedLocals` : une importation ou une variable qui ne sert plus se supprime.
 - `scripts/test-typescript.mjs` (dans `npm test`) exécute `tsc`, interdit un même
   module en `.js` et `.ts` et vérifie que chaque asset servi depuis un `.ts` est du
   JavaScript valide.

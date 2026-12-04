@@ -12,6 +12,7 @@
     "verbatimModuleSyntax": true,
     "strict": true,
     "noImplicitOverride": true,
+    "noUnusedLocals": true,
     "noFallthroughCasesInSwitch": true,
     "allowJs": true,
     "checkJs": false,

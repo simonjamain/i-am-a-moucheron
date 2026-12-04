@@ -23,7 +23,6 @@ import {
   isFiniteNumber,
   isInteger,
   isKeyOf,
-  isSafeInteger,
   isVector,
   type Received,
 } from '../../engine/net/received.ts';

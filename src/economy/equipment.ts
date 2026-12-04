@@ -236,7 +236,6 @@ export function supportedPlacement(
     height = MAP.metres(profile ? 4 : kind === 'refuel' ? 6.3 : (dca?.height ?? 3.2));
   const angle = Number.isFinite(point.angle) ? (point.angle as number) : 0;
   const rx = Math.abs(Math.cos(angle)) * localRx + Math.abs(Math.sin(angle)) * localRz;
-  const rz = Math.abs(Math.sin(angle)) * localRx + Math.abs(Math.cos(angle)) * localRz;
   const query: FootprintQuery = {
     x: point.x,
     y: point.y,

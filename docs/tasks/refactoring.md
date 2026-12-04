@@ -75,7 +75,7 @@ travaillent de façon cadrée.
      Ces deux points changent ce que les joueurs voient bouger : ils se vérifient en jouant, avec
      l'utilisateur. L'étape 3 avance en attendant.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
-   environ 150 `any`, presque tous côté client, et 55 `Untyped` ; branches `kind ===`
+   environ 105 `any`, presque tous côté client, et 35 `Untyped` ; branches `kind ===`
    restantes, vers des tables ou des composants ; noms d'une lettre, module par module avec
    leur typage. Côté serveur, restent ouverts les enregistrements que l'étape 2 refait
    (`PilotState`, `VehicleMotionState`).

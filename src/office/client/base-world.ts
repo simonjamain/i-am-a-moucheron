@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { WalkBody } from '../walk-arena.ts';
 import type { Boarding } from '../../vehicles/client/boarding.ts';
 import type { Arena } from '../walk-arena.ts';
 import type { RoomAction } from '../../engine/net/room-command.ts';
@@ -50,7 +51,7 @@ export interface BaseWorldContext {
   readonly remoteBodies: (arena: Untyped, scene: 'base' | 'soul') => void;
   readonly renderPaper: () => void;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
-  readonly selfBase: () => any;
+  readonly selfBase: () => WalkBody | undefined;
   shotSequence: number;
   snap: RoomSnapshot | null;
   readonly sound: GameSound;

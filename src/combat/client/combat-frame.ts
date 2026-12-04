@@ -1,9 +1,9 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { PurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
 import type { EmitBullet } from './gunfire.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import { deckWalker } from '../../office/base.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
-import type { SkyHit } from '../sky-targets.ts';
 import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { WaveEnemy } from '../../waves/waves.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
@@ -87,9 +87,9 @@ export interface CombatFrameContext {
   /** Other players' heavy projectiles, flown here from their launch record. */
   readonly remoteFlights: Map<string, Launch>;
   readonly remoteMotion: (pilot: Pilot) => MotionState;
-  readonly reportSkyHits: (shot: unknown, targets: SkyHit[]) => void;
+  readonly reportSkyHits: PurgatoryFrame['reportSkyHits'];
   readonly serverClock: ServerClock;
-  readonly skyBlastHits: (point: THREE.Vector3, radius: number) => SkyHit[];
+  readonly skyBlastHits: PurgatoryFrame['skyBlastHits'];
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
   stations: EquipmentStation[];

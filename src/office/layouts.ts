@@ -130,21 +130,6 @@ export interface DoorSpec {
   wall: 'left' | 'right' | 'back';
   at: number;
 }
-const furn = (
-  kind: FurnitureKind,
-  x: number,
-  z: number,
-  w: number,
-  d: number,
-  label = '',
-): Furniture => ({
-  kind,
-  x,
-  z,
-  w,
-  d,
-  label,
-});
 /** Ellipse [cx, cz, rx, rz] that flyers lap before heading for the bin. */
 export type Circuit = [cx: number, cz: number, rx: number, rz: number];
 /** Hand-made aerial waypoint [x, z] with an optional height. */

@@ -26,7 +26,6 @@ export function tankSight(
   observation: TankObservation | null = null,
 ): TankSight {
   mount.updateWorldMatrix(true, true);
-  const muzzle: THREE.Vector3 = mount.userData.muzzle.getWorldPosition(new THREE.Vector3());
   const coax: THREE.Vector3 = mount.userData.coaxMuzzle.getWorldPosition(new THREE.Vector3());
   if (observation) {
     const center = mount.getWorldPosition(new THREE.Vector3()).addScaledVector(up, ACTOR_UNIT * 2);

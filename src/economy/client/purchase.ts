@@ -1,6 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import type { RoomApi } from '../../engine/net/room-command.ts';
-import type { BodyMotion, OwnBodyReport } from '../../office/walk-arena.ts';
+import type { OwnBodyReport } from '../../office/walk-arena.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';

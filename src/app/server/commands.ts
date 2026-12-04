@@ -6,7 +6,7 @@ import {
   isFiniteNumber,
   type Received,
 } from '../../engine/net/received.ts';
-import { crewOf, playerById } from '../../player/server/room-players.ts';
+import { crewOf } from '../../player/server/room-players.ts';
 // The commands a player sends to the room (Game.command): one handler per path. A handler
 // that answers at once returns { reply }; otherwise the room's state follows the reply.
 import type { Room } from '../../common/server/room.ts';

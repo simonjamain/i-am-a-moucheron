@@ -2,6 +2,10 @@
 // accessors to constants and functions. The modules moved out of client.ts read it through
 // their context (docs/code-structure.md). Fields will leave it as their domain becomes ECS
 // entities and components of the client world (docs/ecs.md).
+import type { PaperSubmission } from '../../economy/client/economy-frame.ts';
+import type { SeatRequest } from '../../vehicles/room-vehicle.ts';
+import type { PlacementPoint } from '../../economy/equipment.ts';
+import type { PurgatoryPost } from '../../purgatory/client/purgatory-frame.ts';
 import type { ObservationRealm } from '../../player/client/life.ts';
 import type { Arena } from '../../office/walk-arena.ts';
 import type { AimedPost } from '../../vehicles/client/post-aim.ts';
@@ -95,7 +99,7 @@ export interface ClientState {
   stations: EquipmentStation[];
   aimedPost: AimedPost | null;
   shownPost: string | null;
-  aimedPurgatory: Untyped;
+  aimedPurgatory: PurgatoryPost | null;
   crewRenderKey: string;
   reticleKey: string;
   skyView: boolean;
@@ -117,17 +121,17 @@ export interface ClientState {
   paperLingerUntil: number;
   paperLingerTimer: ReturnType<typeof setTimeout> | 0;
   paperSuppressed: boolean;
-  paperSubmission: Untyped;
+  paperSubmission: PaperSubmission | null;
   signatureForm: number;
   signaturePoints: Untyped[];
   signaturePointer: number | null;
-  activeTransfer: Untyped;
+  activeTransfer: SeatRequest | null;
   // Purchases and placement
   purchaseBusy: boolean;
   placementKind: string;
   placingEquipment: boolean;
-  placementCandidate: Untyped;
+  placementCandidate: PlacementPoint | null;
   placementToken: string | null;
-  ghost: Untyped;
+  ghost: THREE.Object3D;
   shopThumbs: ShopThumbnails | undefined;
 }

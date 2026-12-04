@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Boarding } from './boarding.ts';
 import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
@@ -53,7 +54,7 @@ export interface PostAimContext {
   readonly postRay: THREE.Raycaster;
   readonly postSelection: SelectionOutline;
   readonly purchaseUI: PurchaseUI;
-  readonly selfBase: () => any;
+  readonly selfBase: () => WalkBody | undefined;
   shownPost: string | null;
   snap: RoomSnapshot | null;
   readonly stationSphere: Boarding['stationSphere'];

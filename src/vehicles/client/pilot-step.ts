@@ -16,7 +16,6 @@ import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLANE_CRASH_IMPACT } from '../plane-physics.ts';
 import * as THREE from 'three/webgpu';
 import { TANK_MG } from '../../combat/armament.ts';
-import { VEHICLES } from '../fleet.ts';
 import { advanceAutomaticFire } from '../../combat/salvos.ts';
 import { airplaneSteering } from '../../common/control-focus.ts';
 import { flightInput } from '../../common/control-focus.ts';
