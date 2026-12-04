@@ -4,7 +4,7 @@ import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { IMPACT_GRACE_MS } from '../../combat/server/ordnance.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
-import { inFlight } from '../../combat/server/ordnance.ts';
+import { inFlight, land, launch, launchOf } from '../../combat/server/ordnance.ts';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 import { applyGroundChange, registerFortification } from '../../defenses/server/structures.ts';
 
@@ -39,13 +39,13 @@ const fire = (shot) =>
   });
 // 1. A launch is recorded, not simulated by the server.
 fire('one');
-const record = inFlight(r.world).find((s) => s.shot === 'one');
-const launch = structuredClone(record);
+const flight = () => launchOf(r.world, shooter.id, 'one');
+const launched = structuredClone(flight());
 now += 2000;
 game.advance(r);
 assert.deepEqual(
   inFlight(r.world).find((s) => s.shot === 'one'),
-  launch,
+  launched,
   'the server does not fly it',
 );
 assert.equal(r.effects.filter((effect) => effect.shot === 'one').length, 0);
@@ -60,15 +60,18 @@ const bounced = {
   bounces: 1,
 };
 command(friend, 'heavy-bounce', bounced);
-assert.equal(record.bounces, undefined, "only the shooter's report counts");
+assert.equal(flight().bounces, undefined, "only the shooter's report counts");
+const before = flight();
 command(shooter, 'heavy-bounce', bounced);
-assert.deepEqual([record.p, record.v, record.bounces], [[0.1, 0.2, 0.3], [1, 2, 3], 1]);
+assert.deepEqual([flight().p, flight().v, flight().bounces], [[0.1, 0.2, 0.3], [1, 2, 3], 1]);
+assert.equal(before.bounces, undefined, 'a ricochet restarts the flight with a new record');
 command(shooter, 'heavy-bounce', { ...bounced, p: [9, 9, 9], bounces: 1 });
-assert.deepEqual(record.p, [0.1, 0.2, 0.3], 'a repeated or older bounce is ignored');
+assert.deepEqual(flight().p, [0.1, 0.2, 0.3], 'a repeated or older bounce is ignored');
 assert.throws(() => command(shooter, 'heavy-bounce', { ...bounced, bounces: 2, v: [1, NaN, 3] }));
 command(shooter, 'heavy-bounce', { ...bounced, shot: 'unknown', bounces: 3 });
-Object.assign(record, launch);
-delete record.bounces;
+// The shell starts again, fired during wave 1.
+land(r.world, flight());
+launch(r.world, { ...launched, wave: 1 });
 // 2. Combat: an enemy, a friend's vehicle and a friend on foot in the report.
 Object.assign(r, { phase: 'combat', wave: 1, started: now, next_wave_at: 0 });
 r.upcomingPlan = r.preparation = null;
@@ -87,7 +90,6 @@ r.plan = {
     },
   ),
 };
-record.wave = 1;
 const vehicle = [...roomVehicles(r.world)][0];
 const report = {
   shot: 'one',
@@ -100,9 +102,9 @@ const report = {
 };
 // Another player cannot report this shell.
 command(friend, 'heavy-impact', report);
-assert.ok(inFlight(r.world).includes(record), "only the shooter's report counts");
+assert.ok(flight(), "only the shooter's report counts");
 command(shooter, 'heavy-impact', report);
-assert.ok(!inFlight(r.world).includes(record), 'the launch ends with its impact');
+assert.equal(flight(), undefined, 'the launch ends with its impact');
 assert.equal(
   r.effects.filter((effect) => effect.shot === 'one' && effect.kind === 'blast').length,
   1,

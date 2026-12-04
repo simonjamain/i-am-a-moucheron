@@ -41,6 +41,7 @@ travaillent de façon cadrée.
   `Durability`, `Magazine`, `AutoTurret`, `Falling`) ; la règle de construction juge sans
   rien changer, le serveur applique. Colis et postes d'équipement aussi (`Dropped`,
   `ParcelFall`, `Station`) ; un canon anti-matériel est une seule entité, construction et poste.
+  Un lancement d'arme lourde ne change jamais : un rebond en pose un nouveau.
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
   `setOwner`), essaim et âmes, avec un composant `Model`.
 
@@ -49,12 +50,12 @@ travaillent de façon cadrée.
 1. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
    minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
    pour ce qui n'est pas une donnée (modèle Three, corps Rapier) et pour ce qui ne change pas.
-   Les fiches rangées dans un `Refs` (`Vehicle`, `Queued`, `Launched`, `Snapshot`) se
-   décomposent à mesure que des systèmes les parcourent.
+   Les fiches rangées dans un `Refs` (`Vehicle`, `Queued`, `Snapshot`) se décomposent à
+   mesure que des systèmes les parcourent.
 2. **Le serveur envoie l'état.** Il pousse l'instantané JSON de la salle à chaque connexion,
    et derrière la réponse d'une commande ([état poussé](../udp-server.md#état-poussé)).
    Reste, domaine par domaine, le monde ECS comme seule copie de l'état de la salle (fait :
-   défenses au sol, colis, postes d'équipement ; à faire : armes lourdes, âmes et corps qui
+   défenses au sol, colis, postes d'équipement, armes lourdes ; à faire : âmes et corps qui
    marchent au bureau et au purgatoire, engins en dernier), puis ce qui bouge en colonnes
    envoyées en binaire par deltas acquittés (`src/engine/ecs/ecs-replication.ts`), les
    événements rares (construction, tir, livraison) en JSON fiable.
