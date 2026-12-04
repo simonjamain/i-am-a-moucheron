@@ -23,7 +23,7 @@ export interface Walker extends WalkerBody {
   vx: number;
   vz: number;
   /** Radius in actor units. */
-  r: number;
+  radius: number;
   grounded?: boolean;
 }
 export interface WalkerImpact {
@@ -124,7 +124,7 @@ export function stepWalker(
   const last = resolved.get(body),
     swept = !!last && Math.hypot(x - last.x, z - last.z) < TELEPORT,
     from = { x: swept ? last.x : x, y: body.y, z: swept ? last.z : z };
-  const shape = walkerShape(body.r * frame.unit);
+  const shape = walkerShape(body.radius * frame.unit);
   // A body placed at floor level (spawn, teleport) is first set on the surface below it.
   if (!swept && body.grounded === true) from.y = world.settle(from, shape);
   const delta = { x: x - from.x, y: 0, z: z - from.z };

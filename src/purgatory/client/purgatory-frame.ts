@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { InPurgatory, walkersOf, type WalkBody } from '../../office/walk-arena.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { PurgatoryScene } from './purgatory-scene.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { XYZ } from '../../common/types.ts';
@@ -13,7 +15,7 @@ import { ENEMY_TYPES } from '../../waves/waves.ts';
 import { MAP } from '../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
 import { PostHighlight } from '../../vehicles/post-highlight.ts';
-import { STAFF_ROLES } from '../purgatory-queue.ts';
+import { STAFF_ROLES, type StaffRole } from '../purgatory-queue.ts';
 import { SkyTargets, type SkyTarget } from '../../combat/sky-targets.ts';
 import type { InsectId } from '../../creatures/insect-hitboxes.ts';
 import * as THREE from 'three/webgpu';
@@ -31,6 +33,8 @@ import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface PurgatoryFrameContext {
+  readonly clientWorld: GameWorld;
+  readonly selfSoul: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly ANIMATED_QUEUE: number;
   readonly accept: (reply: any, force?: any) => void;
@@ -107,7 +111,7 @@ export interface PurgatoryFrameContext {
   readonly souls: SoulView;
   readonly sound: GameSound;
   spectating: boolean;
-  readonly staffStatus: (arena: Untyped, view: Untyped, now: number, keep: Untyped) => void;
+  readonly staffStatus: (view: Untyped, now: number, keep: Untyped) => void;
   readonly vipSelf: () => any;
   readonly walkerSteps: (body: Untyped, speed: number, at: XYZ, key: string, ref?: number) => void;
   readonly walkers: () => WalkerWorld;
@@ -266,21 +270,22 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     };
   }
   function jumpPurgatory() {
-    const self = ctx.soulArena?.bodies.find(
-      (body: any) => body.kind === 'player' && body.entity === ctx.id && !body.gone,
-    );
+    const self = ctx.selfSoul();
     return !!self && jumpWalker(self);
   }
   function physicalPurgatory(deltaSeconds: any, now: any) {
     if (!ctx.soulArena || !ctx.snap) return;
-    const self = ctx.soulArena.bodies.find(
-      (body: any) => body.kind === 'player' && body.entity === ctx.id && !body.gone,
-    );
+    const self = ctx.selfSoul();
     if (!self) return;
     self.input = soulIntent();
     self.inputAt = ctx.soulArena.time;
     ctx.remoteBodies(ctx.soulArena, 'soul');
-    advancePurgatory(ctx.soulArena, ctx.soulArena.time + deltaSeconds * 1000, ctx.id);
+    advancePurgatory(
+      ctx.clientWorld,
+      ctx.soulArena,
+      ctx.soulArena.time + deltaSeconds * 1000,
+      ctx.id,
+    );
     stepWalker(self, deltaSeconds, ctx.walkers(), PURGATORY_FRAME);
 
     ctx.soulBody = { x: self.x, z: self.z, vx: self.vx, vz: self.vz, face: self.face };
@@ -291,28 +296,27 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
           soulImpact(event);
       }
     // Saint Pierre walks behind the counter to the window he serves.
-    const served = deskOccupant(ctx.soulArena);
+    const served = deskOccupant(ctx.clientWorld, ctx.soulArena);
     ctx.purgatory.update(deltaSeconds, now, {
       saintX: saintWindowX(served),
-      vip: !!self.vip,
+      vip: self.vip,
       servedAt: served ? { x: served.x, z: served.z } : null,
       stamping: served?.kind === 'enemy' && served.served > 0,
-      ...staffSouls(ctx.soulArena),
+      ...staffSouls(),
     });
     ctx.souls.update(
-      ctx.soulArena.bodies,
-      (body: any) => !body.gone && !isStaff(body.enemyType),
+      (body) => !body.gone && !isStaff(body.enemyType),
       ctx.id,
       'inside',
       deltaSeconds,
       soulFrame(now, ctx.purgCamera),
     );
     const statusKeep = new Set<InsectId>(
-      ctx.soulArena.bodies
-        .filter((body: any) => body.kind === 'enemy' && !body.gone)
-        .map((b: any) => b.id),
+      walkersOf(ctx.clientWorld, InPurgatory)
+        .filter((body) => body.kind === 'enemy' && !body.gone)
+        .map((body) => body.id),
     );
-    ctx.staffStatus(ctx.soulArena, ctx.purgCamera, now, statusKeep);
+    ctx.staffStatus(ctx.purgCamera, now, statusKeep);
     ctx.soulStatus.keep(statusKeep);
     const rendered =
       ctx.souls.models.get(self.id)?.position || new THREE.Vector3().copy(ctx.purgWorld(self));
@@ -321,10 +325,11 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   }
   // Targets of shots in Saint Pierre's sky (docs/purgatory-sky.md), drawn only there.
   function purgatoryTargets(): SkyTarget[] {
-    if (!ctx.skyView || !ctx.snap?.arena) return [];
+    if (!ctx.skyView || !ctx.soulArena) return [];
     const u = PURGATORY_FRAME.unit,
-      out: SkyTarget[] = [];
-    for (const body of ctx.snap.arena.bodies) {
+      out: SkyTarget[] = [],
+      bodies = walkersOf(ctx.clientWorld, InPurgatory);
+    for (const body of bodies) {
       if (body.gone || body.kind !== 'enemy' || isStaff(body.enemyType)) continue;
       const g = ctx.souls.models.get(body.id);
       const c = g
@@ -333,8 +338,8 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       out.push({ kind: 'soul', key: body.id, center: c.toArray(), radius: 0.8 * u, staff: false });
     }
     for (const role of STAFF_ROLES) {
-      const soul = ctx.snap.arena.bodies.find((body: any) => !body.gone && body.enemyType === role);
-      if (!soul && ctx.snap.staff?.[role]?.down) continue;
+      const soul = bodies.find((body) => !body.gone && body.enemyType === role);
+      if (!soul && ctx.snap?.staff?.[role]?.down) continue;
       const c = (role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard)
         .getWorldPosition(new THREE.Vector3())
         .add(new THREE.Vector3(0, 1.3 * u, 0));
@@ -401,37 +406,40 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     return outer;
   }
   /** Saint Pierre's and the guard's souls in the queue, when killed (docs/purgatory-sky.md). */
-  function staffSouls(arena: any) {
-    const soul = (role: any) => {
-      const b = arena?.bodies.find((body: any) => !body.gone && body.enemyType === role);
-      return b ? { x: b.x, z: b.z, face: b.face } : null;
+  function staffSouls() {
+    const soul = (role: StaffRole) => {
+      const body = walkersOf(ctx.clientWorld, InPurgatory).find(
+        (body) => !body.gone && body.enemyType === role,
+      );
+      return body ? { x: body.x, z: body.z, face: body.face } : null;
     };
     return { saintSoul: soul('saint'), guardSoul: soul('vipGuard') };
   }
   function observedPurgatory(deltaSeconds: any) {
-    const arena = ctx.snap?.arena;
-    const served = arena ? deskOccupant(arena) : null;
+    const arena = ctx.soulArena;
+    const served = arena ? deskOccupant(ctx.clientWorld, arena) : null;
     ctx.purgatory.update(deltaSeconds, performance.now(), {
       saintX: saintWindowX(served),
       vip: false,
       servedAt: served ? { x: served.x, z: served.z } : null,
       stamping: served?.kind === 'enemy' && served.served > 0,
-      ...staffSouls(arena),
+      ...staffSouls(),
     });
     const view = ctx.spectating && ctx.observationCamera ? ctx.observationCamera : ctx.camera;
     // Saint Pierre and the guard walk as themselves (purgatory.update).
     ctx.souls.update(
-      arena?.bodies || [],
-      (body: any) => body.entity !== ctx.id && !body.gone && !isStaff(body.enemyType),
+      (body) => !!arena && body.entity !== ctx.id && !body.gone && !isStaff(body.enemyType),
       ctx.id,
       'watched',
       deltaSeconds,
       soulFrame(performance.now(), view),
     );
     const keep = new Set<InsectId>(
-      (arena?.bodies || []).filter((b: any) => b.kind === 'enemy' && !b.gone).map((b: any) => b.id),
+      walkersOf(ctx.clientWorld, InPurgatory)
+        .filter((body) => body.kind === 'enemy' && !body.gone)
+        .map((body) => body.id),
     );
-    ctx.staffStatus(arena, view, performance.now(), keep);
+    ctx.staffStatus(view, performance.now(), keep);
     ctx.soulStatus.keep(keep);
   }
   return {

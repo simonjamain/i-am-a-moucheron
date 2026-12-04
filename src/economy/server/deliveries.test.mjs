@@ -23,9 +23,9 @@ dropParcel(room.world, {
   startedAt: now,
   at: now,
 });
-const entities = room.world.size;
 now += 100;
 game.advance(room);
+const entities = room.world.size;
 const [parcel] = parcels(room.world);
 assert.ok(parcel && parcel.y < height, 'it falls');
 assert.ok(!stationList(room.world).some((station) => station.kind === 'radar'));

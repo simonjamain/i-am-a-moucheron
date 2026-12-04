@@ -26,7 +26,7 @@ travaillent de façon cadrée.
 - Corps des commandes typé `Received`, instantané typé `RoomSnapshot`.
 - Chaque salle a son monde ECS et son pas `ROOM_SCHEDULE` ; y sont des entités : engins (une
   seule fiche par engin, `Hosted` quand la salle le simule), défenses au sol, armes lourdes en
-  vol, âmes du purgatoire, colis, insectes au sol.
+  vol, corps qui marchent (pont du bureau et purgatoire, âmes comprises), colis, insectes au sol.
 - Chaque salle avance par pas fixes de 1/30 s, menés par la boucle des salles du serveur ;
   une commande rattrape les pas dus avant d'agir ([serveur](../udp-server.md#état-en-mémoire)).
 - Les tableaux des composants grandissent à la demande (jusqu'à 2²⁰ entités par processus) ;
@@ -41,22 +41,24 @@ travaillent de façon cadrée.
   `Durability`, `Magazine`, `AutoTurret`, `Falling`) ; la règle de construction juge sans
   rien changer, le serveur applique. Colis et postes d'équipement aussi (`Dropped`,
   `ParcelFall`, `Station`) ; un canon anti-matériel est une seule entité, construction et poste.
-  Un lancement d'arme lourde ne change jamais : un rebond en pose un nouveau.
+  Un lancement d'arme lourde ne change jamais : un rebond en pose un nouveau. Les corps qui
+  marchent n'existent que dans le monde, côté serveur comme côté client (`Walking`,
+  `WalkerCard`, lus et écrits par leur `WalkBody`) ; une âme du purgatoire est son corps.
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
-  `setOwner`), essaim et âmes, avec un composant `Model`.
+  `setOwner`), essaim et corps qui marchent, avec un composant `Model`.
 
 ## Étapes restantes, dans l'ordre
 
 1. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
    minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
    pour ce qui n'est pas une donnée (modèle Three, corps Rapier) et pour ce qui ne change pas.
-   Les fiches rangées dans un `Refs` (`Vehicle`, `Queued`, `Snapshot`) se décomposent à
+   Les fiches rangées dans un `Refs` (`Vehicle`, `Snapshot`) se décomposent à
    mesure que des systèmes les parcourent.
 2. **Le serveur envoie l'état.** Il pousse l'instantané JSON de la salle à chaque connexion,
    et derrière la réponse d'une commande ([état poussé](../udp-server.md#état-poussé)).
    Reste, domaine par domaine, le monde ECS comme seule copie de l'état de la salle (fait :
-   défenses au sol, colis, postes d'équipement, armes lourdes ; à faire : âmes et corps qui
-   marchent au bureau et au purgatoire, engins en dernier), puis ce qui bouge en colonnes
+   défenses au sol, colis, postes d'équipement, armes lourdes, corps qui marchent ; à faire :
+   engins), puis ce qui bouge en colonnes
    envoyées en binaire par deltas acquittés (`src/engine/ecs/ecs-replication.ts`), les
    événements rares (construction, tir, livraison) en JSON fiable.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;

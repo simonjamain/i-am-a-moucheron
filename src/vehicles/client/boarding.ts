@@ -1,4 +1,6 @@
 import type { AircraftFire } from '../../combat/aircraft-fire.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
+import type { WalkBody } from '../../office/walk-arena.ts';
 import type { BodyMotion } from '../../office/walk-arena.ts';
 import type { GunSalvos } from '../../combat/salvos.ts';
 import type { InteractionTiming } from '../../common/interaction-timing.ts';
@@ -30,9 +32,9 @@ import { VEHICLES } from '../fleet.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
 import { aircraftBay } from '../../office/base.ts';
 import { airdropSurface } from '../../economy/airdrop.ts';
-import { baseBody } from '../../office/base.ts';
+import { deckWalker, leaveDeck, spawnBaseWalker } from '../../office/base.ts';
 import { bedAccess } from '../../economy/beds.ts';
-import { bodyMotion } from '../../office/walk-arena.ts';
+import { OnDeck, bodyMotion, bodyView, placeWalker } from '../../office/walk-arena.ts';
 import { clearEye } from '../../player/camera-clearance.ts';
 import { exitSpot } from '../../player/exit-spot.ts';
 import { followMoving } from '../../player/camera-follow.ts';
@@ -52,6 +54,9 @@ import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface BoardingContext {
+  readonly clientWorld: GameWorld;
+  readonly selfSoul: () => WalkBody | undefined;
+  readonly selfBase: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly accept: (reply: any, force?: any) => void;
   aimedPost: Untyped;
@@ -223,7 +228,11 @@ export function createBoarding(ctx: BoardingContext) {
         : ctx.localPlayer.onFoot
           ? ctx.baseArena
           : null,
-      self = a?.bodies.find((body: any) => body.entity === ctx.id && !body.gone);
+      self = ctx.localPlayer.respawnAt
+        ? ctx.selfSoul()
+        : ctx.localPlayer.onFoot
+          ? ctx.selfBase()
+          : undefined;
     return {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
@@ -407,7 +416,7 @@ export function createBoarding(ctx: BoardingContext) {
       crewSeat: ctx.localPlayer.seat,
       turretIndex: ctx.localPlayer.turret,
       landed: ctx.localPlayer.landed,
-      bodies: ctx.baseArena.bodies,
+      body: deckWalker(ctx.clientWorld, ctx.id),
     };
     const vehicle = ctx.localPlayer.vehicle,
       pose = vehicle ? (ctx.localPlayer.seat === 'pilot' ? localMotion() : vehicle.state) : null,
@@ -432,11 +441,9 @@ export function createBoarding(ctx: BoardingContext) {
       vy: pose?.v[1] || 0,
       vz: pose?.v[2] || 0,
     };
-    const body = baseBody({ ...self, walkSpawn }, Date.now() + ctx.clockOffset);
-    ctx.baseArena.bodies = [
-      ...ctx.baseArena.bodies.filter((body: any) => body.entity !== ctx.id),
-      body,
-    ];
+    const before = previous.body && bodyView(previous.body);
+    leaveDeck(ctx.clientWorld, ctx.id);
+    spawnBaseWalker(ctx.clientWorld, { ...self, walkSpawn }, Date.now() + ctx.clockOffset);
     const preview = structuredClone(snap);
     for (const pilot of preview.pilots)
       if (pilot.id === ctx.id) {
@@ -463,7 +470,8 @@ export function createBoarding(ctx: BoardingContext) {
       ctx.localPlayer.seat = previous.crewSeat;
       ctx.localPlayer.turret = previous.turretIndex;
       ctx.localPlayer.landed = previous.landed;
-      ctx.baseArena.bodies = previous.bodies;
+      leaveDeck(ctx.clientWorld, ctx.id);
+      if (before) placeWalker(ctx.clientWorld, OnDeck, before);
       ctx.localPlayer.optimisticExitPending = false;
     };
   }

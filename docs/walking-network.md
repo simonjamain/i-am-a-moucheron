@@ -51,8 +51,9 @@ joueur. Un onglet en arrière-plan ralentit un hôte humain.
 ## Moteur de marche commun
 
 `src/office/walk-arena.ts` est le moteur de tous les mondes où l'on marche : corps
-(`WalkBody`), mouvement à pas fixe, collisions, limites, obstacles et relais
-réseau (`bodyMotion`, `mergeOwnedArena`, `relayBodyReport`). Chaque monde ajoute
+(entités du monde ECS, lues et écrites par leur `WalkBody`, [ECS](ecs.md)), mouvement à pas fixe,
+collisions, limites, obstacles et relais réseau (`bodyMotion`, `acceptArena`,
+`relayBodyReport`). Chaque monde ajoute
 son comportement par des `WalkRules` : `OFFICE_RULES` (`src/office/base.ts` : chutes,
 aucun PNJ) et `PURGATORY_RULES` (`src/purgatory/purgatory-queue.ts` : file des insectes,
 guichet de Saint Pierre, file VIP). Un corps relayé ne porte que du mouvement

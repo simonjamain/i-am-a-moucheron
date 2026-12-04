@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { addSoul, souls } from '../../purgatory/server/souls.ts';
+import { InPurgatory, bodyMotion, walkersOf } from '../../office/walk-arena.ts';
 import { baseWorld } from '../../office/base.ts';
 import { vehicleEntry } from '../../vehicles/fleet.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
@@ -192,34 +193,34 @@ assert.equal(room.pilots.get(b.id).state.realm, 'purgatory', 'a purgatory death 
 assert.throws(() => call(b.id, 'death', { incarnation: 1 }), /purgatoire/);
 call(b.id, 'enter-purgatory', { incarnation: room.pilots.get(b.id).incarnation });
 assert.equal(room.pilots.get(b.id).incarnation, 2, 'old death discarded');
-function signAll(id, realm, count) {
+function signAll(id, count) {
   for (let form = 1; form <= count; form++) {
-    game.arena(room, realm);
-    const body = room[realm].bodies.find((body) => body.entity === id && body.kind === 'player');
-    for (const other of room[realm].bodies)
-      if (other !== body) Object.assign(other, { x: 8, z: 40 });
+    game.purgatory(room);
+    const bodies = walkersOf(room.world, InPurgatory);
+    const body = bodies.find((body) => body.entity === id && body.kind === 'player');
+    for (const other of bodies) if (other !== body) Object.assign(other, { x: 8, z: 40 });
     Object.assign(body, { x: 0, z: 1.1, vx: 0, vz: 0 });
     call(id, 'sign', {
       form,
       signature: true,
-      ground: { epoch: room[realm].epoch, body: { ...body } },
+      ground: { epoch: room.purgatory.epoch, body: bodyMotion(body) },
     });
   }
 }
 // Keep the other player away from the counter.
-const abody = room.purgatory.bodies.find((x) => x.entity === a.id);
+const abody = walkersOf(room.world, InPurgatory).find((body) => body.entity === a.id);
 if (abody) abody.z = 20;
-signAll(b.id, 'purgatory', 3);
+signAll(b.id, 3);
 assert.equal(room.pilots.get(b.id).life, 'alive');
 assert.equal(room.pilots.get(b.id).health, 100);
-const enemy = souls(room.world).find((s) => s.kind === 'enemy' && s.status === 'waiting');
+const enemy = souls(room.world).find((soul) => soul.kind === 'enemy');
 const dollars = room.dollars;
 assert.throws(() => call(a.id, 'soul-hit', { soul: enemy.id, shot: 'soul0' }), /inconnue/);
 game.releaseSoul(room, enemy);
 game.releaseSoul(room, enemy);
 assert.equal(
   room.dollars,
-  Math.round((dollars + ENEMY_TYPES[enemy.enemy_type].power) * 100) / 100,
+  Math.round((dollars + ENEMY_TYPES[enemy.enemyType].power) * 100) / 100,
   'a freed soul pays the power of its species',
 );
 const epoch = room.base.epoch;
@@ -291,7 +292,8 @@ now += ROOM_STEP_SECONDS * 1000;
 sp.seen = now;
 let capped = game.snapshot(sessionRoom);
 assert.equal(capped.arena.queue.length, 100, 'all of them stand in the queue (no longer 24)');
-for (const soul of souls(sessionRoom.world)) soul.status = 'gone';
+// Freed by their host: they leave the queue.
+for (const soul of souls(sessionRoom.world)) soul.gone = true;
 oldVehicle.state.hp = 0;
 oldVehicle.ready = 0;
 now += ROOM_STEP_SECONDS * 1000;

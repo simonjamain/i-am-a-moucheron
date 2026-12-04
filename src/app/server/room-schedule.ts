@@ -2,7 +2,7 @@
 // it. Each system is `(world, deltaSeconds, { game, room, now })`; the domain methods and systems
 // it calls live in src/<domain>/server/. See docs/ecs.md.
 import { stationOf } from '../../economy/server/stations.ts';
-import { leaveQueue, pruneSouls } from '../../purgatory/server/souls.ts';
+import { leaveQueue } from '../../purgatory/server/souls.ts';
 import { escapedEnemies } from '../../creatures/server/ground-walk.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
@@ -106,13 +106,12 @@ const waves: RoomSystem = (world, _seconds, { game, room, now }) => {
   }
 };
 
-/** Effects and damage events older than 15 s, souls gone. */
+/** Effects and damage events older than 15 s. */
 const pruneEvents: RoomSystem = (_world, _seconds, { game, room, now }) => {
   room.effects = room.effects.filter((effect: any) => effect.at > now - 15000);
   room.damageEvents = room.damageEvents
     .filter((damageEvent: any) => damageEvent.at > now - 15000)
     .slice(-256);
-  pruneSouls(room.world);
 };
 
 /** An empty wreck emits its crash once and leaves after 15 s. */
@@ -160,7 +159,7 @@ export const ROOM_SCHEDULE = new Schedule<RoomTick<Game>>()
   .add('rules', landGroundDrops)
   .add('replicate', (_world, _seconds, { game, room }) => game.fleet(room))
   .add('replicate', (_world, _seconds, { game, room }) => game.base(room))
-  .add('replicate', (_world, _seconds, { game, room }) => game.arena(room, 'purgatory'))
+  .add('replicate', (_world, _seconds, { game, room }) => game.purgatory(room))
   // What was sent long enough ago is forgotten.
   .add('replicate', pruneEvents)
   .add('replicate', retireWrecks)

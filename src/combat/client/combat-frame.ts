@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { deckWalker } from '../../office/base.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { SkyHit } from '../sky-targets.ts';
 import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { WaveEnemy } from '../../waves/waves.ts';
@@ -30,6 +32,7 @@ import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface CombatFrameContext {
+  readonly clientWorld: GameWorld;
   readonly SKID_REPORT_MS: number;
   readonly action: (path: any, extra?: any) => Promise<boolean>;
   readonly api: (path: any, body: any) => Promise<any>;
@@ -252,7 +255,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     const out = [];
     for (const p of ctx.snap?.pilots || []) {
       if (p.life !== 'alive' || p.vehicle_id) continue;
-      const body = ctx.baseArena?.bodies.find((body: any) => body.entity === p.id),
+      const body = ctx.baseArena ? deckWalker(ctx.clientWorld, p.id) : undefined,
         pos =
           p.mode === 'turret'
             ? new THREE.Vector3(

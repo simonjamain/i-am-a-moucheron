@@ -20,7 +20,7 @@ const at = (x, z, y = 0.05 * U) => ({
   vx: 0,
   vy: 0,
   vz: 0,
-  r: 0.35,
+  radius: 0.35,
   grounded: true,
 });
 const worldX = (b) => f.originX + b.x * f.unit;

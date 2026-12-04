@@ -33,7 +33,6 @@ import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SEAT_NAMES } from '../../vehicles/fleet.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
-import { expandQueue } from '../../purgatory/purgatory-queue.ts';
 import { insectScale } from '../../creatures/insect-status.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
@@ -442,8 +441,6 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.sound.play('clear', ctx.camera.position, { ref: 8 });
     if (!ctx.localPlayer.respawnAt && previous && previous.phase !== 'lost' && s.phase === 'lost')
       ctx.sound.play('defeat', ctx.camera.position, { ref: 10 });
-    // The queue's souls travel as short rows: bodies again, on their places (purgatory-queue.ts).
-    if (s.arena?.queue) s.arena = expandQueue(s.arena);
     if (s.arena && s.arena.revision > ctx.soulArenaRevision) {
       if (ctx.soulArena?.epoch !== s.arena.epoch) ctx.soulEventSeen = 0;
       ctx.soulArena = ctx.acceptGround(s.arena, ctx.soulArena, true);

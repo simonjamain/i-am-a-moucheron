@@ -21,11 +21,10 @@ const roster = debugSwarmRoster(
   { room: 'ANTS', wave: 1, started: now, now, balance: room.balance, firstId: 0, revision: 1 },
 );
 room.plan = { budget: 1, roster };
-const empty = room.world.size;
-
 now += 200;
 game.advance(room);
 assert.equal(groundPoses(room.world).size, 0, 'nobody walks before its entry hold ends');
+const empty = room.world.size;
 
 now += 3000;
 keepAlive();

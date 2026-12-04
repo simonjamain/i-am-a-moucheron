@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { deckWalker } from '../../office/base.ts';
 import { Game } from './game.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { GameSession } from './session.ts';
@@ -107,7 +108,7 @@ assert.equal(
 );
 const body = (s) => s.base.bodies.find((x) => x.entity === other.id);
 const bodyBefore = body(held).x;
-room.base.bodies.find((x) => x.entity === other.id).x += 3;
+deckWalker(room.world, other.id).x += 3;
 now += 200;
 assert.equal(body(pushed()).x, bodyBefore, 'on-foot bodies are held too');
 now += MOTION_REFRESH_MS;
