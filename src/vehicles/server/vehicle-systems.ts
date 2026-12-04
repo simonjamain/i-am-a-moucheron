@@ -6,7 +6,7 @@ import { layoutSolids } from '../../office/layouts.ts';
 import { purgatorySolids } from '../../office/sky-passage.ts';
 import { segmentSphere } from '../../combat/ordnance.ts';
 import { sweptSphereMayTouch } from '../../engine/physics/swept-broadphase.ts';
-import { swarmFrame } from '../../waves/waves.ts';
+import { swarmFrame, type SwarmPose } from '../../waves/waves.ts';
 import { decorFor, physicsEngine } from '../../office/server/office-physics.ts';
 import type { RoomSystem } from '../../common/server/room.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
@@ -85,24 +85,26 @@ export const vehicleContacts: RoomSystem<VehicleRules> = (
     const previous = latch?.position ?? vehicle.state.p;
     const contacts: number[] = [],
       latched = new Set(latch?.rosters);
-    frames.forEach((frame: any, i: any) => {
+    frames.forEach((frame, rosterIndex) => {
       // Debug dummies never wear vehicles down (their HP is symbolic).
-      if (!frame || room.kills.has(i) || plan.roster[i].dummy) return;
+      if (!frame || room.kills.has(rosterIndex) || plan.roster[rosterIndex].dummy) return;
       const radius = MAP.metres(
-        plan.roster[i].size * 0.7 * enemySizeFactor(plan.roster[i].type) + 0.3,
+        plan.roster[rosterIndex].size * 0.7 * enemySizeFactor(plan.roster[rosterIndex].type) + 0.3,
       );
       // Fast conservative swept AABB reject; never skip an exact contact.
       if (!sweptSphereMayTouch(previous, vehicle.state.p, frame.p, radius)) return;
       const touching =
-        Math.hypot(...vehicle.state.p.map((n: any, j: any) => n - frame.p[j])) <= radius;
+        Math.hypot(...vehicle.state.p.map((coordinate, axis) => coordinate - frame.p[axis])) <=
+        radius;
       const impact = touching || segmentSphere(previous, vehicle.state.p, frame.p, radius) !== null;
-      if (impact && !latched.has(i)) {
+      if (impact && !latched.has(rosterIndex)) {
         vehicle.state.hp = Math.max(
           0,
-          vehicle.state.hp - collisionDamage(plan.roster[i].hp, room.enemyDamage[i] || 0),
+          vehicle.state.hp -
+            collisionDamage(plan.roster[rosterIndex].hp, room.enemyDamage[rosterIndex] || 0),
         );
       }
-      if (impact) contacts.push(i);
+      if (impact) contacts.push(rosterIndex);
     });
     vehicle.contacts = { rosters: contacts, wave: room.wave, position: vehicle.state.p };
   }
@@ -113,20 +115,20 @@ export const vehicleContacts: RoomSystem<VehicleRules> = (
 // server cost grow as players × enemies. Positions are reused for at most
 // CONTACT_FRAME_MS, and recomputed at once if the roster, wave or clock
 // goes back. Vehicle segments are still swept exactly on every call.
-function contactFrames(room: any, plan: any, now: any) {
-  const c = room.contactFrameCache,
+function contactFrames(room: Room, plan: WavePlan, now: number): (SwarmPose | null)[] {
+  const cache = room.contactFrameCache,
     poses = groundPoses(room.world);
   if (
-    c &&
-    c.roster === plan.roster &&
-    c.revision === room.rosterRevision &&
-    c.wave === room.wave &&
-    c.started === room.started &&
-    c.agents === poses.size &&
-    now >= c.at &&
-    now - c.at < CONTACT_FRAME_MS
+    cache &&
+    cache.roster === plan.roster &&
+    cache.revision === room.rosterRevision &&
+    cache.wave === room.wave &&
+    cache.started === room.started &&
+    cache.agents === poses.size &&
+    now >= cache.at &&
+    now - cache.at < CONTACT_FRAME_MS
   )
-    return c.frames;
+    return cache.frames;
   const frames = swarmFrame(plan.roster, (now - room.started) / 1000, poses);
   room.contactFrameCache = {
     roster: plan.roster,

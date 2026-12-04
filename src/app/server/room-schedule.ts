@@ -61,7 +61,7 @@ const staleRequests: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const request of room.requests.values())
     if (isOpenRequest(request)) {
       const a = playerById(room.world, request.requester),
-        b = playerById(room.world, request.recipient);
+        b = request.recipient === null ? undefined : playerById(room.world, request.recipient);
       if (
         now - request.created > 120000 ||
         !a ||
@@ -90,7 +90,7 @@ const waves: RoomSystem = (world, _seconds, { game, room, now }) => {
   const plan = game.plan(room);
   const escaped = escapedEnemies(world, room, plan.roster, now);
   if (room.phase === 'combat' && room.kills.size + escaped.length >= plan.roster.length) {
-    const leaked = escaped.reduce((n: any, e: any) => n + e.power, 0);
+    const leaked = escaped.reduce((sum, enemy) => sum + enemy.power, 0);
     room.infestation = money(room.infestation + leaked);
     // Debug mode: bin damage keeps counting, but the room cannot be lost.
     room.phase = room.infestation >= 20 && !room.lab.enabled ? 'lost' : 'prep';
@@ -104,9 +104,9 @@ const waves: RoomSystem = (world, _seconds, { game, room, now }) => {
 
 /** Effects and damage events older than 15 s. */
 const pruneEvents: RoomSystem = (_world, _seconds, { game, room, now }) => {
-  room.effects = room.effects.filter((effect: any) => effect.at > now - 15000);
+  room.effects = room.effects.filter((effect) => effect.at > now - 15000);
   room.damageEvents = room.damageEvents
-    .filter((damageEvent: any) => damageEvent.at > now - 15000)
+    .filter((damageEvent) => damageEvent.at > now - 15000)
     .slice(-256);
 };
 

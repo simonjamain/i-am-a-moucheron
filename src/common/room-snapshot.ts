@@ -10,12 +10,34 @@ import type { GroundDefenseSnapshot } from '../defenses/ground-defense-state.ts'
 import type { GroundPose } from '../waves/waves.ts';
 import type { Launch } from '../combat/ordnance.ts';
 import type { Pilot } from '../player/pilot.ts';
-import type { VehicleRecord } from '../vehicles/room-vehicle.ts';
+import type { SeatRequest, VehicleRecord } from '../vehicles/room-vehicle.ts';
+import type { VehicleType } from '../vehicles/fleet.ts';
 import type { ArenaWire } from '../purgatory/purgatory-queue.ts';
 import type { ArenaSnapshot, WalkBodyView } from '../office/walk-arena.ts';
 import type { WaveEnemy } from '../waves/waves.ts';
 
 /** A vehicle as snapshots send it. */
+/** What every effect of the room carries: its number, where and when (server ms) it happened. */
+interface EffectBase {
+  id: number;
+  p: number[];
+  at: number;
+  /** The shot that caused it, if any: a client that showed it already skips it. */
+  shot?: string;
+}
+/** A visible event every player of the room shows once (kept 15 s). */
+export type RoomEffect =
+  | (EffectBase & { kind: 'blast' | 'piercing'; shot: string; shooter?: string; radius?: number })
+  | (EffectBase & {
+      kind: 'sentry-shot';
+      sentry: string;
+      target: number[];
+      /** An exact-cadence turret's burst: its kind and its rounds so far. */
+      turret?: string;
+      shots?: number;
+    })
+  | (EffectBase & { kind: 'crash'; vehicle: string; type: VehicleType; q: number[]; v: number[] });
+
 export type SnapshotVehicleRecord = VehicleRecord & { [field: string]: any };
 
 /** A player waiting in the purgatory's queue, with their body there. */
@@ -83,8 +105,8 @@ export interface RoomState {
   kills: number[];
   pilots: Pilot[];
   vehicles: SnapshotVehicleRecord[];
-  seatRequests: Record<string, any>[];
-  effects: Record<string, any>[];
+  seatRequests: SeatRequest[];
+  effects: RoomEffect[];
   ordnance: Launch[];
   difficulty: number;
   enemyDamage: Record<number, number>;

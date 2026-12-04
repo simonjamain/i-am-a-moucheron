@@ -5,7 +5,12 @@
 import { despawn, idOf, slotOf, slots, type GameWorld } from '../../engine/ecs/ecs.ts';
 import { advanceGroundCrowd } from '../ground-crowd.ts';
 import { Walk, WalkMemory, WalkPose, spawnGroundWalker } from '../ground-creatures.ts';
-import { feedingPoint, floorStructures, groundFlow } from '../../defenses/ground-defense-state.ts';
+import {
+  feedingPoint,
+  floorStructures,
+  groundFlow,
+  type GroundStructure,
+} from '../../defenses/ground-defense-state.ts';
 import { damageBarricade, structureList } from '../../defenses/server/structures.ts';
 import type { RoomSystem } from '../../common/server/room.ts';
 import type { GroundPose, WavePlan } from '../../waves/waves.ts';
@@ -109,11 +114,13 @@ export const walkGroundCreatures: RoomSystem<GroundWalkRules> = (
   }
   const previous = Math.min(elapsed, room.groundAt);
   room.groundAt = elapsed;
-  const baitFlow = (bait: any) => {
+  const baitFlow = (bait: GroundStructure) => {
     if (!room.groundBaitFlows.has(bait.id)) {
       let path = null;
       try {
-        path = groundFlow({ structures }, feedingPoint(bait));
+        // A bait is a point item: it always has a position.
+        if (bait.position)
+          path = groundFlow({ structures }, feedingPoint({ ...bait, position: bait.position }));
       } catch {
         // An obstructed sachet cannot be reached: creatures resume their bin goal.
       }

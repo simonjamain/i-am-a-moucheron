@@ -1,4 +1,5 @@
 import { COMMANDS } from './commands.ts';
+import type { SessionRosterMeta } from './session.ts';
 import { ROOM_SCHEDULE } from './room-schedule.ts';
 import { inFlight, launchOf, rebound } from '../../combat/server/ordnance.ts';
 import { parcels } from '../../economy/server/deliveries.ts';
@@ -41,6 +42,13 @@ import {
 } from '../../player/server/room-players.ts';
 
 /** The methods each domain attaches to Game's prototype (src/<domain>/server/*-methods.ts). */
+/** What a connection already holds of the wave's roster, and whether its state may be shared. */
+export interface SnapshotOptions {
+  rosterKey?: string | null;
+  rosterMeta?: SessionRosterMeta | null;
+  /** A pushed state may reuse the room's snapshot of a moment ago (`snapshotShareMs`). */
+  share?: boolean;
+}
 type DomainMethods = typeof combatMethods &
   typeof economyMethods &
   typeof groundMethods &
@@ -444,8 +452,8 @@ export class Game {
       let placement;
       try {
         placement = debugPlacement(body);
-      } catch (error: any) {
-        requireGame(false, error.message, 400);
+      } catch (error) {
+        requireGame(false, (error as Error).message, 400);
       }
       appendDebugEnemy(plan.roster, placement, {
         time: (this.now() - room.started) / 1000,
@@ -496,11 +504,7 @@ export class Game {
   // per player. A command's reply rebuilds it, so its effects are seen at once.
   snapshot(
     room: Room,
-    {
-      rosterKey = null,
-      rosterMeta = null,
-      share = false,
-    }: { rosterKey?: string | null; rosterMeta?: any; share?: boolean } = {},
+    { rosterKey = null, rosterMeta = null, share = false }: SnapshotOptions = {},
   ): RoomSnapshot {
     const now = this.now(),
       cached = room.sharedSnapshot;
@@ -528,7 +532,8 @@ export class Game {
       ...(rosterKey === snapshotRosterKey(room)
         ? {}
         : rosterMeta?.core === snapshotRosterCore(room) &&
-            rosterMeta.revision < room.rosterRevision &&
+            (rosterMeta.revision ?? Infinity) < room.rosterRevision &&
+            typeof rosterMeta.total === 'number' &&
             rosterMeta.total < plan.roster.length
           ? { rosterAdd: clone(plan.roster.slice(rosterMeta.total)) }
           : { roster: clone(plan.roster) }),
@@ -722,9 +727,15 @@ export class Game {
     if (player.state.awaitingPurgatory) return;
     if (player.life === 'alive' && player.mode === 'foot')
       this.base(room, player, report as Received | null);
-    if (player.life === 'dead') this.purgatory(room, player, report as Received | null);
+    if (player.life === 'dead') this.purgatory(room, player, report);
   }
-  command(code: string, id: string, path: string, b: Received = {}, options: any = {}) {
+  command(
+    code: string,
+    id: string,
+    path: string,
+    body: Received = {},
+    options: SnapshotOptions = {},
+  ) {
     const { r, p } = this.player(code, id);
     this.advance(r);
     requireGame(!!playerById(r.world, id), 'Connexion expirée. Rechargez la page.', 401);
@@ -748,7 +759,7 @@ export class Game {
     );
     requireGame(isKeyOf(COMMANDS, path), 'Action inconnue.', 404);
     const handler: CommandHandler = COMMANDS[path];
-    const answer = handler(this, r, p, b, options, path);
+    const answer = handler(this, r, p, body, options);
     if (answer) return answer.reply;
     return this.stateOf(r, p, options);
   }
@@ -756,13 +767,13 @@ export class Game {
    * The room's state as one player's connection pushes it (GameSession.pushState): players of a
    * room share one snapshot built at most `snapshotShareMs` earlier.
    */
-  state(code: string, id: string, options: any = {}) {
+  state(code: string, id: string, options: SnapshotOptions = {}) {
     const { r, p } = this.player(code, id);
     this.advance(r);
     requireGame(!!playerById(r.world, id), 'Connexion expirée. Rechargez la page.', 401);
     return this.stateOf(r, p, { ...options, share: true });
   }
-  private stateOf(room: Room, player: Pilot, options: any) {
+  private stateOf(room: Room, player: Pilot, options: SnapshotOptions) {
     const result = this.snapshot(room, options);
     result.damage = clone(
       room.damageEvents.filter((damageEvent) => damageEvent.target === player.id),
@@ -926,9 +937,9 @@ export class Game {
       ) {
         try {
           this.friendly(room, player, impact);
-        } catch (error: any) {
+        } catch (error) {
           // The target can disappear or move between realms before arrival.
-          if (error.status !== 409) throw error;
+          if ((error as { status?: number }).status !== 409) throw error;
         }
       }
     }

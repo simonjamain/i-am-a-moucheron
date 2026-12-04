@@ -1,6 +1,7 @@
 import type { Received } from '../../engine/net/received.ts';
 import { playerById } from '../../player/server/room-players.ts';
-// Methods of Game for this domain; `this` is the Game (attached to its prototype).
+// Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
+// these methods read of it (`PurgatoryRules`).
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import {
@@ -15,14 +16,22 @@ import {
   relayBodyReport,
   walkerById,
   walkersOf,
+  type BodyReport,
   type WalkBody,
 } from '../../office/walk-arena.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { addSoul } from './souls.ts';
 
+/** What these methods read of the Game. */
+interface PurgatoryRules {
+  now(): number;
+  once(room: Room, key: string, action: () => void): void;
+  releaseSoul(room: Room, soul: WalkBody): void;
+}
+
 export const purgatoryMethods = {
   // `report` is the player's motion report, as received: relayBodyReport checks its shape.
-  purgatory(this: any, room: Room, player: Pilot | null = null, report: Received | null = null) {
+  purgatory(this: PurgatoryRules, room: Room, player: Pilot | null = null, report: unknown = null) {
     const a = room.purgatory,
       now = this.now(),
       bodies = walkersOf(room.world, InPurgatory);
@@ -39,9 +48,10 @@ export const purgatoryMethods = {
         .sort()[0] || null;
     if (!a.host) advancePurgatory(room.world, a, now);
     else a.time = now;
-    const body =
-      player && bodies.find((body) => body.entity === player.id && body.kind === 'player');
-    if (body) relayBodyReport(room.world, InPurgatory, a, body, report, now);
+    const body = player
+      ? bodies.find((body) => body.entity === player.id && body.kind === 'player')
+      : undefined;
+    if (body) relayBodyReport(room.world, InPurgatory, a, body, report as BodyReport | null, now);
     // Souls served, freed or gone by their simulating client leave the queue.
     for (const gone of bodies.filter((body) => body.gone)) this.releaseSoul(room, gone);
     a.desk = deskOccupant(room.world, a)?.id ?? null;
@@ -57,7 +67,7 @@ export const purgatoryMethods = {
   // - Saint Pierre or the guard loses life (STAFF_HP); killed, his soul joins the queue;
   // - a staff soul loses life too; freed at STAFF_HP, he goes back to his post.
   // Players' souls are never hurt (no friendly fire on players).
-  purgatoryHit(this: any, r: Room, p: Pilot, request: Received) {
+  purgatoryHit(this: PurgatoryRules, r: Room, p: Pilot, request: Received) {
     requireGame(p.life === 'alive', 'Les âmes ne tirent pas.');
     requireGame(
       typeof request.shot === 'string' && request.shot.length <= 160,

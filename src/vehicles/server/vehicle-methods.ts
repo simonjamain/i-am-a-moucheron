@@ -1,6 +1,7 @@
 import type { Received } from '../../engine/net/received.ts';
 import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
-// Methods of Game for this domain; `this` is the Game (attached to its prototype).
+// Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
+// these methods read of it (`VehicleRules`).
 import { servicedStations } from '../../economy/server/stations.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
@@ -46,6 +47,28 @@ import {
   type RoomVehicle,
 } from './room-vehicles.ts';
 import { isOpenRequest } from './seat-requests.ts';
+import type { Collider } from '../../engine/physics/oriented-collider.ts';
+import type { WalkBody } from '../../office/walk-arena.ts';
+import type { GroundTransaction } from '../../defenses/ground-defense-state.ts';
+import { isKeyOf } from '../../engine/net/received.ts';
+
+/** Where a bought vehicle stands, as its buyer put it. */
+type Placement = { x: number; y: number; z: number; angle?: number };
+/** The commands that choose, sign for or leave a vehicle's seat. */
+export type VehiclePath = 'vehicle-select' | 'vehicle-sign' | 'vehicle-exit';
+/** The commands of a seat swap aboard. */
+export type SeatPath = 'seat-request' | 'seat-sign' | 'seat-reject';
+/** What these methods read of the Game. */
+interface VehicleRules {
+  now(): number;
+  /** The layout's solids the vehicles stand on. */
+  readonly solids: readonly Collider[];
+  base(room: Room, player: Pilot, report: unknown): WalkBody | undefined;
+  assign(room: Room, player: Pilot, vehicle: RoomVehicle, seat: string, token?: string): void;
+  release(room: Room, player: Pilot): void;
+  toPurgatory(room: Room, player: Pilot, world: { x: number; z: number }): void;
+  createVehicle(room: Room, type: string, origin?: string, placement?: Placement): RoomVehicle;
+}
 
 // Parked-vehicle settling: grace after creation, and the minimum gap between two replacement
 // starters of a type.
@@ -53,7 +76,7 @@ const SETTLE_MS = 5000;
 const STARTER_GAP_MS = 10000;
 
 export const vehicleMethods = {
-  fleet(this: any, room: Room) {
+  fleet(this: VehicleRules, room: Room) {
     // The parked ones are judged by hostParked (with its tolerance); the others, here.
     for (const vehicle of roomVehicles(room.world))
       if (!vehicle.state.landed && !isHostedVehicle(room.world, vehicle.id)) vehicle.ready = 0;
@@ -110,27 +133,27 @@ export const vehicleMethods = {
       room.lastPaidServiceAt = now;
     }
   },
-  createVehicle(this: any, room: Room, type: any, origin: any = 'purchase', placement: any = null) {
+  createVehicle(
+    this: VehicleRules,
+    room: Room,
+    type: string,
+    origin = 'purchase',
+    placement: Placement | null = null,
+  ) {
+    requireGame(isKeyOf(VEHICLES, type), 'Appareil inconnu.');
     const id = randomUUID(),
       state = vehiclePad(type);
     const near = [...roomVehicles(room.world)].filter(
       (v: RoomVehicle) => v.type === type && v.state.hp > 0,
     ).length;
     if (placement) {
-      state.p = [
-        placement.x,
-        placement.y + VEHICLES[type as keyof typeof VEHICLES].gear,
-        placement.z,
-      ];
-      if (Number.isFinite(placement.angle))
+      state.p = [placement.x, placement.y + VEHICLES[type].gear, placement.z];
+      if (placement.angle !== undefined && Number.isFinite(placement.angle))
         state.q = [0, Math.sin(placement.angle / 2), 0, Math.cos(placement.angle / 2)];
     } else {
       // A starter only counts the vehicles still standing on its pad: a replacement must not
       // be born inside the one it replaces (the physics would blow both up).
-      const reach = MAP.metres(
-        VEHICLES[type as keyof typeof VEHICLES].span +
-          VEHICLES[type as keyof typeof VEHICLES].length,
-      );
+      const reach = MAP.metres(VEHICLES[type].span + VEHICLES[type].length);
       const crowd =
         origin === 'starter'
           ? [...roomVehicles(room.world)].filter(
@@ -141,9 +164,8 @@ export const vehicleMethods = {
             ).length
           : near;
       if (crowd) {
-        state.p[0] += (crowd % 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].span + 5);
-        state.p[2] +=
-          Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].length + 5);
+        state.p[0] += (crowd % 4) * MAP.metres(VEHICLES[type].span + 5);
+        state.p[2] += Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type].length + 5);
       }
     }
     // Born in the room's physics world like any parked vehicle: it settles on the pad, then
@@ -169,15 +191,18 @@ export const vehicleMethods = {
   },
   // Castor volant drop: paid now, validated on a copy, built when it lands on
   // the first surface below the helicopter (refunded if the spot got taken).
-  airdrop(this: any, room: Room, vehicle: RoomVehicle, kind: any) {
-    requireGame(AIRDROP_KINDS.includes(kind), 'Le Castor volant ne largue pas de mur LEGO.');
+  airdrop(this: VehicleRules, room: Room, vehicle: RoomVehicle, kind: unknown) {
+    requireGame(
+      typeof kind === 'string' && AIRDROP_KINDS.includes(kind),
+      'Le Castor volant ne largue pas de mur LEGO.',
+    );
     const [x, y, z] = vehicle.state.p;
     const fromY = y - VEHICLES.flyingcastor.gear;
     const command = airdropCommand(kind, { x, z, yaw: headingOf(vehicle.state.q) });
     const landingY = airdropSurface(groundFor(room.layout, this.solids), x, z, Math.max(0, fromY));
-    let price: any;
+    let transaction: GroundTransaction | undefined;
     try {
-      price = groundCommand(
+      transaction = groundCommand(
         groundLedger(room.world, room.groundDefense),
         command,
         [x, z],
@@ -186,10 +211,11 @@ export const vehicleMethods = {
           castor: true,
           y: landingY,
         },
-      ).price;
-    } catch (error: any) {
-      requireGame(false, error.message, 400);
+      );
+    } catch (error) {
+      requireGame(false, (error as Error).message, 400);
     }
+    const price = transaction.price;
     room.dollars = money(room.dollars - price);
     const now = this.now();
     dropConstruction(room.world, room.groundDefense, {
@@ -205,7 +231,7 @@ export const vehicleMethods = {
       at: now,
     });
   },
-  vehicle(this: any, r: Room, p: Pilot, path: any, request: Received) {
+  vehicle(this: VehicleRules, r: Room, p: Pilot, path: VehiclePath, request: Received) {
     if (path === 'vehicle-exit') {
       const v = vehicleOf(r, p);
       requireGame(v, 'Vous n’êtes pas à bord.');
@@ -282,16 +308,20 @@ export const vehicleMethods = {
     if (request.form === 2) this.assign(r, p, v, seat, p.state.boarding.token);
     else p.board_paper = 1;
   },
-  seat(this: any, room: Room, player: Pilot, path: any, body: Received) {
+  seat(this: VehicleRules, room: Room, player: Pilot, path: SeatPath, body: Received) {
     if (path === 'seat-request') {
       const v = vehicleOf(room, player);
       requireGame(
-        player.life === 'alive' && v && body.seat !== player.seat && isSeatOf(v.type, body.seat),
+        player.life === 'alive' &&
+          v &&
+          player.seat !== null &&
+          body.seat !== player.seat &&
+          isSeatOf(v.type, body.seat),
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(
         ![...room.requests.values()].some(
-          (request: any) => request.requester === player.id && isOpenRequest(request),
+          (request) => request.requester === player.id && isOpenRequest(request),
         ),
         'Terminez ou annulez votre demande actuelle.',
       );
@@ -304,7 +334,7 @@ export const vehicleMethods = {
         from_seat: player.seat,
         to_seat: body.seat,
         created: this.now(),
-        status: 'signing',
+        status: 'signing' as const,
       };
       room.requests.set(q.id, q);
       return;
@@ -329,7 +359,7 @@ export const vehicleMethods = {
     }
     const v = vehicleById(room.world, q.vehicle),
       a = playerById(room.world, q.requester),
-      other = playerById(room.world, q.recipient);
+      other = q.recipient === null ? undefined : playerById(room.world, q.recipient);
     requireGame(
       v &&
         a &&

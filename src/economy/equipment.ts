@@ -277,6 +277,15 @@ export function supportedPlacement(
   return null;
 }
 
+/** A signed purchase order, paid from the common fund; `placed` once its item stands or falls. */
+export interface Purchase {
+  token: string;
+  owner: string;
+  item: ShopKey;
+  price: number;
+  placed: boolean;
+}
+
 // Include prepaid, unplaced installations in the next quote.
 /** The part of a room snapshot that counts purchases. */
 export interface PurchaseSnapshot {

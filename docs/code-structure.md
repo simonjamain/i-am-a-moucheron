@@ -31,7 +31,7 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
   systèmes (`Room`, `RoomSystem`) sont dans `src/common/server/room.ts` ; les gardes des
   commandes reçues (`Received`, `isText`…, `requireGame`) dans `src/engine/net/`. Un système
   de domaine ne connaît `Game` que par ce qu'il en déclare (`…Rules`) ; les méthodes de
-  domaine (`*-methods.ts`) sont mêlées à `Game` et le lisent par `this: any`.
+  domaine (`*-methods.ts`) aussi : mêlées à `Game`, elles le lisent par `this: …Rules`.
 - **Ordre d'un pas** : côté serveur, `src/app/server/room-schedule.ts` (`ROOM_SCHEDULE`) range
   par phase les systèmes du pas d'une salle, sur son monde ECS ; côté client, `src/app/client/frame.ts`.
 - **Commandes** : les commandes qu'un joueur envoie à sa salle sont la table `COMMANDS`

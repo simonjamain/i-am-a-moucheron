@@ -23,7 +23,9 @@ travaillent de façon cadrée.
 - Client regroupé par Vite ; code rangé par domaine ; tout passe `tsc` sans `@ts-nocheck`.
 - `client.ts` et `game.ts` découpés en modules de domaine (`*-frame.ts` côté client,
   `*-methods.ts` et systèmes côté serveur) ; plus aucun domaine n'importe `app/`.
-- Corps des commandes typé `Received`, instantané typé `RoomSnapshot`.
+- Corps des commandes typé `Received`, instantané typé `RoomSnapshot` ; méthodes de domaine
+  du serveur typées par ce qu'elles lisent de `Game` (`…Rules`), effets de la salle, demandes
+  d'échange de poste et bons d'achat typés.
 - Chaque salle a son monde ECS et son pas `ROOM_SCHEDULE` ; y sont des entités : joueurs (leurs
   nombres en colonnes, les places écrites sur eux seuls), engins (une seule fiche par engin, `Hosted` quand la
   salle le simule), défenses au sol, armes lourdes en
@@ -69,9 +71,13 @@ travaillent de façon cadrée.
      (`src/engine/ecs/ecs-replication.ts`), qui remplace le relais binaire fait main du
      mouvement des joueurs (`src/engine/net/motion-wire.ts`) : un seul mécanisme ; les
      événements rares (construction, tir, livraison) en JSON fiable.
+     Ces deux points changent ce que les joueurs voient bouger : ils se vérifient en jouant, avec
+     l'utilisateur. L'étape 3 avance en attendant.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
-   environ 500 `any` et 130 `Untyped` ; branches `kind ===` restantes, vers des tables ou des
-   composants ; noms d'une lettre, module par module avec leur typage.
+   environ 400 `any`, presque tous côté client, et 120 `Untyped` ; branches `kind ===`
+   restantes, vers des tables ou des composants ; noms d'une lettre, module par module avec
+   leur typage. Côté serveur, restent ouverts les enregistrements que l'étape 2 refait
+   (`PilotState`, `VehicleMotionState`).
 
 Ensuite : mesurer sur une longue partie (durée d'image, pas du serveur, mémoire, entités,
 appels de dessin, taille des messages), puis optimiser.
