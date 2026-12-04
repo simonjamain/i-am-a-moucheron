@@ -6,6 +6,7 @@ import {
   type Received,
 } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
+import { bedAt, installStation, stationCount, stationList, stationOf } from './stations.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SHOP } from '../equipment.ts';
@@ -61,7 +62,7 @@ export const economyMethods = {
     const pending = [...room.purchases.values()].filter((o: any) => !o.placed);
     if (player.mode === 'foot')
       requireGame(
-        room.equipment.length + pending.length < 24,
+        stationCount(room.world) + pending.length < 24,
         'Limite de 24 équipements atteinte.',
       );
     const carrier = vehicleOf(room, player);
@@ -73,7 +74,7 @@ export const economyMethods = {
         parcels(room.world).length,
         groundFor(room.layout, this.solids),
         [
-          ...room.equipment,
+          ...stationList(room.world),
           ...parcels(room.world),
           ...[...roomVehicles(room.world)].map((v: RoomVehicle) => ({
             x: v.state.p[0],
@@ -138,7 +139,7 @@ export const economyMethods = {
       );
       // The player puts it where they want: where it stands is the client's business (trust).
       requireGame(
-        room.equipment.length +
+        stationCount(room.world) +
           [...room.purchases.values()].filter((o: any) => !o.placed && o !== prepaid).length <
           24,
         'Limite de 24 équipements atteinte.',
@@ -150,7 +151,7 @@ export const economyMethods = {
         ...(body.position.angle === undefined ? {} : { angle: body.position.angle }),
       };
       if (item.kind === 'vehicle') this.createVehicle(room, body.item, 'purchase', placement);
-      else this.installEquipment(room, body.item, placement);
+      else installStation(room.world, body.item, placement);
     } else if (item.kind === 'vehicle') this.createVehicle(room, body.item);
     if (!prepaid) {
       room.dollars = money(room.dollars - price);
@@ -160,7 +161,7 @@ export const economyMethods = {
   equipment(this: any, r: Room, p: Pilot, path: any, request: Received) {
     requireGame(p.life === 'alive', 'Revenez à la vie avant de servir une défense.');
     if (p.mode === 'turret') {
-      const s = r.equipment[p.state.turret];
+      const s = stationOf(r.world, p.state.turret);
       requireGame(s, 'Poste invalide.');
       const exit = stationExit(s);
       p.state.walkSpawn = {
@@ -175,7 +176,7 @@ export const economyMethods = {
       p.state.fire = false;
       return;
     }
-    const s = isInteger(request.station) ? r.equipment[request.station] : undefined,
+    const s = stationOf(r.world, request.station),
       body = this.base(r, p, request.ground);
     requireGame(
       p.mode === 'foot' &&
@@ -257,7 +258,7 @@ export const economyMethods = {
       p.board_paper = 0;
       p.life = 'alive';
       p.state = initialState();
-      const bed = r.equipment.find((e: any) => e.kind === 'bed' && e.slot === p.bedId),
+      const bed = bedAt(r.world, p.bedId),
         destination = bedSpawn(bed);
       const start = baseBody({ id: p.id, name: p.name, bay: p.bay }, this.now());
       const spawn = destination || {

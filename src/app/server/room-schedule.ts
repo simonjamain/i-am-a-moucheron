@@ -1,6 +1,7 @@
 // A room's ECS world on the server and the order of its step (Game.advance): one place to read
 // it. Each system is `(world, deltaSeconds, { game, room, now })`; the domain methods and systems
 // it calls live in src/<domain>/server/. See docs/ecs.md.
+import { stationOf } from '../../economy/server/stations.ts';
 import { leaveQueue, pruneSouls } from '../../purgatory/server/souls.ts';
 import { escapedEnemies } from '../../creatures/server/ground-walk.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
@@ -27,7 +28,7 @@ const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   // command. Resolve its crew here even if that client disconnects.
   for (const pilot of room.pilots.values()) {
     if (pilot.mode !== 'turret' || pilot.life !== 'alive') continue;
-    const station = room.equipment[pilot.state.turret];
+    const station = stationOf(room.world, pilot.state.turret);
     if (isFortification(station?.kind) && station.hp <= 0)
       game.kill(room, pilot, pilot.incarnation);
   }

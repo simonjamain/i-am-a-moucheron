@@ -40,21 +40,15 @@ import type { RoomSystem } from '../../common/server/room.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { ServicedStructure } from '../../economy/paid-service.ts';
-import type { EquipmentStation } from '../../economy/equipment.ts';
+import { Station, fortifyStation } from '../../economy/server/stations.ts';
 import { groundPoses } from '../../creatures/server/ground-walk.ts';
+import { Durability, Magazine } from '../../common/server/components.ts';
 
 /** What a structure is and where: what snapshots send besides its components' values. */
 export type StructureShape = Omit<GroundStructure, 'hp' | 'maxHp' | 'ammo' | 'aimTarget'>;
 
 /** The structure's shape. Never changed in place: an upgrade gives a new one. */
 export const Structure = new Refs<StructureShape>();
-/** Hit points (walls, turrets, fortifications). */
-export const Durability = defineComponent('Durability', {
-  hp: Float64Array,
-  maxHp: Float64Array,
-});
-/** Rounds left (turrets, fortifications). */
-export const Magazine = defineComponent('Magazine', { ammo: Float64Array });
 /**
  * Fires at the insects in range on its own (src/defenses/ground-sentry.ts): when its last round
  * left (-Infinity: never), and at what (`aimed`: it has a target, for the client's model).
@@ -210,34 +204,26 @@ export function servicedStructures(
 }
 
 /**
- * Fortification `id` as an equipment station (its seat, its refills). Its hit points and rounds
- * are the structure's: the station reads and writes them on its entity.
+ * Fortification `id` becomes an equipment station too (its post, its refills): one entity, whose
+ * hit points and rounds the post spends.
  */
-export function fortificationStation(world: GameWorld, id: string, slot: number): EquipmentStation {
+export function registerFortification(world: GameWorld, id: string): void {
   const entity = indexOf(structureIndexes, world).get(id)!;
   const shape = Structure.get(entity)!;
   if (!isFortification(shape.kind) || !shape.position) throw Error('Not a fortification: ' + id);
-  const station: EquipmentStation = {
+  fortifyStation(world, entity, {
     ...shape,
-    slot,
     x: shape.position[0],
     y: Math.max(0.00005, shape.y || 0),
     z: shape.position[1],
     name: FORTIFICATIONS[shape.kind].name,
-  };
-  return Object.defineProperties(station, {
-    hp: {
-      enumerable: true,
-      get: () => Durability.hp.get(entity),
-      set: (hp: number) => Durability.hp.set(entity, hp),
-    },
-    maxHp: { enumerable: true, get: () => Durability.maxHp.get(entity) },
-    ammo: {
-      enumerable: true,
-      get: () => Magazine.ammo.get(entity),
-      set: (ammo: number) => Magazine.ammo.set(entity, ammo),
-    },
   });
+}
+
+/** The station slot of structure `id`, if it is a fortification. */
+export function postOfStructure(world: GameWorld, id: unknown): number | undefined {
+  const entity = typeof id === 'string' ? indexOf(structureIndexes, world).get(id) : undefined;
+  return entity === undefined ? undefined : Station.get(entity)?.slot;
 }
 
 /** A Castor volant drops a construction: it falls until `landGroundDrops` builds it. */
@@ -300,7 +286,6 @@ export function fireTurretsAt<E extends SentryTarget>(
 interface StructureRules {
   plan(room: Room): WavePlan;
   defeatEnemy(room: Room, index: number, position?: number[] | null): boolean;
-  registerFortification(room: Room, id: string): void;
 }
 
 /**
@@ -387,7 +372,7 @@ export const landGroundDrops: RoomSystem<StructureRules> = (
         { castor: true, y: drop.landingY },
       );
       applyGroundChange(world, room.groundDefense, change);
-      if (isFortification(drop.kind)) game.registerFortification(room, ids[0]);
+      if (isFortification(drop.kind)) registerFortification(world, ids[0]);
     } catch {
       room.dollars = money(room.dollars + price); // the spot was taken meanwhile
     }

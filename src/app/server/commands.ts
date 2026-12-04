@@ -1,4 +1,5 @@
 import type { Game } from './game.ts';
+import { bedAt } from '../../economy/server/stations.ts';
 import {
   isInteger,
   isSafeInteger,
@@ -172,7 +173,7 @@ export const COMMANDS = {
         request.epoch === r.base.epoch,
       'Corps ou partie périmés.',
     );
-    const bed = r.equipment.find((e: any) => e.kind === 'bed' && e.slot === request.bed),
+    const bed = bedAt(r.world, request.bed),
       body = game.base(r, p, request.ground);
     requireGame(
       bed && body && body.grounded && bedAccess(baseWorld(body), bed),

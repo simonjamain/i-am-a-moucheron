@@ -6,6 +6,7 @@ import { HEAVY } from '../../combat/armament.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
 import { inFlight } from '../../combat/server/ordnance.ts';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
+import { applyGroundChange, registerFortification } from '../../defenses/server/structures.ts';
 
 // Heavy weapons are simulated by their shooter; the server records launches,
 // applies the shooter's impact report once, capped by the launch's power.
@@ -16,8 +17,13 @@ const a = game.join({ code: 'HEAVY', name: 'Tireur' }),
 const r = game.rooms.get('HEAVY'),
   shooter = r.pilots.get(a.id),
   friend = r.pilots.get(b.id);
-const gun = { kind: 'antitank', x: 0.5, y: 0, z: -0.5, hp: 180, ammo: 24, slot: 0 };
-r.equipment = [gun];
+applyGroundChange(r.world, r.groundDefense, {
+  action: 'build',
+  items: [
+    { id: 'gun', kind: 'antitank', position: [0.5, -0.5], angle: 0, hp: 180, maxHp: 180, ammo: 24 },
+  ],
+});
+registerFortification(r.world, 'gun');
 shooter.mode = 'turret';
 shooter.state.turret = 0;
 const command = (pilot, path, body) => {
@@ -133,7 +139,6 @@ now += 2 * ROOM_STEP_SECONDS * 1000;
 game.advance(r);
 assert.ok(!inFlight(r.world).some((s) => s.shot === 'three'), 'then forgotten');
 // 5. A shell still in flight when its shooter dies keeps its effect.
-gun.lastShotAt = -Infinity;
 fire('four');
 game.kill(r, shooter, shooter.incarnation);
 assert.equal(shooter.state.awaitingPurgatory, true);
@@ -151,7 +156,6 @@ assert.equal(vehicle.state.hp, 60);
 const shooter2 = r.pilots.get(game.join({ code: 'HEAVY', name: 'Second' }).id);
 shooter2.mode = 'turret';
 shooter2.state.turret = 0;
-gun.lastShotAt = -Infinity;
 const fire2 = (shot) =>
   command(shooter2, 'antitank-fire', {
     station: 0,

@@ -8,7 +8,21 @@ import { VEHICLES } from '../../vehicles/fleet.ts';
 import { baseWorld } from '../../office/base.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { groundCommand } from '../ground-defense-state.ts';
-import { applyGroundChange, groundLedger } from './structures.ts';
+import {
+  applyGroundChange,
+  groundLedger,
+  postOfStructure,
+  registerFortification,
+} from './structures.ts';
+import {
+  RAPID_CREDIT,
+  RapidFire,
+  retireStation,
+  stationAt,
+  stationOf,
+} from '../../economy/server/stations.ts';
+import { Magazine } from '../../common/server/components.ts';
+import type { Entity } from '../../engine/ecs/ecs.ts';
 import { heavyDcaMuzzle } from '../fixed-dca.ts';
 import { howitzerMuzzle } from '../howitzer-geometry.ts';
 import { inSky } from '../../office/sky-passage.ts';
@@ -99,34 +113,25 @@ export const groundMethods = {
     } catch (error: any) {
       requireGame(false, error.message, 400);
     }
+    // A removed fortification first gives back its post: its crew steps out, its slot retires.
+    const post = request.action === 'remove' ? postOfStructure(r.world, request.target) : undefined;
+    if (post !== undefined) {
+      for (const occupant of r.pilots.values())
+        if (
+          occupant.life === 'alive' &&
+          occupant.mode === 'turret' &&
+          occupant.state.turret === post
+        )
+          this.equipment(r, occupant, 'turret', {});
+      retireStation(r.world, post);
+    }
     applyGroundChange(r.world, r.groundDefense, transaction.change);
     r.dollars = money(r.dollars - transaction.price);
     if (request.action === 'build' && isFortification(request.kind))
-      this.registerFortification(r, transaction.ids[0]);
-    if (request.action === 'remove') {
-      const station = r.equipment.find(
-        (s: any) => isFortification(s.kind) && s.id === request.target,
-      );
-      if (station) {
-        for (const occupant of r.pilots.values())
-          if (
-            occupant.life === 'alive' &&
-            occupant.mode === 'turret' &&
-            occupant.state.turret === station.slot
-          )
-            this.equipment(r, occupant, 'turret', {});
-        r.equipment[station.slot] = {
-          kind: 'retired',
-          slot: station.slot,
-          x: station.x,
-          y: station.y,
-          z: station.z,
-        };
-      }
-    }
+      registerFortification(r.world, transaction.ids[0]);
     this.rememberGroundOrder(r, key);
   },
-  rapidDcaFire(this: any, room: Room, player: Pilot, gun: any, shots: any) {
+  rapidDcaFire(this: any, room: Room, player: Pilot, gun: Entity, shots: any) {
     requireGame(
       Array.isArray(shots) &&
         shots.length > 0 &&
@@ -150,26 +155,29 @@ export const groundMethods = {
     }
     const interval = (FIXED_DCA.dcaRapid.interval * 1000) / (room.balance.fireRate || 1);
     // Accumulate a short burst of credit so packet timing does not set the rate.
-    let credit = Math.min(8, (gun.rapidCredit ?? 8) + (now - (gun.lastShotAt ?? now)) / interval);
+    let credit = Math.min(
+      RAPID_CREDIT,
+      RapidFire.credit.get(gun) + (now - RapidFire.lastShotAt.get(gun)) / interval,
+    );
     const accepted = [];
     for (const shot of shots) {
       const key = player.id + ':' + player.incarnation + ':' + shot;
       if (room.rapidDcaShots.has(key)) accepted.push(shot);
-      else if (credit >= 1 && gun.ammo >= 1 && room.rapidDcaShots.size < 128000) {
+      else if (credit >= 1 && Magazine.ammo.get(gun) >= 1 && room.rapidDcaShots.size < 128000) {
         credit--;
-        gun.ammo--;
+        Magazine.ammo.set(gun, Magazine.ammo.get(gun) - 1);
         room.rapidDcaShots.set(key, now);
         accepted.push(shot);
       }
     }
-    gun.rapidCredit = credit;
-    gun.lastShotAt = now;
-    return { accepted, ammo: gun.ammo, at: now };
+    RapidFire.credit.set(gun, credit);
+    RapidFire.lastShotAt.set(gun, now);
+    return { accepted, ammo: Magazine.ammo.get(gun), at: now };
   },
   // Issue #113: the anti-materiel howitzer fires a server-simulated shell, like
   // the tank cannon, from its real muzzle along the barrel direction.
   fixedShellFire(this: any, room: Room, player: Pilot, body: Received, weapon: any) {
-    const gun = isInteger(body.station) ? room.equipment[body.station] : undefined;
+    const gun = stationOf(room.world, body.station);
     requireGame(
       player.life === 'alive' &&
         player.mode === 'turret' &&
@@ -207,8 +215,7 @@ export const groundMethods = {
     );
     const n = Math.hypot(...direction),
       dir = direction.map((component: number) => component / n);
-    gun.ammo = ammo - 1;
-    gun.lastShotAt = this.now();
+    Magazine.ammo.set(stationAt(room.world, body.station)!, ammo - 1);
     room.ordnanceShots.add(key);
     launch(room.world, {
       shot: body.shot,

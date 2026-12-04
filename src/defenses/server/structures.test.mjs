@@ -6,7 +6,16 @@ import { Game } from '../../app/server/game.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 import { GATLING, SENTRY } from '../ground-sentry.ts';
 import { FORTIFICATIONS } from '../ground-fortifications.ts';
-import { AutoTurret, Structure, applyGroundChange, structureList } from './structures.ts';
+import {
+  AutoTurret,
+  Structure,
+  applyGroundChange,
+  postOfStructure,
+  registerFortification,
+  structureList,
+} from './structures.ts';
+import { retireStation, stationAt } from '../../economy/server/stations.ts';
+import { Magazine } from '../../common/server/components.ts';
 import { slots } from '../../engine/ecs/ecs.ts';
 import { groundPoses } from '../../creatures/server/ground-walk.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
@@ -79,18 +88,26 @@ applyGroundChange(room.world, room.groundDefense, {
     },
   ],
 });
-game.registerFortification(room, 'post');
-const station = room.equipment.at(-1);
-station.ammo--;
+registerFortification(room.world, 'post');
+const slot = postOfStructure(room.world, 'post');
+const fortification = stationAt(room.world, slot);
+Magazine.ammo.set(fortification, FORTIFICATIONS.antitank.ammo - 1);
 const post = () => standing().find((structure) => structure.id === 'post');
+const sent = () => game.snapshot(room).equipment[slot];
 assert.equal(
   post().ammo,
   FORTIFICATIONS.antitank.ammo - 1,
   'what the post spends, the structure loses',
 );
-const sent = game.snapshot(room).equipment.find((equipment) => equipment.id === 'post');
-assert.equal(sent.ammo, FORTIFICATIONS.antitank.ammo - 1, 'snapshots send the station with it');
-assert.equal(sent.hp, FORTIFICATIONS.antitank.hp);
+assert.equal(sent().id, 'post');
+assert.equal(sent().ammo, FORTIFICATIONS.antitank.ammo - 1, 'snapshots send the station with it');
+assert.equal(sent().hp, FORTIFICATIONS.antitank.hp);
+// Removed, it leaves a retired station in its slot: slots never move.
+retireStation(room.world, slot);
+applyGroundChange(room.world, room.groundDefense, { action: 'remove', id: 'post' });
+assert.equal(post(), undefined);
+assert.equal(sent().kind, 'retired');
+assert.equal(game.snapshot(room).equipment.length, slot + 1);
 
 game.resetRoom(room);
 assert.equal(room.world.size, 0, 'a restarted room starts from an empty world');
