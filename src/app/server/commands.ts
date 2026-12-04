@@ -23,7 +23,7 @@ import { validMotion } from '../../engine/net/network.ts';
 import { RESUME_MS, clone } from './game.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
-import { vehicleOf } from '../../vehicles/server/room-vehicles.ts';
+import { updateState, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
 /** A command's handler: `{ reply }` answers at once; nothing: the room's state follows the reply. */
 export type CommandHandler = (
   game: Game,
@@ -389,7 +389,7 @@ export const COMMANDS = {
     ) {
       const v = vehicleOf(room, player);
       if (v) {
-        if (body.state && validMotion(body.state)) v.state = { ...v.state, ...body.state };
+        if (body.state && validMotion(body.state)) updateState(v.state, body.state);
         v.state.hp = 0;
         v.ready = 0;
         for (const id of [...v.seats.values()]) {

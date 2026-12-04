@@ -37,7 +37,7 @@ import { initialStation } from '../../economy/equipment.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
 import { randomUUID } from 'node:crypto';
-import { addVehicle, roomVehicles, vehicleById, vehicleOf } from './room-vehicles.ts';
+import { addVehicle, roomVehicles, updateState, vehicleById, vehicleOf } from './room-vehicles.ts';
 import { isOpenRequest } from './seat-requests.ts';
 
 // Parked-vehicle settling: grace after creation, and the minimum gap between two replacement
@@ -211,14 +211,17 @@ export const vehicleMethods = {
       const v = vehicleOf(r, p);
       requireGame(v, 'Vous n’êtes pas à bord.');
       if (p.seat === 'pilot' && request.state && validMotion(request.state))
-        v.state = { ...v.state, ...request.state, hp: Math.min(v.state.hp, request.state.hp) };
+        updateState(v.state, {
+          ...request.state,
+          hp: Math.min(v.state.hp, request.state.hp),
+        });
       // Leaving is always possible. Touching the ground and (nearly) still: at the door;
       // otherwise where the vehicle is, carrying its speed.
       const grounded = !!v.state.landed && Math.hypot(...v.state.v) <= MAP.metres(3);
       // The server parks the vehicle the driver leaves (src/vehicles/server/ecs-host.ts): brakes on, engine off.
       if (p.seat === 'pilot' && isHosted(v.type)) {
         hostVehicle(r.world, v.id);
-        v.state = { ...v.state, gas: 0 };
+        v.state.gas = 0;
       }
       // At the door, or the nearest free spot when a prop or a desk's edge is there (exit-spot.ts).
       const e = grounded

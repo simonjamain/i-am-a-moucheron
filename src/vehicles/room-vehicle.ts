@@ -44,7 +44,11 @@ export interface VehicleRecord {
   nextMissileAt?: number;
 }
 
-/** A vehicle of the room, with the fields its steps add along the way. */
+/**
+ * A vehicle of the room, with the fields its steps add along the way. On the server its `state`
+ * reads and writes the vehicle entity's columns (src/vehicles/server/room-vehicles.ts).
+ */
 export interface RoomVehicle extends VehicleRecord {
+  readonly state: VehicleMotionState;
   [field: string]: any;
 }

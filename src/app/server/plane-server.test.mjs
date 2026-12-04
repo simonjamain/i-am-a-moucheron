@@ -5,7 +5,7 @@ import { Game } from './game.ts';
 import { vehicleEntry } from '../../vehicles/fleet.ts';
 import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
+import { roomVehicles, stateView } from '../../vehicles/server/room-vehicles.ts';
 import { isHostedVehicle, unhostVehicle } from '../../vehicles/server/ecs-host.ts';
 
 let now = 100000;
@@ -36,9 +36,9 @@ assert.equal(biplane.seats.get('pilot'), player.id);
 assert.ok(biplane.seats.has('pilot'), 'flown');
 
 // The aircraft is stopped on the ground: the pilot gets out, the server parks it.
-const rest = structuredClone(biplane.state);
-biplane.state = { ...biplane.state, v: [0, 0, 0], landed: true, gas: 0.5 };
-call('vehicle-exit', { state: { ...biplane.state } });
+const rest = stateView(biplane.state);
+Object.assign(biplane.state, { v: [0, 0, 0], landed: true, gas: 0.5 });
+call('vehicle-exit', { state: stateView(biplane.state) });
 assert.ok(isHostedVehicle(room.world, biplane.id), 'left by its pilot: parked by the server');
 assert.equal(biplane.state.gas, 0, 'engine off');
 
@@ -73,8 +73,8 @@ assert.ok(
 
 // A ground vehicle (a tank here) is parked the same way: the server simulates it, puts it to
 // sleep once it is at rest, and a shot fired from its gun kicks it awake.
-biplane.state = { ...biplane.state, v: [0, 0, 0], landed: true };
-call('vehicle-exit', { state: { ...biplane.state } });
+Object.assign(biplane.state, { v: [0, 0, 0], landed: true });
+call('vehicle-exit', { state: stateView(biplane.state) });
 const tank = game.createVehicle(room, 'tank', 'purchase');
 const tankEntry = vehicleEntry(tank, 'pilot');
 const tankGround = () => {
@@ -89,9 +89,9 @@ call('vehicle-select', { vehicle: tank.id, seat: 'pilot', ground: tg });
 for (const form of [1, 2])
   call('vehicle-sign', { vehicle: tank.id, seat: 'pilot', signature: true, form, ground: tg });
 assert.equal(tank.seats.get('pilot'), player.id);
-tank.state = { ...tank.state, v: [0, 0, 0], landed: true };
-const tankRest = structuredClone(tank.state);
-call('vehicle-exit', { state: { ...tank.state } });
+Object.assign(tank.state, { v: [0, 0, 0], landed: true });
+const tankRest = stateView(tank.state);
+call('vehicle-exit', { state: stateView(tank.state) });
 assert.ok(isHostedVehicle(room.world, tank.id), 'the tank is parked by the server');
 for (let i = 0; i < 700; i++) tick();
 // Ground vehicles are hosted by the room's ECS world (src/vehicles/server/ecs-host.ts).
@@ -123,8 +123,8 @@ for (const [name, motion, airborne] of [
   tick();
   unhostVehicle(room.world, biplane.id);
   board();
-  biplane.state = { ...biplane.state, ...motion };
-  call('vehicle-exit', { state: { ...biplane.state } });
+  Object.assign(biplane.state, motion);
+  call('vehicle-exit', { state: stateView(biplane.state) });
   assert.equal(room.pilots.get(player.id).mode, 'foot', name + ': got out');
   assert.equal(
     walker().airborne,

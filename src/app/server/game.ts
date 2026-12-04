@@ -102,7 +102,13 @@ export const RESUME_MS = 30000;
 import { requireGame } from '../../engine/net/require-game.ts';
 import { amountOf, isSigned } from '../../engine/net/received.ts';
 import { initialStation } from '../../economy/equipment.ts';
-import { roomVehicles, vehicleById, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
+import {
+  replaceState,
+  roomVehicles,
+  stateView,
+  vehicleById,
+  vehicleOf,
+} from '../../vehicles/server/room-vehicles.ts';
 
 // One synchronous domain operation is one atomic turn of Node's event loop.
 // No SQL adapter, database, disk state or asynchronous transaction boundary.
@@ -583,6 +589,7 @@ export class Game {
       vehicles: [...roomVehicles(room.world)].map(
         ({ shots, updated, seats, contacts, contactPosition, contactWave, ...v }) => ({
           ...v,
+          state: stateView(v.state),
           seats: [...seats].map(([seat, pilot]) => ({ vehicle: v.id, seat, pilot })),
         }),
       ),
@@ -616,7 +623,7 @@ export class Game {
     player.board_paper = 2;
     player.state = {
       ...player.state,
-      ...v.state,
+      ...stateView(v.state),
       vehicle: v.id,
       seat,
       fire: false,
@@ -698,11 +705,11 @@ export class Game {
     player.state = safe;
     const v = vehicleOf(room, player);
     if (v && player.seat === 'pilot' && flying) {
-      v.state = {
+      replaceState(v.state, {
         ...safe,
         hp: safe.hp === v.reportedHP ? v.state.hp : Math.min(v.state.hp, safe.hp),
         type: v.type,
-      };
+      });
       v.reportedHP = safe.hp;
       if (!v.state.landed || v.state.hp <= 0) v.ready = 0;
     }

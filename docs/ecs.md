@@ -17,9 +17,13 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
   le fournit quand `ROOM_SCHEDULE` l'ajoute.
   Une salle fermée ou relancée rend ses emplacements (`closeRoomWorld`, `clear`). Il porte :
   - les engins de la salle (`src/vehicles/server/room-vehicles.ts` : `VehicleId`, et `Vehicle`
-    vers leur fiche, envoyée par les instantanés ; `Hosted` quand la physique de la salle les
-    simule). Leur identifiant mène à leur entité (`vehicleById`), et `roomVehicles` les rend
-    dans leur ordre d'arrivée ;
+    vers leur fiche ; `Hosted` quand la physique de la salle les simule). Leur pose et leurs
+    vitesses sont leurs `Transform` et `Motion`, leurs points de vie leur `Durability` : la
+    seule copie. L'état de la fiche (`VehicleState`, le même objet toute la vie de l'engin) lit
+    et écrit ces colonnes, et garde en propriétés ce que rapportent le pilote ou la physique
+    (moteur, direction, remorque, posé…) ; on le change (`updateState`, `replaceState`), on ne
+    le remplace jamais, et les instantanés en envoient une vue (`stateView`). Leur identifiant
+    mène à leur entité (`vehicleById`), et `roomVehicles` les rend dans leur ordre d'arrivée ;
   - les défenses au sol, dont le monde est la seule copie (`src/defenses/server/structures.ts`) :
     `Structure` pour ce qu'est la construction et où, `Durability` (points de vie) et `Magazine`
     (munitions, tous deux dans `src/common/server/components.ts`), `AutoTurret` (dernier tir et dernière cible) pour celles qui tirent seules, et
@@ -251,7 +255,9 @@ Un engin est une seule entité de la salle pour toute sa vie (`addVehicle` à l'
 `removeVehicle` avec l'épave, `src/vehicles/server/room-vehicles.ts`). Être hébergé
 (`hostVehicle` à l'achat et quand son pilote descend, tag `Hosted`) lui donne un rig au pas
 suivant de l'hôte (`rigVehicle`, à la pose où le conducteur l'a laissé) ; un pilote qui monte
-ou l'épave le lui reprennent (`unhostVehicle`), l'entité reste. Un hôte sans monde de salle (les tests) a son monde à lui, vidé avec lui.
+ou l'épave le lui reprennent (`unhostVehicle`), l'entité reste. Le rig écrit la pose et les
+vitesses dans les colonnes ; `step` ne rapporte que le reste (`rigReport` : remorque, rotor,
+posé) et l'épave, jamais les points de vie : les dégâts subis par un engin garé restent. Un hôte sans monde de salle (les tests) a son monde à lui, vidé avec lui.
 
 - horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
 - règle de repos (`restRigs`), jugée sur l'état écrit par le rig (qui ignore déjà le résidu

@@ -5,7 +5,7 @@ import { Game } from '../../app/server/game.ts';
 import { loadServerPhysics } from '../../office/server/office-physics.ts';
 import { EcsVehicleHost, ECS_HOSTED, isHostedVehicle } from './ecs-host.ts';
 import { alive, has } from '../../engine/ecs/ecs.ts';
-import { Rig } from '../ecs-vehicles.ts';
+import { Rig, poseOf } from '../ecs-vehicles.ts';
 import { loadRapier, toPhysics } from '../../engine/physics/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../fleet.ts';
 import { MAP } from '../../common/scale.ts';
@@ -20,10 +20,16 @@ const vehicle = (type, id, p, extra = {}) => ({
 });
 const castor = (id, p, extra) => vehicle('castor', id, p, extra);
 const body = (host, id) => Rig.get(host.entity(id)).rig.bodies[0];
+// Each update with the pose and speeds its vehicle's columns hold then.
+const steps = (host, now) =>
+  host.step(now).map((update) => ({
+    ...update,
+    state: { ...update.state, ...poseOf(host.entity(update.id)) },
+  }));
 const run = (host, seconds, from = 0) => {
   let t = from,
     updates = [];
-  for (; t < from + seconds * 1000; t += 50) updates = updates.concat(host.step(t));
+  for (; t < from + seconds * 1000; t += 50) updates = updates.concat(steps(host, t));
   return { t, updates };
 };
 for (const type of TYPES) assert.ok(ECS_HOSTED.has(type), type);
@@ -192,15 +198,17 @@ for (const type of TYPES)
     z: pad.p[2],
   });
   assert.ok(isHostedVehicle(room.world, v.id), 'born hosted');
-  const born = structuredClone(v.state);
+  const born = { p: v.state.p };
   for (let i = 0; i < 400; i++) {
     now += 50;
     room.pilots.get(player.id).seen = now;
     game.advance(room);
+    // Damage taken while parked and settling stays: the host never reports hit points back.
+    if (i === 5) v.state.hp = 60;
   }
   assert.ok(room.ecsHost?.has(v.id), "in the room's ECS world");
   assert.ok(room.ecsHost.asleep(v.id), 'asleep at rest');
-  assert.ok(v.state.hp > 0, 'not damaged');
+  assert.equal(v.state.hp, 60, 'its damage kept, nothing more');
   assert.deepEqual(v.state.v, [0, 0, 0], 'no motion reported');
   assert.ok(
     Math.hypot(v.state.p[0] - born.p[0], v.state.p[2] - born.p[2]) < MAP.metres(1),

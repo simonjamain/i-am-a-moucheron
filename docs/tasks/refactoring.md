@@ -44,6 +44,9 @@ travaillent de façon cadrée.
   Un lancement d'arme lourde ne change jamais : un rebond en pose un nouveau. Les corps qui
   marchent n'existent que dans le monde, côté serveur comme côté client (`Walking`,
   `WalkerCard`, lus et écrits par leur `WalkBody`) ; une âme du purgatoire est son corps.
+- Pose, vitesses et points de vie d'un engin, côté serveur, ne vivent que dans ses colonnes
+  (`Transform`, `Motion`, `Durability`), lues et écrites par l'état de sa fiche
+  (`VehicleState`).
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
   `setOwner`), essaim et corps qui marchent, avec un composant `Model`.
 
@@ -57,8 +60,9 @@ travaillent de façon cadrée.
 2. **Le serveur envoie l'état.** Il pousse l'instantané JSON de la salle à chaque connexion,
    et derrière la réponse d'une commande ([état poussé](../udp-server.md#état-poussé)).
    Reste, domaine par domaine, le monde ECS comme seule copie de l'état de la salle (fait :
-   défenses au sol, colis, postes d'équipement, armes lourdes, corps qui marchent ; à faire :
-   engins), puis ce qui bouge en colonnes
+   défenses au sol, colis, postes d'équipement, armes lourdes, corps qui marchent, pose et PV
+   des engins ; à faire : le reste de la fiche des engins, prêt au départ, réserves, contacts,
+   places), puis ce qui bouge en colonnes
    envoyées en binaire par deltas acquittés (`src/engine/ecs/ecs-replication.ts`), les
    événements rares (construction, tir, livraison) en JSON fiable.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
