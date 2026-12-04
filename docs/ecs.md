@@ -242,17 +242,7 @@ les mesures varient du simple au double d'un essai à l'autre sur cette machine.
 ## Migration
 
 La coexistence avec l'ancien code est transitoire : chaque PR supprime l'ancien code de la
-tranche qu'elle migre. Le modèle est validé d'abord sur ses cas les plus durs :
-
-1. un engin piloté : fait côté serveur pour tous les engins sans pilote (`parked-host.ts`
-   supprimé) ; côté client, l'engin piloté est fait ; suivent les engins distants interpolés
-   et le protocole
-   par deltas ;
-2. un type très nombreux (créatures au sol : stockage dense, réplication, interpolation).
-
-Viennent ensuite les tourelles, les projectiles, le reste des engins, puis `src/app/server/game.ts` et
-`src/app/client/client.ts` par domaine. Chaque tranche se mesure avant et après
-([performance](performance.md)) ; les traces d'une session de jeu servent de référence.
+tranche qu'elle migre. Étapes restantes et ordre : [note du chantier](tasks/refactoring.md).
 
 ## Points ouverts
 

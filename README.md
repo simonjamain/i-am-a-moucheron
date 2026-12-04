@@ -48,7 +48,7 @@ restent dans le code et `package.json`.
 [dossiers, réserves et livraisons](docs/logistics-contracts.md) ·
 [combat, PV et sièges](docs/combat-worlds.md) · [flotte, échelle et armement](docs/scale-fleet-weapons.md) ·
 [H2 et DCA mobile](docs/support-vehicles.md) · [tourelle Gatling](docs/gatling-turret.md) ·
-[projectiles](docs/projectiles.md) · [statistiques](docs/stats.md) ·
+[projectiles](docs/projectiles.md) ·
 purgatoire ([file](docs/purgatory-queue.md), [ciel](docs/purgatory-sky.md), [décor](docs/purgatory-scene.md)) ·
 [mode debug](docs/laboratory.md)
 

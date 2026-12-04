@@ -1,7 +1,7 @@
 // The game's changing state on this client, held by the `game` object of client.ts beside its
 // accessors to constants and functions. The modules moved out of client.ts read it through
 // their context (docs/code-structure.md). Fields will leave it as their domain becomes ECS
-// entities and components of the client world (docs/tasks/refactoring.md).
+// entities and components of the client world (docs/ecs.md).
 import type * as THREE from 'three/webgpu';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
 import type { WalkerWorld } from '../../engine/physics/walker-world.ts';

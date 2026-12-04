@@ -100,12 +100,6 @@ export const groundMethods = {
       requireGame(false, error.message, 400);
     }
     r.dollars = money(r.dollars - transaction.price);
-    if (!r.lab.enabled)
-      this.stats.purchase(
-        r,
-        request.action === 'upgrade' ? request.variant : request.kind,
-        transaction.price,
-      );
     if (request.action === 'build' && isFortification(request.kind))
       this.registerFortification(r, transaction.ids[0]);
     if (request.action === 'remove') {

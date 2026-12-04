@@ -91,7 +91,6 @@ export const economyMethods = {
     requireGame(price === body.expectedPrice, 'Le tarif a changé. Relisez le bon.');
     requireGame(room.dollars >= price, 'La caisse commune ne contient pas assez de dollars.');
     room.dollars = money(room.dollars - price);
-    if (!room.lab.enabled) this.stats.purchase(room, body.item, price);
     room.purchases.set(body.request, {
       token: body.request,
       owner: player.id,
@@ -155,7 +154,6 @@ export const economyMethods = {
     } else if (item.kind === 'vehicle') this.createVehicle(room, body.item);
     if (!prepaid) {
       room.dollars = money(room.dollars - price);
-      if (!room.lab.enabled) this.stats.purchase(room, body.item, price);
     }
     room.orders.set(request, body.item);
   },

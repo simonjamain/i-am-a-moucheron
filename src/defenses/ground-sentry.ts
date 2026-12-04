@@ -51,9 +51,6 @@ export const TURRET_SPECS: Readonly<Record<TurretKind, TurretSpec>> = {
   gatling: GATLING,
 };
 export const turretSpec = (kind: TurretKind): TurretSpec => TURRET_SPECS[kind];
-/** Where a turret's kills are credited (statistics): the turret kind as item and weapon. */
-export const turretSource = (kind: TurretKind) =>
-  Object.freeze({ item: kind, seat: 'auto', weapon: kind });
 
 /**
  * Upgrade tree of the automatic turrets: each kind lists the variants it can be

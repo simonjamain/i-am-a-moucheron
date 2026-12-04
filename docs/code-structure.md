@@ -14,7 +14,7 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 | `src/<domaine>/client/` | Ce qui ne tourne que dans le navigateur : modèles 3D, données Meshy générées, interfaces, HUD.                                                                                                                                                                                                    |
 | `src/<domaine>/server/` | Ce qui ne tourne que sur le serveur (ex. `vehicles/server/ecs-host.ts`).                                                                                                                                                                                                                          |
 | `src/app/client/`       | Point d'entrée navigateur (`boot.ts`, puis `client.ts`), HUD général, outils de debug, nouveautés.                                                                                                                                                                                                |
-| `src/app/server/`       | Point d'entrée Node (`index.js`), salles et règles (`game.ts`), sessions, statistiques, service du client (`client-assets.ts`).                                                                                                                                                                   |
+| `src/app/server/`       | Point d'entrée Node (`index.js`), salles et règles (`game.ts`), sessions, service du client (`client-assets.ts`).                                                                                                                                                                                 |
 | `src/index.html`        | Page d'entrée, compilée par Vite (`vite.config.ts`).                                                                                                                                                                                                                                              |
 | `scripts/`              | Outils hors jeu : importeurs d'assets (`import-*.py`, `rig-*.mjs`…), version (`build-info.ts`), site de doc, test de fumée Docker (`smoke-image.ts`), scénario navigateur (`e2e-browser-motion.mjs`).                                                                                             |
 
@@ -73,5 +73,4 @@ Exemples :
 | Aucun anti-triche    | Voir [confiance envers les clients](trust-model.md).                                                                                                                                                                       |
 
 Détails : [autorité et corps partagés](walking-network.md), [transport](udp-server.md).
-Le serveur n'a ni base de données ni accès disque en jeu (seules les
-[statistiques](stats.md) sont écrites périodiquement).
+Le serveur n'a ni base de données ni accès disque en jeu.

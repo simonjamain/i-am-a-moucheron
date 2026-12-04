@@ -16,7 +16,6 @@ code garde le nom `lab` (commande serveur `lab`, `src/app/client/lab-ui.ts`).
 - **Défaite impossible** : la poubelle compte toujours ses dégâts (`infestation`), mais la
   fin de vague ouvre toujours la préparation suivante ; le HUD affiche les PV restants de
   la poubelle, même négatifs.
-- **Pas de statistiques** : rien n’est mesuré ([statistiques](stats.md)).
 - **Volumes de collision** : chaque boîte de collision de la pièce (murs, sol, meubles,
   ventilateurs, constructions posées) est dessinée en fil de fer cyan sur des faces
   teintées à 12 % d’opacité (`showColliders`, `src/app/client/debug-tools.ts`) ; les triangles de

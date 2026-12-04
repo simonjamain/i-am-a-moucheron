@@ -84,7 +84,6 @@ nav:
       - Tourelle Gatling: gatling-turret.md
       - Projectiles: projectiles.md
       - 'Nuées : composition et mouvement': dense-swarms.md
-      - Statistiques des équipements: stats.md
       - File du purgatoire: purgatory-queue.md
       - Ciel du purgatoire: purgatory-sky.md
       - Mode debug: laboratory.md
