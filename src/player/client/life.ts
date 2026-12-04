@@ -108,17 +108,20 @@ export function createLife(ctx: LifeContext) {
   function startDeathSequence() {
     endDeathSequence();
     const ghost = ctx.makeWalker(ctx.id, WALK_WORLDS.office);
-    ghost.traverse((o: any) => {
-      if (!o.isMesh) return;
-      const ghostly = (m: any) => {
-        const c = m.clone();
-        c.transparent = true;
-        c.opacity = 0.45;
-        c.depthWrite = false;
-        return c;
+    ghost.traverse((part) => {
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+      if (!mesh.isMesh) return;
+      const ghostly = (material: THREE.Material) => {
+        const faded = material.clone();
+        faded.transparent = true;
+        faded.opacity = 0.45;
+        faded.depthWrite = false;
+        return faded;
       };
-      o.material = Array.isArray(o.material) ? o.material.map(ghostly) : ghostly(o.material);
-      o.castShadow = false;
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map(ghostly)
+        : ghostly(mesh.material);
+      mesh.castShadow = false;
     });
     const from = deathPoint();
     ghost.position.copy(from);
@@ -129,9 +132,10 @@ export function createLife(ctx: LifeContext) {
   function endDeathSequence() {
     if (!ctx.deathSequence) return;
     ctx.scene.remove(ctx.deathSequence.ghost);
-    ctx.deathSequence.ghost.traverse((o: any) => {
-      if (!o.isMesh) return;
-      for (const m of [o.material].flat()) m.dispose();
+    ctx.deathSequence.ghost.traverse((part) => {
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+      if (!mesh.isMesh) return;
+      for (const material of [mesh.material].flat()) material.dispose();
     });
     ctx.deathSequence = null;
     ctx.$('deathFade').style.opacity = '0';

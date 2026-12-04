@@ -1,4 +1,6 @@
 import { SoulView } from '../../purgatory/client/soul-view.ts';
+import type { Untyped } from '../../common/types.ts';
+import type { InsectId } from '../../creatures/insect-hitboxes.ts';
 import type { FallingCorpse } from '../../creatures/client/enemy-frame.ts';
 import { createGameWorld } from '../../engine/ecs/ecs.ts';
 import { SwarmView } from '../../creatures/client/swarm-view.ts';
@@ -112,7 +114,9 @@ import {
   bodyMotion,
   walkerOfPlayer,
   walkersOf,
+  type Arena,
   type OwnBodyReport,
+  type WalkBody,
   type Realm,
 } from '../../office/walk-arena.ts';
 import {
@@ -144,7 +148,6 @@ import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
 import type { Launch } from '../../combat/ordnance.ts';
 import type { ClientState } from './client-state.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { pilotOf } from '../../player/pilot.ts';
 // The game's state on this client: data for what changes (`ClientState`), accessors for the
 // rest. The modules moved out of this file receive it as their context (docs/code-structure.md).
@@ -708,11 +711,11 @@ const groundMotion = new GroundMotionTrack();
 // Prepare animation textures cooperatively before starting the main loop.
 // Awaiting microtasks alone would still freeze the loading screen.
 const midgeVat = renderer.isWebGPURenderer ? await prepareCreatureVat(THREE, MIDGE) : null;
-const walkerVats: Record<string, Untyped> = {};
+const walkerVats: Record<string, Awaited<ReturnType<typeof prepareCreatureVat>>> = {};
 if (renderer.isWebGPURenderer)
   for (const [type, walker] of Object.entries(WALKERS))
     walkerVats[type] = await prepareCreatureVat(THREE, walker.creature);
-const flyerVats: Record<string, Untyped> = {};
+const flyerVats: Record<string, Awaited<ReturnType<typeof prepareCreatureVat>>> = {};
 if (renderer.isWebGPURenderer)
   for (const [type, flyer] of Object.entries(FLYERS))
     flyerVats[type] = await prepareCreatureVat(THREE, flyer.creature);
@@ -809,16 +812,16 @@ const airView = () =>
 const basePeople = new Map<string, THREE.Object3D>();
 // Appearance a pilot picked on the home screen, drawn once its model is loaded
 // (the default meanwhile; humanoid models swap in place when it arrives).
-function appearanceOf(pilotId: string) {
+function appearanceOf(pilotId: string | null) {
   const pilots = game.snap?.pilots;
   if (game.appearanceIndex.pilots !== pilots)
     game.appearanceIndex = {
       pilots,
-      byId: new Map((pilots || []).map((pilot: Untyped) => [pilot.id, pilot.appearance])),
+      byId: new Map((pilots || []).map((pilot) => [pilot.id, pilot.appearance])),
     };
-  return availableAppearance(game.appearanceIndex.byId.get(pilotId));
+  return availableAppearance(pilotId === null ? undefined : game.appearanceIndex.byId.get(pilotId));
 }
-function wearAppearance(model: Untyped, pilotId: string) {
+function wearAppearance(model: THREE.Object3D | null | undefined, pilotId: string | null) {
   model?.userData.setAppearance?.(appearanceOf(pilotId));
 }
 function baseIntent() {
@@ -964,7 +967,7 @@ function walkerYaw(world: WalkWorld, face: number) {
 }
 // Turns the model toward the body's facing and plays its animation; returns the
 // ground speed in m/s. `state`: { falling, parachute } (character-model.ts).
-function poseWalker(g: Untyped, body: Untyped, deltaSeconds: number, state: Untyped = {}) {
+function poseWalker(g: THREE.Object3D, body: WalkBody, deltaSeconds: number, state: object = {}) {
   const world = g.userData.walkWorld;
   wearAppearance(g, body.entity);
   g.rotation.y = turnToward(g.rotation.y, walkerYaw(world, body.face || 0), deltaSeconds);
@@ -974,7 +977,7 @@ function poseWalker(g: Untyped, body: Untyped, deltaSeconds: number, state: Unty
 }
 const STEP_MIN_SPEED = 1.1, // m/s
   STEP_STRIDE = 1.76; // metres between two footstep sounds
-function walkerSteps(body: Untyped, speed: number, at: XYZ, key: string, ref?: number) {
+function walkerSteps(body: WalkBody, speed: number, at: XYZ, key: string, ref?: number) {
   if (footstepsAudible(body, speed, STEP_MIN_SPEED))
     sound.play('step', at, { key, cooldown: Math.max(0.18, STEP_STRIDE / speed), ref });
 }
@@ -1002,7 +1005,7 @@ function groundReport(): OwnBodyReport | null {
   };
 }
 /** Other players' bodies take the motion their players last sent (peer motion). */
-function remoteBodies(a: Untyped, scene: 'base' | 'soul') {
+function remoteBodies(a: Arena, scene: 'base' | 'soul') {
   const realm: Realm = scene === 'soul' ? InPurgatory : OnDeck;
   for (const body of walkersOf(clientWorld, realm)) {
     if (body.kind !== 'player' || body.entity === game.id) continue;
@@ -1474,12 +1477,12 @@ const purgWorld = (p: { x: number; z: number }, up = 0) =>
 const purgatoryPosts = [
   {
     object: purgatory.guard,
-    usable: (body: Untyped) => !body.vip && nearVipGuard(body) && !vipUI.opened,
+    usable: (body: WalkBody) => !body.vip && nearVipGuard(body) && !vipUI.opened,
     use: openVipPass,
   },
   ...(['desk', 'vip'] as const).map((window) => ({
     object: purgatory.clipboards[window],
-    usable: (body: Untyped) =>
+    usable: (body: WalkBody) =>
       !sheetOpen('papers') &&
       !!game.soulArena &&
       clipboardWindow(clientWorld, game.soulArena, body) === window,
@@ -1740,9 +1743,9 @@ const {
 } = createHeavyWeapons(game);
 
 const predictedReloads = new Map<string, number>();
-const reloadKey = (vehicle: Untyped, weapon: string) => vehicle.id + ':' + heavyLane(weapon);
+const reloadKey = (vehicle: { id: string }, weapon: string) => vehicle.id + ':' + heavyLane(weapon);
 const reloadNow = () => serverClock.now(performance.now()) ?? Date.now() + game.clockOffset;
-const predictedReadyAt = (vehicle: Untyped, weapon: string) =>
+const predictedReadyAt = (vehicle: { id: string }, weapon: string) =>
   predictedReloads.get(reloadKey(vehicle, weapon)) || 0;
 // Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the shell
 // leaves the displayed muzzle at once, flies and collides in this browser, and
@@ -2012,7 +2015,7 @@ const purchaseUI = new PurchaseUI({
   onClose: () => {
     renderPaper();
     const order = game.snap?.purchases?.find(
-      (purchase: Untyped) => purchase.token === purchaseUI.request && purchase.owner === game.id,
+      (purchase) => purchase.token === purchaseUI.request && purchase.owner === game.id,
     );
     if (order && !purchaseUI.invalidated) beginPlacement(order);
     else {
@@ -2056,7 +2059,7 @@ function trackSelfPosition() {
 const { updateDeathSequence } = createDeathSequence(game);
 
 // Life bars of Saint Pierre and the guard: hurt at their posts, or as souls in the queue.
-function staffStatus(view: Untyped, now: number, keep: Untyped) {
+function staffStatus(view: THREE.Camera, now: number, keep: Set<InsectId>) {
   for (const role of STAFF_ROLES) {
     const anchor = role === 'saint' ? purgatory.saint : purgatory.guard;
     const soul = walkersOf(clientWorld, InPurgatory).find(

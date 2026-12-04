@@ -11,7 +11,6 @@ import type { XYZ } from '../../common/types.ts';
 import type { WalkerWorld } from '../../engine/physics/walker-world.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../layout.ts';
@@ -43,12 +42,12 @@ export interface BaseWorldContext {
   readonly mat: (color: THREE.ColorRepresentation) => THREE.MeshStandardMaterial;
   readonly notify: (message: string, seconds?: number) => void;
   readonly poseWalker: (
-    model: Untyped,
-    body: Untyped,
+    model: THREE.Object3D,
+    body: WalkBody,
     deltaSeconds: number,
-    state?: Untyped,
+    state?: object,
   ) => number;
-  readonly remoteBodies: (arena: Untyped, scene: 'base' | 'soul') => void;
+  readonly remoteBodies: (arena: Arena, scene: 'base' | 'soul') => void;
   readonly renderPaper: () => void;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   readonly selfBase: () => WalkBody | undefined;
@@ -56,7 +55,7 @@ export interface BaseWorldContext {
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
   readonly updateAimedPost: () => void;
-  readonly walkerSteps: (body: Untyped, speed: number, at: XYZ, key: string, ref?: number) => void;
+  readonly walkerSteps: (body: WalkBody, speed: number, at: XYZ, key: string, ref?: number) => void;
   readonly walkerYaw: (world: WalkWorld, face: number) => number;
   readonly walkers: () => WalkerWorld;
 }

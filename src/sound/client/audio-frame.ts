@@ -115,7 +115,7 @@ export function createAudioFrame(ctx: AudioFrameContext) {
       // Every crewed plane gets a logical engine loop; the voice manager keeps
       // the loudest ones real and the others virtual.
       const planes = [...ctx.fleet.models()].filter(
-        ([key, g]: any) =>
+        ([key, g]) =>
           g.visible &&
           key !== ctx.localPlayer.vehicle?.id &&
           (ctx.snap?.vehicles.find((vehicle) => vehicle.id === key)?.seats.length ?? 0) > 0,
@@ -187,7 +187,7 @@ export function createAudioFrame(ctx: AudioFrameContext) {
           maxSources: 5,
           preferred: ctx.activeSwarmAudioKeys,
         });
-        ctx.activeSwarmAudioKeys = new Set(sources.map((source: any) => source.key));
+        ctx.activeSwarmAudioKeys = new Set(sources.map((source) => source.key));
         for (const source of sources)
           ctx.sound.loop(source.key, 'insect', source.position, {
             ref: 20,

@@ -75,10 +75,11 @@ travaillent de façon cadrée.
      Ces deux points changent ce que les joueurs voient bouger : ils se vérifient en jouant, avec
      l'utilisateur. L'étape 3 avance en attendant.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
-   environ 35 `any`, presque tous côté client, et 25 `Untyped` ; branches `kind ===`
-   restantes, vers des tables ou des composants ; noms d'une lettre, module par module avec
-   leur typage. Côté serveur, restent ouverts les enregistrements que l'étape 2 refait
-   (`PilotState`, `VehicleMotionState`).
+   une vingtaine d'`any` (génériques du son, champs libres des fiches d'engin et de poste,
+   diff de l'instantané) ; branches `kind ===` restantes, vers des tables ou des composants ;
+   noms d'une lettre, module par module. Restent ouverts les enregistrements que l'étape 2
+   refait : `PilotState`, `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore
+   `Untyped` : `MotionState` ne décrit pas tout ce que les joueurs relaient).
 
 Ensuite : mesurer sur une longue partie (durée d'image, pas du serveur, mémoire, entités,
 appels de dessin, taille des messages), puis optimiser.
