@@ -17,7 +17,6 @@ import {
 } from '../../purgatory/server/souls.ts';
 import { ROOM_STEP_SECONDS, closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
 import { initialState, realmOf, type Pilot } from '../../player/pilot.ts';
-import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import type { CommandHandler } from './commands.ts';
 import {
   isFiniteNumber,
@@ -107,6 +106,8 @@ import {
   roomVehicles,
   stateView,
   vehicleById,
+  vehicleView,
+  type RoomVehicle,
   vehicleOf,
 } from '../../vehicles/server/room-vehicles.ts';
 
@@ -586,13 +587,7 @@ export class Game {
       initialStation: initialStation(),
       kills: valuesSet(room.kills),
       pilots: activePilots,
-      vehicles: [...roomVehicles(room.world)].map(
-        ({ shots, updated, seats, contacts, contactPosition, contactWave, ...v }) => ({
-          ...v,
-          state: stateView(v.state),
-          seats: [...seats].map(([seat, pilot]) => ({ vehicle: v.id, seat, pilot })),
-        }),
-      ),
+      vehicles: [...roomVehicles(room.world)].map(vehicleView),
       seatRequests: [...room.requests.values()],
       effects: room.effects.slice(-64),
       ordnance: inFlight(room.world),
@@ -838,7 +833,7 @@ export class Game {
   endOrdnance(room: Room, shot: Launch, now: number) {
     if (shot.weapon !== 'missile') return;
     const v = shot.vehicle === null ? undefined : vehicleById(room.world, shot.vehicle);
-    if (v) v.nextMissileAt = now + 2000 / room.balance.fireRate;
+    if (v) v.arm({ nextMissileAt: now + 2000 / room.balance.fireRate });
   }
   // A shell that ricocheted: its flight restarts from the shooter's new position and velocity,
   // for the players who fly it from the record. Same trust as the impact.

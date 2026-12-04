@@ -47,13 +47,12 @@ export const combatMethods = {
         !inFlight(room.world).some((s) => s.vehicle === v.id && s.weapon === 'missile'),
         'Un missile est déjà en vol.',
       );
-      v.missileOccupation = player.occupation;
+      v.arm({ missileOccupation: player.occupation });
     }
     const selected =
       weapon === 'he' || weapon === 'ap' ? availableShell(v.supplies.ammo, weapon) : weapon;
     requireGame(selected && v.supplies.ammo[selected] >= 1, 'Réserve vide.');
     const lane = selected === 'bomb' ? 'bomb' : 'cannon';
-    v.lastHeavy ??= {};
     requireGame(
       inFlight(room.world).length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
       'Trop de projectiles actifs.',
@@ -61,16 +60,23 @@ export const combatMethods = {
     );
     const direction = body.direction || [0, 0, -1];
     requireGame(isVector(direction) && Math.hypot(...direction) > 0.5, 'Visée invalide.', 400);
-    if (selected === 'rocket') v.rocketSide = -(v.rocketSide || -1);
-    if (selected === 'proximity') v.proximity = clampProximity(body.proximity);
+    if (selected === 'rocket') v.arm({ rocketSide: -(v.armament.rocketSide || -1) });
+    if (selected === 'proximity') v.arm({ proximity: clampProximity(body.proximity) });
     v.supplies.ammo[selected]--;
     v.supplies.revision++;
-    v.lastHeavy[lane] = this.now();
+    v.arm({ lastHeavy: { ...v.armament.lastHeavy, [lane]: this.now() } });
     room.ordnanceShots.add(player.id + ':' + body.shot);
     const record = createOrdnance({
       shot: body.shot,
       weapon: selected,
-      vehicle: v,
+      vehicle: {
+        ...v.armament,
+        id: v.id,
+        type: v.type,
+        state: v.state,
+        supplies: v.supplies,
+        seats: v.seats,
+      },
       shooter: player.id,
       direction,
       now: this.now(),
@@ -213,7 +219,7 @@ export const combatMethods = {
       shots,
       vehicle: v.id,
       seat,
-      ammo: v.supplies.ammo,
+      ammo: { ...v.supplies.ammo },
       revision: v.supplies.revision,
     };
   },

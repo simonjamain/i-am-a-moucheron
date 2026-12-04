@@ -12,20 +12,29 @@ export interface VehicleMotionState {
   [field: string]: any;
 }
 
-/** A vehicle of the room: its known fields. */
-export interface VehicleRecord {
+/** The heavy weapons' last use, for the clients' reload gauges and the next shots. */
+export interface VehicleArmament {
+  /** Last shot by lane (ms). */
+  lastHeavy: Partial<Record<string, number>>;
+  /** The helicopter's next rocket rail (-1 or 1). */
+  rocketSide?: number;
+  /** Fuse distance of the next proximity shell (metres). */
+  proximity?: number;
+  /** The copilot's occupation when they fired the missile in flight. */
+  missileOccupation?: number;
+  nextMissileAt?: number;
+}
+
+/** A vehicle of the room as snapshots send it (the server's record: src/vehicles/server/room-vehicles.ts). */
+export interface VehicleRecord extends VehicleArmament {
   id: string;
   origin: string;
   room: string;
   type: VehicleType;
+  created: number;
   state: VehicleMotionState;
   /** Ready to take off from its pad (0: it left it). */
   ready: number;
-  created: number;
-  updated: number;
-  /** Player id by seat name. */
-  seats: Map<string, string>;
-  shots: Set<string>;
   supplies: {
     fuel: number;
     ammo: Record<string, number>;
@@ -33,22 +42,5 @@ export interface VehicleRecord {
     revision: number;
     servicing?: boolean;
   };
-  settleUntil?: number;
-  airSince?: number | null;
-  /** Insects touched at the last step (roster indices), the wave and the position then. */
-  contacts?: number[];
-  contactWave?: number;
-  contactPosition?: number[];
-  crashEmitted?: boolean;
-  retiredAt?: number;
-  nextMissileAt?: number;
-}
-
-/**
- * A vehicle of the room, with the fields its steps add along the way. On the server its `state`
- * reads and writes the vehicle entity's columns (src/vehicles/server/room-vehicles.ts).
- */
-export interface RoomVehicle extends VehicleRecord {
-  readonly state: VehicleMotionState;
-  [field: string]: any;
+  seats: { vehicle: string; seat: string; pilot: string }[];
 }

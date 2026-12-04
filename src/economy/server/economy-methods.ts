@@ -25,7 +25,6 @@ import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
 import { type Room } from '../../common/server/room.ts';
 import { initialState, type Pilot } from '../../player/pilot.ts';
-import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import { leaveQueue } from '../../purgatory/server/souls.ts';
 import { dropParcel, parcels } from './deliveries.ts';
 import { groundFor } from '../../office/server/office-physics.ts';
@@ -33,7 +32,7 @@ import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
 import { realmOf } from '../../player/pilot.ts';
 import { randomUUID } from 'node:crypto';
-import { roomVehicles, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
+import { roomVehicles, vehicleOf, type RoomVehicle } from '../../vehicles/server/room-vehicles.ts';
 
 export const economyMethods = {
   purchaseSign(this: any, room: Room, player: Pilot, body: Received) {

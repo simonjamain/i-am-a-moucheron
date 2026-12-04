@@ -132,7 +132,7 @@ const retireWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
         });
       }
       vehicle.retiredAt ??= now;
-      if (now - vehicle.retiredAt > 15000) {
+      if (now - vehicle.retiredAt! > 15000) {
         removeVehicle(room.world, vehicle.id);
       }
     }
