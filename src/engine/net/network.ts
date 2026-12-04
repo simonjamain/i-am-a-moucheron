@@ -34,57 +34,13 @@ export interface MotionState {
   ground?: { scene: 'base' | 'soul'; epoch: string; body: GroundBody } | null;
   soul?: SoulBody | null;
 }
-export type MotionSource = 'http' | 'rtc';
+/** Where a motion sample comes from: the server's 20 Hz relay, or a room snapshot. */
+export type MotionSource = 'relay' | 'snapshot';
 interface MotionSample {
   state: MotionState;
   time: number;
   captured: boolean;
 }
-/** Signalling payload exchanged over HTTP to set up a peer link. */
-export interface MotionSignal {
-  session: string;
-  description?: RTCSessionDescriptionInit;
-  candidate?: RTCIceCandidateInit;
-}
-/** A received signalling message. */
-export interface SignalMessage {
-  sender: string;
-  payload: MotionSignal;
-}
-/** One peer connection and its motion channel. */
-export interface PeerLink {
-  pc: RTCPeerConnection;
-  created: number;
-  channel: RTCDataChannel | null;
-  seq: number;
-  lastReceived: number;
-  session: string;
-  announced: boolean;
-  outgoing: MotionSignal[];
-  candidates?: RTCIceCandidateInit[];
-  protocol?: string;
-  rtt?: number;
-}
-export interface PeerMotionOptions {
-  self: string;
-  signal: (id: string, message: MotionSignal) => Promise<unknown>;
-  onMotion: (id: string, state: MotionState, time: number, seq: number) => void;
-  Peer?: typeof RTCPeerConnection;
-  now?: () => number;
-}
-export interface PeerMotionStats {
-  active: number;
-  total: number;
-  received: number;
-  dropped: number;
-  udp: number;
-  error: string;
-  enabled: boolean;
-}
-// Ephemeral motion uses a lossy unordered RTC channel; game rules stay on HTTP.
-export const CHANNEL_OPTIONS = { ordered: false, maxRetransmits: 0 };
-export const RTC_HZ = 20,
-  MAX_MESH_PLAYERS = 12;
 const finiteArray = (v: unknown, n: number): boolean =>
   Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 10000);
 // `s` is untrusted JSON from a peer or the server: every field is checked here.
@@ -151,7 +107,7 @@ const quantile = (values: readonly number[], q: number): number => {
 export class MotionTrack {
   teleportDistance: number;
   samples: MotionSample[];
-  source: string;
+  source: MotionSource;
   seq: number;
   lastReceived: number;
   clock: ServerClock;
@@ -162,7 +118,7 @@ export class MotionTrack {
   constructor({ teleportDistance = 35 }: { teleportDistance?: number } = {}) {
     this.teleportDistance = teleportDistance;
     this.samples = [];
-    this.source = 'http';
+    this.source = 'snapshot';
     this.seq = -1;
     this.lastReceived = -Infinity;
     this.clock = new ServerClock({ window: 10000 });
@@ -186,7 +142,7 @@ export class MotionTrack {
     }
     this.seq = seq;
     this.lastReceived = time;
-    if (source === 'rtc' && Number.isFinite(captured)) {
+    if (source === 'relay' && Number.isFinite(captured)) {
       // Sender clock -> local clock, with the fastest transit of the window.
       this.clock.observe(captured!, time);
       const mapped = captured! - ((this.clock.now(time) as number) - time);
@@ -212,7 +168,7 @@ export class MotionTrack {
     this.samples.push({
       state: structuredClone(state),
       time,
-      captured: source === 'rtc' && Number.isFinite(captured),
+      captured: source === 'relay' && Number.isFinite(captured),
     });
     if (this.samples.length > 32) this.samples.shift();
     return true;
@@ -220,7 +176,7 @@ export class MotionTrack {
   // Display delay: one usual interval plus the usual lateness (95th
   // percentile), slewed at 5 % of elapsed time so that it never jumps.
   displayDelay(now: number): number {
-    if (this.source !== 'rtc') return 160;
+    if (this.source !== 'relay') return 160;
     if (!this.samples.at(-1)?.captured || this.lateness.length < 5) return 100;
     const target = Math.max(
       MOTION_DELAY_MIN_MS,
@@ -307,252 +263,5 @@ export class MotionTrack {
       s.soul.face += delta * t;
     }
     return s;
-  }
-}
-export class PeerMotion {
-  self: string;
-  signal: PeerMotionOptions['signal'];
-  onMotion: PeerMotionOptions['onMotion'];
-  Peer: typeof RTCPeerConnection;
-  now: () => number;
-  peers: Map<string, PeerLink>;
-  members: Set<string>;
-  retry: Map<string, number>;
-  seq: number;
-  received: number;
-  dropped: number;
-  signals: Promise<void>;
-  enabled: boolean;
-  lastError: string;
-  lastMeasure: number;
-  constructor({
-    self,
-    signal,
-    onMotion,
-    Peer = globalThis.RTCPeerConnection,
-    now = () => performance.now(),
-  }: PeerMotionOptions) {
-    this.self = self;
-    this.signal = signal;
-    this.onMotion = onMotion;
-    this.Peer = Peer;
-    this.now = now;
-    this.peers = new Map<string, PeerLink>();
-    this.members = new Set<string>();
-    this.retry = new Map<string, number>();
-    this.seq = 0;
-    this.received = 0;
-    this.dropped = 0;
-    this.signals = Promise.resolve();
-    this.enabled = !!Peer;
-    this.lastError = '';
-    this.lastMeasure = -Infinity;
-  }
-  reconcile(ids: string[]): void {
-    this.members = new Set(ids.filter((id) => id !== this.self));
-    if (ids.length > MAX_MESH_PLAYERS || !this.enabled) {
-      for (const peer of this.peers.keys()) this.close(peer);
-      return;
-    }
-    for (const peer of this.peers.keys()) if (!this.members.has(peer)) this.close(peer);
-    for (const id of this.retry.keys()) if (!this.members.has(id)) this.retry.delete(id);
-    for (const member of this.members) {
-      const p = this.peers.get(member);
-      if (
-        p &&
-        (p.pc.connectionState === 'failed' ||
-          (p.pc.connectionState === 'disconnected' && this.now() - p.lastReceived > 8000) ||
-          (this.now() - p.created > 15000 && p.channel?.readyState !== 'open'))
-      ) {
-        this.close(member);
-        this.retry.set(member, this.now() + 5000);
-      }
-      if (
-        this.self < member &&
-        !this.peers.has(member) &&
-        this.now() >= (this.retry.get(member) || 0)
-      )
-        this.offer(member);
-    }
-  }
-  create(
-    id: string,
-    session: string = globalThis.crypto?.randomUUID?.() ||
-      Date.now().toString(36) + Math.random().toString(36).slice(2),
-  ): PeerLink {
-    const pc = new this.Peer({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] }),
-      p: PeerLink = {
-        pc,
-        created: this.now(),
-        channel: null,
-        seq: -1,
-        lastReceived: -Infinity,
-        session,
-        announced: false,
-        outgoing: [],
-      };
-    this.peers.set(id, p);
-    pc.onicecandidate = (e) => {
-      if (e.candidate) {
-        const message: MotionSignal = { session: p.session, candidate: e.candidate.toJSON() };
-        if (p.announced) this.signal(id, message).catch(() => {});
-        else p.outgoing.push(message);
-      }
-    };
-    pc.ondatachannel = (e) => this.attach(id, p, e.channel);
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed') this.retry.set(id, this.now() + 5000);
-    };
-    return p;
-  }
-  attach(id: string, p: PeerLink, channel: RTCDataChannel): void {
-    if (channel.label !== 'motion-v1') {
-      channel.close();
-      return;
-    }
-    p.channel = channel;
-    channel.onmessage = (e) => {
-      try {
-        if (typeof e.data !== 'string' || e.data.length > 2048) return;
-        const m = JSON.parse(e.data);
-        if (
-          m.v !== 1 ||
-          !Number.isSafeInteger(m.seq) ||
-          m.seq < 0 ||
-          m.seq <= p.seq ||
-          !validMotion(m.state)
-        ) {
-          this.dropped++;
-          return;
-        }
-        p.seq = m.seq;
-        p.lastReceived = this.now();
-        this.received++;
-        this.onMotion(id, m.state, p.lastReceived, m.seq);
-      } catch {
-        this.dropped++;
-      }
-    };
-  }
-  async announce(id: string, p: PeerLink): Promise<void> {
-    await this.signal(id, {
-      session: p.session,
-      description: { type: p.pc.localDescription!.type, sdp: p.pc.localDescription!.sdp },
-    });
-    p.announced = true;
-    for (const message of p.outgoing) await this.signal(id, message);
-    p.outgoing = [];
-  }
-  async offer(id: string): Promise<void> {
-    let p: PeerLink | undefined;
-    try {
-      p = this.create(id);
-      this.attach(id, p, p.pc.createDataChannel('motion-v1', CHANNEL_OPTIONS));
-      await p.pc.setLocalDescription(await p.pc.createOffer());
-      await this.announce(id, p);
-    } catch (error) {
-      this.lastError = (error as Error).name || 'RTC';
-      if (this.peers.get(id) === p) this.close(id);
-      this.retry.set(id, this.now() + 5000);
-    }
-  }
-  receive(messages: readonly SignalMessage[]): Promise<void> {
-    this.signals = this.signals
-      .then(async () => {
-        for (const message of messages) {
-          if (
-            !this.members.has(message.sender) ||
-            !this.enabled ||
-            this.members.size >= MAX_MESH_PLAYERS
-          )
-            continue;
-          try {
-            let p = this.peers.get(message.sender);
-            const data = message.payload;
-            if (data.description?.type === 'offer') {
-              if (this.self < message.sender) continue;
-              if (p) this.close(message.sender);
-              p = this.create(message.sender, data.session);
-              await p.pc.setRemoteDescription(data.description);
-              await p.pc.setLocalDescription(await p.pc.createAnswer());
-              await this.announce(message.sender, p);
-            } else if (p?.session !== data.session) continue;
-            else if (data.description?.type === 'answer') {
-              if (p?.pc.signalingState === 'have-local-offer')
-                await p.pc.setRemoteDescription(data.description);
-            } else if (data.candidate && p) {
-              if (p.pc.remoteDescription) await p.pc.addIceCandidate(data.candidate);
-              else (p.candidates ??= []).push(data.candidate);
-            }
-            if (p?.pc.remoteDescription && p.candidates?.length) {
-              for (const candidate of p.candidates) await p.pc.addIceCandidate(candidate);
-              p.candidates = [];
-            }
-          } catch (error) {
-            this.lastError = (error as Error).name || 'RTC';
-            this.close(message.sender);
-            this.retry.set(message.sender, this.now() + 5000);
-          }
-        }
-      })
-      .catch(() => {});
-    return this.signals;
-  }
-  send(state: MotionState): void {
-    const data = JSON.stringify({ v: 1, seq: ++this.seq, state });
-    for (const peer of this.peers.values()) {
-      if (peer.channel?.readyState === 'open' && peer.channel.bufferedAmount < 4096)
-        try {
-          peer.channel.send(data);
-        } catch {}
-    }
-  }
-  fresh(id: string): boolean {
-    return this.now() - (this.peers.get(id)?.lastReceived ?? -Infinity) < 750;
-  }
-  async measure(): Promise<void> {
-    if (this.now() - this.lastMeasure < 2000) return;
-    this.lastMeasure = this.now();
-    for (const peer of this.peers.values()) {
-      if (peer.channel?.readyState !== 'open') continue;
-      try {
-        const report = await peer.pc.getStats();
-        let pair: RTCIceCandidatePairStats | undefined;
-        report.forEach((s) => {
-          if (s.type === 'transport' && s.selectedCandidatePairId)
-            pair = report.get(s.selectedCandidatePairId);
-        });
-        if (!pair)
-          report.forEach((s) => {
-            if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) pair = s;
-          });
-        const candidate = pair && report.get(pair.localCandidateId);
-        peer.protocol = candidate?.protocol || '';
-        peer.rtt = pair?.currentRoundTripTime;
-      } catch {}
-    }
-  }
-  stats(): PeerMotionStats {
-    let active = 0;
-    for (const peer of this.peers.keys()) if (this.fresh(peer)) active++;
-    return {
-      active,
-      total: this.members.size,
-      received: this.received,
-      dropped: this.dropped,
-      udp: [...this.peers.values()].filter((p) => p.protocol === 'udp').length,
-      error: this.lastError,
-      enabled: this.enabled,
-    };
-  }
-  close(id: string): void {
-    const p = this.peers.get(id);
-    if (!p) return;
-    this.peers.delete(id);
-    p.channel?.close();
-    p.pc.close();
-  }
-  stop(): void {
-    for (const peer of this.peers.keys()) this.close(peer);
   }
 }

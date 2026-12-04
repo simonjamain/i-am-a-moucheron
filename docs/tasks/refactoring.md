@@ -31,6 +31,8 @@ travaillent de façon cadrée.
   chaque monde a son budget.
 - Les insectes au sol du serveur marchent sur des colonnes de nombres (`WalkPose`, `Walk`) ;
   l'essaim du client aussi (`Swarming`, `SwarmPose`, `SwarmStep`).
+- Un seul transport entre client et serveur : WebRTC sur UDP, secours TCP par WebSocket ; le
+  maillage WebRTC entre navigateurs et le chemin HTTP des commandes sont supprimés.
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
   `setOwner`), essaim et âmes, avec un composant `Model`.
 

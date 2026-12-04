@@ -189,7 +189,6 @@ const state: Omit<ClientState, 'office'> = {
   reconnecting: false,
   identityKey: null,
   peerMotion: null,
-  signalSince: 0,
   mouseFire: false,
   uiWeaponFire: false,
   mousePrevious: null,
@@ -1301,7 +1300,7 @@ setInterval(async () => {
     performance.now() < game.nextSync
   )
     return;
-  if (game.peerMotion instanceof UdpClient && game.peerMotion.closed) return;
+  if (game.peerMotion?.closed) return;
   game.pending = true;
   game.nextSync = performance.now() + (localPlayer.respawnAt || localPlayer.onFoot ? 100 : 250);
   try {
@@ -1318,7 +1317,6 @@ setInterval(async () => {
               ? 'foot'
               : 'flight',
         state: localMotion(),
-        signalSince: game.signalSince,
         damageSince: game.damageSeen,
         soulInput: localPlayer.respawnAt ? soulIntent() : null,
         baseInput: localPlayer.onFoot && !localPlayer.respawnAt ? baseIntent() : null,
@@ -1328,9 +1326,7 @@ setInterval(async () => {
   } catch (error) {
     // A refused burst (429) is not a lost connection: the next sync retries.
     if ((error as { status?: number }).status === 429 || game.reconnecting) return;
-    $('net').textContent = globalThis.MOUCHERON_UDP
-      ? '● CONNEXION INTERROMPUE — RECHARGEZ'
-      : '● RECONNEXION…';
+    $('net').textContent = '● CONNEXION INTERROMPUE — RECHARGEZ';
   } finally {
     game.pending = false;
   }
@@ -1341,9 +1337,7 @@ setInterval(() => {
 setInterval(() => {
   if (game.joined) game.peerMotion?.measure().catch(() => {});
 }, 2000);
-addEventListener('pagehide', () =>
-  game.peerMotion instanceof UdpClient ? game.peerMotion.leave() : game.peerMotion?.stop(),
-);
+addEventListener('pagehide', () => game.peerMotion?.leave());
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden)
     for (const a of [game.baseArena, game.soulArena])

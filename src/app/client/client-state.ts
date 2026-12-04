@@ -8,18 +8,12 @@ import type { WalkerWorld } from '../../engine/physics/walker-world.ts';
 import type { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
 import type { SkyTargets } from '../../combat/sky-targets.ts';
 import type { ShopThumbnails } from '../../economy/client/shop-thumbs.ts';
-import type { PeerMotion } from '../../engine/net/network.ts';
 import type { UdpClient } from '../../engine/net/udp-client.ts';
 import type { createOffice } from '../../office/office.ts';
 import type { FlightTuning } from '../../vehicles/flight-tuning.ts';
 import type { PlanarPoint } from '../../office/sky-passage.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { Untyped } from '../../common/types.ts';
-
-declare global {
-  /** Set by the server's page when it relays motion itself (UDP, src/app/server/client-assets.ts). */
-  var MOUCHERON_UDP: boolean | undefined;
-}
 
 export interface ClientState {
   // Storage and settings
@@ -56,9 +50,8 @@ export interface ClientState {
   nextSync: number;
   reconnecting: boolean;
   identityKey: string | null;
-  /** The UDP (or its TCP fallback) connection when the server runs one, WebRTC otherwise. */
-  peerMotion: UdpClient | PeerMotion | null;
-  signalSince: number;
+  /** The connection to the server: UDP, or its TCP fallback. */
+  peerMotion: UdpClient | null;
   transport: 'udp' | 'tcp';
   // Observation and death
   spectating: boolean;

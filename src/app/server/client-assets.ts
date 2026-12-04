@@ -1,11 +1,10 @@
 // Serves the browser client: the Vite build in `dist/` (production), or Vite itself in
-// middleware mode (`npm run dev`). Only the entry page is touched: it opts into UDP.
+// middleware mode (`npm run dev`).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const DIST = new URL('../../../dist/', import.meta.url).pathname;
-const UDP_FLAG = '<head><script>globalThis.MOUCHERON_UDP=true;</script>';
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -32,7 +31,7 @@ function fromDist(): ServeClient {
     }
   };
   if (existsSync(DIST)) walk(DIST);
-  const index = files.get('/index.html')?.toString('utf8').replace('<head>', UDP_FLAG);
+  const index = files.get('/index.html')?.toString('utf8');
   return (req, res, path) => {
     const body = path === '/' || path === '/index.html' ? index : files.get(path);
     if (body === undefined) {
@@ -62,7 +61,7 @@ async function fromVite(): Promise<ServeClient> {
     if (path !== '/' && path !== '/index.html') return vite.middlewares(req, res);
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
     vite
-      .transformIndexHtml(path, html.replace('<head>', UDP_FLAG))
+      .transformIndexHtml(path, html)
       .then((page) => {
         res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
         res.end(page);

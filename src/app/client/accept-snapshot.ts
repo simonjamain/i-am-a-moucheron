@@ -25,7 +25,6 @@ import type { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
 import type { LabUI } from './lab-ui.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import type { Untyped } from '../../common/types.ts';
-import { PeerMotion } from '../../engine/net/network.ts';
 import { UdpClient } from '../../engine/net/udp-client.ts';
 import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
@@ -99,7 +98,7 @@ export interface SnapshotAcceptContext {
   readonly omega: THREE.Vector3;
   paperContext: string;
   paperSuppressed: boolean;
-  peerMotion: UdpClient | PeerMotion | null;
+  peerMotion: UdpClient | null;
   readonly powerText: (v: number) => string;
   readonly purchaseUI: PurchaseUI;
   readonly rapidImpacts: any[];
@@ -113,7 +112,6 @@ export interface SnapshotAcceptContext {
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   readonly sentryShotVisual: (sentry: any, target: any, fallback: any, silent: any) => void;
   readonly serverClock: ServerClock;
-  signalSince: number;
   snap: RoomSnapshot | null;
   readonly solids: () => SolidQuery | null;
   soulArena: Untyped;
@@ -143,10 +141,6 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
     // Every reply is a clock sample, even one too old to apply.
     if (Number.isFinite(s.receivedAt)) ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
     if (ctx.localPlayer.optimisticExitPending && !force) return;
-    if (s.signals?.length) {
-      ctx.signalSince = Math.max(ctx.signalSince, ...s.signals.map((signal: any) => signal.id));
-      if (ctx.peerMotion instanceof PeerMotion) ctx.peerMotion.receive(s.signals);
-    }
     if (
       ctx.snap &&
       (s.now < ctx.snap.now ||
@@ -165,7 +159,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       s.rosterRevision === ctx.snap.rosterRevision
     )
       s.roster = ctx.snap.roster;
-    if (ctx.peerMotion instanceof UdpClient) ctx.peerMotion.observe(s, ctx.id);
+    ctx.peerMotion?.observe(s, ctx.id);
     const previous = ctx.snap;
     if (previous && previous.base?.epoch !== s.base?.epoch) {
       ctx.gunSalvos.clear();
@@ -455,11 +449,9 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.soulArena = ctx.acceptGround(s.arena, ctx.soulArena, true);
       ctx.soulArenaRevision = s.arena.revision;
     }
-    // The UDP client also takes the motion indexes: its batches name pilots by them
-    // (src/engine/net/motion-wire.ts). The browser mesh (PeerMotion) only takes ids.
-    ctx.peerMotion?.reconcile(
-      globalThis.MOUCHERON_UDP ? s.pilots : s.pilots.map((pilot: any) => pilot.id),
-    );
+    // The connection takes the motion indexes: its batches name pilots by them
+    // (src/engine/net/motion-wire.ts).
+    ctx.peerMotion?.reconcile(s.pilots);
     const active = new Set(s.pilots.map((pilot: any) => pilot.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);
     for (const pilot of s.pilots)
@@ -470,7 +462,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
             pilot.state,
             performance.now() - Math.max(0, s.now - pilot.seen),
             pilot.seen,
-            'http',
+            'snapshot',
           );
     ctx.renderPurgatory();
     ctx.lastSnap = Date.now();
