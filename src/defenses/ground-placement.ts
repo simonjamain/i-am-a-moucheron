@@ -2,7 +2,7 @@ import { GROUND_BOUNDS, groundCommand } from './ground-defense-state.ts';
 import type {
   GroundCommand,
   GroundDefenseSnapshot,
-  GroundDefenseState,
+  GroundLedger,
   GroundStructure,
 } from './ground-defense-state.ts';
 import { distanceToSegment } from './ground-defense.ts';
@@ -43,12 +43,13 @@ function nearestStructure(
 // Castor volant: every drop is centred straight below the helicopter and turned
 // like it; repair/remove target the construction closest to that point.
 /**
- * A copy of the snapshot's defense to try a command on. Snapshots leave out the server's
- * counters: the trial's new ids are not the ones the server will give.
+ * The snapshot's defense, to judge a command on. Snapshots leave out the server's counters:
+ * the trial's new ids are not the ones the server will give.
  */
-function trialDefense(defense: GroundDefenseSnapshot): GroundDefenseState {
-  return { ...structuredClone(defense), nextId: 0, dropSeq: 0 };
-}
+const trialLedger = (defense: GroundDefenseSnapshot): GroundLedger => ({
+  structures: defense.structures,
+  nextId: 0,
+});
 export const AIRDROP_TARGET_RANGE = 0.1;
 export function airdropPlacement({
   builder,
@@ -73,7 +74,7 @@ export function airdropPlacement({
     command = { action: mode, id: target.id };
   } else command = airdropCommand(mode, { x: x!, z: z!, yaw: yaw! });
   try {
-    const result = groundCommand(trialDefense(defense), command, center, dollars, Date.now(), {
+    const result = groundCommand(trialLedger(defense), command, center, dollars, {
       castor: true,
       y: landingY,
     });
@@ -135,16 +136,9 @@ export function groundPlacement({
         : { action: 'build', kind: mode, a: center, b: anchor };
 
   try {
-    const result = groundCommand(
-      trialDefense(defense),
-      command,
-      [foot.x, foot.z],
-      dollars,
-      Date.now(),
-      {
-        castor,
-      },
-    );
+    const result = groundCommand(trialLedger(defense), command, [foot.x, foot.z], dollars, {
+      castor,
+    });
     return { center, command, price: result.price };
   } catch (error) {
     return { center, command, error: errorMessage(error) };

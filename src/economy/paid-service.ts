@@ -12,7 +12,7 @@ import {
   SERVICE_SECONDS,
 } from './logistics.ts';
 import type { AmmoLoad, Installation, SupplyBalance } from './logistics.ts';
-import type { GroundDefenseState } from '../defenses/ground-defense-state.ts';
+import type { GroundStructure } from '../defenses/ground-defense-state.ts';
 
 /** The vehicle fields read and refilled by the paid service. */
 export interface ServicedVehicle {
@@ -24,6 +24,14 @@ export interface ServicedVehicle {
 export interface ServicedInstallation extends Installation {
   ammo?: number;
   hp?: number;
+}
+/**
+ * A ground structure the service may repair or reload: its current values, and how to write
+ * new ones (the server writes them to the structure's entity, src/defenses/server/structures.ts).
+ */
+export interface ServicedStructure extends Readonly<GroundStructure> {
+  setHp(hp: number): void;
+  setAmmo(ammo: number): void;
 }
 interface ServiceSource {
   p: readonly number[];
@@ -121,7 +129,7 @@ export function advancePaidService(
   dollars: number,
   balance: Partial<SupplyBalance> = {},
   seconds: number = 1,
-  groundDefense: Pick<GroundDefenseState, 'structures' | 'revision'> | null = null,
+  structures: readonly ServicedStructure[] = [],
 ): PaidServiceResult {
   const dt = Math.max(0, Math.min(5, Number.isFinite(seconds) ? seconds : 0));
   const jobs: ServiceJob[] = [];
@@ -192,10 +200,9 @@ export function advancePaidService(
   // nearest point of a segment (not just its center) must be within the
   // spherical service zone. Ruined segments (0 HP) stay ruined, preserving
   // ground navigation; rebuilding one requires a future explicit action.
-  let wallsChanged = false;
-  if (dt && groundDefense?.structures?.length) {
+  if (dt && structures.length) {
     const sources = serviceSources(installations, fleet);
-    for (const wall of groundDefense.structures) {
+    for (const wall of structures) {
       if (
         !['barricade', 'sentry', 'gatling', 'antitank'].includes(wall.kind) ||
         !Number.isFinite(wall.hp) ||
@@ -223,16 +230,13 @@ export function advancePaidService(
         needs: [
           {
             cost,
-            apply: (fraction) => {
-              wall.hp = Math.min(wall.maxHp!, wall.hp! + amount * fraction);
-              wallsChanged = true;
-            },
+            apply: (fraction) => wall.setHp(Math.min(wall.maxHp!, wall.hp! + amount * fraction)),
           },
         ],
         mark: () => {},
       });
     }
-    for (const sentry of groundDefense.structures) {
+    for (const sentry of structures) {
       if (!isTurret(sentry.kind) || sentry.hp! <= 0) continue;
       const capacity = turretSpec(sentry.kind).ammo;
       if (sentry.ammo! >= capacity) continue;
@@ -255,10 +259,7 @@ export function advancePaidService(
           needs: [
             {
               cost,
-              apply: (fraction) => {
-                sentry.ammo! += amount * fraction;
-                groundDefense!.revision++;
-              },
+              apply: (fraction) => sentry.setAmmo(sentry.ammo! + amount * fraction),
             },
           ],
           mark: () => {},
@@ -277,7 +278,6 @@ export function advancePaidService(
     job.mark();
     spent += paid;
   }
-  if (wallsChanged) groundDefense!.revision++;
   return {
     dollars: Math.round((dollars - spent) * 1e6) / 1e6,
     spent,

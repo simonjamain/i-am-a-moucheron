@@ -20,8 +20,15 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     vers leur fiche, envoyée par les instantanés ; `Hosted` quand la physique de la salle les
     simule). Leur identifiant mène à leur entité (`vehicleById`), et `roomVehicles` les rend
     dans leur ordre d'arrivée ;
-  - les défenses au sol (`src/defenses/server/structures.ts` : `Placed` vers leur
-    enregistrement répliqué, `AutoTurret` pour celles qui tirent seules) ;
+  - les défenses au sol, dont le monde est la seule copie (`src/defenses/server/structures.ts`) :
+    `Structure` pour ce qu'est la construction et où, `Durability` (points de vie), `Magazine`
+    (munitions), `AutoTurret` (dernier tir et dernière cible) pour celles qui tirent seules, et
+    `Falling` pour une construction larguée d'un Castor volant, bâtie où elle tombe. Les
+    instantanés, la règle partagée (`groundCommand`, qui juge une commande sans rien changer) et
+    la marche des insectes en lisent une vue ; seul ce module écrit dans le monde
+    (`applyGroundChange`). Un canon anti-matériel est aussi un poste d'équipement : ce poste lit
+    et écrit les points de vie et munitions de son entité (`fortificationStation`), jusqu'à ce
+    que les postes deviennent des entités ;
   - les armes lourdes en vol (`src/combat/server/ordnance.ts` : `Launched` vers leur lancement,
     envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration) ;
   - les âmes de la file de Saint Pierre (`src/purgatory/server/souls.ts` : `Queued` vers leur
@@ -108,7 +115,10 @@ un modèle de données sur lequel les traiter.
    `Health.hp.set(e, 40)` masquent l'emplacement ; les boucles chaudes lisent
    `Health.hp.array[slotOf(e)]`. Ce qu'un système parcourt (position, vitesse, PV, minuteries,
    états codés en nombres) est un champ de composant. `Refs<T>` garde ce qui n'est pas un
-   nombre (rig Rapier, maillage, ensembles de noms) et n'est jamais sérialisé.
+   nombre (rig Rapier, maillage, ensembles de noms), ou ce qu'est une entité quand cela ne
+   change pas (la forme d'une construction, envoyée telle quelle) : jamais ce qui change. Un
+   tel objet n'est pas modifié en place ; un événement rare (l'amélioration d'une tourelle) en
+   pose un nouveau.
 3. **Variation par composition.** Pas de `kind === '…'` dans un système : une tourelle Gatling
    est une entité avec une cadence rapide, pas un cas particulier du système de tir.
 4. **Un système est une fonction** `(monde, dt, contexte)`, rangée dans une phase de

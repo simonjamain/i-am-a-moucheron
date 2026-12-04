@@ -32,7 +32,7 @@ export const GATLING = Object.freeze({
 });
 
 export type TurretKind = 'sentry' | 'gatling';
-interface TurretSpec {
+export interface TurretSpec {
   readonly cost: number;
   readonly hp: number;
   readonly ammo: number;
@@ -94,16 +94,6 @@ export function upgradeInReach(
 /** Price of upgrading into `to`: the price of that variant when bought outright. */
 export const upgradeCost = (to: TurretKind): number => turretSpec(to).cost;
 
-/** Server structure record (only the fields the sentry loop reads or writes). */
-export interface SentryStructure {
-  kind: string;
-  hp: number;
-  ammo: number;
-  position: readonly number[];
-  y?: number;
-  lastShotAt?: number;
-  aimTarget?: number[];
-}
 export interface SentryTarget {
   p: readonly number[];
   dead?: boolean;
@@ -113,21 +103,18 @@ export interface SentryTarget {
 // than this restarts with a single round instead of catching up a burst.
 const IDLE_RESTART_MS = 500;
 
-function pickTarget<E extends SentryTarget>(
-  sentry: SentryStructure,
-  spec: TurretSpec,
+/** The closest living target within `range` of a turret's sight, 2.5 cm above its support. */
+export function pickTarget<E extends SentryTarget>(
+  x: number,
+  supportY: number,
+  z: number,
+  range: number,
   targets: readonly (E | null | undefined)[],
 ): E | null {
   let selected: E | null = null;
-  let range: number = spec.range;
   for (const target of targets) {
     if (!target || target.dead) continue;
-    const [x, y, z] = target.p;
-    const distance = Math.hypot(
-      x - sentry.position[0],
-      y - (sentry.y || 0) - 0.025,
-      z - sentry.position[1],
-    );
+    const distance = Math.hypot(target.p[0] - x, target.p[1] - supportY - 0.025, target.p[2] - z);
     if (distance < range) {
       selected = target;
       range = distance;
@@ -136,47 +123,26 @@ function pickTarget<E extends SentryTarget>(
   return selected;
 }
 
-// Rounds a turret owes at `now`. The T-01 keeps its historic "one round, then
-// wait" cadence; the Gatling keeps an exact schedule so its 12 rounds/s survive the
-// coarse server tick (a tick may owe several rounds).
-function dueShots(sentry: SentryStructure, spec: TurretSpec, now: number): number {
-  const elapsed = now - (sentry.lastShotAt ?? -Infinity);
+/**
+ * Rounds a turret owes at `now`, its last round fired at `lastShotAt` (-Infinity: never). The
+ * T-01 keeps its historic "one round, then wait" cadence; the Gatling keeps an exact schedule so
+ * its 12 rounds/s survive the coarse server tick (a tick may owe several rounds).
+ */
+export function dueShots(lastShotAt: number, spec: TurretSpec, now: number): number {
+  const elapsed = now - lastShotAt;
   if (elapsed < spec.intervalMs) return 0;
   if (!spec.exactCadence || elapsed > IDLE_RESTART_MS) return 1;
   // The epsilon absorbs 333.33 / 166.67 = 1.9999… so no round is lost to float error.
   return Math.floor(elapsed / spec.intervalMs + 1e-6);
 }
 
-/** The automatic `turrets` fire at `targets`; returns the rounds fired. */
-export function fireGroundSentries<S extends SentryStructure, E extends SentryTarget>(
-  turrets: Iterable<S>,
-  targets: Iterable<E | null | undefined>,
+/** The turret's clock after `shots` rounds at `now`: an exact cadence advances on its schedule. */
+export const shotClock = (
+  lastShotAt: number,
+  spec: TurretSpec,
   now: number,
-  hit: (target: E, sentry: S, damage: number) => void,
-): number {
-  const list = [...targets];
-  let fired = 0;
-  for (const sentry of turrets) {
-    if (sentry.hp <= 0 || sentry.ammo < 1) continue;
-    const spec = turretSpec(sentry.kind as TurretKind);
-    const owed = dueShots(sentry, spec, now);
-    if (!owed) continue;
-    let shots = 0;
-    for (; shots < owed && sentry.ammo >= 1; shots++) {
-      const selected = pickTarget(sentry, spec, list);
-      if (!selected) break;
-      // Replicate only the last authoritative target for articulated client visuals.
-      sentry.aimTarget = [...selected.p];
-      sentry.ammo--;
-      hit(selected, sentry, spec.damage);
-      fired++;
-    }
-    if (!shots) continue;
-    // An exact cadence advances on the schedule (no drift) unless it just restarted.
-    sentry.lastShotAt =
-      spec.exactCadence && now - (sentry.lastShotAt ?? -Infinity) <= IDLE_RESTART_MS
-        ? (sentry.lastShotAt ?? now) + shots * spec.intervalMs
-        : now;
-  }
-  return fired;
-}
+  shots: number,
+): number =>
+  spec.exactCadence && now - lastShotAt <= IDLE_RESTART_MS
+    ? lastShotAt + shots * spec.intervalMs
+    : now;

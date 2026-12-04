@@ -2,63 +2,72 @@ import assert from 'node:assert/strict';
 import { Game } from '../app/server/game.ts';
 import { VEHICLES } from '../vehicles/fleet.ts';
 import { newGroundDefense, groundCommand } from './ground-defense-state.ts';
-import { SENTRY, fireGroundSentries } from './ground-sentry.ts';
+import { SENTRY } from './ground-sentry.ts';
+import { createGameWorld } from '../engine/ecs/ecs.ts';
+import {
+  applyGroundChange,
+  fireTurretsAt,
+  groundLedger,
+  servicedStructures,
+  structureList,
+} from './server/structures.ts';
 import { advancePaidService } from '../economy/paid-service.ts';
 
+const world = createGameWorld();
 const defense = newGroundDefense();
+const ledger = () => groundLedger(world, defense);
 assert.throws(
-  () => groundCommand(defense, { action: 'build', kind: 'sentry', a: [0, 0] }, [0, 0], 20),
+  () => groundCommand(ledger(), { action: 'build', kind: 'sentry', a: [0, 0] }, [0, 0], 20),
   /Castor/,
 );
 // No plan to win: only the Castor and the dollar price matter.
 const options = { castor: true };
 const buy = groundCommand(
-  defense,
+  ledger(),
   { action: 'build', kind: 'sentry', a: [0, 0] },
   [0, 0],
   20,
-  1000,
   options,
 );
 assert.equal(buy.price, SENTRY.cost);
-const sentry = defense.structures[0];
-assert.equal(sentry.ammo, SENTRY.ammo);
+assert.equal(structureList(world).length, 0, 'judging a command changes nothing');
+applyGroundChange(world, defense, buy.change);
+const sentry = () => structureList(world)[0];
+assert.equal(sentry().ammo, SENTRY.ammo);
 assert.throws(
   () =>
-    groundCommand(
-      defense,
-      { action: 'build', kind: 'sentry', a: [0, 0.01] },
-      [0, 0],
-      20,
-      1000,
-      options,
-    ),
+    groundCommand(ledger(), { action: 'build', kind: 'sentry', a: [0, 0.01] }, [0, 0], 20, options),
   /occupé/,
   'overlapping footprints are refused (scaled T-01, #110)',
 );
 const hits = [];
 assert.equal(
-  fireGroundSentries(defense.structures, [{ id: 1, p: [0.1, 0, 0] }], 1000, (t) => hits.push(t.id)),
+  fireTurretsAt(world, [{ id: 1, p: [0.1, 0, 0] }], 1000, (target) => hits.push(target.id)),
   1,
 );
 assert.deepEqual(hits, [1]);
-assert.deepEqual(sentry.aimTarget, [0.1, 0, 0], 'server exposes last sentry target for animation');
-assert.equal(sentry.ammo, SENTRY.ammo - 1);
+assert.deepEqual(
+  sentry().aimTarget,
+  [0.1, 0, 0],
+  'server exposes last sentry target for animation',
+);
+assert.equal(sentry().ammo, SENTRY.ammo - 1);
 assert.equal(
-  fireGroundSentries(defense.structures, [{ id: 1, p: [0.1, 0, 0] }], 1100, () => {}),
+  fireTurretsAt(world, [{ id: 1, p: [0.1, 0, 0] }], 1100, () => {}),
   0,
 );
 assert.equal(
-  fireGroundSentries(defense.structures, [{ id: 1, p: [0.8, 0, 0] }], 1800, () => {}),
+  fireTurretsAt(world, [{ id: 1, p: [0.8, 0, 0] }], 1800, () => {}),
   0,
 );
-const off = advancePaidService([], [], 10, {}, 1, defense);
+const serviced = () => servicedStructures(world, defense);
+const off = advancePaidService([], [], 10, {}, 1, serviced());
 assert.equal(off.spent, 0, 'isolated sentry never refills');
-assert.equal(sentry.ammo, SENTRY.ammo - 1);
-const on = advancePaidService([], [{ kind: 'refuel', x: 0, y: 0, z: 0 }], 10, {}, 1, defense);
+assert.equal(sentry().ammo, SENTRY.ammo - 1);
+const on = advancePaidService([], [{ kind: 'refuel', x: 0, y: 0, z: 0 }], 10, {}, 1, serviced());
 assert.ok(on.spent > 0 && on.spent <= 0.0010001);
-assert.equal(sentry.ammo, SENTRY.ammo);
-const empty = advancePaidService([], [{ kind: 'refuel', x: 0, y: 0, z: 0 }], 0, {}, 1, defense);
+assert.equal(sentry().ammo, SENTRY.ammo);
+const empty = advancePaidService([], [{ kind: 'refuel', x: 0, y: 0, z: 0 }], 0, {}, 1, serviced());
 assert.equal(empty.spent, 0);
 
 let now = 100000;

@@ -47,7 +47,11 @@ import { groundMethods } from '../../defenses/server/ground-methods.ts';
 import { appearanceId } from '../../characters/character-appearances.ts';
 import { prepareRoster, forecast } from '../../waves/server/wave-preparation.ts';
 import { money } from '../../common/balance.ts';
-import { groundSnapshot } from '../../defenses/ground-defense-state.ts';
+import {
+  fortificationStation,
+  groundSnapshot,
+  structureCount,
+} from '../../defenses/server/structures.ts';
 import { randomUUID } from 'node:crypto';
 import { MAP } from '../../common/scale.ts';
 import {
@@ -71,7 +75,7 @@ import {
   MAX_OFFSPRING_ROSTER,
 } from '../../waves/waves.ts';
 import { SHOP } from '../../economy/equipment.ts';
-import { FORTIFICATIONS, isFortification } from '../../defenses/ground-fortifications.ts';
+import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { FIXED_DCA, RAPID_DCA_DAMAGE, isFixedDca } from '../../defenses/fixed-dca.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot-wire.ts';
@@ -557,12 +561,12 @@ export class Game {
       mission_started: room.mission_started,
       next_wave_at: room.next_wave_at,
       preparation: room.preparation,
-      groundNavigationActive: room.groundEnabled || room.groundDefense.structures.length > 0,
+      groundNavigationActive: room.groundEnabled || structureCount(room.world) > 0,
       dollars: room.dollars,
       bank: room.bank,
       rewardCount: room.rewardCount,
       equipment: room.equipment,
-      groundDefense: groundSnapshot(room.groundDefense, this.now()),
+      groundDefense: groundSnapshot(room.world, room.groundDefense),
       groundAgents: room.groundEnabled ? groundUnitsView(room.world) : {},
       deliveries: parcels(room.world),
       pendingInstallations,
@@ -760,19 +764,10 @@ export class Game {
       room.groundDefenseOrders.delete(room.groundDefenseOrders.keys().next().value!);
   }
   // Occupiable posts are also equipment slots (signatures, seats, refills).
+  // Built by the same command (groundDefenseCommand): it stands. What the post spends, the
+  // structure loses.
   registerFortification(room: Room, id: string) {
-    const structure = room.groundDefense.structures.find((structure) => structure.id === id);
-    // Built by the same command (groundDefenseCommand): it stands.
-    if (!structure?.position) return;
-    // The same object as the ground defense's: what the post spends, the structure loses.
-    const station = Object.assign(structure, {
-      slot: room.equipment.length,
-      x: structure.position[0]!,
-      y: Math.max(0.00005, structure.y || 0),
-      z: structure.position[1]!,
-      name: FORTIFICATIONS[structure.kind as keyof typeof FORTIFICATIONS].name,
-    });
-    room.equipment.push(station);
+    room.equipment.push(fortificationStation(room.world, id, room.equipment.length));
   }
 
   fixedDcaFire(room: Room, player: Pilot, body: Received) {
