@@ -94,11 +94,13 @@ un modèle de données sur lequel les traiter.
 ## Décisions
 
 1. **Tableaux typés indexés par emplacement, un index d'entités par processus.** Chaque champ
-   numérique d'un composant est un tableau typé (`Float64Array`, `Uint32Array`…) de
-   `SLOT_CAPACITY` emplacements, un par processus. Tous les mondes du processus (les salles du
-   serveur, les mondes d'un test) partagent un seul index d'entités : deux entités n'ont jamais
-   le même emplacement, chaque monde ne voit dans ses requêtes que les siennes, et chacun a son
-   budget d'entités (`createGameWorld(capacity)`). Pas d'allocation par entité ni par image.
+   numérique d'un composant est un tableau typé (`Float64Array`, `Uint32Array`…), un par
+   processus, qui double quand un emplacement au-delà est pris (jusqu'à `MAX_SLOTS`, 2²⁰). Tous
+   les mondes du processus (les salles du serveur, les mondes d'un test) partagent un seul index
+   d'entités : deux entités n'ont jamais le même emplacement, chaque monde ne voit dans ses
+   requêtes que les siennes, et chacun a son budget d'entités (`createGameWorld(capacity)`). Pas
+   d'allocation par entité ni par image ; une boucle relit `Field.array` par le champ, sans le
+   garder d'une apparition à l'autre (il est remplacé quand les tableaux grandissent).
 2. **Le composant est son propre stockage, lu par `get`/`set`.** `Health.hp.get(e)` et
    `Health.hp.set(e, 40)` masquent l'emplacement ; les boucles chaudes lisent
    `Health.hp.array[slotOf(e)]`. Un objet hors tableaux (rig Rapier, maillage) passe par
