@@ -28,8 +28,11 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     fiche, et `PlayerSoul`, `InsectSoul` ou `StaffSoul` selon ce qu'elles sont) ;
   - les colis parachutés (`src/economy/server/deliveries.ts` : `Dropped`, jusqu'à ce qu'ils
     deviennent leur engin ou leur équipement) ;
-  - les insectes au sol de la vague (`src/creatures/server/ground-walk.ts` : `GroundWalker`
-    vers leur marche, de leur départ à la fin de la vague). Les insectes volants n'ont pas
+  - les insectes au sol de la vague, de leur départ à la fin de la vague
+    (`src/creatures/server/ground-walk.ts`, composants dans `src/creatures/ground-creatures.ts`) :
+    colonnes `WalkPose` (position et cap sur le sol) et `Walk` (rang dans la vague, arrivée,
+    repas, collage), et `WalkMemory` pour ce qui se nomme (appâts goûtés, rubans, mur attaqué,
+    point de passage tenu). Les insectes volants n'ont pas
     d'état : leur position se calcule depuis la composition de la vague et l'heure
     (`swarmFrame`).
 
@@ -103,8 +106,9 @@ un modèle de données sur lequel les traiter.
    garder d'une apparition à l'autre (il est remplacé quand les tableaux grandissent).
 2. **Le composant est son propre stockage, lu par `get`/`set`.** `Health.hp.get(e)` et
    `Health.hp.set(e, 40)` masquent l'emplacement ; les boucles chaudes lisent
-   `Health.hp.array[slotOf(e)]`. Un objet hors tableaux (rig Rapier, maillage) passe par
-   `Refs<T>`, jamais sérialisé.
+   `Health.hp.array[slotOf(e)]`. Ce qu'un système parcourt (position, vitesse, PV, minuteries,
+   états codés en nombres) est un champ de composant. `Refs<T>` garde ce qui n'est pas un
+   nombre (rig Rapier, maillage, ensembles de noms) et n'est jamais sérialisé.
 3. **Variation par composition.** Pas de `kind === '…'` dans un système : une tourelle Gatling
    est une entité avec une cadence rapide, pas un cas particulier du système de tir.
 4. **Un système est une fonction** `(monde, dt, contexte)`, rangée dans une phase de

@@ -20,7 +20,7 @@ import { swarmFrame } from '../../waves/waves.ts';
 import type { RoomSystem } from '../../common/server/room.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Room } from '../../common/server/room.ts';
-import { groundUnits } from '../../creatures/server/ground-walk.ts';
+import { groundPoses } from '../../creatures/server/ground-walk.ts';
 
 /** The structure's record in the room's defense state. */
 export const Placed = new Refs<GroundStructure>();
@@ -74,7 +74,7 @@ export const fireTurrets: RoomSystem<StructureRules> = (world, _seconds, { game,
   if (now - room.sentryClock < fastest) return;
   room.sentryClock = now;
   const plan = game.plan(room);
-  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, groundUnits(world));
+  const frames = swarmFrame(plan.roster, (now - room.started) / 1000, groundPoses(world));
   const targets = frames.map((frame: any, index: number) =>
     frame && !room.kills.has(index) && (room.enemyDamage[index] || 0) < plan.roster[index].hp
       ? { id: index, p: frame.p, dead: false }

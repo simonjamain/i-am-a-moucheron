@@ -5,7 +5,7 @@ import { parcels } from '../../economy/server/deliveries.ts';
 import {
   clearGroundUnits,
   escapedEnemies,
-  groundUnits,
+  groundPoses,
   groundUnitsView,
 } from '../../creatures/server/ground-walk.ts';
 import {
@@ -895,7 +895,7 @@ export class Game {
     addSoul(room, 'enemy', room.wave + ':' + index, e.name, 'purgatory', e.type);
     if (e.onDeath?.spawn) {
       const at = (this.now() - room.started) / 1000;
-      const location = position || swarmFrame(plan.roster, at, groundUnits(room.world))[index]?.p;
+      const location = position || swarmFrame(plan.roster, at, groundPoses(room.world))[index]?.p;
       if (location) {
         const children = spawnOffspring(
           e,
