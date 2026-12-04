@@ -1,9 +1,11 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { WalkBody } from '../../office/walk-arena.ts';
 import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
+import type { XYZ } from '../../common/types.ts';
+import type { PlacementPoint } from '../../economy/equipment.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLACEMENT_PREVIEW_FRACTION } from '../../economy/equipment.ts';
 import { PLACEMENT_REACH } from '../../economy/equipment.ts';
@@ -20,15 +22,15 @@ export interface PlacementFrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly camera: THREE.PerspectiveCamera;
   readonly captureMouse: () => Promise<void>;
-  ghost: Untyped;
+  ghost: THREE.Object3D;
   readonly ghosts: Record<string, THREE.Object3D<THREE.Object3DEventMap>>;
   readonly localPlayer: LocalPlayer;
   readonly notify: (message: string, seconds?: number) => void;
-  placementCandidate: Untyped;
+  placementCandidate: PlacementPoint | null;
   placementKind: string;
   placementToken: string | null;
   placingEquipment: boolean;
-  readonly selfBase: () => any;
+  readonly selfBase: () => WalkBody | undefined;
   snap: RoomSnapshot | null;
   readonly solids: () => SolidQuery | null;
   stations: EquipmentStation[];
@@ -37,7 +39,7 @@ export interface PlacementFrameContext {
 export function createPlacementFrame(ctx: PlacementFrameContext) {
   // Placement aim on top faces (placement-aim.ts): the boxes and, once the decor world is
   // built, the props' real triangles (solid-query.ts).
-  function aimPlacement(body: any, origin: any, direction: any, reach: any) {
+  function aimPlacement(body: XYZ, origin: XYZ, direction: XYZ, reach: number) {
     return placementAim(body, origin, direction, ctx.solids(), reach);
   }
   function cancelPlacement() {
@@ -46,7 +48,7 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
     ctx.placementToken = null;
     ctx.ghost.visible = false;
   }
-  function cameraPlacement(reach: any) {
+  function cameraPlacement(reach: number) {
     const b = ctx.selfBase();
     return (
       b &&
@@ -77,8 +79,8 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
         ctx.camera.position,
         ctx.camera.getWorldDirection(new THREE.Vector3()),
         reach * PLACEMENT_PREVIEW_FRACTION,
-        (origin: any, direction: any) => aimPlacement(w, origin, direction, reach),
-        (x: any, y: any, z: any) => new THREE.Vector3(x, y, z),
+        (origin, direction) => aimPlacement(w, origin, direction, reach),
+        (x, y, z) => new THREE.Vector3(x, y, z),
       ),
       candidate =
         body.grounded !== false && p
@@ -88,12 +90,12 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
               [
                 ...ctx.stations,
                 ...(ctx.snap?.vehicles || [])
-                  .filter((v: any) => v.state.landed)
-                  .map((v: any) => ({
-                    x: v.state.p[0],
-                    y: v.state.p[1],
-                    z: v.state.p[2],
-                    clearance: (VEHICLES[v.type as keyof typeof VEHICLES].span * ACTOR_UNIT) / 2,
+                  .filter((vehicle) => vehicle.state.landed)
+                  .map((vehicle) => ({
+                    x: vehicle.state.p[0],
+                    y: vehicle.state.p[1],
+                    z: vehicle.state.p[2],
+                    clearance: (VEHICLES[vehicle.type].span * ACTOR_UNIT) / 2,
                   })),
               ],
               ctx.placementKind,
@@ -108,11 +110,12 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
         (candidate?.y ?? w.y) + (VEHICLES[ctx.placementKind as keyof typeof VEHICLES]?.gear || 0),
         p.z,
       );
-    ctx.ghost.traverse((o: any) => {
-      if (o.isMesh) o.material.color.set(candidate ? '#badb84' : '#e87b68');
+    ctx.ghost.traverse((part) => {
+      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      if (mesh.isMesh) mesh.material.color.set(candidate ? '#badb84' : '#e87b68');
     });
   }
-  function beginPlacement(order: any) {
+  function beginPlacement(order: RoomSnapshot['purchases'][number]) {
     cancelPlacement();
     ctx.placementToken = order.token;
     ctx.placementKind = order.item;
@@ -124,3 +127,6 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
   }
   return { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPlacement };
 }
+
+/** The functions this module gives the game. */
+export type PlacementFrame = ReturnType<typeof createPlacementFrame>;

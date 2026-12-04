@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { SeatRequest } from '../room-vehicle.ts';
+import type { WalkBody } from '../../office/walk-arena.ts';
 import type { CombatFrame } from '../../combat/client/combat-frame.ts';
 import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import type { Boarding } from './boarding.ts';
@@ -60,7 +62,7 @@ export interface VehicleFrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly action: RoomAction;
-  activeTransfer: Untyped;
+  activeTransfer: SeatRequest | null;
   // Purchases and placement
   readonly airRibbons: AirRibbons;
   readonly airView: () => boolean;
@@ -127,7 +129,7 @@ export interface VehicleFrameContext {
   ) => (number | null)[];
   readonly remoteMotion: (pilot: Untyped) => any;
   readonly renderPaper: () => void;
-  readonly selfBase: () => any;
+  readonly selfBase: () => WalkBody | undefined;
   readonly serverClock: ServerClock;
   readonly serviceZones: ServiceZones;
   shotSequence: number;

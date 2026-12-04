@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Purchase } from '../../economy/client/purchase.ts';
 import type { Boarding } from '../../vehicles/client/boarding.ts';
 import type { Arena } from '../../office/walk-arena.ts';
@@ -117,7 +118,7 @@ export interface InputContext {
   readonly releaseMouse: () => void;
   readonly resetMouseAim: () => void;
   room: string;
-  readonly selfBase: () => any;
+  readonly selfBase: () => WalkBody | undefined;
   readonly sheetOpen: Purchase['sheetOpen'];
   soulArena: Arena | null;
   readonly sound: GameSound;
@@ -531,9 +532,11 @@ export function createInput(ctx: InputContext) {
       ctx.sound.play('dash', ctx.camera.position, { ref: 8 });
       return;
     }
+    const baseBody = ctx.selfBase();
     if (
       interactionKey === 'Space' &&
       !event.repeat &&
+      baseBody &&
       ctx.localPlayer.onFoot &&
       !ctx.localPlayer.vehicle &&
       ctx.localPlayer.turret < 0 &&
@@ -544,13 +547,13 @@ export function createInput(ctx: InputContext) {
       ctx.$('flightSettingsPanel').classList.contains('hidden') &&
       ctx.$('bank').classList.contains('hidden') &&
       ctx.$('shop').classList.contains('hidden') &&
-      (toggleParachute(ctx.selfBase()) || (jumped = jumpWalker(ctx.selfBase())))
+      (toggleParachute(baseBody) || (jumped = jumpWalker(baseBody)))
     ) {
       event.preventDefault();
       ctx.sound.play('dash', ctx.camera.position, { ref: 8 });
       if (jumped) return;
       ctx.notify(
-        ctx.selfBase().parachute
+        baseBody.parachute
           ? 'Parachute ouvert · Espace pour replier'
           : 'Chute libre · Espace pour ouvrir',
         2,

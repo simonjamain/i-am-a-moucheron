@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Boarding } from '../../vehicles/client/boarding.ts';
 import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
 import type { EquipmentStation } from '../../economy/equipment.ts';
@@ -82,7 +83,7 @@ export interface HudFrameContext {
   readonly reloadNow: () => number;
   readonly remainingFuel: Boarding['remainingFuel'];
   reticleKey: string;
-  readonly selfBase: () => any;
+  readonly selfBase: () => WalkBody | undefined;
   readonly setBar: (element: HTMLElement, value: number, max: number) => void;
   readonly setGaugeLabel: (element: HTMLElement, label: string, value: string) => void;
   snap: RoomSnapshot | null;
@@ -222,9 +223,10 @@ export function createHudFrame(ctx: HudFrameContext) {
       if (basePerson.visible) dot(basePerson.position, '#8abbb2', 2);
     for (const [, other] of ctx.fleet.models()) dot(other.position, '#8abbb2', 3);
     for (const station of ctx.stations) dot(station, '#f5da91', 2);
+    const baseBody = ctx.selfBase();
     const playerPosition =
       ctx.stations[ctx.localPlayer.turret] ??
-      (ctx.localPlayer.onFoot && ctx.selfBase() ? baseWorld(ctx.selfBase()) : ctx.me.position);
+      (ctx.localPlayer.onFoot && baseBody ? baseWorld(baseBody) : ctx.me.position);
     dot(playerPosition, '#d5ef73', 4);
     const heading =
       ctx.localPlayer.turret >= 0

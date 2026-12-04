@@ -161,12 +161,6 @@ const pitchQuaternion = (angle: number) => ({
   z: 0,
   w: Math.cos(angle / 2),
 });
-const rollQuaternion = (angle: number) => ({
-  x: 0,
-  y: 0,
-  z: Math.sin(angle / 2),
-  w: Math.cos(angle / 2),
-});
 type Quat = { x: number; y: number; z: number; w: number };
 const conjugate = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 // Rotation = yaw (about Y) · pitch (about X) · roll (about Z): three.js's 'YXZ' order.

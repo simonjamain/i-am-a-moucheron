@@ -12,7 +12,6 @@ import type { AirRibbons } from '../../vehicles/air-ribbons.ts';
 import type { FleetView } from '../../vehicles/client/fleet-view.ts';
 import type { GameSound } from './game-sound.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';

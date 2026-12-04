@@ -124,7 +124,6 @@ import {
   QUEUE_SPACING,
 } from '../../purgatory/purgatory-queue.ts';
 import { createPurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
-import { UdpClient } from '../../engine/net/udp-client.ts';
 import { ServerClock } from '../../engine/net/server-clock.ts';
 import { PROJECTILES } from '../../combat/projectiles.ts';
 import { createRemoteShots } from '../../combat/client/remote-shots.ts';
@@ -161,7 +160,8 @@ const state: Omit<ClientState, 'office'> = {
   flightTuning: loadFlightTuning(flightStorage),
   // An empty stand-in until the player's plane is built, below the model makers.
   me: new THREE.Object3D(),
-  ghost: null,
+  // An empty stand-in until the placement ghosts are built, below the model makers.
+  ghost: new THREE.Object3D(),
   flightStorage,
   storedPlan: null,
   solidWorld: null,
