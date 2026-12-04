@@ -26,7 +26,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 
 - **Contacts véhicule–ennemi.** `contactFrames` (`src/vehicles/server/vehicle-systems.ts`) réutilise les positions de
   la nuée au plus `CONTACT_FRAME_MS` (50 ms) : un calcul de nuée à 20 Hz au plus
-  par salle, alors que `advance()` s'exécute à chaque commande. Le segment
+  par salle, alors que la salle avance à 30 Hz. Le segment
   parcouru par chaque véhicule reste balayé exactement à chaque appel. Le cache
   est invalidé par un changement de roster, de révision, de vague, d'ennemis au
   sol ou un recul de l'horloge.

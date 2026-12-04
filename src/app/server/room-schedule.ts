@@ -10,6 +10,7 @@ import { PRESENCE_MS, RESUME_MS } from './game.ts';
 import type { Game } from './game.ts';
 import type { RoomTick } from '../../common/server/room.ts';
 import { Schedule, type System } from '../../engine/ecs/ecs.ts';
+import { isOpenRequest } from '../../vehicles/server/seat-requests.ts';
 import { fireTurrets, landGroundDrops, trackStructures } from '../../defenses/server/structures.ts';
 import { walkGroundCreatures } from '../../creatures/server/ground-walk.ts';
 import { expireOrdnance } from '../../combat/server/ordnance.ts';
@@ -61,7 +62,7 @@ const absentPlayers: RoomSystem = (_world, _seconds, { game, room, now }) => {
 /** A transfer request whose people moved or that waited two minutes is cancelled. */
 const staleRequests: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const request of room.requests.values())
-    if (['signing', 'offered'].includes(request.status)) {
+    if (isOpenRequest(request)) {
       const a = room.pilots.get(request.requester),
         b = room.pilots.get(request.recipient);
       if (
@@ -141,8 +142,7 @@ const retireWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
 /** Completed administrative records need no permanent archive on the server. */
 const closedRecords: RoomSystem = (_world, _seconds, { game, room, now }) => {
   // Completed administrative records need no permanent archive on the server.
-  for (const [id, request] of room.requests)
-    if (!['signing', 'offered'].includes(request.status)) room.requests.delete(id);
+  for (const [id, request] of room.requests) if (!isOpenRequest(request)) room.requests.delete(id);
 };
 
 export const ROOM_SCHEDULE = new Schedule<RoomTick<Game>>()

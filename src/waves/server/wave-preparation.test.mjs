@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Game } from '../../app/server/game.ts';
+import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { prepareRoster, forecast, directorBudget, packSize, PACKS } from './wave-preparation.ts';
 import { DEFAULT_BALANCE } from '../../common/balance.ts';
 import { ENEMY_TYPES } from '../waves.ts';
@@ -131,9 +132,15 @@ assert.equal(snap.phase, 'combat');
 assert.deepEqual(forecast(snap.roster), prep.groups);
 assert.equal(request(late.id, 'start', { preparation: prep.id }).wave, 1);
 for (const e of room.plan.roster) room.kills.add(e.id);
+// The next step ends the wave; the countdown starts at that step, at most a step ago.
+now += ROOM_STEP_SECONDS * 1000;
 snap = request(a.id, 'sync', { state: a.state, mode: 'foot' });
 prep = snap.preparation;
-assert.equal(snap.next_wave_at - now, 180000, 'three-minute countdown');
+const countdown = snap.next_wave_at - now;
+assert.ok(
+  countdown <= 180000 && countdown > 180000 - ROOM_STEP_SECONDS * 1000,
+  'three-minute countdown',
+);
 // Without anybody launching, the countdown starts the announced wave.
 now = snap.next_wave_at;
 snap = request(a.id, 'sync', { state: a.state, mode: 'foot' });

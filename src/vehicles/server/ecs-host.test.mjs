@@ -184,7 +184,13 @@ for (const type of TYPES)
   const game = new Game({ now: () => now });
   const player = game.join({ code: 'ECSH', name: 'Pilote' });
   const room = game.rooms.get('ECSH');
-  const v = game.createVehicle(room, 'castor');
+  // 20 m from its pad, which the fighter's starter pad overlaps (a castor there wrecks it).
+  const pad = vehiclePad('castor');
+  const v = game.createVehicle(room, 'castor', 'purchase', {
+    x: pad.p[0] - MAP.metres(20),
+    y: 0,
+    z: pad.p[2],
+  });
   assert.ok(isHostedVehicle(room.world, v.id), 'born hosted');
   const born = structuredClone(v.state);
   for (let i = 0; i < 400; i++) {

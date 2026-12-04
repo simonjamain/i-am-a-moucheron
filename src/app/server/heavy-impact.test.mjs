@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
+import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { IMPACT_GRACE_MS } from '../../combat/server/ordnance.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { debugSwarmRoster } from '../../waves/waves.ts';
@@ -127,7 +128,8 @@ assert.ok(
   inFlight(r.world).some((s) => s.shot === 'three'),
   'kept until the delay ends',
 );
-now += 20;
+// Two steps: the last one surely ends after the delay.
+now += 2 * ROOM_STEP_SECONDS * 1000;
 game.advance(r);
 assert.ok(!inFlight(r.world).some((s) => s.shot === 'three'), 'then forgotten');
 // 5. A shell still in flight when its shooter dies keeps its effect.

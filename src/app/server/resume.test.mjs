@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Game, PRESENCE_MS, RESUME_MS } from './game.ts';
+import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 let now = 300000;
@@ -56,7 +57,9 @@ pb.seat = 'pilot';
 vehicle.seats.set('pilot', pb.id);
 game.command('RESUME', b.id, 'leave', {});
 assert.equal(vehicle.seats.has('pilot'), false, 'leave releases the seat at once');
-assert.equal(r.pilots.has(b.id), false, 'and removes the pilot');
+now += ROOM_STEP_SECONDS * 1000;
+game.advance(r);
+assert.equal(r.pilots.has(b.id), false, 'and the next step removes the pilot');
 assert.throws(
   () => game.join({ code: 'RESUME', resumeKey: b.resumeKey, resume: b.id }),
   (e) => e.status === 410,

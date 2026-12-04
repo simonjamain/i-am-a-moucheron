@@ -283,4 +283,8 @@ export class FixedStep {
     this.pending = Math.max(0, this.pending - n * this.step);
     return n;
   }
+  /** Time already gathered toward the next step: the last step due ended this long ago. */
+  get pendingSeconds(): number {
+    return this.pending;
+  }
 }

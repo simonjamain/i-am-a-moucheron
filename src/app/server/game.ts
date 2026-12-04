@@ -15,7 +15,7 @@ import {
   souls,
   soulsOfPlayer,
 } from '../../purgatory/server/souls.ts';
-import { closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
+import { ROOM_STEP_SECONDS, closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
 import { initialState, realmOf, type Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
 import type { CommandHandler } from './commands.ts';
@@ -311,14 +311,25 @@ export class Game {
     room.rewardFraction = money(accumulated % 1);
   }
 
+  // Brings the room up to now by whole steps of ROOM_STEP_SECONDS (none when less than a step
+  // has passed). The room loop (src/app/server/index.js) calls it 30 times a second, and every
+  // command before it acts, so that it acts on the room as of its arrival.
   advance(room: Room) {
     this.use(room);
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
     const now = this.now();
-    // The room's systems, in order: src/app/server/room-schedule.ts.
-    const deltaSeconds = Math.max(0, now - room.advancedAt) / 1000;
-    room.advancedAt = now;
-    ROOM_SCHEDULE.run(room.world, deltaSeconds, { game: this, room, now });
+    const steps = room.clock.due(now);
+    for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
+      // Each step runs at its own time: the last one ended `pendingSeconds` ago.
+      const stepEndSeconds =
+        room.clock.pendingSeconds + (steps - 1 - stepIndex) * ROOM_STEP_SECONDS;
+      // The room's systems, in order: src/app/server/room-schedule.ts.
+      ROOM_SCHEDULE.run(room.world, ROOM_STEP_SECONDS, {
+        game: this,
+        room,
+        now: now - stepEndSeconds * 1000,
+      });
+    }
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
   }
   resetRoom(room: Room, lab = room.lab) {
