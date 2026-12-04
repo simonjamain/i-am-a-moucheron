@@ -46,8 +46,6 @@ export interface ClientState {
   snap: RoomSnapshot | null;
   clockOffset: number;
   lastSnap: number;
-  pending: boolean;
-  nextSync: number;
   reconnecting: boolean;
   identityKey: string | null;
   /** The connection to the server: UDP, or its TCP fallback. */

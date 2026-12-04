@@ -25,13 +25,23 @@ function command(path, body = {}) {
 }
 const joined = command('join', { code: 'ROSTERBCH', name: 'Test' });
 assert.ok(joined.snapshot.roster?.length > 0, 'join sends canonical roster');
-const state = joined.snapshot.pilots.find((pilot) => pilot.id === joined.id).state;
-const sync = () => command('sync', { state, mode: 'foot' });
+// The room's state as the server pushes it, decoded after the replies (same channel, same order).
+let lastPushed = '';
+const sync = () => {
+  chunks = [];
+  session.stateDueAt = -Infinity;
+  session.pushStateIfDue();
+  let pushed;
+  for (const packet of chunks) pushed = assembler.receive(JSON.parse(packet)) || pushed;
+  assert.equal(pushed?.status, 200, 'state pushed');
+  lastPushed = chunks.join('');
+  return pushed.body;
+};
 const first = sync();
 assert.ok(!Object.hasOwn(first, 'roster'), 'join established roster baseline');
 assert.deepEqual(first.kills, joined.snapshot.kills);
 const second = sync();
-assert.ok(!Object.hasOwn(second, 'roster'), 'same roster omitted from all syncs');
+assert.ok(!Object.hasOwn(second, 'roster'), 'same roster omitted from every pushed state');
 assert.equal(second.total, first.total);
 const room = game.rooms.get('ROSTERBCH');
 game.startWave(room);
@@ -58,7 +68,7 @@ room.rosterRevision++;
 const added = sync();
 assert.equal(added.rosterRevision, 1);
 assert.equal(added.roster.length, newWave.roster.length + 13);
-assert.ok(session.replies.get(id).includes('rosterAddGroups'), 'spawn sends only appended insects');
+assert.ok(lastPushed.includes('rosterAddGroups'), 'spawn sends only appended insects');
 assert.ok(!Object.hasOwn(sync(), 'roster'), 'unchanged debug roster omitted');
 // Nobody fires on foot in the office: the hit comes from a fixed gun operator.
 room.pilots.get(joined.id).mode = 'turret';
@@ -67,7 +77,7 @@ assert.ok(!Object.hasOwn(hit, 'roster'), 'hit must not resend thousands of insec
 assert.equal(hit.enemyDamage[0], 30, 'damage uses the fixed default multiplier');
 assert.equal(sync().enemyDamage[0], 30, 'unchanged damage reconstructed from prior response');
 assert.ok(
-  session.replies.get(id).includes('enemyDamageChanged'),
+  lastPushed.includes('enemyDamageChanged'),
   'wire transmits changes instead of full damage map',
 );
 console.log('PASS: join, shared roster, delta damage, wave and appended-roster revisions.');

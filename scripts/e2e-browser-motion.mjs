@@ -89,6 +89,13 @@ try {
   const room = app.game.rooms.get('E2EMOTION');
   const ids = [...room.pilots.keys()];
   assert.equal(ids.length, 2);
+  // Alpha joined alone and sends no command since: it learns of Bravo only from a room state
+  // the server pushes (src/app/server/session.ts).
+  await until(
+    async () => /· 2 PILOTES$/.test((await pages[0].textContent('#net'))?.trim() || ''),
+    10000,
+    'Alpha receives the room state the server pushes',
+  );
   await until(
     async () => (await pages[0].evaluate(() => motionMessages.length)) > 10,
     10000,

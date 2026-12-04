@@ -8,6 +8,8 @@ export const MOTION_CHANNEL = 'motion-v2';
 export const TCP_PATH = '/ws';
 export const MOTION_OPTIONS = { ordered: false, maxRetransmits: 0 };
 export const MAX_COMMAND_BYTES = 131072;
+/** Id of the room states the server pushes on the command channel: commands count from 1. */
+export const STATE_PUSH_ID = 0;
 export const CHUNK_BYTES = 12000;
 export const MAX_REPLY_BYTES = 4 * 1024 * 1024;
 // A WebRTC 'disconnected' state usually recovers by itself; wait this long
@@ -98,15 +100,16 @@ export class ReplyAssembler {
     const reply: Reply = JSON.parse(
       Array.from({ length: m.count }, (_, i) => parts.get(i)).join(''),
     );
-    // A replayed command can return an older snapshot. Never roll the
-    // differential baseline backwards; new replies remain ordered by ID.
-    if (packet.id > this.lastAppliedId) {
+    // Pushed states and new replies share the differential baseline in the order the server
+    // sent them. A replayed command can return an older snapshot: it never rolls the baseline
+    // backwards, new replies remain ordered by ID.
+    if (packet.id === STATE_PUSH_ID || packet.id > this.lastAppliedId) {
       if (reply.status < 400 && reply.body) {
         const snapshot: WireSnapshot = reply.body.snapshot || reply.body;
         if (snapshot.rosterRevision !== undefined || Object.hasOwn(snapshot, '$patch'))
           this.lastSnapshot = decodeSnapshotFromWire(snapshot, this.lastSnapshot);
       }
-      this.lastAppliedId = packet.id;
+      if (packet.id !== STATE_PUSH_ID) this.lastAppliedId = packet.id;
     }
     return reply;
   }

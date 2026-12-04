@@ -6,7 +6,7 @@ import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 
 // Regression: firing a machine gun from a vehicle sent a reply that is not a
 // room snapshot (aircraft-fire), encoded as a snapshot patch since v248. The
-// browser's decoder then threw on the next reply and closed the connection:
+// browser's decoder then threw on the next message and closed the connection:
 // a disconnection/reconnection loop while firing, stable again on foot.
 let now = 900000;
 const game = new Game({ now: () => now });
@@ -28,14 +28,23 @@ const call = (path, body = {}) => {
   assert.ok(reply, 'reply to ' + path);
   return reply;
 };
+// The room's state, pushed on the same channel and decoded in the same order.
+const pushed = () => {
+  sent.length = 0;
+  session.stateDueAt = -Infinity;
+  session.pushStateIfDue();
+  let state;
+  for (const packet of sent) state = assembler.receive(JSON.parse(packet)) || state;
+  assert.ok(state, 'pushed state');
+  return state;
+};
 const joined = call('join', { code: 'FIRE', name: 'Gunner' }).body;
 const room = game.rooms.get('FIRE');
 const pilot = room.pilots.get(joined.id);
 const plane = [...roomVehicles(room.world)].find((v) => v.type === 'fighter');
 game.assign(room, pilot, plane, 'pilot', null);
-const state = () => ({ ...plane.state, vehicle: plane.id, seat: 'pilot' });
 now += 100;
-assert.equal(call('sync', { state: state(), mode: 'flight' }).status, 200);
+assert.equal(pushed().status, 200);
 for (let burst = 0; burst < 5; burst++) {
   now += 100;
   const fired = call('aircraft-fire', {
@@ -47,8 +56,8 @@ for (let burst = 0; burst < 5; burst++) {
   assert.equal(fired.body.allowed, true, 'the fire report keeps its own fields');
   assert.deepEqual(fired.body.shots, ['b' + burst + 'a', 'b' + burst + 'b']);
   now += 100;
-  const synced = call('sync', { state: state(), mode: 'flight' });
-  assert.equal(synced.status, 200, 'the next sync still decodes');
+  const synced = pushed();
+  assert.equal(synced.status, 200, 'the next pushed state still decodes');
   assert.equal(synced.body.code, 'FIRE', 'and is a complete room snapshot');
   assert.ok(synced.body.pilots.some((pilot) => pilot.id === joined.id));
 }

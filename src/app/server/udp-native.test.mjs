@@ -11,6 +11,7 @@ import {
   PROTOCOL,
   COMMAND_CHANNEL,
   MOTION_CHANNEL,
+  STATE_PUSH_ID,
 } from '../../engine/net/udp-protocol.ts';
 import { solidQuery } from '../../../scripts/solid-harness.mjs';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
@@ -75,7 +76,13 @@ async function client() {
     await until(() => replies.has(commandId));
     return { id: commandId, ...replies.get(commandId) };
   };
-  return { pc, commands, motion, replies, packets, request };
+  // The next room state the server pushes (id 0 on the command channel), sent after this call.
+  const nextState = async () => {
+    replies.delete(STATE_PUSH_ID);
+    await until(() => replies.has(STATE_PUSH_ID));
+    return replies.get(STATE_PUSH_ID);
+  };
+  return { pc, commands, motion, replies, packets, request, nextState };
 }
 try {
   const health = await (await fetch(base + '/healthz')).json();
@@ -105,7 +112,7 @@ try {
   const prep = started.body.preparation;
   assert.equal(prep.cards, undefined, 'announcement only, no vote');
   assert.equal(started.body.phase, 'prep');
-  const shared = await b.request('sync', { state: bj.body.state, mode: 'foot' });
+  const shared = await b.nextState();
   assert.deepEqual(shared.body.preparation, prep, 'both players see the same announcement');
   // Replaying the same command ID returns its original result, without another player.
   const duplicate = await a.request('join', { code: 'NATIVE', name: 'Spoof' }, aj.id);
@@ -146,7 +153,7 @@ try {
     1,
     'a repeated entry queues one soul',
   );
-  const snap = await b.request('sync', { mode: 'foot', state });
+  const snap = await b.nextState();
   assert.equal(snap.body.pilots.find((pilot) => pilot.id === aj.body.id).life, 'dead');
   const gameRoom = app.game.rooms.get('NATIVE'),
     bomber = [...roomVehicles(gameRoom.world)].find((v) => v.type === 'bomber');
@@ -180,7 +187,7 @@ try {
   });
   assert.equal(sign.status, 200);
   assert.equal(sign.body.dollars, 90);
-  const observedOrder = await a.request('sync', { mode: 'foot', state });
+  const observedOrder = await a.nextState();
   assert.ok(
     observedOrder.body.purchases.some(
       (purchase) => purchase.owner === person.id && purchase.item === 'radar',
@@ -246,10 +253,7 @@ try {
     assert.equal(resumed.body.resumed, true);
     assert.equal(resumeRoom.pilots.size, 1, 'no second pilot is created');
     await until(() => !first.commands.isOpen(), 5000);
-    assert.equal(
-      (await second.request('sync', { state: resumed.body.state, mode: 'foot' })).status,
-      200,
-    );
+    assert.equal((await second.nextState()).status, 200);
     const intruder = await client();
     const refused = await intruder.request('join', {
       code: 'RESUME',
@@ -304,11 +308,7 @@ try {
     direction: [0, 0, -1],
   });
   assert.equal(launch.status, 200);
-  const observer = await a.request('sync', {
-    mode: 'flight',
-    occupation: driver.occupation,
-    state: { ...helicopter.state, vehicle: helicopter.id, seat: 'pilot' },
-  });
+  const observer = await a.nextState();
   assert.equal(observer.status, 200);
   assert.equal(
     observer.body.vehicles.find((vehicle) => vehicle.id === helicopter.id).state.hp,
@@ -346,11 +346,7 @@ try {
     proximity: 12.5,
   });
   assert.equal(proximity.status, 200);
-  const view = await a.request('sync', {
-    mode: 'flight',
-    occupation: driver.occupation,
-    state: { ...truck.state, vehicle: truck.id, seat: 'pilot' },
-  });
+  const view = await a.nextState();
   assert.equal(
     view.body.vehicles.find((vehicle) => vehicle.id === truck.id).supplies.ammo.proximity,
     99,

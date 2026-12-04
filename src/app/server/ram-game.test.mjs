@@ -68,7 +68,7 @@ let s = call(a.id, 'start');
 assert.equal(s.next_wave_at, now + 60000);
 now += 60000;
 for (const pilot of room.pilots.values()) pilot.seen = now;
-s = call(a.id, 'sync', { state: a.state, mode: 'foot' });
+s = game.state('RAMTEST', a.id);
 assert.equal(s.phase, 'combat');
 assert.equal(s.wave, 1);
 const firstTotal = s.total;
@@ -329,7 +329,7 @@ now += 31000;
   };
   burst.command(JSON.stringify({ v: 1, id: 1, path: 'join', body: { code: 'BURST' } }));
   for (let id = 2; id <= 125; id++)
-    burst.command(JSON.stringify({ v: 1, id, path: 'sync', body: {} }));
+    burst.command(JSON.stringify({ v: 1, id, path: 'ground-report', body: {} }));
   assert.equal(burst.closed, false, 'a command burst keeps the session open');
   assert.equal(closed, 0);
   assert.equal(decode(125).status, 429, 'commands over the rate are refused with 429');
@@ -337,9 +337,7 @@ now += 31000;
   now += 1000;
   decode(125);
   replies.delete(125);
-  burst.command(
-    JSON.stringify({ v: 1, id: 125, path: 'sync', body: { incarnation: -1, state: {} } }),
-  );
+  burst.command(JSON.stringify({ v: 1, id: 125, path: 'ground-report', body: {} }));
   assert.notEqual(decode(125)?.status, 429);
   burst.stop();
 }

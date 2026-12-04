@@ -24,13 +24,15 @@ export interface ConnectionContext {
   clockOffset: number;
   id: string;
   identityKey: string | null;
-  /** The UDP (or its TCP fallback) connection when the server runs one, WebRTC otherwise. */
   joined: boolean;
   lastSnap: number;
   readonly motionTracks: Map<any, any>;
   readonly notify: (message: string, seconds?: number) => void;
+  /** The connection to the server: UDP, or its TCP fallback. */
   peerMotion: UdpClient | null;
   reconnecting: boolean;
+  /** A boarding or leaving command is on its way: a pushed state would undo its prediction. */
+  readonly vehicleBusy: boolean;
   room: string;
   snap: RoomSnapshot | null;
   transport: 'udp' | 'tcp';
@@ -72,6 +74,12 @@ export function createConnection(ctx: ConnectionContext) {
         disconnectGrace: RECONNECT_AFTER_MS,
         onMotion: (peer: any, state: any, time: any, seq: any, captured: any) =>
           track(peer).push(state, time, seq, 'relay', captured),
+        // The room's state, pushed by the server (src/app/server/session.ts).
+        onState: (state: any) => {
+          if (client !== ctx.peerMotion || !ctx.joined || ctx.vehicleBusy) return;
+          state.receivedAt = performance.now();
+          ctx.accept(state);
+        },
         onClose: (error: any) => {
           // A UDP attempt abandoned for the TCP fallback is not a lost game.
           if (client !== ctx.peerMotion) return;
@@ -112,12 +120,7 @@ export function createConnection(ctx: ConnectionContext) {
     }
     const client = ctx.peerMotion;
     if (!client) throw Error('Connexion au serveur absente.');
-    const v: any = await client.request(
-      path,
-      path === 'sync'
-        ? { ...body, incarnation: client.incarnation, occupation: client.occupation }
-        : body,
-    );
+    const v: any = await client.request(path, body);
     if (v.now) v.receivedAt = performance.now();
     if (v.snapshot?.now) v.snapshot.receivedAt = performance.now();
     const stamp = v.now || v.snapshot?.now;

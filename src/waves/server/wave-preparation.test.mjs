@@ -95,6 +95,11 @@ const request = (id, path, body = {}) => {
   for (const pilot of room.pilots.values()) pilot.seen = now;
   return game.command(room.code, id, path, body);
 };
+// The room's state as the player's connection receives it.
+const stateOf = (id) => {
+  for (const pilot of room.pilots.values()) pilot.seen = now;
+  return game.state(room.code, id);
+};
 let snap = request(a.id, 'start'),
   prep = snap.preparation;
 assert.equal(snap.next_wave_at, now + 60000);
@@ -134,7 +139,7 @@ assert.equal(request(late.id, 'start', { preparation: prep.id }).wave, 1);
 for (const e of room.plan.roster) room.kills.add(e.id);
 // The next step ends the wave; the countdown starts at that step, at most a step ago.
 now += ROOM_STEP_SECONDS * 1000;
-snap = request(a.id, 'sync', { state: a.state, mode: 'foot' });
+snap = stateOf(a.id);
 prep = snap.preparation;
 const countdown = snap.next_wave_at - now;
 assert.ok(
@@ -143,7 +148,7 @@ assert.ok(
 );
 // Without anybody launching, the countdown starts the announced wave.
 now = snap.next_wave_at;
-snap = request(a.id, 'sync', { state: a.state, mode: 'foot' });
+snap = stateOf(a.id);
 assert.equal(snap.wave, 2);
 assert.deepEqual(forecast(snap.roster), prep.groups);
 assert.equal(request(a.id, 'reset', { epoch: room.base.epoch }).wave, 0);

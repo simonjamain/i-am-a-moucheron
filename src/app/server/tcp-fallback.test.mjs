@@ -32,14 +32,17 @@ const clients = [],
   natives = [];
 const tcpClient = (options = {}) => {
   const motions = [],
-    closes = [];
+    closes = [],
+    states = [];
   const c = new WsClient({
     url,
     onMotion: (peer, state) => motions.push({ peer, state }),
+    onState: (state) => states.push(state),
     onClose: (e) => closes.push(e.message),
     ...options,
   });
   c.motions = motions;
+  c.states = states;
   c.closes = closes;
   clients.push(c);
   return c;
@@ -56,8 +59,8 @@ try {
   b.observe(bj.snapshot, bj.id);
   // The room's pilots with their motion indexes (the batches name pilots by index).
   for (const c of [a, b]) c.reconcile(bj.snapshot.pilots);
-  const synced = await b.request('sync', { state: bj.state, mode: 'foot' });
-  assert.ok(synced.rosterRevision !== undefined || synced.$patch, 'sync snapshot over TCP');
+  await until(() => b.states.length > 0);
+  assert.equal(b.states[0].code, 'TCP', 'the room state is pushed over TCP');
   a.send({ ...aj.state, p: [1, 2, 3] });
   await until(() => b.motions.some((motion) => motion.peer === aj.id));
   assert.deepEqual(b.motions.find((motion) => motion.peer === aj.id).state.p, [1, 2, 3]);
@@ -91,7 +94,12 @@ try {
   await until(() => commands.isOpen() && motion.isOpen());
   const assembler = new ReplyAssembler();
   let reply;
-  commands.onMessage((raw) => (reply = assembler.receive(JSON.parse(String(raw))) || reply));
+  // The join's reply (id 1); the room states pushed after it are decoded, not kept.
+  commands.onMessage((raw) => {
+    const packet = JSON.parse(String(raw)),
+      received = assembler.receive(packet);
+    if (received && packet.id === 1) reply = received;
+  });
   commands.sendMessage(
     JSON.stringify({ v: PROTOCOL, id: 1, path: 'join', body: { code: 'TCP', name: 'Udp' } }),
   );

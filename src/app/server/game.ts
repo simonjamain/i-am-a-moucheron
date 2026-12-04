@@ -81,7 +81,7 @@ import type { Collider } from '../../engine/physics/oriented-collider.ts';
 
 const LAB_FUNDS = 1000000000;
 export const clone = <Value>(value: Value): Value => structuredClone(value);
-// Production sharing window of sync snapshots between players of a room.
+// Production sharing window of pushed states between players of a room.
 export const SNAPSHOT_SHARE_MS = 50;
 // A pilot without any message for this long leaves the room.
 export const PRESENCE_MS = 12000;
@@ -121,7 +121,7 @@ export class Game {
   } = {}) {
     this.rooms = new Map();
     this.now = now;
-    // > 0: `sync` replies of one room share a snapshot built at most this many
+    // > 0: the pushed states of one room share a snapshot built at most this many
     // ms earlier (see snapshot()). 0 keeps one exact snapshot per command.
     this.snapshotShareMs = snapshotShareMs;
     // true: a closed connection leaves its pilot in place for the presence
@@ -465,10 +465,10 @@ export class Game {
     room.enemyDamage = {};
     room.enemyHits.clear();
   }
-  // Room snapshot for one reply. The room part (everything but the roster) is
-  // cloned once; with snapshotShareMs and `share`, sync replies of all players
+  // Room snapshot for one player. The room part (everything but the roster) is
+  // cloned once; with snapshotShareMs and `share`, the pushed states of all players
   // reuse it for at most that long instead of rebuilding and cloning the room
-  // per player. Any other command rebuilds it, so its effects are seen at once.
+  // per player. A command's reply rebuilds it, so its effects are seen at once.
   snapshot(
     room: Room,
     {
@@ -698,12 +698,14 @@ export class Game {
       v.reportedHP = safe.hp;
       if (!v.state.landed || v.state.hp <= 0) v.ready = 0;
     }
-    // Motion reports have no vacant aircraft. Avoid sorting all connected pilots
-    // 20 times/second per player just to iterate over an empty report list.
+    this.groundReport(room, player, body.ground);
+  }
+  /** A walking or dead player's report of its body (and, as the scene's host, of its NPCs). */
+  groundReport(room: Room, player: Pilot, report: unknown) {
+    if (player.state.awaitingPurgatory) return;
     if (player.life === 'alive' && player.mode === 'foot')
-      this.base(room, player, body.ground as Received | null);
-    if (player.life === 'dead')
-      this.arena(room, 'purgatory', player, body.ground as Received | null);
+      this.base(room, player, report as Received | null);
+    if (player.life === 'dead') this.arena(room, 'purgatory', player, report as Received | null);
   }
   command(code: string, id: string, path: string, b: Received = {}, options: any = {}) {
     const { r, p } = this.player(code, id);
@@ -714,7 +716,7 @@ export class Game {
     requireGame(
       !p.state.awaitingPurgatory ||
         [
-          'sync',
+          'ground-report',
           'enter-purgatory',
           'reset',
           'lab',
@@ -731,13 +733,22 @@ export class Game {
     const handler: CommandHandler = COMMANDS[path];
     const answer = handler(this, r, p, b, options, path);
     if (answer) return answer.reply;
-    const result = this.snapshot(r, { ...options, share: path === 'sync' });
+    return this.stateOf(r, p, options);
+  }
+  /**
+   * The room's state as one player's connection pushes it (GameSession.pushState): players of a
+   * room share one snapshot built at most `snapshotShareMs` earlier.
+   */
+  state(code: string, id: string, options: any = {}) {
+    const { r, p } = this.player(code, id);
+    this.advance(r);
+    requireGame(r.pilots.has(id), 'Connexion expirée. Rechargez la page.', 401);
+    return this.stateOf(r, p, { ...options, share: true });
+  }
+  private stateOf(room: Room, player: Pilot, options: any) {
+    const result = this.snapshot(room, options);
     result.damage = clone(
-      r.damageEvents.filter(
-        (damageEvent) =>
-          damageEvent.target === p.id &&
-          damageEvent.id > (isSafeInteger(b.damageSince) ? b.damageSince : 0),
-      ),
+      room.damageEvents.filter((damageEvent) => damageEvent.target === player.id),
     );
     return result;
   }
