@@ -1,43 +1,25 @@
-// The souls of Saint Pierre's queue on a client, as entities of an ECS world (docs/ecs.md): one
-// per body of the arena (players' walkers and insects; Saint Pierre and the guard walk as
-// themselves). What a soul is decides its systems: a walker is posed by its stride, an insect
-// hovers in the queue. Inside the purgatory the souls ease towards the simulated arena
-// (`inside`); watched from outside they take the snapshot's places (`watched`).
+// The souls of Saint Pierre's queue on a client (docs/ecs.md): the purgatory's walkers of the
+// client's world (src/office/walk-arena.ts) get a model while they are shown. What a soul is
+// decides its systems: a walker is posed by its stride, an insect hovers in the queue. Inside the
+// purgatory the souls ease towards the simulated arena (`inside`); watched from outside they take
+// the snapshot's places (`watched`).
 import { Model } from '../../engine/render/model-component.ts';
 import type * as THREE from 'three/webgpu';
 import type { XYZ } from '../../common/types.ts';
 import {
-  Refs,
   Schedule,
+  alive,
   defineTag,
-  despawn,
+  detach,
   slots,
-  spawn,
   tag,
   type Entity,
   type GameWorld,
 } from '../../engine/ecs/ecs.ts';
+import { InPurgatory, Walker, walkersOf, type WalkBody } from '../../office/walk-arena.ts';
 
-/** A body of the purgatory's arena (src/purgatory/purgatory-queue.ts). */
-export interface ArenaBody {
-  id: number;
-  kind: string;
-  entity?: string | null;
-  enemyType?: string;
-  x: number;
-  z: number;
-  y?: number | null;
-  vy?: number;
-  face?: number;
-  grounded?: boolean;
-  gone?: boolean;
-  health?: number;
-  maxHealth?: number;
-}
-
-export const SoulBody = new Refs<ArenaBody>();
-/** A player's walker. */
-export const Walker = defineTag('Walker');
+/** A player's soul, walking. */
+export const WalkingSoul = defineTag('WalkingSoul');
 /** This client's own walker: simulated every frame, its height is never eased. */
 export const OwnSoul = defineTag('OwnSoul');
 /** An insect's soul, hovering in the queue with its health over it. */
@@ -49,7 +31,7 @@ export interface SoulFrame {
   now: number;
   camera: THREE.Camera;
   /** The arena's place of a body in the world, `lift` units above its floor. */
-  place(body: ArenaBody, lift?: number): XYZ;
+  place(body: WalkBody, lift?: number): XYZ;
   floorY: number;
   hoverY: number;
   /** Purgatory units in world units. */
@@ -58,12 +40,12 @@ export interface SoulFrame {
   animatedDepth: number;
   poseWalker(
     model: THREE.Object3D,
-    body: ArenaBody,
+    body: WalkBody,
     deltaSeconds: number,
     fall?: { falling: boolean; vy: number },
   ): number;
-  walkerSteps(body: ArenaBody, speed: number, at: XYZ, key: string): void;
-  insectSpeed(body: ArenaBody): number;
+  walkerSteps(body: WalkBody, speed: number, at: XYZ, key: string): void;
+  insectSpeed(body: WalkBody): number;
   /** Map units in metres (a walker's vertical speed). */
   mapRatio: number;
   soulStatus: {
@@ -86,15 +68,16 @@ export class SoulView {
   readonly world: GameWorld;
   /** Models by arena body id. */
   readonly models = new Map<number, THREE.Object3D>();
+  /** Walkers shown, by arena body id. */
   private readonly entities = new Map<number, Entity>();
   private readonly inside: Schedule<SoulFrame>;
   private readonly watched: Schedule<SoulFrame>;
-  private readonly makeModel: (body: ArenaBody) => THREE.Object3D;
+  private readonly makeModel: (body: WalkBody) => THREE.Object3D;
   private readonly dispose: (model: THREE.Object3D) => void;
 
   constructor(
     world: GameWorld,
-    makeModel: (body: ArenaBody) => THREE.Object3D,
+    makeModel: (body: WalkBody) => THREE.Object3D,
     dispose: (model: THREE.Object3D) => void,
   ) {
     this.world = world;
@@ -103,12 +86,12 @@ export class SoulView {
     const healthBars =
       (seconds: (frame: SoulFrame) => number) =>
       (world: GameWorld, _dt: number, frame: SoulFrame) => {
-        for (const slot of slots(world, [QueuedInsect, SoulBody, Model])) {
-          const body = SoulBody.get(slot)!;
+        for (const slot of slots(world, [QueuedInsect, Walker, Model])) {
+          const body = Walker.get(slot)!;
           frame.soulStatus.update(
             body.id,
             Model.get(slot)!,
-            body.health ?? 0,
+            body.health,
             body.maxHealth || 100,
             frame.camera,
             seconds(frame),
@@ -117,38 +100,37 @@ export class SoulView {
       };
     this.inside = new Schedule<SoulFrame>()
       .add('sync', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [SoulBody, Model])) {
+        for (const slot of slots(world, [Walker, InPurgatory, Model])) {
           const model = Model.get(slot)!;
-          const at = frame.place(SoulBody.get(slot)!);
+          const at = frame.place(Walker.get(slot)!);
           model.position.x += (at.x - model.position.x) * ease(20, deltaSeconds);
           model.position.z += (at.z - model.position.z) * ease(20, deltaSeconds);
         }
       })
       .add('sync', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [Walker, SoulBody, Model])) {
+        for (const slot of slots(world, [WalkingSoul, Walker, Model])) {
           const model = Model.get(slot)!;
-          const body = SoulBody.get(slot)!;
-          const floor = body.y ?? frame.floorY;
-          model.position.y += (floor - model.position.y) * ease(30, deltaSeconds);
+          const body = Walker.get(slot)!;
+          model.position.y += (body.y - model.position.y) * ease(30, deltaSeconds);
         }
         // A jump keeps its apex: our own height is simulated every frame, not eased.
-        for (const slot of slots(world, [OwnSoul, SoulBody, Model]))
-          Model.get(slot)!.position.y = SoulBody.get(slot)!.y ?? frame.floorY;
+        for (const slot of slots(world, [OwnSoul, Walker, Model]))
+          Model.get(slot)!.position.y = Walker.get(slot)!.y;
       })
       .add('render', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [Walker, SoulBody, Model])) {
-          const body = SoulBody.get(slot)!;
+        for (const slot of slots(world, [WalkingSoul, Walker, Model])) {
+          const body = Walker.get(slot)!;
           const speed = frame.poseWalker(Model.get(slot)!, body, deltaSeconds, {
-            falling: body.grounded === false,
-            vy: (body.vy || 0) / frame.mapRatio,
+            falling: !body.grounded,
+            vy: body.vy / frame.mapRatio,
           });
-          if (body.grounded !== false)
+          if (body.grounded)
             frame.walkerSteps(body, speed, frame.place(body, 0.1), 'step:' + body.id);
         }
       })
       .add('render', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [QueuedInsect, SoulBody, Model])) {
-          const body = SoulBody.get(slot)!;
+        for (const slot of slots(world, [QueuedInsect, Walker, Model])) {
+          const body = Walker.get(slot)!;
           const model = Model.get(slot)!;
           model.rotation.x = Math.sin(frame.now * 0.009 + body.id) * 0.06;
           model.position.y =
@@ -163,19 +145,19 @@ export class SoulView {
       );
     this.watched = new Schedule<SoulFrame>()
       .add('sync', (world, _dt, frame) => {
-        for (const slot of slots(world, [SoulBody, Model]))
-          Model.get(slot)!.position.copy(frame.place(SoulBody.get(slot)!));
-        for (const slot of slots(world, [Walker, SoulBody, Model]))
-          Model.get(slot)!.position.y = SoulBody.get(slot)!.y ?? frame.floorY;
+        for (const slot of slots(world, [Walker, InPurgatory, Model]))
+          Model.get(slot)!.position.copy(frame.place(Walker.get(slot)!));
+        for (const slot of slots(world, [WalkingSoul, Walker, Model]))
+          Model.get(slot)!.position.y = Walker.get(slot)!.y;
         for (const slot of slots(world, [QueuedInsect, Model]))
           Model.get(slot)!.position.y = frame.hoverY;
       })
       .add('render', (world, deltaSeconds, frame) => {
-        for (const slot of slots(world, [Walker, SoulBody, Model]))
-          frame.poseWalker(Model.get(slot)!, SoulBody.get(slot)!, deltaSeconds);
-        for (const slot of slots(world, [QueuedInsect, SoulBody, Model]))
+        for (const slot of slots(world, [WalkingSoul, Walker, Model]))
+          frame.poseWalker(Model.get(slot)!, Walker.get(slot)!, deltaSeconds);
+        for (const slot of slots(world, [QueuedInsect, Walker, Model]))
           Model.get(slot)!.userData.animate?.(deltaSeconds, {
-            speed: frame.insectSpeed(SoulBody.get(slot)!),
+            speed: frame.insectSpeed(Walker.get(slot)!),
           });
       })
       .add(
@@ -185,56 +167,55 @@ export class SoulView {
   }
 
   /**
-   * Brings the souls in line with the arena's `bodies` (those `shown` accepts) and runs the
-   * systems of the place the player watches them from. `localId` owns its walker.
+   * Gives a model to the purgatory's walkers that `shown` accepts (and takes it from the others),
+   * and runs the systems of the place the player watches them from. `localId` owns its walker.
    */
   update(
-    bodies: readonly ArenaBody[],
-    shown: (body: ArenaBody) => boolean,
+    shown: (body: WalkBody) => boolean,
     localId: string,
     from: 'inside' | 'watched',
     deltaSeconds: number,
     frame: SoulFrame,
   ): void {
     const present = new Set<number>();
-    for (const body of bodies) {
+    for (const body of walkersOf(this.world, InPurgatory)) {
       if (!shown(body)) continue;
       present.add(body.id);
-      let entity = this.entities.get(body.id);
-      if (entity === undefined) {
-        entity = this.add(body, localId);
-        const model = Model.get(entity)!;
-        model.position.copy(frame.place(body));
-        model.rotation.y = from === 'watched' ? body.face || 0 : model.rotation.y;
-      }
-      SoulBody.set(entity, body);
+      if (this.entities.get(body.id) === body.walker) continue;
+      this.remove(body.id);
+      const model = this.add(body, localId);
+      model.position.copy(frame.place(body));
+      if (from === 'watched') model.rotation.y = body.face;
     }
-    for (const [id, entity] of [...this.entities])
-      if (!present.has(id)) {
-        this.dispose(Model.get(entity)!);
-        Model.set(entity, undefined);
-        SoulBody.set(entity, undefined);
-        despawn(this.world, entity);
-        this.entities.delete(id);
-        this.models.delete(id);
-      }
+    for (const id of [...this.entities.keys()]) if (!present.has(id)) this.remove(id);
     (from === 'inside' ? this.inside : this.watched).run(this.world, deltaSeconds, frame);
   }
 
-  private add(body: ArenaBody, localId: string): Entity {
+  private add(body: WalkBody, localId: string): THREE.Object3D {
     const { world } = this;
     const model = this.makeModel(body);
-    const entity = spawn(world);
-    Model.set(entity, model);
-    tag(world, entity, Model);
-    SoulBody.set(entity, body);
-    tag(world, entity, SoulBody);
+    Model.set(body.walker, model);
+    tag(world, body.walker, Model);
     if (body.kind === 'player') {
-      tag(world, entity, Walker);
-      if (body.entity === localId) tag(world, entity, OwnSoul);
-    } else tag(world, entity, QueuedInsect);
-    this.entities.set(body.id, entity);
+      tag(world, body.walker, WalkingSoul);
+      if (body.entity === localId) tag(world, body.walker, OwnSoul);
+    } else tag(world, body.walker, QueuedInsect);
+    this.entities.set(body.id, body.walker);
     this.models.set(body.id, model);
-    return entity;
+    return model;
+  }
+
+  /** The soul `id` loses its model (its walker may already have left the world). */
+  private remove(id: number): void {
+    const walker = this.entities.get(id),
+      model = this.models.get(id);
+    if (walker === undefined || !model) return;
+    this.dispose(model);
+    if (Model.get(walker) === model) Model.set(walker, undefined);
+    if (alive(this.world, walker))
+      for (const component of [Model, WalkingSoul, OwnSoul, QueuedInsect])
+        detach(this.world, walker, component);
+    this.entities.delete(id);
+    this.models.delete(id);
   }
 }

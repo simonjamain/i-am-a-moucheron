@@ -105,7 +105,16 @@ import { WalkerBatch } from '../../creatures/walker-batch.ts';
 import { createOffice } from '../../office/office.ts';
 import { baseWorld, aircraftPose, footstepsAudible } from '../../office/base.ts';
 import { GameSound } from '../../sound/client/game-sound.ts';
-import { bodyMotion, mergeOwnedArena } from '../../office/walk-arena.ts';
+import {
+  InPurgatory,
+  OnDeck,
+  acceptArena,
+  bodyMotion,
+  walkerOfPlayer,
+  walkersOf,
+  type Realm,
+} from '../../office/walk-arena.ts';
+import { acceptPurgatory } from '../../purgatory/purgatory-queue.ts';
 import {
   clipboardWindow,
   STAFF_HP,
@@ -309,6 +318,8 @@ const game = withAccessors(state as ClientState, {
   get updateAimedPost() { return updateAimedPost; },
   get walkerYaw() { return walkerYaw; },
   get acceptGround() { return acceptGround; },
+  get clientWorld() { return clientWorld; },
+  get selfSoul() { return selfSoul; },
   get applyLayout() { return applyLayout; },
   get arrivalSignals() { return arrivalSignals; },
   get bloodEffects() { return bloodEffects; },
@@ -811,8 +822,13 @@ function baseIntent() {
   const i = soulIntent();
   return { x: i.x, z: -i.z };
 }
+/** This player's body on the office deck. */
 function selfBase() {
-  return game.baseArena?.bodies.find((body: Untyped) => body.entity === game.id && !body.gone);
+  return game.baseArena ? walkerOfPlayer(clientWorld, OnDeck, game.id) : undefined;
+}
+/** This player's soul in the purgatory. */
+function selfSoul() {
+  return game.soulArena ? walkerOfPlayer(clientWorld, InPurgatory, game.id) : undefined;
 }
 const {
   vehicleAction,
@@ -967,9 +983,13 @@ const walkRelay: { epoch: unknown; seq: number; events: number; pending: Untyped
   pending: [],
 };
 function groundReport() {
-  const a = localPlayer.respawnAt ? game.soulArena : localPlayer.onFoot ? game.baseArena : null;
+  const [a, realm] = localPlayer.respawnAt
+    ? [game.soulArena, InPurgatory]
+    : localPlayer.onFoot
+      ? [game.baseArena, OnDeck]
+      : [null, OnDeck];
   if (!a) return null;
-  const self = a.bodies.find((body: Untyped) => body.entity === game.id && !body.gone);
+  const self = walkerOfPlayer(clientWorld, realm, game.id);
   if (!self) return null;
   return {
     epoch: a.epoch,
@@ -978,14 +998,16 @@ function groundReport() {
     // gone are news.
     npcs:
       a.host === game.id
-        ? a.bodies
-            .filter((body: Untyped) => body.kind === 'enemy' && (body.served > 0 || body.gone))
+        ? walkersOf(clientWorld, realm)
+            .filter((body) => body.kind === 'enemy' && (body.served > 0 || body.gone))
             .map(bodyMotion)
         : [],
   };
 }
 function acceptGround(snapshot: Untyped, previous: Untyped, purg = false) {
-  const a = mergeOwnedArena(snapshot, previous, game.id);
+  const a = purg
+    ? acceptPurgatory(clientWorld, previous, snapshot, game.id)
+    : acceptArena(clientWorld, OnDeck, previous, snapshot, game.id);
   if (purg) {
     if (walkRelay.epoch !== a.epoch) {
       walkRelay.epoch = a.epoch;
@@ -998,18 +1020,20 @@ function acceptGround(snapshot: Untyped, previous: Untyped, purg = false) {
   }
   return a;
 }
+/** Other players' bodies take the motion their players last sent (peer motion). */
 function remoteBodies(a: Untyped, scene: 'base' | 'soul') {
-  for (const body of a.bodies) {
+  const realm: Realm = scene === 'soul' ? InPurgatory : OnDeck;
+  for (const body of walkersOf(clientWorld, realm)) {
     if (body.kind !== 'player' || body.entity === game.id) continue;
     const state = remoteMotion({ id: body.entity, state: null }),
       ground = state?.ground;
     if (ground?.scene === scene && ground.epoch === a.epoch && ground.body?.id === body.id) {
-      const m = ground.body;
-      for (const k of ['x', 'z', 'vx', 'vz', 'face', 'y', 'vy'])
-        if (Number.isFinite(m[k])) body[k] = m[k];
-      body.input = m.input || body.input;
-      body.parachute = !!m.parachute;
-      body.grounded = m.grounded !== false;
+      const motion = ground.body;
+      for (const key of ['x', 'z', 'vx', 'vz', 'face', 'y', 'vy'] as const)
+        if (Number.isFinite(motion[key])) body[key] = motion[key];
+      if (motion.input) body.input = motion.input;
+      body.parachute = !!motion.parachute;
+      body.grounded = motion.grounded !== false;
     }
   }
 }
@@ -1475,7 +1499,7 @@ const purgatoryPosts = [
   ...(['desk', 'vip'] as const).map((window) => ({
     object: purgatory.clipboards[window],
     usable: (body: Untyped) =>
-      !sheetOpen('papers') && clipboardWindow(game.soulArena, body) === window,
+      !sheetOpen('papers') && clipboardWindow(clientWorld, game.soulArena, body) === window,
     use: openPurgatoryPapers,
   })),
 ];
@@ -1949,11 +1973,7 @@ const vipUI = new VipPassUI({
 });
 function vipSelf() {
   if (!localPlayer.respawnAt || game.spectating) return null;
-  return (
-    game.soulArena?.bodies.find(
-      (body: Untyped) => body.kind === 'player' && body.entity === game.id && !body.gone,
-    ) || null
-  );
+  return selfSoul() || null;
 }
 // Refit order of an automatic turret (docs/gatling-turret.md): signed on paper, paid
 // from the common fund; the server refits it (fully repaired and reloaded).
@@ -2042,8 +2062,8 @@ const lastSelfPosition = new THREE.Vector3();
 function trackSelfPosition() {
   if (game.spectating) return;
   if (localPlayer.respawnAt) {
-    const b = game.soulArena?.bodies.find((body: Untyped) => body.entity === game.id && !body.gone);
-    if (b) lastSelfPosition.copy(purgWorld(b)).setY(b.y ?? PURGATORY_FRAME.originY);
+    const soul = selfSoul();
+    if (soul) lastSelfPosition.copy(purgWorld(soul)).setY(soul.y);
     return;
   }
   const body = selfBase();
@@ -2053,10 +2073,12 @@ function trackSelfPosition() {
 const { updateDeathSequence } = createDeathSequence(game);
 
 // Life bars of Saint Pierre and the guard: hurt at their posts, or as souls in the queue.
-function staffStatus(arena: Untyped, view: Untyped, now: number, keep: Untyped) {
+function staffStatus(view: Untyped, now: number, keep: Untyped) {
   for (const role of STAFF_ROLES) {
     const anchor = role === 'saint' ? purgatory.saint : purgatory.guard;
-    const soul = arena?.bodies.find((body: Untyped) => !body.gone && body.enemyType === role);
+    const soul = walkersOf(clientWorld, InPurgatory).find(
+      (body) => !body.gone && body.enemyType === role,
+    );
     const staff = game.snap?.staff?.[role];
     if (soul) {
       soulStatus.update(soul.id, anchor, soul.health, STAFF_HP, view, now / 1000);

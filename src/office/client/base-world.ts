@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { OnDeck, walkersOf } from '../walk-arena.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { WalkWorld } from '../../common/scale.ts';
 import type { XYZ } from '../../common/types.ts';
@@ -19,6 +21,7 @@ import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface BaseWorldContext {
+  readonly clientWorld: GameWorld;
   readonly action: (path: any, extra?: any) => Promise<boolean>;
   baseArena: Untyped;
   baseAudioSeq: number;
@@ -80,14 +83,14 @@ export function createBaseWorld(ctx: BaseWorldContext) {
       body.inputAt = ctx.baseArena.time;
     }
     ctx.remoteBodies(ctx.baseArena, 'base');
-    advanceBase(ctx.baseArena, ctx.baseArena.time + deltaSeconds * 1000, ctx.id);
+    advanceBase(ctx.clientWorld, ctx.baseArena, ctx.baseArena.time + deltaSeconds * 1000, ctx.id);
     if (
       body &&
       ctx.localPlayer.onFoot &&
       !ctx.localPlayer.respawnAt &&
       ctx.localPlayer.turret < 0
     ) {
-      const fromY = body.y ?? OFFICE_LAYOUT.base.deckY;
+      const fromY = body.y;
       const impact = stepWalker(body, deltaSeconds, ctx.walkers());
       // Off the edge of Saint Pierre's cloud: the fall leads back into the office,
       // above the base (src/office/sky-passage.ts).
@@ -112,12 +115,12 @@ export function createBaseWorld(ctx: BaseWorldContext) {
         });
     }
     const active = new Set();
-    for (const body of ctx.baseArena.bodies) {
+    for (const body of walkersOf(ctx.clientWorld, OnDeck)) {
       if (body.gone || (body.entity === ctx.id && ctx.localPlayer.turret >= 0)) continue;
       active.add(body.entity);
       let g = ctx.basePeople.get(body.entity);
       if (!g) {
-        g = ctx.makeWalker(body.entity, WALK_WORLDS.office);
+        g = ctx.makeWalker(body.entity!, WALK_WORLDS.office);
         ctx.scene.add(g);
         ctx.basePeople.set(body.entity, g);
         const w = baseWorld(body);

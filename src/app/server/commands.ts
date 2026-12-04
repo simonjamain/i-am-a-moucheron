@@ -51,7 +51,7 @@ export const COMMANDS = {
     requireGame(body.incarnation === player.incarnation && player.life === 'dead', 'Décès périmé.');
     if (player.state.awaitingPurgatory) {
       player.state.awaitingPurgatory = false;
-      addSoul(room, 'player', player.id, player.name, player.state.realm);
+      addSoul(room, 'player', player.id, player.name);
     }
   },
   lab(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {

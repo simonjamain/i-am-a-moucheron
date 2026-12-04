@@ -10,7 +10,7 @@ import { bedAt, installStation, stationCount, stationList, stationOf } from './s
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { SHOP } from '../equipment.ts';
-import { baseBody } from '../../office/base.ts';
+import { baseStart, leaveDeck } from '../../office/base.ts';
 import { baseWorld } from '../../office/base.ts';
 import { bedSpawn } from '../beds.ts';
 import { deliveryStart } from '../delivery.ts';
@@ -26,7 +26,7 @@ import { stationExit } from '../../office/sortie.ts';
 import { type Room } from '../../common/server/room.ts';
 import { initialState, type Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
-import { soulOf } from '../../purgatory/server/souls.ts';
+import { leaveQueue } from '../../purgatory/server/souls.ts';
 import { dropParcel, parcels } from './deliveries.ts';
 import { groundFor } from '../../office/server/office-physics.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
@@ -224,34 +224,33 @@ export const economyMethods = {
     const realm = realmOf(p);
     // Still watching their death from above: the purgatory has no soul for them yet.
     requireGame(realm === 'purgatory', 'Patientez : votre âme arrive au purgatoire.');
-    const body = this.arena(r, realm, p, request.ground),
-      a = r[realm],
-      s = body && soulOf(r.world, body.id),
+    // The player's soul in the queue: its body.
+    const soul = this.purgatory(r, p, request.ground),
+      a = r.purgatory,
       forms = 3;
     requireGame(!r.staff.saint.down, 'Saint Pierre est mort : plus personne ne ressuscite.');
     requireGame(
-      body &&
-        (deskOccupant(a)?.id === body.id || (s?.vip && !r.staff.vipGuard.down && inVipDesk(body))),
+      soul &&
+        (deskOccupant(r.world, a)?.id === soul.id ||
+          (soul.vip && !r.staff.vipGuard.down && inVipDesk(soul))),
       'Placez votre corps dans la zone du guichet.',
     );
     requireGame(
-      isInteger(request.form) && request.form === s.paper + 1 && request.form <= forms,
+      isInteger(request.form) && request.form === soul.paper + 1 && request.form <= forms,
       'Signez les documents dans l’ordre.',
     );
-    s.paper = request.form;
-    body.paper = request.form;
+    soul.paper = request.form;
     a.events.push({
       id: ++a.eventSeq,
       at: this.now(),
       kind: 'stamp',
       origin: p.id,
-      target: s.id,
+      target: soul.id,
       x: 0,
       z: -1,
     });
     if (request.form === forms) {
-      s.status = 'gone';
-      body.gone = true;
+      leaveQueue(r.world, p.id);
       p.health = 100;
       p.incarnation++;
       p.mode = 'foot';
@@ -260,7 +259,7 @@ export const economyMethods = {
       p.state = initialState();
       const bed = bedAt(r.world, p.bedId),
         destination = bedSpawn(bed);
-      const start = baseBody({ id: p.id, name: p.name, bay: p.bay }, this.now());
+      const start = baseStart({ id: p.id, name: p.name, bay: p.bay });
       const spawn = destination || {
         x: start.x,
         z: start.z,
@@ -277,7 +276,7 @@ export const economyMethods = {
       p.state.v = [0, 0, 0];
       if (p.bedId !== null && p.bedId !== undefined && !destination)
         p.state.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
-      r.base.bodies = (r.base.bodies || []).filter((body: any) => body.entity !== p.id);
+      leaveDeck(r.world, p.id);
     }
   },
 };

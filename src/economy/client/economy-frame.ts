@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
+import type { WalkBody } from '../../office/walk-arena.ts';
 import type { BodyMotion } from '../../office/walk-arena.ts';
 import type { ContractDoc } from './contracts.ts';
 import type { OfficeCollider } from '../../office/office.ts';
@@ -41,6 +43,8 @@ import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface EconomyFrameContext {
+  readonly clientWorld: GameWorld;
+  readonly selfSoul: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly accept: (reply: any, force?: any) => void;
   activeTransfer: Untyped;
@@ -148,8 +152,8 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       eligible = ctx.boardingOpen;
       index = 0;
     } else if (ctx.localPlayer.respawnAt) {
-      const body = ctx.soulArena?.bodies.find((body: any) => body.entity === ctx.id && !body.gone);
-      const owner = ctx.soulArena && deskOccupant(ctx.soulArena);
+      const body = ctx.selfSoul();
+      const owner = ctx.soulArena && deskOccupant(ctx.clientWorld, ctx.soulArena);
       eligible = !!body && owner?.id === body.id;
       // The papers open only from the clipboard (openPurgatoryPapers), never by
       // walking into the window's zone.

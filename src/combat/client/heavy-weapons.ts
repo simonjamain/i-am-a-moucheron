@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { OnDeck, walkerOfPlayer } from '../../office/walk-arena.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { LocalMotion } from '../../vehicles/client/boarding.ts';
 import type { WaveEnemy } from '../../waves/waves.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
@@ -24,6 +26,7 @@ import { pilotOf } from '../../player/pilot.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface HeavyWeaponsContext {
+  readonly clientWorld: GameWorld;
   readonly SHELL_COLORS: {
     [key: string]: string;
   };
@@ -248,7 +251,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
           players.push({ id: p.id, p: [station.x, station.y + MAP.metres(1), station.z] });
         continue;
       }
-      const body = ctx.baseArena?.bodies.find((body: any) => body.entity === p.id && !body.gone);
+      const body = ctx.baseArena ? walkerOfPlayer(ctx.clientWorld, OnDeck, p.id) : undefined;
       if (!body) continue;
       const w = baseWorld(body);
       players.push({ id: p.id, p: [w.x, w.y + MAP.metres(0.9), w.z] });

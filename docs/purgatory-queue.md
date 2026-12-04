@@ -14,7 +14,7 @@ et les tirs dans [ciel du purgatoire](purgatory-sky.md).
   Les âmes d’insectes sont les modèles des insectes tués, à l’échelle de l’âme ; **toutes**
   sont montrées, la file peut dépasser le bord du nuage et se prolonger dans le ciel.
   Seules les premières places (48) sont animées, les suivantes restent immobiles.
-- Les places des insectes sont une **formule** (`queueTargets`, `placeSouls`) : dans
+- Les places des insectes sont une **formule** (`queuePlaces`, `placeSouls`) : dans
   l'ordre d'arrivée (ticket puis identifiant), une place tous les `QUEUE_SPACING` au centre
   depuis le guichet, en sautant la place d'un joueur qui s'y tient réellement, sans ticket
   abstrait. Une âme d'insecte (`fixed`) ne marche pas, ne contourne rien, ne détecte aucun
@@ -22,7 +22,7 @@ et les tirs dans [ciel du purgatoire](purgatory-sky.md).
   joueur est arrêté par elle. La file respecte l'ordre d'arrivée : un joueur ne double
   pas un insecte arrivé avant lui. Les insectes ne ripostent jamais.
 - Sur le réseau, les âmes d'insectes voyagent en courtes lignes (`queue` de l'arène,
-  `queueView` / `expandQueue`) : chaque client en retrouve le corps et la place par la formule.
+  `queueView` / `acceptPurgatory`) : chaque client en retrouve le corps et la place par la formule.
 - Saint Pierre met 1,5 s à servir un insecte (`INSECT_SERVICE_MS`) ; l’âme servie est
   libérée et rapporte une fois sa récompense ([économie](economy.md#revenus)). Une âme
   libérée n’est jamais réintroduite par un ancien rapport.

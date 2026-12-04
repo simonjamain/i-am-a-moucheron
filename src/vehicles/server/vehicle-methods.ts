@@ -246,7 +246,7 @@ export const vehicleMethods = {
         };
         this.release(r, mate);
         mate.mode = 'foot';
-        Object.assign(mate.state, { vehicle: null, seat: null, fire: false, parked: null });
+        Object.assign(mate.state, { vehicle: null, seat: null, fire: false });
       }
       return;
     }

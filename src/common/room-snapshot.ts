@@ -11,9 +11,8 @@ import type { GroundPose } from '../waves/waves.ts';
 import type { Launch } from '../combat/ordnance.ts';
 import type { Pilot } from '../player/pilot.ts';
 import type { VehicleRecord } from '../vehicles/room-vehicle.ts';
-import type { Soul } from '../purgatory/soul.ts';
 import type { ArenaWire } from '../purgatory/purgatory-queue.ts';
-import type { Arena, WalkBody } from '../office/walk-arena.ts';
+import type { ArenaSnapshot, WalkBodyView } from '../office/walk-arena.ts';
 import type { WaveEnemy } from '../waves/waves.ts';
 
 /** A vehicle as snapshots send it: its seats as a list, without the server's bookkeeping. */
@@ -23,7 +22,18 @@ export type SnapshotVehicleRecord = Omit<
 > & { seats: { vehicle: string; seat: string; pilot: string }[]; [field: string]: any };
 
 /** A player waiting in the purgatory's queue, with their body there. */
-export type SnapshotSoul = Soul & { hp: number | undefined; body: WalkBody };
+export interface SnapshotSoul {
+  id: number;
+  kind: 'player';
+  entity: string;
+  name: string;
+  /** Forms signed at the desk. */
+  paper: number;
+  /** Holds the VIP lane pass. */
+  vip: boolean;
+  hp: number;
+  body: WalkBodyView;
+}
 
 /** Damage a player dealt to another, shown by the target's client. */
 export interface DamageEvent {
@@ -93,7 +103,7 @@ export interface RoomState {
   sentAt: number;
   souls: SnapshotSoul[];
   arena: ArenaWire;
-  base: Arena & { epoch: string; [field: string]: any };
+  base: ArenaSnapshot & { epoch: string };
   staff: Record<string, { hp: number; down: boolean }>;
   damage: DamageEvent[];
 }

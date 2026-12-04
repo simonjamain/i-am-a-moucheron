@@ -1,78 +1,76 @@
 // The souls of Saint Pierre's queue (docs/purgatory-queue.md), as entities of the room's ECS
-// world (docs/ecs.md): one entity per soul, `Queued` to its record, and a tag for what it is
-// (a player, an insect, the saint or the guard). The arena's bodies (Game.arena) walk them.
+// world (docs/ecs.md): one walker of the purgatory per soul (src/office/walk-arena.ts), with a
+// tag for what it is (a player, an insect, the saint or the guard). A soul waits while its
+// walker exists: freed, served or gone, it leaves the world.
+import { defineTag, slots, tag, type GameWorld, type QueryTerm } from '../../engine/ecs/ecs.ts';
 import {
-  Refs,
-  defineTag,
-  despawn,
-  idOf,
-  slots,
-  spawn,
-  tag,
-  type GameWorld,
-  type QueryTerm,
-} from '../../engine/ecs/ecs.ts';
-import { isStaff } from '../purgatory-queue.ts';
-import type { Soul } from '../soul.ts';
+  InPurgatory,
+  Walker,
+  removeWalker,
+  walkersOf,
+  type PlanarPoint,
+  type WalkBody,
+  type WalkKind,
+} from '../../office/walk-arena.ts';
+import { ENEMY_TYPES } from '../../waves/waves.ts';
+import { SOUL_ENTRANCE, STAFF_HP, isStaff, spawnSoul } from '../purgatory-queue.ts';
 
-export const Queued = new Refs<Soul>();
 export const PlayerSoul = defineTag('PlayerSoul');
 export const InsectSoul = defineTag('InsectSoul');
 /** Saint Pierre's or the guard's soul: freed, it goes back to its post. */
 export const StaffSoul = defineTag('StaffSoul');
 
-/** A new soul joins the end of the queue. */
+/**
+ * A new soul joins the end of the queue. Players appear by the sofa on the VIP side, from where
+ * both queues show, or `at` where they stepped out of an aircraft on the cloud; Saint Pierre's
+ * soul comes in by the same entrance and heads for the VIP window (purgatory-queue.ts).
+ */
 export function addSoul(
-  room: { code: string; world: GameWorld; soulSeq: number },
-  kind: Soul['kind'],
+  room: { world: GameWorld; soulSeq: number },
+  kind: WalkKind,
   entity: string,
   name: string,
-  realm = 'purgatory',
   enemyType = 'midge',
-): Soul {
-  const soul: Soul = {
-    id: ++room.soulSeq,
-    room: room.code,
-    kind,
-    entity,
-    name,
-    realm,
-    enemy_type: enemyType,
-    place: room.soulSeq,
-    paper: 0,
-    status: 'waiting',
-    damage: 0,
-  };
-  const id = spawn(room.world);
-  Queued.set(id, soul);
-  tag(room.world, id, Queued);
-  tag(room.world, id, kind === 'player' ? PlayerSoul : isStaff(enemyType) ? StaffSoul : InsectSoul);
-  return soul;
+  at: PlanarPoint | null = null,
+): WalkBody {
+  const bodies = walkersOf(room.world, InPurgatory);
+  const enters = kind === 'player' || enemyType === 'saint';
+  // Those who come in together stand side by side at the entrance.
+  const entering = bodies.filter((body) => !body.fixed).length;
+  const body = spawnSoul(
+    room.world,
+    { id: ++room.soulSeq, entity, kind, name, enemyType },
+    bodies.length,
+    0,
+    at ?? (enters ? { x: SOUL_ENTRANCE.x, z: SOUL_ENTRANCE.z + (entering % 4) * 0.6 } : undefined),
+  );
+  if (enters) body.face = -Math.PI / 2;
+  body.maxHealth = isStaff(enemyType)
+    ? STAFF_HP
+    : kind === 'enemy'
+      ? ENEMY_TYPES[enemyType as keyof typeof ENEMY_TYPES].hp
+      : 100;
+  body.health = body.maxHealth;
+  tag(
+    room.world,
+    body.walker,
+    kind === 'player' ? PlayerSoul : isStaff(enemyType) ? StaffSoul : InsectSoul,
+  );
+  return body;
 }
 
 /** The room's souls with these tags, in order of arrival. */
-export const souls = (world: GameWorld, ...terms: QueryTerm[]): Soul[] =>
-  slots(world, [Queued, ...terms])
-    .map((slot) => Queued.get(slot)!)
+export const souls = (world: GameWorld, ...terms: QueryTerm[]): WalkBody[] =>
+  slots(world, [Walker, InPurgatory, ...terms])
+    .map((slot) => Walker.get(slot)!)
     .sort((first, second) => first.id - second.id);
 
-export const soulOf = (world: GameWorld, id: number): Soul | undefined =>
-  souls(world).find((soul) => soul.id === id);
-
-/** The player's own souls (one at most is waiting). */
-export const soulsOfPlayer = (world: GameWorld, playerId: string): Soul[] =>
-  souls(world, PlayerSoul).filter((soul) => soul.entity === playerId);
+/** The player's soul, while it waits in the queue. */
+export const soulOfPlayer = (world: GameWorld, playerId: string): WalkBody | undefined =>
+  souls(world, PlayerSoul).find((soul) => soul.entity === playerId);
 
 /** The player leaves the queue (lives again, dies anew, or leaves the room). */
 export function leaveQueue(world: GameWorld, playerId: string): void {
-  for (const soul of soulsOfPlayer(world, playerId)) soul.status = 'gone';
-}
-
-/** Gone souls leave the room's world. */
-export function pruneSouls(world: GameWorld): void {
-  for (const slot of [...slots(world, [Queued])])
-    if (Queued.get(slot)!.status === 'gone') {
-      Queued.set(slot, undefined);
-      despawn(world, idOf(slot));
-    }
+  for (const soul of souls(world, PlayerSoul))
+    if (soul.entity === playerId) removeWalker(world, InPurgatory, soul);
 }

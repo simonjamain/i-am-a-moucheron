@@ -12,8 +12,8 @@ import {
   PlayerSoul,
   addSoul,
   leaveQueue,
+  soulOfPlayer,
   souls,
-  soulsOfPlayer,
 } from '../../purgatory/server/souls.ts';
 import { ROOM_STEP_SECONDS, closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
 import { initialState, realmOf, type Pilot } from '../../player/pilot.ts';
@@ -28,8 +28,7 @@ import {
   type Received,
 } from '../../engine/net/received.ts';
 import type { MotionState } from '../../engine/net/network.ts';
-import type { Soul } from '../../purgatory/soul.ts';
-import type { RoomSnapshot, RoomState } from '../../common/room-snapshot.ts';
+import type { RoomSnapshot, RoomState, SnapshotSoul } from '../../common/room-snapshot.ts';
 import type { Launch } from '../../combat/ordnance.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 
@@ -59,8 +58,18 @@ import {
   layoutSolids,
 } from '../../office/layouts.ts';
 import { VEHICLES, vehicleMaxHP, TRAILER_LIMITS } from '../../vehicles/fleet.ts';
-import { baseWorld, reconcileBase } from '../../office/base.ts';
-import { relayBodyReport, type BodyReport } from '../../office/walk-arena.ts';
+import { baseWorld, deckWalker, leaveDeck, reconcileBase } from '../../office/base.ts';
+import {
+  InPurgatory,
+  OnDeck,
+  arenaView,
+  bodyView,
+  relayBodyReport,
+  removeWalker,
+  walkerById,
+  type BodyReport,
+  type WalkBody,
+} from '../../office/walk-arena.ts';
 import { queueView, isStaff, STAFF_HP, vipPrice } from '../../purgatory/purgatory-queue.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { PURGATORY_FRAME, worldArena } from '../../office/arena-frame.ts';
@@ -289,21 +298,22 @@ export class Game {
   // `report` is the player's motion report, as received: relayBodyReport checks its shape.
   base(room: Room, player: Pilot | null = null, report: unknown = null) {
     // The pilots as they are: their states are read, never copied through JSON.
-    reconcileBase(room.base, this.live(room), this.now());
+    reconcileBase(room.world, room.base, this.live(room), this.now());
     room.base.time = this.now();
     room.base.revision = (room.base.revision || 0) + 1;
-    const body = player && room.base.bodies.find((body) => body.entity === player.id);
-    if (body) relayBodyReport(room.base, body, report as BodyReport | null, this.now());
+    const body = player ? deckWalker(room.world, player.id) : undefined;
+    if (body)
+      relayBodyReport(room.world, OnDeck, room.base, body, report as BodyReport | null, this.now());
     return body;
   }
-  releaseSoul(room: Room, s: Soul | undefined) {
-    // A body whose soul already left the queue (the arena keeps it until its next update).
-    if (s?.status !== 'waiting') return;
-    s.status = 'gone';
-    // A freed staff soul goes back to its post, unhurt; an insect's pays the team.
-    if (isStaff(s.enemy_type)) room.staff[s.enemy_type] = { hp: STAFF_HP, down: false };
-    else if (s.kind === 'enemy')
-      this.reward(room, ENEMY_TYPES[s.enemy_type as keyof typeof ENEMY_TYPES].power);
+  // The soul leaves the queue, once. A freed staff soul goes back to its post, unhurt; an
+  // insect's pays the team.
+  releaseSoul(room: Room, soul: WalkBody) {
+    if (walkerById(room.world, InPurgatory, soul.id) !== soul) return;
+    removeWalker(room.world, InPurgatory, soul);
+    if (isStaff(soul.enemyType)) room.staff[soul.enemyType] = { hp: STAFF_HP, down: false };
+    else if (soul.kind === 'enemy')
+      this.reward(room, ENEMY_TYPES[soul.enemyType as keyof typeof ENEMY_TYPES].power);
   }
   reward(room: Room, amount: number) {
     const credit = money(amount, room.balance.rewards);
@@ -528,19 +538,17 @@ export class Game {
         const { token, item, owner, price } = order;
         purchases.push({ token, item, owner, price });
       }
-    const bodies = new Map(room.purgatory.bodies.map((body) => [body.id, body]));
-    const playerSouls = [];
     // The queue's insects travel as short rows in the arena (queueView): only the people here.
-    for (const soul of souls(room.world, PlayerSoul)) {
-      if (soul.status !== 'waiting') continue;
-      const body = bodies.get(soul.id);
-      if (body)
-        playerSouls.push({
-          ...soul,
-          hp: body.health,
-          body,
-        });
-    }
+    const playerSouls: SnapshotSoul[] = souls(room.world, PlayerSoul).map((soul) => ({
+      id: soul.id,
+      kind: 'player',
+      entity: soul.entity!,
+      name: soul.name ?? '',
+      paper: soul.paper,
+      vip: soul.vip,
+      hp: soul.health,
+      body: bodyView(soul),
+    }));
     for (const enemy of escapedEnemies(room.world, room, plan.roster, now)) arrived.push(enemy.id);
     const arrivedPower = arrived.reduce((sum, id) => sum + (plan.roster[id]?.power ?? 0), 0);
     return clone({
@@ -592,8 +600,8 @@ export class Game {
       now,
       sentAt: now,
       souls: playerSouls,
-      arena: queueView(room.purgatory),
-      base: room.base,
+      arena: queueView(room.world, room.purgatory),
+      base: arenaView(room.world, OnDeck, room.base),
       staff: room.staff,
       damage: [] as Room['damageEvents'],
     });
@@ -611,7 +619,6 @@ export class Game {
       ...v.state,
       vehicle: v.id,
       seat,
-      parked: null,
       fire: false,
       boarding: null,
       permits: [...new Set([...(player.state.permits || []), v.id])],
@@ -627,8 +634,7 @@ export class Game {
     const before = realmOf(player);
     const deathPosition = this.playerPosition(room, player) || player.state.p;
     this.release(room, player);
-    for (const arena of [room.base, room.purgatory])
-      if (arena.bodies) arena.bodies = arena.bodies.filter((body) => body.entity !== player.id);
+    leaveDeck(room.world, player.id);
     leaveQueue(room.world, player.id);
     player.life = 'dead';
     player.health = 100;
@@ -707,7 +713,7 @@ export class Game {
     if (player.state.awaitingPurgatory) return;
     if (player.life === 'alive' && player.mode === 'foot')
       this.base(room, player, report as Received | null);
-    if (player.life === 'dead') this.arena(room, 'purgatory', player, report as Received | null);
+    if (player.life === 'dead') this.purgatory(room, player, report as Received | null);
   }
   command(code: string, id: string, path: string, b: Received = {}, options: any = {}) {
     const { r, p } = this.player(code, id);
@@ -858,7 +864,7 @@ export class Game {
       const s = stationOf(room.world, player.state.turret);
       return s ? [s.x, s.y + MAP.metres(1), s.z] : null;
     }
-    const body = room.base.bodies?.find((body) => body.entity === player.id),
+    const body = deckWalker(room.world, player.id),
       position = body && baseWorld(body);
     return position ? [position.x, position.y + MAP.metres(0.9), position.z] : null;
   }
@@ -875,7 +881,7 @@ export class Game {
       e = plan.roster[index];
     if (!e) return false;
     room.kills.add(index);
-    addSoul(room, 'enemy', room.wave + ':' + index, e.name, 'purgatory', e.type);
+    addSoul(room, 'enemy', room.wave + ':' + index, e.name, e.type);
     if (e.onDeath?.spawn) {
       const at = (this.now() - room.started) / 1000;
       const location = position || swarmFrame(plan.roster, at, groundPoses(room.world))[index]?.p;
@@ -957,17 +963,18 @@ export class Game {
   // A player on foot on Saint Pierre's cloud is in the purgatory (docs/purgatory-sky.md):
   // a soul of the queue, whatever brought him there, standing where he stepped out.
   toPurgatory(room: Room, player: Pilot, world: { x: number; z: number }) {
-    for (const arena of [room.base, room.purgatory])
-      if (arena.bodies) arena.bodies = arena.bodies.filter((body) => body.entity !== player.id);
+    leaveDeck(room.world, player.id);
     leaveQueue(room.world, player.id);
     player.life = 'dead';
     player.incarnation++;
     player.mode = 'foot';
     player.board_paper = 0;
     player.state = { ...initialState(), realm: 'purgatory', awaitingPurgatory: false };
-    const at = worldArena(PURGATORY_FRAME, world.x, world.z),
-      soul = addSoul(room, 'player', player.id, player.name);
-    soul.spawn = { x: Math.max(-9.5, Math.min(9.5, at.x)), z: Math.max(0.5, Math.min(78, at.z)) };
+    const at = worldArena(PURGATORY_FRAME, world.x, world.z);
+    addSoul(room, 'player', player.id, player.name, undefined, {
+      x: Math.max(-9.5, Math.min(9.5, at.x)),
+      z: Math.max(0.5, Math.min(78, at.z)),
+    });
   }
   // A soul climbs into an aircraft standing in Saint Pierre's sky (on the cloud): it
   // leaves the queue and lives again, in that seat (docs/purgatory-sky.md).
@@ -981,12 +988,7 @@ export class Game {
     requireGame(v && v.state.hp > 0 && inSky(v.state.p?.[1] ?? 0), 'Appareil hors du ciel.');
     const seat = VEHICLES[v.type].seats.find((seat) => !v.seats.has(seat));
     requireGame(seat, 'Aucune place libre.');
-    for (const soul of soulsOfPlayer(room.world, p.id))
-      if (soul.status === 'waiting') {
-        soul.status = 'gone';
-        const body = room.purgatory.bodies?.find((x) => x.id === soul.id);
-        if (body) body.gone = true;
-      }
+    leaveQueue(room.world, p.id);
     p.life = 'alive';
     p.health = 100;
     p.incarnation++;
@@ -1004,18 +1006,16 @@ export class Game {
       body.epoch === room.base.epoch && body.incarnation === player.incarnation,
       'Partie ou décès périmés.',
     );
-    const s = soulsOfPlayer(room.world, player.id).find(
-      (s) => s.realm === 'purgatory' && s.status === 'waiting',
-    );
-    requireGame(s, 'Âme absente de la file.');
-    if (s.vip) return;
+    const soul = soulOfPlayer(room.world, player.id);
+    requireGame(soul, 'Âme absente de la file.');
+    if (soul.vip) return;
     const price = vipPrice(room.wave);
     requireGame(
       Math.round(room.dollars * 100) >= price * 100,
       `Caisse commune insuffisante : le coupe-file coûte ${price} $.`,
     );
     room.dollars = money(room.dollars - price);
-    s.vip = true;
+    soul.vip = true;
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(purgatoryMethods));

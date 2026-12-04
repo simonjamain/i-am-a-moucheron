@@ -2,84 +2,48 @@ import type { Received } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
-import { ENEMY_TYPES } from '../../waves/waves.ts';
-import { SOUL_ENTRANCE } from '../purgatory-queue.ts';
-import { STAFF_HP } from '../purgatory-queue.ts';
-import { STAFF_ROLES } from '../purgatory-queue.ts';
-import { VIP_LANE } from '../purgatory-queue.ts';
-import { advancePurgatory } from '../purgatory-queue.ts';
-import { createSoul } from '../purgatory-queue.ts';
-import { deskOccupant } from '../purgatory-queue.ts';
-import { isStaff } from '../purgatory-queue.ts';
-import { relayBodyReport } from '../../office/walk-arena.ts';
+import {
+  STAFF_ROLES,
+  VIP_LANE,
+  advancePurgatory,
+  deskOccupant,
+  isStaff,
+} from '../purgatory-queue.ts';
+import {
+  InPurgatory,
+  relayBodyReport,
+  walkerById,
+  walkersOf,
+  type WalkBody,
+} from '../../office/walk-arena.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
-import { InsectSoul, PlayerSoul, StaffSoul, addSoul, soulOf, souls } from './souls.ts';
-import type { Soul } from '../soul.ts';
+import { addSoul } from './souls.ts';
 
 export const purgatoryMethods = {
-  arena(
-    this: any,
-    room: Room,
-    realm: 'purgatory',
-    player: Pilot | null = null,
-    report: Received | null = null,
-  ) {
-    const a = room[realm],
-      now = this.now();
-    const waiting = (soul: Soul) => soul.realm === realm && soul.status === 'waiting';
-    // Players first, then the staff, who always walk the queue, then the insects.
-    const shown = [
-      ...souls(room.world, PlayerSoul).filter(waiting),
-      ...souls(room.world, StaffSoul).filter(waiting),
-      ...souls(room.world, InsectSoul).filter(waiting),
-    ];
-    const ids = new Set(shown.map((s) => s.id));
-    a.bodies = (a.bodies || []).filter((b) => ids.has(b.id));
-    a.events ??= [];
-    a.eventSeq ??= 0;
-    a.time ??= now;
-    for (const [i, s] of shown.entries()) {
-      let b = a.bodies.find((body) => body.id === s.id);
-      if (!b) {
-        b = createSoul(s, i, now);
-        // Players appear by the sofa on the VIP side, from where both queues show; one
-        // who stepped out of an aircraft on the cloud, there. Saint Pierre's soul comes
-        // in by the same entrance and heads for the VIP window (purgatory-queue.ts).
-        if (s.kind === 'player' || s.enemy_type === 'saint')
-          Object.assign(b, {
-            x: s.spawn?.x ?? SOUL_ENTRANCE.x,
-            z: s.spawn?.z ?? SOUL_ENTRANCE.z + (i % 4) * 0.6,
-            face: -Math.PI / 2,
-          });
-        a.bodies.push(b);
-      }
-      b.paper = s.paper;
-      b.vip = !!s.vip;
-      b.maxHealth = isStaff(s.enemy_type)
-        ? STAFF_HP
-        : s.kind === 'enemy'
-          ? ENEMY_TYPES[s.enemy_type as keyof typeof ENEMY_TYPES].hp
-          : 100;
-      b.health =
-        s.kind === 'enemy' ? b.maxHealth - s.damage : (room.pilots.get(s.entity)?.health ?? 100);
-      b.enemyType = s.enemy_type;
-    }
+  // `report` is the player's motion report, as received: relayBodyReport checks its shape.
+  purgatory(this: any, room: Room, player: Pilot | null = null, report: Received | null = null) {
+    const a = room.purgatory,
+      now = this.now(),
+      bodies = walkersOf(room.world, InPurgatory);
+    // A player's soul shows the player's life.
+    for (const body of bodies)
+      if (body.kind === 'player') body.health = room.pilots.get(body.entity!)?.health ?? 100;
     a.obstacles = VIP_LANE;
     a.saintDown = !!room.staff?.saint.down;
     a.vipClosed = !!room.staff?.vipGuard.down;
     a.host =
-      shown
-        .filter((s: any) => s.kind === 'player')
-        .map((s: any) => s.entity)
+      bodies
+        .filter((body) => body.kind === 'player')
+        .map((body) => body.entity!)
         .sort()[0] || null;
-    if (!a.host) advancePurgatory(a, now);
+    if (!a.host) advancePurgatory(room.world, a, now);
     else a.time = now;
     const body =
-      player && a.bodies.find((body) => body.entity === player.id && body.kind === 'player');
-    if (body) relayBodyReport(a, body, report, now);
-    const byId = new Map(shown.map((soul) => [soul.id, soul]));
-    for (const body of a.bodies) if (body.gone) this.releaseSoul(room, byId.get(body.id));
-    a.desk = deskOccupant(a)?.id ?? null;
+      player && bodies.find((body) => body.entity === player.id && body.kind === 'player');
+    if (body) relayBodyReport(room.world, InPurgatory, a, body, report, now);
+    // Souls served, freed or gone by their simulating client leave the queue.
+    for (const gone of bodies.filter((body) => body.gone)) this.releaseSoul(room, gone);
+    a.desk = deskOccupant(room.world, a)?.id ?? null;
     a.events = a.events.slice(-128);
     a.revision = (a.revision || 0) + 1;
     return body;
@@ -111,25 +75,16 @@ export const purgatoryMethods = {
           staff.hp = Math.max(0, staff.hp - amount);
           if (staff.hp > 0) return;
           staff.down = true;
-          addSoul(
-            r,
-            'enemy',
-            'staff:' + key,
-            key === 'saint' ? 'Saint Pierre' : 'Vigile',
-            'purgatory',
-            key,
-          );
+          addSoul(r, 'enemy', 'staff:' + key, key === 'saint' ? 'Saint Pierre' : 'Vigile', key);
         });
       else if (kind === 'soul' && Number.isInteger(key))
         this.once(r, JSON.stringify(['soul', key, request.shot]), () => {
-          const soul = soulOf(r.world, key);
-          if (!soul || soul.status !== 'waiting' || soul.kind !== 'enemy') return;
-          if (isStaff(soul.enemy_type)) {
-            soul.damage = (soul.damage || 0) + amount;
-            if (soul.damage < STAFF_HP) return;
+          const soul: WalkBody | undefined = walkerById(r.world, InPurgatory, key);
+          if (!soul || soul.kind !== 'enemy') return;
+          if (isStaff(soul.enemyType)) {
+            soul.health = Math.max(0, soul.health - amount);
+            if (soul.health > 0) return;
           }
-          const body = r.purgatory.bodies?.find((x: any) => x.id === soul.id);
-          if (body) body.gone = true;
           this.releaseSoul(r, soul);
         });
     }

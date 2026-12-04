@@ -14,7 +14,7 @@ import {
   type System,
 } from '../../engine/ecs/ecs.ts';
 import type { WavePlan } from '../../waves/waves.ts';
-import type { Arena } from '../../office/walk-arena.ts';
+import { newArena, type Arena } from '../../office/walk-arena.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
 import type { RoomState } from '../room-snapshot.ts';
@@ -126,10 +126,9 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     sequence: 0,
     soulSeq: 0,
     effectSeq: 0,
-    // Its arena fields are set on its first use (Game.base).
-    base: { epoch: randomUUID() } as Arena & { epoch: string; [field: string]: any },
-    // Its arena fields are set on its first use (Game.arena).
-    purgatory: { epoch: randomUUID() } as Arena & { epoch: string; [field: string]: any },
+    // The office deck's and the purgatory's arenas; their bodies are walkers of the world.
+    base: newArena(randomUUID()) as Arena & { epoch: string },
+    purgatory: newArena(randomUUID()) as Arena & { epoch: string },
     // Saint Pierre and the VIP guard (docs/purgatory-sky.md): alive at their posts.
     staff: {
       saint: { hp: STAFF_HP, down: false },

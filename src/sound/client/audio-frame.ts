@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { InPurgatory, walkersOf } from '../../office/walk-arena.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { LocalMotion } from '../../vehicles/client/boarding.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { XYZ } from '../../common/types.ts';
@@ -19,6 +21,7 @@ import { swarmAudioGroups } from './swarm.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface AudioFrameContext {
+  readonly clientWorld: GameWorld;
   activeSwarmAudioKeys: Set<string>;
   // Paper, signature and transfers
   readonly airRibbons: AirRibbons;
@@ -202,12 +205,11 @@ export function createAudioFrame(ctx: AudioFrameContext) {
     } else {
       ctx.activeSwarmAudioKeys.clear();
       ctx.lastSwarmAudioAt = -Infinity;
-      for (const b of (ctx.soulArena?.bodies || []).filter(
-        (b: any) => b.kind === 'enemy' && !b.gone,
-      )) {
-        const key = 'soul-bug-' + b.id;
+      const souls = ctx.soulArena ? walkersOf(ctx.clientWorld, InPurgatory) : [];
+      for (const soul of souls.filter((body) => body.kind === 'enemy' && !body.gone)) {
+        const key = 'soul-bug-' + soul.id;
         keep.add(key);
-        ctx.sound.loop(key, 'insect', ctx.purgWorld(b, 0.9), { ref: 5, level: 0.6, rate: 0.8 });
+        ctx.sound.loop(key, 'insect', ctx.purgWorld(soul, 0.9), { ref: 5, level: 0.6, rate: 0.8 });
       }
     }
     ctx.sound.keep(keep);

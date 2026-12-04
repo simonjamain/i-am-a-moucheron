@@ -38,8 +38,14 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration). Le serveur ne les
     fait pas voler : un lancement ne change jamais, un rebond signalé par le tireur en pose un
     nouveau (`rebound`) ;
-  - les âmes de la file de Saint Pierre (`src/purgatory/server/souls.ts` : `Queued` vers leur
-    fiche, et `PlayerSoul`, `InsectSoul` ou `StaffSoul` selon ce qu'elles sont) ;
+  - les corps qui marchent sur le pont du bureau et au purgatoire, dont le monde est la seule
+    copie (`src/office/walk-arena.ts`) : colonnes `Walking` (position, vitesse, cap, rayon,
+    intention, place dans la file, parachute) et `WalkerCard` (vie, formulaires signés, coupe-file),
+    `Walker` vers le `WalkBody` du marcheur (ce qu'il est, qui ne change pas, et ses colonnes lues
+    et écrites comme des propriétés), et le lieu en étiquette (`OnDeck`, `InPurgatory`). Une âme
+    de la file de Saint Pierre est son corps au purgatoire, avec `PlayerSoul`, `InsectSoul` ou
+    `StaffSoul` selon ce qu'elle est (`src/purgatory/server/souls.ts`) ; libérée, servie ou partie,
+    elle quitte le monde. Les instantanés en envoient une vue (`arenaView`, `queueView`) ;
   - les colis parachutés (`src/economy/server/deliveries.ts` : `Dropped` pour ce qui ne change
     pas, `ParcelFall` pour leur hauteur et leur point d'atterrissage, jusqu'à ce qu'ils
     deviennent leur engin ou leur poste) ;
@@ -52,7 +58,7 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     (`swarmFrame`).
 
 Côté client, un seul monde ECS (créé par `src/app/client/client.ts`) porte les engins,
-l'essaim et les âmes ; un seul composant `Model` (`src/engine/render/model-component.ts`) y
+l'essaim et les corps qui marchent ; un seul composant `Model` (`src/engine/render/model-component.ts`) y
 tient le modèle 3D de chaque entité, et ses autres composants choisissent les systèmes qui le
 bougent. Tous les engins de la salle en sont des entités (`src/vehicles/client/fleet-view.ts`),
 avec les mêmes rigs et systèmes que le serveur, sans
@@ -68,7 +74,10 @@ donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `
 type à l'engin. L'essaim aussi (`src/creatures/client/swarm-view.ts`) : une entité par
 insecte vivant (`Swarming`), placée à l'heure partagée de l'essaim (`SwarmPose`), avec le pas
 parcouru depuis l'image précédente (`SwarmStep`) ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
-ailes, cycle de vol) choisit ses systèmes. Les âmes de la file de Saint Pierre de même
+ailes, cycle de vol) choisit ses systèmes. Les corps qui marchent aussi : le client les
+reçoit des instantanés dans les mêmes composants que le serveur (`acceptArena`,
+`acceptPurgatory`), sauf le mouvement de ceux qu'il simule lui-même (le sien, et les PNJ quand il
+est l'hôte). Les âmes de la file de Saint Pierre y reçoivent leur modèle
 (`src/purgatory/client/soul-view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
 que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied,
 protocole, reste de l'état des salles du serveur) est encore l'ancien code.
