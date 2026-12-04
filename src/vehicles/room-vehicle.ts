@@ -39,7 +39,6 @@ export interface VehicleRecord {
   contacts?: number[];
   contactWave?: number;
   contactPosition?: number[];
-  statLost?: boolean;
   crashEmitted?: boolean;
   retiredAt?: number;
   nextMissileAt?: number;

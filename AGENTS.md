@@ -4,9 +4,17 @@ Jeu coopératif multijoueur dans le navigateur (Three.js, Rapier), serveur Node 
 
 ## En ce moment : refactoring, fonctionnalités gelées
 
-Le plan, l'état et la prochaine étape sont dans [la note du chantier](docs/tasks/refactoring.md).
-Toute contribution sert ce chantier. Casser temporairement est acceptable ; laisser deux
-façons de faire la même chose ne l'est pas : chaque PR supprime l'ancien code qu'elle remplace.
+Le concept est validé en jeu ; ce qui le gâche, ce sont les performances et un code où chaque
+retour de joueur est risqué. Le chantier pose une base propre et définitive : plan, règles et
+prochaine étape dans [la note du chantier](docs/tasks/refactoring.md). Toute contribution sert
+ce chantier. Casser temporairement est acceptable ; laisser deux façons de faire la même chose
+ne l'est pas : chaque PR supprime l'ancien code qu'elle remplace. L'utilisateur décide de la
+fin du gel ; on ne mesure ni n'optimise les performances avant.
+
+## Consignes de l'utilisateur
+
+Une consigne de l'utilisateur qui n'est pas explicitement temporaire s'inscrit dans ces
+instructions ou dans la page de `docs/` qui en traite, dans la PR qui l'applique.
 
 ## Architecture
 

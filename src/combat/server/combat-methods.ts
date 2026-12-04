@@ -124,7 +124,6 @@ export const combatMethods = {
       for (const [index, damage, position] of list(body.enemies)) {
         const e = roster[index];
         if (!Number.isInteger(index) || !e || room.kills.has(index)) continue;
-        this.creditEnemy(room, this.heavySource(room, player, shot), index, e, amount(damage));
         room.enemyDamage[index] = (room.enemyDamage[index] || 0) + amount(damage);
         if (room.enemyDamage[index] >= e.hp)
           this.defeatEnemy(

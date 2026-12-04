@@ -83,8 +83,6 @@ sert lui-même.
 - Stocks des DCA fixes : le flak léger et le flak lourd ont **120 obus**, la DCA haute
   cadence 1 000 balles. Chaque coup validé (`fixedDcaFire`, idempotent par tir) en
   retire un ; sans source à portée, la DCA ne se recharge pas.
-- `spentBy` attribue les dollars à chaque type d’équipement pour les
-  [statistiques](stats.md).
 
 ## Constructions au tronçon
 
@@ -112,8 +110,7 @@ section.
 ## Mode debug
 
 En [mode debug](laboratory.md), la caisse est remise à 1 milliard de dollars à chaque
-traitement serveur et les achats ne sont pas comptés dans les statistiques ; signatures,
-limites et règles de pose restent appliquées.
+traitement serveur ; signatures, limites et règles de pose restent appliquées.
 
 ## Vérifier
 

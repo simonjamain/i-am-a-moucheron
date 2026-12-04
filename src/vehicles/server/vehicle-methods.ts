@@ -96,9 +96,6 @@ export const vehicleMethods = {
       );
       room.dollars = result.dollars;
       room.lastPaidServiceAt = now;
-      if (!room.lab.enabled)
-        for (const [item, dollars] of Object.entries(result.spentBy))
-          this.stats.service(room, item, dollars);
     }
   },
   createVehicle(this: any, room: Room, type: any, origin: any = 'purchase', placement: any = null) {

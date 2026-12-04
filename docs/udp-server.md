@@ -32,8 +32,6 @@ possède les salles ; ne pas répartir la négociation entre plusieurs processus
 | `UDP_ADVERTISE_ADDRESS` | vide                   | IP publique annoncée si la VM est derrière un NAT qui redirige les mêmes ports        |
 | `STUN_SERVER`           | vide                   | Serveur STUN optionnel, par exemple `stun:stun.cloudflare.com:3478`                   |
 | `TCP_FALLBACK`          | activé                 | `0` désactive la route WebSocket `/ws`                                                |
-| `STATS_FILE`            | vide                   | Fichier de persistance des [statistiques](stats.md) (volume Docker)                   |
-| `STATS_TOKEN`           | vide                   | Jeton exigé par `/stats` et `/stats.json` ; sans jeton, routes publiques              |
 
 Exemple : `UDP_ADVERTISE_ADDRESS=203.0.113.10 PORT=3000 npm start`.
 

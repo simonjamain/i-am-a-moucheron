@@ -18,7 +18,6 @@ import {
 import { closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
 import { initialState, realmOf, type Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../../vehicles/room-vehicle.ts';
-import type { StatsSource } from './stats.ts';
 import type { CommandHandler } from './commands.ts';
 import {
   isFiniteNumber,
@@ -32,7 +31,7 @@ import type { MotionState } from '../../engine/net/network.ts';
 import type { Soul } from '../../purgatory/soul.ts';
 import type { RoomSnapshot, RoomState } from '../../common/room-snapshot.ts';
 import type { Launch } from '../../combat/ordnance.ts';
-import type { WavePlan, WaveEnemy } from '../../waves/waves.ts';
+import type { WavePlan } from '../../waves/waves.ts';
 
 /** The methods each domain attaches to Game's prototype (src/<domain>/server/*-methods.ts). */
 type DomainMethods = typeof combatMethods &
@@ -78,7 +77,6 @@ import { validMotion } from '../../engine/net/network.ts';
 import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot-wire.ts';
 import { appendDebugEnemy, debugPlacement, standingDummies } from '../client/debug-enemies.ts';
 import { PROJECTILES } from '../../combat/projectiles.ts';
-import { StatsLedger } from './stats.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 
 const LAB_FUNDS = 1000000000;
@@ -100,7 +98,6 @@ import { roomVehicles, vehicleById, vehicleOf } from '../../vehicles/server/room
 export interface Game extends DomainMethods {}
 export class Game {
   rooms: Map<string, Room>;
-  stats: StatsLedger;
   now: () => number;
   snapshotShareMs: number;
   resumable: boolean;
@@ -114,7 +111,6 @@ export class Game {
     maxRooms = 128,
     snapshotShareMs = 0,
     resumable = false,
-    stats = new StatsLedger(),
   }: {
     now?: () => number;
     solids?: Collider[] | null;
@@ -122,11 +118,8 @@ export class Game {
     maxRooms?: number;
     snapshotShareMs?: number;
     resumable?: boolean;
-    stats?: StatsLedger;
   } = {}) {
     this.rooms = new Map();
-    // Puissance pratique des équipements (docs/stats.md).
-    this.stats = stats;
     this.now = now;
     // > 0: `sync` replies of one room share a snapshot built at most this many
     // ms earlier (see snapshot()). 0 keeps one exact snapshot per command.
@@ -318,55 +311,6 @@ export class Game {
     room.rewardFraction = money(accumulated % 1);
   }
 
-  // ------------------------------------------------------------ statistiques
-  // Poste tenu par un pilote vivant : { item, seat }, ou null (docs/stats.md).
-  statSeat(room: Room, player: Pilot) {
-    if (player.life !== 'alive') return null;
-    if (player.mode === 'turret') {
-      const kind = room.equipment[player.state?.turret]?.kind;
-      return kind ? { item: kind, seat: 'operator' } : null;
-    }
-    const v = player.vehicle_id ? vehicleById(room.world, player.vehicle_id) : null;
-    if (v && player.seat) return { item: v.type, seat: player.seat };
-    return null;
-  }
-  hitSource(room: Room, player: Pilot, body: Received, rapid: boolean) {
-    const seat = this.statSeat(room, player);
-    if (!seat) return null;
-    if (rapid) return { ...seat, weapon: 'rapid' };
-    return { ...seat, weapon: typeof body.weapon === 'string' ? body.weapon.slice(0, 24) : 'mg' };
-  }
-  heavySource(room: Room, player: Pilot, shot: Launch) {
-    const station = shot.station == null ? null : room.equipment[shot.station];
-    if (station?.kind) return { item: station.kind, seat: 'operator', weapon: shot.weapon };
-    const v = shot.vehicle ? vehicleById(room.world, shot.vehicle) : null;
-    if (!v) return null;
-    return {
-      item: v.type,
-      seat: player.vehicle_id === v.id && player.seat ? player.seat : '?',
-      weapon: shot.weapon,
-    };
-  }
-  // Credits the shooter's seat with the share of the enemy's power the damage
-  // removes: no last-hit bias, nothing for damage beyond the remaining HP.
-  creditEnemy(
-    room: Room,
-    source: StatsSource | null,
-    index: number,
-    enemy: WaveEnemy,
-    amount: number,
-  ) {
-    if (room.lab.enabled || !source || !enemy || !(enemy.hp > 0)) return;
-    const done = room.enemyDamage[index] || 0,
-      effective = Math.max(0, Math.min(amount, enemy.hp - done));
-    if (effective > 0)
-      this.stats.credit(
-        room,
-        source,
-        (effective / enemy.hp) * enemy.power,
-        enemy.ground ? 'ground' : 'air',
-      );
-  }
   advance(room: Room) {
     this.use(room);
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
@@ -378,7 +322,6 @@ export class Game {
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
   }
   resetRoom(room: Room, lab = room.lab) {
-    this.stats.discard(room);
     const pilots = room.pilots;
     const identities = room.identityTokens;
     const balance = room.balance;
@@ -1010,7 +953,6 @@ export class Game {
         String(body.shot || 'legacy').slice(0, 120),
       ]),
       () => {
-        this.creditEnemy(room, this.hitSource(room, player, body, rapid), index, e, amount);
         room.enemyDamage[index] = (room.enemyDamage[index] || 0) + amount;
         if (room.enemyDamage[index] >= e.hp) this.defeatEnemy(room, index);
       },

@@ -9,7 +9,6 @@ import { settleLoans } from '../../economy/bank.ts';
 import { PRESENCE_MS, RESUME_MS } from './game.ts';
 import type { Game } from './game.ts';
 import type { RoomTick } from '../../common/server/room.ts';
-import { VEHICLES, type VehicleType } from '../../vehicles/fleet.ts';
 import { Schedule, type System } from '../../engine/ecs/ecs.ts';
 import { fireTurrets, landGroundDrops, trackStructures } from '../../defenses/server/structures.ts';
 import { walkGroundCreatures } from '../../creatures/server/ground-walk.ts';
@@ -33,10 +32,6 @@ const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   }
   for (const vehicle of roomVehicles(room.world))
     if (vehicle.state.hp <= 0) {
-      if (!vehicle.statLost && !room.lab.enabled) {
-        vehicle.statLost = true;
-        game.stats.loss(room, vehicle.type);
-      }
       for (const id of [...vehicle.seats.values()]) {
         const mate = room.pilots.get(id);
         if (mate) game.kill(room, mate, mate.incarnation);
@@ -99,18 +94,6 @@ const waves: RoomSystem = (world, _seconds, { game, room, now }) => {
   if (room.phase === 'combat' && room.kills.size + escaped.length >= plan.roster.length) {
     const leaked = escaped.reduce((n: any, e: any) => n + e.power, 0);
     room.infestation = money(room.infestation + leaked);
-    if (!room.lab.enabled)
-      game.stats.flush(room, {
-        wave: room.wave,
-        n: room.pilots.size,
-        power: plan.roster.reduce((n: any, e: any) => n + e.power, 0),
-        killed: plan.roster.reduce(
-          (n: any, e: any, i: any) => n + (room.kills.has(i) ? e.power : 0),
-          0,
-        ),
-        leaked,
-        lost: room.infestation >= 20,
-      });
     // Debug mode: bin damage keeps counting, but the room cannot be lost.
     room.phase = room.infestation >= 20 && !room.lab.enabled ? 'lost' : 'prep';
     room.next_wave_at = now + room.balance.pause * 1000;
@@ -162,26 +145,7 @@ const closedRecords: RoomSystem = (_world, _seconds, { game, room, now }) => {
     if (!['signing', 'offered'].includes(request.status)) room.requests.delete(id);
 };
 
-// Seat-seconds of the crews in combat; the clock only runs during a wave.
-export const sampleStats: RoomSystem = (_world, _seconds, { game, room, now }) => {
-  const dt = game.stats.step(room, now, room.phase === 'combat' && !room.lab.enabled);
-  if (!dt) return;
-  for (const pilot of room.pilots.values()) {
-    const seat = game.statSeat(room, pilot);
-    if (seat) game.stats.occupy(room, seat.item, seat.seat, dt);
-  }
-  for (const vehicle of roomVehicles(room.world))
-    if (vehicle.seats.size && vehicle.state.hp > 0)
-      game.stats.vehicleTime(
-        room,
-        vehicle.type,
-        VEHICLES[vehicle.type as VehicleType].seats.length,
-        dt,
-      );
-};
-
 export const ROOM_SCHEDULE = new Schedule<RoomTick<Game>>()
-  .add('input', sampleStats)
   .add('input', trackStructures)
   .add('simulate', walkGroundCreatures)
   .add('simulate', fireTurrets)

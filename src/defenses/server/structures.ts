@@ -15,10 +15,10 @@ import { groundCommand, type GroundStructure } from '../ground-defense-state.ts'
 import { deliveryHeightAt } from '../../economy/delivery.ts';
 import { isFortification } from '../ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
-import { fireGroundSentries, isTurret, turretSource, turretSpec } from '../ground-sentry.ts';
+import { fireGroundSentries, isTurret, turretSpec } from '../ground-sentry.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 import type { RoomSystem } from '../../common/server/room.ts';
-import type { WavePlan, WaveEnemy } from '../../waves/waves.ts';
+import type { WavePlan } from '../../waves/waves.ts';
 import type { Room } from '../../common/server/room.ts';
 import { groundUnits } from '../../creatures/server/ground-walk.ts';
 
@@ -32,14 +32,6 @@ const entityOf = new WeakMap<GroundStructure, Entity>();
 /** What the structures' systems ask of the room's rules (src/app/server/game.ts). */
 interface StructureRules {
   plan(room: Room): WavePlan;
-  /** Credits the turret's kind with the share of the insect's power its damage removes. */
-  creditEnemy(
-    room: Room,
-    source: ReturnType<typeof turretSource>,
-    index: number,
-    enemy: WaveEnemy,
-    amount: number,
-  ): void;
   defeatEnemy(room: Room, index: number, position?: number[] | null): boolean;
   registerFortification(room: Room, id: string): void;
 }
@@ -92,7 +84,6 @@ export const fireTurrets: RoomSystem<StructureRules> = (world, _seconds, { game,
   const fired = fireGroundSentries(turrets, targets, now, (target, turret, damage) => {
     const id = target.id;
     const dealt = damage * room.balance.damage;
-    game.creditEnemy(room, turretSource(turret.kind), id, plan.roster[id], dealt);
     room.enemyDamage[id] = (room.enemyDamage[id] || 0) + dealt;
     if (room.enemyDamage[id] >= plan.roster[id].hp) {
       game.defeatEnemy(room, id, target.p);
