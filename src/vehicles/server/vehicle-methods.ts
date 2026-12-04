@@ -1,5 +1,6 @@
 import type { Received } from '../../engine/net/received.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
+import { servicedStations } from '../../economy/server/stations.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import type { RoomVehicle } from '../room-vehicle.ts';
@@ -94,7 +95,7 @@ export const vehicleMethods = {
     if (elapsed >= 1000) {
       const result = advancePaidService(
         [...roomVehicles(room.world)],
-        [...room.equipment, initialStation()],
+        [...servicedStations(room.world), initialStation()],
         room.dollars,
         room.balance,
         Math.min(5, Math.floor(elapsed / 1000)),

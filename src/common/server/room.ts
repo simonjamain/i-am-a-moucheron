@@ -19,7 +19,6 @@ import type { Pilot } from '../../player/pilot.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
 import type { RoomState } from '../room-snapshot.ts';
 import type { Preparation } from '../../waves/preparation.ts';
-import type { EquipmentStation } from '../../economy/equipment.ts';
 import { randomUUID } from 'node:crypto';
 
 /**
@@ -101,7 +100,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     hits: new Set<string>(),
     kills: new Set<number>(),
     enemyDamage: {} as Record<number, number>,
-    equipment: [] as EquipmentStation[],
     groundDefense: newGroundDefense(),
     groundDefenseOrders: new Map<string, unknown>(),
     sentryClock: 0,

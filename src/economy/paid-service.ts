@@ -20,10 +20,14 @@ export interface ServicedVehicle {
   state: { p: readonly number[]; hp: number; engine?: number; wing?: number };
   supplies: { servicing?: boolean; fuel: number; ammo: AmmoLoad; revision: number };
 }
-/** Installations that also hold ammunition and HP (fixed DCA guns, fortifications). */
+/**
+ * Installations; fixed DCA guns and fortifications also hold rounds and hit points, and say
+ * where to write their refilled rounds.
+ */
 export interface ServicedInstallation extends Installation {
   ammo?: number;
   hp?: number;
+  setAmmo?(ammo: number): void;
 }
 /**
  * A ground structure the service may repair or reload: its current values, and how to write
@@ -177,7 +181,13 @@ export function advancePaidService(
       const capacity =
         fortification?.ammo ??
         (FIXED_DCA as Record<string, { ammo: number } | undefined>)[gun.kind]?.ammo;
-      if (!capacity || !Number.isFinite(gun.ammo) || gun.ammo! >= capacity || gun.hp === 0)
+      if (
+        !capacity ||
+        !gun.setAmmo ||
+        !Number.isFinite(gun.ammo) ||
+        gun.ammo! >= capacity ||
+        gun.hp === 0
+      )
         continue;
       if (
         !sources.some(
@@ -191,7 +201,7 @@ export function advancePaidService(
       if (cost > 0)
         jobs.push({
           cost,
-          needs: [{ cost, apply: (fraction) => (gun.ammo! += quantity * fraction) }],
+          needs: [{ cost, apply: (fraction) => gun.setAmmo!(gun.ammo! + quantity * fraction) }],
           mark: () => {},
         });
     }

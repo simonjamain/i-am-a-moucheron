@@ -47,11 +47,9 @@ import { groundMethods } from '../../defenses/server/ground-methods.ts';
 import { appearanceId } from '../../characters/character-appearances.ts';
 import { prepareRoster, forecast } from '../../waves/server/wave-preparation.ts';
 import { money } from '../../common/balance.ts';
-import {
-  fortificationStation,
-  groundSnapshot,
-  structureCount,
-} from '../../defenses/server/structures.ts';
+import { groundSnapshot, structureCount } from '../../defenses/server/structures.ts';
+import { stationAt, stationList, stationOf } from '../../economy/server/stations.ts';
+import { Magazine } from '../../common/server/components.ts';
 import { randomUUID } from 'node:crypto';
 import { MAP } from '../../common/scale.ts';
 import {
@@ -76,7 +74,7 @@ import {
 } from '../../waves/waves.ts';
 import { SHOP } from '../../economy/equipment.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
-import { FIXED_DCA, RAPID_DCA_DAMAGE, isFixedDca } from '../../defenses/fixed-dca.ts';
+import { RAPID_DCA_DAMAGE, isFixedDca } from '../../defenses/fixed-dca.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot-wire.ts';
 import { appendDebugEnemy, debugPlacement, standingDummies } from '../client/debug-enemies.ts';
@@ -565,7 +563,7 @@ export class Game {
       dollars: room.dollars,
       bank: room.bank,
       rewardCount: room.rewardCount,
-      equipment: room.equipment,
+      equipment: stationList(room.world),
       groundDefense: groundSnapshot(room.world, room.groundDefense),
       groundAgents: room.groundEnabled ? groundUnitsView(room.world) : {},
       deliveries: parcels(room.world),
@@ -763,15 +761,8 @@ export class Game {
     if (room.groundDefenseOrders.size > 2048)
       room.groundDefenseOrders.delete(room.groundDefenseOrders.keys().next().value!);
   }
-  // Occupiable posts are also equipment slots (signatures, seats, refills).
-  // Built by the same command (groundDefenseCommand): it stands. What the post spends, the
-  // structure loses.
-  registerFortification(room: Room, id: string) {
-    room.equipment.push(fortificationStation(room.world, id, room.equipment.length));
-  }
-
   fixedDcaFire(room: Room, player: Pilot, body: Received) {
-    const gun = isInteger(body.station) ? room.equipment[body.station] : undefined;
+    const gun = stationOf(room.world, body.station);
     requireGame(
       player.life === 'alive' &&
         player.mode === 'turret' &&
@@ -784,7 +775,8 @@ export class Game {
     );
     // The heavy gun fires server shells only (antitank-fire), never client rounds.
     requireGame(!['antitank', 'dcaHeavy'].includes(gun.kind), 'Le canon lourd tire des obus.');
-    if (gun.kind === 'dcaRapid') return this.rapidDcaFire(room, player, gun, body.shots);
+    if (gun.kind === 'dcaRapid')
+      return this.rapidDcaFire(room, player, stationAt(room.world, body.station)!, body.shots);
     requireGame(
       typeof body.shot === 'string' && body.shot.length > 0 && body.shot.length <= 120,
       'Identifiant de tir invalide.',
@@ -795,14 +787,13 @@ export class Game {
     const ammo = gun.ammo ?? 0;
     requireGame(ammo >= 1, 'Cette arme est à court de munitions.');
     requireGame(room.fixedDcaShots.size < 128000, 'Trop de tirs enregistrés.', 429);
-    gun.ammo = ammo - 1;
-    gun.lastShotAt = this.now();
+    Magazine.ammo.set(stationAt(room.world, body.station)!, ammo - 1);
     room.fixedDcaShots.add(key);
   }
 
   purchaseSnapshot(room: Room) {
     return {
-      equipment: room.equipment,
+      equipment: stationList(room.world),
       deliveries: parcels(room.world),
       pendingInstallations: Object.fromEntries(
         Object.keys(SHOP).map((k) => [
@@ -829,20 +820,6 @@ export class Game {
     // prepaid flag rather than crediting the wallet or temporarily removing an order.
     this.buy(room, player, { ...body, item: order.item, request: 'place:' + body.token }, order);
     order.placed = true;
-  }
-
-  installEquipment(
-    room: Room,
-    kind: string,
-    placement: { x: number; y: number; z: number; angle?: number },
-  ) {
-    room.equipment.push({
-      ...placement,
-      kind,
-      name: SHOP[kind as keyof typeof SHOP].name,
-      slot: room.equipment.length,
-      ...(isFixedDca(kind) ? { ammo: FIXED_DCA[kind].ammo } : {}),
-    });
   }
 
   endOrdnance(room: Room, shot: Launch, now: number) {
@@ -878,7 +855,7 @@ export class Game {
 
   playerPosition(room: Room, player: Pilot): number[] | null {
     if (player.mode === 'turret') {
-      const s = room.equipment[player.state.turret];
+      const s = stationOf(room.world, player.state.turret);
       return s ? [s.x, s.y + MAP.metres(1), s.z] : null;
     }
     const body = room.base.bodies?.find((body) => body.entity === player.id),

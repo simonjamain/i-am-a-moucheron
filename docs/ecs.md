@@ -21,20 +21,26 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     simule). Leur identifiant mène à leur entité (`vehicleById`), et `roomVehicles` les rend
     dans leur ordre d'arrivée ;
   - les défenses au sol, dont le monde est la seule copie (`src/defenses/server/structures.ts`) :
-    `Structure` pour ce qu'est la construction et où, `Durability` (points de vie), `Magazine`
-    (munitions), `AutoTurret` (dernier tir et dernière cible) pour celles qui tirent seules, et
+    `Structure` pour ce qu'est la construction et où, `Durability` (points de vie) et `Magazine`
+    (munitions, tous deux dans `src/common/server/components.ts`), `AutoTurret` (dernier tir et dernière cible) pour celles qui tirent seules, et
     `Falling` pour une construction larguée d'un Castor volant, bâtie où elle tombe. Les
     instantanés, la règle partagée (`groundCommand`, qui juge une commande sans rien changer) et
     la marche des insectes en lisent une vue ; seul ce module écrit dans le monde
-    (`applyGroundChange`). Un canon anti-matériel est aussi un poste d'équipement : ce poste lit
-    et écrit les points de vie et munitions de son entité (`fortificationStation`), jusqu'à ce
-    que les postes deviennent des entités ;
+    (`applyGroundChange`). Un canon anti-matériel est une seule entité, construction et poste
+    d'équipement (`registerFortification`) ;
+  - les postes d'équipement, dont le monde est la seule copie (`src/economy/server/stations.ts`) :
+    lits, radars, points de ravitaillement, DCA fixes et fortifications, avec `Station` (ce
+    qu'est le poste, où, et son emplacement), `Magazine` pour ceux qui ont des munitions et
+    `RapidFire` (crédit de tirs) pour la DCA rapide. Un poste garde son emplacement toute la
+    partie : les joueurs le désignent par lui (postes occupés, lits), et une fortification
+    retirée laisse à sa place un poste `retired` ;
   - les armes lourdes en vol (`src/combat/server/ordnance.ts` : `Launched` vers leur lancement,
     envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration) ;
   - les âmes de la file de Saint Pierre (`src/purgatory/server/souls.ts` : `Queued` vers leur
     fiche, et `PlayerSoul`, `InsectSoul` ou `StaffSoul` selon ce qu'elles sont) ;
-  - les colis parachutés (`src/economy/server/deliveries.ts` : `Dropped`, jusqu'à ce qu'ils
-    deviennent leur engin ou leur équipement) ;
+  - les colis parachutés (`src/economy/server/deliveries.ts` : `Dropped` pour ce qui ne change
+    pas, `ParcelFall` pour leur hauteur et leur point d'atterrissage, jusqu'à ce qu'ils
+    deviennent leur engin ou leur poste) ;
   - les insectes au sol de la vague, de leur départ à la fin de la vague
     (`src/creatures/server/ground-walk.ts`, composants dans `src/creatures/ground-creatures.ts`) :
     colonnes `WalkPose` (position et cap sur le sol) et `Walk` (rang dans la vague, arrivée,
