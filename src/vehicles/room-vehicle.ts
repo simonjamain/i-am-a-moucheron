@@ -12,6 +12,23 @@ export interface VehicleMotionState {
   [field: string]: any;
 }
 
+/**
+ * A request to swap seats aboard a vehicle (docs/combat-worlds.md#échanges-de-poste): it waits
+ * for the requester's signature (`signing`), then for the recipient's (`offered`).
+ */
+export interface SeatRequest {
+  id: string;
+  room: string;
+  vehicle: string;
+  requester: string;
+  /** Who sits in the wanted seat, if anyone. */
+  recipient: string | null;
+  from_seat: string;
+  to_seat: string;
+  created: number;
+  status: 'signing' | 'offered' | 'completed' | 'cancelled';
+}
+
 /** The heavy weapons' last use, for the clients' reload gauges and the next shots. */
 export interface VehicleArmament {
   /** Last shot by lane (ms). */

@@ -1,6 +1,7 @@
 import { isInteger, isRequestToken, type Received } from '../../engine/net/received.ts';
 import { roomPlayers } from '../../player/server/room-players.ts';
-// Methods of Game for this domain; `this` is the Game (attached to its prototype).
+// Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
+// these methods read of it (`GroundRules`).
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { FIXED_DCA } from '../fixed-dca.ts';
@@ -32,10 +33,22 @@ import { money } from '../../common/balance.ts';
 import { inFlight, launch } from '../../combat/server/ordnance.ts';
 import { MAX_ORDNANCE } from '../../combat/server/ordnance.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
-import { vehicleOf } from '../../vehicles/server/room-vehicles.ts';
+import { vehicleOf, type RoomVehicle } from '../../vehicles/server/room-vehicles.ts';
+import type { WalkBody } from '../../office/walk-arena.ts';
+import type { GroundTransaction } from '../ground-defense-state.ts';
+
+/** What these methods read of the Game. */
+interface GroundRules {
+  now(): number;
+  base(room: Room, player: Pilot, report: unknown): WalkBody | undefined;
+  playerPosition(room: Room, player: Pilot): number[] | null;
+  rememberGroundOrder(room: Room, key: string | null | undefined): void;
+  equipment(room: Room, player: Pilot, path: 'turret', request: Received): void;
+  airdrop(room: Room, vehicle: RoomVehicle, kind: unknown): void;
+}
 
 export const groundMethods = {
-  groundDefenseCommand(this: any, r: Room, p: Pilot, request: Received) {
+  groundDefenseCommand(this: GroundRules, r: Room, p: Pilot, request: Received) {
     // The pilot may place a defense while driving, but the server uses only
     // its accepted vehicle position (never coordinates supplied by the client).
     const vehicle = vehicleOf(r, p);
@@ -101,7 +114,7 @@ export const groundMethods = {
       );
       w = baseWorld(body);
     }
-    let transaction: any;
+    let transaction: GroundTransaction | undefined;
     try {
       transaction = groundCommand(
         groundLedger(r.world, r.groundDefense),
@@ -110,8 +123,8 @@ export const groundMethods = {
         r.dollars,
         { castor: castor || airborne },
       );
-    } catch (error: any) {
-      requireGame(false, error.message, 400);
+    } catch (error) {
+      requireGame(false, (error as Error).message, 400);
     }
     // A removed fortification first gives back its post: its crew steps out, its slot retires.
     const post = request.action === 'remove' ? postOfStructure(r.world, request.target) : undefined;
@@ -131,14 +144,14 @@ export const groundMethods = {
       registerFortification(r.world, transaction.ids[0]);
     this.rememberGroundOrder(r, key);
   },
-  rapidDcaFire(this: any, room: Room, player: Pilot, gun: Entity, shots: any) {
+  rapidDcaFire(this: GroundRules, room: Room, player: Pilot, gun: Entity, shots: unknown) {
     requireGame(
       Array.isArray(shots) &&
         shots.length > 0 &&
         shots.length <= 8 &&
         new Set(shots).size === shots.length &&
         shots.every(
-          (shot: any) =>
+          (shot) =>
             typeof shot === 'string' &&
             shot.startsWith(player.id + ':rapid:') &&
             shot.length <= 120,
@@ -176,7 +189,13 @@ export const groundMethods = {
   },
   // Issue #113: the anti-materiel howitzer fires a server-simulated shell, like
   // the tank cannon, from its real muzzle along the barrel direction.
-  fixedShellFire(this: any, room: Room, player: Pilot, body: Received, weapon: any) {
+  fixedShellFire(
+    this: GroundRules,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    weapon: 'antitank' | 'dcaHeavy',
+  ) {
     const gun = stationOf(room.world, body.station);
     requireGame(
       player.life === 'alive' &&
@@ -207,7 +226,7 @@ export const groundMethods = {
     );
     const ammo = gun.ammo ?? 0;
     requireGame(ammo >= 1, 'Ce canon est à court d’obus.');
-    const profile = HEAVY[weapon as keyof typeof HEAVY];
+    const profile = HEAVY[weapon];
     requireGame(
       inFlight(room.world).length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
       'Trop de projectiles actifs.',

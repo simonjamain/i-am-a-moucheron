@@ -43,6 +43,10 @@ import type { ServicedStructure } from '../../economy/paid-service.ts';
 import { Station, fortifyStation } from '../../economy/server/stations.ts';
 import { groundPoses } from '../../creatures/server/ground-walk.ts';
 import { Durability, Magazine } from '../../common/server/components.ts';
+import type { RoomEffect } from '../../common/room-snapshot.ts';
+
+/** A turret's shot, as the room's effects show it. */
+type SentryShot = Extract<RoomEffect, { kind: 'sentry-shot' }>;
 
 /** What a structure is and where: what snapshots send besides its components' values. */
 export type StructureShape = Omit<GroundStructure, 'hp' | 'maxHp' | 'ammo' | 'aimTarget'>;
@@ -308,12 +312,12 @@ export const fireTurrets: RoomSystem<StructureRules> = (world, _seconds, { game,
   room.sentryClock = now;
   const plan = game.plan(room);
   const frames = swarmFrame(plan.roster, (now - room.started) / 1000, groundPoses(world));
-  const targets = frames.map((frame: any, index: number) =>
+  const targets = frames.map((frame, index) =>
     frame && !room.kills.has(index) && (room.enemyDamage[index] || 0) < plan.roster[index].hp
       ? { id: index, p: frame.p, dead: false }
       : null,
   );
-  const bursts = new Map<string, Record<string, any>>();
+  const bursts = new Map<string, SentryShot>();
   const fired = fireTurretsAt(world, targets, now, (target, turretSlot, damage) => {
     const id = target.id;
     const dealt = damage * room.balance.damage;
@@ -325,11 +329,11 @@ export const fireTurrets: RoomSystem<StructureRules> = (world, _seconds, { game,
     const turret = Structure.array[turretSlot]!;
     const burst = bursts.get(turret.id);
     if (burst) {
-      burst.shots++;
+      burst.shots = (burst.shots ?? 0) + 1;
       burst.target = target.p;
       return;
     }
-    const effect: Record<string, any> = {
+    const effect: SentryShot = {
       id: ++room.effectSeq,
       kind: 'sentry-shot',
       sentry: turret.id,

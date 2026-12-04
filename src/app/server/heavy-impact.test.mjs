@@ -118,6 +118,17 @@ assert.equal(friend.life, 'alive', 'only an armour-piercing shell kills outright
 command(shooter, 'heavy-impact', report);
 assert.equal(r.effects.filter((effect) => effect.shot === 'one').length, 1, 'applied once');
 assert.equal(vehicle.state.hp, 70);
+// A malformed entry of a report is skipped; the rest of the report applies.
+fire('junk');
+command(shooter, 'heavy-impact', {
+  shot: 'junk',
+  p: [1, 0.1, -0.5],
+  enemies: [7, null, 'rat'],
+  vehicles: [3, [vehicle.id, 5]],
+  players: [null],
+  kills: 'all',
+});
+assert.equal(vehicle.state.hp, 65, 'the well-formed entry still applies');
 // 3. Fizzle: removed without blast.
 now += 5000;
 fire('two');
@@ -154,7 +165,7 @@ command(shooter, 'heavy-impact', {
   players: [],
   kills: [],
 });
-assert.equal(vehicle.state.hp, 60);
+assert.equal(vehicle.state.hp, 55);
 // 6. Cadence: launches brought closer by network jitter stay accepted.
 const shooter2 = playerById(r.world, game.join({ code: 'HEAVY', name: 'Second' }).id);
 shooter2.mode = 'turret';

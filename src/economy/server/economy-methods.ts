@@ -5,7 +5,8 @@ import {
   isRequestToken,
   type Received,
 } from '../../engine/net/received.ts';
-// Methods of Game for this domain; `this` is the Game (attached to its prototype).
+// Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
+// these methods read of it (`EconomyRules`).
 import { bedAt, installStation, stationCount, stationList, stationOf } from './stations.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
@@ -33,9 +34,29 @@ import { isSigned } from '../../engine/net/received.ts';
 import { realmOf } from '../../player/pilot.ts';
 import { randomUUID } from 'node:crypto';
 import { roomVehicles, vehicleOf, type RoomVehicle } from '../../vehicles/server/room-vehicles.ts';
+import type { Collider } from '../../engine/physics/oriented-collider.ts';
+import type { WalkBody } from '../../office/walk-arena.ts';
+import type { Purchase, PurchaseSnapshot } from '../equipment.ts';
+
+/** The commands that take or leave a defence's post. */
+export type EquipmentPath = 'equipment-select' | 'equipment-sign' | 'turret';
+/** Where a bought item stands, as its buyer put it. */
+type Placement = { x: number; y: number; z: number; angle?: number };
+/** What these methods read of the Game. */
+interface EconomyRules {
+  now(): number;
+  /** The layout's solids the parcels land on. */
+  readonly solids: readonly Collider[];
+  live(room: Room): Pilot[];
+  base(room: Room, player: Pilot, report: unknown): WalkBody | undefined;
+  purgatory(room: Room, player: Pilot, report: unknown): WalkBody | undefined;
+  release(room: Room, player: Pilot): void;
+  purchaseSnapshot(room: Room): PurchaseSnapshot;
+  createVehicle(room: Room, type: string, origin?: string, placement?: Placement): RoomVehicle;
+}
 
 export const economyMethods = {
-  purchaseSign(this: any, room: Room, player: Pilot, body: Received) {
+  purchaseSign(this: EconomyRules, room: Room, player: Pilot, body: Received) {
     requireGame(
       player.life === 'alive' &&
         (player.mode === 'foot' || !!vehicleOf(room, player)) &&
@@ -58,7 +79,7 @@ export const economyMethods = {
       );
       return;
     }
-    const pending = [...room.purchases.values()].filter((o: any) => !o.placed);
+    const pending = [...room.purchases.values()].filter((order) => !order.placed);
     if (player.mode === 'foot')
       requireGame(
         stationCount(room.world) + pending.length < 24,
@@ -107,7 +128,13 @@ export const economyMethods = {
         at: this.now(),
       });
   },
-  buy(this: any, room: Room, player: Pilot, body: Received, prepaid: any = null) {
+  buy(
+    this: EconomyRules,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    prepaid: Purchase | null = null,
+  ) {
     const request = body.request;
     requireGame(
       isKeyOf(SHOP, body.item) && isRequestToken(request) && player.life === 'alive',
@@ -139,7 +166,8 @@ export const economyMethods = {
       // The player puts it where they want: where it stands is the client's business (trust).
       requireGame(
         stationCount(room.world) +
-          [...room.purchases.values()].filter((o: any) => !o.placed && o !== prepaid).length <
+          [...room.purchases.values()].filter((order) => !order.placed && order !== prepaid)
+            .length <
           24,
         'Limite de 24 équipements atteinte.',
       );
@@ -157,7 +185,7 @@ export const economyMethods = {
     }
     room.orders.set(request, body.item);
   },
-  equipment(this: any, r: Room, p: Pilot, path: any, request: Received) {
+  equipment(this: EconomyRules, r: Room, p: Pilot, path: EquipmentPath, request: Received) {
     requireGame(p.life === 'alive', 'Revenez à la vie avant de servir une défense.');
     if (p.mode === 'turret') {
       const s = stationOf(r.world, p.state.turret);
@@ -207,7 +235,9 @@ export const economyMethods = {
       return;
     }
     requireGame(
-      !this.live(r).some((x: any) => x.mode === 'turret' && x.state.turret === request.station),
+      !this.live(r).some(
+        (other) => other.mode === 'turret' && other.state.turret === request.station,
+      ),
       'Cette défense est déjà occupée.',
     );
     p.mode = 'turret';
@@ -218,7 +248,7 @@ export const economyMethods = {
       fire: false,
     });
   },
-  sign(this: any, r: Room, p: Pilot, request: Received) {
+  sign(this: EconomyRules, r: Room, p: Pilot, request: Received) {
     requireGame(p.life === 'dead' && isSigned(request.signature), 'Signez au purgatoire.');
     const realm = realmOf(p);
     // Still watching their death from above: the purgatory has no soul for them yet.

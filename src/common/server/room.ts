@@ -13,11 +13,13 @@ import {
   type GameWorld,
   type System,
 } from '../../engine/ecs/ecs.ts';
-import type { WavePlan } from '../../waves/waves.ts';
+import type { SwarmPose, WaveEnemy, WavePlan } from '../../waves/waves.ts';
 import { newArena, type Arena } from '../../office/walk-arena.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
-import type { RoomState } from '../room-snapshot.ts';
+import type { RoomEffect, RoomState } from '../room-snapshot.ts';
 import type { Preparation } from '../../waves/preparation.ts';
+import type { SeatRequest } from '../../vehicles/room-vehicle.ts';
+import type { Purchase } from '../../economy/equipment.ts';
 import { randomUUID } from 'node:crypto';
 
 /**
@@ -88,11 +90,12 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     bank: newBank(),
     // Last motion index given (see Game.motionIndex).
     motionSequence: 0,
-    requests: new Map<string, any>(),
-    orders: new Map<string, any>(),
+    requests: new Map<string, SeatRequest>(),
+    /** The item of each purchase request already handled, by request token. */
+    orders: new Map<string, string>(),
     playerColors: new Map<string, number>(),
     playerSequence: 0,
-    purchases: new Map<string, any>(),
+    purchases: new Map<string, Purchase>(),
     bedContracts: new Map<string, number | null | undefined>(),
     identityTokens: new Map<string, string>(),
     hits: new Set<string>(),
@@ -107,7 +110,7 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     groundNavigation: null as ReturnType<typeof groundFlow> | null,
     groundNavRevision: -1,
     groundBaitFlows: new Map<string, ReturnType<typeof groundFlow> | null>(),
-    effects: [] as Record<string, any>[],
+    effects: [] as RoomEffect[],
     ordnanceShots: new Set<string>(),
     fixedDcaShots: new Set<string>(),
     /** Launch time (ms) of each rapid DCA round, by shot id. */
@@ -139,7 +142,16 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
 export type Room = ReturnType<typeof newRoom> & {
   /** When the room last handed out a free starter, by vehicle type. */
   starterAt?: Record<string, number>;
-  contactFrameCache?: Record<string, any>;
+  /** The insects' poses vehicle contacts last used, and what they were computed for. */
+  contactFrameCache?: {
+    roster: WaveEnemy[];
+    revision: number;
+    wave: number;
+    started: number;
+    agents: number;
+    at: number;
+    frames: (SwarmPose | null)[];
+  };
   lastPaidServiceAt?: number;
   debugEnemySeq?: number;
   /** The last sync snapshot, shared by the room's players for a moment (Game.snapshot). */

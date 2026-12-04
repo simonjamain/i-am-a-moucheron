@@ -1,6 +1,7 @@
-import { isKeyOf, isText, isVector, type Received } from '../../engine/net/received.ts';
+import { isInteger, isKeyOf, isText, isVector, type Received } from '../../engine/net/received.ts';
 import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
-// Methods of Game for this domain; `this` is the Game (attached to its prototype).
+// Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
+// these methods read of it (`CombatRules`).
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { HEAVY } from '../armament.ts';
@@ -15,12 +16,26 @@ import { createOrdnance } from '../ordnance.ts';
 import { inFlight, land, launch, launchOf } from './ordnance.ts';
 import { MAX_ORDNANCE } from './ordnance.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
-import { amountOf } from '../../engine/net/received.ts';
+import { amountOf, isFiniteNumber } from '../../engine/net/received.ts';
 import { realmOf } from '../../player/pilot.ts';
 import { vehicleById, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
+import type { Launch } from '../ordnance.ts';
+import type { WavePlan } from '../../waves/waves.ts';
+
+/** What these methods read of the Game. */
+interface CombatRules {
+  now(): number;
+  plan(room: Room): WavePlan;
+  sync(room: Room, player: Pilot, body: Received): void;
+  kill(room: Room, player: Pilot, incarnation: unknown): void;
+  once(room: Room, key: string, action: () => void): void;
+  endOrdnance(room: Room, shot: Launch, now: number): void;
+  defeatEnemy(room: Room, index: number, position?: number[] | null): void;
+  rapidImpactAllowed(room: Room, player: Pilot, shot: string): boolean;
+}
 
 export const combatMethods = {
-  heavyFire(this: any, room: Room, player: Pilot, body: Received) {
+  heavyFire(this: CombatRules, room: Room, player: Pilot, body: Received) {
     const v = vehicleOf(room, player),
       weapon = body.weapon;
     requireGame(isText(body.shot, 120), 'Identifiant de tir invalide.', 400);
@@ -90,7 +105,7 @@ export const combatMethods = {
   },
   // Impact computed by the shooter and trusted: applied once. Damage to friends is the
   // shooter's decision too.
-  heavyImpact(this: any, room: Room, player: Pilot, body: Received) {
+  heavyImpact(this: CombatRules, room: Room, player: Pilot, body: Received) {
     requireGame(typeof body.shot === 'string' && body.shot.length <= 120, 'Impact invalide.', 400);
     const shot = launchOf(room.world, player.id, body.shot);
     if (!shot) return; // already applied, expired or unknown: idempotent
@@ -100,7 +115,9 @@ export const combatMethods = {
       this.endOrdnance(room, shot, this.now());
       return;
     }
-    const list = (value: any) => (Array.isArray(value) ? value.slice(0, 512) : []);
+    // The report's lists of entries (each entry a list), at most 512.
+    const entries = (value: unknown): unknown[][] =>
+      Array.isArray(value) ? value.slice(0, 512).filter((entry) => Array.isArray(entry)) : [];
     const point = body.p;
     requireGame(
       Array.isArray(point) && point.length === 3 && point.every(Number.isFinite),
@@ -112,7 +129,7 @@ export const combatMethods = {
       // A piercing shell reports each enemy it crosses while it flies on.
       partial = shot.weapon === 'ap' && body.partial === true,
       // The shooter's report is trusted as is (cooperative game, no cheat control).
-      amount = (n: any) => (Number.isFinite(n) ? Math.max(0, n) : 0);
+      amount = (damage: unknown) => (isFiniteNumber(damage) ? Math.max(0, damage) : 0);
     if (!partial) {
       land(room.world, shot);
       this.endOrdnance(room, shot, now);
@@ -128,22 +145,17 @@ export const combatMethods = {
     });
     if (room.phase === 'combat' && shot.wave === room.wave) {
       const roster = this.plan(room).roster;
-      for (const [index, damage, position] of list(body.enemies)) {
-        const e = roster[index];
-        if (!Number.isInteger(index) || !e || room.kills.has(index)) continue;
+      for (const [index, damage, position] of entries(body.enemies)) {
+        if (!isInteger(index) || room.kills.has(index)) continue;
+        const enemy = roster[index];
+        if (!enemy) continue;
         room.enemyDamage[index] = (room.enemyDamage[index] || 0) + amount(damage);
-        if (room.enemyDamage[index] >= e.hp)
-          this.defeatEnemy(
-            room,
-            index,
-            Array.isArray(position) && position.length === 3 && position.every(Number.isFinite)
-              ? position
-              : undefined,
-          );
+        if (room.enemyDamage[index] >= enemy.hp)
+          this.defeatEnemy(room, index, isVector(position) ? position : undefined);
       }
     }
-    for (const [id, damage] of list(body.vehicles)) {
-      const v = vehicleById(room.world, id);
+    for (const [id, damage] of entries(body.vehicles)) {
+      const v = typeof id === 'string' ? vehicleById(room.world, id) : undefined;
       if (!v || v.state.hp <= 0) continue;
       v.state.hp = Math.max(0, v.state.hp - amount(damage));
       if (v.state.hp === 0) {
@@ -151,24 +163,24 @@ export const combatMethods = {
         for (const mate of crewOf(room.world, v.id)) this.kill(room, mate, mate.incarnation);
       }
     }
-    const target = (id: any) => {
-      const t = playerById(room.world, id);
+    const target = (id: unknown) => {
+      const t = typeof id === 'string' ? playerById(room.world, id) : undefined;
       return t?.life === 'alive' && !t.vehicle_id ? t : null;
     };
-    for (const [id, damage] of list(body.players)) {
+    for (const [id, damage] of entries(body.players)) {
       const t = target(id);
       if (!t) continue;
       t.health = Math.max(0, t.health - amount(damage));
       if (!t.health) this.kill(room, t, t.incarnation);
     }
     // Only an armour-piercing shell kills outright on a direct hit.
-    if (shot.weapon === 'ap')
-      for (const id of list(body.kills)) {
+    if (shot.weapon === 'ap' && Array.isArray(body.kills))
+      for (const id of body.kills.slice(0, 512)) {
         const t = target(id);
         if (t) this.kill(room, t, t.incarnation);
       }
   },
-  fire(this: any, room: Room, player: Pilot, body: Received) {
+  fire(this: CombatRules, room: Room, player: Pilot, body: Received) {
     const shots: unknown[] = Array.isArray(body.shots) ? body.shots : [body.shot],
       v = vehicleOf(room, player),
       seat = player.seat,
@@ -221,7 +233,7 @@ export const combatMethods = {
       revision: v.supplies.revision,
     };
   },
-  friendly(this: any, room: Room, player: Pilot, body: Received) {
+  friendly(this: CombatRules, room: Room, player: Pilot, body: Received) {
     requireGame(typeof body.shot === 'string' && body.shot.length <= 120, 'Impact invalide.');
     const rapid = body.shot.startsWith(player.id + ':rapid:');
     if (rapid ? !this.rapidImpactAllowed(room, player, body.shot) : player.mode === 'foot') return;

@@ -10,7 +10,7 @@ import type { Collider } from '../../engine/physics/oriented-collider.ts';
 // Physics of the vehicles nobody drives (src/vehicles/server/ecs-host.ts). The engine (a 4 MB WebAssembly
 // module) is loaded the first time a pilot leaves such an aircraft, and the decor's
 // triangles of a layout are built once per process (about 150 ms).
-let rapier: any = null;
+let rapier: typeof import('@dimforge/rapier3d-compat') | null = null;
 let rapierLoading: Promise<unknown> | null = null;
 export function physicsEngine() {
   rapierLoading ??= loadRapier(() => import('@dimforge/rapier3d-compat')).then(
