@@ -14,6 +14,7 @@ import type { WavePlan } from '../../waves/waves.ts';
 import type { Room } from '../../common/server/room.ts';
 import { groundPoses } from '../../creatures/server/ground-walk.ts';
 import { roomVehicles, updateState, vehicleById } from './room-vehicles.ts';
+import { occupantOf } from '../../player/server/room-players.ts';
 // Parked vehicles (the pilot left them): the room's physics world brings them to rest
 // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
 // a pilot are simulated; the others keep their state without any computation.
@@ -32,7 +33,7 @@ export const hostParked: RoomSystem<VehicleRules> = (world, _seconds, { game, ro
   const hosted = [];
   for (const vehicle of roomVehicles(world)) {
     if (!isHostedVehicle(world, vehicle.id)) continue;
-    if (vehicle.seats.has('pilot') || vehicle.state.hp <= 0) {
+    if (occupantOf(room.world, vehicle.id, 'pilot') || vehicle.state.hp <= 0) {
       unhostVehicle(world, vehicle.id);
       continue;
     }

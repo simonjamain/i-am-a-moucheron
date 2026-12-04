@@ -4,6 +4,7 @@ import { loadServerPhysics } from '../../office/server/office-physics.ts';
 import { DELIVERY_SPEED } from '../delivery.ts';
 import { dropParcel, parcels } from './deliveries.ts';
 import { stationList } from './stations.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 
 // A parcel falls under its parachute from where it was dropped, then becomes its item where it
 // lands, and leaves the room's world.
@@ -30,7 +31,7 @@ const [parcel] = parcels(room.world);
 assert.ok(parcel && parcel.y < height, 'it falls');
 assert.ok(!stationList(room.world).some((station) => station.kind === 'radar'));
 now += ((height + 0.01) / DELIVERY_SPEED) * 1000;
-for (const pilot of room.pilots.values()) pilot.seen = now;
+for (const pilot of roomPlayers(room.world)) pilot.seen = now;
 game.advance(room);
 assert.equal(parcels(room.world).length, 0, 'landed, it leaves the falling parcels');
 assert.equal(room.world.size, entities, 'the parcel left the world, its station entered it');

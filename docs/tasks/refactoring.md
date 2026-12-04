@@ -24,8 +24,9 @@ travaillent de façon cadrée.
 - `client.ts` et `game.ts` découpés en modules de domaine (`*-frame.ts` côté client,
   `*-methods.ts` et systèmes côté serveur) ; plus aucun domaine n'importe `app/`.
 - Corps des commandes typé `Received`, instantané typé `RoomSnapshot`.
-- Chaque salle a son monde ECS et son pas `ROOM_SCHEDULE` ; y sont des entités : engins (une
-  seule fiche par engin, `Hosted` quand la salle le simule), défenses au sol, armes lourdes en
+- Chaque salle a son monde ECS et son pas `ROOM_SCHEDULE` ; y sont des entités : joueurs (les
+  places ne sont écrites que sur eux), engins (une seule fiche par engin, `Hosted` quand la
+  salle le simule), défenses au sol, armes lourdes en
   vol, corps qui marchent (pont du bureau et purgatoire, âmes comprises), colis, insectes au sol.
 - Chaque salle avance par pas fixes de 1/30 s, menés par la boucle des salles du serveur ;
   une commande rattrape les pas dus avant d'agir ([serveur](../udp-server.md#état-en-mémoire)).
@@ -60,9 +61,14 @@ travaillent de façon cadrée.
 2. **Le serveur envoie l'état.** Il pousse l'instantané JSON de la salle à chaque connexion,
    et derrière la réponse d'une commande ([état poussé](../udp-server.md#état-poussé)).
    Reste, domaine par domaine, le monde ECS comme seule copie de l'état de la salle (fait :
-   défenses au sol, colis, postes d'équipement, armes lourdes, corps qui marchent, engins), puis ce qui bouge en colonnes
-   envoyées en binaire par deltas acquittés (`src/engine/ecs/ecs-replication.ts`), les
-   événements rares (construction, tir, livraison) en JSON fiable.
+   défenses au sol, colis, postes d'équipement, armes lourdes, corps qui marchent, engins,
+   joueurs). Ensuite :
+   - les nombres d'un joueur (vie, mode, incarnation, poste…) et son mouvement en colonnes ;
+     son état rapporté ne recopie plus la pose de l'engin qu'il pilote ;
+   - ce qui bouge en colonnes envoyées en binaire par deltas acquittés
+     (`src/engine/ecs/ecs-replication.ts`), qui remplace le relais binaire fait main du
+     mouvement des joueurs (`src/engine/net/motion-wire.ts`) : un seul mécanisme ; les
+     événements rares (construction, tir, livraison) en JSON fiable.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
    environ 500 `any` et 130 `Untyped` ; branches `kind ===` restantes, vers des tables ou des
    composants ; noms d'une lettre, module par module avec leur typage.
@@ -76,10 +82,6 @@ appels de dessin, taille des messages), puis optimiser.
   l'étape 2 les remplace.
 - Les pages de `docs/` citent encore des scripts de test supprimés (texte, pas des liens) : à
   reprendre en touchant leur domaine.
-- Les places d'un engin sont en double : `seats` sur sa fiche, `vehicle_id` et `seat` sur le
-  joueur. Une seule copie quand les joueurs deviendront des entités du serveur.
-- `shots` (tirs de mitrailleuse déjà comptés) est un ensemble que l'on modifie, sur la fiche
-  d'un engin : à sortir de la fiche avec les places.
 - `src/app/server/udp-native.test.mjs` a échoué deux fois sur la suite complète, sans trace ;
   ses ports sont sous la plage éphémère de Linux depuis. À surveiller.
 

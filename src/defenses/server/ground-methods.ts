@@ -1,4 +1,5 @@
 import { isInteger, isRequestToken, type Received } from '../../engine/net/received.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
@@ -43,13 +44,12 @@ export const groundMethods = {
       p.mode === 'flight' &&
       p.seat === 'pilot' &&
       vehicle?.type === 'castor' &&
-      vehicle.seats.get('pilot') === p.id &&
       vehicle.state.hp > 0;
     // Castor volant: its pilot and its three passengers drop constructions.
     const airborne =
       p.life === 'alive' &&
       vehicle?.type === 'flyingcastor' &&
-      vehicle.seats.get(p.seat ?? '') === p.id &&
+      p.seat !== null &&
       vehicle.state.hp > 0;
     requireGame(
       (p.life === 'alive' && p.mode === 'foot') || castor || airborne,
@@ -116,7 +116,7 @@ export const groundMethods = {
     // A removed fortification first gives back its post: its crew steps out, its slot retires.
     const post = request.action === 'remove' ? postOfStructure(r.world, request.target) : undefined;
     if (post !== undefined) {
-      for (const occupant of r.pilots.values())
+      for (const occupant of roomPlayers(r.world))
         if (
           occupant.life === 'alive' &&
           occupant.mode === 'turret' &&

@@ -220,8 +220,6 @@ export class RoomVehicle {
   readonly created: number;
   readonly state: VehicleState;
   readonly supplies: VehicleSupplies;
-  /** Player id by seat name. */
-  readonly seats = new Map<string, string>();
   /** The machine-gun shots already counted (a repeated report counts once). */
   readonly shots = new Set<string>();
   constructor(entity: Entity, vehicle: NewVehicle) {
@@ -311,7 +309,10 @@ export class RoomVehicle {
 }
 
 /** The vehicle as snapshots send it: its seats as a list, without the server's bookkeeping. */
-export const vehicleView = (vehicle: RoomVehicle): VehicleRecord => ({
+export const vehicleView = (
+  vehicle: RoomVehicle,
+  crew: readonly { id: string; seat: string | null }[],
+): VehicleRecord => ({
   id: vehicle.id,
   origin: vehicle.origin,
   room: vehicle.room,
@@ -320,7 +321,7 @@ export const vehicleView = (vehicle: RoomVehicle): VehicleRecord => ({
   ready: vehicle.ready,
   state: stateView(vehicle.state),
   supplies: suppliesView(vehicle.supplies),
-  seats: [...vehicle.seats].map(([seat, pilot]) => ({ vehicle: vehicle.id, seat, pilot })),
+  seats: crew.map((player) => ({ vehicle: vehicle.id, seat: player.seat!, pilot: player.id })),
   ...vehicle.armament,
 });
 

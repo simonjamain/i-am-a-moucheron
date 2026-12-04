@@ -6,6 +6,7 @@ import {
   isFiniteNumber,
   type Received,
 } from '../../engine/net/received.ts';
+import { crewOf, playerById } from '../../player/server/room-players.ts';
 // The commands a player sends to the room (Game.command): one handler per path. A handler
 // that answers at once returns { reply }; otherwise the room's state follows the reply.
 import type { Room } from '../../common/server/room.ts';
@@ -392,10 +393,8 @@ export const COMMANDS = {
         if (body.state && validMotion(body.state)) updateState(v.state, body.state);
         v.state.hp = 0;
         v.ready = 0;
-        for (const id of [...v.seats.values()]) {
-          const mate = room.pilots.get(id);
-          if (mate && mate !== player) game.kill(room, mate, mate.incarnation);
-        }
+        for (const mate of crewOf(room.world, v.id))
+          if (mate !== player) game.kill(room, mate, mate.incarnation);
       }
     }
     game.kill(room, player, body.incarnation);

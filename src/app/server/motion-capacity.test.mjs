@@ -3,18 +3,18 @@ import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL } from '../../engine/net/udp-protocol.ts';
 import { roomVehicles, stateView } from '../../vehicles/server/room-vehicles.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 
 const now = () => 100000;
 for (const count of [2, 39, 40, 50]) {
   const game = new Game({ now });
   for (let i = 0; i < count; i++) game.join({ code: 'MOTION50', name: 'Pilot ' + i });
   const room = game.rooms.get('MOTION50');
-  const player = [...room.pilots.values()][0];
+  const player = roomPlayers(room.world)[0];
   const vehicle = [...roomVehicles(room.world)][0];
   player.mode = 'flight';
   player.vehicle_id = vehicle.id;
   player.seat = 'pilot';
-  vehicle.seats.set('pilot', player.id);
   let relays = 0;
   const session = new GameSession(game, {
     now,

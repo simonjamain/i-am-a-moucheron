@@ -3,6 +3,7 @@ import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { applyPatch, diffValue } from '../../engine/net/snapshot-wire.ts';
+import { playerById } from '../../player/server/room-players.ts';
 
 const json = (v) => JSON.parse(JSON.stringify(v));
 
@@ -93,7 +94,7 @@ function pushed() {
 const joined = call('join', { code: 'PATCHED', name: 'Alpha' }).reply.body;
 const other = game.join({ code: 'PATCHED', name: 'Bravo' });
 const room = game.rooms.get('PATCHED');
-const me = room.pilots.get(joined.id);
+const me = playerById(room.world, joined.id);
 let patched = 0;
 function check(label, mutate) {
   mutate?.();
@@ -112,10 +113,14 @@ check('first pushed state');
 check('nothing changed');
 check(
   'other pilot moves',
-  () => (room.pilots.get(other.id).state = { ...room.pilots.get(other.id).state, p: [1, 2, 3] }),
+  () =>
+    (playerById(room.world, other.id).state = {
+      ...playerById(room.world, other.id).state,
+      p: [1, 2, 3],
+    }),
 );
 check('other pilot leaves the list', () => {
-  room.pilots.get(other.id).seen = now - 20000;
+  playerById(room.world, other.id).seen = now - 20000;
 });
 check('a new pilot arrives', () => game.join({ code: 'PATCHED', name: 'Charlie' }));
 check('mission starts', () => game.command('PATCHED', joined.id, 'start', {}));

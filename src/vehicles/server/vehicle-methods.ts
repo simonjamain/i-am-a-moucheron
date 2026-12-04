@@ -1,4 +1,5 @@
 import type { Received } from '../../engine/net/received.ts';
+import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import { servicedStations } from '../../economy/server/stations.ts';
 import type { Room } from '../../common/server/room.ts';
@@ -61,7 +62,8 @@ export const vehicleMethods = {
     room.starterAt ??= {};
     const used: Record<string, boolean> = {};
     for (const vehicle of roomVehicles(room.world))
-      if (vehicle.origin === 'starter' && vehicle.seats.size) vehicle.flown = true;
+      if (vehicle.origin === 'starter' && crewOf(room.world, vehicle.id).length)
+        vehicle.flown = true;
     for (const vehicle of roomVehicles(room.world))
       if (vehicle.origin === 'starter') used[vehicle.type] = vehicle.flown;
     for (const type of ['fighter', 'bomber', 'tank'])
@@ -260,7 +262,7 @@ export const vehicleMethods = {
     const body = this.base(r, p, request.ground);
     requireGame(body && vehicleAccess(baseWorld(body), v), 'Approchez-vous de cet appareil.');
     requireGame(isSeatOf(v.type, seat), 'Poste invalide.');
-    requireGame(!v.seats.has(seat), 'Ce poste est occupé.');
+    requireGame(!occupantOf(r.world, v.id, seat), 'Ce poste est occupé.');
     if (path === 'vehicle-select') {
       if (p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat) return;
       p.state.equipmentBoarding = null;
@@ -298,7 +300,7 @@ export const vehicleMethods = {
         room: room.code,
         vehicle: v.id,
         requester: player.id,
-        recipient: v.seats.get(body.seat) || null,
+        recipient: occupantOf(room.world, v.id, body.seat)?.id ?? null,
         from_seat: player.seat,
         to_seat: body.seat,
         created: this.now(),
@@ -326,17 +328,15 @@ export const vehicleMethods = {
       return;
     }
     const v = vehicleById(room.world, q.vehicle),
-      a = room.pilots.get(q.requester),
-      other = room.pilots.get(q.recipient);
+      a = playerById(room.world, q.requester),
+      other = playerById(room.world, q.recipient);
     requireGame(
       v &&
         a &&
-        v.seats.get(q.from_seat) === q.requester &&
-        (q.recipient ? v.seats.get(q.to_seat) === q.recipient : !v.seats.has(q.to_seat)),
+        occupantOf(room.world, v.id, q.from_seat) === a &&
+        occupantOf(room.world, v.id, q.to_seat)?.id === (q.recipient ?? undefined),
       'Postes modifiés : transfert annulé.',
     );
-    v.seats.delete(q.from_seat);
-    v.seats.delete(q.to_seat);
     this.assign(room, a, v, q.to_seat, q.id + ':' + a.id);
     if (other) this.assign(room, other, v, q.from_seat, q.id + ':' + other.id);
     q.status = 'completed';

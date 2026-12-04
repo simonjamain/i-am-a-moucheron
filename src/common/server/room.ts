@@ -15,7 +15,6 @@ import {
 } from '../../engine/ecs/ecs.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import { newArena, type Arena } from '../../office/walk-arena.ts';
-import type { Pilot } from '../../player/pilot.ts';
 import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
 import type { RoomState } from '../room-snapshot.ts';
 import type { Preparation } from '../../waves/preparation.ts';
@@ -87,7 +86,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     dollars: 0,
     rewardCount: 0,
     bank: newBank(),
-    pilots: new Map<string, Pilot>(),
     // Last motion index given (see Game.motionIndex).
     motionSequence: 0,
     requests: new Map<string, any>(),

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { advancePaidService } from './paid-service.ts';
 import { Game } from '../app/server/game.ts';
 import { applyGroundChange, structureList } from '../defenses/server/structures.ts';
+import { playerById } from '../player/server/room-players.ts';
 
 const station = { kind: 'refuel', x: 0, y: 0.01, z: 0 };
 // A wall as the paid service sees it: its values, and where it writes the repaired ones.
@@ -82,7 +83,7 @@ assert.equal(one.groundDefense.structures[0].hp, hp);
 game.snapshot(r);
 assert.equal(structureList(r.world)[0].hp, hp, 'no double repair for repeated snapshots');
 assert.equal(r.groundDefense.navigationRevision, 1, 'only the wall built on the floor');
-assert.equal(r.pilots.get(joined.id).id, joined.id);
+assert.equal(playerById(r.world, joined.id).id, joined.id);
 console.log(
   'Castor auto-repair: fixed stations, moving support, fairness, debt, room snapshots OK',
 );

@@ -17,6 +17,7 @@ import { solidQuery } from '../../../scripts/solid-harness.mjs';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 import { unhostVehicle } from '../../vehicles/server/ecs-host.ts';
 import { PlayerSoul, souls } from '../../purgatory/server/souls.ts';
+import { playerById, roomPlayers } from '../../player/server/room-players.ts';
 
 const app = createGameServer({
   portBegin: 22000,
@@ -106,7 +107,7 @@ try {
     bj = await b.request('join', { code: 'NATIVE', name: 'Bravo' });
   assert.equal(aj.status, 200);
   assert.equal(bj.status, 200);
-  assert.equal(app.game.rooms.get('NATIVE').pilots.size, 2);
+  assert.equal(roomPlayers(app.game.rooms.get('NATIVE').world).length, 2);
   const roomSnapshot = aj.body.snapshot;
   // The room-wide debug switch travels over UDP (separate room: exiting resets it).
   const debugClient = await client();
@@ -139,7 +140,7 @@ try {
   );
   await until(() => b.packets.length > 0);
   // Batches name the sender by its motion index in the room (src/engine/net/motion-wire.ts).
-  const alpha = app.game.rooms.get('NATIVE').pilots.get(aj.body.id);
+  const alpha = playerById(app.game.rooms.get('NATIVE').world, aj.body.id);
   assert.equal(b.packets[0].peer, alpha.motionIndex);
   assert.ok(b.packets[0].key, 'the first state of a peer goes whole');
   a.motion.sendMessage(
@@ -169,7 +170,7 @@ try {
   assert.equal(snap.body.pilots.find((pilot) => pilot.id === aj.body.id).life, 'dead');
   const gameRoom = app.game.rooms.get('NATIVE'),
     bomber = [...roomVehicles(gameRoom.world)].find((v) => v.type === 'bomber');
-  app.game.assign(gameRoom, gameRoom.pilots.get(bj.body.id), bomber, 'pilot', null);
+  app.game.assign(gameRoom, playerById(gameRoom.world, bj.body.id), bomber, 'pilot', null);
   // Place the airborne fixture clear of the pad furniture, so a 1 ms clock
   // advance cannot legitimately consume the bomb before this snapshot assertion.
   bomber.state.p = [2, 2, 2];
@@ -185,7 +186,7 @@ try {
     29,
   );
   assert.ok(bomb.body.ordnance.some((p) => p.shot === 'native-bomb'));
-  const person = gameRoom.pilots.get(bj.body.id);
+  const person = playerById(gameRoom.world, bj.body.id);
   app.game.release(gameRoom, person);
   person.mode = 'foot';
   gameRoom.dollars = 100;
@@ -263,7 +264,7 @@ try {
     assert.equal(resumed.status, 200, JSON.stringify(resumed.body));
     assert.equal(resumed.body.id, pilot, 'the same pilot is resumed');
     assert.equal(resumed.body.resumed, true);
-    assert.equal(resumeRoom.pilots.size, 1, 'no second pilot is created');
+    assert.equal(roomPlayers(resumeRoom.world).length, 1, 'no second pilot is created');
     await until(() => !first.commands.isOpen(), 5000);
     assert.equal((await second.nextState()).status, 200);
     const intruder = await client();
@@ -273,7 +274,7 @@ try {
       resume: pilot,
     });
     assert.equal(refused.status, 410, 'a wrong identity key cannot resume');
-    assert.equal(resumeRoom.pilots.size, 1);
+    assert.equal(roomPlayers(resumeRoom.world).length, 1);
     second.pc.close();
     await until(
       () => ![...app.connections].some((c) => c.session.player?.id === pilot && !c.session.closed),
@@ -293,8 +294,8 @@ try {
   );
   // New vehicles share the same native UDP sessions and command leases.
   await a.request('reset');
-  const driver = gameRoom.pilots.get(aj.body.id),
-    operator = gameRoom.pilots.get(bj.body.id);
+  const driver = playerById(gameRoom.world, aj.body.id),
+    operator = playerById(gameRoom.world, bj.body.id);
   const helicopter = app.game.createVehicle(gameRoom, 'helicopter');
   helicopter.state.p = [2, 2, 2];
   helicopter.state.q = [0, 0, 0, 1];

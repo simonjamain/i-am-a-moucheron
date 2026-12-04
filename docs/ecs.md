@@ -16,6 +16,11 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
   déclare ce qu'il demande à `game` (`StructureRules`…), et le compilateur vérifie que `Game`
   le fournit quand `ROOM_SCHEDULE` l'ajoute.
   Une salle fermée ou relancée rend ses emplacements (`closeRoomWorld`, `clear`). Il porte :
+  - les joueurs de la salle (`src/player/server/room-players.ts` : `Player` vers leur fiche, un
+    `Pilot`). Leur identifiant mène à leur fiche (`playerById`), `roomPlayers` les rend dans
+    leur ordre d'arrivée. Où un joueur est assis n'est écrit que sur lui (`vehicle_id`,
+    `seat`) : l'équipage d'un engin se lit sur ses joueurs (`crewOf`, `occupantOf`). Une salle
+    relancée remet ses joueurs dans son nouveau monde ;
   - les engins de la salle (`src/vehicles/server/room-vehicles.ts` : `VehicleId`, et `Vehicle`
     vers leur fiche, un `RoomVehicle` ; `Hosted` quand la physique de la salle les simule). Ce
     qui change vit dans leurs colonnes, la seule copie : pose et vitesses (`Transform`,
@@ -28,7 +33,9 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     colonnes comme des propriétés ; son état (`VehicleState`) garde aussi ce que rapportent le
     pilote ou la physique (moteur, direction, remorque, posé…) ; on le change (`updateState`,
     `replaceState`), on ne le remplace jamais. Les instantanés en envoient une vue
-    (`vehicleView`, `stateView`, `suppliesView`). Leur identifiant mène à leur entité
+    (`vehicleView` avec son équipage, `stateView`, `suppliesView`). Les tirs de mitrailleuse
+    déjà comptés (`shots`, pour qu'un rapport répété ne compte qu'une fois) restent un ensemble
+    d'identifiants sur la fiche, propre au serveur. Leur identifiant mène à leur entité
     (`vehicleById`), et `roomVehicles` les rend dans leur ordre d'arrivée ;
   - les défenses au sol, dont le monde est la seule copie (`src/defenses/server/structures.ts`) :
     `Structure` pour ce qu'est la construction et où, `Durability` (points de vie) et `Magazine`

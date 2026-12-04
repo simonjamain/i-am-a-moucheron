@@ -57,7 +57,8 @@ export interface OrdnanceVehicle {
   supplies: { sequence: number };
   rocketSide?: number;
   proximity?: number;
-  seats?: { get?: (seat: string) => unknown };
+  /** The player in the copilot's seat (the server's record only). */
+  copilot?: string;
   missileOccupation?: unknown;
 }
 export interface OrdnanceRequest {
@@ -145,7 +146,7 @@ export function createOrdnance({
     proximity: weapon === 'proximity' ? clampProximity(vehicle.proximity ?? 5) : undefined,
     radiusFactor: weapon === 'bomb' && isBomber(vehicle.type) ? 2 : 1,
     shooter,
-    occupation: vehicle.seats?.get?.('copilot') === shooter ? vehicle.missileOccupation : undefined,
+    occupation: vehicle.copilot === shooter ? vehicle.missileOccupation : undefined,
     p,
     v,
     age: 0,

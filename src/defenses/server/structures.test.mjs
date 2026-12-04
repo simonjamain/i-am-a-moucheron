@@ -19,6 +19,7 @@ import { Magazine } from '../../common/server/components.ts';
 import { slots } from '../../engine/ecs/ecs.ts';
 import { groundPoses } from '../../creatures/server/ground-walk.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 
 let now = 100000;
 const game = new Game({ now: () => now });
@@ -110,4 +111,8 @@ assert.equal(sent().kind, 'retired');
 assert.equal(game.snapshot(room).equipment.length, slot + 1);
 
 game.resetRoom(room);
-assert.equal(room.world.size, 0, 'a restarted room starts from an empty world');
+assert.equal(
+  room.world.size,
+  roomPlayers(room.world).length,
+  'a restarted room starts from its players alone',
+);

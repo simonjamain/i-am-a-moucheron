@@ -1,4 +1,5 @@
 import type { Received } from '../../engine/net/received.ts';
+import { playerById } from '../../player/server/room-players.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype).
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
@@ -27,7 +28,7 @@ export const purgatoryMethods = {
       bodies = walkersOf(room.world, InPurgatory);
     // A player's soul shows the player's life.
     for (const body of bodies)
-      if (body.kind === 'player') body.health = room.pilots.get(body.entity!)?.health ?? 100;
+      if (body.kind === 'player') body.health = playerById(room.world, body.entity!)?.health ?? 100;
     a.obstacles = VIP_LANE;
     a.saintDown = !!room.staff?.saint.down;
     a.vipClosed = !!room.staff?.vipGuard.down;

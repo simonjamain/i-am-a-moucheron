@@ -14,6 +14,8 @@ import {
 } from '../../engine/net/snapshot-wire.ts';
 import type { WireSnapshot, WireState } from '../../engine/net/snapshot-wire.ts';
 import type { MotionState } from '../../engine/net/network.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
+import type { GameWorld } from '../../engine/ecs/ecs.ts';
 
 /** Room and pilot identifying this connection once joined. */
 export interface SessionPlayer {
@@ -44,7 +46,7 @@ export type SessionJoinReply = {
 /** Room state fields this session touches. */
 export interface SessionRoom {
   touched: number;
-  pilots: { size: number };
+  world: GameWorld;
 }
 /** Pilot state fields this session reads or touches. */
 export interface SessionPilot {
@@ -370,7 +372,7 @@ export class GameSession {
       this.game.sync(r, p, { mode: p.mode, state: m.state, ground: m.state.ground });
       // Large rooms cannot afford 20 broadcasts/s × every sender × every peer.
       // Process every accepted state but halve only the lossy relay rate at 40+ pilots.
-      if (r.pilots.size < 40 || m.seq % 2 === 0)
+      if (roomPlayers(r.world).length < 40 || m.seq % 2 === 0)
         this.relay(this.player, {
           peer: p.motionIndex,
           seq: m.seq,
