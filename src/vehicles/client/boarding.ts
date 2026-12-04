@@ -1,4 +1,5 @@
 import type { AircraftFire } from '../../combat/aircraft-fire.ts';
+import type { RoomApi } from '../../engine/net/room-command.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { BodyMotion } from '../../office/walk-arena.ts';
@@ -58,10 +59,10 @@ export interface BoardingContext {
   readonly selfSoul: () => WalkBody | undefined;
   readonly selfBase: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly accept: (reply: any, force?: any) => void;
+  readonly accept: (reply: unknown, force?: boolean) => void;
   aimedPost: Untyped;
   readonly aircraftFire: AircraftFire;
-  readonly api: (path: any, body: any) => Promise<any>;
+  readonly api: RoomApi;
   baseArena: Untyped;
   readonly bedUI: BedUI<RoomSnapshot>;
   boardingBusy: boolean;

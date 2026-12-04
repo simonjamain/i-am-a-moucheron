@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { RoomApi } from '../../engine/net/room-command.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { BodyMotion } from '../../office/walk-arena.ts';
@@ -46,10 +47,10 @@ export interface EconomyFrameContext {
   readonly clientWorld: GameWorld;
   readonly selfSoul: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly accept: (reply: any, force?: any) => void;
+  readonly accept: (reply: unknown, force?: boolean) => void;
   activeTransfer: Untyped;
   // Purchases and placement
-  readonly api: (path: any, body: any) => Promise<any>;
+  readonly api: RoomApi;
   readonly bankUI: BankUI;
   readonly bedUI: BedUI<RoomSnapshot>;
   readonly beginBoardingFeedback: (kind: any, seat: any) => InteractionHandle;

@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { RoomApi } from '../../engine/net/room-command.ts';
 import { OnDeck, walkerOfPlayer } from '../../office/walk-arena.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { LocalMotion } from '../../vehicles/client/boarding.ts';
@@ -13,7 +14,13 @@ import type { FleetView } from '../../vehicles/client/fleet-view.ts';
 import type { MissileExhaust } from '../missile-exhaust.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import type { Untyped } from '../../common/types.ts';
+import type { HeavyProjectile, HeavyWorld } from '../heavy-sim.ts';
+import type { Launch } from '../ordnance.ts';
+import type { MotionState } from '../../engine/net/network.ts';
+import type { SnapshotVehicleRecord } from '../../common/room-snapshot.ts';
+import type { ReloadVehicle } from './reload-hud.ts';
 import { HEAVY } from '../armament.ts';
+import { isKeyOf } from '../../engine/net/received.ts';
 import { MAP } from '../../common/scale.ts';
 import * as THREE from 'three/webgpu';
 import { availableShell } from '../armament.ts';
@@ -30,18 +37,20 @@ export interface HeavyWeaponsContext {
   readonly SHELL_COLORS: {
     [key: string]: string;
   };
-  readonly accept: (reply: any, force?: any) => void;
-  readonly api: (path: any, body: any) => Promise<any>;
-  baseArena: Untyped;
+  readonly accept: (reply: unknown, force?: boolean) => void;
+  readonly api: RoomApi;
+  /** The office deck's arena, once received. */
+  readonly baseArena: unknown;
   readonly canCapture: () => boolean;
   clockOffset: number;
   readonly controlFocus: ControlFocus;
   readonly currentRoster: () => WaveEnemy[];
-  readonly detonateLocalMissile: (projectile: any) => void;
-  readonly displayedShots: () => any[];
+  readonly detonateLocalMissile: (projectile: HeavyProjectile) => void;
+  readonly displayedShots: () => (HeavyProjectile | Launch)[];
   readonly fleet: FleetView;
   readonly groundMotion: GroundMotionTrack;
-  readonly gunKicks: Map<any, any>;
+  /** When each vehicle's gun last recoiled (performance.now ms). */
+  readonly gunKicks: Map<string, number>;
   id: string;
   joined: boolean;
   readonly keys: Record<string, boolean>;
@@ -49,18 +58,22 @@ export interface HeavyWeaponsContext {
   localKills: Set<number>;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  readonly localShots: Map<any, any>;
+  /** The player's own heavy projectiles in flight, by shot. */
+  readonly localShots: Map<string, HeavyProjectile>;
   readonly makeBomb: () => THREE.Group<THREE.Object3DEventMap>;
   me: Untyped;
   readonly missileExhaust: MissileExhaust;
   readonly notify: (message: string, seconds?: number) => void;
-  readonly ordnanceModels: Map<any, any>;
-  readonly predictedReadyAt: (vehicle: Untyped, weapon: string) => any;
-  readonly predictedReloads: Map<any, any>;
-  readonly reloadKey: (vehicle: Untyped, weapon: string) => string;
+  /** The model drawn for each heavy projectile in flight, by shot. */
+  readonly ordnanceModels: Map<string, THREE.Object3D>;
+  readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
+  readonly predictedReloads: Map<string, number>;
+  readonly reloadKey: (vehicle: { id: string }, weapon: string) => string;
   readonly reloadNow: () => number;
-  readonly remoteMotion: (pilot: Untyped) => any;
-  readonly rocketSides: Map<any, any>;
+  /** Where another player is now, from its motion track (or the state it reported). */
+  readonly remoteMotion: (pilot: { id: string; state: object }) => MotionState;
+  /** The rail of each helicopter's last rocket (-1 or 1). */
+  readonly rocketSides: Map<string, number>;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   readonly serverClock: ServerClock;
   shotSequence: number;
@@ -77,7 +90,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     for (const shot of ctx.localShots.values())
       if (shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id) return shot;
     return ctx.snap?.ordnance?.find(
-      (s: any) => s.weapon === 'missile' && s.vehicle === ctx.localPlayer.vehicle?.id,
+      (shot) => shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id,
     );
   }
   function useHeliMissile() {
@@ -86,7 +99,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     // Only its shooter detonates a missile, where it is now.
     if (ctx.localShots.get(missile.shot) === missile) ctx.detonateLocalMissile(missile);
   }
-  function nextHeavyTime(vehicle: any, weapon: any) {
+  function nextHeavyTime(vehicle: ReloadVehicle & { id: string }, weapon: string) {
     return heavyReadyAt(
       vehicle,
       weapon,
@@ -97,7 +110,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
   function launchVehicle() {
     // The pose the shooter sees: its own aircraft, or the pilot's as displayed.
     const pilot = ctx.localPlayer.vehicle.seats?.find?.(
-      (seat: any) => seat.seat === 'pilot',
+      (seat: { seat: string; pilot?: string | null }) => seat.seat === 'pilot',
     )?.pilot;
     const motion =
       ctx.localPlayer.seat === 'pilot'
@@ -123,12 +136,12 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       proximity: ctx.localPlayer.mobileProximity,
     };
   }
-  function launchLocal(projectile: any) {
+  function launchLocal(projectile: HeavyProjectile) {
     projectile.bonus *= ctx.snap?.balance?.damage ?? 1;
     ctx.localShots.set(projectile.shot, projectile);
     return projectile;
   }
-  function noteTankShot(vehicleId: any, shot: any, aim: any, atMs: any) {
+  function noteTankShot(vehicleId: string, shot: string, aim: number[], atMs: number) {
     if (ctx.kickSeen.has(shot)) return;
     ctx.kickSeen.add(shot);
     if (ctx.kickSeen.size > 400) ctx.kickSeen.delete(ctx.kickSeen.values().next().value);
@@ -137,7 +150,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     if (ctx.localPlayer.vehicle?.id === vehicleId && ctx.localPlayer.seat === 'pilot')
       ctx.fleet.kick(aim);
   }
-  async function fireHeavy(weapon: any = null) {
+  async function fireHeavy(weapon: string | null = null) {
     const snap = ctx.snap;
     if (
       !ctx.joined ||
@@ -164,7 +177,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
             : null;
     if (
       !weapon ||
-      !HEAVY[weapon as keyof typeof HEAVY] ||
+      !isKeyOf(HEAVY, weapon) ||
       (ctx.localPlayer.vehicle.supplies.ammo[weapon] || 0) < 1
     )
       return;
@@ -227,13 +240,13 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     }
   }
   // What this shooter's browser sees, for its own shells.
-  function heavyWorld() {
+  function heavyWorld(): HeavyWorld {
     const kills = new Set(ctx.snap?.kills || []);
     for (const localKill of ctx.localKills) kills.add(localKill);
     const roster = ctx.currentRoster(),
-      cache = new Map();
-    const pose = (v: any) => {
-      const pilot = v.seats?.find?.((seat: any) => seat.seat === 'pilot')?.pilot;
+      cache = new Map<number, ReturnType<typeof swarmFrame>>();
+    const pose = (v: SnapshotVehicleRecord) => {
+      const pilot = v.seats.find((seat) => seat.seat === 'pilot')?.pilot;
       const motion =
         pilot === ctx.id && ctx.localPlayer.seat === 'pilot'
           ? { p: ctx.me.position.toArray(), q: ctx.me.quaternion.toArray() }
@@ -242,7 +255,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
             : v.state;
       return { id: v.id, type: v.type, state: { p: motion.p, q: motion.q, hp: v.state.hp } };
     };
-    const players = [];
+    const players: { id: string; p: number[] }[] = [];
     for (const p of ctx.snap?.pilots || []) {
       if (p.life !== 'alive' || p.vehicle_id) continue;
       if (p.mode === 'turret') {
@@ -258,11 +271,11 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     }
     return {
       // Boxes and props (their triangles once the decor world exists), in Rapier (solid-query.ts).
-      solidSegment: (a: any, b: any) => ctx.solids()?.segment(a, b) ?? null,
-      solidNearest: (point: any, radius: any) => ctx.solids()?.nearest(point, radius) ?? null,
+      solidSegment: (from, to) => ctx.solids()?.segment(from, to) ?? null,
+      solidNearest: (point, radius) => ctx.solids()?.nearest(point, radius) ?? null,
       roster,
-      killed: (index: any) => kills.has(index),
-      frames: (time: any, projectile: any) => {
+      killed: (index) => kills.has(index),
+      frames: (time, projectile) => {
         if (ctx.snap?.phase !== 'combat' || projectile.wave !== ctx.snap.wave) return [];
         const at = Math.round(time / 50) * 50;
         if (!cache.has(at))
@@ -270,27 +283,27 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
             at,
             swarmFrame(roster, (at - ctx.snap.started) / 1000, ctx.groundMotion.sample(at)),
           );
-        return cache.get(at);
+        return cache.get(at)!;
       },
       vehicles: (ctx.snap?.vehicles || []).map(pose),
       players,
       equipment: ctx.snap?.equipment || [],
-      guidance: (projectile: any) =>
+      guidance: (projectile) =>
         projectile.shooter === ctx.id &&
         ctx.localPlayer.vehicle?.id === projectile.vehicle &&
         ctx.localPlayer.seat === 'copilot' &&
         !ctx.localPlayer.respawnAt
           ? ctx.weaponDirection().toArray()
           : null,
-      missileLost: (projectile: any) => {
-        const v = ctx.snap?.vehicles.find((x: any) => x.id === projectile.vehicle);
+      missileLost: (projectile) => {
+        const v = ctx.snap?.vehicles.find((vehicle) => vehicle.id === projectile.vehicle);
         return !v || v.state.hp <= 0;
       },
     };
   }
-  function updateOrdnance(deltaSeconds: any) {
-    const active = new Set();
-    const exhaustPositions = new Map();
+  function updateOrdnance(deltaSeconds: number) {
+    const active = new Set<string>();
+    const exhaustPositions = new Map<string, THREE.Vector3>();
     ctx.updateLocalHeavy();
     for (const shot of ctx.displayedShots()) {
       active.add(shot.shot);
@@ -334,11 +347,11 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
         const hasExhaust = ctx.missileExhaust.emitters.has(id);
         ctx.missileExhaust.detach(id);
         ctx.scene.remove(model);
-        model.traverse((o: any) => {
-          if (!hasExhaust || o === model) {
-            o.geometry?.dispose();
-            o.material?.dispose();
-          }
+        model.traverse((part) => {
+          if (hasExhaust && part !== model) return;
+          const mesh = part as Partial<THREE.Mesh>;
+          mesh.geometry?.dispose();
+          (mesh.material as THREE.Material | undefined)?.dispose();
         });
         ctx.ordnanceModels.delete(id);
       }

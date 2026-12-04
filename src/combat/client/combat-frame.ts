@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { EmitBullet } from './gunfire.ts';
+import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import { deckWalker } from '../../office/base.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { SkyHit } from '../sky-targets.ts';
@@ -12,7 +14,12 @@ import type { ServerClock } from '../../engine/net/server-clock.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { FleetView } from '../../vehicles/client/fleet-view.ts';
 import type { CombatEffects } from '../combat.ts';
-import type { Untyped } from '../../common/types.ts';
+import type { Launch } from '../ordnance.ts';
+import type { Pilot } from '../../player/pilot.ts';
+import type { MotionState } from '../../engine/net/network.ts';
+import type { RoomCommandError } from '../../engine/net/room-command.ts';
+import type { SolidTarget } from '../../creatures/insect-hits.ts';
+import type { HeavyImpactPoint, HeavyProjectile, HeavyReport, HeavyWorld } from '../heavy-sim.ts';
 import { HEAVY } from '../armament.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -30,94 +37,67 @@ import { spreadDirection } from '../combat.ts';
 import { stepHeavy } from '../heavy-sim.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
+/** What a defence's rapid fire report gets back: the rounds the server accepted, its ammunition. */
+interface RapidFireReply {
+  accepted: string[];
+  ammo: number;
+  at: number;
+}
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface CombatFrameContext {
   readonly clientWorld: GameWorld;
   readonly SKID_REPORT_MS: number;
-  readonly action: (path: any, extra?: any) => Promise<boolean>;
-  readonly api: (path: any, body: any) => Promise<any>;
-  baseArena: Untyped;
-  readonly basePeople: Map<any, any>;
+  readonly action: RoomAction;
+  readonly api: RoomApi;
+  /** The office deck's arena, once received. */
+  readonly baseArena: unknown;
+  readonly basePeople: Map<string, THREE.Object3D>;
   readonly bloodEffects: BloodEffects;
   readonly camera: THREE.PerspectiveCamera;
   clockOffset: number;
   readonly combatEffects: CombatEffects;
   readonly currentRoster: () => WaveEnemy[];
-  readonly effectSeen: Set<string>;
-  readonly emitBullet: (
-    pos: any,
-    dir: any,
-    color: any,
-    owned: any,
-    aa: any,
-    launch?: any,
-    muzzleNode?: any,
-    silent?: any,
-    tag?: any,
-  ) => any;
-  readonly fallEnemy: (enemy: any) => void;
+  readonly effectSeen: Set<unknown>;
+  readonly emitBullet: EmitBullet;
+  readonly fallEnemy: (enemy: number) => void;
   readonly fleet: FleetView;
-  frameTargets: Untyped[] | null;
-  /** Model of the vehicle this player flies or drives. */
+  frameTargets: CombatTarget[] | null;
   readonly groundDefenseUI: GroundDefenseUI;
-  readonly gunKicks: Map<any, any>;
-  readonly heavyWorld: () => {
-    solidSegment: (
-      from: any,
-      to: any,
-    ) => {
-      t: number;
-      normal: [number, number, number];
-    } | null;
-    solidNearest: (point: any, radius: any) => number | null;
-    roster: WaveEnemy[];
-    killed: (index: any) => boolean;
-    frames: (time: any, projectile: any) => any;
-    vehicles: {
-      id: any;
-      type: any;
-      state: {
-        p: any;
-        q: any;
-        hp: any;
-      };
-    }[];
-    players: {
-      id: string;
-      p: number[];
-    }[];
-    equipment: EquipmentStation[];
-    guidance: (projectile: any) => THREE.Vector3Tuple | null;
-    missileLost: (projectile: any) => boolean;
-  };
+  /** When each vehicle's gun last recoiled (performance.now ms). */
+  readonly gunKicks: Map<string, number>;
+  readonly heavyWorld: () => HeavyWorld;
   readonly hitEffects: HitEffects;
   id: string;
   readonly kickSeen: Set<unknown>;
   localEnemyDamage: Map<number, number>;
   localKills: Set<number>;
-  readonly localShots: Map<any, any>;
+  /** The player's own heavy projectiles in flight, by shot. */
+  readonly localShots: Map<string, HeavyProjectile>;
   nextRapidImpactReport: number;
-  // Arenas
-  readonly noteTankShot: (vehicleId: any, shot: any, aim: any, atMs: any) => void;
+  readonly noteTankShot: (vehicleId: string, shot: string, aim: number[], atMs: number) => void;
   readonly notify: (message: string, seconds?: number) => void;
-  readonly predictedReloads: Map<any, any>;
-  readonly rapidImpacts: any[];
+  readonly predictedReloads: Map<string, number>;
+  /** Rapid DCA impacts waiting to be reported, in order. */
+  readonly rapidImpacts: object[];
   readonly recentSkids: {
     at: number;
     entry: number[];
   }[];
   readonly reloadNow: () => number;
-  readonly remoteFlights: Map<any, any>;
-  readonly remoteMotion: (pilot: Untyped) => any;
-  readonly reportSkyHits: (shot: any, targets: any) => void;
+  /** Other players' heavy projectiles, flown here from their launch record. */
+  readonly remoteFlights: Map<string, Launch>;
+  readonly remoteMotion: (pilot: Pilot) => MotionState;
+  readonly reportSkyHits: (shot: unknown, targets: SkyHit[]) => void;
   readonly serverClock: ServerClock;
-  readonly skyBlastHits: (point: any, radius: any) => SkyHit[];
+  readonly skyBlastHits: (point: THREE.Vector3, radius: number) => SkyHit[];
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
-  stations: Untyped[];
+  stations: EquipmentStation[];
   readonly stepProjectileSlice: (deltaSeconds: number) => void;
-  readonly turrets: any[];
+  readonly turrets: THREE.Object3D[];
 }
+/** A vehicle or a player rounds and shells can hit. */
+export type CombatTarget = SolidTarget<{ vehicle?: string; target?: string }>;
 
 export function createCombatFrame(ctx: CombatFrameContext) {
   function ownMissileMotion() {
@@ -126,13 +106,13 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     return undefined;
   }
   function fireRapidDca(
-    station: any,
-    gun: any,
-    direction: any,
-    deltaSeconds: any,
-    interval: any,
-    firing: any,
-    owned: any,
+    station: EquipmentStation,
+    gun: THREE.Object3D,
+    direction: THREE.Vector3,
+    deltaSeconds: number,
+    interval: number,
+    firing: boolean,
+    owned: boolean,
   ) {
     const snap = ctx.snap;
     if (!snap) return;
@@ -182,7 +162,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     state.pendingRounds = (state.pendingRounds || 0) + shots.size;
     const incarnation = pilotOf(ctx.snap, ctx.id)?.incarnation;
     const epoch = snap.base.epoch;
-    function resolveRounds(accepted: any) {
+    function resolveRounds(accepted: readonly string[]) {
       for (const [shot, authorization] of shots) {
         authorization.accepted = ctx.snap?.base?.epoch === epoch && accepted.includes(shot);
         if (authorization.accepted) authorization.impact?.();
@@ -190,17 +170,24 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     }
     ctx
       .api('fixed-dca-fire', { station: station.slot, shots: [...shots.keys()], incarnation })
-      .then(({ accepted, ammo, at }: any) => {
+      .then((reply) => {
+        const { accepted, ammo, at } = reply as RapidFireReply;
         if (!(state.rapidReserve?.at > at)) state.rapidReserve = { ammo, at };
         resolveRounds(accepted);
       })
-      .catch((error: any) => {
+      .catch((error: RoomCommandError) => {
         resolveRounds([]);
         ctx.notify(error.message, 2);
       })
       .finally(() => (state.pendingRounds -= shots.size));
   }
-  function damageEnemy(enemy: any, amount: any, shot: any, point: any, report: any = ctx.action) {
+  function damageEnemy(
+    enemy: number,
+    amount: number,
+    shot: string,
+    point: THREE.Vector3,
+    report: (path: string, body: object) => unknown = ctx.action,
+  ) {
     if (ctx.localKills.has(enemy)) return;
     const profile = ctx.currentRoster()[enemy];
     const snap = ctx.snap;
@@ -218,7 +205,13 @@ export function createCombatFrame(ctx: CombatFrameContext) {
       if (profile.type !== 'midge') ctx.notify(profile.name + ' intercepté', 0.7);
     } else ctx.sound.play('ricochet', point, { ref: 10 });
   }
-  function remoteShotCount(model: any, role: any, deltaSeconds: any, interval: any, firing: any) {
+  function remoteShotCount(
+    model: THREE.Object3D,
+    role: string,
+    deltaSeconds: number,
+    interval: number,
+    firing: boolean,
+  ) {
     model.userData.remoteCooldowns ??= new Map();
     const result = advanceAutomaticFire(
       model.userData.remoteCooldowns.get(role) || 0,
@@ -229,23 +222,25 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     model.userData.remoteCooldowns.set(role, result.cooldown);
     return result.shots;
   }
-  function skidReport(now: any) {
+  function skidReport(now: number) {
     while (ctx.recentSkids.length && now - ctx.recentSkids[0].at > ctx.SKID_REPORT_MS)
       ctx.recentSkids.shift();
-    return ctx.recentSkids.length ? ctx.recentSkids.slice(-8).map((k: any) => k.entry) : undefined;
+    return ctx.recentSkids.length ? ctx.recentSkids.slice(-8).map((skid) => skid.entry) : undefined;
   }
   // Tracer, muzzle flash and recoil of one automatic-turret round, from its real muzzle.
-  function sentryShotVisual(sentry: any, target: any, fallback: any, silent: any) {
+  function sentryShotVisual(
+    sentry: string,
+    target: number[] | undefined,
+    fallback: number[] | undefined,
+    silent: boolean,
+  ) {
     const shot = ctx.groundDefenseUI.sentryShot(sentry, target);
-    if (!shot && !fallback) return;
-    const origin = shot?.position || new THREE.Vector3().fromArray(fallback);
+    const origin = shot?.position ?? (fallback && new THREE.Vector3().fromArray(fallback));
+    const aim = target ?? fallback;
     const direction =
-      shot?.direction ||
-      new THREE.Vector3()
-        .fromArray(target || fallback)
-        .sub(origin)
-        .normalize();
-    if (direction.lengthSq() > 0) {
+      shot?.direction ??
+      (aim && origin && new THREE.Vector3().fromArray(aim).sub(origin).normalize());
+    if (origin && direction && direction.lengthSq() > 0) {
       ctx.emitBullet(origin, direction, TRACER_COLOR, false, false, null, null, silent);
       ctx.combatEffects.muzzle(origin, direction);
     }
@@ -272,14 +267,14 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     }
     return out;
   }
-  function queueRapidImpact(_path: any, impact: any) {
+  function queueRapidImpact(_path: string, impact: object) {
     ctx.rapidImpacts.push(impact);
   }
-  function flushRapidImpacts(now: any) {
+  function flushRapidImpacts(now: number) {
     if (!ctx.rapidImpacts.length || now < ctx.nextRapidImpactReport) return;
     ctx.nextRapidImpactReport = now + 50;
     const impacts = ctx.rapidImpacts.splice(0, 16);
-    ctx.api('fixed-dca-impacts', { impacts }).catch((error: any) => {
+    ctx.api('fixed-dca-impacts', { impacts }).catch((error: RoomCommandError) => {
       if (error.status === 429 && ctx.rapidImpacts.length < 64)
         ctx.rapidImpacts.unshift(...impacts);
       else ctx.notify(error.message, 2);
@@ -304,7 +299,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     }
     return ctx.frameTargets;
   }
-  function stepProjectiles(deltaSeconds: any) {
+  function stepProjectiles(deltaSeconds: number) {
     ctx.frameTargets = null;
     const n = Math.max(1, Math.ceil(deltaSeconds * 120));
     for (let i = 0; i < n; i++) ctx.stepProjectileSlice(deltaSeconds / n);
@@ -316,7 +311,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     const now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
     for (const record of snap.ordnance) {
       if (ctx.kickSeen.has(record.shot)) continue;
-      const owner = snap.vehicles.find((vehicle: any) => vehicle.id === record.vehicle);
+      const owner = snap.vehicles.find((vehicle) => vehicle.id === record.vehicle);
       if (
         owner?.type !== 'tank' ||
         !HEAVY[record.weapon as keyof typeof HEAVY] ||
@@ -328,20 +323,20 @@ export function createCombatFrame(ctx: CombatFrameContext) {
       else {
         const n = Math.hypot(...record.v) || 1;
         ctx.noteTankShot(
-          record.vehicle,
+          owner.id,
           record.shot,
-          record.v.map((x: any) => x / n),
+          record.v.map((component) => component / n),
           performance.now() - Math.max(0, age),
         );
       }
     }
   }
-  function gunRecoilFor(vehicleId: any) {
+  function gunRecoilFor(vehicleId: string) {
     const at = ctx.gunKicks.get(vehicleId);
     return at === undefined ? 0 : recoilAmount((performance.now() - at) / 1000);
   }
   // Local effects of an own impact, at once; the server confirms for others.
-  function showHeavyImpact(report: any) {
+  function showHeavyImpact(report: HeavyReport) {
     ctx.effectSeen.add(report.shot);
     const point = new THREE.Vector3().fromArray(report.p);
     if (report.kind === 'piercing') ctx.hitEffects.burst(point, ctx.camera);
@@ -362,16 +357,16 @@ export function createCombatFrame(ctx: CombatFrameContext) {
   }
   // Armour-piercing shell: each enemy crossed is hit and reported at once, the
   // shell flies on (it keeps 80 % of its damage per enemy, see stepHeavy).
-  function flushPierces(projectile: any) {
+  function flushPierces(projectile: HeavyProjectile) {
     const enemies = projectile.fresh;
     if (!enemies?.length) return;
     projectile.fresh = [];
-    const report = {
+    const report: HeavyReport & { partial: boolean } = {
       shot: projectile.shot,
       weapon: 'ap',
       partial: true,
       kind: 'piercing',
-      p: enemies.at(-1)[2],
+      p: enemies[enemies.length - 1][2],
       radius: 0,
       enemies,
       vehicles: [],
@@ -382,7 +377,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     ctx.action('heavy-impact', report);
   }
   // A shell that ricocheted: effect here, and the new flight for the server and the other players.
-  function flushBounces(projectile: any) {
+  function flushBounces(projectile: HeavyProjectile) {
     const skids = projectile.skids;
     if (!skids?.length) return;
     projectile.skids = [];
@@ -392,10 +387,14 @@ export function createCombatFrame(ctx: CombatFrameContext) {
       });
       ctx.sound.play('ricochet', new THREE.Vector3().fromArray(skid.at), { ref: 20 });
     }
-    const { p, v, age, updated, bounces } = skids.at(-1);
+    const { p, v, age, updated, bounces } = skids[skids.length - 1];
     ctx.action('heavy-bounce', { shot: projectile.shot, p, v, age, updated, bounces });
   }
-  function finishHeavy(projectile: any, impact: any, world: any) {
+  function finishHeavy(
+    projectile: HeavyProjectile,
+    impact: HeavyImpactPoint | null,
+    world: HeavyWorld,
+  ) {
     if (projectile.weapon === 'missile') {
       ctx.predictedReloads.set(
         projectile.vehicle + ':missile',
@@ -430,7 +429,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
       if (impact || projectile.done) finishHeavy(projectile, impact, world);
     }
   }
-  function detonateLocalMissile(projectile: any) {
+  function detonateLocalMissile(projectile: HeavyProjectile) {
     const now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset,
       world = ctx.heavyWorld();
     const impact = stepHeavy(projectile, now, world);
@@ -442,7 +441,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     );
   }
   function displayedShots() {
-    const shots = [...ctx.localShots.values()],
+    const shots: (HeavyProjectile | Launch)[] = [...ctx.localShots.values()],
       now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset,
       listed = new Set();
     for (const record of ctx.snap?.ordnance || []) {

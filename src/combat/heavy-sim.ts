@@ -71,16 +71,22 @@ export interface HeavySkid {
 /** A heavy projectile in flight (createOrdnance), mutated by stepHeavy. */
 export interface HeavyProjectile extends OrdnanceState {
   weapon: string;
-  shot?: unknown;
-  vehicle?: string;
-  shooter?: unknown;
-  station?: unknown;
+  shot: string;
+  /** The firing vehicle, or none for a fixed gun (`station`). */
+  vehicle?: string | null;
+  shooter?: string;
+  station?: number;
+  /** The wave it was fired in: it hits only that wave's insects. */
+  wave?: number;
+  /** The copilot's post when it fired a missile. */
+  occupation?: unknown;
   /** Server-clock ms of the shot and of the last simulated step. */
   at: number;
   updated: number;
   done?: boolean;
   proximity?: number;
-  bonus?: number;
+  /** Damage multiplier. */
+  bonus: number;
   radiusFactor?: number;
   /** AP shell: enemies already crossed (index → where they stood), and the new ones to report. */
   pierced?: Record<number, number[]>;
@@ -110,7 +116,7 @@ type Hit = HeavyHit & { t: number };
 const HEAVY_BY_WEAPON: Readonly<Record<string, (typeof HEAVY)[keyof typeof HEAVY]>> = HEAVY;
 /** Damage report sent by the shooter (`heavy-impact`). */
 export interface HeavyReport {
-  shot: unknown;
+  shot: string;
   weapon: string;
   p: number[];
   kind: 'piercing' | 'blast';

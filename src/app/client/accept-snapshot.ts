@@ -136,7 +136,8 @@ export interface SnapshotAcceptContext {
 }
 
 export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
-  function accept(s: any, force: any = false) {
+  function accept(reply: unknown, force = false) {
+    const s = reply as Untyped;
     // Every reply is a clock sample, even one too old to apply.
     if (Number.isFinite(s.receivedAt)) ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
     if (ctx.localPlayer.optimisticExitPending && !force) return;

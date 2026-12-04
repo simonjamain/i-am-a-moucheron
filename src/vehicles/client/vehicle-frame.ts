@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { FireBullet } from '../../combat/client/gunfire.ts';
+import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import type { LocalMotion } from './boarding.ts';
 import type { GunsFrame } from '../../combat/client/vehicle-guns.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
@@ -52,25 +54,17 @@ import { pilotOf } from '../../player/pilot.ts';
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface VehicleFrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly accept: (reply: any, force?: any) => void;
-  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  readonly accept: (reply: unknown, force?: boolean) => void;
+  readonly action: RoomAction;
   activeTransfer: Untyped;
   // Purchases and placement
   readonly airRibbons: AirRibbons;
   readonly airView: () => boolean;
   readonly airViewCamera: (deltaSeconds: any) => void;
-  readonly api: (path: any, body: any) => Promise<any>;
+  readonly api: RoomApi;
   readonly aircraftFire: AircraftFire;
   boardingOpen: boolean;
-  readonly bullet: (
-    pos: any,
-    dir: any,
-    color?: any,
-    owned?: any,
-    aa?: any,
-    muzzleNode?: any,
-    tag?: any,
-  ) => any;
+  readonly bullet: FireBullet;
   readonly camera: THREE.PerspectiveCamera;
   readonly canCapture: () => boolean;
   readonly clampTurretPitch: (value: any, min: any, max: any) => number;

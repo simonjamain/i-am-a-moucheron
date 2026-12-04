@@ -28,7 +28,12 @@ import {
   type Received,
 } from '../../engine/net/received.ts';
 import type { MotionState } from '../../engine/net/network.ts';
-import type { RoomSnapshot, RoomState, SnapshotSoul } from '../../common/room-snapshot.ts';
+import type {
+  JoinReply,
+  RoomSnapshot,
+  RoomState,
+  SnapshotSoul,
+} from '../../common/room-snapshot.ts';
 import type { Launch } from '../../combat/ordnance.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import {
@@ -189,7 +194,7 @@ export class Game {
     while (used.has(room.motionSequence));
     return room.motionSequence;
   }
-  join(b: Received) {
+  join(b: Received): JoinReply {
     const code = String(b.code || 'BUREAU').toUpperCase();
     requireGame(/^[A-Z0-9]{3,10}$/.test(code), 'Code : 3 à 10 lettres ou chiffres.', 400);
     this.sweep();

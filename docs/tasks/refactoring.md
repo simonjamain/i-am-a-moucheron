@@ -25,7 +25,8 @@ travaillent de façon cadrée.
   `*-methods.ts` et systèmes côté serveur) ; plus aucun domaine n'importe `app/`.
 - Corps des commandes typé `Received`, instantané typé `RoomSnapshot` ; méthodes de domaine
   du serveur typées par ce qu'elles lisent de `Game` (`…Rules`), effets de la salle, demandes
-  d'échange de poste et bons d'achat typés.
+  d'échange de poste et bons d'achat typés. Côté client, le combat est typé (balles en vol,
+  obus lourds, impacts) et l'envoi des commandes a un seul type (`RoomAction`, `RoomApi`).
 - Chaque salle a son monde ECS et son pas `ROOM_SCHEDULE` ; y sont des entités : joueurs (leurs
   nombres en colonnes, les places écrites sur eux seuls), engins (une seule fiche par engin, `Hosted` quand la
   salle le simule), défenses au sol, armes lourdes en
@@ -74,7 +75,7 @@ travaillent de façon cadrée.
      Ces deux points changent ce que les joueurs voient bouger : ils se vérifient en jouant, avec
      l'utilisateur. L'étape 3 avance en attendant.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
-   environ 400 `any`, presque tous côté client, et 120 `Untyped` ; branches `kind ===`
+   environ 270 `any`, presque tous côté client, et 110 `Untyped` ; branches `kind ===`
    restantes, vers des tables ou des composants ; noms d'une lettre, module par module avec
    leur typage. Côté serveur, restent ouverts les enregistrements que l'étape 2 refait
    (`PilotState`, `VehicleMotionState`).

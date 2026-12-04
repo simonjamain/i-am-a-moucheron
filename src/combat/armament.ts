@@ -44,9 +44,9 @@ export const TANK_GUN_MAX_PITCH = (30 * Math.PI) / 180;
 export const AP_PIERCE_KEEP = 0.8;
 
 export const TANK_MG = Object.freeze({
-  pilot: { interval: 0.09, projectile: 'mgLight', damage: PROJECTILES.mgLight.damage },
-  top: { interval: 0.06, projectile: 'mg', damage: PROJECTILES.mg.damage },
-  coax: { interval: 0.06, projectile: 'coax', damage: PROJECTILES.coax.damage },
+  pilot: { interval: 0.09, projectile: 'mgLight' as const, damage: PROJECTILES.mgLight.damage },
+  top: { interval: 0.06, projectile: 'mg' as const, damage: PROJECTILES.mg.damage },
+  coax: { interval: 0.06, projectile: 'coax' as const, damage: PROJECTILES.coax.damage },
 });
 /** Damage per bullet of the Castor driver's machine gun. */
 export const CASTOR_GUN_DAMAGE = PROJECTILES.castorGun.damage;

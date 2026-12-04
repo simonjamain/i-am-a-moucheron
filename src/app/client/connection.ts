@@ -12,7 +12,7 @@ import { WsClient } from '../../engine/net/ws-client.ts';
 export interface ConnectionContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly UDP_OPEN_MS: number;
-  readonly accept: (reply: any, force?: any) => void;
+  readonly accept: (reply: unknown, force?: boolean) => void;
   readonly appearancePicker: {
     readonly value:
       'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';

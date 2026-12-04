@@ -8,6 +8,28 @@ import { insectMaterial, vehicleMaterial } from '../../engine/render/materials.t
 import { nearestSolidHit } from '../../creatures/insect-hits.ts';
 import { bounce } from '../ricochet.ts';
 import { shellImpact } from '../combat.ts';
+import type { FlyingRound } from './gunfire.ts';
+import type { CombatTarget } from './combat-frame.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { WaveEnemy } from '../../waves/waves.ts';
+import type { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
+import type { SkyTarget } from '../sky-targets.ts';
+
+/** What a round struck in a slice: the decor, a vehicle, a player or an insect. */
+interface ProjectileHit {
+  point: THREE.Vector3;
+  distance: number;
+  wall?: boolean;
+  /** The decor's normal where a wall was struck. */
+  wallNormal?: number[];
+  vehicle?: string;
+  /** A player on foot or at a defence. */
+  target?: string;
+  /** An insect: its roster index. */
+  id?: number;
+  face?: THREE.Face | null;
+  object?: THREE.Object3D;
+}
 
 interface Contact {
   material: string;
@@ -17,23 +39,27 @@ interface Contact {
 /** What the step reads and calls: the game's state and its effects. */
 export interface ProjectileContext {
   THREE: Three;
-  trails: any[];
+  trails: FlyingRound[];
   scene: THREE.Scene;
   camera: THREE.Camera | null;
-  snap: any;
+  snap: RoomSnapshot | null;
   respawnAt: number;
   insects: Map<number, THREE.Object3D>;
   localKills: Set<number>;
   recentSkids: { at: number; entry: number[] }[];
   hitEffects: { burst(point: THREE.Vector3, camera: unknown, options?: object): void };
   sound: { play(name: string, at?: unknown, options?: object): void };
-  currentRoster(): any[];
-  solidTargets(): any[];
+  currentRoster(): WaveEnemy[];
+  solidTargets(): CombatTarget[];
   solidRayHit(ray: THREE.Ray, far: number): { distance: number; normal: number[] } | null;
-  insectBoxes(): any;
-  nearestSkyHit(origin: THREE.Vector3, dir: THREE.Vector3, far: number): any;
+  insectBoxes(): InsectHitboxes | null | undefined;
+  nearestSkyHit(
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+    far: number,
+  ): { target: SkyTarget; distance: number } | null;
   reportSkyHits(shot: string, hits: unknown[]): void;
-  explosion(b: any, point: THREE.Vector3): void;
+  explosion(b: FlyingRound, point: THREE.Vector3): void;
   action(path: string, body: object): unknown;
   damageEnemy(...args: unknown[]): void;
   queueRapidImpact(path: string, body: object): unknown;
@@ -45,15 +71,16 @@ export interface ProjectileContext {
 export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: number) => void {
   const projectileRay = new ctx.THREE.Raycaster();
   let SLICE_DT = 1 / 120;
-  function contactOf(hit: any): Contact | null {
-    if (hit.wall) return { material: 'decor', normal: hit.normal };
+  function contactOf(hit: ProjectileHit): Contact | null {
+    if (hit.wall) return { material: 'decor', normal: hit.wallNormal ?? null };
     if (hit.vehicle) {
       const type = ctx.snap?.vehicles.find(
         (vehicle: { id: string }) => vehicle.id === hit.vehicle,
       )?.type;
-      const normal = hit.face?.normal
-        ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).toArray()
-        : null;
+      const normal =
+        hit.face?.normal && hit.object
+          ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).toArray()
+          : null;
       return { material: vehicleMaterial(type), normal };
     }
     if (hit.id !== undefined) {
@@ -67,7 +94,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
     return null;
   }
   // What a bullet's contact does when it may skid: the effects and the new flight, or null (it hits).
-  function ricochetOf(b: any, hit: any, dir: THREE.Vector3) {
+  function ricochetOf(b: FlyingRound, hit: ProjectileHit, dir: THREE.Vector3) {
     const contact = contactOf(hit);
     if (!contact?.normal) return null;
     const normal = contact.normal as unknown as Parameters<typeof bounce>[1];
@@ -127,7 +154,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
         fused = true;
       }
       if (b.owned && !ctx.respawnAt) {
-        let hit = null;
+        let hit: ProjectileHit | null = null;
         projectileRay.set(origin, dir);
         projectileRay.near = 0;
         projectileRay.far = distance;
@@ -138,12 +165,17 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
             point: origin.clone().addScaledVector(dir, wallHit.distance),
             distance: wallHit.distance,
             wall: true,
-            normal: wallHit.normal,
+            wallNormal: wallHit.normal,
           };
         const blocker = hit;
-        const insect =
+        const found =
           ctx.insectBoxes()?.nearest(origin, dir, blocker?.distance ?? distance, ctx.localKills) ??
           null;
+        // The swarm's insects are known by their roster index.
+        const insect =
+          found && typeof found.id === 'number'
+            ? { point: found.point, distance: found.distance, id: found.id }
+            : null;
         hit = insect || blocker;
         // Saint Pierre's sky: the queue's souls, Saint Pierre and the guard (src/combat/sky-targets.ts).
         const soulHit = !b.shell ? ctx.nearestSkyHit(origin, dir, hit?.distance ?? distance) : null;
@@ -159,7 +191,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
           distance = soulHit.distance;
         }
         const skid = hit && !b.shell ? ricochetOf(b, hit, dir) : null;
-        if (skid) {
+        if (hit && skid) {
           skid.apply(hit.distance);
           continue;
         }
@@ -168,7 +200,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
             const impact = shellImpact(hit, b.travelled + hit.distance, MAP.metres(FLAK.minRange));
             if (impact.kind === 'blast') ctx.explosion(b, hit.point);
             else if (impact.kind === 'direct') {
-              if (hit.id === undefined || b.wave !== ctx.snap.wave)
+              if (hit.id === undefined || b.wave !== ctx.snap?.wave)
                 ctx.hitEffects.burst(hit.point, ctx.camera);
               if (hit.vehicle || hit.target)
                 ctx.action('friendly-hit', {
@@ -177,14 +209,14 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
                   shot: b.shot,
                   amount: impact.damage,
                 });
-              else if (hit.id !== undefined && b.wave === ctx.snap.wave)
+              else if (hit.id !== undefined && b.wave === ctx.snap?.wave)
                 ctx.damageEnemy(hit.id, impact.damage, b.shot, hit.point);
             } else ctx.hitEffects.burst(hit.point, ctx.camera);
           } else {
             const enemyHit =
               !hit.wall &&
               hit.id !== undefined &&
-              b.wave === ctx.snap.wave &&
+              b.wave === ctx.snap?.wave &&
               !ctx.localKills.has(hit.id);
             if (!enemyHit) ctx.hitEffects.burst(hit.point, ctx.camera, { key: b.shot });
             ctx.sound.play('impact', hit.point, { ref: 12 });
@@ -218,7 +250,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
                 wall: true,
                 point: origin.clone().addScaledVector(dir, wallHit.distance),
                 distance: wallHit.distance,
-                normal: wallHit.normal,
+                wallNormal: wallHit.normal,
               },
               dir,
             )

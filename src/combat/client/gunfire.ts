@@ -9,7 +9,7 @@ import type { LocalPlayer } from '../../player/local-player.ts';
 import type { Untyped } from '../../common/types.ts';
 import { CASTOR_GUN_DAMAGE } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
-import { PROJECTILES } from '../projectiles.ts';
+import { PROJECTILES, type ProjectileId } from '../projectiles.ts';
 import * as THREE from 'three/webgpu';
 import { TANK_MG } from '../armament.ts';
 import { TRACER_COLOR } from '../tracers.ts';
@@ -33,20 +33,66 @@ export interface GunfireContext {
   readonly sound: GameSound;
   spitSoundAt: number;
   readonly tracerPool: TracerPool;
-  readonly trails: any[];
+  readonly trails: FlyingRound[];
   readonly vehicleColor: () => THREE.Color;
   readonly vel: THREE.Vector3;
 }
 
+/** A rapid DCA round waits for the server's word before its impact counts. */
+export interface RoundAuthorization {
+  accepted: boolean | null;
+  /** The impact to report once the round is accepted. */
+  impact: (() => void) | null;
+}
+/** Another player's round: who fired it and its number. */
+export interface RoundTag {
+  shooter?: string | null;
+  round?: number | null;
+}
+/** What a round fired by something else than the player's own guns starts with. */
+export interface RoundLaunch {
+  /** Velocity of what fires it (map units per second), added to the round's. */
+  velocity: THREE.Vector3;
+  weapon?: string;
+  projectile?: ProjectileId;
+  baseDamage?: number;
+  vehicle?: string;
+  wave?: number;
+  authorization?: RoundAuthorization | null;
+}
+/** A light round in flight, drawn by its tracer and stepped by projectile-step.ts. */
+export interface FlyingRound {
+  /** Its tracer. */
+  m: THREE.Object3D;
+  v: THREE.Vector3;
+  /** Seconds left to fly. */
+  life: number;
+  /** A flak shell: it bursts at its fuse distance. */
+  shell: boolean;
+  travelled: number;
+  fuse: number;
+  originVehicle: string | null;
+  owned: boolean;
+  shot: string;
+  wave: number | undefined;
+  projectile: ProjectileId;
+  bounces: number;
+  shooter: string | null;
+  round: number | null;
+  baseDamage: number;
+  weapon: string | undefined;
+  authorization: RoundAuthorization | null | undefined;
+}
+
 export function createGunfire(ctx: GunfireContext) {
   function bullet(
-    pos: any,
-    dir: any,
-    color: any = TRACER_COLOR,
-    owned: any = false,
-    aa: any = false,
-    muzzleNode: any = null,
-    tag: any = null,
+    pos: THREE.Vector3,
+    dir: THREE.Vector3,
+    color: THREE.ColorRepresentation = TRACER_COLOR,
+    owned = false,
+    aa = false,
+    muzzleNode: THREE.Object3D | null = null,
+    tag: RoundTag | null = null,
   ) {
     muzzleNode ??=
       owned && ctx.localPlayer.vehicle ? nearestWeaponMuzzle(THREE, ctx.me, pos) : null;
@@ -61,7 +107,7 @@ export function createGunfire(ctx: GunfireContext) {
         ) < 1
       )
         return;
-      const launch = {
+      const launch: RoundLaunch = {
         vehicle: ctx.localPlayer.vehicle.id,
         wave: ctx.snap?.wave,
         weapon: ctx.currentAmmoKey(),
@@ -105,15 +151,15 @@ export function createGunfire(ctx: GunfireContext) {
     return emitBullet(pos, dir, color, owned, aa, null, muzzleNode, false, tag);
   }
   function emitBullet(
-    pos: any,
-    dir: any,
-    color: any,
-    owned: any,
-    aa: any,
-    launch: any = null,
-    muzzleNode: any = null,
-    silent: any = false,
-    tag: any = null,
+    pos: THREE.Vector3,
+    dir: THREE.Vector3,
+    color: THREE.ColorRepresentation,
+    owned: boolean,
+    aa: boolean,
+    launch: RoundLaunch | null = null,
+    muzzleNode: THREE.Object3D | null = null,
+    silent = false,
+    tag: RoundTag | null = null,
   ) {
     const stamp = performance.now(),
       cue = stamp - ctx.spitSoundAt >= 40 || aa;
@@ -121,11 +167,7 @@ export function createGunfire(ctx: GunfireContext) {
       ctx.sound.play(aa ? 'flak' : 'shot', pos, { ref: aa ? 35 : 12 });
       ctx.spitSoundAt = stamp;
     }
-    if (ctx.trails.length >= 256) {
-      const old = ctx.trails.shift();
-      ctx.scene.remove(old.m);
-      old.m.userData.dispose();
-    }
+    if (ctx.trails.length >= 256) retireOldest();
     const m = ctx.tracerPool.acquire(pos, dir, color, aa);
     if (!m) return;
     if ((owned || muzzleNode) && cue) ctx.combatEffects.muzzle(pos, dir, muzzleNode);
@@ -134,8 +176,8 @@ export function createGunfire(ctx: GunfireContext) {
       while (root.parent && root.parent !== ctx.scene) root = root.parent;
       root.userData.gunFiredUntil = performance.now() + 100;
     }
-    const typeId = launch?.projectile ?? (aa ? 'flak' : 'mg'),
-      kind = PROJECTILES[typeId as keyof typeof PROJECTILES];
+    const typeId: ProjectileId = launch?.projectile ?? (aa ? 'flak' : 'mg'),
+      kind = PROJECTILES[typeId];
     const velocity = dir.clone().multiplyScalar(MAP.metres(kind.speed));
     if (launch) velocity.add(launch.velocity);
     else if (!aa && owned && ctx.localPlayer.vehicle)
@@ -144,6 +186,7 @@ export function createGunfire(ctx: GunfireContext) {
           ? ctx.vel
           : new THREE.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
       );
+    const shot = ctx.id + (launch?.weapon === 'dcaRapid' ? ':rapid:' : ':') + ++ctx.shotSequence;
     ctx.trails.push({
       m,
       v: velocity,
@@ -153,7 +196,7 @@ export function createGunfire(ctx: GunfireContext) {
       fuse: MAP.metres(ctx.localPlayer.flakRange),
       originVehicle: launch?.vehicle || ctx.localPlayer.vehicle?.id || null,
       owned,
-      shot: ctx.id + (launch?.weapon === 'dcaRapid' ? ':rapid:' : ':') + ++ctx.shotSequence,
+      shot,
       wave: launch?.wave ?? ctx.snap?.wave,
       projectile: typeId,
       bounces: 0,
@@ -164,14 +207,16 @@ export function createGunfire(ctx: GunfireContext) {
       weapon: launch?.weapon,
       authorization: launch?.authorization,
     });
-    if (ctx.trails.length > 256) {
-      const old = ctx.trails.shift();
-      ctx.scene.remove(old.m);
-      old.m.userData.dispose();
-    }
-    return ctx.trails.at(-1).shot;
+    if (ctx.trails.length > 256) retireOldest();
+    return shot;
   }
-  function shoot(forward: any) {
+  function retireOldest() {
+    const oldest = ctx.trails.shift();
+    if (!oldest) return;
+    ctx.scene.remove(oldest.m);
+    oldest.m.userData.dispose();
+  }
+  function shoot(forward: THREE.Vector3) {
     if (ctx.localPlayer.vehicle?.type === 'spitfire') {
       const count = Math.min(
         6,
@@ -195,3 +240,7 @@ export function createGunfire(ctx: GunfireContext) {
   }
   return { bullet, emitBullet, shoot };
 }
+/** Fires a round from a muzzle (the player's guns, a defence, a remote shot). */
+export type FireBullet = ReturnType<typeof createGunfire>['bullet'];
+/** Puts a round in flight as is, past the player's ammunition checks. */
+export type EmitBullet = ReturnType<typeof createGunfire>['emitBullet'];
