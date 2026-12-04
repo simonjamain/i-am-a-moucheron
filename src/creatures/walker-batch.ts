@@ -124,17 +124,18 @@ export class WalkerBatch {
       u.walkPhase = ((u.walkPhase % 1) + 1) % 1;
     }
   }
-  // Debug dummy (debug-enemies.ts): stays put facing `dir`, walking in place at
-  // `speed` (metres per second) as if it covered that distance.
+  // Debug dummy (debug-enemies.ts): stays put facing its heading on the floor plane, walking
+  // in place at `speed` (metres per second) as if it covered that distance.
   treadmill(
     model: THREE.Object3D,
-    dir: readonly number[],
+    headingX: number,
+    headingZ: number,
     speed: number,
     deltaSeconds: number,
   ): void {
     const u = model.userData;
-    if (Math.hypot(dir[0], dir[2]) > 1e-9) {
-      this.heading.set(dir[0], 0, dir[2]).normalize();
+    if (Math.hypot(headingX, headingZ) > 1e-9) {
+      this.heading.set(headingX, 0, headingZ).normalize();
       model.quaternion.setFromUnitVectors(this.forward, this.heading);
     }
     const cycles = (speed * deltaSeconds) / walkerStride(u.enemyType, model.scale.x);
