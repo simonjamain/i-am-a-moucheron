@@ -69,7 +69,7 @@ export interface HudFrameContext {
   joined: boolean;
   readonly keys: Record<string, boolean>;
   readonly localPlayer: LocalPlayer;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
   readonly nextHeavyTime: (vehicle: any, weapon: any) => number;
   placingEquipment: boolean;
@@ -382,30 +382,28 @@ export function createHudFrame(ctx: HudFrameContext) {
       }),
     );
     ctx.$('cursorStats').classList.toggle('hidden', !stats);
-    if (stats) {
+    const vehicle = ctx.localPlayer.vehicle;
+    if (stats && vehicle) {
       ctx.$('cursorSpeed').textContent = formatSpeed(stats.speed);
       ctx.$('cursorHealth').textContent = Math.ceil(stats.hp) + ' PV';
       ctx.$('cursorAmmo').textContent = cursorAmmoText({
-        vehicle: ctx.localPlayer.vehicle,
+        vehicle,
         seat: ctx.localPlayer.seat,
         ammo: stats.ammo,
         proximity: ctx.localPlayer.mobileProximity,
         guiding: !!ctx.activeMissile(),
       });
-      ctx.setBar(ctx.$('cursorHPbar'), stats.hp, vehicleMaxHP(ctx.localPlayer.vehicle?.type));
+      ctx.setBar(ctx.$('cursorHPbar'), stats.hp, vehicleMaxHP(vehicle.type));
       ctx.setBar(
         ctx.$('cursorAmmoBar'),
         stats.ammo,
-        Math.max(
-          1,
-          ammoCapacity(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance),
-        ),
+        Math.max(1, ammoCapacity(vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance)),
       );
       ctx
         .$('cursorAmmoBar')
         .classList.toggle(
           'hidden',
-          ammoCapacity(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance) <= 0,
+          ammoCapacity(vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance) <= 0,
         );
       const fuelPercent = Math.max(
         0,
@@ -415,9 +413,7 @@ export function createHudFrame(ctx: HudFrameContext) {
         0,
         Math.min(
           100,
-          (ctx.localPlayer.seat === 'pilot'
-            ? ctx.localPlayer.gas
-            : ctx.localPlayer.vehicle.state.gas || 0) * 100,
+          (ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.gas : vehicle.state.gas || 0) * 100,
         ),
       );
       ctx.setBar(ctx.$('cursorFuel'), fuelPercent, 100);
@@ -478,11 +474,12 @@ export function createHudFrame(ctx: HudFrameContext) {
     const root = ctx.$('tankReticle');
     root.classList.toggle('hidden', !shown);
     if (!shown) return;
+    const tank = ctx.localPlayer.vehicle!;
     const direction = ctx.weaponDirection(),
       weapon =
-        availableShell(ctx.localPlayer.vehicle.supplies.ammo, ctx.localPlayer.selectedShell) ||
+        availableShell(tank.supplies.ammo, ctx.localPlayer.selectedShell) ||
         ctx.localPlayer.selectedShell;
-    const carrier = ctx.localPlayer.vehicle.state.v,
+    const carrier = tank.state.v,
       key = JSON.stringify([
         weapon,
         direction.toArray().map((n: any) => Math.round(n * 100)),

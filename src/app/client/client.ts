@@ -158,7 +158,8 @@ try {
 // `office` is set during start-up below, before anything reads it.
 const state: Omit<ClientState, 'office'> = {
   flightTuning: loadFlightTuning(flightStorage),
-  me: null,
+  // An empty stand-in until the player's plane is built, below the model makers.
+  me: new THREE.Object3D(),
   ghost: null,
   flightStorage,
   storedPlan: null,

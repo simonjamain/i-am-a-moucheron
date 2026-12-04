@@ -7,7 +7,6 @@ import type { WalkWorld } from '../../common/scale.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
 import type * as THREE from 'three/webgpu';
 import type { LocalPlayer } from '../local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { MAP } from '../../common/scale.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
 import { pilotOf } from '../pilot.ts';
@@ -34,7 +33,7 @@ export interface LifeContext {
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
   readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Group<THREE.Object3DEventMap>;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly notify: (message: string, seconds?: number) => void;
   observationCamera: THREE.PerspectiveCamera | null;
   observationRealm: string;

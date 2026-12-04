@@ -36,7 +36,7 @@ export interface ClientState {
   skyTargetsFrame: number;
   frameTargets: Untyped[] | null;
   /** Model of the vehicle this player flies or drives. */
-  me: Untyped;
+  me: THREE.Object3D;
   prev: number;
   acc: number;
   // Connection and snapshots

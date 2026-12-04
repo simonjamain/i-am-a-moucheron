@@ -16,7 +16,7 @@ import type { LocalPlayer } from '../../player/local-player.ts';
 import type { Untyped } from '../../common/types.ts';
 import type { CastorBuilder } from '../../defenses/client/ground-defense-ui.ts';
 import { crewPostOf } from '../../combat/client/crew-posts.ts';
-import { VEHICLE_PROFILES } from '../fleet.ts';
+import { vehicleMaxHP } from '../fleet.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -238,10 +238,7 @@ export function createBoarding(ctx: BoardingContext) {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
       v: ctx.vel.toArray(),
-      hp: Math.max(
-        0,
-        Math.min(VEHICLE_PROFILES[ctx.localPlayer.vehicle?.type]?.maxHP || 100, ctx.localPlayer.hp),
-      ),
+      hp: Math.max(0, Math.min(vehicleMaxHP(ctx.localPlayer.vehicle?.type), ctx.localPlayer.hp)),
       type: ctx.localPlayer.vehicle?.type,
       collective:
         isRotorcraft(ctx.localPlayer.vehicle?.type) && ctx.localPlayer.seat === 'pilot'
@@ -419,23 +416,29 @@ export function createBoarding(ctx: BoardingContext) {
       landed: ctx.localPlayer.landed,
       body: deckWalker(ctx.clientWorld, ctx.id),
     };
-    const vehicle = ctx.localPlayer.vehicle,
-      pose = vehicle ? (ctx.localPlayer.seat === 'pilot' ? localMotion() : vehicle.state) : null,
-      // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
-      // that moves, on the ground or not: where it is, carrying its speed.
-      grounded = vehicle
-        ? !!(ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.landed : vehicle.state.landed) &&
-          Math.hypot(...pose.v) <= MAP.metres(3)
-        : true,
-      p = vehicle
+    const vehicle = ctx.localPlayer.vehicle;
+    const pose = vehicle
+      ? ctx.localPlayer.seat === 'pilot'
+        ? localMotion()
+        : vehicle.state
+      : null;
+    // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
+    // that moves, on the ground or not: where it is, carrying its speed.
+    const grounded =
+      !vehicle ||
+      !pose ||
+      (!!(ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.landed : vehicle.state.landed) &&
+        Math.hypot(...pose.v) <= MAP.metres(3));
+    const exitPoint =
+      vehicle && pose
         ? grounded
           ? exitSpot({ ...vehicle, state: pose }, ctx.localPlayer.seat ?? '', ctx.office.decor)
           : { x: pose.p[0], y: pose.p[1], z: pose.p[2] }
         : stationExit(ctx.stations[ctx.localPlayer.turret]);
     const walkSpawn = {
-      x: (p.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
-      z: (OFFICE_LAYOUT.base.originZ - p.z) / ACTOR_UNIT,
-      y: p.y,
+      x: (exitPoint.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
+      z: (OFFICE_LAYOUT.base.originZ - exitPoint.z) / ACTOR_UNIT,
+      y: exitPoint.y,
       parachute: false,
       airborne: !grounded,
       vx: pose?.v[0] || 0,
@@ -586,28 +589,23 @@ export function createBoarding(ctx: BoardingContext) {
     return new THREE.Color(TRACER_COLOR);
   }
   function remainingFuel() {
-    const supply = ctx.localPlayer.vehicle?.supplies;
-    if (!supply) return 300;
+    const vehicle = ctx.localPlayer.vehicle;
+    if (!vehicle) return 300;
+    const supply = vehicle.supplies;
     if (supply.servicing) return supply.fuel;
     const age = Math.max(
       0,
       (performance.now() - (ctx.snap?.receivedAt || performance.now())) / 1000,
     );
-    const consumption = isRotorcraft(ctx.localPlayer.vehicle.type)
-      ? (
-          ctx.localPlayer.seat === 'pilot'
-            ? ctx.localPlayer.landed
-            : ctx.localPlayer.vehicle.state.landed
-        )
+    const consumption = isRotorcraft(vehicle.type)
+      ? (ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.landed : vehicle.state.landed)
         ? 0
         : 1
       : ctx.localPlayer.seat === 'pilot'
         ? ctx.localPlayer.gas
-        : ctx.localPlayer.vehicle.state.gas || 0;
+        : vehicle.state.gas || 0;
     const powered =
-      ctx.localPlayer.seat === 'pilot'
-        ? ctx.localPlayer.engine
-        : ctx.localPlayer.vehicle.state.engine;
+      ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.engine : vehicle.state.engine;
     return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
   }
   function installationModel(st: any) {

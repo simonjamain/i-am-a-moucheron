@@ -6,7 +6,6 @@ import type { CombatEffects } from '../combat.ts';
 import type { GunSalvos } from '../salvos.ts';
 import type { TracerPool } from '../tracers.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { CASTOR_GUN_DAMAGE } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
 import { PROJECTILES, type ProjectileId } from '../projectiles.ts';
@@ -25,7 +24,7 @@ export interface GunfireContext {
   readonly gunSalvos: GunSalvos<unknown>;
   id: string;
   readonly localPlayer: LocalPlayer;
-  me: Untyped;
+  me: THREE.Object3D;
   roundsFired: number;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   shotSequence: number;

@@ -13,9 +13,8 @@ import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { FleetView } from '../../vehicles/client/fleet-view.ts';
 import type { MissileExhaust } from '../missile-exhaust.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import type { HeavyProjectile, HeavyWorld } from '../heavy-sim.ts';
-import type { Launch } from '../ordnance.ts';
+import type { Launch, OrdnanceVehicle } from '../ordnance.ts';
 import type { MotionState } from '../../engine/net/network.ts';
 import type { SnapshotVehicleRecord } from '../../common/room-snapshot.ts';
 import type { ReloadVehicle } from './reload-hud.ts';
@@ -61,7 +60,7 @@ export interface HeavyWeaponsContext {
   /** The player's own heavy projectiles in flight, by shot. */
   readonly localShots: Map<string, HeavyProjectile>;
   readonly makeBomb: () => THREE.Group<THREE.Object3DEventMap>;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly missileExhaust: MissileExhaust;
   readonly notify: (message: string, seconds?: number) => void;
   /** The model drawn for each heavy projectile in flight, by shot. */
@@ -107,9 +106,11 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       ctx.predictedReadyAt(vehicle, weapon),
     );
   }
-  function launchVehicle() {
+  function launchVehicle(
+    aircraft: SnapshotVehicleRecord,
+  ): OrdnanceVehicle & { rocketSide: number } {
     // The pose the shooter sees: its own aircraft, or the pilot's as displayed.
-    const pilot = ctx.localPlayer.vehicle.seats?.find?.(
+    const pilot = aircraft.seats?.find?.(
       (seat: { seat: string; pilot?: string | null }) => seat.seat === 'pilot',
     )?.pilot;
     const motion =
@@ -119,15 +120,15 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
           ? ctx.remoteMotion(
               pilotOf(ctx.snap, pilot) || {
                 id: pilot,
-                state: ctx.localPlayer.vehicle.state,
+                state: aircraft.state,
               },
             )
-          : ctx.localPlayer.vehicle.state;
-    const side = -(ctx.rocketSides.get(ctx.localPlayer.vehicle.id) || -1);
+          : aircraft.state;
+    const side = -(ctx.rocketSides.get(aircraft.id) || -1);
     return {
-      ...ctx.localPlayer.vehicle,
+      ...aircraft,
       state: {
-        ...ctx.localPlayer.vehicle.state,
+        ...aircraft.state,
         p: [...motion.p],
         q: [...motion.q],
         v: [...motion.v],
@@ -152,36 +153,28 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
   }
   async function fireHeavy(weapon: string | null = null) {
     const snap = ctx.snap;
+    const aircraft = ctx.localPlayer.vehicle;
     if (
       !ctx.joined ||
       !snap ||
       ctx.localPlayer.respawnAt ||
-      !ctx.localPlayer.vehicle ||
+      !aircraft ||
       !ctx.controlFocus.active ||
       !ctx.canCapture() ||
-      (ctx.localPlayer.vehicle.type === 'helicopter' &&
-        ctx.localPlayer.seat === 'pilot' &&
-        ctx.keys.KeyC) ||
-      (ctx.localPlayer.vehicle.type === 'tank' &&
-        ctx.localPlayer.seat === 'cannon' &&
-        ctx.keys.KeyC)
+      (aircraft.type === 'helicopter' && ctx.localPlayer.seat === 'pilot' && ctx.keys.KeyC) ||
+      (aircraft.type === 'tank' && ctx.localPlayer.seat === 'cannon' && ctx.keys.KeyC)
     )
       return;
     weapon ??=
-      ctx.localPlayer.vehicle.type === 'flaktruck' && ctx.localPlayer.seat === 'cannon'
+      aircraft.type === 'flaktruck' && ctx.localPlayer.seat === 'cannon'
         ? 'proximity'
-        : ctx.localPlayer.vehicle.type === 'tank' && ctx.localPlayer.seat === 'cannon'
-          ? availableShell(ctx.localPlayer.vehicle.supplies.ammo, ctx.localPlayer.selectedShell)
+        : aircraft.type === 'tank' && ctx.localPlayer.seat === 'cannon'
+          ? availableShell(aircraft.supplies.ammo, ctx.localPlayer.selectedShell)
           : ctx.localPlayer.seat === 'pilot'
             ? 'bomb'
             : null;
-    if (
-      !weapon ||
-      !isKeyOf(HEAVY, weapon) ||
-      (ctx.localPlayer.vehicle.supplies.ammo[weapon] || 0) < 1
-    )
-      return;
-    if (ctx.reloadNow() < nextHeavyTime(ctx.localPlayer.vehicle, weapon)) return;
+    if (!weapon || !isKeyOf(HEAVY, weapon) || (aircraft.supplies.ammo[weapon] || 0) < 1) return;
+    if (ctx.reloadNow() < nextHeavyTime(aircraft, weapon)) return;
     if (weapon === 'missile' && activeMissile()) return;
     const state = ctx.localMotion(),
       shot = ctx.id + ':heavy:' + ++ctx.shotSequence,
@@ -189,15 +182,13 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       occupation = pilotOf(snap, ctx.id)?.occupation,
       now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
     ctx.predictedReloads.set(
-      ctx.reloadKey(ctx.localPlayer.vehicle, weapon),
-      now +
-        (heavyInterval(weapon, ctx.localPlayer.vehicle.type) * 1000) /
-          (ctx.snap?.balance?.fireRate ?? 1),
+      ctx.reloadKey(aircraft, weapon),
+      now + (heavyInterval(weapon, aircraft.type) * 1000) / (ctx.snap?.balance?.fireRate ?? 1),
     );
-    const vehicle = launchVehicle();
-    if (weapon === 'rocket') ctx.rocketSides.set(ctx.localPlayer.vehicle.id, vehicle.rocketSide);
-    if (ctx.localPlayer.vehicle.type === 'tank' && ctx.localPlayer.seat === 'cannon')
-      noteTankShot(ctx.localPlayer.vehicle.id, shot, direction, performance.now());
+    const vehicle = launchVehicle(aircraft);
+    if (weapon === 'rocket') ctx.rocketSides.set(aircraft.id, vehicle.rocketSide);
+    if (aircraft.type === 'tank' && ctx.localPlayer.seat === 'cannon')
+      noteTankShot(aircraft.id, shot, direction, performance.now());
     const projectile = launchLocal(
       createOrdnance({
         shot,
@@ -210,16 +201,13 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       }),
     );
     if (weapon === 'missile') projectile.occupation = occupation;
-    ctx.localPlayer.vehicle.supplies.ammo[weapon] = Math.max(
-      0,
-      (ctx.localPlayer.vehicle.supplies.ammo[weapon] || 0) - 1,
-    );
+    aircraft.supplies.ammo[weapon] = Math.max(0, (aircraft.supplies.ammo[weapon] || 0) - 1);
     ctx.sound.play(weapon === 'bomb' ? 'exit' : 'flak', ctx.me.position, { ref: 25 });
     try {
       ctx.accept(
         await ctx.api('heavy-fire', {
           id: ctx.id,
-          vehicle: ctx.localPlayer.vehicle.id,
+          vehicle: aircraft.id,
           occupation,
           state,
           weapon,
@@ -360,7 +348,6 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     activeMissile,
     useHeliMissile,
     nextHeavyTime,
-    launchVehicle,
     launchLocal,
     noteTankShot,
     fireHeavy,

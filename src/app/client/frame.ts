@@ -95,7 +95,7 @@ export interface FrameContext {
   joined: boolean;
   readonly keys: Record<string, boolean>;
   readonly localPlayer: LocalPlayer;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly meTarget: {
     read: () => any[];
     write: (p: number[]) => void;

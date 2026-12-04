@@ -35,7 +35,7 @@ export interface AudioFrameContext {
   lastSwarmAudioAt: number;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  me: Untyped;
+  me: THREE.Object3D;
   observationRealm: string;
   readonly purgCamera: THREE.PerspectiveCamera;
   readonly purgWorld: (

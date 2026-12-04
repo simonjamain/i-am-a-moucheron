@@ -117,7 +117,7 @@ export interface VehicleFrameContext {
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
   readonly localShots: Map<any, any>;
-  me: Untyped;
+  me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
   mouseFire: boolean;
   readonly notify: (message: string, seconds?: number) => void;
@@ -165,9 +165,10 @@ export interface VehicleFrameContext {
 }
 
 export function createVehicleFrame(ctx: VehicleFrameContext) {
-  function updateVehicles(deltaSeconds: any) {
+  function updateVehicles(deltaSeconds: number) {
+    const ownVehicle = ctx.localPlayer.vehicle;
     const visible = ctx.joined && !ctx.localPlayer.respawnAt,
-      crew = !!ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot';
+      crew = !!ownVehicle && ctx.localPlayer.seat !== 'pilot';
     ctx.$('sortieControls').classList.toggle('hidden', !visible);
     ctx
       .$('parachuteToggle')
@@ -285,7 +286,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       }
     } else if (crew) {
       // The seat's post (src/combat/client/crew-posts.ts) decides the gun, the sight and the fire.
-      const post = crewPost(ctx.localPlayer.vehicle.type, ctx.localPlayer.seat ?? '');
+      const post = crewPost(ownVehicle.type, ctx.localPlayer.seat ?? '');
       if (post.missile) {
         // Space: the guided missile (a second press detonates it); the click keeps the MG.
         const pressed = !!ctx.keys.Space && ctx.controlFocus.active && ctx.canCapture();
@@ -311,7 +312,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         up = new THREE.Vector3(0, 1, 0).applyQuaternion(ctx.me.quaternion);
       aimGun(THREE, mount, dir, mount.parent.getWorldQuaternion(new THREE.Quaternion()));
       if (post.recoil) {
-        applyGunRecoil(mount.userData.barrel, ctx.gunRecoilFor(ctx.localPlayer.vehicle.id));
+        applyGunRecoil(mount.userData.barrel, ctx.gunRecoilFor(ownVehicle.id));
         mount.updateWorldMatrix(true, true);
       }
       const scoped = post.sight === 'scope';
