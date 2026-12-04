@@ -24,8 +24,8 @@ travaillent de façon cadrée.
 - `client.ts` et `game.ts` découpés en modules de domaine (`*-frame.ts` côté client,
   `*-methods.ts` et systèmes côté serveur) ; plus aucun domaine n'importe `app/`.
 - Corps des commandes typé `Received`, instantané typé `RoomSnapshot`.
-- Chaque salle a son monde ECS et son pas `ROOM_SCHEDULE` ; y sont des entités : joueurs (les
-  places ne sont écrites que sur eux), engins (une seule fiche par engin, `Hosted` quand la
+- Chaque salle a son monde ECS et son pas `ROOM_SCHEDULE` ; y sont des entités : joueurs (leurs
+  nombres en colonnes, les places écrites sur eux seuls), engins (une seule fiche par engin, `Hosted` quand la
   salle le simule), défenses au sol, armes lourdes en
   vol, corps qui marchent (pont du bureau et purgatoire, âmes comprises), colis, insectes au sol.
 - Chaque salle avance par pas fixes de 1/30 s, menés par la boucle des salles du serveur ;
@@ -63,8 +63,8 @@ travaillent de façon cadrée.
    Reste, domaine par domaine, le monde ECS comme seule copie de l'état de la salle (fait :
    défenses au sol, colis, postes d'équipement, armes lourdes, corps qui marchent, engins,
    joueurs). Ensuite :
-   - les nombres d'un joueur (vie, mode, incarnation, poste…) et son mouvement en colonnes ;
-     son état rapporté ne recopie plus la pose de l'engin qu'il pilote ;
+   - le mouvement d'un joueur en colonnes : son état rapporté (`state`) ne recopie plus la
+     pose de l'engin qu'il pilote, qui n'est que celle de l'engin ;
    - ce qui bouge en colonnes envoyées en binaire par deltas acquittés
      (`src/engine/ecs/ecs-replication.ts`), qui remplace le relais binaire fait main du
      mouvement des joueurs (`src/engine/net/motion-wire.ts`) : un seul mécanisme ; les

@@ -32,9 +32,11 @@ import type { Launch } from '../../combat/ordnance.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import {
   addPlayer,
+  carryPlayers,
   crewOf,
   occupantOf,
   playerById,
+  playerView,
   roomPlayers,
 } from '../../player/server/room-players.ts';
 
@@ -271,10 +273,10 @@ export class Game {
       state: initialState(),
     };
     r.balanceOwnerToken ??= resumeKey;
-    addPlayer(r.world, p);
+    const player = addPlayer(r.world, p);
     r.identityTokens.set(p.id, resumeKey);
     r.touched = this.now();
-    return clone({ id: p.id, resumeKey, state: p.state, snapshot: this.snapshot(r) });
+    return clone({ id: player.id, resumeKey, state: player.state, snapshot: this.snapshot(r) });
   }
   player(code: string, id: string) {
     const r = this.rooms.get(code),
@@ -356,19 +358,22 @@ export class Game {
     if (room.lab.enabled) room.dollars = LAB_FUNDS;
   }
   resetRoom(room: Room, lab = room.lab) {
-    const pilots = roomPlayers(room.world);
     const identities = room.identityTokens;
     const balance = room.balance;
     const owner = room.balanceOwnerToken;
     const revision = room.balanceRevision;
-    closeRoomWorld(room);
-    Object.assign(room, newRoom(room.code, this.now(), room.layout));
+    let restarted!: Room;
+    const pilots = carryPlayers(room.world, () => {
+      closeRoomWorld(room);
+      restarted = newRoom(room.code, this.now(), room.layout);
+      return restarted.world;
+    });
+    Object.assign(room, restarted);
     room.balance = balance;
     room.balanceOwnerToken = owner;
     room.balanceRevision = revision + 1;
     room.lab = lab;
     room.dollars = lab.enabled ? LAB_FUNDS : balance.startingMoney;
-    for (const pilot of pilots) addPlayer(room.world, pilot);
     room.identityTokens = identities;
     room.playerSequence = Math.max(0, ...pilots.map((pilot) => pilot.colorSequence || 0));
     for (const pilot of pilots)
@@ -587,7 +592,7 @@ export class Game {
       purchases,
       initialStation: initialStation(),
       kills: valuesSet(room.kills),
-      pilots: activePilots,
+      pilots: activePilots.map(playerView),
       vehicles: [...roomVehicles(room.world)].map((vehicle) =>
         vehicleView(vehicle, crewOf(room.world, vehicle.id)),
       ),

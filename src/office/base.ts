@@ -157,7 +157,17 @@ export function reconcileBase(
   for (const walker of walkers.values()) {
     const body =
       deckWalker(world, walker.id) ??
-      spawnBaseWalker(world, { ...walker, walkSpawn: pilotState(walker).walkSpawn ?? null }, now);
+      spawnBaseWalker(
+        world,
+        {
+          id: walker.id,
+          bay: walker.bay,
+          name: walker.name,
+          board_paper: walker.board_paper,
+          walkSpawn: pilotState(walker).walkSpawn ?? null,
+        },
+        now,
+      );
     body.paper = Number(walker.board_paper) || 0;
   }
 }
