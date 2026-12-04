@@ -1,14 +1,26 @@
 // The room's vehicles, as entities of its ECS world (docs/ecs.md): a vehicle is one entity for its
-// whole life, found by its id, carrying its record (`Vehicle`: seats, supplies). Its pose and
-// speeds are its `Transform` and `Motion`, its hit points its `Durability`: the only copy, which
-// the record's `state` reads and writes (`VehicleState`). Hosted by the room's physics while
-// nobody drives it, it also has a rig (src/vehicles/server/ecs-host.ts).
-import { Refs, attach, despawn, tag, type Entity, type GameWorld } from '../../engine/ecs/ecs.ts';
+// whole life, found by its id, carrying its record (`Vehicle`, a `RoomVehicle`). What changes
+// lives in the entity's columns, the only copy, which the record reads and writes: its pose and
+// speeds (`Transform`, `Motion`, through its `state`), its hit points (`Durability`), its
+// departure from the pad (`Departure`), its supplies (`Supply`, `Ammo`), its wreck (`Wreckage`).
+// What changes seldom is a small record replaced at each change (`Armament`, `ContactLatch`).
+// Hosted by the room's physics while nobody drives it, it also has a rig
+// (src/vehicles/server/ecs-host.ts).
+import {
+  Refs,
+  attach,
+  defineComponent,
+  despawn,
+  tag,
+  type Entity,
+  type GameWorld,
+} from '../../engine/ecs/ecs.ts';
 import { Motion, Transform } from '../../engine/ecs/components.ts';
 import { Durability } from '../../common/server/components.ts';
 import { spawnVehicle, type Pose } from '../ecs-vehicles.ts';
-import { vehicleMaxHP } from '../fleet.ts';
-import type { RoomVehicle, VehicleMotionState } from '../room-vehicle.ts';
+import { VEHICLES, vehicleMaxHP, type VehicleType } from '../fleet.ts';
+import { fullAmmo, type AmmoLoad } from '../../economy/logistics.ts';
+import type { VehicleArmament, VehicleMotionState, VehicleRecord } from '../room-vehicle.ts';
 
 /**
  * A vehicle's state: its pose, speeds and hit points read and written in its columns, and as
@@ -100,6 +112,227 @@ export const stateView = (state: VehicleMotionState): VehicleMotionState => ({
   hp: state.hp,
 });
 
+/** Leaving the pad: ready to take off, settling until (ms), in the air since (ms, NaN: on the ground), flown once. */
+export const Departure = defineComponent('Departure', {
+  ready: Uint8Array,
+  flown: Uint8Array,
+  settleUntil: Float64Array,
+  airSince: Float64Array,
+});
+/** Fuel (seconds), in a station's reach, revision the clients compare, last burn (ms). */
+export const Supply = defineComponent('Supply', {
+  fuel: Float64Array,
+  servicing: Uint8Array,
+  revision: Float64Array,
+  burntAt: Float64Array,
+});
+/** Every kind of ammunition a vehicle type carries (`fullAmmo`). */
+const AMMO_KINDS = [
+  ...new Set(Object.keys(VEHICLES).flatMap((type) => Object.keys(fullAmmo(type)))),
+];
+/** Rounds left, by kind of ammunition; a vehicle uses the columns of its type's kinds. */
+export const Ammo = defineComponent(
+  'Ammo',
+  Object.fromEntries(AMMO_KINDS.map((kind) => [kind, Float64Array])),
+);
+/** The crash effect was emitted; retired since (ms, NaN: not a wreck yet). */
+export const Wreckage = defineComponent('Wreckage', {
+  crashEmitted: Uint8Array,
+  retiredAt: Float64Array,
+});
+/** The hit points its pilot last reported. */
+export const PilotReport = defineComponent('PilotReport', { hp: Float64Array });
+
+export const Armaments = new Refs<Readonly<VehicleArmament>>();
+
+/** The insects the vehicle touched at its last step (roster indices), the wave and where then. */
+export interface ContactLatch {
+  rosters: readonly number[];
+  wave: number;
+  position: readonly number[];
+}
+export const ContactLatches = new Refs<Readonly<ContactLatch>>();
+
+/** A vehicle's rounds by kind, read and written in its `Ammo` columns: one property per kind it carries. */
+function ammoOf(entity: Entity, kinds: readonly string[]): AmmoLoad {
+  const ammo: AmmoLoad = {};
+  for (const kind of kinds)
+    Object.defineProperty(ammo, kind, {
+      enumerable: true,
+      get: () => Ammo[kind]!.get(entity),
+      set: (rounds: number) => Ammo[kind]!.set(entity, rounds),
+    });
+  return Object.seal(ammo);
+}
+
+/** A vehicle's supplies, read and written in its `Supply` and `Ammo` columns. */
+export class VehicleSupplies {
+  readonly #entity: Entity;
+  /** Order of creation in the room: the clients tell apart two vehicles' supplies by it. */
+  readonly sequence: number;
+  readonly ammo: AmmoLoad;
+  constructor(entity: Entity, sequence: number, kinds: readonly string[]) {
+    this.#entity = entity;
+    this.sequence = sequence;
+    this.ammo = ammoOf(entity, kinds);
+  }
+  get fuel(): number {
+    return Supply.fuel.get(this.#entity);
+  }
+  set fuel(seconds: number) {
+    Supply.fuel.set(this.#entity, seconds);
+  }
+  get servicing(): boolean {
+    return Supply.servicing.get(this.#entity) === 1;
+  }
+  set servicing(inReach: boolean) {
+    Supply.servicing.set(this.#entity, inReach ? 1 : 0);
+  }
+  get revision(): number {
+    return Supply.revision.get(this.#entity);
+  }
+  set revision(revision: number) {
+    Supply.revision.set(this.#entity, revision);
+  }
+}
+
+/** What a new vehicle starts with. */
+export interface NewVehicle {
+  id: string;
+  origin: string;
+  room: string;
+  type: VehicleType;
+  created: number;
+  state: VehicleMotionState;
+  supplies: { fuel: number; ammo: AmmoLoad; sequence: number };
+}
+
+/**
+ * The room's record of a vehicle: what it is, and its columns read and written as properties.
+ * The same object for the vehicle's whole life.
+ */
+export class RoomVehicle {
+  readonly entity: Entity;
+  readonly id: string;
+  readonly origin: string;
+  readonly room: string;
+  readonly type: VehicleType;
+  readonly created: number;
+  readonly state: VehicleState;
+  readonly supplies: VehicleSupplies;
+  /** Player id by seat name. */
+  readonly seats = new Map<string, string>();
+  /** The machine-gun shots already counted (a repeated report counts once). */
+  readonly shots = new Set<string>();
+  constructor(entity: Entity, vehicle: NewVehicle) {
+    this.entity = entity;
+    this.id = vehicle.id;
+    this.origin = vehicle.origin;
+    this.room = vehicle.room;
+    this.type = vehicle.type;
+    this.created = vehicle.created;
+    this.state = new VehicleState(entity);
+    this.supplies = new VehicleSupplies(
+      entity,
+      vehicle.supplies.sequence,
+      Object.keys(vehicle.supplies.ammo),
+    );
+  }
+  /** Ready to take off from its pad (0: it left it). */
+  get ready(): number {
+    return Departure.ready.get(this.entity);
+  }
+  set ready(ready: number) {
+    Departure.ready.set(this.entity, ready);
+  }
+  /** A starter a pilot has taken once. */
+  get flown(): boolean {
+    return Departure.flown.get(this.entity) === 1;
+  }
+  set flown(flown: boolean) {
+    Departure.flown.set(this.entity, flown ? 1 : 0);
+  }
+  /** While it settles on the pad, it cannot count as having left it. */
+  get settleUntil(): number {
+    return Departure.settleUntil.get(this.entity);
+  }
+  set settleUntil(at: number) {
+    Departure.settleUntil.set(this.entity, at);
+  }
+  /** In the air since (ms), or null on the ground. */
+  get airSince(): number | null {
+    const since = Departure.airSince.get(this.entity);
+    return Number.isNaN(since) ? null : since;
+  }
+  set airSince(since: number | null) {
+    Departure.airSince.set(this.entity, since ?? NaN);
+  }
+  /** When the fuel last burnt (ms). */
+  get updated(): number {
+    return Supply.burntAt.get(this.entity);
+  }
+  set updated(at: number) {
+    Supply.burntAt.set(this.entity, at);
+  }
+  get crashEmitted(): boolean {
+    return Wreckage.crashEmitted.get(this.entity) === 1;
+  }
+  set crashEmitted(announced: boolean) {
+    Wreckage.crashEmitted.set(this.entity, announced ? 1 : 0);
+  }
+  /** Retired from the room since (ms), or null. */
+  get retiredAt(): number | null {
+    const since = Wreckage.retiredAt.get(this.entity);
+    return Number.isNaN(since) ? null : since;
+  }
+  set retiredAt(since: number | null) {
+    Wreckage.retiredAt.set(this.entity, since ?? NaN);
+  }
+  /** The hit points its pilot last reported (NaN: none yet). */
+  get reportedHP(): number {
+    return PilotReport.hp.get(this.entity);
+  }
+  set reportedHP(hp: number) {
+    PilotReport.hp.set(this.entity, hp);
+  }
+  get armament(): Readonly<VehicleArmament> {
+    return Armaments.get(this.entity)!;
+  }
+  /** The armament changes: a new record with these fields. */
+  arm(changes: Partial<VehicleArmament>): void {
+    Armaments.set(this.entity, { ...this.armament, ...changes });
+  }
+  get contacts(): Readonly<ContactLatch> | undefined {
+    return ContactLatches.get(this.entity);
+  }
+  set contacts(latch: Readonly<ContactLatch> | undefined) {
+    ContactLatches.set(this.entity, latch);
+  }
+}
+
+/** The vehicle as snapshots send it: its seats as a list, without the server's bookkeeping. */
+export const vehicleView = (vehicle: RoomVehicle): VehicleRecord => ({
+  id: vehicle.id,
+  origin: vehicle.origin,
+  room: vehicle.room,
+  type: vehicle.type,
+  created: vehicle.created,
+  ready: vehicle.ready,
+  state: stateView(vehicle.state),
+  supplies: suppliesView(vehicle.supplies),
+  seats: [...vehicle.seats].map(([seat, pilot]) => ({ vehicle: vehicle.id, seat, pilot })),
+  ...vehicle.armament,
+});
+
+/** The supplies as snapshots and replies send them. */
+export const suppliesView = (supplies: VehicleSupplies): VehicleRecord['supplies'] => ({
+  fuel: supplies.fuel,
+  ammo: { ...supplies.ammo },
+  sequence: supplies.sequence,
+  revision: supplies.revision,
+  servicing: supplies.servicing,
+});
+
 /** The id of the vehicle an entity stands for. */
 export const VehicleId = new Refs<string>();
 /** The room's record of the vehicle. */
@@ -128,24 +361,22 @@ export function vehicleEntity(world: GameWorld, id: string, pose: Pose): Entity 
 export const entityOfVehicle = (world: GameWorld, id: string): Entity | undefined =>
   indexOf(world).get(id);
 
-/**
- * A vehicle joins the room at the state given: its entity carries its record, whose `state` now
- * reads and writes the entity's columns.
- */
-export function addVehicle(
-  world: GameWorld,
-  vehicle: Omit<RoomVehicle, 'state'> & { state: VehicleMotionState },
-): RoomVehicle {
+/** A vehicle joins the room: its entity gets its columns, and carries its record. */
+export function addVehicle(world: GameWorld, vehicle: NewVehicle): RoomVehicle {
   const entity = vehicleEntity(world, vehicle.id, vehicle.state);
   const maxHp = vehicleMaxHP(vehicle.type);
   attach(world, entity, Durability, { hp: maxHp, maxHp });
-  const state = new VehicleState(entity);
-  updateState(state, vehicle.state);
-  // The record keeps this state for good: assigning another one would leave the columns behind.
-  Object.defineProperty(vehicle, 'state', { value: state, enumerable: true, writable: false });
-  Vehicle.set(entity, vehicle as RoomVehicle);
+  attach(world, entity, Departure, { ready: 1, settleUntil: 0, airSince: NaN });
+  attach(world, entity, Supply, { fuel: vehicle.supplies.fuel, burntAt: vehicle.created });
+  attach(world, entity, Ammo, vehicle.supplies.ammo);
+  attach(world, entity, Wreckage, { retiredAt: NaN });
+  attach(world, entity, PilotReport, { hp: NaN });
+  Armaments.set(entity, { lastHeavy: {} });
+  const record = new RoomVehicle(entity, vehicle);
+  updateState(record.state, vehicle.state);
+  Vehicle.set(entity, record);
   tag(world, entity, Vehicle);
-  return vehicle as RoomVehicle;
+  return record;
 }
 
 /** The room's record of vehicle `id`, if it is in the room. */
@@ -170,6 +401,8 @@ export function removeVehicle(world: GameWorld, id: string): void {
   index.delete(id);
   VehicleId.set(entity, undefined);
   Vehicle.set(entity, undefined);
+  Armaments.set(entity, undefined);
+  ContactLatches.set(entity, undefined);
   despawn(world, entity);
 }
 

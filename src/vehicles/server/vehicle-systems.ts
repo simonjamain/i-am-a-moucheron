@@ -72,23 +72,18 @@ export const vehicleContacts: RoomSystem<VehicleRules> = (
   { game, room, now },
 ) => {
   if (room.phase !== 'combat') {
-    for (const vehicle of roomVehicles(room.world)) {
-      vehicle.contacts = [];
-      vehicle.contactWave = room.wave;
-      vehicle.contactPosition = [...vehicle.state.p];
-    }
+    for (const vehicle of roomVehicles(room.world))
+      vehicle.contacts = { rosters: [], wave: room.wave, position: vehicle.state.p };
     return;
   }
   const plan = game.plan(room),
     frames = contactFrames(room, plan, now);
   for (const vehicle of roomVehicles(room.world)) {
     if (vehicle.state.hp <= 0) continue;
-    const previous =
-      vehicle.contactWave === room.wave
-        ? vehicle.contactPosition || vehicle.state.p
-        : vehicle.state.p;
-    const contacts: any[] = [],
-      latched = new Set(vehicle.contactWave === room.wave ? vehicle.contacts : []);
+    const latch = vehicle.contacts?.wave === room.wave ? vehicle.contacts : undefined;
+    const previous = latch?.position ?? vehicle.state.p;
+    const contacts: number[] = [],
+      latched = new Set(latch?.rosters);
     frames.forEach((frame: any, i: any) => {
       // Debug dummies never wear vehicles down (their HP is symbolic).
       if (!frame || room.kills.has(i) || plan.roster[i].dummy) return;
@@ -108,9 +103,7 @@ export const vehicleContacts: RoomSystem<VehicleRules> = (
       }
       if (impact) contacts.push(i);
     });
-    vehicle.contacts = contacts;
-    vehicle.contactWave = room.wave;
-    vehicle.contactPosition = [...vehicle.state.p];
+    vehicle.contacts = { rosters: contacts, wave: room.wave, position: vehicle.state.p };
   }
 };
 

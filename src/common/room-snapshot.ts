@@ -15,11 +15,8 @@ import type { ArenaWire } from '../purgatory/purgatory-queue.ts';
 import type { ArenaSnapshot, WalkBodyView } from '../office/walk-arena.ts';
 import type { WaveEnemy } from '../waves/waves.ts';
 
-/** A vehicle as snapshots send it: its seats as a list, without the server's bookkeeping. */
-export type SnapshotVehicleRecord = Omit<
-  VehicleRecord,
-  'shots' | 'updated' | 'seats' | 'contacts' | 'contactPosition' | 'contactWave'
-> & { seats: { vehicle: string; seat: string; pilot: string }[]; [field: string]: any };
+/** A vehicle as snapshots send it. */
+export type SnapshotVehicleRecord = VehicleRecord & { [field: string]: any };
 
 /** A player waiting in the purgatory's queue, with their body there. */
 export interface SnapshotSoul {

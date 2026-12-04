@@ -3,7 +3,6 @@ import type { Received } from '../../engine/net/received.ts';
 import { servicedStations } from '../../economy/server/stations.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
-import type { RoomVehicle } from '../room-vehicle.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { AIRDROP_KINDS } from '../../economy/airdrop.ts';
 import { FUEL_SECONDS } from '../../economy/logistics.ts';
@@ -37,7 +36,14 @@ import { initialStation } from '../../economy/equipment.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
 import { randomUUID } from 'node:crypto';
-import { addVehicle, roomVehicles, updateState, vehicleById, vehicleOf } from './room-vehicles.ts';
+import {
+  addVehicle,
+  roomVehicles,
+  updateState,
+  vehicleById,
+  vehicleOf,
+  type RoomVehicle,
+} from './room-vehicles.ts';
 import { isOpenRequest } from './seat-requests.ts';
 
 // Parked-vehicle settling: grace after creation, and the minimum gap between two replacement
@@ -55,9 +61,9 @@ export const vehicleMethods = {
     room.starterAt ??= {};
     const used: Record<string, boolean> = {};
     for (const vehicle of roomVehicles(room.world))
-      if (vehicle.origin === 'starter' && vehicle.seats.size) vehicle.used = true;
+      if (vehicle.origin === 'starter' && vehicle.seats.size) vehicle.flown = true;
     for (const vehicle of roomVehicles(room.world))
-      if (vehicle.origin === 'starter') used[vehicle.type] = !!vehicle.used;
+      if (vehicle.origin === 'starter') used[vehicle.type] = vehicle.flown;
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
         ![...roomVehicles(room.world)].some(
@@ -75,19 +81,16 @@ export const vehicleMethods = {
     for (const vehicle of roomVehicles(room.world)) {
       const now = Math.max(this.now(), vehicle.updated);
       // Fuel burns here; refuelling and rearming are the paid service below.
-      vehicle.supplies = {
-        ...vehicle.supplies,
-        fuel: burnFuel(
-          vehicle.supplies.fuel,
-          vehicle.state,
-          vehicle.type,
-          (now - vehicle.updated) / 1000,
-          room.balance,
-        ),
-        ammo: { ...vehicle.supplies.ammo },
-        servicing: false,
-        revision: vehicle.supplies.revision + 1,
-      };
+      const supplies = vehicle.supplies;
+      supplies.fuel = burnFuel(
+        supplies.fuel,
+        vehicle.state,
+        vehicle.type,
+        (now - vehicle.updated) / 1000,
+        room.balance,
+      );
+      supplies.servicing = false;
+      supplies.revision++;
       vehicle.updated = now;
     }
     const now = this.now();
@@ -141,27 +144,21 @@ export const vehicleMethods = {
           Math.ceil(crowd / 4) * MAP.metres(VEHICLES[type as keyof typeof VEHICLES].length + 5);
       }
     }
-    const vehicle: RoomVehicle = {
+    // Born in the room's physics world like any parked vehicle: it settles on the pad, then
+    // sleeps. `settleUntil`: while it settles it cannot count as having left the pad.
+    const vehicle = addVehicle(room.world, {
       id,
       origin,
       room: room.code,
       type,
       state,
-      ready: 1,
       created: this.now(),
-      seats: new Map(),
-      updated: this.now(),
-      shots: new Set(),
       supplies: {
         fuel: FUEL_SECONDS * room.balance.fuel,
         ammo: fullAmmo(type, room.balance),
         sequence: ++room.sequence,
-        revision: 0,
       },
-    };
-    // Born in the room's physics world like any parked vehicle: it settles on the pad, then
-    // sleeps. `settleUntil`: while it settles it cannot count as having left the pad.
-    addVehicle(room.world, vehicle);
+    });
     if (isHosted(type)) {
       hostVehicle(room.world, id);
       vehicle.settleUntil = vehicle.created + SETTLE_MS;

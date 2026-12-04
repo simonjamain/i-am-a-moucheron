@@ -17,13 +17,19 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
   le fournit quand `ROOM_SCHEDULE` l'ajoute.
   Une salle fermée ou relancée rend ses emplacements (`closeRoomWorld`, `clear`). Il porte :
   - les engins de la salle (`src/vehicles/server/room-vehicles.ts` : `VehicleId`, et `Vehicle`
-    vers leur fiche ; `Hosted` quand la physique de la salle les simule). Leur pose et leurs
-    vitesses sont leurs `Transform` et `Motion`, leurs points de vie leur `Durability` : la
-    seule copie. L'état de la fiche (`VehicleState`, le même objet toute la vie de l'engin) lit
-    et écrit ces colonnes, et garde en propriétés ce que rapportent le pilote ou la physique
-    (moteur, direction, remorque, posé…) ; on le change (`updateState`, `replaceState`), on ne
-    le remplace jamais, et les instantanés en envoient une vue (`stateView`). Leur identifiant
-    mène à leur entité (`vehicleById`), et `roomVehicles` les rend dans leur ordre d'arrivée ;
+    vers leur fiche, un `RoomVehicle` ; `Hosted` quand la physique de la salle les simule). Ce
+    qui change vit dans leurs colonnes, la seule copie : pose et vitesses (`Transform`,
+    `Motion`), points de vie (`Durability`), départ du pont (`Departure` : prêt, déjà piloté,
+    en train de se poser jusqu'à, en l'air depuis), réserves (`Supply` pour le carburant, `Ammo` avec une
+    colonne par sorte de munition), épave (`Wreckage`), PV rapportés par le pilote
+    (`PilotReport`). Ce qui change rarement est une petite fiche remplacée à chaque changement :
+    l'armement lourd (`Armaments`, par `arm`) et les insectes touchés au dernier pas
+    (`ContactLatches`). La fiche, le même objet toute la vie de l'engin, lit et écrit ces
+    colonnes comme des propriétés ; son état (`VehicleState`) garde aussi ce que rapportent le
+    pilote ou la physique (moteur, direction, remorque, posé…) ; on le change (`updateState`,
+    `replaceState`), on ne le remplace jamais. Les instantanés en envoient une vue
+    (`vehicleView`, `stateView`, `suppliesView`). Leur identifiant mène à leur entité
+    (`vehicleById`), et `roomVehicles` les rend dans leur ordre d'arrivée ;
   - les défenses au sol, dont le monde est la seule copie (`src/defenses/server/structures.ts`) :
     `Structure` pour ce qu'est la construction et où, `Durability` (points de vie) et `Magazine`
     (munitions, tous deux dans `src/common/server/components.ts`), `AutoTurret` (dernier tir et dernière cible) pour celles qui tirent seules, et
