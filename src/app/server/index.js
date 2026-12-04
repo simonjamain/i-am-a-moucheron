@@ -372,15 +372,17 @@ export function createGameServer({
   const motionTimer = setInterval(flushMotion, MOTION_FLUSH_MS);
   motionTimer.unref();
   // The room loop: every room a player is connected to advances by fixed steps
-  // (ROOM_STEP_SECONDS); a room nobody is connected to waits for its next command.
+  // (ROOM_STEP_SECONDS), then each connection receives the room's state when it is due
+  // (GameSession.pushStateIfDue). A room nobody is connected to waits for its next command.
   const roomLoop = setInterval(() => {
     const codes = new Set();
     for (const connection of connections)
-      if (connection.session.player) codes.add(connection.session.player.code);
+      if (connection.session?.player) codes.add(connection.session.player.code);
     for (const code of codes) {
       const room = game.rooms.get(code);
       if (room) game.advance(room);
     }
+    for (const connection of connections) connection.session?.pushStateIfDue();
   }, ROOM_STEP_SECONDS * 1000);
   roomLoop.unref();
   const tick = setInterval(() => {

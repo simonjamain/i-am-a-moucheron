@@ -39,7 +39,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   relayé, tous sont appliqués ([mouvements](udp-server.md#mouvements)).
 - **Corps à pied.** `Game.base()` (appelé par les commandes à pied) passe les pilotes tels
   quels à `reconcileBase` (`src/office/base.ts`), qui lit leurs états : plus de sérialisation JSON de
-  chaque état à chaque commande (−26 % de temps par `sync` à 50 joueurs et 900 ennemis,
+  chaque état à chaque commande (−26 % de temps par instantané à 50 joueurs et 900 ennemis,
   `benchmark-room-sync.mjs`).
 - **Rejeu des réponses.** `GameSession` garde le texte JSON immuable de chaque
   réponse ; `encodeReplyText()` le découpe sans le réanalyser.
@@ -115,7 +115,7 @@ ni GPU, ni WAN.
 | Commande | Mesure |
 | -------- | ------ |
 
-et 900 ennemis, environ 1,4 ms et 4 Ko par `sync` courant, 90 Ko pour le premier.
+et 900 ennemis, environ 1,4 ms et 4 Ko par instantané courant, 90 Ko pour le premier.
 
 ### Mesurer la capacité
 

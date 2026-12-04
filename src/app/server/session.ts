@@ -1,6 +1,7 @@
 import {
   PROTOCOL,
   MAX_COMMAND_BYTES,
+  STATE_PUSH_ID,
   encodeReply,
   encodeReplyText,
 } from '../../engine/net/udp-protocol.ts';
@@ -52,6 +53,7 @@ export interface SessionPilot {
   incarnation: unknown;
   occupation: unknown;
   mode: unknown;
+  life: unknown;
   vehicle_id: unknown;
   seat: unknown;
   seen: number;
@@ -68,6 +70,11 @@ export interface SessionGame {
     options: { rosterKey: string | null; rosterMeta: SessionRosterMeta | null },
   ): SessionCommandReply | null | undefined;
   player(code: string, id: string): { r: SessionRoom; p: SessionPilot };
+  state(
+    code: string,
+    id: string,
+    options: { rosterKey: string | null; rosterMeta: SessionRosterMeta | null },
+  ): WireSnapshot;
   sync(
     r: SessionRoom,
     p: SessionPilot,
@@ -89,6 +96,10 @@ interface SessionReply {
   body: unknown;
 }
 type StatusError = Error & { status?: number };
+
+/** How often a connection receives the room's state: on foot or dead, and otherwise (ms). */
+export const STATE_INTERVAL_WALKING_MS = 100;
+export const STATE_INTERVAL_MS = 250;
 
 // Session identity comes from its DTLS connection, never from a player ID supplied
 // in a command. Old command IDs can never execute again after cache eviction.
@@ -113,6 +124,8 @@ export class GameSession {
   lastRosterMeta: SessionRosterMeta | null;
   lastWireSnapshot: WireState | null;
   motionRefreshAt: number;
+  /** When the next pushed state is due (ms). */
+  stateDueAt: number;
   constructor(
     game: SessionGame,
     { send, relay, close, onJoin, now = Date.now }: GameSessionOptions = {} as GameSessionOptions,
@@ -137,6 +150,7 @@ export class GameSession {
     this.lastRosterMeta = null;
     this.lastWireSnapshot = null;
     this.motionRefreshAt = -Infinity;
+    this.stateDueAt = -Infinity;
   }
   rate(motion = false): boolean {
     const now = this.now();
@@ -214,28 +228,9 @@ export class GameSession {
       const isSnapshot = m.path === 'join' || Object.hasOwn(body ?? {}, 'rosterRevision');
       if (!isSnapshot) reply = { status: 200, body };
       else {
-        // All commands (not only sync) share one roster baseline. Omit it
-        // BEFORE snapshot cloning, then compact initial rosters and event deltas.
-        const snapshot: WireSnapshot = {
-          ...(m.path === 'join' ? body!.snapshot : body),
-        };
-        // Read roster metadata before encoding: most fields then move into $patch.
-        const key = snapshotRosterKey(snapshot),
-          meta = {
-            core: snapshotRosterCore(snapshot),
-            revision: snapshot.rosterRevision,
-            total: snapshot.total,
-          };
-        // Other players' positions in reliable replies: refreshed at 1 Hz only.
-        const refresh = this.now() - this.motionRefreshAt >= MOTION_REFRESH_MS;
-        if (refresh) this.motionRefreshAt = this.now();
-        this.lastWireSnapshot = encodeSnapshotForWire(snapshot, this.lastWireSnapshot, {
-          holdMotionOf: refresh ? undefined : this.player?.id,
-        });
-        if (snapshot.rosterGroups || snapshot.rosterAddGroups) {
-          this.lastRosterKey = key;
-          this.lastRosterMeta = meta;
-        }
+        const snapshot = this.toWire(
+          m.path === 'join' ? (body as SessionJoinReply).snapshot : (body as SessionCommandReply),
+        );
         // Do not mutate the domain object or the response retained by a caller.
         reply = {
           status: 200,
@@ -263,6 +258,55 @@ export class GameSession {
       this.replies.delete(oldest!);
     }
     this.output(encoded, m.id);
+  }
+  /**
+   * A room snapshot as this connection sends it: pushed states and command replies share one
+   * roster baseline and one differential baseline, in the order they are sent.
+   */
+  toWire(domainSnapshot: WireSnapshot): WireSnapshot {
+    // Omit the roster BEFORE snapshot cloning, then compact initial rosters and event deltas.
+    const snapshot: WireSnapshot = { ...domainSnapshot };
+    // Read roster metadata before encoding: most fields then move into $patch.
+    const key = snapshotRosterKey(snapshot),
+      meta = {
+        core: snapshotRosterCore(snapshot),
+        revision: snapshot.rosterRevision,
+        total: snapshot.total,
+      };
+    // Other players' positions in reliable messages: refreshed at 1 Hz only.
+    const refresh = this.now() - this.motionRefreshAt >= MOTION_REFRESH_MS;
+    if (refresh) this.motionRefreshAt = this.now();
+    this.lastWireSnapshot = encodeSnapshotForWire(snapshot, this.lastWireSnapshot, {
+      holdMotionOf: refresh ? undefined : this.player?.id,
+    });
+    if (snapshot.rosterGroups || snapshot.rosterAddGroups) {
+      this.lastRosterKey = key;
+      this.lastRosterMeta = meta;
+    }
+    return snapshot;
+  }
+  /**
+   * Sends the room's state when it is due: every STATE_INTERVAL_WALKING_MS on foot or dead,
+   * every STATE_INTERVAL_MS otherwise. Driven by the server's room loop.
+   */
+  pushStateIfDue(): void {
+    if (this.closed || !this.player) return;
+    const now = this.now();
+    if (now < this.stateDueAt) return;
+    try {
+      const { p } = this.game.player(this.player.code, this.player.id);
+      this.stateDueAt =
+        now +
+        (p.life !== 'alive' || p.mode === 'foot' ? STATE_INTERVAL_WALKING_MS : STATE_INTERVAL_MS);
+      const state = this.game.state(this.player.code, this.player.id, {
+        rosterKey: this.lastRosterKey,
+        rosterMeta: this.lastRosterMeta,
+      });
+      this.output(JSON.stringify({ status: 200, body: this.toWire(state) }), STATE_PUSH_ID);
+    } catch (error) {
+      if ((error as StatusError).status === 401) this.stop();
+      else if (!(error as StatusError).status) console.error(error);
+    }
   }
   output(value: string | SessionReply, id: number): void {
     try {

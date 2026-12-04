@@ -31,6 +31,7 @@ travaillent de façon cadrée.
   chaque monde a son budget.
 - Les insectes au sol du serveur marchent sur des colonnes de nombres (`WalkPose`, `Walk`) ;
   l'essaim du client aussi (`Swarming`, `SwarmPose`, `SwarmStep`).
+- Le serveur pousse l'état de la salle à chaque connexion ; le client ne le demande plus.
 - Un seul transport entre client et serveur : WebRTC sur UDP, secours TCP par WebSocket ; le
   maillage WebRTC entre navigateurs et le chemin HTTP des commandes sont supprimés.
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
@@ -43,10 +44,13 @@ travaillent de façon cadrée.
    pour ce qui n'est pas une donnée (modèle Three, corps Rapier). Les fiches rangées dans un
    `Refs` (`Vehicle`, `Placed`, `Queued`, `Dropped`, `Launched`, `Snapshot`) se décomposent à
    mesure que des systèmes les parcourent.
-2. **Le serveur envoie l'état.** Aujourd'hui chaque client demande `sync` toutes les 100 à
-   250 ms sur le canal fiable et reçoit un instantané JSON complet. Cible : à chaque pas, le
-   serveur pousse ce qui a changé, en binaire par deltas acquittés pour ce qui bouge
-   (`src/engine/ecs/ecs-replication.ts`), en JSON fiable pour les événements rares.
+2. **Le serveur envoie l'état.** Il pousse déjà l'instantané JSON de la salle à chaque
+   connexion ([état poussé](../udp-server.md#état-poussé)). Restent : des réponses aux
+   commandes sans instantané (l'état poussé suit) ; puis, domaine par domaine, le monde ECS
+   comme seule copie de l'état de la salle, ce qui bouge en colonnes envoyées en binaire par
+   deltas acquittés (`src/engine/ecs/ecs-replication.ts`), les événements rares
+   (construction, tir, livraison) en JSON fiable. Défenses au sol d'abord, engins en
+   dernier.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
    environ 500 `any` et 130 `Untyped` ; branches `kind ===` restantes, vers des tables ou des
    composants ; noms d'une lettre, module par module avec leur typage.

@@ -56,9 +56,9 @@ en retard, voient la même nuée sans serveur temps réel dédié.
 
 ## Réseau et rendu
 
-Le roster complet part dans la réponse fiable à la première synchronisation, après un
+Le roster complet part sur le canal fiable au premier instantané, après un
 changement de vague ou une révision (`rosterRevision`, naissances, ennemis de debug) ;
-les `sync` intermédiaires l'omettent et le client garde le précédent. Morts et dégâts
+les états poussés intermédiaires l'omettent et le client garde le précédent. Morts et dégâts
 sont transmis normalement. Les volants n'envoient aucune position : chaque client les
 recalcule.
 

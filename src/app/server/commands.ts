@@ -66,8 +66,16 @@ export const COMMANDS = {
   ) {
     game.groundDefenseCommand(room, player, body);
   },
-  sync(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
-    game.sync(room, player, body);
+  'ground-report'(
+    game: Game,
+    room: Room,
+    player: Pilot,
+    body: Received,
+    options: any,
+    path: string,
+  ) {
+    game.groundReport(room, player, body.ground);
+    return { reply: {} };
   },
   'purchase-sign'(
     game: Game,

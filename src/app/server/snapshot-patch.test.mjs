@@ -72,6 +72,16 @@ function call(path, body = {}) {
   assert.ok(reply, 'reply for ' + path);
   return { reply, wire: sent.map((p) => JSON.parse(p).data).join('') };
 }
+// The room's state as the server pushes it on the same channel.
+function pushed() {
+  sent.length = 0;
+  session.stateDueAt = -Infinity;
+  session.pushStateIfDue();
+  let reply;
+  for (const packet of sent) reply = assembler.receive(JSON.parse(packet)) || reply;
+  assert.ok(reply, 'pushed state');
+  return { reply, wire: sent.map((p) => JSON.parse(p).data).join('') };
+}
 const joined = call('join', { code: 'PATCHED', name: 'Alpha' }).reply.body;
 const other = game.join({ code: 'PATCHED', name: 'Bravo' });
 const room = game.rooms.get('PATCHED');
@@ -80,7 +90,7 @@ let patched = 0;
 function check(label, mutate) {
   mutate?.();
   now += 137;
-  const { reply, wire } = call('sync', { state: me.state, mode: 'foot' });
+  const { reply, wire } = pushed();
   assert.equal(reply.status, 200, label);
   if (wire.includes('$patch')) patched++;
   // The server's baseline for this connection is exactly what it meant to send.
@@ -90,7 +100,7 @@ function check(label, mutate) {
   assert.deepEqual(new Set(kills), server.kills, 'kills: ' + label);
   assert.deepEqual(enemyDamage, server.damage, 'damage: ' + label);
 }
-check('first sync');
+check('first pushed state');
 check('nothing changed');
 check(
   'other pilot moves',

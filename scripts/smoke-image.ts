@@ -15,6 +15,7 @@ import {
   PROTOCOL,
   COMMAND_CHANNEL,
   MOTION_CHANNEL,
+  STATE_PUSH_ID,
 } from '../src/engine/net/udp-protocol.ts';
 
 const base = (process.argv[2] || 'http://127.0.0.1:3000').replace(/\/$/, '');
@@ -80,11 +81,18 @@ async function peer(label: string) {
     await until(() => replies.has(id), label + ' reply to ' + path);
     return replies.get(id)!;
   };
+  // The next room state the server pushes (STATE_PUSH_ID on the command channel).
+  const nextState = async (): Promise<Reply> => {
+    replies.delete(STATE_PUSH_ID);
+    await until(() => replies.has(STATE_PUSH_ID), label + ' pushed state');
+    return replies.get(STATE_PUSH_ID)!;
+  };
   return {
     pc,
     motion,
     peers,
     request,
+    nextState,
     remote: selected?.remote.address + ':' + selected?.remote.port,
   };
 }
@@ -132,10 +140,10 @@ try {
   } finally {
     clearInterval(pump);
   }
-  const synced = await b.request('sync', { mode: 'foot', state: bj.body.state });
-  assert.equal(synced.status, 200);
+  const pushed = await b.nextState();
+  assert.equal(pushed.status, 200);
   console.log(
-    `Image smoke: 2 WebRTC peers over UDP (${a.remote}, ${b.remote}), joined ${ROOM}, mission started, motion relayed.`,
+    `Image smoke: 2 WebRTC peers over UDP (${a.remote}, ${b.remote}), joined ${ROOM}, mission started, motion relayed, state pushed.`,
   );
 } finally {
   for (const pc of clients) pc.close();

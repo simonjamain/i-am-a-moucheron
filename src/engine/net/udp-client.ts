@@ -7,6 +7,7 @@ import {
   udpDescription,
   MAX_COMMAND_BYTES,
   DISCONNECT_GRACE_MS,
+  STATE_PUSH_ID,
 } from './udp-protocol.ts';
 import { validMotion } from './network.ts';
 import { decodeMotionBatch, mergeMotion, type MotionObject } from './motion-wire.ts';
@@ -25,6 +26,8 @@ export interface UdpClientOptions {
   Peer?: typeof RTCPeerConnection | null;
   fetcher?: typeof fetch;
   onMotion?: UdpMotionHandler;
+  /** A room state the server pushed, decoded. */
+  onState?: (state: UdpReplyBody) => void;
   onClose?: (error: Error) => void;
   timeout?: number;
   openTimeout?: number;
@@ -59,6 +62,7 @@ export class UdpClient {
   Peer: typeof RTCPeerConnection | null | undefined;
   fetcher: typeof fetch;
   onMotion: UdpMotionHandler;
+  onState: (state: UdpReplyBody) => void;
   onClose: (error: Error) => void;
   timeout: number;
   openTimeout: number;
@@ -91,6 +95,7 @@ export class UdpClient {
     Peer = globalThis.RTCPeerConnection,
     fetcher = globalThis.fetch?.bind(globalThis),
     onMotion = () => {},
+    onState = () => {},
     onClose = () => {},
     timeout = 20000,
     // Longest wait for the UDP channels to open; the game falls back to TCP
@@ -101,6 +106,7 @@ export class UdpClient {
     this.Peer = Peer;
     this.fetcher = fetcher;
     this.onMotion = onMotion;
+    this.onState = onState;
     this.onClose = onClose;
     this.timeout = timeout;
     this.openTimeout = openTimeout;
@@ -210,15 +216,20 @@ export class UdpClient {
     }
     return this;
   }
-  // One reply packet (possibly a chunk) on the reliable command stream.
+  // One packet (possibly a chunk) on the reliable command stream: a reply, or a pushed state.
   receiveReply(data: unknown): void {
     try {
       if (typeof data !== 'string' || data.length > 100000) throw Error('Paquet invalide.');
       const packet = JSON.parse(data);
+      const pushed = packet.id === STATE_PUSH_ID;
       // Late replies cannot allocate an unbounded assembly buffer.
-      if (!this.pending.has(packet.id)) return;
+      if (!pushed && !this.pending.has(packet.id)) return;
       const reply = this.assembler.receive(packet);
       if (!reply) return;
+      if (pushed) {
+        if (reply.status < 400 && reply.body) this.onState(reply.body);
+        return;
+      }
       const pending = this.pending.get(packet.id);
       if (!pending) return;
       this.pending.delete(packet.id);

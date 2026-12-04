@@ -65,10 +65,10 @@ Le navigateur utilise WebRTC natif, le serveur `node-datachannel`
 HTTP (`POST /rtc/offer`) n'échange que l'offre/réponse SDP ; ensuite deux canaux
 SCTP/DTLS sur UDP (`src/engine/net/udp-protocol.ts`) :
 
-| Canal         | Livraison                        | Contenu                                                                         |
-| ------------- | -------------------------------- | ------------------------------------------------------------------------------- |
-| `motion-v2`   | non ordonné, zéro retransmission | mouvement du joueur (JSON montant), lots binaires partagés (descendant)         |
-| `commands-v1` | fiable et ordonné                | entrée en salle, `sync`, signatures, achats, tirs, dégâts, changements de monde |
+| Canal         | Livraison                        | Contenu                                                                                                                                       |
+| ------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `motion-v2`   | non ordonné, zéro retransmission | mouvement du joueur (JSON montant), lots binaires partagés (descendant)                                                                       |
+| `commands-v1` | fiable et ordonné                | commandes et leurs réponses (entrée en salle, signatures, achats, tirs, dégâts, changements de monde), état de la salle poussé par le serveur |
 
 Le serveur désactive ICE/TCP et filtre les candidats TCP du SDP ; client et
 serveur contrôlent la paire sélectionnée et ferment la connexion si elle n'est
@@ -118,35 +118,48 @@ refusés et jamais réexécutés : pas de double exécution pendant la vie de la
 session (pas après un redémarrage). Achats, tirs et impacts ont en plus leurs
 identifiants métier. Une commande sans confirmation après 20 s ferme la
 connexion, sans réessai automatique. Au-delà de 120 commandes/s, une commande
-reçoit 429 sans être exécutée ni mise en cache ; le client garde la connexion et
-réessaie au `sync` suivant (au-delà de 60 mouvements/s, les mouvements en trop
-sont ignorés). Une commande malformée ou trop grosse (`MAX_COMMAND_BYTES`) ferme
+reçoit 429 sans être exécutée ni mise en cache ; le client garde la connexion
+(au-delà de 60 mouvements/s, les mouvements en trop sont ignorés). Une commande malformée ou trop grosse (`MAX_COMMAND_BYTES`) ferme
 la connexion.
 
 Les réponses sont découpées en blocs de 12 000 caractères (4 Mio au plus) puis
-réassemblées (`encodeReplyText`, `ReplyAssembler`). Le client envoie un `sync`
-toutes les 100 ms à pied et 250 ms en engin.
+réassemblées (`encodeReplyText`, `ReplyAssembler`). L'hôte d'une scène à pied
+(bureau, purgatoire) envoie en plus `ground-report` toutes les 100 ms tant qu'il a des
+figurants à signaler (âmes servies ou parties) ; son propre corps passe par `motion-v2`.
 
-### Contenu des réponses `sync`
+### État poussé
+
+Le client ne demande pas l'état de la salle : à chaque pas de la boucle des salles, la
+session de chaque connexion (`GameSession.pushStateIfDue`, `src/app/server/session.ts`)
+envoie l'état quand il est dû, toutes les 100 ms à pied ou mort
+(`STATE_INTERVAL_WALKING_MS`) et 250 ms sinon (`STATE_INTERVAL_MS`). Il part sur
+`commands-v1` avec l'identifiant `STATE_PUSH_ID` (0, les commandes comptent à partir de
+1), dans l'ordre d'envoi entre les réponses ; le navigateur le reçoit par `onState`
+(`src/engine/net/udp-client.ts`) et l'écarte pendant qu'une montée ou une descente
+d'engin attend sa réponse. Les réponses aux commandes portent encore un instantané
+complet.
+
+### Contenu des instantanés
 
 Pour réduire le volume du canal fiable, chaque connexion garde une base de
-synchronisation (`src/engine/net/snapshot-wire.ts`) :
+synchronisation, commune aux états poussés et aux réponses (`GameSession.toWire`,
+`src/engine/net/snapshot-wire.ts`) :
 
 - **Roster** : la liste des insectes part entière, groupée par nuée, au premier
   état et à chaque changement de vague, d'équilibrage ou de révision ; un ajout
   d'apparitions à un roster inchangé part en tranche. Morts et dégâts n'envoient
   que les nouveaux indices et valeurs modifiées.
-- **Patchs** : les autres champs d'un snapshot de salle (`join` et réponses
-  portant `rosterRevision`) partent en `$patch` contre la réponse précédente de
+- **Patchs** : les autres champs d'un snapshot de salle (`join`, états poussés et
+  réponses portant `rosterRevision`) partent en `$patch` contre l'instantané précédent de
   la connexion (valeur remplacée, clés retirées, longueur de liste) ; une liste
   de valeurs simples (`p`, `q`, `v`) est renvoyée entière dès qu'elle change.
   Les autres réponses (par exemple `aircraft-fire`) partent telles quelles. Une
   réponse rejouée ne modifie jamais la base.
 - **Snapshot partagé** : en production (`SNAPSHOT_SHARE_MS`, 50 ms,
-  `src/app/server/game.ts`), les `sync` d'une salle réutilisent la partie « salle »
-  construite au plus 50 ms plus tôt ; roster, dégâts reçus et heure restent
-  propres à chaque réponse. Toute autre commande ou changement de clé de roster
-  la reconstruit.
+  `src/app/server/game.ts`), les états poussés d'une salle réutilisent la partie
+  « salle » construite au plus 50 ms plus tôt ; roster, dégâts reçus et heure restent
+  propres à chaque joueur. Une commande ou un changement de clé de roster la
+  reconstruit.
 - **Positions distantes à 1 Hz** : position, vitesse et visée des autres joueurs
   (`pilots[].state`, leur véhicule, leur corps dans `base`) ne sont rafraîchies
   qu'une fois par seconde (`MOTION_REFRESH_MS`) ; elles circulent à 20 Hz sur
@@ -191,7 +204,8 @@ suit : le jeu est moins fluide sur un réseau qui perd des paquets.
 synchrones, sans SQL, disque ni attente réseau. La boucle des salles de
 `src/app/server/index.js` avance chaque salle où un joueur est connecté par pas fixes de
 1/30 s (`ROOM_STEP_SECONDS`, `src/common/server/room.ts`) : les systèmes de la salle
-reçoivent toujours ce pas, quel que soit le rythme des commandes. Une commande rattrape
+reçoivent toujours ce pas, quel que soit le rythme des commandes ; puis chaque connexion
+reçoit l'état quand il est dû ([état poussé](#état-poussé)). Une commande rattrape
 d'abord les pas dus, puis agit sur la salle telle qu'à son arrivée ; ce qui en découle (file
 du purgatoire, fin de vague, ménage des demandes) arrive au pas suivant. Une salle sans
 joueur connecté attend sa prochaine commande et rattrape alors au plus une demi-seconde

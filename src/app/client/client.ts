@@ -164,7 +164,6 @@ const state: Omit<ClientState, 'office'> = {
   clockOffset: 0,
   lastSnap: 0,
   room: '',
-  pending: false,
   spectating: false,
   observationCamera: null,
   observationRealm: 'office',
@@ -196,7 +195,6 @@ const state: Omit<ClientState, 'office'> = {
   walkingSight: false,
   storedAppearance: null,
   transport: 'udp',
-  nextSync: 0,
   msgUntil: 0,
   paperShown: false,
   paperLingerUntil: 0,
@@ -1291,46 +1289,22 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-key]')) {
   b.onpointerup = b.onpointercancel = () => (keys[b.dataset.key!] = false);
 }
 
+// The room's state arrives pushed by the server (src/app/client/connection.ts). Besides its
+// motion, the host of a walking scene reports its NPCs: the souls being served or gone.
+let groundReportPending = false;
 setInterval(async () => {
-  if (
-    !game.joined ||
-    game.pending ||
-    game.vehicleBusy ||
-    game.reconnecting ||
-    performance.now() < game.nextSync
-  )
-    return;
-  if (game.peerMotion?.closed) return;
-  game.pending = true;
-  game.nextSync = performance.now() + (localPlayer.respawnAt || localPlayer.onFoot ? 100 : 250);
+  if (!game.joined || game.reconnecting || game.peerMotion?.closed || groundReportPending) return;
+  const report = groundReport();
+  if (!report?.npcs.length) return;
+  groundReportPending = true;
   try {
-    accept(
-      await api('sync', {
-        id: game.id,
-        mode: localPlayer.vehicle
-          ? localPlayer.seat === 'pilot'
-            ? 'flight'
-            : 'crew'
-          : localPlayer.turret >= 0
-            ? 'turret'
-            : localPlayer.onFoot
-              ? 'foot'
-              : 'flight',
-        state: localMotion(),
-        damageSince: game.damageSeen,
-        soulInput: localPlayer.respawnAt ? soulIntent() : null,
-        baseInput: localPlayer.onFoot && !localPlayer.respawnAt ? baseIntent() : null,
-        ground: groundReport(),
-      }),
-    );
-  } catch (error) {
-    // A refused burst (429) is not a lost connection: the next sync retries.
-    if ((error as { status?: number }).status === 429 || game.reconnecting) return;
-    $('net').textContent = '● CONNEXION INTERROMPUE — RECHARGEZ';
+    await api('ground-report', { id: game.id, ground: report });
+  } catch {
+    // The next report repeats it.
   } finally {
-    game.pending = false;
+    groundReportPending = false;
   }
-}, 50);
+}, 100);
 setInterval(() => {
   if (game.joined) game.peerMotion?.send(localMotion());
 }, 50);
