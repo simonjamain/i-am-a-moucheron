@@ -1,13 +1,14 @@
 // The other players' shots as this client replays them: the rounds each shooter reports fired
 // leave one by one (RemoteRounds), and a ricochet the shooter reports against a moving surface
 // turns that round where it did. The game hands its trails and effects (src/app/client/client.ts).
+import type { FlyingRound } from './gunfire.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import { RemoteRounds } from '../remote-rounds.ts';
 
 export interface RemoteShotsContext {
   THREE: Three;
-  trails: any[];
+  trails: FlyingRound[];
   camera: THREE.Camera | null;
   hitEffects: { burst(point: THREE.Vector3, camera: unknown, options?: object): void };
   updateTracer(THREE: Three, m: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;

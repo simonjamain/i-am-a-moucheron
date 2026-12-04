@@ -140,6 +140,9 @@ import * as THREE from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 import { withAccessors } from './with-accessors.ts';
+import type { FlyingRound } from '../../combat/client/gunfire.ts';
+import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
+import type { Launch } from '../../combat/ordnance.ts';
 import type { ClientState } from './client-state.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import type { Untyped } from '../../common/types.ts';
@@ -692,7 +695,7 @@ const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPl
 game.me = makePlane('#e3ebc0');
 game.me.scale.setScalar(ACTOR_UNIT);
 game.me.visible = false;
-const trails: Untyped[] = [];
+const trails: FlyingRound[] = [];
 // The insects' hit volumes (sphere for a midge, capsule for the others) in a Rapier world, moved
 // onto their models every frame (insect-hitboxes.ts); only shots look at them.
 
@@ -803,7 +806,7 @@ const castorTopView = () =>
 const airView = () =>
   localPlayer.airViewOn && localPlayer.vehicle?.type === 'flyingcastor' && !localPlayer.respawnAt;
 
-const basePeople = new Map();
+const basePeople = new Map<string, THREE.Object3D>();
 // Appearance a pilot picked on the home screen, drawn once its model is loaded
 // (the default meanwhile; humanoid models swap in place when it arrives).
 function appearanceOf(pilotId: string) {
@@ -1041,7 +1044,7 @@ function remoteBodies(a: Untyped, scene: 'base' | 'soul') {
 
 const serverClock = new ServerClock();
 // Own heavy shells in flight, simulated here (see fireHeavy()).
-const localShots = new Map();
+const localShots = new Map<string, HeavyProjectile>();
 
 const motionTracks = new Map();
 const { networkStatus, api, action, track } = createConnection(game);
@@ -1510,7 +1513,7 @@ const purgatoryRay = new THREE.Raycaster();
 const boardingPosts = new Map();
 // The queue's places that are animated (arena units from the desk): the rest stand still.
 const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
-const turrets: Untyped[] = [];
+const turrets: THREE.Object3D[] = [];
 
 $('vehicleInteract').onclick = interactVehicle;
 $('parachuteToggle').onclick = () => {
@@ -1636,7 +1639,7 @@ const aircraftFire = new AircraftFire(
 
 // A shell's blast (src/combat/client/explosion.ts).
 const explosion = createExplosion(game);
-const rapidImpacts: Untyped[] = [];
+const rapidImpacts: object[] = [];
 
 // Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
 // drives (docs/physics-engine.md).
@@ -1756,7 +1759,7 @@ const {
   updateOrdnance,
 } = createHeavyWeapons(game);
 
-const predictedReloads = new Map();
+const predictedReloads = new Map<string, number>();
 const reloadKey = (vehicle: Untyped, weapon: string) => vehicle.id + ':' + heavyLane(weapon);
 const reloadNow = () => serverClock.now(performance.now()) ?? Date.now() + game.clockOffset;
 const predictedReadyAt = (vehicle: Untyped, weapon: string) =>
@@ -1768,14 +1771,14 @@ const predictedReadyAt = (vehicle: Untyped, weapon: string) =>
 const rocketSides = new Map();
 // Main-gun recoil: seen on every client from the shell's launch record, felt by the machine
 // that simulates the hull (its driver, or the room host when nobody drives).
-const gunKicks = new Map(),
+const gunKicks = new Map<string, number>(),
   kickSeen = new Set();
 // Neutral shell colours by weapon, identical for every player (issue #106).
 const SHELL_COLORS = Object.fromEntries(
   Object.entries(PROJECTILES).flatMap(([name, p]) => (p.color ? [[name, p.color]] : [])),
 );
 // Other players' shells: flown here from their recorded launch, for display.
-const remoteFlights = new Map();
+const remoteFlights = new Map<string, Launch>();
 const ordnanceModels = new Map();
 const missileExhaust = new MissileExhaust(THREE, scene);
 

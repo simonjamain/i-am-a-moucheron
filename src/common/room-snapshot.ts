@@ -9,7 +9,7 @@ import type { Parcel } from '../economy/delivery.ts';
 import type { GroundDefenseSnapshot } from '../defenses/ground-defense-state.ts';
 import type { GroundPose } from '../waves/waves.ts';
 import type { Launch } from '../combat/ordnance.ts';
-import type { Pilot } from '../player/pilot.ts';
+import type { Pilot, PilotState } from '../player/pilot.ts';
 import type { SeatRequest, VehicleRecord } from '../vehicles/room-vehicle.ts';
 import type { VehicleType } from '../vehicles/fleet.ts';
 import type { ArenaWire } from '../purgatory/purgatory-queue.ts';
@@ -37,6 +37,16 @@ export type RoomEffect =
       shots?: number;
     })
   | (EffectBase & { kind: 'crash'; vehicle: string; type: VehicleType; q: number[]; v: number[] });
+
+/** The server's answer to `join`: who the player is, where it starts, and the room. */
+export interface JoinReply {
+  id: string;
+  /** Kept by the browser to resume this player after a reload. */
+  resumeKey?: string;
+  resumed?: boolean;
+  state: PilotState;
+  snapshot: RoomSnapshot;
+}
 
 export type SnapshotVehicleRecord = VehicleRecord & { [field: string]: any };
 

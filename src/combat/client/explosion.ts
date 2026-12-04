@@ -5,10 +5,12 @@ import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import { FLAK, MAP } from '../../common/scale.ts';
 import { blastDamage } from '../combat.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import type { FlyingRound } from './gunfire.ts';
 
 export interface ExplosionContext {
   THREE: Three;
-  snap: any;
+  snap: RoomSnapshot | null;
   insects: Map<number, THREE.Object3D>;
   localKills: Set<number>;
   fleet: { modelOf(id: string): THREE.Object3D | undefined };
@@ -24,8 +26,10 @@ export interface ExplosionContext {
   pilotPositions(): { id: string; position: THREE.Vector3 }[];
 }
 
-export function createExplosion(ctx: ExplosionContext): (b: any, point: THREE.Vector3) => void {
-  function explosion(b: any, point: THREE.Vector3): void {
+export function createExplosion(
+  ctx: ExplosionContext,
+): (b: FlyingRound, point: THREE.Vector3) => void {
+  function explosion(b: FlyingRound, point: THREE.Vector3): void {
     const radius = MAP.metres(FLAK.lightRadius);
     ctx.reportSkyHits(b.shot, ctx.skyBlastHits(point, radius));
     ctx.combatEffects.blast(point, radius);
@@ -44,7 +48,7 @@ export function createExplosion(ctx: ExplosionContext): (b: any, point: THREE.Ve
     };
     for (const [enemy, insect] of ctx.insects) {
       if (
-        b.wave !== ctx.snap.wave ||
+        b.wave !== ctx.snap?.wave ||
         ctx.localKills.has(enemy) ||
         insect.position.distanceTo(point) > radius ||
         !exposed(insect.position)

@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { RoomApi } from '../../engine/net/room-command.ts';
 import type { LocalMotion } from '../../vehicles/client/boarding.ts';
 import type { GunSalvos } from '../../combat/salvos.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
@@ -14,8 +15,8 @@ import { pilotOf } from '../pilot.ts';
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface LifeContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly accept: (reply: any, force?: any) => void;
-  readonly api: (path: any, body: any) => Promise<any>;
+  readonly accept: (reply: unknown, force?: boolean) => void;
+  readonly api: RoomApi;
   boardingOpen: boolean;
   readonly camera: THREE.PerspectiveCamera;
   readonly clearControls: () => void;

@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { RoomAction } from '../../engine/net/room-command.ts';
 import { OnDeck, walkersOf } from '../walk-arena.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
@@ -22,7 +23,7 @@ import { pilotOf } from '../../player/pilot.ts';
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface BaseWorldContext {
   readonly clientWorld: GameWorld;
-  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  readonly action: RoomAction;
   baseArena: Untyped;
   baseAudioSeq: number;
   readonly baseIntent: () => {

@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { JoinReply } from '../../common/room-snapshot.ts';
+import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import type { TopCursor } from '../../vehicles/castor-top-view.ts';
 import type { LocalMotion } from '../../vehicles/client/boarding.ts';
 import type { HoldZoom } from '../../combat/equipment-controls.ts';
@@ -46,11 +48,11 @@ import { zoomTopView } from '../../vehicles/castor-top-view.ts';
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface InputContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly accept: (reply: any, force?: any) => void;
-  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  readonly accept: (reply: unknown, force?: boolean) => void;
+  readonly action: RoomAction;
   aimedPurgatory: Untyped;
   readonly airView: () => boolean;
-  readonly api: (path: any, body: any) => Promise<any>;
+  readonly api: RoomApi;
   readonly appearancePicker: {
     readonly value:
       'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';
@@ -337,29 +339,29 @@ export function createInput(ctx: InputContext) {
       try {
         resumeKey = sessionStorage.getItem('moucheron-identity:' + code);
       } catch {}
-      const r = await ctx.api('join', {
+      const reply = (await ctx.api('join', {
         name: ctx.$<HTMLInputElement>('name').value,
         code,
         resumeKey,
         appearance: ctx.appearancePicker.value,
         layout: activeLayout().id,
-      });
-      ctx.identityKey = r.resumeKey || null;
-      if (r.resumeKey)
+      })) as JoinReply;
+      ctx.identityKey = reply.resumeKey || null;
+      if (reply.resumeKey)
         try {
-          sessionStorage.setItem('moucheron-identity:' + code, r.resumeKey);
+          sessionStorage.setItem('moucheron-identity:' + code, reply.resumeKey);
         } catch {}
-      ctx.id = r.id;
-      ctx.room = r.snapshot.code;
-      ctx.spawnPos.fromArray(r.state.p);
+      ctx.id = reply.id;
+      ctx.room = reply.snapshot.code;
+      ctx.spawnPos.fromArray(reply.state.p);
       ctx.me.position.copy(ctx.spawnPos);
-      ctx.vel.fromArray(r.state.v);
+      ctx.vel.fromArray(reply.state.v);
       localStorage.setItem('moucheron-name', ctx.$<HTMLInputElement>('name').value);
       ctx.joined = true;
       ctx.localPlayer.onFoot = true;
       ctx.appearancePicker.stop();
       ctx.resetMouseAim();
-      ctx.accept(r.snapshot);
+      ctx.accept(reply.snapshot);
       ctx.$('lobby').classList.add('hidden');
       ctx.$('shade').classList.add('hidden');
       ctx.$('sceneLabel').classList.add('hidden');

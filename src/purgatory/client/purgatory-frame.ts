@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import { InPurgatory, walkersOf, type WalkBody } from '../../office/walk-arena.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { PurgatoryScene } from './purgatory-scene.ts';
@@ -37,11 +38,11 @@ export interface PurgatoryFrameContext {
   readonly selfSoul: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly ANIMATED_QUEUE: number;
-  readonly accept: (reply: any, force?: any) => void;
-  readonly action: (path: any, extra?: any) => Promise<boolean>;
+  readonly accept: (reply: unknown, force?: boolean) => void;
+  readonly action: RoomAction;
   aimMouse: [number, number] | null;
   aimedPurgatory: Untyped;
-  readonly api: (path: any, body: any) => Promise<any>;
+  readonly api: RoomApi;
   readonly boardingPosts: Map<any, any>;
   readonly camera: THREE.PerspectiveCamera;
   readonly canvas: HTMLElement;

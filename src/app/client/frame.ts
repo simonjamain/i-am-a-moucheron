@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { FireBullet } from '../../combat/client/gunfire.ts';
 import type { TopCursor } from '../../vehicles/castor-top-view.ts';
 import type { PurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
 import type { FpsCounter } from '../../engine/render/fps-counter.ts';
@@ -60,15 +61,7 @@ export interface FrameContext {
     stop(): void;
   };
   readonly bloodEffects: BloodEffects;
-  readonly bullet: (
-    pos: any,
-    dir: any,
-    color?: any,
-    owned?: any,
-    aa?: any,
-    muzzleNode?: any,
-    tag?: any,
-  ) => any;
+  readonly bullet: FireBullet;
   readonly camera: THREE.PerspectiveCamera;
   readonly canCapture: () => boolean;
   readonly canvas: HTMLElement;

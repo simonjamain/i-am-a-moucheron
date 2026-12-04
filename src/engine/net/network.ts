@@ -33,6 +33,8 @@ export interface MotionState {
   fire: boolean;
   ground?: { scene: 'base' | 'soul'; epoch: string; body: GroundBody } | null;
   soul?: SoulBody | null;
+  /** The guided missile its copilot steers, so that the others see it where it flies. */
+  missile?: { shot: unknown; p: number[]; v: number[] };
 }
 /** Where a motion sample comes from: the server's 20 Hz relay, or a room snapshot. */
 export type MotionSource = 'relay' | 'snapshot';
