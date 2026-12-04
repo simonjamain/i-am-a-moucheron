@@ -23,7 +23,6 @@ import { crewPostOf } from '../../combat/client/crew-posts.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
 import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
-import { PeerMotion } from '../../engine/net/network.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { activeLayout } from '../../office/layouts.ts';
@@ -105,7 +104,7 @@ export interface InputContext {
   readonly mouseDirection: THREE.Vector3;
   mouseFire: boolean;
   readonly notify: (message: string, seconds?: number) => void;
-  peerMotion: UdpClient | PeerMotion | null;
+  peerMotion: UdpClient | null;
   readonly placePurchased: () => Promise<void>;
   placingEquipment: boolean;
   readonly purchaseUI: PurchaseUI;
@@ -351,14 +350,6 @@ export function createInput(ctx: InputContext) {
           sessionStorage.setItem('moucheron-identity:' + code, r.resumeKey);
         } catch {}
       ctx.id = r.id;
-      if (!globalThis.MOUCHERON_UDP)
-        ctx.peerMotion = new PeerMotion({
-          self: ctx.id,
-          signal: (to: any, message: any) => ctx.api('signal', { id: ctx.id, to, message }),
-          // Mesh peers carry no capture time (src/engine/net/network.ts).
-          onMotion: (peer: any, state: any, time: any, seq: any) =>
-            ctx.track(peer).push(state, time, seq, 'rtc'),
-        });
       ctx.room = r.snapshot.code;
       ctx.spawnPos.fromArray(r.state.p);
       ctx.me.position.copy(ctx.spawnPos);

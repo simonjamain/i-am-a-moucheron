@@ -94,7 +94,11 @@ try {
   const health = await (await fetch(base + '/healthz')).json();
   assert.deepEqual([health.ok, health.storage, health.transport], [true, 'ram', 'webrtc-udp']);
   assert.equal((await fetch(base + '/api/join', { method: 'POST' })).status, 410);
-  assert.match(await (await fetch(base + '/')).text(), /MOUCHERON_UDP=true/, 'game page served');
+  assert.match(
+    await (await fetch(base + '/')).text(),
+    /<title>i am a moucheron<\/title>/,
+    'game page served',
+  );
 
   const a = await peer('Alpha');
   clients.push(a.pc);

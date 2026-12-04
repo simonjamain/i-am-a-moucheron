@@ -81,7 +81,6 @@ try {
   const health = await (await fetch(base + '/healthz')).json();
   assert.equal(health.storage, 'ram');
   assert.equal((await fetch(base + '/api/join', { method: 'POST' })).status, 410);
-  assert.match(await (await fetch(base)).text(), /MOUCHERON_UDP=true/);
   const a = await client(),
     b = await client();
   const aj = await a.request('join', { code: 'NATIVE', name: 'Alpha' }),

@@ -40,7 +40,7 @@ function simulate({ hz, captured, senderClock = 12345 }) {
         },
         p.arrive,
         p.seq,
-        'rtc',
+        'relay',
         captured ? p.sent + senderClock : undefined,
       );
     }
@@ -82,7 +82,7 @@ legacy.push(
   { p: [0, 0, 0], q: [0, 0, 0, 1], v: [0, 0, 0], hp: 100, wing: 1, engine: 1, fire: false },
   0,
   1,
-  'rtc',
+  'relay',
 );
 assert.equal(legacy.displayDelay(10), 100);
 console.log(

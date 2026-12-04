@@ -499,9 +499,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
         heading = document.createElement('h3');
       heading.textContent = column.title;
       section.append(heading);
-      for (const item of column.items)
-        if (globalThis.MOUCHERON_UDP || !['dcaRapid', 'dcaHeavy'].includes(item))
-          section.append(shopCard(item, ctx.snap));
+      for (const item of column.items) section.append(shopCard(item, ctx.snap));
       ctx.$('shopItems').append(section);
     }
     // Debug mode: dummies and live enemies to place (debug-tools.ts).
