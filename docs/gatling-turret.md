@@ -40,8 +40,8 @@ réparation utilisent la capacité de chaque type (`turretSpec`).
 
 ## Cadence et réseau
 
-Le serveur avance une salle toutes les 250 ms (et à chaque commande) alors qu'un tir
-Gatling revient toutes les 83,3 ms. `fireGroundSentries` tient un **calendrier exact** :
+Le serveur avance une salle par pas fixes de 33 ms, et une salle restée sans joueur rattrape
+plusieurs pas d'un coup, alors qu'un tir Gatling revient toutes les 83,3 ms. `fireGroundSentries` tient un **calendrier exact** :
 un tick peut porter jusqu'à trois tirs, sans dérive ; une tourelle inactive depuis plus
 de 500 ms reprend par un seul tir, sans rafale de rattrapage. Une cible abattue n'est
 pas touchée une seconde fois dans le même tick.

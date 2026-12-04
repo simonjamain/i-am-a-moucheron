@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
+import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler } from '../../engine/net/udp-protocol.ts';
 import { MOTION_REFRESH_MS } from '../../engine/net/snapshot-wire.ts';
@@ -32,7 +33,7 @@ assert.equal(sync(b.id).mission_started, r.mission_started, 'other commands rebu
 assert.equal(sync(b.id).dollars, r.dollars);
 const before = sync(a.id);
 r.next_wave_at = now - 1;
-now += 5;
+now += ROOM_STEP_SECONDS * 1000;
 const wave = sync(b.id);
 assert.equal(wave.wave, r.wave, 'a new wave (roster key) never reuses the old room');
 assert.notEqual(wave.wave, before.wave);

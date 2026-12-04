@@ -9,7 +9,8 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
   `Authority` (et `SERVER`), plus leurs descripteurs de réplication `POSE` et `OWNER` ;
 - les engins sur Rapier, `src/vehicles/ecs-vehicles.ts` ; le serveur y simule tous les engins
   sans pilote (`src/vehicles/server/ecs-host.ts`) ;
-- le monde de chaque salle sur le serveur (`room.world`, `src/common/server/room.ts`) : son pas
+- le monde de chaque salle sur le serveur (`room.world`, `src/common/server/room.ts`) : son pas,
+  fixe (1/30 s, `Game.advance` et l'horloge `FixedStep` de la salle),
   est le `Schedule` `ROOM_SCHEDULE` (`src/app/server/room-schedule.ts`), dont les systèmes
   reçoivent `{ game, room, now }`. Un système de domaine est un `RoomSystem<…Rules>` : il
   déclare ce qu'il demande à `game` (`StructureRules`…), et le compilateur vérifie que `Game`

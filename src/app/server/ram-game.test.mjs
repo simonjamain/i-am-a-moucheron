@@ -1,6 +1,7 @@
 import { ENEMY_TYPES } from '../../waves/waves.ts';
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
+import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { addSoul, souls } from '../../purgatory/server/souls.ts';
 import { baseWorld } from '../../office/base.ts';
 import { vehicleEntry } from '../../vehicles/fleet.ts';
@@ -88,6 +89,8 @@ for (let enemy = 0; enemy < game.plan(room).roster.length; enemy++) {
   total++;
 }
 room.pilots.get(a.id).mode = 'foot';
+// The next step ends the wave.
+now += ROOM_STEP_SECONDS * 1000;
 s = game.snapshot(room);
 assert.equal(s.phase, 'prep');
 assert.equal(s.dollars, 0, 'no wave stipend: only freed souls pay');
@@ -128,14 +131,14 @@ board(b.id, bomber, 'dorsal');
 assert.equal(room.pilots.get(a.id).mode, 'flight');
 assert.equal(bomber.seats.get('dorsal'), b.id);
 call(a.id, 'seat-request', { seat: 'dorsal' });
-let q = [...room.requests.values()][0];
+let q = [...room.requests.values()].at(-1);
 call(a.id, 'seat-sign', { request: q.id, signature: true });
 assert.equal(q.status, 'offered');
 assert.equal(bomber.seats.get('pilot'), a.id);
 call(b.id, 'seat-reject', { request: q.id });
 assert.equal(bomber.seats.get('pilot'), a.id);
 call(a.id, 'seat-request', { seat: 'dorsal' });
-q = [...room.requests.values()][0];
+q = [...room.requests.values()].at(-1);
 call(a.id, 'seat-sign', { request: q.id, signature: true });
 call(b.id, 'seat-sign', { request: q.id, signature: true });
 assert.equal(bomber.seats.get('pilot'), b.id);
@@ -283,11 +286,16 @@ assert.equal(game.rooms.get('SESSION').pilots.size, 1);
 assert.ok(game.rooms.get('SESSION').pilots.has(owner));
 // Terminal records are removed; only materialized souls enter snapshots.
 for (let i = 0; i < 100; i++) addSoul(sessionRoom, 'enemy', 'e' + i, 'Moucheron');
+// They enter the queue at the next step.
+now += ROOM_STEP_SECONDS * 1000;
+sp.seen = now;
 let capped = game.snapshot(sessionRoom);
 assert.equal(capped.arena.queue.length, 100, 'all of them stand in the queue (no longer 24)');
 for (const soul of souls(sessionRoom.world)) soul.status = 'gone';
 oldVehicle.state.hp = 0;
 oldVehicle.ready = 0;
+now += ROOM_STEP_SECONDS * 1000;
+sp.seen = now;
 game.advance(sessionRoom);
 assert.equal(souls(sessionRoom.world).length, 0);
 now += 16000;

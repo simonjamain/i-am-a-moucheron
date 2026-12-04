@@ -15,6 +15,7 @@ import {
 import { solidQuery } from '../../../scripts/solid-harness.mjs';
 import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
 import { unhostVehicle } from '../../vehicles/server/ecs-host.ts';
+import { PlayerSoul, souls } from '../../purgatory/server/souls.ts';
 
 const app = createGameServer({
   portBegin: 22000,
@@ -139,7 +140,13 @@ try {
   const entry = await a.request('enter-purgatory', { incarnation: 1 });
   assert.equal(entry.status, 200);
   const repeatEntry = await a.request('enter-purgatory', { incarnation: 1 });
-  assert.equal(repeatEntry.body.souls.filter((soul) => soul.entity === aj.body.id).length, 1);
+  assert.equal(repeatEntry.status, 200);
+  const nativeRoom = app.game.rooms.get('NATIVE');
+  assert.equal(
+    souls(nativeRoom.world, PlayerSoul).filter((soul) => soul.entity === aj.body.id).length,
+    1,
+    'a repeated entry queues one soul',
+  );
   const snap = await b.request('sync', { mode: 'foot', state });
   assert.equal(snap.body.pilots.find((pilot) => pilot.id === aj.body.id).life, 'dead');
   const gameRoom = app.game.rooms.get('NATIVE'),

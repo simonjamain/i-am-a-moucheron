@@ -95,8 +95,8 @@ export function advanceGroundCrowd(
       ? [{ enemy, availableAt: enemy.spawn + (enemy.entryHold || 0) }]
       : [],
   );
-  // Existing room ticks are 250 ms; bounded movement substeps let neighbours
-  // react before crossing, including when a delayed tick catches up.
+  // A room step is 1/30 s, but a room left waiting catches up a longer span at once:
+  // bounded movement substeps let neighbours react before crossing.
   let time = previous;
   do {
     const end = Math.min(elapsed, time + 0.05),

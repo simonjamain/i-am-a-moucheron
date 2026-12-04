@@ -188,8 +188,14 @@ suit : le jeu est moins fluide sur un réseau qui perd des paquets.
 ## État en mémoire
 
 `src/app/server/game.ts` garde objets, `Map` et `Set` par salle ; ses opérations sont
-synchrones, sans SQL, disque ni attente réseau. Le tick de `src/app/server/index.js`
-avance chaque salle active toutes les 250 ms et ferme une connexion muette
+synchrones, sans SQL, disque ni attente réseau. La boucle des salles de
+`src/app/server/index.js` avance chaque salle où un joueur est connecté par pas fixes de
+1/30 s (`ROOM_STEP_SECONDS`, `src/common/server/room.ts`) : les systèmes de la salle
+reçoivent toujours ce pas, quel que soit le rythme des commandes. Une commande rattrape
+d'abord les pas dus, puis agit sur la salle telle qu'à son arrivée ; ce qui en découle (file
+du purgatoire, fin de vague, ménage des demandes) arrive au pas suivant. Une salle sans
+joueur connecté attend sa prochaine commande et rattrape alors au plus une demi-seconde
+(`ROOM_CATCH_UP_STEPS`). Un tick de 250 ms ferme une connexion muette
 depuis 15 s. Les salles inactives expirent après 30 minutes. Les engins détruits
 sans occupant sont retirés après 15 s. Les registres d'impacts et de tirs sont
 limités à 128 000 entrées : la limite refuse de nouveaux éléments (429) sans

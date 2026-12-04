@@ -25,27 +25,25 @@ travaillent de façon cadrée.
 - Chaque salle a son monde ECS et son pas `ROOM_SCHEDULE` ; y sont des entités : engins (une
   seule fiche par engin, `Hosted` quand la salle le simule), défenses au sol, armes lourdes en
   vol, âmes du purgatoire, colis, insectes au sol.
+- Chaque salle avance par pas fixes de 1/30 s, menés par la boucle des salles du serveur ;
+  une commande rattrape les pas dus avant d'agir ([serveur](../udp-server.md#état-en-mémoire)).
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
   `setOwner`), essaim et âmes, avec un composant `Model`.
 
 ## Étapes restantes, dans l'ordre
 
-1. **Boucle fixe du serveur.** Une salle avance aujourd'hui à chaque commande reçue et toutes
-   les 250 ms (`createGameServer`), d'un pas égal au temps écoulé : la marche des insectes et
-   les vagues dépendent de ce découpage. Cible : chaque salle active avance à pas fixe (30 Hz) ;
-   les commandes sont mises en file et appliquées au début du pas.
-2. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
+1. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
    minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
    pour ce qui n'est pas une donnée (modèle Three, corps Rapier). Les fiches rangées dans un
    `Refs` (`Vehicle`, `Placed`, `GroundWalker`, `Queued`, `Dropped`, `Launched`, `Snapshot`) se
    décomposent à mesure que des systèmes les parcourent, insectes d'abord. La capacité
    d'entités devient propre à chaque monde (aujourd'hui `SLOT_CAPACITY`, 16 384 pour tout le
    processus).
-3. **Le serveur envoie l'état.** Aujourd'hui chaque client demande `sync` toutes les 100 à
+2. **Le serveur envoie l'état.** Aujourd'hui chaque client demande `sync` toutes les 100 à
    250 ms sur le canal fiable et reçoit un instantané JSON complet. Cible : à chaque pas, le
    serveur pousse ce qui a changé, en binaire par deltas acquittés pour ce qui bouge
    (`src/engine/ecs/ecs-replication.ts`), en JSON fiable pour les événements rares.
-4. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
+3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
    environ 500 `any` et 130 `Untyped` ; branches `kind ===` restantes, vers des tables ou des
    composants ; noms d'une lettre, module par module avec leur typage.
 

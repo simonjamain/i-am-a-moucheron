@@ -6,7 +6,13 @@ import { newBank } from '../../economy/bank.ts';
 import { newGroundDefense, groundFlow } from '../../defenses/ground-defense-state.ts';
 import { setActiveLayout, DEFAULT_LAYOUT_ID } from '../../office/layouts.ts';
 import { STAFF_HP } from '../../purgatory/purgatory-queue.ts';
-import { clear, createGameWorld, type GameWorld, type System } from '../../engine/ecs/ecs.ts';
+import {
+  FixedStep,
+  clear,
+  createGameWorld,
+  type GameWorld,
+  type System,
+} from '../../engine/ecs/ecs.ts';
 import type { WavePlan } from '../../waves/waves.ts';
 import type { Arena } from '../../office/walk-arena.ts';
 import type { Pilot } from '../../player/pilot.ts';
@@ -38,6 +44,22 @@ export function closeRoomWorld(room: { world: GameWorld; ecsHost?: { dispose(): 
   clear(room.world);
 }
 
+/** A room's step: its systems always advance by this much, whatever the commands' rhythm. */
+export const ROOM_STEP_SECONDS = 1 / 30;
+/** A room left behind (no player connected, a stalled server) catches up half a second at most. */
+export const ROOM_CATCH_UP_STEPS = 15;
+
+/**
+ * The room's clock. A room is born one step old: its first advance runs a step, which builds what
+ * its snapshots read (the base, the purgatory, the starter vehicles).
+ */
+function roomClock(now: number): FixedStep {
+  const clock = new FixedStep(ROOM_STEP_SECONDS, ROOM_CATCH_UP_STEPS);
+  // A whole millisecond count: Date.now() is too large for a fraction to survive the subtraction.
+  clock.due(now - Math.ceil(ROOM_STEP_SECONDS * 1000));
+  return clock;
+}
+
 export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYOUT_ID) {
   setActiveLayout(layout);
   return {
@@ -46,7 +68,7 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     // The room's ECS world (src/app/server/room-schedule.ts).
     world: openRoomWorld(),
     ecsHost: null as EcsVehicleHost | null,
-    advancedAt: now,
+    clock: roomClock(now),
     balance: { ...DEFAULT_BALANCE },
     lab: { enabled: false } as { enabled: boolean; [field: string]: any },
     balanceRevision: 0,

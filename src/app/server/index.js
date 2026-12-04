@@ -4,6 +4,7 @@ import { PeerConnection } from 'node-datachannel';
 import { WebSocketServer } from 'ws';
 import { clientAssets } from './client-assets.ts';
 import { Game, SNAPSHOT_SHARE_MS } from './game.ts';
+import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { loadServerPhysics } from '../../office/server/office-physics.ts';
 import { GameSession } from './session.ts';
 import { MotionRelay } from '../../engine/net/motion-relay.ts';
@@ -370,19 +371,25 @@ export function createGameServer({
   });
   const motionTimer = setInterval(flushMotion, MOTION_FLUSH_MS);
   motionTimer.unref();
+  // The room loop: every room a player is connected to advances by fixed steps
+  // (ROOM_STEP_SECONDS); a room nobody is connected to waits for its next command.
+  const roomLoop = setInterval(() => {
+    const codes = new Set();
+    for (const connection of connections)
+      if (connection.session.player) codes.add(connection.session.player.code);
+    for (const code of codes) {
+      const room = game.rooms.get(code);
+      if (room) game.advance(room);
+    }
+  }, ROOM_STEP_SECONDS * 1000);
+  roomLoop.unref();
   const tick = setInterval(() => {
-    const rooms = new Set();
     for (const connection of connections) {
       try {
         if (Date.now() - connection.session.lastAt > 15000) connection.close();
-        else if (connection.session.player) rooms.add(connection.session.player.code);
       } catch {
         connection.close();
       }
-    }
-    for (const code of rooms) {
-      const r = game.rooms.get(code);
-      if (r) game.advance(r);
     }
     game.sweep();
   }, 250);
@@ -394,6 +401,7 @@ export function createGameServer({
     flushMotion,
     close: async () => {
       clearInterval(tick);
+      clearInterval(roomLoop);
       clearInterval(motionTimer);
       for (const c of [...connections]) c.close();
       sockets?.close();

@@ -35,7 +35,7 @@ export type CommandHandler = (
 
 export const COMMANDS = {
   leave(game: Game, room: Room, player: Pilot, body: Received, options: any, path: string) {
-    // Deliberate departure (tab closed): free the seat and leave at once.
+    // Deliberate departure (tab closed): free the seat at once; the next step removes the player.
     game.release(room, player);
     player.seen = game.now() - (RESUME_MS + 1);
   },

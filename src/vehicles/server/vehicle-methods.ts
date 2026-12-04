@@ -32,6 +32,7 @@ import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
 import { randomUUID } from 'node:crypto';
 import { addVehicle, roomVehicles, vehicleById, vehicleOf } from './room-vehicles.ts';
+import { isOpenRequest } from './seat-requests.ts';
 
 // Parked-vehicle settling: grace after creation, and the minimum gap between two replacement
 // starters of a type.
@@ -285,7 +286,9 @@ export const vehicleMethods = {
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(
-        ![...room.requests.values()].some((q: any) => q.requester === player.id),
+        ![...room.requests.values()].some(
+          (request: any) => request.requester === player.id && isOpenRequest(request),
+        ),
         'Terminez ou annulez votre demande actuelle.',
       );
       const q = {
@@ -304,9 +307,7 @@ export const vehicleMethods = {
     }
     const q = typeof body.request === 'string' ? room.requests.get(body.request) : undefined;
     requireGame(
-      q &&
-        ['signing', 'offered'].includes(q.status) &&
-        [q.requester, q.recipient].includes(player.id),
+      q && isOpenRequest(q) && [q.requester, q.recipient].includes(player.id),
       'Demande expirée.',
     );
     if (path === 'seat-reject') {
