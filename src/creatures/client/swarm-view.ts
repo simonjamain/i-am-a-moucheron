@@ -8,8 +8,11 @@ import type * as THREE from 'three/webgpu';
 import {
   Refs,
   Schedule,
+  attach,
+  defineComponent,
   defineTag,
   despawn,
+  slotOf,
   slots,
   spawn,
   tag,
@@ -36,19 +39,38 @@ export interface InsectState {
   p: number[];
   dir: number[];
 }
-interface Movement {
-  index: number;
-  wave: number;
-  profile: InsectProfile;
-  state: InsectState;
-  /** Covered since the last frame, and over how long (s). */
-  step: THREE.Vector3;
-  stepSeconds: number;
-  lastMoveAt: number;
-  placed: boolean;
-}
-
-export const Swarming = new Refs<Movement>();
+/**
+ * An insect of the swarm: its roster index and wave, and what its systems read of its profile
+ * (flight and stride phase, hit points, speed, size of its health bar).
+ */
+export const Swarming = defineComponent('Swarming', {
+  rosterIndex: Uint32Array,
+  wave: Uint32Array,
+  phase: Float64Array,
+  maxHp: Float64Array,
+  speed: Float64Array,
+  barScale: Float64Array,
+});
+/** Where the swarm's clock puts it this frame, and where it heads. */
+export const SwarmPose = defineComponent('SwarmPose', {
+  x: Float64Array,
+  y: Float64Array,
+  z: Float64Array,
+  headingX: Float64Array,
+  headingY: Float64Array,
+  headingZ: Float64Array,
+});
+/** Covered since the last frame (`x`, `y`, `z`), over how long (s), since when (ms), placed (1). */
+export const SwarmStep = defineComponent('SwarmStep', {
+  x: Float64Array,
+  y: Float64Array,
+  z: Float64Array,
+  seconds: Float64Array,
+  lastMoveAt: Float64Array,
+  placed: Uint8Array,
+});
+/** The roster entry it was made from: a new type at its index replaces it. */
+export const SwarmProfile = new Refs<InsectProfile>();
 /** Turns towards where it goes. */
 export const FacesTravel = defineTag('FacesTravel');
 /** A batched debug dummy: faces the way it was placed. */
@@ -71,7 +93,13 @@ export interface SwarmFrame {
   now: number;
   walkerBatch: {
     step(model: THREE.Object3D, dx: number, dz: number, seconds: number): void;
-    treadmill(model: THREE.Object3D, dir: number[], speed: number, seconds: number): void;
+    treadmill(
+      model: THREE.Object3D,
+      headingX: number,
+      headingZ: number,
+      speed: number,
+      seconds: number,
+    ): void;
   };
   insectStatus: {
     update(
@@ -122,49 +150,68 @@ export class SwarmView {
     const target = new THREE.Quaternion();
     this.schedule = new Schedule<SwarmFrame>()
       .add('simulate', (world, _seconds, frame) => {
-        for (const slot of slots(world, [Swarming, Model])) {
-          const movement = Swarming.get(slot)!;
+        for (const slot of slots(world, [SwarmPose, SwarmStep, Model])) {
           const model = Model.get(slot)!;
-          const [x, y, z] = movement.state.p;
-          movement.step.set(x - model.position.x, y - model.position.y, z - model.position.z);
-          movement.stepSeconds = Math.max(0.01, (frame.now - movement.lastMoveAt) / 1000);
+          SwarmStep.x.array[slot] = SwarmPose.x.array[slot] - model.position.x;
+          SwarmStep.y.array[slot] = SwarmPose.y.array[slot] - model.position.y;
+          SwarmStep.z.array[slot] = SwarmPose.z.array[slot] - model.position.z;
+          const stepSeconds = Math.max(0.01, (frame.now - SwarmStep.lastMoveAt.array[slot]) / 1000);
+          SwarmStep.seconds.array[slot] = stepSeconds;
           const velocity: THREE.Vector3 = (model.userData.velocity ??= new THREE.Vector3());
-          velocity.copy(movement.step).divideScalar(movement.stepSeconds);
+          velocity
+            .set(SwarmStep.x.array[slot], SwarmStep.y.array[slot], SwarmStep.z.array[slot])
+            .divideScalar(stepSeconds);
         }
       })
       .add('simulate', (world) => {
-        for (const slot of slots(world, [FacesTravel, Swarming, Model])) {
-          const { step, placed } = Swarming.get(slot)!;
-          if (!placed || step.lengthSq() <= 1e-12) continue;
-          target.setFromUnitVectors(forward, heading.copy(step).normalize());
+        for (const slot of slots(world, [FacesTravel, SwarmStep, Model])) {
+          if (!SwarmStep.placed.array[slot]) continue;
+          heading.set(SwarmStep.x.array[slot], SwarmStep.y.array[slot], SwarmStep.z.array[slot]);
+          if (heading.lengthSq() <= 1e-12) continue;
+          target.setFromUnitVectors(forward, heading.normalize());
           Model.get(slot)!.quaternion.slerp(target, TURN_RATE);
         }
       })
       .add('simulate', (world) => {
-        for (const slot of slots(world, [FacesDirection, Swarming, Model])) {
-          heading.fromArray(Swarming.get(slot)!.state.dir).normalize();
+        for (const slot of slots(world, [FacesDirection, SwarmPose, Model])) {
+          heading
+            .set(
+              SwarmPose.headingX.array[slot],
+              SwarmPose.headingY.array[slot],
+              SwarmPose.headingZ.array[slot],
+            )
+            .normalize();
           Model.get(slot)!.quaternion.setFromUnitVectors(forward, heading);
         }
       })
       .add('simulate', (world, _seconds, frame) => {
-        for (const slot of slots(world, [Strides, Swarming, Model])) {
-          const { step, stepSeconds } = Swarming.get(slot)!;
-          frame.walkerBatch.step(Model.get(slot)!, step.x, step.z, stepSeconds);
-        }
+        for (const slot of slots(world, [Strides, SwarmStep, Model]))
+          frame.walkerBatch.step(
+            Model.get(slot)!,
+            SwarmStep.x.array[slot],
+            SwarmStep.z.array[slot],
+            SwarmStep.seconds.array[slot],
+          );
       })
       .add('simulate', (world, _seconds, frame) => {
-        for (const slot of slots(world, [Treadmill, Swarming, Model])) {
-          const { state, profile, stepSeconds } = Swarming.get(slot)!;
-          const speed = profile.travelSpeed || profile.speedMps || 0;
-          frame.walkerBatch.treadmill(Model.get(slot)!, state.dir, speed, stepSeconds);
-        }
+        for (const slot of slots(world, [Treadmill, Swarming, SwarmPose, SwarmStep, Model]))
+          frame.walkerBatch.treadmill(
+            Model.get(slot)!,
+            SwarmPose.headingX.array[slot],
+            SwarmPose.headingZ.array[slot],
+            Swarming.speed.array[slot],
+            SwarmStep.seconds.array[slot],
+          );
       })
       .add('sync', (world, _seconds, frame) => {
-        for (const slot of slots(world, [Swarming, Model])) {
-          const movement = Swarming.get(slot)!;
-          Model.get(slot)!.position.fromArray(movement.state.p);
-          movement.lastMoveAt = frame.now;
-          movement.placed = true;
+        for (const slot of slots(world, [SwarmPose, SwarmStep, Model])) {
+          Model.get(slot)!.position.set(
+            SwarmPose.x.array[slot],
+            SwarmPose.y.array[slot],
+            SwarmPose.z.array[slot],
+          );
+          SwarmStep.lastMoveAt.array[slot] = frame.now;
+          SwarmStep.placed.array[slot] = 1;
         }
       })
       .add('render', (world) => {
@@ -176,18 +223,18 @@ export class SwarmView {
       })
       .add('render', (world, _seconds, frame) => {
         for (const slot of slots(world, [Legs, Swarming])) {
-          const { phase } = Swarming.get(slot)!.profile;
+          const phase = Swarming.phase.array[slot];
           for (const [legIndex, leg] of Legs.get(slot)!.entries())
             leg.rotation.y = Math.sin(frame.now * 0.025 + phase + legIndex) * 0.3;
         }
       })
       .add('render', (world, _seconds, frame) => {
         for (const slot of slots(world, [FlightCycle, Swarming]))
-          FlightCycle.get(slot)!.animate(frame.now, Swarming.get(slot)!.profile.phase);
+          FlightCycle.get(slot)!.animate(frame.now, Swarming.phase.array[slot]);
       })
       .add('render', (world, _seconds, frame) => {
         for (const slot of slots(world, [Wings, Swarming])) {
-          const { phase } = Swarming.get(slot)!.profile;
+          const phase = Swarming.phase.array[slot];
           for (const [wingIndex, wing] of Wings.get(slot)!.entries())
             wing.rotation.z = Math.sin(frame.now * 0.065 + phase) * (wingIndex ? 1 : -1) * 0.65;
         }
@@ -195,16 +242,17 @@ export class SwarmView {
       .add('render', (world, _seconds, frame) => {
         const shown = new Set<number>();
         for (const slot of slots(world, [HealthBar, Swarming, Model])) {
-          const { index, profile } = Swarming.get(slot)!;
+          const index = Swarming.rosterIndex.array[slot],
+            maxHp = Swarming.maxHp.array[slot];
           shown.add(index);
           frame.insectStatus.update(
             index,
             Model.get(slot)!,
-            profile.hp - frame.damageOf(index),
-            profile.hp,
+            maxHp - frame.damageOf(index),
+            maxHp,
             frame.camera,
             performance.now() / 1000,
-            frame.barScale(profile),
+            Swarming.barScale.array[slot],
           );
         }
         frame.insectStatus.keep(shown);
@@ -230,18 +278,24 @@ export class SwarmView {
       present.add(index);
       const profile = roster[index];
       let entity = this.entities.get(index);
-      if (entity !== undefined) {
-        const movement = Swarming.get(entity)!;
-        if (movement.wave !== wave || movement.profile.type !== profile.type) {
-          this.dispose(this.remove(index)!);
-          entity = undefined;
-        }
+      if (
+        entity !== undefined &&
+        (Swarming.wave.get(entity) !== wave || SwarmProfile.get(entity)!.type !== profile.type)
+      ) {
+        this.dispose(this.remove(index)!);
+        entity = undefined;
       }
       if (entity === undefined) {
-        entity = this.add(index, wave, profile, state, frame.now);
+        entity = this.add(index, wave, profile, frame);
         onNew(index, Model.get(entity)!, profile);
       }
-      Swarming.get(entity)!.state = state;
+      const slot = slotOf(entity);
+      SwarmPose.x.array[slot] = state.p[0];
+      SwarmPose.y.array[slot] = state.p[1];
+      SwarmPose.z.array[slot] = state.p[2];
+      SwarmPose.headingX.array[slot] = state.dir[0];
+      SwarmPose.headingY.array[slot] = state.dir[1];
+      SwarmPose.headingZ.array[slot] = state.dir[2];
     }
     for (const index of [...this.entities.keys()])
       if (!present.has(index)) this.dispose(this.remove(index)!);
@@ -253,7 +307,7 @@ export class SwarmView {
     const entity = this.entities.get(index);
     if (entity === undefined) return undefined;
     const model = Model.get(entity)!;
-    for (const refs of [Model, Swarming, Legs, Wings, FlightCycle] as Refs<unknown>[])
+    for (const refs of [Model, SwarmProfile, Legs, Wings, FlightCycle] as Refs<unknown>[])
       refs.set(entity, undefined);
     despawn(this.world, entity);
     this.entities.delete(index);
@@ -261,29 +315,24 @@ export class SwarmView {
     return model;
   }
 
-  private add(
-    index: number,
-    wave: number,
-    profile: InsectProfile,
-    state: InsectState,
-    now: number,
-  ): Entity {
+  private add(index: number, wave: number, profile: InsectProfile, frame: SwarmFrame): Entity {
     const { world } = this;
     const model = this.makeModel(profile);
     const entity = spawn(world);
     Model.set(entity, model);
     tag(world, entity, Model);
-    Swarming.set(entity, {
-      index,
+    attach(world, entity, Swarming, {
+      rosterIndex: index,
       wave,
-      profile,
-      state,
-      step: model.position.clone().set(0, 0, 0),
-      stepSeconds: 0.016,
-      lastMoveAt: now - 16,
-      placed: false,
+      phase: profile.phase,
+      maxHp: profile.hp,
+      speed: profile.travelSpeed || profile.speedMps || 0,
+      barScale: frame.barScale(profile),
     });
-    tag(world, entity, Swarming);
+    attach(world, entity, SwarmPose);
+    attach(world, entity, SwarmStep, { seconds: 0.016, lastMoveAt: frame.now - 16 });
+    SwarmProfile.set(entity, profile);
+    tag(world, entity, SwarmProfile);
     const parts = model.userData;
     const batched = parts.instancedMidge || parts.instancedWalker || parts.instancedFlyer;
     if (parts.instancedWalker) tag(world, entity, profile.dummy ? Treadmill : Strides);

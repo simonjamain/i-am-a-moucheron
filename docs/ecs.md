@@ -51,8 +51,8 @@ armes viennent d'une table par type (`VEHICLE_GUNS`, `src/combat/client/vehicle-
 donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `GunRecoil`,
 `AnimatedGun`) : les systèmes visent et rejouent les tirs des autres joueurs sans demander son
 type à l'engin. L'essaim aussi (`src/creatures/client/swarm-view.ts`) : une entité par
-insecte vivant, placée à l'heure
-partagée de l'essaim ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
+insecte vivant (`Swarming`), placée à l'heure partagée de l'essaim (`SwarmPose`), avec le pas
+parcouru depuis l'image précédente (`SwarmStep`) ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
 ailes, cycle de vol) choisit ses systèmes. Les âmes de la file de Saint Pierre de même
 (`src/purgatory/client/soul-view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
 que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied,
