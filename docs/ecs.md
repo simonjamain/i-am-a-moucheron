@@ -17,10 +17,16 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
   le fournit quand `ROOM_SCHEDULE` l'ajoute.
   Une salle fermée ou relancée rend ses emplacements (`closeRoomWorld`, `clear`). Il porte :
   - les joueurs de la salle (`src/player/server/room-players.ts` : `Player` vers leur fiche, un
-    `Pilot`). Leur identifiant mène à leur fiche (`playerById`), `roomPlayers` les rend dans
-    leur ordre d'arrivée. Où un joueur est assis n'est écrit que sur lui (`vehicle_id`,
-    `seat`) : l'équipage d'un engin se lit sur ses joueurs (`crewOf`, `occupantOf`). Une salle
-    relancée remet ses joueurs dans son nouveau monde ;
+    `RoomPlayer`). Leurs nombres vivent dans leurs colonnes, la seule copie : vie
+    (`PlayerLife` : vivant ou mort, PV, numéro de vie), poste (`PlayerPost` : à pied, pilote,
+    équipage ou défense, numéro de poste, formulaires signés), présence (`PlayerPresence`),
+    place dans la salle (`PlayerBerth` : baie, couleur, lit). Où un joueur est assis n'est
+    écrit que sur lui (`Seating`, remplacé à chaque changement) : l'équipage d'un engin se lit
+    sur ses joueurs (`crewOf`, `occupantOf`). La fiche lit et écrit tout cela comme des
+    propriétés ; son état rapporté par le client (`state`) reste un enregistrement ouvert. Les
+    instantanés en envoient une vue (`playerView`). Leur identifiant mène à leur fiche
+    (`playerById`), `roomPlayers` les rend dans leur ordre d'arrivée. Une salle relancée
+    emmène ses joueurs dans son nouveau monde, les mêmes fiches (`carryPlayers`) ;
   - les engins de la salle (`src/vehicles/server/room-vehicles.ts` : `VehicleId`, et `Vehicle`
     vers leur fiche, un `RoomVehicle` ; `Hosted` quand la physique de la salle les simule). Ce
     qui change vit dans leurs colonnes, la seule copie : pose et vitesses (`Transform`,
