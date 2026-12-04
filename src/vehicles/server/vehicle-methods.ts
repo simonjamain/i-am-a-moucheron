@@ -17,6 +17,11 @@ import { burnFuel } from '../../economy/logistics.ts';
 import { exitSpot } from '../../player/exit-spot.ts';
 import { fullAmmo } from '../../economy/logistics.ts';
 import { groundCommand } from '../../defenses/ground-defense-state.ts';
+import {
+  dropConstruction,
+  groundLedger,
+  servicedStructures,
+} from '../../defenses/server/structures.ts';
 import { headingOf } from '../../economy/airdrop.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { hostVehicle, isHosted, isHostedVehicle } from './ecs-host.ts';
@@ -93,7 +98,7 @@ export const vehicleMethods = {
         room.dollars,
         room.balance,
         Math.min(5, Math.floor(elapsed / 1000)),
-        room.groundDefense,
+        servicedStructures(room.world, room.groundDefense),
       );
       room.dollars = result.dollars;
       room.lastPaidServiceAt = now;
@@ -173,11 +178,10 @@ export const vehicleMethods = {
     let price: any;
     try {
       price = groundCommand(
-        structuredClone(room.groundDefense),
+        groundLedger(room.world, room.groundDefense),
         command,
         [x, z],
         room.dollars,
-        this.now(),
         {
           castor: true,
           y: landingY,
@@ -188,9 +192,7 @@ export const vehicleMethods = {
     }
     room.dollars = money(room.dollars - price);
     const now = this.now();
-    room.groundDefense.drops ??= [];
-    room.groundDefense.drops.push({
-      id: 'drop-' + ++room.groundDefense.dropSeq,
+    dropConstruction(room.world, room.groundDefense, {
       kind,
       command,
       price,
@@ -202,7 +204,6 @@ export const vehicleMethods = {
       startedAt: now,
       at: now,
     });
-    room.groundDefense.revision++;
   },
   vehicle(this: any, r: Room, p: Pilot, path: any, request: Received) {
     if (path === 'vehicle-exit') {

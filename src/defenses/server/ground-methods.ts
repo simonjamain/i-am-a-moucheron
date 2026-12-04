@@ -8,6 +8,7 @@ import { VEHICLES } from '../../vehicles/fleet.ts';
 import { baseWorld } from '../../office/base.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { groundCommand } from '../ground-defense-state.ts';
+import { applyGroundChange, groundLedger } from './structures.ts';
 import { heavyDcaMuzzle } from '../fixed-dca.ts';
 import { howitzerMuzzle } from '../howitzer-geometry.ts';
 import { inSky } from '../../office/sky-passage.ts';
@@ -89,16 +90,16 @@ export const groundMethods = {
     let transaction: any;
     try {
       transaction = groundCommand(
-        r.groundDefense,
+        groundLedger(r.world, r.groundDefense),
         { ...request, id: request.target },
         [w.x, w.z],
         r.dollars,
-        this.now(),
         { castor: castor || airborne },
       );
     } catch (error: any) {
       requireGame(false, error.message, 400);
     }
+    applyGroundChange(r.world, r.groundDefense, transaction.change);
     r.dollars = money(r.dollars - transaction.price);
     if (request.action === 'build' && isFortification(request.kind))
       this.registerFortification(r, transaction.ids[0]);

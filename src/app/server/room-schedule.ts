@@ -11,7 +11,7 @@ import type { Game } from './game.ts';
 import type { RoomTick } from '../../common/server/room.ts';
 import { Schedule, type System } from '../../engine/ecs/ecs.ts';
 import { isOpenRequest } from '../../vehicles/server/seat-requests.ts';
-import { fireTurrets, landGroundDrops, trackStructures } from '../../defenses/server/structures.ts';
+import { fireTurrets, landGroundDrops } from '../../defenses/server/structures.ts';
 import { walkGroundCreatures } from '../../creatures/server/ground-walk.ts';
 import { expireOrdnance } from '../../combat/server/ordnance.ts';
 import { hostParked, vehicleContacts } from '../../vehicles/server/vehicle-systems.ts';
@@ -146,7 +146,6 @@ const closedRecords: RoomSystem = (_world, _seconds, { game, room, now }) => {
 };
 
 export const ROOM_SCHEDULE = new Schedule<RoomTick<Game>>()
-  .add('input', trackStructures)
   .add('simulate', walkGroundCreatures)
   .add('simulate', fireTurrets)
   .add('simulate', expireOrdnance)

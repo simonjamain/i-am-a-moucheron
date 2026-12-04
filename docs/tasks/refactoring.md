@@ -15,6 +15,8 @@ travaillent de façon cadrée.
   encore. On mesure une fois la base en place, avant toute optimisation, jamais à l'aveugle.
 - Un nouveau comportement (insectes en boids, physique des volants…) est une fonctionnalité :
   après le gel, sur la nouvelle base.
+- Un petit bug évident croisé en chemin peut se corriger dans la PR en cours, sans attendre la
+  fin du gel ; un bug qui demande une décision de jeu attend.
 
 ## Acquis
 
@@ -35,6 +37,9 @@ travaillent de façon cadrée.
   les réponses aux commandes ne portent plus d'instantané.
 - Un seul transport entre client et serveur : WebRTC sur UDP, secours TCP par WebSocket ; le
   maillage WebRTC entre navigateurs et le chemin HTTP des commandes sont supprimés.
+- Les défenses au sol du serveur n'existent que dans le monde de la salle (`Structure`,
+  `Durability`, `Magazine`, `AutoTurret`, `Falling`) ; la règle de construction juge sans
+  rien changer, le serveur applique.
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
   `setOwner`), essaim et âmes, avec un composant `Model`.
 
@@ -42,16 +47,16 @@ travaillent de façon cadrée.
 
 1. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
    minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
-   pour ce qui n'est pas une donnée (modèle Three, corps Rapier). Les fiches rangées dans un
-   `Refs` (`Vehicle`, `Placed`, `Queued`, `Dropped`, `Launched`, `Snapshot`) se décomposent à
-   mesure que des systèmes les parcourent.
+   pour ce qui n'est pas une donnée (modèle Three, corps Rapier) et pour ce qui ne change pas.
+   Les fiches rangées dans un `Refs` (`Vehicle`, `Queued`, `Dropped`, `Launched`, `Snapshot`)
+   se décomposent à mesure que des systèmes les parcourent.
 2. **Le serveur envoie l'état.** Il pousse l'instantané JSON de la salle à chaque connexion,
    et derrière la réponse d'une commande ([état poussé](../udp-server.md#état-poussé)).
-   Reste, domaine par domaine : le monde ECS
-   comme seule copie de l'état de la salle, ce qui bouge en colonnes envoyées en binaire par
-   deltas acquittés (`src/engine/ecs/ecs-replication.ts`), les événements rares
-   (construction, tir, livraison) en JSON fiable. Défenses au sol d'abord, engins en
-   dernier.
+   Reste, domaine par domaine, le monde ECS comme seule copie de l'état de la salle (fait :
+   défenses au sol ; à faire : âmes, colis, armes lourdes, postes d'équipement, engins en
+   dernier), puis ce qui bouge en colonnes envoyées en binaire par deltas acquittés
+   (`src/engine/ecs/ecs-replication.ts`), les événements rares (construction, tir,
+   livraison) en JSON fiable.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
    environ 500 `any` et 130 `Untyped` ; branches `kind ===` restantes, vers des tables ou des
    composants ; noms d'une lettre, module par module avec leur typage.
@@ -62,7 +67,7 @@ appels de dessin, taille des messages), puis optimiser.
 ## Dette connue
 
 - Les champs du protocole JSON gardent des noms courts (`p`, `q`, `v`…) : l'envoi binaire de
-  l'étape 3 les remplace.
+  l'étape 2 les remplace.
 - Les pages de `docs/` citent encore des scripts de test supprimés (texte, pas des liens) : à
   reprendre en touchant leur domaine.
 - `src/app/server/udp-native.test.mjs` a échoué deux fois sur la suite complète, sans trace ;

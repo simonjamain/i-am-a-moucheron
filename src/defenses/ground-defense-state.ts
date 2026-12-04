@@ -17,9 +17,9 @@ import type { GroundPoint } from './ground-defense.ts';
 export { GROUND_BOUNDS, groundGoal, GROUND_CELL };
 
 /**
- * One ground construction as stored in the room (wall piece, tape, sugar, turret,
- * fortification). Fields depend on the kind; the server adds equipment fields
- * (`slot`, `x`, `z`, `name`) to fortifications.
+ * One ground construction as snapshots send it (wall piece, tape, sugar, turret,
+ * fortification). Fields depend on the kind. On the server, it is a view of the structure's
+ * entity (src/defenses/server/structures.ts).
  */
 export interface GroundStructure {
   id: string;
@@ -38,12 +38,8 @@ export interface GroundStructure {
   radius?: number;
   /** Height above the floor (built on furniture); absent on the floor. */
   y?: number;
-  lastShotAt?: number;
+  /** An automatic turret's last target [x, y, z], for its articulated model. */
   aimTarget?: number[];
-  slot?: number;
-  x?: number;
-  z?: number;
-  name?: string;
 }
 /** A Castor volant construction still falling (server-owned). */
 export interface GroundDrop {
@@ -59,14 +55,38 @@ export interface GroundDrop {
   startedAt: number;
   at?: number;
 }
+/** The room's counters of its ground defense; the structures and drops are entities. */
 export interface GroundDefenseState {
+  /** Changes with any structure or drop: clients rebuild their models on it. */
   revision: number;
+  /** Changes with the floor walls: ground insects recompute their paths on it. */
   navigationRevision: number;
   nextId: number;
-  structures: GroundStructure[];
-  drops?: GroundDrop[];
   dropSeq: number;
 }
+/** A falling drop as snapshots send it. */
+export type GroundDropView = Pick<
+  GroundDrop,
+  'id' | 'kind' | 'command' | 'x' | 'z' | 'angle' | 'fromY' | 'landingY' | 'startedAt'
+>;
+/** The ground defense as snapshots send it. */
+export interface GroundDefenseSnapshot {
+  revision: number;
+  navigationRevision: number;
+  structures: GroundStructure[];
+  drops?: GroundDropView[];
+}
+/** What a command is judged against: the standing structures and the next id to give. */
+export interface GroundLedger {
+  readonly structures: readonly GroundStructure[];
+  readonly nextId: number;
+}
+/** What an accepted command changes; the server applies it to the room's world. */
+export type GroundChange =
+  | { action: 'build'; items: GroundStructure[] }
+  | { action: 'upgrade'; id: string; kind: TurretKind }
+  | { action: 'repair'; id: string }
+  | { action: 'remove'; id: string };
 /** A defense order as received from a client: every field is checked here. */
 export interface GroundCommand {
   action?: unknown;
@@ -85,6 +105,7 @@ export interface GroundAccess {
 export interface GroundTransaction {
   price: number;
   ids: string[];
+  change: GroundChange;
 }
 
 export const GROUND_LIMIT = 512;
@@ -110,14 +131,7 @@ export function feedingPoint(bait: { angle?: number; position: GroundPoint }): n
   return [bait.position[0] + Math.sin(angle) * 0.024, bait.position[1] + Math.cos(angle) * 0.024];
 }
 export function newGroundDefense(): GroundDefenseState {
-  return {
-    revision: 0,
-    navigationRevision: 0,
-    nextId: 0,
-    structures: [],
-    drops: [], // Castor volant constructions still falling (server-owned)
-    dropSeq: 0,
-  };
+  return { revision: 0, navigationRevision: 0, nextId: 0, dropSeq: 0 };
 }
 function finitePoint(p: unknown): p is number[] {
   return (
@@ -143,22 +157,6 @@ function nearFoot(point: GroundPoint, foot: GroundPoint | null | undefined): boo
 function fail(message: string): never {
   throw new Error(message);
 }
-export function groundSnapshot(state: GroundDefenseState, now: number = Date.now()) {
-  return {
-    revision: state.revision,
-    navigationRevision: state.navigationRevision,
-    structures: structuredClone(state.structures),
-    ...(state.drops?.length
-      ? {
-          drops: state.drops.map(({ id, kind, command, x, z, angle, fromY, landingY, startedAt }) =>
-            structuredClone({ id, kind, command, x, z, angle, fromY, landingY, startedAt }),
-          ),
-        }
-      : {}),
-  };
-}
-/** The ground defense as snapshots send it. */
-export type GroundDefenseSnapshot = ReturnType<typeof groundSnapshot>;
 // Structures that block ground movement (and that ground insects may break).
 export const BLOCKING_KINDS = Object.freeze(['barricade']);
 export function navigationStructures(
@@ -185,7 +183,7 @@ export function previewStructures(
   return [];
 }
 export function groundFlow(
-  state: Pick<GroundDefenseState, 'structures'>,
+  state: { structures: readonly GroundStructure[] },
   goal: GroundPoint = groundGoal(),
 ) {
   return buildGroundFlow({
@@ -197,17 +195,19 @@ export function groundFlow(
     staticObstacles: groundStaticObstacles(),
   });
 }
-// One synchronous command is an atomic room transaction. Never accept costs, HP,
-// owners, revision numbers or placement identities from network clients.
+/**
+ * Judges a command: its price and what it changes, or an error. Changes nothing: the server
+ * applies the change (applyGroundChange), a client only previews it. Never accept costs, HP,
+ * owners, revision numbers or placement identities from network clients.
+ */
 export function groundCommand(
-  state: GroundDefenseState,
+  ledger: GroundLedger,
   command: GroundCommand,
   foot: GroundPoint | null | undefined,
   dollars: number,
-  now: number = Date.now(),
   access: GroundAccess = {},
 ): GroundTransaction {
-  if (!state || !command || typeof command !== 'object' || !Number.isFinite(dollars))
+  if (!ledger || !command || typeof command !== 'object' || !Number.isFinite(dollars))
     fail('Commande de défense invalide.');
   const action = command.action;
   if (action === 'build') {
@@ -217,7 +217,7 @@ export function groundCommand(
     if (isFortification(kind)) {
       if (!access.castor) fail('Cette défense occupable se construit depuis le Castor.');
       if (
-        state.structures.filter((structure) => structure.kind === kind).length >=
+        ledger.structures.filter((structure) => structure.kind === kind).length >=
         FORTIFICATIONS[kind].maxPerRoom
       )
         fail('Nombre maximal de défenses occupables atteint.');
@@ -225,7 +225,8 @@ export function groundCommand(
     if (isTurret(kind)) {
       if (!access.castor) fail('Cette tourelle se construit depuis le Castor.');
       if (
-        state.structures.filter((structure) => isTurret(structure.kind)).length >= SENTRY.maxPerRoom
+        ledger.structures.filter((structure) => isTurret(structure.kind)).length >=
+        SENTRY.maxPerRoom
       )
         fail('Nombre maximal de tourelles atteint.');
     }
@@ -246,7 +247,7 @@ export function groundCommand(
     const distance = pointItem ? 0 : length(a, b);
     if (!pointItem && distance < 0.002) fail('Tracez la construction depuis votre position.');
     const count = kind === 'barricade' ? Math.ceil((distance - 1e-9) / WALL_SEGMENT) : 1;
-    if (state.structures.length + count > GROUND_LIMIT)
+    if (ledger.structures.length + count > GROUND_LIMIT)
       fail('Trop de constructions dans la salle.');
     const price = isFortification(kind)
       ? FORTIFICATIONS[kind].cost
@@ -258,7 +259,7 @@ export function groundCommand(
     if (dollars + 1e-8 < price) fail('Caisse commune insuffisante.');
     // Castor volant drops land on furniture too: those keep their height.
     const level = Number.isFinite(access.y) && access.y! > FLOOR_LEVEL ? access.y! : 0;
-    const id = String(state.nextId + 1);
+    const id = String(ledger.nextId + 1);
     const items: GroundStructure[] =
       kind === 'barricade'
         ? splitBarricade(a, b, id).map((piece) => ({
@@ -302,7 +303,7 @@ export function groundCommand(
         ? item.position
         : [(item.a![0] + item.b![0]) / 2, (item.a![1] + item.b![1]) / 2];
       if (
-        state.structures.some((existing) => {
+        ledger.structures.some((existing) => {
           // Only constructions on the same surface (floor or furniture) collide.
           if (Math.abs(levelOf(existing) - level) > 0.02) return false;
           if ((isTurret(existing.kind) || existing.kind === 'antitank') && existing.hp! > 0)
@@ -334,18 +335,13 @@ export function groundCommand(
       )
         fail('Emplacement déjà occupé par une construction.');
     }
-    state.nextId++;
-    state.structures.push(...items);
-    state.revision++;
-    if (kind === 'barricade' && !level) state.navigationRevision++;
-    return { price, ids: items.map((item) => item.id) };
+    return { price, ids: items.map((item) => item.id), change: { action: 'build', items } };
   }
   if (!['repair', 'remove', 'upgrade'].includes(action as string))
     fail('Action de défense inconnue.');
   if (typeof command.id !== 'string') fail('Identifiant de construction invalide.');
-  const index = state.structures.findIndex((structure) => structure.id === command.id);
-  if (index < 0) fail('Construction introuvable.');
-  const item = state.structures[index];
+  const item = ledger.structures.find((structure) => structure.id === command.id);
+  if (!item) fail('Construction introuvable.');
   const position = item.position || [(item.a![0] + item.b![0]) / 2, (item.a![1] + item.b![1]) / 2];
   if (!nearFoot(position, foot)) fail('Approchez-vous de la construction.');
   if (action === 'upgrade') {
@@ -356,12 +352,7 @@ export function groundCommand(
       fail('Cette tourelle ne peut pas être améliorée.');
     const price = upgradeCost(variant);
     if (dollars + 1e-8 < price) fail('Caisse commune insuffisante.');
-    const spec = turretSpec(variant);
-    Object.assign(item, { kind: variant, hp: spec.hp, maxHp: spec.hp, ammo: spec.ammo });
-    delete item.lastShotAt;
-    delete item.aimTarget;
-    state.revision++;
-    return { price, ids: [item.id] };
+    return { price, ids: [item.id], change: { action: 'upgrade', id: item.id, kind: variant } };
   }
   if (action === 'repair') {
     if (
@@ -371,24 +362,7 @@ export function groundCommand(
     )
       fail('Ce segment ne peut pas être réparé.');
     if (dollars < 1) fail('Caisse commune insuffisante.');
-    item.hp = item.maxHp;
-    state.revision++;
-    return { price: 1, ids: [item.id] };
+    return { price: 1, ids: [item.id], change: { action: 'repair', id: item.id } };
   }
-  state.structures.splice(index, 1);
-  state.revision++;
-  if (item.kind === 'barricade') state.navigationRevision++;
-  return { price: 0, ids: [item.id] };
-}
-// Invoked by authoritative server combat only; never expose as a network command.
-export function damageBarricade(state: GroundDefenseState, id: string, damage: number): boolean {
-  if (!Number.isFinite(damage) || damage <= 0) fail('Dégâts invalides.');
-  const item = state.structures.find(
-    (structure) => structure.id === id && structure.kind === 'barricade',
-  );
-  if (!item || item.hp! <= 0) return false;
-  item.hp = Math.max(0, item.hp! - damage);
-  state.revision++;
-  if (item.hp === 0) state.navigationRevision++;
-  return item.hp === 0;
+  return { price: 0, ids: [item.id], change: { action: 'remove', id: item.id } };
 }

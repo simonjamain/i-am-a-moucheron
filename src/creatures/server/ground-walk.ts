@@ -5,12 +5,8 @@
 import { despawn, idOf, slotOf, slots, type GameWorld } from '../../engine/ecs/ecs.ts';
 import { advanceGroundCrowd } from '../ground-crowd.ts';
 import { Walk, WalkMemory, WalkPose, spawnGroundWalker } from '../ground-creatures.ts';
-import {
-  damageBarricade,
-  feedingPoint,
-  floorStructures,
-  groundFlow,
-} from '../../defenses/ground-defense-state.ts';
+import { feedingPoint, floorStructures, groundFlow } from '../../defenses/ground-defense-state.ts';
+import { damageBarricade, structureList } from '../../defenses/server/structures.ts';
 import type { RoomSystem } from '../../common/server/room.ts';
 import type { GroundPose, WavePlan } from '../../waves/waves.ts';
 import type { Room } from '../../common/server/room.ts';
@@ -103,8 +99,11 @@ export const walkGroundCreatures: RoomSystem<GroundWalkRules> = (
     room.groundNavRevision = -1;
   }
   room.groundEnabled = true;
+  // The structures as the walk reads them; a wall it damages is written to the world too.
+  const structures = structureList(world);
+  const structureById = new Map(structures.map((structure) => [structure.id, structure]));
   if (room.groundNavRevision !== room.groundDefense.navigationRevision) {
-    room.groundNavigation = groundFlow(room.groundDefense);
+    room.groundNavigation = groundFlow({ structures });
     room.groundBaitFlows = new Map();
     room.groundNavRevision = room.groundDefense.navigationRevision;
   }
@@ -114,7 +113,7 @@ export const walkGroundCreatures: RoomSystem<GroundWalkRules> = (
     if (!room.groundBaitFlows.has(bait.id)) {
       let path = null;
       try {
-        path = groundFlow(room.groundDefense, feedingPoint(bait));
+        path = groundFlow({ structures }, feedingPoint(bait));
       } catch {
         // An obstructed sachet cannot be reached: creatures resume their bin goal.
       }
@@ -123,10 +122,13 @@ export const walkGroundCreatures: RoomSystem<GroundWalkRules> = (
     return room.groundBaitFlows.get(bait.id);
   };
   const crowd = {
-    structures: floorStructures(room.groundDefense.structures),
+    structures: floorStructures(structures),
     goalFlow: room.groundNavigation,
     baitFlow,
-    damageWall: (id: any, amount: any) => damageBarricade(room.groundDefense, id, amount),
+    damageWall: (id: string, amount: number) => {
+      const hp = damageBarricade(world, room.groundDefense, id, amount);
+      if (hp !== null) structureById.get(id)!.hp = hp;
+    },
   };
   const walkers = walkersByRosterIndex(world);
   // An insect enters the world when it starts walking.
