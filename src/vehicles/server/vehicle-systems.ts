@@ -15,6 +15,7 @@ import type { Room } from '../../common/server/room.ts';
 import { groundPoses } from '../../creatures/server/ground-walk.ts';
 import { roomVehicles, updateState, vehicleById } from './room-vehicles.ts';
 import { occupantOf } from '../../player/server/room-players.ts';
+import { distance } from '../../engine/vector.ts';
 // Parked vehicles (the pilot left them): the room's physics world brings them to rest
 // where they stand, brakes on, and the engine puts them to sleep. Only vehicles left by
 // a pilot are simulated; the others keep their state without any computation.
@@ -97,9 +98,7 @@ export const vehicleContacts: RoomSystem<VehicleRules> = (
       );
       // Fast conservative swept AABB reject; never skip an exact contact.
       if (!sweptSphereMayTouch(previous, vehicle.state.p, frame.p, radius)) return;
-      const touching =
-        Math.hypot(...vehicle.state.p.map((coordinate, axis) => coordinate - frame.p[axis])) <=
-        radius;
+      const touching = distance(frame.p, vehicle.state.p) <= radius;
       const impact = touching || segmentSphere(previous, vehicle.state.p, frame.p, radius) !== null;
       if (impact && !latched.has(rosterIndex)) {
         vehicle.state.hp = Math.max(

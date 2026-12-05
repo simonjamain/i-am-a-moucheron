@@ -52,7 +52,7 @@ const client = (withRapier) => {
     ids.bind(net, vehicleEntity);
     return vehicleEntity;
   };
-  return { w: world, ids, local };
+  return { world, ids, local };
 };
 
 // The server: a player entity (its id is the driver's owner id) and a Castor on the floor.
@@ -103,10 +103,10 @@ assert.equal(toDriver.unacknowledged, 0, 'the lost packet is no longer awaited')
 
 // 4. The driver simulates it (it starts from the replicated pose); the server no longer does.
 const side = { me: player };
-setOwner(driver.w, mine, player);
+setOwner(driver.world, mine, player);
 assert.deepEqual(owned(serverWorld, SERVER), [], 'the server leaves it to its driver');
 Drive.forward.set(mine, 1);
-run(driver.w, side, 2);
+run(driver.world, side, 2);
 // Throttle released: it coasts, then the brakes hold it once slow.
 Drive.forward.set(mine, 0);
 for (
@@ -114,7 +114,7 @@ for (
   elapsed < 60 && Math.hypot(Motion.vx.get(mine), Motion.vz.get(mine)) > MAP.metres(0.05);
   elapsed += 0.5
 )
-  run(driver.w, side, 0.5);
+  run(driver.world, side, 0.5);
 assert.ok(
   Math.hypot(Motion.vx.get(mine), Motion.vz.get(mine)) <= MAP.metres(0.05),
   'the driver stopped',
@@ -128,7 +128,9 @@ close(pos(vehicle), parked, 'the server did not move it meanwhile');
 const toServer = new DeltaSender(POSE);
 const serverIds = new NetIds();
 serverIds.bind(vehicle, vehicle);
-const upload = toServer.encode(owned(driver.w, player).map((entity) => ({ net: vehicle, entity })));
+const upload = toServer.encode(
+  owned(driver.world, player).map((entity) => ({ net: vehicle, entity })),
+);
 assert.equal(Authority.owner.get(vehicle), player);
 toServer.ack(
   applyDelta(upload.bytes, POSE, serverIds, () => {
@@ -148,7 +150,7 @@ assert.ok(
 );
 toDriver.ack(send(toDriver, driver).deliver().seq);
 assert.equal(Authority.owner.get(mine), SERVER, 'the driver learns it is no longer its own');
-assert.deepEqual(owned(driver.w, player), [], 'and stops simulating it');
+assert.deepEqual(owned(driver.world, player), [], 'and stops simulating it');
 
 // 7. The spectator (no Rapier) only receives: the latest pose, about 44 bytes for one vehicle.
 const view = send(toSpectator, spectator);
@@ -199,10 +201,10 @@ assert.ok(
       schedule.run(world, DT, me);
       ahead = Math.min(ahead, Transform.pz.get(mine));
     }
-    return { w: world, mine, other, ahead };
+    return { world, mine, other, ahead };
   };
   const met = drive([], true);
-  assert.equal(physicsWorld(met.w).world.bodies.len(), 2, 'both vehicles share the world');
+  assert.equal(physicsWorld(met.world).world.bodies.len(), 2, 'both vehicles share the world');
   assert.ok(met.ahead < -length, `it drove towards the other (${metres(met.ahead)} m)`);
   assert.ok(
     met.ahead > -3 * length + 0.5 * length,

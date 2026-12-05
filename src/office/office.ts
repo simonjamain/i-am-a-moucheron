@@ -60,17 +60,27 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: Sta
         piece.x,
         piece.y,
         piece.z,
-        piece.radiusTop ?? piece.w,
-        piece.w,
-        piece.h,
+        piece.radiusTop ?? piece.width,
+        piece.width,
+        piece.height,
         piece.color,
         root,
       );
-    else mesh = box(piece.x, piece.y, piece.z, piece.w, piece.h, piece.d, piece.color, root);
+    else
+      mesh = box(
+        piece.x,
+        piece.y,
+        piece.z,
+        piece.width,
+        piece.height,
+        piece.depth,
+        piece.color,
+        root,
+      );
     if (piece.grid) {
       // Finely divided desk top, so ground shadows and bending stay smooth.
       mesh.geometry.dispose();
-      mesh.geometry = new THREE.BoxGeometry(piece.w, piece.h, piece.d, ...piece.grid);
+      mesh.geometry = new THREE.BoxGeometry(piece.width, piece.height, piece.depth, ...piece.grid);
     }
     if (piece.solid) register(mesh);
     else mesh.castShadow = false;

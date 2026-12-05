@@ -45,6 +45,7 @@ import { damageRatio } from '../engine-smoke.ts';
 import { paintVehicle, updateInscriptions } from './vehicle-livery.ts';
 import { animateRunningGear } from './running-gear.ts';
 import type { SolidProbe } from '../../engine/physics/solid-query.ts';
+import { addScaled } from '../../engine/vector.ts';
 
 /** A vehicle as the snapshot gives it. */
 export interface SnapshotVehicle {
@@ -478,7 +479,7 @@ function followPoses(
     const smoother = Follower.get(slot)!;
     const age = piloted ? 0 : frame.snapshotAgeSeconds;
     const velocity = motion.v ?? [0, 0, 0];
-    const target = motion.p.map((coordinate, axis) => coordinate + velocity[axis] * age);
+    const target = addScaled(motion.p, velocity, age);
     const { position, quaternion } = scratch;
     position.set(Transform.px.get(slot), Transform.py.get(slot), Transform.pz.get(slot));
     const shown =

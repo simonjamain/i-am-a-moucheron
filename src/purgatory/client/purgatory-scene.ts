@@ -326,8 +326,8 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
   scene.add(vipDecor);
   let vipGate: THREE.Mesh | null = null;
   for (const lanePoint of VIP_LANE) {
-    const lengthwise = lanePoint.d > lanePoint.w,
-      length = lengthwise ? lanePoint.d : lanePoint.w;
+    const lengthwise = lanePoint.depth > lanePoint.width,
+      length = lengthwise ? lanePoint.depth : lanePoint.width;
     const rope = options.box(
       vipDecor,
       lengthwise ? 0.06 : length,

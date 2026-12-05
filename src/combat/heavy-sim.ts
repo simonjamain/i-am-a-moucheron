@@ -100,7 +100,7 @@ export interface HeavyProjectile extends OrdnanceState {
 }
 /** What a step struck: a solid, an enemy, a vehicle or a player. */
 export interface HeavyHit {
-  t?: number;
+  fraction?: number;
   solid?: boolean;
   normal?: number[];
   enemy?: number;
@@ -114,7 +114,7 @@ export interface HeavyImpactPoint {
   point: number[];
   frames: readonly (HeavyFrame | null | undefined)[];
 }
-type Hit = HeavyHit & { t: number };
+type Hit = HeavyHit & { fraction: number };
 const HEAVY_BY_WEAPON: Readonly<Record<string, (typeof HEAVY)[keyof typeof HEAVY]>> = HEAVY;
 /** Damage report sent by the shooter (`heavy-impact`). */
 export interface HeavyReport {
@@ -175,8 +175,8 @@ export function stepHeavy(
     projectile.updated += dt * 1000;
     let hit = null as Hit | null;
     const consider = (fraction: number | null, target: HeavyHit) => {
-      if (fraction !== null && fraction >= 0 && fraction <= 1 && (!hit || fraction < hit.t))
-        hit = { t: fraction, ...target };
+      if (fraction !== null && fraction >= 0 && fraction <= 1 && (!hit || fraction < hit.fraction))
+        hit = { fraction, ...target };
     };
     // Boxes and the props' real triangles (a ray along the step, like any bullet).
     const wall = world.solidSegment?.(stepStart, stepEnd) ?? null;
@@ -187,7 +187,7 @@ export function stepHeavy(
         normal: [0, 1, 0],
       });
     const frames = world.frames(projectile.updated, projectile);
-    const crossings: { t: number; index: number; p: number[] }[] = [];
+    const crossings: { fraction: number; index: number; p: number[] }[] = [];
     for (let frameIndex = 0; frameIndex < frames.length; frameIndex++) {
       if (!frames[frameIndex] || world.killed(frameIndex)) continue;
       const radius = enemyRadius(world.roster[frameIndex]!);
@@ -204,7 +204,7 @@ export function stepHeavy(
           fraction <= 1 &&
           !projectile.pierced?.[frameIndex]
         )
-          crossings.push({ t: fraction, index: frameIndex, p: frame.p });
+          crossings.push({ fraction, index: frameIndex, p: frame.p });
       } else consider(fraction, { enemy: frameIndex, centre: skids ? frame.p : undefined });
     }
     for (const vehicle of world.vehicles)
@@ -232,9 +232,9 @@ export function stepHeavy(
     // the shell keeps 80 % of it for the next one. Enemies behind the wall or
     // vehicle that stops the shell in this step are not reached.
     crossings
-      .sort((x, y) => x.t - y.t)
+      .sort((first, second) => first.fraction - second.fraction)
       .forEach((crossing) => {
-        if (hit && crossing.t > hit.t) return;
+        if (hit && crossing.fraction > hit.fraction) return;
         projectile.pierced ??= {};
         const count = Object.keys(projectile.pierced).length;
         projectile.pierced[crossing.index] = crossing.p;
@@ -245,7 +245,7 @@ export function stepHeavy(
         ]);
       });
     if (hit && skids) {
-      const point = lerp(stepStart, stepEnd, hit.t);
+      const point = lerp(stepStart, stepEnd, hit.fraction);
       const result = skid(projectile, hit, stepStart, stepEnd, point, world);
       if (result) {
         if (result === 'spent') projectile.done = true;
@@ -253,7 +253,7 @@ export function stepHeavy(
       }
     }
     if (hit) {
-      const point = lerp(stepStart, stepEnd, hit.t);
+      const point = lerp(stepStart, stepEnd, hit.fraction);
       projectile.p = point;
       projectile.done = true;
       impact = { hit, point, frames };
@@ -369,9 +369,9 @@ function stepProximity(
     projectile.updated += dt * 1000;
     const frames = world.frames(projectile.updated, projectile);
     const armed = fuseSegment(stepStart, stepEnd, ageBefore, projectile.age);
-    let hit = null as { t: number; kind: string; point?: number[] } | null;
+    let hit = null as { fraction: number; kind: string; point?: number[] } | null;
     const consider = (fraction: number | null, kind: string, point?: number[]) => {
-      if (fraction !== null && (!hit || fraction < hit.t)) hit = { t: fraction, kind, point };
+      if (fraction !== null && (!hit || fraction < hit.fraction)) hit = { fraction, kind, point };
     };
     // Boxes and props, on their real surfaces: a ray along the step is a contact (inert
     // before arming); once armed, the fuse waits for the closest approach inside the
@@ -469,7 +469,7 @@ function stepProximity(
       );
     if (hit) {
       projectile.done = true;
-      projectile.p = hit.point ?? lerp(stepStart, stepEnd, hit.t);
+      projectile.p = hit.point ?? lerp(stepStart, stepEnd, hit.fraction);
       if (hit.kind === 'fuse') impact = { hit: {}, point: projectile.p, frames };
     }
   }

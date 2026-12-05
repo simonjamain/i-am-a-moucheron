@@ -7,7 +7,7 @@ export interface AircraftBox {
 }
 export interface AircraftGeometry {
   /** Main wheels: hub centre and radius. */
-  wheels: readonly { x: number; y: number; z: number; r: number }[];
+  wheels: readonly { x: number; y: number; z: number; radius: number }[];
   /** Height of the wheel bottoms (the ground when the springs are extended). */
   ground: number;
   /** Where the tail rests on the ground. */
@@ -22,13 +22,13 @@ export const AIRCRAFT_GEOMETRY: Readonly<Record<string, AircraftGeometry>> = {
         x: -0.775,
         y: -0.765,
         z: -1.546,
-        r: 0.285,
+        radius: 0.285,
       },
       {
         x: 0.775,
         y: -0.765,
         z: -1.546,
-        r: 0.285,
+        radius: 0.285,
       },
     ],
     ground: -1.05,
@@ -76,13 +76,13 @@ export const AIRCRAFT_GEOMETRY: Readonly<Record<string, AircraftGeometry>> = {
         x: -1.063,
         y: -0.977,
         z: -3.174,
-        r: 0.457,
+        radius: 0.457,
       },
       {
         x: 1.089,
         y: -0.977,
         z: -3.174,
-        r: 0.457,
+        radius: 0.457,
       },
     ],
     ground: -1.45,
@@ -260,13 +260,13 @@ export const AIRCRAFT_GEOMETRY: Readonly<Record<string, AircraftGeometry>> = {
         x: -0.776,
         y: -0.819,
         z: -1.238,
-        r: 0.234,
+        radius: 0.234,
       },
       {
         x: 0.792,
         y: -0.819,
         z: -1.23,
-        r: 0.23,
+        radius: 0.23,
       },
     ],
     ground: -1.05,
@@ -329,13 +329,13 @@ export const AIRCRAFT_GEOMETRY: Readonly<Record<string, AircraftGeometry>> = {
         x: -1.157,
         y: -1.09,
         z: -1.488,
-        r: 0.359,
+        radius: 0.359,
       },
       {
         x: 1.201,
         y: -1.09,
         z: -1.478,
-        r: 0.364,
+        radius: 0.364,
       },
     ],
     ground: -1.45,
@@ -443,13 +443,13 @@ export const AIRCRAFT_GEOMETRY: Readonly<Record<string, AircraftGeometry>> = {
         x: -0.985,
         y: -0.919,
         z: -1.538,
-        r: 0.207,
+        radius: 0.207,
       },
       {
         x: 1.018,
         y: -0.919,
         z: -1.538,
-        r: 0.207,
+        radius: 0.207,
       },
     ],
     ground: -1.05,
@@ -542,13 +542,13 @@ export const AIRCRAFT_GEOMETRY: Readonly<Record<string, AircraftGeometry>> = {
         x: -0.694,
         y: -0.827,
         z: -1.322,
-        r: 0.219,
+        radius: 0.219,
       },
       {
         x: 0.717,
         y: -0.827,
         z: -1.322,
-        r: 0.219,
+        radius: 0.219,
       },
     ],
     ground: -1.05,

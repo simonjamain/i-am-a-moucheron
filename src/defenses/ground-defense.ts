@@ -1,6 +1,7 @@
 import { WALL_SEGMENT, wallLength } from './brick-rules.ts';
 import { activeLayout, layoutSolids } from '../office/layouts.ts';
 import type { Collider } from '../engine/physics/oriented-collider.ts';
+import { lerp } from '../engine/vector.ts';
 
 /** Horizontal floor point [x, z] in office metres (tuple or plain array). */
 export type GroundPoint = readonly number[];
@@ -74,8 +75,8 @@ export function splitBarricade(
     const to = Math.min(span, from + MAX_BARRICADE_SEGMENT);
     return {
       id: id + ':' + segmentIndex,
-      a: start.map((coordinate, axis) => coordinate + ((end[axis] - coordinate) * from) / distance),
-      b: start.map((coordinate, axis) => coordinate + ((end[axis] - coordinate) * to) / distance),
+      a: lerp(start, end, from / distance),
+      b: lerp(start, end, to / distance),
     };
   });
 }

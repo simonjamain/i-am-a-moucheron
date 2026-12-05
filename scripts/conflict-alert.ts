@@ -40,7 +40,7 @@ export function alertText(sha: string): string {
 // `mergeable` est calculé à la demande par GitHub : null signifie « pas encore ».
 async function settle(api: Api, number: number, tries: number, wait: () => Promise<void>) {
   let pull = await api.pull(number);
-  for (let i = 0; i < tries && pull.mergeable === null; i++) {
+  for (let attempt = 0; attempt < tries && pull.mergeable === null; attempt++) {
     await wait();
     pull = await api.pull(number);
   }
@@ -49,17 +49,17 @@ async function settle(api: Api, number: number, tries: number, wait: () => Promi
 
 export async function alertConflicts(
   api: Api,
-  { tries = 6, wait = () => new Promise<void>((r) => setTimeout(r, 5000)) } = {},
+  { tries = 6, wait = () => new Promise<void>((resolve) => setTimeout(resolve, 5000)) } = {},
 ): Promise<{ alerted: number[]; cleared: number[]; unknown: number[] }> {
   const result = { alerted: [] as number[], cleared: [] as number[], unknown: [] as number[] };
   for (const { number } of await api.openPulls()) {
     const pull = await settle(api, number, tries, wait);
-    const labelled = pull.labels.some((l) => l.name === LABEL);
+    const labelled = pull.labels.some((label) => label.name === LABEL);
     if (pull.mergeable === null) result.unknown.push(number);
     else if (pull.mergeable_state === 'dirty' || pull.mergeable === false) {
       if (!labelled) await api.addLabel(number);
       const marker = MARKER(pull.head.sha);
-      if (!(await api.comments(number)).some((c) => c.body.includes(marker))) {
+      if (!(await api.comments(number)).some((comment) => comment.body.includes(marker))) {
         await api.comment(number, alertText(pull.head.sha));
         result.alerted.push(number);
       }
@@ -89,12 +89,12 @@ export function githubApi(repo: string, token: string): Api {
   };
   return {
     openPulls: () => call('/pulls?state=open&per_page=100'),
-    pull: (n) => call(`/pulls/${n}`),
-    comments: (n) => call(`/issues/${n}/comments?per_page=100`),
-    comment: async (n, body) => {
-      await call(`/issues/${n}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+    pull: (number) => call(`/pulls/${number}`),
+    comments: (number) => call(`/issues/${number}/comments?per_page=100`),
+    comment: async (number, body) => {
+      await call(`/issues/${number}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
     },
-    addLabel: async (n) => {
+    addLabel: async (number) => {
       // Crée le label s'il manque (422 si déjà présent : sans conséquence).
       await call('/labels', {
         method: 'POST',
@@ -104,13 +104,13 @@ export function githubApi(repo: string, token: string): Api {
           description: 'PR en conflit avec main',
         }),
       });
-      await call(`/issues/${n}/labels`, {
+      await call(`/issues/${number}/labels`, {
         method: 'POST',
         body: JSON.stringify({ labels: [LABEL] }),
       });
     },
-    removeLabel: async (n) => {
-      await call(`/issues/${n}/labels/${LABEL}`, { method: 'DELETE' });
+    removeLabel: async (number) => {
+      await call(`/issues/${number}/labels/${LABEL}`, { method: 'DELETE' });
     },
   };
 }

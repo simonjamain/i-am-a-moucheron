@@ -125,7 +125,7 @@ export interface Puff {
   x: number;
   y: number;
   z: number;
-  r: number;
+  radius: number;
   /** Vertical flattening (1: sphere). */
   squash: number;
 }
@@ -147,8 +147,8 @@ export function cloudPuffs(spec: CloudFloorSpec): Puff[] {
     depth = spec.maxZ - spec.minZ;
   const perimeter = 2 * (width + depth);
   let seed = 1;
-  const rnd = () => seeded(seed++);
-  // Point along the rectangle's edge at arc length s.
+  const random = () => seeded(seed++);
+  // Point along the rectangle's edge at an arc length.
   const edge = (arcLength: number): [number, number, number, number] => {
     arcLength = ((arcLength % perimeter) + perimeter) % perimeter;
     if (arcLength < width) return [spec.minX + arcLength, spec.minZ, 0, -1];
@@ -159,18 +159,18 @@ export function cloudPuffs(spec: CloudFloorSpec): Puff[] {
     arcLength -= width;
     return [spec.minX, spec.maxZ - arcLength, -1, 0];
   };
-  for (const [step, out_, y, r0, r1, squash] of [
+  for (const [step, outward, y, minRadius, maxRadius, squash] of [
     [2.6, 0.4, -0.55, 1.6, 2.8, 0.62], // rim, tops just above the floor
     [3.4, 1.8, -1.6, 2.2, 3.4, 0.7], // lower ring
   ] as const)
-    for (let arcLength = 0; arcLength < perimeter; arcLength += step * (0.75 + 0.5 * rnd())) {
-      const [x, z, nx, nz] = edge(arcLength);
-      const push = out_ * (0.6 + 0.8 * rnd());
+    for (let arcLength = 0; arcLength < perimeter; arcLength += step * (0.75 + 0.5 * random())) {
+      const [x, z, normalX, normalZ] = edge(arcLength);
+      const push = outward * (0.6 + 0.8 * random());
       out.push({
-        x: x + nx * push,
-        y: y + (rnd() - 0.5) * 0.5,
-        z: z + nz * push,
-        r: r0 + (r1 - r0) * rnd(),
+        x: x + normalX * push,
+        y: y + (random() - 0.5) * 0.5,
+        z: z + normalZ * push,
+        radius: minRadius + (maxRadius - minRadius) * random(),
         squash,
       });
     }
@@ -179,10 +179,10 @@ export function cloudPuffs(spec: CloudFloorSpec): Puff[] {
     for (const side of [-1, 1]) {
       const inner = side < 0 ? spec.minX + 2.5 : spec.maxX - 2.5;
       out.push({
-        x: inner - side * 2.2 * rnd(),
-        y: -0.35 - 0.2 * rnd(),
-        z: z + (rnd() - 0.5) * 1.5,
-        r: 0.7 + 0.8 * rnd(),
+        x: inner - side * 2.2 * random(),
+        y: -0.35 - 0.2 * random(),
+        z: z + (random() - 0.5) * 1.5,
+        radius: 0.7 + 0.8 * random(),
         squash: 0.55,
       });
     }
@@ -191,10 +191,10 @@ export function cloudPuffs(spec: CloudFloorSpec): Puff[] {
     for (let z = spec.minZ + 3; z <= spec.maxZ - 3; z += 6) {
       const inner = Math.min(x - spec.minX, spec.maxX - x, z - spec.minZ, spec.maxZ - z);
       out.push({
-        x: x + (rnd() - 0.5) * 3,
-        y: -2.2 - Math.min(4, inner * 0.35) - rnd(),
-        z: z + (rnd() - 0.5) * 3,
-        r: 3.2 + 1.6 * rnd(),
+        x: x + (random() - 0.5) * 3,
+        y: -2.2 - Math.min(4, inner * 0.35) - random(),
+        z: z + (random() - 0.5) * 3,
+        radius: 3.2 + 1.6 * random(),
         squash: 0.6,
       });
     }
@@ -281,7 +281,7 @@ export function createCloudFloor(
       matrix.compose(
         puffPosition.set(puff.x, puff.y, puff.z),
         rotation,
-        scale.set(puff.r, puff.r * puff.squash, puff.r),
+        scale.set(puff.radius, puff.radius * puff.squash, puff.radius),
       ),
     );
   });
@@ -289,7 +289,6 @@ export function createCloudFloor(
   mesh.computeBoundingSphere();
   mesh.receiveShadow = true;
   group.add(mesh);
-  group.userData.size = { w: width, d: depth };
   return group;
 }
 
@@ -299,20 +298,20 @@ export interface SkyCloudSpec {
   y: number;
   z: number;
   /** Box size (scene units). */
-  w: number;
-  h: number;
-  d: number;
+  width: number;
+  height: number;
+  depth: number;
 }
 /** Hand-placed clouds around the purgatory (scene units, cloud floor at y = 0). */
 export const SKY_CLOUDS: readonly SkyCloudSpec[] = Object.freeze([
-  { x: -55, y: 14, z: 10, w: 34, h: 16, d: 26 },
-  { x: 62, y: 8, z: 30, w: 40, h: 18, d: 30 },
-  { x: -48, y: -14, z: 70, w: 44, h: 18, d: 34 },
-  { x: 40, y: 22, z: -40, w: 30, h: 14, d: 24 },
-  { x: -20, y: 6, z: -60, w: 46, h: 20, d: 32 },
-  { x: 70, y: -20, z: 95, w: 50, h: 22, d: 36 },
-  { x: 8, y: -28, z: 130, w: 60, h: 22, d: 40 },
-  { x: -80, y: 30, z: 40, w: 36, h: 16, d: 28 },
+  { x: -55, y: 14, z: 10, width: 34, height: 16, depth: 26 },
+  { x: 62, y: 8, z: 30, width: 40, height: 18, depth: 30 },
+  { x: -48, y: -14, z: 70, width: 44, height: 18, depth: 34 },
+  { x: 40, y: 22, z: -40, width: 30, height: 14, depth: 24 },
+  { x: -20, y: 6, z: -60, width: 46, height: 20, depth: 32 },
+  { x: 70, y: -20, z: 95, width: 50, height: 22, depth: 36 },
+  { x: 8, y: -28, z: 130, width: 60, height: 22, depth: 40 },
+  { x: -80, y: 30, z: 40, width: 36, height: 16, depth: 28 },
 ]);
 /** Resolution of the cloud layer, per screen axis. */
 export const CLOUD_LAYER_SCALE = 0.5;
@@ -462,12 +461,12 @@ export function createSkyClouds(
       THREE,
       shared,
       specIndex * 1.37 + 0.5,
-      new THREE.Vector3(sun.x * spec.w, sun.y * spec.h, sun.z * spec.d).normalize(),
+      new THREE.Vector3(sun.x * spec.width, sun.y * spec.height, sun.z * spec.depth).normalize(),
     );
     const mesh = new THREE.Mesh(box, material);
     mesh.name = 'purgatoire-nuage-ciel-' + specIndex;
     mesh.position.set(spec.x, spec.y, spec.z);
-    mesh.scale.set(spec.w, spec.h, spec.d);
+    mesh.scale.set(spec.width, spec.height, spec.depth);
     mesh.userData.base = mesh.position.clone();
     mesh.renderOrder = -5;
     group.add(mesh);

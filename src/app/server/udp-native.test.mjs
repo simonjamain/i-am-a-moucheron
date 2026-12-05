@@ -107,12 +107,12 @@ try {
   assert.equal((await fetch(base + '/api/join', { method: 'POST' })).status, 410);
   const alphaClient = await client(),
     bravoClient = await client();
-  const aj = await alphaClient.request('join', { code: 'NATIVE', name: 'Alpha' }),
-    bj = await bravoClient.request('join', { code: 'NATIVE', name: 'Bravo' });
-  assert.equal(aj.status, 200);
-  assert.equal(bj.status, 200);
+  const alphaJoined = await alphaClient.request('join', { code: 'NATIVE', name: 'Alpha' }),
+    bravoJoined = await bravoClient.request('join', { code: 'NATIVE', name: 'Bravo' });
+  assert.equal(alphaJoined.status, 200);
+  assert.equal(bravoJoined.status, 200);
   assert.equal(roomPlayers(app.game.rooms.get('NATIVE').world).length, 2);
-  const roomSnapshot = aj.body.snapshot;
+  const roomSnapshot = alphaJoined.body.snapshot;
   // The room-wide debug switch travels over UDP (separate room: exiting resets it).
   const debugClient = await client();
   const dj = await debugClient.request('join', { code: 'NATIVEDBG', name: 'Debug' });
@@ -132,19 +132,23 @@ try {
   const shared = await bravoClient.nextState();
   assert.deepEqual(shared.body.preparation, prep, 'both players see the same announcement');
   // Replaying the same command ID returns its original result, without another player.
-  const duplicate = await alphaClient.request('join', { code: 'NATIVE', name: 'Spoof' }, aj.id);
-  assert.equal(duplicate.body.id, aj.body.id);
-  const replay = await alphaClient.request('start', { id: bj.body.id });
+  const duplicate = await alphaClient.request(
+    'join',
+    { code: 'NATIVE', name: 'Spoof' },
+    alphaJoined.id,
+  );
+  assert.equal(duplicate.body.id, alphaJoined.body.id);
+  const replay = await alphaClient.request('start', { id: bravoJoined.body.id });
   assert.equal(replay.body.mission_started, 1);
   await alphaClient.request('start', {}, replay.id);
   assert.equal(app.game.rooms.get('NATIVE').mission_started, 1);
-  const state = aj.body.state;
+  const state = alphaJoined.body.state;
   alphaClient.motion.sendMessage(
     JSON.stringify({ v: PROTOCOL, seq: 2, incarnation: 0, occupation: 0, mode: 'foot', state }),
   );
   await until(() => bravoClient.packets.length > 0);
   // Batches name the sender by its motion index in the room (src/engine/net/motion-wire.ts).
-  const alpha = playerById(app.game.rooms.get('NATIVE').world, aj.body.id);
+  const alpha = playerById(app.game.rooms.get('NATIVE').world, alphaJoined.body.id);
   assert.equal(bravoClient.packets[0].peer, alpha.motionIndex);
   assert.ok(bravoClient.packets[0].key, 'the first state of a peer goes whole');
   alphaClient.motion.sendMessage(
@@ -153,12 +157,12 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(bravoClient.packets.length, 1, 'stale motion discarded');
   const dead = await alphaClient.request('death', { incarnation: 0 });
-  assert.equal(dead.body.pilots.find((pilot) => pilot.id === aj.body.id).life, 'dead');
+  assert.equal(dead.body.pilots.find((pilot) => pilot.id === alphaJoined.body.id).life, 'dead');
   assert.equal(
-    dead.body.pilots.find((pilot) => pilot.id === aj.body.id).state.awaitingPurgatory,
+    dead.body.pilots.find((pilot) => pilot.id === alphaJoined.body.id).state.awaitingPurgatory,
     true,
   );
-  assert.ok(!dead.body.souls.some((soul) => soul.entity === aj.body.id));
+  assert.ok(!dead.body.souls.some((soul) => soul.entity === alphaJoined.body.id));
   assert.equal((await alphaClient.request('fan')).status, 409);
   const entry = await alphaClient.request('enter-purgatory', { incarnation: 1 });
   assert.equal(entry.status, 200);
@@ -166,15 +170,16 @@ try {
   assert.equal(repeatEntry.status, 200);
   const nativeRoom = app.game.rooms.get('NATIVE');
   assert.equal(
-    souls(nativeRoom.world, PlayerSoul).filter((soul) => soul.entity === aj.body.id).length,
+    souls(nativeRoom.world, PlayerSoul).filter((soul) => soul.entity === alphaJoined.body.id)
+      .length,
     1,
     'a repeated entry queues one soul',
   );
   const snap = await bravoClient.nextState();
-  assert.equal(snap.body.pilots.find((pilot) => pilot.id === aj.body.id).life, 'dead');
+  assert.equal(snap.body.pilots.find((pilot) => pilot.id === alphaJoined.body.id).life, 'dead');
   const gameRoom = app.game.rooms.get('NATIVE'),
     bomber = [...roomVehicles(gameRoom.world)].find((vehicle) => vehicle.type === 'bomber');
-  app.game.assign(gameRoom, playerById(gameRoom.world, bj.body.id), bomber, 'pilot', null);
+  app.game.assign(gameRoom, playerById(gameRoom.world, bravoJoined.body.id), bomber, 'pilot', null);
   // Place the airborne fixture clear of the pad furniture, so a 1 ms clock
   // advance cannot legitimately consume the bomb before this snapshot assertion.
   bomber.state.p = [2, 2, 2];
@@ -190,7 +195,7 @@ try {
     29,
   );
   assert.ok(bomb.body.ordnance.some((round) => round.shot === 'native-bomb'));
-  const person = playerById(gameRoom.world, bj.body.id);
+  const person = playerById(gameRoom.world, bravoJoined.body.id);
   app.game.release(gameRoom, person);
   person.mode = 'foot';
   // The room bills its paid services (refuelling, rearming) once a second from the common
@@ -305,8 +310,8 @@ try {
   );
   // New vehicles share the same native UDP sessions and command leases.
   await alphaClient.request('reset');
-  const driver = playerById(gameRoom.world, aj.body.id),
-    operator = playerById(gameRoom.world, bj.body.id);
+  const driver = playerById(gameRoom.world, alphaJoined.body.id),
+    operator = playerById(gameRoom.world, bravoJoined.body.id);
   const helicopter = app.game.createVehicle(gameRoom, 'helicopter');
   helicopter.state.p = [2, 2, 2];
   helicopter.state.q = [0, 0, 0, 1];

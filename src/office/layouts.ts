@@ -23,33 +23,33 @@ export const LAYOUT_ROOM = Object.freeze({ x: 4.2, z: 3.6, wall: WALL_HEIGHT });
 export const LAYOUT_BOUNDS = Object.freeze({ x: 4.15, z: 3.55, ceiling: 3.95 });
 /** Size and look of one furniture kind. */
 export interface FurnitureKindSpec {
-  h: number;
+  height: number;
   color: string;
   solid?: boolean;
 }
 // Kinds: size and look of each furniture volume. `solid: false` never blocks.
 const FURNITURE_KIND_TABLE = {
-  desk: { h: 0.9, color: '#c7b38e' },
-  shelf: { h: 1.2, color: '#a99a72' },
-  cloison: { h: 0.9, color: '#9fb6c1' },
-  paravent: { h: 1.6, color: '#5b6a78' },
-  skirt: { h: 0.86, color: '#77917d' },
-  wall: { h: 3.9, color: '#a9b3a4' },
-  box: { h: 0.5, color: '#b88f5a' },
-  copier: { h: 1, color: '#aab2b8' },
-  fountain: { h: 1.2, color: '#8fb7d0' },
-  plant: { h: 0.9, color: '#5f9a5f' },
+  desk: { height: 0.9, color: '#c7b38e' },
+  shelf: { height: 1.2, color: '#a99a72' },
+  cloison: { height: 0.9, color: '#9fb6c1' },
+  paravent: { height: 1.6, color: '#5b6a78' },
+  skirt: { height: 0.86, color: '#77917d' },
+  wall: { height: 3.9, color: '#a9b3a4' },
+  box: { height: 0.5, color: '#b88f5a' },
+  copier: { height: 1, color: '#aab2b8' },
+  fountain: { height: 1.2, color: '#8fb7d0' },
+  plant: { height: 0.9, color: '#5f9a5f' },
 } satisfies Record<string, FurnitureKindSpec>;
 export type FurnitureKind = keyof typeof FURNITURE_KIND_TABLE;
 export const FURNITURE_KINDS: Readonly<Record<FurnitureKind, FurnitureKindSpec>> =
   Object.freeze(FURNITURE_KIND_TABLE);
-/** One furniture volume, centred at (x, z), w × d on the floor. */
+/** One furniture volume, centred at (x, z), width × depth on the floor. */
 export interface Furniture {
   kind: FurnitureKind;
   x: number;
   z: number;
-  w: number;
-  d: number;
+  width: number;
+  depth: number;
   label: string;
   /** Footprint of a model (drawn and collided as a prop, not as a box). */
   prop?: true;
@@ -254,8 +254,8 @@ function asFurniture(spec: PropSpec): Furniture {
     kind: spec.kind!,
     x: footprint.min.x + width / 2,
     z: footprint.min.z + depth / 2,
-    w: width,
-    d: depth,
+    width,
+    depth,
     label: spec.label ?? '',
     prop: true,
   };
@@ -1194,15 +1194,15 @@ export const onLayoutChange = (listener: LayoutListener): (() => boolean) => {
 };
 
 // ---- geometry: primitives drawn by office.ts and used as colliders ----------
-/** A drawn primitive; `solid` ones are colliders. Cylinders: w = bottom radius. */
+/** A drawn primitive; `solid` ones are colliders. Cylinders: `width` is the bottom radius. */
 export interface LayoutPiece {
   shape: 'box' | 'cyl';
   x: number;
   y: number;
   z: number;
-  w: number;
-  h: number;
-  d: number;
+  width: number;
+  height: number;
+  depth: number;
   color: string;
   solid: boolean;
   grid?: Vec3;
@@ -1228,9 +1228,9 @@ const makePiece = (
   x,
   y,
   z,
-  w: width,
-  h: height,
-  d: depth,
+  width,
+  height,
+  depth,
   color,
   solid,
   ...extra,
@@ -1244,9 +1244,9 @@ function deskPieces(item: Furniture, top: number): LayoutPiece[] {
       item.x,
       top - 0.025,
       item.z,
-      item.w,
+      item.width,
       0.05,
-      item.d,
+      item.depth,
       FURNITURE_KINDS.desk.color,
       true,
       {
@@ -1254,8 +1254,8 @@ function deskPieces(item: Furniture, top: number): LayoutPiece[] {
       },
     ),
   );
-  for (const dx of [-item.w / 2 + 0.07, item.w / 2 - 0.07])
-    for (const dz of [-item.d / 2 + 0.07, item.d / 2 - 0.07])
+  for (const dx of [-item.width / 2 + 0.07, item.width / 2 - 0.07])
+    for (const dz of [-item.depth / 2 + 0.07, item.depth / 2 - 0.07])
       out.push(
         makePiece(
           'box',
@@ -1273,8 +1273,8 @@ function deskPieces(item: Furniture, top: number): LayoutPiece[] {
       'box',
       item.x,
       top - 0.13,
-      item.z - item.d / 2 + 0.04,
-      item.w - 0.12,
+      item.z - item.depth / 2 + 0.04,
+      item.width - 0.12,
       0.18,
       0.035,
       '#77917d',
@@ -1339,21 +1339,21 @@ export function layoutPieces(layout: Readonly<OfficeLayout> = activeLayoutValue)
     if (item.prop) continue;
     const kind = FURNITURE_KINDS[item.kind];
     const solid = kind.solid !== false;
-    if (item.kind === 'desk') pieces.push(...deskPieces(item, kind.h));
+    if (item.kind === 'desk') pieces.push(...deskPieces(item, kind.height));
     else if (item.kind === 'plant') {
       pieces.push(
         makePiece(
           'cyl',
           item.x,
-          kind.h / 2,
+          kind.height / 2,
           item.z,
-          item.w / 2,
-          kind.h,
-          item.w / 2,
+          item.width / 2,
+          kind.height,
+          item.width / 2,
           '#8a5a3c',
           true,
           {
-            radiusTop: (item.w / 2) * 0.8,
+            radiusTop: (item.width / 2) * 0.8,
           },
         ),
       );
@@ -1361,21 +1361,31 @@ export function layoutPieces(layout: Readonly<OfficeLayout> = activeLayoutValue)
         makePiece(
           'cyl',
           item.x,
-          kind.h + 0.05,
+          kind.height + 0.05,
           item.z,
-          item.w * 0.65,
+          item.width * 0.65,
           0.3,
-          item.w * 0.65,
+          item.width * 0.65,
           kind.color,
           false,
           {
-            radiusTop: item.w * 0.45,
+            radiusTop: item.width * 0.45,
           },
         ),
       );
     } else
       pieces.push(
-        makePiece('box', item.x, kind.h / 2, item.z, item.w, kind.h, item.d, kind.color, solid),
+        makePiece(
+          'box',
+          item.x,
+          kind.height / 2,
+          item.z,
+          item.width,
+          kind.height,
+          item.depth,
+          kind.color,
+          solid,
+        ),
       );
   }
   // Colliders of the models (walls, vents, bin, props): drawn by office.ts.
@@ -1391,15 +1401,23 @@ export function layoutPieces(layout: Readonly<OfficeLayout> = activeLayoutValue)
 }
 export function pieceBounds(piece: LayoutPiece): Collider {
   if (piece.shape === 'cyl') {
-    const radius = Math.max(piece.w, piece.radiusTop ?? piece.w);
+    const radius = Math.max(piece.width, piece.radiusTop ?? piece.width);
     return {
-      min: { x: piece.x - radius, y: piece.y - piece.h / 2, z: piece.z - radius },
-      max: { x: piece.x + radius, y: piece.y + piece.h / 2, z: piece.z + radius },
+      min: { x: piece.x - radius, y: piece.y - piece.height / 2, z: piece.z - radius },
+      max: { x: piece.x + radius, y: piece.y + piece.height / 2, z: piece.z + radius },
     };
   }
   return {
-    min: { x: piece.x - piece.w / 2, y: piece.y - piece.h / 2, z: piece.z - piece.d / 2 },
-    max: { x: piece.x + piece.w / 2, y: piece.y + piece.h / 2, z: piece.z + piece.d / 2 },
+    min: {
+      x: piece.x - piece.width / 2,
+      y: piece.y - piece.height / 2,
+      z: piece.z - piece.depth / 2,
+    },
+    max: {
+      x: piece.x + piece.width / 2,
+      y: piece.y + piece.height / 2,
+      z: piece.z + piece.depth / 2,
+    },
   };
 }
 const solidsCache = new Map<string, Collider[]>();
@@ -1420,10 +1438,10 @@ export function layoutSolids(layout: Readonly<OfficeLayout> = activeLayoutValue)
 // Top-down thumbnail of a layout (back wall at the top), as an SVG string.
 export function layoutThumbnail(layout: Readonly<OfficeLayout>): string {
   const rect = (item: Furniture, fill: string, opacity = 1): string =>
-    `<rect x="${item.x - item.w / 2}" y="${item.z - item.d / 2}" width="${item.w}" height="${item.d}" fill="${fill}" fill-opacity="${opacity}"/>`;
+    `<rect x="${item.x - item.width / 2}" y="${item.z - item.depth / 2}" width="${item.width}" height="${item.depth}" fill="${fill}" fill-opacity="${opacity}"/>`;
   const parts = layout.furniture.map((item) =>
     item.kind === 'plant'
-      ? `<circle cx="${item.x}" cy="${item.z}" r="${item.w / 2}" fill="${FURNITURE_KINDS.plant.color}"/>`
+      ? `<circle cx="${item.x}" cy="${item.z}" r="${item.width / 2}" fill="${FURNITURE_KINDS.plant.color}"/>`
       : rect(item, FURNITURE_KINDS[item.kind].color),
   );
   const dots = [
