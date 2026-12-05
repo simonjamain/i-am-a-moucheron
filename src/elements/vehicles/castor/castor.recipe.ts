@@ -1,0 +1,21 @@
+import { ACTOR_UNIT } from '../../../common/scale.ts';
+import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+
+// Fast single-seat construction and resupply truck; Meshy art follows later.
+export const CASTOR = {
+  name: 'Castor',
+  seats: ['pilot'],
+  span: 6,
+  length: 9,
+  // Top speed (reference m/s); acceleration, steering and braking come from the
+  // physics, see castor-physics.ts (progressive start, issue #171).
+  maxSpeed: 52,
+  thrust: 6,
+  drag: 0.1,
+  liftBase: 0,
+  turn: 1.1,
+  gear: 0.8 * ACTOR_UNIT,
+  ground: true,
+  support: true,
+  builds: 'rear',
+} satisfies VehicleProfile;

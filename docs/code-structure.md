@@ -1,8 +1,9 @@
 # Architecture du code
 
-Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en cours
-([note du chantier](tasks/refactoring.md)) fait passer chaque domaine au modèle
-[ECS](ecs.md). Les deux points d'entrée, `client.ts` (navigateur) et `game.ts` (serveur), ne
+Tout le code est dans `src/`. Il se range en **mécaniques** partagées et en **éléments** du
+jeu qui les assemblent ([règles](#mécaniques-et-éléments)) ; le code pas encore déplacé est
+rangé **par domaine**, et chaque domaine se vide vers les mécaniques et les éléments
+([note du chantier](tasks/refactoring.md)), sur le modèle [ECS](ecs.md). Les deux points d'entrée, `client.ts` (navigateur) et `game.ts` (serveur), ne
 gardent que l'état partagé et le câblage ; le reste vit dans les domaines.
 
 ## Arborescence
@@ -11,6 +12,7 @@ gardent que l'état partagé et le câblage ; le reste vit dans les domaines.
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/engine/`           | Rien de spécifique au jeu : `ecs/` (noyau sur bitECS, réplication), `physics/` (monde Rapier, requêtes, collisions), `net/` (protocole UDP, codecs de mouvements et de snapshots, horloge, interpolation), `render/` (renderer WebGPU, matériaux, rigs Meshy), `audio/` (bibliothèque Web Audio), `vector.ts` (opérations sur les vecteurs en tableaux), `clamp.ts`. |
 | `src/common/`           | Utilisé par plusieurs domaines : échelle et unités, équilibrage, types partagés ; `server/`, le dossier d'une salle.                                                                                                                                                                                                                                                 |
+| `src/elements/`         | Les objets du jeu par catégorie, un dossier par élément : sa recette, son modèle 3D, ses données générées. Aujourd'hui : la recette de chaque engin (`src/elements/vehicles/<engin>/<engin>.recipe.ts`), que `VEHICLES` assemble.                                                                                                                                    |
 | `src/<domaine>/`        | Modèle partagé client et serveur : composants, systèmes, règles. Domaines : `vehicles`, `creatures`, `waves`, `combat`, `defenses`, `economy`, `characters`, `office`, `purgatory`, `player`, `sound`.                                                                                                                                                               |
 | `src/<domaine>/client/` | Ce qui ne tourne que dans le navigateur : modèles 3D, données Meshy générées, interfaces, HUD.                                                                                                                                                                                                                                                                       |
 | `src/<domaine>/server/` | Ce qui ne tourne que sur le serveur (ex. `vehicles/server/ecs-host.ts`).                                                                                                                                                                                                                                                                                             |
@@ -21,7 +23,9 @@ gardent que l'état partagé et le câblage ; le reste vit dans les domaines.
 
 ## Règles
 
-- **Où mettre un fichier** : dans le domaine dont il porte le comportement ; dans `client/`
+- **Où mettre un fichier** : un comportement dans sa mécanique, ce qui n'appartient qu'à un
+  objet du jeu dans son élément ; le code pas encore déplacé, dans le domaine dont il porte le
+  comportement ; dans `client/`
   s'il touche au DOM, au rendu ou au son ; dans `common/` seulement s'il sert déjà à au
   moins deux domaines ; dans `engine/` s'il ne sait rien du jeu.
 - **Dépendances** : `engine` n'importe du jeu que les types et l'échelle de `common/`
@@ -42,6 +46,39 @@ gardent que l'état partagé et le câblage ; le reste vit dans les domaines.
   renvoyant `{ reply }`, sinon l'état de la salle suit sa réponse ([état poussé](udp-server.md#état-poussé)).
 - **Tests** : `<module>.test.mjs` à côté du module testé, trouvé par `node --test`.
 - **Un petit domaine** peut tenir dans un seul fichier : pas de découpage par principe.
+
+## Mécaniques et éléments
+
+- Une **mécanique** (`src/mechanics/<mécanique>/`) porte un comportement entier, partagé ou
+  partageable : roues, siège, tourelle, constructeur… Elle ne connaît aucun élément. Aucune
+  n'est encore déplacée : les domaines les portent.
+- Un **élément** (`src/elements/<catégorie>/<élément>/`) est mince : sa recette, son modèle
+  3D, ses données générées, et seulement ce qui n'existe que chez lui. Il ne s'appuie que sur
+  des mécaniques, jamais sur un autre élément. Les catégories ne portent aucun code ; un
+  élément hybride va là où un joueur le chercherait.
+- Un élément varie par sa recette ; un texte ou un réglage qui ne diffère que pour un
+  élément s'aligne plutôt sur sa mécanique ([note du chantier](tasks/refactoring.md#règles-du-chantier)).
+- Le nom d'un fichier dit de quoi il parle, son suffixe quel rôle il joue ; `client/` et
+  `server/` disent où il tourne :
+
+| Suffixe          | Contient                                                                                 | Importe                   |
+| ---------------- | ---------------------------------------------------------------------------------------- | ------------------------- |
+| `.components.ts` | Les composants d'une mécanique (`defineComponent`, `Refs`) et leurs types, sans logique. | `engine/ecs`              |
+| `.system.ts`     | Un seul système, nommé par ce qu'il fait (`<action>.system.ts`).                         | composants, règles        |
+| `.rules.ts`      | Des calculs purs, sans monde ECS (dégâts, braquage, coût).                               | règles                    |
+| `.recipe.ts`     | La recette d'un élément : ses composants et leurs réglages, sans logique.                | composants                |
+| `.commands.ts`   | Ce qu'un joueur demande au serveur pour cette mécanique.                                 | composants, règles        |
+| `.input.ts`      | Les touches que la mécanique lit (client).                                               | composants, règles        |
+| `.view.ts`       | Le rendu (client) : modèle 3D et sa mise à jour depuis les composants.                   | composants, règles, Three |
+| `.hud.ts`        | Sa part du HUD : ligne d'aide, ligne du panneau, munitions près du réticule.             | composants, règles        |
+| `.ui.ts`         | Une interface DOM qui ne lit pas encore le monde ECS (banque, boutique, papiers).        | tout sauf `app/`          |
+| `.data.ts`       | Données générées (modèles Meshy), jamais éditées à la main.                              | rien                      |
+| `.test.mjs`      | Le test du fichier d'à côté.                                                             |                           |
+
+`npm run check:structure` (dans `npm run check`) vérifie les suffixes dans les mécaniques et dans
+`src/elements/`, qu'une mécanique n'importe aucun élément, qu'un élément n'importe aucun autre
+élément, qu'un rôle de données (composants, règles, recette, données générées) n'importe aucun
+comportement, et partout que le code partagé n'importe aucun dossier `client/`.
 
 ## Sortir du code de `client.ts`
 

@@ -41,11 +41,10 @@ proche et chercher son identifiant : `grep -rn "'castor'" src server`.
 TypeScript `Record<VehicleType, …>` signale donc à `tsc` chaque entrée manquante,
 sans liste de types à recopier ailleurs.
 
-1. `src/vehicles/fleet.ts` — entrée dans `VEHICLES` (`name`, `seats`, dimensions, vol ou
-   roulage ; champs décrits par `VehicleProfile`, vérifiés par `satisfies`) et,
-   si le véhicule ne partage pas la place par défaut, son emplacement de
-   stationnement dans `PAD_OFFSET`. Un nouveau poste s'ajoute à `SeatName` et
-   `SEAT_NAMES`.
+1. Sa recette, `src/elements/vehicles/<engin>/<engin>.recipe.ts` (`name`, `seats`,
+   dimensions, vol ou roulage, échelle, place de stationnement ; champs décrits par
+   `VehicleProfile`, vérifiés par `satisfies`), inscrite dans `VEHICLES`
+   (`src/vehicles/fleet.ts`). Un nouveau poste s'ajoute à `SeatName` et `SEAT_NAMES`.
 2. `src/economy/equipment.ts` — article `SHOP` de `kind: 'vehicle'` (prix, description ; forme
    `ShopItem` vérifiée par `satisfies`, clés exportées en `ShopKey`).
 3. `src/economy/shop-catalog.ts` — colonne dans `SHOP_CATEGORIES`.

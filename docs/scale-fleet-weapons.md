@@ -30,7 +30,8 @@ métrique.
 
 ## Véhicules
 
-Profils dans `VEHICLES` (`src/vehicles/fleet.ts`), prix dans `SHOP` (`src/economy/equipment.ts`), colonnes
+Profils dans la recette de chaque engin (`src/elements/vehicles/<engin>/<engin>.recipe.ts`),
+réunis dans `VEHICLES` (`src/vehicles/fleet.ts`), prix dans `SHOP` (`src/economy/equipment.ts`), colonnes
 de l'atelier dans `src/economy/shop-catalog.ts`. Vitesses maximales en m/s de référence ; PV de
 coque 100 sauf mention.
 
@@ -48,12 +49,13 @@ coque 100 sauf mention.
 | `helicopter`   | Hélicoptère H2       | 50 $ | pilote, copilote                                    |          42 | roquettes, MG, missile (200 PV)      |
 | `spitfire`     | Spitfire             | 75 $ | pilote                                              |       122,5 | six MG en salves                     |
 
-Le chasseur léger (`LIGHT_FIGHTER`) reste la référence dont dérivent Stuka, Spitfire et
-hélicoptères. Le char est 20 % plus grand que son dessin (`VEHICLE_SCALE`). Carburant :
+La cellule du chasseur léger (`REFERENCE_AIRFRAME`) reste la référence dont dérivent chasseur
+léger, Stuka, Spitfire et hélicoptères. Le char est 20 % plus grand que son dessin (`scale`
+de sa recette). Carburant :
 cinq minutes à plein gaz (`FUEL_SECONDS`, `src/economy/logistics.ts`) ; une panne sèche supprime
 la poussée sans figer le vol.
 
-Ce qui distingue un engin est un champ de sa fiche (`VehicleProfile`, `src/vehicles/fleet.ts`),
+Ce qui distingue un engin est un champ de sa recette (`VehicleProfile`, `src/vehicles/fleet.ts`),
 jamais son nom : `ground`, `articulated`, `helicopter`, `support` (sphère de soutien) et `builds`,
 la construction. Le Castor construit derrière lui, depuis la place du pilote (`rear`, V : vue
 tactique) ; le Castor volant largue sous lui, depuis toutes les places (`airdrop`, V : vue
@@ -62,7 +64,7 @@ verticale).
 ## Cycle de vie et postes
 
 - **Réserves gratuites.** Chasseur biplan, bombardier biplan et char sont des
-  `starter` : chaque type garde un exemplaire prêt sur son emplacement (`PAD_OFFSET`).
+  `starter` : chaque type garde un exemplaire prêt sur son emplacement (`padOffset` de sa recette).
   Dès que le prêt est utilisé ou détruit, un successeur apparaît, au plus un toutes les
   10 s par type (`STARTER_GAP_MS`, `src/vehicles/server/vehicle-methods.ts`) ; les coques utilisées restent.
 - **Achats.** Les autres exemplaires (`purchase`) se paient avec un bon signé et se

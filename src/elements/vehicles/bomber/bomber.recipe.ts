@@ -1,0 +1,19 @@
+import { ACTOR_UNIT } from '../../../common/scale.ts';
+import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+
+// Biplane bomber: pilot and one rear gunner, same flight characteristics as
+// the B3 it replaced; the bomb bay holds fewer bombs, dropped half as fast.
+export const BOMBER = {
+  name: 'Bombardier biplan',
+  seats: ['pilot', 'dorsal'],
+  span: 21,
+  length: 15.9,
+  maxSpeed: 52.5,
+  thrust: 8,
+  drag: 0.0045,
+  liftBase: 0.0048,
+  turn: 0.62,
+  gear: 1.45 * ACTOR_UNIT,
+  padOffset: 5,
+  hullHalfWidth: 1.4,
+} satisfies VehicleProfile;

@@ -1,0 +1,18 @@
+import { ACTOR_UNIT } from '../../../common/scale.ts';
+import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+
+// The original four-seat medium bomber, kept as a purchase.
+export const MEDIUM_BOMBER = {
+  name: 'Bombardier moyen',
+  seats: ['pilot', 'dorsal', 'tail', 'ventral'],
+  span: 21,
+  length: 14,
+  maxSpeed: 52.5,
+  thrust: 8,
+  drag: 0.0045,
+  liftBase: 0.0048,
+  turn: 0.62,
+  gear: 1.45 * ACTOR_UNIT,
+  padOffset: 11,
+  hullHalfWidth: 1.5,
+} satisfies VehicleProfile;

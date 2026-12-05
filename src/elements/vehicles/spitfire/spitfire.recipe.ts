@@ -1,0 +1,17 @@
+import { REFERENCE_AIRFRAME } from '../../../vehicles/reference-airframe.ts';
+import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+
+export const SPITFIRE = {
+  ...REFERENCE_AIRFRAME,
+  name: 'Spitfire',
+  maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 1.75,
+  thrust: 70,
+  // Lifts and turns at a modest speed: stall at 20 % of the top speed (it was 32 %), a quicker stick.
+  turn: REFERENCE_AIRFRAME.turn * 1.7,
+  stallFraction: 0.2,
+  authoritySpeed: 9,
+  span: 11.2,
+  length: 7,
+  padOffset: 34,
+  hullHalfWidth: 0.9,
+} satisfies VehicleProfile;

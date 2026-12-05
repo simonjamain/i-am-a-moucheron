@@ -31,7 +31,7 @@ import {
 // Scale: the tank is the model of a real medium tank, not a toy. At the same gravity,
 // geometric similarity (Froude) scales masses with size³, speeds with √size and rates
 // with 1/√size. The model's hull is 1.48 m long (a 5.9 m Sherman hull at 0.25 once the model is
-// drawn 20 % bigger, `VEHICLE_SCALE`): a 30 t tank becomes 470 kg, a 40 km/h top speed 5.5
+// drawn 20 % bigger, the `scale` of its recipe): a 30 t tank becomes 470 kg, a 40 km/h top speed 5.5
 // m/s, a pivot of 0.6 rad/s 1.2 rad/s.
 export const TANK_SCALE = vehicleScale('tank');
 // Physics metres per model unit of the tank.

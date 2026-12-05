@@ -10,10 +10,11 @@
     "format:check": "prettier --check src scripts docs package.json",
     "start": "node src/app/server/index.js",
     "check:docs": "node scripts/check-docs.mjs",
+    "check:structure": "node scripts/check-structure.mjs",
     "e2e": "vite build && node scripts/e2e-browser-motion.mjs",
     "pretypecheck": "node scripts/build-info.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "check": "npm run format:check && npm run typecheck && npm test && npm run check:docs"
+    "check": "npm run format:check && npm run typecheck && npm test && npm run check:docs && npm run check:structure"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

@@ -1,3 +1,14 @@
+import { BOMBER } from '../elements/vehicles/bomber/bomber.recipe.ts';
+import { CASTOR } from '../elements/vehicles/castor/castor.recipe.ts';
+import { FIGHTER } from '../elements/vehicles/fighter/fighter.recipe.ts';
+import { FLAK_TRUCK } from '../elements/vehicles/flak-truck/flak-truck.recipe.ts';
+import { FLYING_CASTOR } from '../elements/vehicles/flying-castor/flying-castor.recipe.ts';
+import { HELICOPTER } from '../elements/vehicles/helicopter/helicopter.recipe.ts';
+import { INTERCEPTOR } from '../elements/vehicles/interceptor/interceptor.recipe.ts';
+import { LIGHT_FIGHTER } from '../elements/vehicles/light-fighter/light-fighter.recipe.ts';
+import { MEDIUM_BOMBER } from '../elements/vehicles/medium-bomber/medium-bomber.recipe.ts';
+import { SPITFIRE } from '../elements/vehicles/spitfire/spitfire.recipe.ts';
+import { TANK } from '../elements/vehicles/tank/tank.recipe.ts';
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { OFFICE_LAYOUT } from '../office/layout.ts';
 import type { Vec3, Vec3Like, XYZ } from '../common/types.ts';
@@ -58,175 +69,36 @@ export interface VehicleProfile extends FlightProfile {
   maxHP?: number;
   /** The pilot gets in and out on the left (`SEAT_DOORS` puts it on the right). */
   leftDoor?: true;
+  /** Size of its model relative to the others' (1 by default; see `vehicleUnit`). */
+  scale?: number;
+  /** Its parking spot along the deck, in actor units east of the base origin. */
+  padOffset?: number;
+  /**
+   * Half-width of the fuselage (centreline to hull side, reference metres) of an aircraft whose
+   * `span` is the wing or rotor span: the door stands beside the hull, not at the wingtip, so
+   * that a vehicle parked at the edge of the void can still be left. Without it, half the
+   * `span` (the body width of a ground vehicle or of the Castor volant).
+   */
+  hullHalfWidth?: number;
 }
-// The original light fighter stays the reference the Stuka, the Spitfire and the
-// H2 are derived from; the biplane fighter replaced it as the base fighter.
-export const LIGHT_FIGHTER = {
-  seats: ['pilot'] as SeatName[],
-  span: 10.4,
-  length: 6.2,
-  maxSpeed: 70,
-  thrust: 12,
-  drag: 0.0036,
-  liftBase: 0.0032,
-  turn: 1,
-  gear: 1.05 * ACTOR_UNIT,
-};
-/**
- * Size of a vehicle's model relative to the others': a model unit is ACTOR_UNIT × this scale
- * in the world. The medium tank is 20 % bigger than it was drawn (its physics, anchors and hull
- * follow: see tank-physics.ts).
- */
-export const VEHICLE_SCALE: Readonly<Record<string, number>> = Object.freeze({ tank: 1.2 });
-export const vehicleScale = (type: string): number => VEHICLE_SCALE[type] ?? 1;
+/** Size of a vehicle's model relative to the others' (its recipe's `scale`). */
+export const vehicleScale = (type: string): number => PROFILES[type]?.scale ?? 1;
 /** World metres per model unit of a vehicle. */
 export const vehicleUnit = (type: string): number => ACTOR_UNIT * vehicleScale(type);
 
+// Every vehicle, each described by its recipe in src/elements/vehicles/.
 export const VEHICLES = {
-  // Biplane fighter: 25 % slower than the light fighter it replaced, but it keeps
-  // control and lift at lower speed (later stall). One central machine gun that
-  // fires like one gun of the light fighter: half its rate of fire.
-  fighter: {
-    ...LIGHT_FIGHTER,
-    name: 'Chasseur biplan',
-    leftDoor: true,
-    length: 8.2,
-    maxSpeed: LIGHT_FIGHTER.maxSpeed * 0.75,
-    thrust: 7.4,
-    liftBase: 0.0056,
-    authoritySpeed: 8,
-    stallAngle: 0.45,
-  },
-  // Biplane bomber: pilot and one rear gunner, same flight characteristics as
-  // the B3 it replaced; the bomb bay holds fewer bombs, dropped half as fast.
-  bomber: {
-    name: 'Bombardier biplan',
-    seats: ['pilot', 'dorsal'],
-    span: 21,
-    length: 15.9,
-    maxSpeed: 52.5,
-    thrust: 8,
-    drag: 0.0045,
-    liftBase: 0.0048,
-    turn: 0.62,
-    gear: 1.45 * ACTOR_UNIT,
-  },
-  // The original aircraft stay in the game as purchases: the M1-style light
-  // fighter and the four-seat medium bomber. Only the biplanes are free starters.
-  lightfighter: { ...LIGHT_FIGHTER, name: 'Chasseur léger', leftDoor: true },
-  medbomber: {
-    name: 'Bombardier moyen',
-    seats: ['pilot', 'dorsal', 'tail', 'ventral'],
-    span: 21,
-    length: 14,
-    maxSpeed: 52.5,
-    thrust: 8,
-    drag: 0.0045,
-    liftBase: 0.0048,
-    turn: 0.62,
-    gear: 1.45 * ACTOR_UNIT,
-  },
-  interceptor: {
-    ...LIGHT_FIGHTER,
-    name: 'Stuka — attaque au sol',
-    maxSpeed: 54,
-    thrust: 9,
-    drag: 0.0044,
-    turn: 0.65,
-    span: 14.2,
-    length: 8.5,
-  },
-  tank: {
-    name: 'Char moyen',
-    seats: ['pilot', 'cannon', 'top'],
-    span: 6 * VEHICLE_SCALE.tank,
-    length: 8 * VEHICLE_SCALE.tank,
-    // A real medium tank at the model's size (Froude similarity, see tank-physics.ts): 40 km/h
-    // × √0.25 = 5.5 m/s of physics (32 reference m/s), a 0.6 rad/s pivot becomes 1.2 rad/s. The
-    // former arcade values were 12 and 0.7; the model was 20 % smaller (0.208, 29 and 1.3).
-    maxSpeed: 32,
-    thrust: 4,
-    drag: 0.1,
-    liftBase: 0,
-    turn: 1.2,
-    gear: 0.8 * ACTOR_UNIT * VEHICLE_SCALE.tank,
-    ground: true,
-  },
-  spitfire: {
-    ...LIGHT_FIGHTER,
-    name: 'Spitfire',
-    maxSpeed: LIGHT_FIGHTER.maxSpeed * 1.75,
-    thrust: 70,
-    // Lifts and turns at a modest speed: stall at 20 % of the top speed (it was 32 %), a quicker stick.
-    turn: LIGHT_FIGHTER.turn * 1.7,
-    stallFraction: 0.2,
-    authoritySpeed: 9,
-    span: 11.2,
-    length: 7,
-  },
-  helicopter: {
-    ...LIGHT_FIGHTER,
-    name: 'Hélicoptère d’attaque au sol',
-    seats: ['pilot', 'copilot'],
-    span: 16,
-    length: 14,
-    maxSpeed: LIGHT_FIGHTER.maxSpeed * 0.6,
-    gear: 1.1 * ACTOR_UNIT,
-    helicopter: true,
-    maxHP: 200,
-  },
-  flaktruck: {
-    name: 'Anti-air mobile',
-    seats: ['pilot', 'cannon'],
-    span: 5,
-    length: 16,
-    // A real truck towing a gun at the model's size (Froude similarity, see
-    // truck-physics.ts) would reach 5.8 m/s of physics (33); doubled for the game: 11.4
-    // m/s, 66 reference m/s. It was 10 before the physics engine.
-    maxSpeed: 66,
-    thrust: 3,
-    drag: 0.1,
-    liftBase: 0,
-    turn: 0.45,
-    gear: 0.8 * ACTOR_UNIT,
-    ground: true,
-    articulated: true,
-  },
-  // Fast single-seat construction and resupply truck; Meshy art follows later.
-  castor: {
-    name: 'Castor',
-    seats: ['pilot'],
-    span: 6,
-    length: 9,
-    // Top speed (reference m/s); acceleration, steering and braking come from the
-    // physics, see castor-physics.ts (progressive start, issue #171).
-    maxSpeed: 52,
-    thrust: 6,
-    drag: 0.1,
-    liftBase: 0,
-    turn: 1.1,
-    gear: 0.8 * ACTOR_UNIT,
-    ground: true,
-    support: true,
-    builds: 'rear',
-  },
-  // Castor volant: tandem-rotor logistics helicopter. One pilot and three
-  // passengers; any of them can drop every Castor construction except the LEGO
-  // wall, straight below the helicopter (key V: vertical view). No weapon; same
-  // mobile support sphere as the Castor (healing, resupply, barricade repair).
-  flyingcastor: {
-    ...LIGHT_FIGHTER,
-    name: 'Castor volant',
-    seats: ['pilot', 'passenger1', 'passenger2', 'passenger3'],
-    span: 4.2,
-    length: 9.1,
-    maxSpeed: LIGHT_FIGHTER.maxSpeed * 0.6,
-    gear: 0.7 * ACTOR_UNIT,
-    helicopter: true,
-    support: true,
-    builds: 'airdrop',
-    maxHP: 200,
-  },
+  fighter: FIGHTER,
+  bomber: BOMBER,
+  lightfighter: LIGHT_FIGHTER,
+  medbomber: MEDIUM_BOMBER,
+  interceptor: INTERCEPTOR,
+  tank: TANK,
+  spitfire: SPITFIRE,
+  helicopter: HELICOPTER,
+  flaktruck: FLAK_TRUCK,
+  castor: CASTOR,
+  flyingcastor: FLYING_CASTOR,
 } satisfies Record<string, VehicleProfile>;
 
 /**
@@ -274,16 +146,7 @@ const SEAT_NAMES: Readonly<Record<SeatName, string>> = {
 /** A seat's name shown to the player; an unknown seat is shown as it is called. */
 export const seatName = (seat: string | null | undefined): string =>
   seat && Object.hasOwn(SEAT_NAMES, seat) ? SEAT_NAMES[seat as SeatName] : (seat ?? '');
-// Parking spot of each vehicle along the deck, in actor units east of the base
-// origin. Vehicles not listed share the default spot.
-export const PAD_OFFSET: Readonly<Partial<Record<VehicleType, number>>> = {
-  spitfire: 34,
-  tank: -21,
-  interceptor: 18,
-  bomber: 5,
-  medbomber: 11,
-  lightfighter: -14,
-};
+// Vehicles without their own parking spot (`padOffset`) share this one.
 const DEFAULT_PAD_OFFSET = -7;
 
 /** Initial motion state of a parked vehicle (same shape as relayed motion). */
@@ -303,7 +166,7 @@ export function vehiclePad(type: VehicleType): VehicleMotionState {
   const profile: VehicleProfile = VEHICLES[type];
   return {
     p: [
-      base.originX + (PAD_OFFSET[type] ?? DEFAULT_PAD_OFFSET) * ACTOR_UNIT,
+      base.originX + (VEHICLE_PROFILES[type].padOffset ?? DEFAULT_PAD_OFFSET) * ACTOR_UNIT,
       base.deckY + profile.gear,
       base.originZ - 5 * ACTOR_UNIT,
     ],
@@ -329,27 +192,12 @@ interface BoardingBody {
   parachute?: boolean;
 }
 
-/**
- * Half-width of the fuselage (centreline to hull side, reference metres) of the aircraft whose
- * `span` is the wing or rotor span: the door stands beside the hull, not at the wingtip, so
- * that a vehicle parked at the edge of the void can still be left. Ground vehicles and the
- * Castor volant use half their `span`, which is their body width.
- */
-export const HULL_HALF_WIDTH: Readonly<Partial<Record<VehicleType, number>>> = {
-  fighter: 0.9,
-  lightfighter: 0.9,
-  spitfire: 0.9,
-  interceptor: 1.3,
-  bomber: 1.4,
-  medbomber: 1.5,
-  helicopter: 1.7,
-};
 /** Gap between the hull side and the player leaving (reference metres). */
 const DOOR_MARGIN = 1;
 /** Distance of the door from the vehicle's centreline (reference metres). */
 export function doorOffset(type: VehicleType): number {
-  const hull = HULL_HALF_WIDTH[type];
-  return (hull ?? VEHICLES[type].span / 2) + DOOR_MARGIN;
+  const profile = VEHICLE_PROFILES[type];
+  return (profile.hullHalfWidth ?? profile.span / 2) + DOOR_MARGIN;
 }
 
 /**

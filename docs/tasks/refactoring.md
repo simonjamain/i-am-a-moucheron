@@ -90,9 +90,9 @@ travaillent de façon cadrée.
      l'utilisateur. L'étape 3 avance en attendant.
 3. **Mécaniques et éléments.** Le jeu se range en mécaniques partagées et en éléments minces
    qui les assemblent ([cible](#cible--mécaniques-et-éléments)). Dans l'ordre :
-   - la première mécanique déplacée fait entrer ces règles dans
-     [architecture](../code-structure.md), et `npm run check` vérifie dès lors les suffixes de
-     rôle et les dépendances entre rôles ;
+   - fait : règles dans [architecture](../code-structure.md#mécaniques-et-éléments),
+     vérifiées par `npm run check:structure` ; un dossier par engin avec sa recette (profil,
+     échelle, place de stationnement, largeur de coque), que `VEHICLES` assemble ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
      qui remplace les tables par type (`control-hints.ts`, `equipment-panels.ts`,
