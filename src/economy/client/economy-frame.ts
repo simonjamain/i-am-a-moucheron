@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { PaperForms } from './paper-forms.ts';
 import { CONTRACTS } from './contracts.ts';
 import { ContractBook } from './contracts.ts';
 import { isKeyOf } from '../../engine/net/received.ts';
@@ -16,12 +17,9 @@ import type { ContractDoc } from './contracts.ts';
 import type { OfficeCollider } from '../../office/office.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
-import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 import type { BankUI } from './bank-ui.ts';
-import type { BedUI } from './bed-ui.ts';
 import type { PurchaseUI } from './purchase-ui.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
@@ -64,6 +62,7 @@ export interface PaperSubmission {
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface EconomyFrameContext {
+  readonly openPaperForm: PaperForms['openPaperForm'];
   readonly clientWorld: GameWorld;
   readonly selfSoul: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
@@ -72,7 +71,6 @@ export interface EconomyFrameContext {
   // Purchases and placement
   readonly api: RoomApi;
   readonly bankUI: BankUI;
-  readonly bedUI: BedUI<RoomSnapshot>;
   readonly beginBoardingFeedback: Boarding['beginBoardingFeedback'];
   readonly beginPlacement: PlacementFrame['beginPlacement'];
   boardingBusy: boolean;
@@ -128,9 +126,7 @@ export interface EconomyFrameContext {
   readonly stationLabel: Boarding['stationLabel'];
   stations: EquipmentStation[];
   readonly turrets: (THREE.Object3D | null)[];
-  readonly upgradeUI: UpgradeUI;
   vehicleBusy: boolean;
-  readonly vipUI: VipPassUI;
 }
 
 const documents: Readonly<Record<string, ContractDoc[][]>> = Object.fromEntries(
@@ -209,11 +205,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       eligible = true;
     }
     const visible =
-      !ctx.bankUI.opened &&
-      !ctx.bedUI.opened &&
-      !ctx.purchaseUI.opened &&
-      !ctx.vipUI.opened &&
-      !ctx.upgradeUI.opened &&
+      !ctx.openPaperForm() &&
       !ctx.boardingSelectionBusy &&
       eligible &&
       index < documents[context]?.length;
@@ -470,15 +462,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
   }
   function toggleShop() {
     if (ctx.$('shop').classList.contains('hidden') && ctx.heavenRefuses()) return;
-    if (
-      ctx.flightTuningUI.opened ||
-      ctx.bankUI.opened ||
-      ctx.bedUI.opened ||
-      ctx.purchaseUI.opened ||
-      ctx.vipUI.opened ||
-      ctx.upgradeUI.opened
-    )
-      return;
+    if (ctx.flightTuningUI.opened || ctx.openPaperForm()) return;
     if (!ctx.joined || ctx.localPlayer.respawnAt || ctx.sheetOpen('papers')) return;
     if (ctx.placingEquipment) ctx.cancelPlacement();
     ctx.debugTools.cancel();
@@ -608,14 +592,8 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
   function toggleBank() {
     if (ctx.spectating) return;
     if (!ctx.bankUI.opened && ctx.heavenRefuses()) return;
-    if (
-      ctx.flightTuningUI.opened ||
-      ctx.bedUI.opened ||
-      ctx.purchaseUI.opened ||
-      ctx.vipUI.opened ||
-      ctx.upgradeUI.opened
-    )
-      return;
+    const form = ctx.openPaperForm();
+    if (ctx.flightTuningUI.opened || (form && form !== ctx.bankUI)) return;
     if (!ctx.joined || ctx.boardingBusy || ctx.boardingSelectionBusy) return;
     if (ctx.bankUI.opened) ctx.bankUI.close();
     else ctx.bankUI.open();

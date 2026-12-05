@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { PaperForms } from '../../economy/client/paper-forms.ts';
 import type { PurgatoryPost } from '../../purgatory/client/purgatory-frame.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Purchase } from '../../economy/client/purchase.ts';
@@ -11,14 +12,8 @@ import type { TopCursor } from '../../vehicles/castor-top-view.ts';
 import type { LocalMotion } from '../../vehicles/client/boarding.ts';
 import type { HoldZoom } from '../../combat/equipment-controls.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
-import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
-import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
-import type { BankUI } from '../../economy/client/bank-ui.ts';
-import type { BedUI } from '../../economy/client/bed-ui.ts';
-import type { PurchaseUI } from '../../economy/client/purchase-ui.ts';
 import type { UdpClient } from '../../engine/net/udp-client.ts';
-import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 import type { FlightTuning } from '../../vehicles/flight-tuning.ts';
@@ -52,6 +47,7 @@ import { zoomTopView } from '../../vehicles/castor-top-view.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface InputContext {
+  readonly openPaperForm: PaperForms['openPaperForm'];
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly action: RoomAction;
@@ -66,8 +62,6 @@ export interface InputContext {
     draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number): undefined;
     stop(): void;
   };
-  readonly bankUI: BankUI;
-  readonly bedUI: BedUI<RoomSnapshot>;
   readonly camera: THREE.PerspectiveCamera;
   readonly canCapture: () => boolean;
   readonly cancelPlacement: () => void;
@@ -114,7 +108,6 @@ export interface InputContext {
   peerMotion: UdpClient | null;
   readonly placePurchased: () => Promise<void>;
   placingEquipment: boolean;
-  readonly purchaseUI: PurchaseUI;
   readonly releaseMouse: () => void;
   readonly resetMouseAim: () => void;
   room: string;
@@ -132,11 +125,9 @@ export interface InputContext {
     yaw: number;
     pitch: number;
   };
-  readonly upgradeUI: UpgradeUI;
   readonly useAimedPost: () => boolean;
   readonly vehicleAction: Boarding['vehicleAction'];
   readonly vel: THREE.Vector3;
-  readonly vipUI: VipPassUI;
   readonly waveCouncil: WaveCouncilUI;
   readonly zoomScope: () => string | null;
 }
@@ -395,24 +386,9 @@ export function createInput(ctx: InputContext) {
     if (event.code === 'Escape') {
       ctx.groundDefenseUI.cancel();
       ctx.debugTools.cancel();
-      if (ctx.purchaseUI.opened) {
-        ctx.purchaseUI.close();
-        return;
-      }
-      if (ctx.vipUI.opened) {
-        ctx.vipUI.close();
-        return;
-      }
-      if (ctx.upgradeUI.opened) {
-        ctx.upgradeUI.close();
-        return;
-      }
-      if (ctx.bedUI.opened) {
-        ctx.bedUI.close();
-        return;
-      }
-      if (ctx.bankUI.opened) {
-        ctx.bankUI.close();
+      const form = ctx.openPaperForm();
+      if (form) {
+        form.close();
         return;
       }
       ctx.cancelPlacement();
@@ -445,15 +421,7 @@ export function createInput(ctx: InputContext) {
       ctx.toggleBank();
       return;
     }
-    if (
-      ctx.flightTuningUI.opened ||
-      ctx.bankUI.opened ||
-      ctx.bedUI.opened ||
-      ctx.purchaseUI.opened ||
-      ctx.vipUI.opened ||
-      ctx.upgradeUI.opened
-    )
-      return;
+    if (ctx.flightTuningUI.opened || ctx.openPaperForm()) return;
     if (interactionKey === 'KeyG') {
       if (!event.repeat && ctx.heavenRefuses()) return;
       if (ctx.groundDefenseUI.handleWheelKey(interactionKey, true, event.repeat))

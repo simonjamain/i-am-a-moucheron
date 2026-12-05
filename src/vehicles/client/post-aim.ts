@@ -1,14 +1,10 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { PaperForms } from '../../economy/client/paper-forms.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Boarding } from './boarding.ts';
 import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
-import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
-import type { BankUI } from '../../economy/client/bank-ui.ts';
-import type { BedUI } from '../../economy/client/bed-ui.ts';
-import type { PurchaseUI } from '../../economy/client/purchase-ui.ts';
-import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { SelectionOutline } from '../post-highlight.ts';
 import type { FleetView } from './fleet-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
@@ -39,11 +35,10 @@ export type AimedPost = { seat: string; distance: number } & (
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface PostAimContext {
+  readonly openPaperForm: PaperForms['openPaperForm'];
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   aimMouse: [number, number] | null;
   aimedPost: AimedPost | null;
-  readonly bankUI: BankUI;
-  readonly bedUI: BedUI<RoomSnapshot>;
   boardingOpen: boolean;
   boardingSelectionBusy: boolean;
   readonly camera: THREE.PerspectiveCamera;
@@ -54,16 +49,13 @@ export interface PostAimContext {
   readonly postHighlight: Boarding['postHighlight'];
   readonly postHighlights: Map<string, PostHighlight>;
   readonly postSelection: SelectionOutline;
-  readonly purchaseUI: PurchaseUI;
   readonly selfBase: () => WalkBody | undefined;
   shownPost: string | null;
   snap: RoomSnapshot | null;
   readonly stationSphere: Boarding['stationSphere'];
   stations: EquipmentStation[];
   readonly turrets: (THREE.Object3D | null)[];
-  readonly upgradeUI: UpgradeUI;
   readonly usableStation: Boarding['usableStation'];
-  readonly vipUI: VipPassUI;
 }
 
 export function createPostAim(ctx: PostAimContext) {
@@ -80,11 +72,7 @@ export function createPostAim(ctx: PostAimContext) {
       !body.parachute &&
       !ctx.boardingOpen &&
       !ctx.boardingSelectionBusy &&
-      !ctx.bankUI.opened &&
-      !ctx.bedUI.opened &&
-      !ctx.purchaseUI.opened &&
-      !ctx.vipUI.opened &&
-      !ctx.upgradeUI.opened
+      !ctx.openPaperForm()
     ) {
       const rect = ctx.canvas.getBoundingClientRect();
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;

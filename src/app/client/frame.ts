@@ -139,7 +139,7 @@ export interface FrameContext {
   readonly updateContextHUD: () => void;
   readonly updateCountdown: () => void;
   readonly updateDeathSequence: DeathSequence['updateDeathSequence'];
-  readonly updateDebugTools: () => void;
+  readonly updateDebugViews: () => void;
   readonly updateFallingEnemies: EnemyFrame['updateFallingEnemies'];
   readonly updateOrdnance: HeavyWeapons['updateOrdnance'];
   readonly updateOthers: VehicleFrame['updateOthers'];
@@ -320,7 +320,7 @@ export function createFrame(ctx: FrameContext) {
     if (ctx.joined) ctx.updateBaseWorld(dt, now);
     ctx.updateVehicles(dt);
     ctx.updatePlacement();
-    ctx.updateDebugTools();
+    ctx.updateDebugViews();
     for (const model of ctx.turrets) if (model?.userData.dish) animateRadar(model, dt, ctx.joined);
     ctx.updateFallingEnemies(dt);
     ctx.updateContextHUD();
