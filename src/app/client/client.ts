@@ -110,6 +110,7 @@ import type { ClientState } from './client-state.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { pilotOf } from '../../player/pilot.ts';
 import { buildsFrom } from '../../vehicles/fleet.ts';
+import { crewPostOf } from '../../combat/client/crew-posts.ts';
 // The game's state on this client: data for what changes (`ClientState`), accessors for the
 // rest. The modules moved out of this file receive it as their context (docs/code-structure.md).
 let flightStorage: Storage | undefined;
@@ -836,8 +837,7 @@ function resetMouseAim() {
   game.mousePrevious = null;
 }
 function clearControls() {
-  if (localPlayer.vehicle?.type === 'helicopter' && localPlayer.seat === 'copilot')
-    Object.assign(turretAim, heliTurretAim);
+  if (crewPostOf(localPlayer)?.sight === 'chin') Object.assign(turretAim, heliTurretAim);
   gunSalvos.clear();
   freeLook.yaw = 0;
   freeLook.pitch = 0;

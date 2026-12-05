@@ -36,6 +36,7 @@ import { seatReloads } from '../../combat/client/reload-hud.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 import { mannedGun } from '../../defenses/manned-gun.ts';
 import { aimPilotGun, pilotAim } from '../../combat/client/vehicle-guns.ts';
+import { crewPostOf } from '../../combat/client/crew-posts.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface HudFrameContext {
@@ -375,7 +376,7 @@ export function createHudFrame(ctx: HudFrameContext) {
           supplies: { ammo: { cannon: ctx.stations[ctx.localPlayer.turret]?.ammo ?? 0 } },
         }),
       );
-    if (ctx.localPlayer.vehicle?.type === 'helicopter' && ctx.localPlayer.seat === 'copilot') {
+    if (crewPostOf(ctx.localPlayer)?.missile) {
       const status = missileStatus(
         ctx.localPlayer.vehicle,
         ctx.snap?.ordnance || [],
@@ -475,8 +476,7 @@ export function createHudFrame(ctx: HudFrameContext) {
     const shown =
       ctx.joined &&
       !ctx.spectating &&
-      ctx.localPlayer.vehicle?.type === 'tank' &&
-      ctx.localPlayer.seat === 'cannon' &&
+      !!crewPostOf(ctx.localPlayer)?.shells &&
       !ctx.keys.KeyC &&
       !ctx.localPlayer.respawnAt &&
       ctx.canCapture();

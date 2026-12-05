@@ -10,11 +10,18 @@ export interface HeavyWeapon {
   radius: number;
   speed: number;
   lifetime: number;
+  /** Its shot kicks the vehicle that fires it back (the tank's shells). */
+  kicksHull?: true;
 }
 /** A heavy weapon: its own rate of fire on top of its projectile type (src/combat/projectiles.ts). */
-const heavy = (id: ProjectileId, interval: number): HeavyWeapon => {
+const heavy = (
+  id: ProjectileId,
+  interval: number,
+  traits: Pick<HeavyWeapon, 'kicksHull'> = {},
+): HeavyWeapon => {
   const projectile = PROJECTILES[id];
   return {
+    ...traits,
     interval,
     damage: projectile.damage,
     edge: projectile.edge,
@@ -30,8 +37,8 @@ export const HEAVY = Object.freeze({
   proximity: heavy('proximity', 0.8),
   dcaHeavy: heavy('dcaHeavy', 1),
   bomb: heavy('bomb', 0.5),
-  he: heavy('he', 2),
-  ap: heavy('ap', 2),
+  he: heavy('he', 2, { kicksHull: true }),
+  ap: heavy('ap', 2, { kicksHull: true }),
   // Fixed anti-materiel howitzer (#113): ballistic like the tank shells, faster
   // than both, more damage than HE on a small 5 m blast.
   antitank: heavy('antitank', 1.8),

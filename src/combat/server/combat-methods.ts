@@ -121,7 +121,7 @@ export const combatMethods = {
     record.bonus *= room.balance.damage;
     launch(room.world, record);
     // A parked tank (nobody drives it) recoils on the server's physics.
-    if (vehicle.type === 'tank' && selected !== 'bomb') room.ecsHost?.kick(vehicle.id, direction);
+    if (HEAVY[selected].kicksHull) room.ecsHost?.kick(vehicle.id, direction);
   },
   // Impact computed by the shooter and trusted: applied once. Damage to friends is the
   // shooter's decision too.

@@ -1,3 +1,5 @@
+import { vehicleMaxHP } from '../vehicles/fleet.ts';
+import { magazine } from '../combat/armament.ts';
 import { ammoCapacity } from './logistics.ts';
 import type { AmmoLoad } from './logistics.ts';
 
@@ -31,7 +33,7 @@ export function reserveAlerts(vehicle: ReserveVehicle | null | undefined): strin
       ? `${name} : ${value <= 0 ? 'épuisé' : Math.ceil((value / max) * 100) + ' %'}`
       : null;
   return [
-    low('PV', vehicle.state.hp, vehicle.type === 'helicopter' ? 200 : 100),
+    low('PV', vehicle.state.hp, vehicleMaxHP(vehicle.type)),
     low('Carburant', vehicle.supplies.fuel as number, 300),
     ...Object.entries(vehicle.supplies.ammo).map(([key, value]) =>
       low('Munitions ' + key, value, ammoCapacity(vehicle.type, key)),
@@ -43,7 +45,7 @@ export function missileStatus(
   ordnance: readonly OrdnanceShot[],
   now: number,
 ): string {
-  if (!vehicle || vehicle.type !== 'helicopter') return '';
+  if (!vehicle || !magazine(vehicle.type, 'missile')) return '';
   if (
     ordnance.some((shot) => shot.vehicle === vehicle.id && shot.weapon === 'missile' && !shot.done)
   )
