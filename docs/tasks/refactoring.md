@@ -98,11 +98,12 @@ travaillent de façon cadrée.
      `FORTIFICATIONS` et `TURRET_SPECS` assemblent, avec son modèle 3D et ses données (les
      trois DCA fixes partagent leur assemblage, `flak-model.ts`) ; une recette par espèce
      d'insecte (statistiques, traits de marcheur), que `SPECIES_RECIPES` assemble, avec sa vue
-     et ses données Meshy ; les magasins de chaque engin dans sa recette (`magazines`) ;
+     et ses données Meshy ; les magasins, les postes d'équipage (`crewPosts`) et la caméra de
+     poursuite (`chaseCamera`) de chaque engin dans sa recette ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
      qui remplace les tables par type (`control-hints.ts`, `equipment-panels.ts`,
-     `station-panels.ts`, `chase-camera.ts`, `crew-posts.ts`) ;
+     `station-panels.ts`) ;
    - les recettes des éléments remplacent les tables de contenu (`VEHICLES`,
      `GROUND_BUILDS`) ;
    - un dossier de domaine vidé est supprimé.

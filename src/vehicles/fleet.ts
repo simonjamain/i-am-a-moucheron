@@ -13,6 +13,7 @@ import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { OFFICE_LAYOUT } from '../office/layout.ts';
 import type { Vec3, Vec3Like, XYZ } from '../common/types.ts';
 import type { Magazine } from '../combat/magazines.ts';
+import type { CrewPost } from '../combat/crew-post.ts';
 import { postReach } from './seat-posts.ts';
 
 /** Crew seats; display names in SEAT_NAMES. */
@@ -48,6 +49,10 @@ export interface VehicleProfile extends FlightProfile {
   seats: readonly SeatName[];
   /** What each seat fires and what a full load holds, by supply key (src/combat/magazines.ts). */
   magazines: Readonly<Record<string, Magazine>>;
+  /** What its crew seats change from the defaults of their seat (src/combat/crew-post.ts). */
+  crewPosts?: Readonly<Partial<Record<SeatName, Partial<CrewPost>>>>;
+  /** Where the chase camera sits behind it, in actor units, when not the default. */
+  chaseCamera?: Readonly<{ height: number; distance: number }>;
   span: number;
   length: number;
   maxSpeed: number;

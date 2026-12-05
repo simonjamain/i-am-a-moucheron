@@ -127,7 +127,7 @@ Une MG a environ 60 s de tir nominal (90 s pour celles du char).
   bombardiers ont un rayon double (`blastFactor` de leur magasin).
 - Char : HE et AP partagent le délai du canon ; une réserve vide bascule sur l'autre si
   elle contient un obus entier (`availableShell`). Les trois réserves de MG sont
-  indépendantes. Élévation du canon jusqu'à 30° (`TANK_GUN_MAX_PITCH`).
+  indépendantes. Élévation du canon jusqu'à 30° (`crewPosts` de sa recette).
 - Les bouches de tir sont des nœuds des modèles (`src/vehicles/vehicle-anchors.ts`,
   `src/combat/muzzle.ts`) : tirs locaux et distants partent de la bouche affichée ; le Spitfire
   garde ses six origines de salve.

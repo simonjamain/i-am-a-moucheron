@@ -30,4 +30,16 @@ export const TANK = {
     he: { seat: 'cannon', rounds: 30 },
     ap: { seat: 'cannon', rounds: 30 },
   },
+  crewPosts: {
+    cannon: {
+      // The main gun rises to 30° in the hull's frame.
+      pitch: { min: -0.65, max: (30 * Math.PI) / 180 },
+      sight: 'scope',
+      heavyGun: true,
+      observe: true,
+      recoil: true,
+      shells: true,
+    },
+    top: { pitch: { min: -0.65, max: 1.2 } },
+  },
 } satisfies VehicleProfile;

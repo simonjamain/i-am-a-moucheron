@@ -18,4 +18,7 @@ export const FLAK_TRUCK = {
   ground: true,
   articulated: true,
   magazines: { proximity: { seat: 'cannon', rounds: 100, trigger: true } },
+  crewPosts: {
+    cannon: { sight: 'scope', heavyGun: true, sightOnBarrel: true, antiAir: true },
+  },
 } satisfies VehicleProfile;
