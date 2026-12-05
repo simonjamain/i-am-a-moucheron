@@ -110,8 +110,8 @@ entités.
 
 ## Pourquoi
 
-Le code actuel varie les comportements par branches (`kind === 'gatling'`) dans des fichiers de
-plusieurs milliers de lignes (`src/app/server/game.ts`, `src/app/client/client.ts`), ce qui le rend ingérable. Une
+Faire varier un comportement par branches (`kind === 'gatling'`) dans de gros fichiers rend le
+code ingérable : chaque cas en touche d'autres. Une
 entité est ici **ce que ses composants disent qu'elle est** : un nouveau type s'ajoute par
 déclaration, sans toucher au code générique. La performance passe en premier, la lisibilité
 juste derrière ; l'ECS ne règle pas à lui seul les goulots du rendu ni du réseau, mais il donne

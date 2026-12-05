@@ -1,42 +1,37 @@
+// Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
+// these methods read of it (`EconomyRules`).
 import {
   isInteger,
   isKeyOf,
   isPlacement,
   isRequestToken,
   type Received,
+  isSigned,
 } from '../../engine/net/received.ts';
-// Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
-// these methods read of it (`EconomyRules`).
 import { bedAt, installStation, stationCount, stationList, stationOf } from './stations.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import { SHOP } from '../equipment.ts';
-import { baseStart, leaveDeck } from '../../office/base.ts';
-import { baseWorld } from '../../office/base.ts';
+import { SHOP, purchaseCount, shopPrice } from '../equipment.ts';
+import { baseStart, leaveDeck, baseWorld } from '../../office/base.ts';
 import { bedSpawn } from '../beds.ts';
 import { deliveryStart } from '../delivery.ts';
-import { deskOccupant } from '../../purgatory/purgatory-queue.ts';
-import { inVipDesk } from '../../purgatory/purgatory-queue.ts';
+import { deskOccupant, inVipDesk } from '../../purgatory/purgatory-queue.ts';
 import { isFixedDca } from '../../defenses/fixed-dca.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
-import { purchaseCount } from '../equipment.ts';
-import { shopPrice } from '../equipment.ts';
-import { stationAccess } from '../../office/sortie.ts';
-import { stationExit } from '../../office/sortie.ts';
+import { stationAccess, stationExit } from '../../office/sortie.ts';
 import { type Room } from '../../common/server/room.ts';
-import { initialState, type Pilot } from '../../player/pilot.ts';
+import { initialState, type Pilot, realmOf } from '../../player/pilot.ts';
 import { leaveQueue } from '../../purgatory/server/souls.ts';
 import { dropParcel, parcels } from './deliveries.ts';
 import { groundFor } from '../../office/server/office-physics.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
-import { isSigned } from '../../engine/net/received.ts';
-import { realmOf } from '../../player/pilot.ts';
 import { randomUUID } from 'node:crypto';
 import { roomVehicles, vehicleOf, type RoomVehicle } from '../../vehicles/server/room-vehicles.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Purchase, PurchaseSnapshot } from '../equipment.ts';
+import { inSky } from '../../office/sky-passage.ts';
 
 /** The commands that take or leave a defence's post. */
 export type EquipmentPath = 'equipment-select' | 'equipment-sign' | 'turret';
@@ -52,6 +47,8 @@ interface EconomyRules {
   purgatory(room: Room, player: Pilot, report: unknown): WalkBody | undefined;
   release(room: Room, player: Pilot): void;
   purchaseSnapshot(room: Room): PurchaseSnapshot;
+  playerPosition(room: Room, player: Pilot): number[] | null;
+  buy(room: Room, player: Pilot, body: Received, prepaid?: Purchase | null): unknown;
   createVehicle(room: Room, type: string, origin?: string, placement?: Placement): RoomVehicle;
 }
 
@@ -308,5 +305,42 @@ export const economyMethods = {
         player.state.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
       leaveDeck(room.world, player.id);
     }
+  },
+  reward(this: EconomyRules, room: Room, amount: number) {
+    const credit = money(amount, room.balance.rewards);
+    room.dollars = money(room.dollars + credit);
+    const accumulated = money((room.rewardFraction || 0) + credit);
+    room.rewardCount += Math.floor(accumulated);
+    room.rewardFraction = money(accumulated % 1);
+  },
+  purchaseSnapshot(this: EconomyRules, room: Room) {
+    return {
+      equipment: stationList(room.world),
+      deliveries: parcels(room.world),
+      pendingInstallations: Object.fromEntries(
+        Object.keys(SHOP).map((item) => [
+          item,
+          [...room.purchases.values()].filter((order) => order.item === item && !order.placed)
+            .length,
+        ]),
+      ),
+    };
+  },
+  placePurchase(this: EconomyRules, room: Room, player: Pilot, body: Received) {
+    const order = typeof body.token === 'string' ? room.purchases.get(body.token) : undefined;
+    requireGame(order && order.owner === player.id, 'Cet achat ne vous appartient pas.');
+    if (order.placed) return;
+    requireGame(
+      body.epoch === room.base.epoch && body.incarnation === player.incarnation,
+      'Corps ou partie périmés.',
+    );
+    requireGame(
+      !inSky(this.playerPosition(room, player)?.[1] ?? 0),
+      'On ne pose rien dans le ciel de Saint Pierre.',
+    );
+    // Use exactly the same placement rules as ordinary purchases, with a private
+    // prepaid flag rather than crediting the wallet or temporarily removing an order.
+    this.buy(room, player, { ...body, item: order.item, request: 'place:' + body.token }, order);
+    order.placed = true;
   },
 };

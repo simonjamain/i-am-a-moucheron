@@ -1,7 +1,8 @@
-import type { Received } from '../../engine/net/received.ts';
-import { playerById } from '../../player/server/room-players.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
 // these methods read of it (`PurgatoryRules`).
+import type { Received } from '../../engine/net/received.ts';
+import { playerById, occupantOf } from '../../player/server/room-players.ts';
+import type { RoomVehicle } from '../../vehicles/server/room-vehicles.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import {
@@ -10,6 +11,8 @@ import {
   advancePurgatory,
   deskOccupant,
   isStaff,
+  STAFF_HP,
+  vipPrice,
 } from '../purgatory-queue.ts';
 import {
   InPurgatory,
@@ -18,15 +21,27 @@ import {
   walkersOf,
   type BodyReport,
   type WalkBody,
+  removeWalker,
 } from '../../office/walk-arena.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
-import { addSoul } from './souls.ts';
+import { addSoul, leaveQueue, soulOfPlayer } from './souls.ts';
+import { ENEMY_TYPES } from '../../waves/waves.ts';
+import { leaveDeck } from '../../office/base.ts';
+import { initialState, realmOf } from '../../player/pilot.ts';
+import { worldArena, PURGATORY_FRAME } from '../../office/arena-frame.ts';
+import { vehicleById } from '../../vehicles/server/room-vehicles.ts';
+import { inSky } from '../../office/sky-passage.ts';
+import { VEHICLES } from '../../vehicles/fleet.ts';
+import { isSigned } from '../../engine/net/received.ts';
+import { money } from '../../common/balance.ts';
 
 /** What these methods read of the Game. */
 interface PurgatoryRules {
   now(): number;
   once(room: Room, key: string, action: () => void): void;
   releaseSoul(room: Room, soul: WalkBody): void;
+  reward(room: Room, amount: number): void;
+  assign(room: Room, player: Pilot, vehicle: RoomVehicle, seat: string): void;
 }
 
 export const purgatoryMethods = {
@@ -100,5 +115,76 @@ export const purgatoryMethods = {
           this.releaseSoul(room, soul);
         });
     }
+  },
+  // The soul leaves the queue, once. A freed staff soul goes back to its post, unhurt; an
+  // insect's pays the team.
+  releaseSoul(this: PurgatoryRules, room: Room, soul: WalkBody) {
+    if (walkerById(room.world, InPurgatory, soul.id) !== soul) return;
+    removeWalker(room.world, InPurgatory, soul);
+    if (isStaff(soul.enemyType)) room.staff[soul.enemyType] = { hp: STAFF_HP, down: false };
+    else if (soul.kind === 'enemy')
+      this.reward(room, ENEMY_TYPES[soul.enemyType as keyof typeof ENEMY_TYPES].power);
+  },
+  // A player on foot on Saint Pierre's cloud is in the purgatory (docs/purgatory-sky.md):
+  // a soul of the queue, whatever brought him there, standing where he stepped out.
+  toPurgatory(this: PurgatoryRules, room: Room, player: Pilot, world: { x: number; z: number }) {
+    leaveDeck(room.world, player.id);
+    leaveQueue(room.world, player.id);
+    player.life = 'dead';
+    player.incarnation++;
+    player.mode = 'foot';
+    player.board_paper = 0;
+    player.state = { ...initialState(), realm: 'purgatory', awaitingPurgatory: false };
+    const at = worldArena(PURGATORY_FRAME, world.x, world.z);
+    addSoul(room, 'player', player.id, player.name, undefined, {
+      x: Math.max(-9.5, Math.min(9.5, at.x)),
+      z: Math.max(0.5, Math.min(78, at.z)),
+    });
+  },
+  // A soul climbs into an aircraft standing in Saint Pierre's sky (on the cloud): it
+  // leaves the queue and lives again, in that seat (docs/purgatory-sky.md).
+  soulBoard(this: PurgatoryRules, room: Room, player: Pilot, request: Received) {
+    requireGame(
+      player.life === 'dead' && realmOf(player) === 'purgatory',
+      'Seule une âme peut embarquer ici.',
+    );
+    const vehicle =
+      typeof request.vehicle === 'string' ? vehicleById(room.world, request.vehicle) : undefined;
+    requireGame(
+      vehicle && vehicle.state.hp > 0 && inSky(vehicle.state.p?.[1] ?? 0),
+      'Appareil hors du ciel.',
+    );
+    const seat = VEHICLES[vehicle.type].seats.find(
+      (seat) => !occupantOf(room.world, vehicle.id, seat),
+    );
+    requireGame(seat, 'Aucune place libre.');
+    leaveQueue(room.world, player.id);
+    player.life = 'alive';
+    player.health = 100;
+    player.incarnation++;
+    player.board_paper = 0;
+    player.state = initialState();
+    this.assign(room, player, vehicle, seat);
+  },
+  vipPass(this: PurgatoryRules, room: Room, player: Pilot, body: Received) {
+    requireGame(
+      player.life === 'dead' && realmOf(player) === 'purgatory' && isSigned(body.signature),
+      'Signez le coupe-file au purgatoire.',
+    );
+    requireGame(!room.staff.vipGuard.down, 'Le vigile est mort : l’accès VIP est fermé.');
+    requireGame(
+      body.epoch === room.base.epoch && body.incarnation === player.incarnation,
+      'Partie ou décès périmés.',
+    );
+    const soul = soulOfPlayer(room.world, player.id);
+    requireGame(soul, 'Âme absente de la file.');
+    if (soul.vip) return;
+    const price = vipPrice(room.wave);
+    requireGame(
+      Math.round(room.dollars * 100) >= price * 100,
+      `Caisse commune insuffisante : le coupe-file coûte ${price} $.`,
+    );
+    room.dollars = money(room.dollars - price);
+    soul.vip = true;
   },
 };

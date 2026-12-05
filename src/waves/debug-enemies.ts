@@ -6,13 +6,13 @@
 //  - « live » (ennemi réel): normal HP, speed and route to the bin. Walkers
 //    path-find from the floor below the aimed point; flyers fly straight to the
 //    nearest point of a vent's usual corridor, then follow it (routes.js).
-import { ENEMY_TYPES, assignMidgeSwarmSizes, enemyTravelSpeed } from '../../waves/waves.ts';
-import { routeDuration } from '../../waves/routes.ts';
-import type { DebugEnemyKind, WaveEnemy } from '../../waves/waves.ts';
-import { GROUND_BOUNDS } from '../../defenses/ground-defense.ts';
-import { GROUND_FOOT_DEPTH, INSECT_SCALE, enemySizeFactor } from '../../common/scale.ts';
-import type { EnemyType, Vec3 } from '../../common/types.ts';
-import { clamp } from '../../engine/clamp.ts';
+import { ENEMY_TYPES, assignMidgeSwarmSizes, enemyTravelSpeed } from './waves.ts';
+import { routeDuration } from './routes.ts';
+import type { DebugEnemyKind, WaveEnemy } from './waves.ts';
+import { GROUND_BOUNDS } from '../defenses/ground-defense.ts';
+import { GROUND_FOOT_DEPTH, INSECT_SCALE, enemySizeFactor } from '../common/scale.ts';
+import type { EnemyType, Vec3 } from '../common/types.ts';
+import { clamp } from '../engine/clamp.ts';
 
 export const DEBUG_ENEMY_KINDS: readonly DebugEnemyKind[] = Object.freeze(['dummy', 'live']);
 /** Shop order of the debug columns: every species, ground then air. */

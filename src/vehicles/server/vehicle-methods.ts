@@ -1,42 +1,32 @@
-import type { Received } from '../../engine/net/received.ts';
-import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
 // these methods read of it (`VehicleRules`).
+import type { Received } from '../../engine/net/received.ts';
+import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
 import { servicedStations } from '../../economy/server/stations.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
-import { ACTOR_UNIT } from '../../common/scale.ts';
-import { AIRDROP_KINDS } from '../../economy/airdrop.ts';
-import { FUEL_SECONDS } from '../../economy/logistics.ts';
-import { MAP } from '../../common/scale.ts';
+import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
+import { AIRDROP_KINDS, airdropCommand, airdropSurface, headingOf } from '../../economy/airdrop.ts';
+import { FUEL_SECONDS, burnFuel, fullAmmo } from '../../economy/logistics.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import { VEHICLES } from '../fleet.ts';
+import { VEHICLES, vehicleAccess, isSeatOf, vehicleEntry, vehiclePad } from '../fleet.ts';
 import { advancePaidService } from '../../economy/paid-service.ts';
-import { airdropCommand } from '../../economy/airdrop.ts';
-import { airdropSurface } from '../../economy/airdrop.ts';
 import { baseWorld } from '../../office/base.ts';
-import { burnFuel } from '../../economy/logistics.ts';
 import { exitSpot } from '../../player/exit-spot.ts';
-import { fullAmmo } from '../../economy/logistics.ts';
 import { groundCommand } from '../../defenses/ground-defense-state.ts';
 import {
   dropConstruction,
   groundLedger,
   servicedStructures,
 } from '../../defenses/server/structures.ts';
-import { headingOf } from '../../economy/airdrop.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { hostVehicle, isHosted, isHostedVehicle } from './ecs-host.ts';
 import { money } from '../../common/balance.ts';
 import { validMotion } from '../../engine/net/network.ts';
-import { vehicleAccess } from '../fleet.ts';
-import { isSeatOf } from '../fleet.ts';
-import { vehicleEntry } from '../fleet.ts';
-import { vehiclePad } from '../fleet.ts';
 import { decorFor, groundFor } from '../../office/server/office-physics.ts';
 import { initialStation } from '../../economy/equipment.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
-import { isSigned } from '../../engine/net/received.ts';
+import { isSigned, isKeyOf } from '../../engine/net/received.ts';
 import { randomUUID } from 'node:crypto';
 import {
   addVehicle,
@@ -50,7 +40,6 @@ import { isOpenRequest } from './seat-requests.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { GroundTransaction } from '../../defenses/ground-defense-state.ts';
-import { isKeyOf } from '../../engine/net/received.ts';
 
 /** Where a bought vehicle stands, as its buyer put it. */
 type Placement = { x: number; y: number; z: number; angle?: number };

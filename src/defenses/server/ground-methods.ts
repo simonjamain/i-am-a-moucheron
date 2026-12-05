@@ -1,10 +1,10 @@
-import { isInteger, isRequestToken, type Received } from '../../engine/net/received.ts';
-import { roomPlayers } from '../../player/server/room-players.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
 // these methods read of it (`GroundRules`).
+import { isInteger, isRequestToken, type Received } from '../../engine/net/received.ts';
+import { roomPlayers } from '../../player/server/room-players.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
-import { FIXED_DCA } from '../fixed-dca.ts';
+import { FIXED_DCA, heavyDcaMuzzle } from '../fixed-dca.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { baseWorld } from '../../office/base.ts';
@@ -25,13 +25,11 @@ import {
 } from '../../economy/server/stations.ts';
 import { Magazine } from '../../common/server/components.ts';
 import type { Entity } from '../../engine/ecs/ecs.ts';
-import { heavyDcaMuzzle } from '../fixed-dca.ts';
 import { howitzerMuzzle } from '../howitzer-geometry.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { isFortification } from '../ground-fortifications.ts';
 import { money } from '../../common/balance.ts';
-import { inFlight, launch } from '../../combat/server/ordnance.ts';
-import { MAX_ORDNANCE } from '../../combat/server/ordnance.ts';
+import { inFlight, launch, MAX_ORDNANCE } from '../../combat/server/ordnance.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { vehicleOf, type RoomVehicle } from '../../vehicles/server/room-vehicles.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
@@ -258,5 +256,11 @@ export const groundMethods = {
       radiusFactor: 1,
       bonus: room.balance.damage,
     });
+  },
+  rememberGroundOrder(this: GroundRules, room: Room, key: string | null | undefined) {
+    if (!key) return;
+    room.groundDefenseOrders.set(key, true);
+    if (room.groundDefenseOrders.size > 2048)
+      room.groundDefenseOrders.delete(room.groundDefenseOrders.keys().next().value!);
   },
 };
