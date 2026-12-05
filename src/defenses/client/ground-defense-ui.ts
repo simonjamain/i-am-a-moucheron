@@ -4,7 +4,7 @@ import { ModelPreview } from '../../engine/render/model-preview.ts';
 import { groundPlacement, airdropPlacement } from '../ground-placement.ts';
 import { deliveryHeightAt } from '../../economy/delivery.ts';
 import { groundBuild, tracedPrice } from '../ground-defense-state.ts';
-import { BRICK_PITCH } from '../brick-wall.ts';
+import { BRICK_PITCH } from './brick-wall.ts';
 import {
   sentryAimAngles,
   sentryAngleDelta,

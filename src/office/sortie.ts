@@ -4,7 +4,7 @@ import { stepWalkerFall, impactDamage } from '../engine/physics/field-physics.ts
 import { MAP, ACTOR_UNIT, REFERENCE } from '../common/scale.ts';
 // Small vehicles keep their original dimensions; furniture uses the enlarged room.
 import { OFFICE_LAYOUT } from './layout.ts';
-import type { Graphics } from '../engine/render/graphics.ts';
+import type { Primitives } from '../engine/render/primitives.ts';
 import type * as THREE from 'three/webgpu';
 import type { WalkerBody } from '../engine/physics/field-physics.ts';
 import type { Three, XYZ } from '../common/types.ts';
@@ -30,8 +30,8 @@ export interface WalkerImpact {
   speed: number;
   damage: number;
 }
-/** Mesh builders from createGraphics (`graphics.ts`). */
-export type StationGraphics = Pick<Graphics, 'box' | 'cyl'>;
+/** Mesh builders from createPrimitives (`primitives.ts`). */
+export type StationGraphics = Pick<Primitives, 'box' | 'cylinder'>;
 export const BULLET_SPEED = MAP.metres(REFERENCE.bullet),
   FIRE_INTERVAL = 0.06,
   GEAR_HEIGHT = 1.05 * ACTOR_UNIT;
@@ -187,25 +187,25 @@ export function makeAntiaircraft(
   graphics: StationGraphics,
   stations: readonly Station[] = AA_STATIONS,
 ): THREE.Group[] {
-  const { box, cyl } = graphics;
+  const { box, cylinder } = graphics;
   return stations.map((station) => {
     const root = new THREE.Group();
     root.position.set(station.x, station.y, station.z);
     scene.add(root);
-    cyl(0, 0.18, 0, 1.8, 2, 0.36, '#384a3c', root);
+    cylinder(0, 0.18, 0, 1.8, 2, 0.36, '#384a3c', root);
     for (const x of [-1, 1]) box(x, 0.38, 0, 0.4, 0.4, 2.8, '#5b6b47', root);
     root.scale.setScalar(MAP.ratio);
     const yaw = new THREE.Group();
     root.add(yaw);
     yaw.position.y = 0.75;
-    cyl(0, 0, 0, 1.05, 1.15, 0.25, '#6b7b51', yaw);
+    cylinder(0, 0, 0, 1.05, 1.15, 0.25, '#6b7b51', yaw);
     const pitch = new THREE.Group();
     yaw.add(pitch);
     pitch.position.y = 0.65;
     box(0, -0.25, 0.2, 1.1, 0.7, 1.1, '#64734c', yaw);
     const muzzles: THREE.Object3D[] = [];
     for (const x of [-0.36, 0.36]) {
-      cyl(x, 0, -1.2, 0.09, 0.09, 2.4, '#283c35', pitch).rotation.x = Math.PI / 2;
+      cylinder(x, 0, -1.2, 0.09, 0.09, 2.4, '#283c35', pitch).rotation.x = Math.PI / 2;
       box(x, 0, -2.4, 0.22, 0.22, 0.25, '#1a3028', pitch);
       const muzzle = new THREE.Object3D();
       muzzle.position.set(x, 0, -2.55);

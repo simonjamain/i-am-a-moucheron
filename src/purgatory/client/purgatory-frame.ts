@@ -34,6 +34,7 @@ import { saintWindowX } from '../purgatory-queue.ts';
 import { stepWalker } from '../../office/sortie.ts';
 import { walkSpeed } from '../../common/scale.ts';
 import { pilotOf } from '../../player/pilot.ts';
+import type { InsectModels } from '../../creatures/client/insect-model.ts';
 
 // The queue's places that are animated (arena units from the desk): the rest stand still.
 const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
@@ -82,7 +83,7 @@ export interface PurgatoryFrameContext {
     y: number;
   };
   id: string;
-  readonly insect: (type?: string) => THREE.Group;
+  readonly insect: InsectModels['insect'];
   readonly keys: Record<string, boolean>;
   readonly localPlayer: LocalPlayer;
   readonly notify: (message: string, seconds?: number) => void;

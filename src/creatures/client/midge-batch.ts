@@ -3,11 +3,11 @@
 // Every midge uses the rigged Meshy model through a vertex animation texture
 // (src/creatures/creature-batch.ts, cycle in src/creatures/client/midge-model.ts), whatever its distance: there
 // is deliberately no level of detail. A future one will be uniform for all creatures.
-import { MIDGE_HIT_TOLERANCE, MIDGE_SPHERE_RADIUS } from '../common/scale.ts';
-import { MIDGE, MIDGE_FLIGHT } from './client/midge-model.ts';
-import { CreatureBatch, type CreatureVat } from './creature-batch.ts';
+import { MIDGE_HIT_TOLERANCE, MIDGE_SPHERE_RADIUS } from '../../common/scale.ts';
+import { MIDGE, MIDGE_FLIGHT } from './midge-model.ts';
+import { CreatureBatch, type CreatureVat } from '../creature-batch.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../common/types.ts';
+import type { Three } from '../../common/types.ts';
 
 export class MidgeBatch {
   THREE: Three;

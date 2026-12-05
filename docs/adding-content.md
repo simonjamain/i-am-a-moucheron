@@ -25,8 +25,8 @@ Domaine partagé (serveur et client) :
 
 Rendu et interface :
 
-6. Modèle : `src/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
-   `WALKERS` (`src/creatures/walker-batch.ts`) ou `FLYERS` (`src/creatures/flyer-batch.ts`).
+6. Modèle : `src/creatures/client/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
+   `WALKERS` (`src/creatures/client/walker-batch.ts`) ou `FLYERS` (`src/creatures/client/flyer-batch.ts`).
 7. `src/waves/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
    `src/waves/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
 8. Vérifier les cas particuliers par nom d'espèce : `grep -n "'midge'\|'spiderling'" src server`.
@@ -53,7 +53,7 @@ sans liste de types à recopier ailleurs.
    tableau des rôles pour les sièges spécifiques).
 5. Armes et réserves : `src/combat/armament.ts` (nouvelle arme lourde : entrée `HEAVY`, forme
    `HeavyWeapon`), `src/economy/logistics.ts`, `src/combat/ordnance.ts`.
-6. Rendu et HUD : `src/engine/render/graphics.ts` (modèle), `src/app/client/hud.ts`, `src/economy/client/shop-thumbs.ts` ;
+6. Rendu et HUD : `src/vehicles/client/vehicle-models.ts` (modèle, une fabrique par type), `src/app/client/hud.ts`, `src/economy/client/shop-thumbs.ts` ;
    postes visables de chaque siège dans `src/vehicles/seat-posts.ts` (un poste par siège).
 7. Autorité : la méthode de domaine du serveur (`src/combat/server/combat-methods.ts`,
    `src/defenses/server/ground-methods.ts`) pour toute arme lourde ou règle simulée au serveur.

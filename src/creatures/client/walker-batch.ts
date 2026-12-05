@@ -4,21 +4,21 @@
 // follows its horizontal movement and its gait phase advances with the
 // distance travelled, so feet stay planted whatever the server speed. A
 // creature that stops (glue, bait, stall) settles into the nearest planted pose.
-import { CreatureBatch, type CreatureVat } from './creature-batch.ts';
+import { CreatureBatch, type CreatureVat } from '../creature-batch.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../common/types.ts';
-import { ANT, ANT_BONES, ANT_HIT, ANT_MODEL } from './client/ant-model.ts';
-import { SPIDER, SPIDER_BONES, SPIDER_HIT, SPIDER_MODEL } from './client/spider-model.ts';
-import { ROACH, ROACH_BONES, ROACH_HIT, ROACH_MODEL } from './client/roach-model.ts';
-import { RAT, RAT_BONES, RAT_HIT, RAT_MODEL } from './client/rat-model.ts';
+import type { Three } from '../../common/types.ts';
+import { ANT, ANT_BONES, ANT_HIT, ANT_MODEL } from './ant-model.ts';
+import { SPIDER, SPIDER_BONES, SPIDER_HIT, SPIDER_MODEL } from './spider-model.ts';
+import { ROACH, ROACH_BONES, ROACH_HIT, ROACH_MODEL } from './roach-model.ts';
+import { RAT, RAT_BONES, RAT_HIT, RAT_MODEL } from './rat-model.ts';
 import {
   SPIDERLING,
   SPIDERLING_BONES,
   SPIDERLING_HIT,
   SPIDERLING_MODEL,
-} from './client/spiderling-model.ts';
-import { nearestRest } from './walker-gait.ts';
-import { TAU } from '../engine/render/rigged-creature.ts';
+} from './spiderling-model.ts';
+import { nearestRest } from '../walker-gait.ts';
+import { TAU } from '../../engine/render/rigged-creature.ts';
 
 export const WALKERS = Object.freeze({
   ant: { creature: ANT, model: ANT_MODEL, hit: ANT_HIT, bones: ANT_BONES },

@@ -14,7 +14,7 @@ export interface XYZ {
   z: number;
 }
 /**
- * The three.js namespace injected into scene modules (`createGraphics(T, scene)`): the WebGPU
+ * The three.js namespace injected into scene modules (`createPrimitives(THREE, scene)`): the WebGPU
  * build, which also carries the core classes and TSL (`T.TSL`).
  */
 export type Three = typeof import('three/webgpu');

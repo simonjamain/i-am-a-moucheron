@@ -8,7 +8,7 @@ import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { GroundMotionTrack } from '../ground-motion.ts';
 import type { InsectHitboxes } from '../insect-hitboxes.ts';
 import type { InsectStatus } from '../insect-status.ts';
-import type { WalkerBatch } from '../walker-batch.ts';
+import type { WalkerBatch } from './walker-batch.ts';
 import type { SwarmView } from './swarm-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
@@ -18,6 +18,7 @@ import * as THREE from 'three/webgpu';
 import { entryStatus } from '../../waves/waves.ts';
 import { insectScale } from '../insect-status.ts';
 import { swarmFrame } from '../../waves/waves.ts';
+import type { InsectModels } from './insect-model.ts';
 
 /** An insect shot down, falling then fading on the floor. */
 export interface FallingCorpse {
@@ -42,7 +43,7 @@ export interface EnemyFrameContext {
   entryNoticeWave: number;
   readonly fallingEnemies: FallingCorpse[];
   readonly groundMotion: GroundMotionTrack;
-  readonly insect: (type?: string) => THREE.Group;
+  readonly insect: InsectModels['insect'];
   readonly insectBoxes: () => InsectHitboxes | null;
   readonly insectStatus: InsectStatus;
   readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;

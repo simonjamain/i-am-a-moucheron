@@ -17,6 +17,7 @@ import {
   type GameWorld,
 } from '../../engine/ecs/ecs.ts';
 import { InPurgatory, Walker, walkersOf, type WalkBody } from '../../office/walk-arena.ts';
+import type { InsectModels } from '../../creatures/client/insect-model.ts';
 
 /** A player's soul, walking. */
 export const WalkingSoul = defineTag('WalkingSoul');
@@ -225,7 +226,7 @@ export interface SoulModels {
   /** The purgatory's scene, where the models are shown. */
   readonly place: THREE.Object3D;
   readonly person: (entity: string) => THREE.Object3D;
-  readonly insect: (enemyType: string | undefined) => THREE.Object3D;
+  readonly insect: InsectModels['insect'];
 }
 
 /** The purgatory's souls, their models added to its scene and disposed when gone. */

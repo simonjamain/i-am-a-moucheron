@@ -44,8 +44,8 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
    et seulement réexporté par `src/common/types.ts`). Voir
    [ajouter du contenu](adding-content.md).
 6. **Type d'une fabrique** : exporter `ReturnType<typeof fabrique>` depuis son module
-   (`export type Graphics = ReturnType<typeof createGraphics>` dans `graphics.ts`) et le
-   restreindre chez l'appelant (`Pick<Graphics, 'box' | 'cyl'>`) plutôt que recopier les
+   (`export type Primitives = ReturnType<typeof createPrimitives>` dans `primitives.ts`) et le
+   restreindre chez l'appelant (`Pick<Primitives, 'box' | 'cylinder'>`) plutôt que recopier les
    signatures dans une interface locale.
 7. **Comportement identique** : une migration ne change ni la logique ni les
    allocations des chemins chauds. Préférer `readonly number[]` à une conversion

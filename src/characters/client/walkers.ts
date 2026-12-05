@@ -16,11 +16,7 @@ export interface WalkersContext {
   readonly id: string;
   readonly snap: { readonly pilots?: readonly Pilot[] } | null;
   readonly sound: GameSound;
-  readonly humanoid: (
-    color?: THREE.ColorRepresentation,
-    _unused?: boolean,
-    appearance?: unknown,
-  ) => THREE.Group;
+  readonly humanoid: (appearance?: unknown) => THREE.Group;
 }
 
 /** Below this ground speed (m/s), no footstep is heard. */
@@ -47,11 +43,7 @@ export function createWalkers(ctx: WalkersContext) {
     model?.userData.setAppearance?.(appearanceOf(pilotId));
   }
   function makeWalker(entity: string, world: WalkWorld) {
-    const model = ctx.humanoid(
-      entity === ctx.id ? '#d5ef73' : '#8bc9d6',
-      false,
-      appearanceOf(entity),
-    );
+    const model = ctx.humanoid(appearanceOf(entity));
     model.scale.setScalar(humanoidScale(world));
     model.userData.walkWorld = world;
     return model;

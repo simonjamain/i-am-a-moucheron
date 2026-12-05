@@ -39,7 +39,7 @@ export interface BaseWorldContext {
   id: string;
   readonly localPlayer: LocalPlayer;
   readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Group<THREE.Object3DEventMap>;
-  readonly mat: (color: THREE.ColorRepresentation) => THREE.MeshStandardMaterial;
+  readonly material: (color: THREE.ColorRepresentation) => THREE.MeshStandardMaterial;
   readonly notify: (message: string, seconds?: number) => void;
   readonly poseWalker: (
     model: THREE.Object3D,
@@ -141,7 +141,7 @@ export function createBaseWorld(ctx: BaseWorldContext) {
         const chute = new THREE.Group();
         const canopy = new THREE.Mesh(
           new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-          ctx.mat('#eee6bb'),
+          ctx.material('#eee6bb'),
         );
         canopy.position.y = 4;
         chute.add(canopy);

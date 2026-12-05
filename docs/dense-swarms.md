@@ -63,7 +63,7 @@ sont transmis normalement. Les volants n'envoient aucune position : chaque clien
 recalcule.
 
 Tous les moucherons vivants sont dessinés en un seul appel par `MidgeBatch`
-(`src/creatures/midge-batch.ts`) ; chaque ennemi garde un objet léger hors scène (identifiant,
+(`src/creatures/client/midge-batch.ts`) ; chaque ennemi garde un objet léger hors scène (identifiant,
 position, PV, effets). Les tirs légers testent la sphère du moucheron par intersection
 rayon–sphère dans Rapier (`InsectHitboxes`, `src/creatures/insect-hitboxes.ts`) ; les armes lourdes utilisent le
 même rayon après une boîte englobante balayée. Mesures de charge :
