@@ -68,11 +68,11 @@ SHA-256 `a2a4e7eb9b42aed070b12c1a004ef4b998275b205c033f451f8dda9b39c07920`,
 1 948 triangles, atlas 2 048 × 2 048), monobloc et non versionné (le script contrôle son
 empreinte). `scripts/import-meshy-gatling.py` le sépare par composantes connexes, sans
 toucher aux UV, en quatre pièces rigides partageant un atlas WebP 1 024 × 1 024
-(`src/defenses/client/meshy-gatling-data.ts`) ; aucune réduction de maillage (rien de sûr à gagner sous
+(`src/elements/defenses/gatling/client/gatling.data.ts`) ; aucune réduction de maillage (rien de sûr à gagner sous
 2 000 triangles, voir le [pipeline d'assets](asset-pipeline.md)).
 
 ```sh
-python3 scripts/import-meshy-gatling.py --source Meshy_AI_Sentinel_Sentry_1121103608_texture.glb --output src
+python3 scripts/import-meshy-gatling.py --source Meshy_AI_Sentinel_Sentry_1121103608_texture.glb --output src/elements/defenses/gatling/client
 ```
 
 | Pièce    | Triangles | Rôle                                                          |
@@ -87,7 +87,7 @@ canons et le redresse sur l'horizontale avant de le poser sur son pivot (centre 
 l'ouverture du boîtier), pour que les canons ne « nagent » pas en tournant. Pivot et
 bouches sont enregistrés dans les données.
 
-**Hiérarchie** (`src/defenses/client/gatling-model.ts`) : `socle-fixe`, puis `rotation-horizontale`
+**Hiérarchie** (`src/elements/defenses/gatling/client/gatling.view.ts`) : `socle-fixe`, puis `rotation-horizontale`
 (lacet) → `elevation-canon` (pivot horizontal au sommet de la couronne, sur l'axe de
 lacet), qui porte toute la partie supérieure : `tete-gatling` et `ensemble-canons`
 (`anneau-faisceau`, `bouche-canon`, puis `rotation-barillet` avec `faisceau-canons` et

@@ -1,35 +1,38 @@
-import light from './fixed-dca-dca-data.ts';
-import rapid from './fixed-dca-dcaRapid-data.ts';
-import heavy from './fixed-dca-dcaHeavy-data.ts';
 import { MAP } from '../../common/scale.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three, Vec3 } from '../../common/types.ts';
 import { decodeArray } from '../../engine/render/encoded-arrays.ts';
 
-const data = { dca: light, dcaRapid: rapid, dcaHeavy: heavy };
-export type FixedDcaModelKind = keyof typeof data;
-interface DcaShared {
-  material: THREE.MeshStandardMaterial;
-  geometries: Record<string, THREE.BufferGeometry>;
+/** One separated part of a flak model, its arrays encoded (scripts/import-fixed-dca.py). */
+interface EncodedPart {
+  positions: string;
+  normals: string;
+  uvs: string;
+  indices: string;
 }
-export interface FixedDcaStation {
-  kind: FixedDcaModelKind;
+/** The generated data of a fixed flak gun: base, yawing mount and pitching barrels. */
+export interface FlakModelData {
+  parts: Record<'base' | 'mount' | 'barrels', EncodedPart>;
+  pivot: number[];
+  muzzles: number[][];
+  texture: string;
+}
+/** Where a flak gun stands (scaled reference coordinates). */
+export interface FlakPlacement {
   x?: number;
   y?: number;
   z?: number;
 }
-const cache = new WeakMap<Three, Map<FixedDcaModelKind, DcaShared>>();
-const seats: Record<FixedDcaModelKind, Vec3> = {
-  dca: [-0.43, 0.9, 1.68],
-  dcaRapid: [0.27, 0.92, 1.78],
-  dcaHeavy: [0.64, 1.18, 2.34],
-};
+interface FlakShared {
+  material: THREE.MeshStandardMaterial;
+  geometries: Record<string, THREE.BufferGeometry>;
+}
+const cache = new WeakMap<Three, Map<FlakModelData, FlakShared>>();
 
-function shared(THREE: Three, kind: FixedDcaModelKind): DcaShared {
+function shared(THREE: Three, model: FlakModelData): FlakShared {
   if (!cache.has(THREE)) cache.set(THREE, new Map());
   const models = cache.get(THREE)!;
-  if (models.has(kind)) return models.get(kind)!;
-  const model = data[kind];
+  if (models.has(model)) return models.get(model)!;
   const texture =
     typeof document === 'undefined'
       ? new THREE.Texture()
@@ -53,13 +56,19 @@ function shared(THREE: Three, kind: FixedDcaModelKind): DcaShared {
     geometries[name] = geometry;
   }
   const result = { material, geometries };
-  models.set(kind, result);
+  models.set(model, result);
   return result;
 }
 
-export function makeFixedDca(THREE: Three, station: FixedDcaStation): THREE.Group {
-  const { kind, x = 0, y = 0, z = 0 } = station;
-  const { material, geometries } = shared(THREE, kind);
+/** A fixed flak gun built from its data, with its gunner's `seat`, at `placement`. */
+export function buildFlakModel(
+  THREE: Three,
+  model: FlakModelData,
+  seat: Vec3,
+  placement: FlakPlacement,
+): THREE.Group {
+  const { x = 0, y = 0, z = 0 } = placement;
+  const { material, geometries } = shared(THREE, model);
   const root = new THREE.Group();
   root.position.set(x, y, z);
   root.scale.setScalar(MAP.ratio);
@@ -67,7 +76,7 @@ export function makeFixedDca(THREE: Three, station: FixedDcaStation): THREE.Grou
   const pitch = new THREE.Group();
   root.add(yaw);
   yaw.add(pitch);
-  pitch.position.fromArray(data[kind].pivot);
+  pitch.position.fromArray(model.pivot);
   for (const [name, parent] of [
     ['base', root],
     ['mount', yaw],
@@ -79,7 +88,7 @@ export function makeFixedDca(THREE: Three, station: FixedDcaStation): THREE.Grou
     parent.add(mesh);
     if (name === 'base') root.userData.baseMesh = mesh;
   }
-  const muzzles = data[kind].muzzles.map((point) => {
+  const muzzles = model.muzzles.map((point) => {
     const muzzle = new THREE.Object3D();
     muzzle.position.fromArray(point);
     pitch.add(muzzle);
@@ -93,20 +102,7 @@ export function makeFixedDca(THREE: Three, station: FixedDcaStation): THREE.Grou
     barrel: 0,
     shotAt: 0,
     rapidCooldown: 0,
-    seat: seats[kind],
+    seat,
   });
   return root;
-}
-
-// Keep the sight just past the large tube so it cannot obstruct the view,
-// even at vertical elevation. Copy the orientation to preserve azimuth there.
-export function positionHeavyFlakSight(
-  THREE: Three,
-  camera: THREE.Camera,
-  gun: THREE.Object3D,
-): void {
-  gun.userData.pitch.getWorldQuaternion(camera.quaternion);
-  const ahead = new THREE.Vector3(0, 0, -MAP.metres(0.15)).applyQuaternion(camera.quaternion);
-  gun.userData.muzzles[0].getWorldPosition(camera.position).add(ahead);
-  camera.updateMatrixWorld();
 }

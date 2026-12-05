@@ -1,8 +1,8 @@
-import { MODEL_DATA } from './meshy-gatling-data.ts';
-import { texturedMeshyParts } from '../../engine/render/meshy-texture.ts';
-import { GATLING } from '../../elements/defenses/gatling/gatling.recipe.ts';
+import { MODEL_DATA } from './gatling.data.ts';
+import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
+import { GATLING } from '../gatling.recipe.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // Gatling auto-turret: one Meshy atlas split into four rigid pieces (fixed tripod, head,
 // bundle base ring, spinning barrel bundle); the whole upper unit tilts. See docs/gatling-turret.md.

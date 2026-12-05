@@ -1,13 +1,13 @@
 import { splitBarricade } from '../ground-defense.ts';
-import { createBrickWall } from './brick-wall.ts';
-import { createSentryModel } from './sentry-model.ts';
-import { createGatlingModel } from './gatling-model.ts';
+import { createBrickWall } from '../../elements/defenses/barricade/client/barricade.view.ts';
+import { createSentryModel } from '../../elements/defenses/sentry/client/sentry.view.ts';
+import { createGatlingModel } from '../../elements/defenses/gatling/client/gatling.view.ts';
 import type { TurretKind } from '../ground-sentry.ts';
 
 const TURRET_MODELS: Readonly<
   Record<TurretKind, typeof createSentryModel | typeof createGatlingModel>
 > = { sentry: createSentryModel, gatling: createGatlingModel };
-import type { WallStructure } from '../brick-rules.ts';
+import type { WallStructure } from '../../elements/defenses/barricade/barricade.rules.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three, Vec2 } from '../../common/types.ts';
 

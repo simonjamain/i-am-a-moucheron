@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { GroundDefenseUI } from './ground-defense-ui.ts';
 import type { CastorBuilder } from './ground-defense-ui.ts';
-import { makeFortificationStation } from './fortification-model.ts';
+import { makeAntitankStation } from '../../elements/defenses/antitank/client/antitank.view.ts';
 import { topViewRay } from '../../vehicles/castor-top-view.ts';
 import type { TopCursor } from '../../vehicles/castor-top-view.ts';
 import { baseWorld } from '../../office/base.ts';
@@ -64,7 +64,7 @@ export function createGroundDefenseControls(ctx: GroundDefenseControlsContext) {
       return base && { ...base, ...baseWorld(base) };
     },
     builder: ctx.castorBuilder,
-    fortificationModel: (station) => makeFortificationStation(THREE, station),
+    fortificationModel: (station) => makeAntitankStation(THREE, station),
     serverNow: () => Date.now() + ctx.clockOffset,
     enabled: () => ctx.canCapture() && !ctx.placingEquipment,
     captureMouse: ctx.captureMouse,

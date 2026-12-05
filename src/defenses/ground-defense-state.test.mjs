@@ -1,7 +1,11 @@
 // What a build order costs and makes, as the server judges it (no world: a plain ledger).
 import assert from 'node:assert/strict';
 import { groundCommand, GROUND_BAIT_TYPES, GROUND_WALL_HP } from './ground-defense-state.ts';
-import { HALF_BRICK, WALL_SEGMENT, WALL_SEGMENT_PRICE } from './brick-rules.ts';
+import {
+  HALF_BRICK,
+  WALL_SEGMENT,
+  WALL_SEGMENT_PRICE,
+} from '../elements/defenses/barricade/barricade.rules.ts';
 import { FORTIFICATIONS } from './ground-fortifications.ts';
 
 const empty = { structures: [], nextId: 0 };
