@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "GAME_DEV=1 node src/app/server/index.js",
     "build": "vite build",
-    "test": "vite build --logLevel error && node --test --test-reporter=dot \"src/**/*.test.mjs\"",
+    "test": "vite build --logLevel error && node --test --test-reporter=spec \"src/**/*.test.mjs\"",
     "format": "prettier --write src scripts docs package.json",
     "format:check": "prettier --check src scripts docs package.json",
     "start": "node src/app/server/index.js",

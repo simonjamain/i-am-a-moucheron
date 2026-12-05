@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Untyped } from '../../common/types.ts';
 import type { SeatRequest } from '../room-vehicle.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { CombatFrame } from '../../combat/client/combat-frame.ts';
@@ -22,7 +23,6 @@ import type { AirRibbons } from '../air-ribbons.ts';
 import type { EngineSmoke } from '../engine-smoke.ts';
 import type { FleetView, Received, SnapshotVehicle } from './fleet-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { Untyped } from '../../common/types.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
@@ -151,7 +151,10 @@ export interface VehicleFrameContext {
   readonly vehicleGuns: (world: GameWorld, deltaSeconds: number, frame: GunsFrame) => void;
   readonly vel: THREE.Vector3;
   readonly weaponDirection: () => THREE.Vector3;
-  readonly wearAppearance: (model: Untyped, pilotId: string) => void;
+  readonly wearAppearance: (
+    model: THREE.Object3D | null | undefined,
+    pilotId: string | null,
+  ) => void;
 }
 
 export function createVehicleFrame(ctx: VehicleFrameContext) {

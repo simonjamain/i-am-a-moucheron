@@ -107,7 +107,7 @@ export function createPostAim(ctx: PostAimContext) {
         const hit = aimPost(
           origin,
           direction,
-          SEAT_POSTS[v.type].map((post: any) => ({
+          SEAT_POSTS[v.type].map((post) => ({
             seat: post.seats[0],
             centre: g.localToWorld(new THREE.Vector3(...post.local)).toArray(),
             radius: post.radius * k,
@@ -174,15 +174,15 @@ export function createPostAim(ctx: PostAimContext) {
         highlight = new PostHighlight(
           THREE,
           ctx.fleet.modelOf(next.vehicle.id)!,
-          SEAT_POSTS[next.vehicle.type].find((post: any) => post.seats[0] === next.seat)!,
+          SEAT_POSTS[next.vehicle.type].find((post) => post.seats[0] === next.seat)!,
         );
         ctx.postHighlights.set(key, highlight);
       }
       names = freeSeat(highlight.post, next.vehicle.seats)
         ? []
         : next.vehicle.seats
-            .filter((seat: any) => highlight.post.seats.includes(seat.seat))
-            .map((s: any) => pilotOf(ctx.snap, s.pilot)?.name);
+            .filter((seat) => highlight.post.seats.includes(seat.seat))
+            .map((seat) => pilotOf(ctx.snap, seat.pilot)?.name);
     } else {
       const gun = ctx.turrets[next.station];
       if (!gun) return;

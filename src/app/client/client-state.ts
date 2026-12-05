@@ -2,6 +2,9 @@
 // accessors to constants and functions. The modules moved out of client.ts read it through
 // their context (docs/code-structure.md). Fields will leave it as their domain becomes ECS
 // entities and components of the client world (docs/ecs.md).
+import type { SignaturePoint } from '../../economy/client/purchase.ts';
+import type { Pilot } from '../../player/pilot.ts';
+import type { CombatTarget } from '../../combat/client/combat-frame.ts';
 import type { PaperSubmission } from '../../economy/client/economy-frame.ts';
 import type { SeatRequest } from '../../vehicles/room-vehicle.ts';
 import type { PlacementPoint } from '../../economy/equipment.ts';
@@ -21,7 +24,6 @@ import type { createOffice } from '../../office/office.ts';
 import type { FlightTuning } from '../../vehicles/flight-tuning.ts';
 import type { PlanarPoint } from '../../office/sky-passage.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import type { Untyped } from '../../common/types.ts';
 
 export interface ClientState {
   // Storage and settings
@@ -42,7 +44,7 @@ export interface ClientState {
   insectHitboxes: InsectHitboxes | null;
   skyTargets: SkyTargets | null;
   skyTargetsFrame: number;
-  frameTargets: Untyped[] | null;
+  frameTargets: CombatTarget[] | null;
   /** Model of the vehicle this player flies or drives. */
   me: THREE.Object3D;
   prev: number;
@@ -89,7 +91,7 @@ export interface ClientState {
   soulArenaRevision: number;
   soulEventSeen: number;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
-  appearanceIndex: { pilots: Untyped; byId: Map<string, unknown> };
+  appearanceIndex: { pilots: readonly Pilot[] | undefined | null; byId: Map<string, unknown> };
   // Vehicles and posts
   vehicleBusy: boolean;
   boardingOpen: boolean;
@@ -123,7 +125,7 @@ export interface ClientState {
   paperSuppressed: boolean;
   paperSubmission: PaperSubmission | null;
   signatureForm: number;
-  signaturePoints: Untyped[];
+  signaturePoints: SignaturePoint[];
   signaturePointer: number | null;
   activeTransfer: SeatRequest | null;
   // Purchases and placement

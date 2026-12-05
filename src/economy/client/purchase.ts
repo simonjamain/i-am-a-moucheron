@@ -1,10 +1,10 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { PlacementPoint, ShopKey } from '../equipment.ts';
 import type { RoomApi } from '../../engine/net/room-command.ts';
 import type { OwnBodyReport } from '../../office/walk-arena.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
-import type { Untyped } from '../../common/types.ts';
 import { LAYOUTS } from '../../office/layouts.ts';
 import { SHOP } from '../equipment.ts';
 import * as THREE from 'three/webgpu';
@@ -14,6 +14,9 @@ import { nearVipGuard } from '../../purgatory/purgatory-queue.ts';
 import { purchaseCount } from '../equipment.ts';
 import { shopPrice } from '../equipment.ts';
 import { pilotOf } from '../../player/pilot.ts';
+
+/** A point of the signature, in the pad's unit square; `joined` (1) links it to the previous one. */
+export type SignaturePoint = [x: number, y: number, joined: number];
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface PurchaseContext {
@@ -30,13 +33,13 @@ export interface PurchaseContext {
   readonly ink: CanvasRenderingContext2D;
   readonly notify: (message: string, seconds?: number) => void;
   readonly paperInkHint: () => string;
-  placementCandidate: Untyped;
+  placementCandidate: PlacementPoint | null;
   placementToken: string | null;
   purchaseBusy: boolean;
   readonly renderShop: () => void;
   readonly sig: HTMLCanvasElement;
   signaturePointer: number | null;
-  signaturePoints: Untyped[];
+  signaturePoints: SignaturePoint[];
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
   readonly updatePlacement: () => void;
@@ -47,7 +50,7 @@ export interface PurchaseContext {
 export function createPurchase(ctx: PurchaseContext) {
   // A paper document is open while shown, except a stamped sheet that is leaving the
   // screen: the game (mouse capture, controls) takes over as soon as it is done.
-  function sheetOpen(name: any) {
+  function sheetOpen(name: string) {
     const el = ctx.$(name);
     return !el.classList.contains('hidden') && !el.classList.contains('leaving');
   }
@@ -57,7 +60,7 @@ export function createPurchase(ctx: PurchaseContext) {
     const box = ctx.$('plans');
     if (!box) return;
     box.replaceChildren(
-      ...LAYOUTS.map((layout: any) => {
+      ...LAYOUTS.map((layout) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.setAttribute('role', 'radio');
@@ -105,7 +108,7 @@ export function createPurchase(ctx: PurchaseContext) {
     ctx.ink.clearRect(0, 0, ctx.sig.width, ctx.sig.height);
     ctx.$<HTMLButtonElement>('signSubmit').disabled = true;
   }
-  function signaturePoint(e: any) {
+  function signaturePoint(e: PointerEvent): [x: number, y: number] {
     const r = ctx.sig.getBoundingClientRect();
     return [
       THREE.MathUtils.clamp((e.clientX - r.left) / r.width, 0, 1),
@@ -142,10 +145,10 @@ export function createPurchase(ctx: PurchaseContext) {
     ctx.$<HTMLButtonElement>('signSubmit').disabled = !inkReady() || ctx.boardingBusy;
     ctx.$('inkState').textContent = inkReady() ? 'Relâchez pour signer' : ctx.paperInkHint();
   }
-  async function purchase(item: any) {
+  async function purchase(item: ShopKey) {
     if (ctx.purchaseBusy) return;
     const snap = ctx.snap;
-    if (!snap || SHOP[item as keyof typeof SHOP]?.kind === 'placement') return;
+    if (!snap || SHOP[item].kind === 'placement') return;
     ctx.purchaseBusy = true;
     ctx.renderShop();
     try {
