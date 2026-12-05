@@ -14,6 +14,8 @@ import {
 import type { AmmoLoad, Installation, SupplyBalance } from './logistics.ts';
 import type { GroundStructure } from '../defenses/ground-defense-state.ts';
 import { distance } from '../engine/vector.ts';
+import { isKeyOf } from '../engine/net/received.ts';
+import type { HeavyKind } from '../combat/armament.ts';
 
 /** The vehicle fields read and refilled by the paid service. */
 export interface ServicedVehicle {
@@ -66,12 +68,21 @@ export const SERVICE_RATES = Object.freeze({
   missile: 0.5,
 });
 
-export function ammoServiceRate(key: string): number {
-  if (key === 'missile') return SERVICE_RATES.missile;
-  if (key === 'bomb') return SERVICE_RATES.bomb;
-  if (['rocket', 'he', 'ap', 'proximity'].includes(key)) return SERVICE_RATES.shell;
-  return SERVICE_RATES.machineGun;
-}
+/** Price of one round of each heavy weapon (src/combat/armament.ts); the rest are bullets. */
+const HEAVY_ROUND_PRICES: Readonly<Record<HeavyKind, number>> = {
+  rocket: SERVICE_RATES.shell,
+  missile: SERVICE_RATES.missile,
+  proximity: SERVICE_RATES.shell,
+  dcaHeavy: SERVICE_RATES.shell,
+  bomb: SERVICE_RATES.bomb,
+  he: SERVICE_RATES.shell,
+  ap: SERVICE_RATES.shell,
+  antitank: SERVICE_RATES.shell,
+};
+
+/** Price of one round of the supply `key`. */
+const ammoServiceRate = (key: string): number =>
+  isKeyOf(HEAVY_ROUND_PRICES, key) ? HEAVY_ROUND_PRICES[key] : SERVICE_RATES.machineGun;
 
 // No landed/velocity checks: stations work for aircraft in flight.
 function serviceSources(
@@ -229,15 +240,14 @@ export function advancePaidService(
         });
     }
   }
-  // Barricades compete in the same fair, paid allocation as vehicles; the
-  // nearest point of a segment (not just its center) must be within the
-  // spherical service zone. Ruined segments (0 HP) stay ruined, preserving
-  // ground navigation; rebuilding one requires a future explicit action.
+  // Structures with hit points (barricades, turrets, fortifications) compete in the same fair,
+  // paid allocation as vehicles; a wall's nearest point (not just its center) must be within the
+  // spherical service zone. Ruined ones (0 HP) stay ruined, preserving ground navigation;
+  // rebuilding one requires a future explicit action.
   if (elapsedSeconds && structures.length) {
     const sources = serviceSources(installations, fleet);
     for (const wall of structures) {
       if (
-        !['barricade', 'sentry', 'gatling', 'antitank'].includes(wall.kind) ||
         !Number.isFinite(wall.hp) ||
         !Number.isFinite(wall.maxHp) ||
         wall.hp! <= 0 ||
@@ -246,11 +256,11 @@ export function advancePaidService(
         continue;
       if (
         !sources.some(({ position, radius }) =>
-          isTurret(wall.kind) || wall.kind === 'antitank'
+          wall.position
             ? Math.hypot(
-                wall.position![0] - position[0],
+                wall.position[0] - position[0],
                 position[1] - levelOf(wall) - 0.025,
-                wall.position![1] - position[2],
+                wall.position[1] - position[2],
               ) <= radius
             : Math.hypot(
                 distanceToSegment([position[0], position[2]], wall.a!, wall.b!),
