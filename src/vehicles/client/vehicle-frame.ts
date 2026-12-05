@@ -43,7 +43,7 @@ import { availableShell } from '../../combat/armament.ts';
 import { formatDistance } from '../../common/units.ts';
 import { gunnerView } from '../../office/sortie.ts';
 import { headingOf } from '../../economy/airdrop.ts';
-import { heavyDcaMuzzle } from '../../defenses/fixed-dca.ts';
+import { heavyDcaMuzzle, firesBullets } from '../../defenses/fixed-dca.ts';
 import { howitzerMuzzle } from '../../defenses/howitzer-geometry.ts';
 import { isFixedDca } from '../../defenses/fixed-dca.ts';
 import { isPassengerSeat } from '../fleet.ts';
@@ -416,7 +416,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         ctx.localPlayer.shooting =
           ((ctx.controlFocus.active && ctx.mouseFire) || ctx.uiWeaponFire) &&
           (station.ammo ?? 0) >= 1;
-        if (station.kind === 'dcaRapid') {
+        if (firesBullets(station.kind)) {
           ctx.fireRapidDca(
             station,
             gun,
@@ -472,7 +472,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
             if (shot) ctx.action('fixed-dca-fire', { station: index, shot, incarnation });
           }
         }
-      } else if (station.kind === 'dcaRapid') {
+      } else if (firesBullets(station.kind)) {
         ctx.fireRapidDca(station, gun, direction, deltaSeconds, interval, motion.fire, false);
       } else if (
         motion.fire &&

@@ -15,7 +15,7 @@ import {
   type GameWorld,
 } from '../../engine/ecs/ecs.ts';
 import { Durability, Magazine } from '../../common/server/components.ts';
-import { FIXED_DCA, isFixedDca } from '../../defenses/fixed-dca.ts';
+import { FIXED_DCA, isFixedDca, firesBullets } from '../../defenses/fixed-dca.ts';
 import { SHOP, type EquipmentStation } from '../equipment.ts';
 import type { ServicedInstallation } from '../paid-service.ts';
 
@@ -92,7 +92,7 @@ export function installStation(
     slot: stationCount(world),
   });
   if (isFixedDca(kind)) attach(world, entity, Magazine, { ammo: FIXED_DCA[kind].ammo });
-  if (isFixedDca(kind) && FIXED_DCA[kind].rounds === 'bullets')
+  if (firesBullets(kind))
     attach(world, entity, RapidFire, { credit: RAPID_CREDIT, lastShotAt: -Infinity });
 }
 
