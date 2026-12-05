@@ -1,18 +1,15 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { PlacementPoint, ShopKey } from '../equipment.ts';
+import type { PlacementPoint } from '../equipment.ts';
 import type { RoomApi } from '../../engine/net/room-command.ts';
 import type { OwnBodyReport } from '../../office/walk-arena.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
 import { LAYOUTS } from '../../office/layouts.ts';
-import { SHOP } from '../equipment.ts';
 import * as THREE from 'three/webgpu';
 import { activeLayout } from '../../office/layouts.ts';
 import { layoutThumbnail } from '../../office/layouts.ts';
 import { nearVipGuard } from '../../purgatory/purgatory-queue.ts';
-import { purchaseCount } from '../equipment.ts';
-import { shopPrice } from '../equipment.ts';
 import { pilotOf } from '../../player/pilot.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 
@@ -22,7 +19,6 @@ export interface PurchaseContext {
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly api: RoomApi;
   readonly applyLayout: (planId: string) => void;
-  boardingBusy: boolean;
   readonly camera: THREE.PerspectiveCamera;
   readonly canCapture: () => boolean;
   readonly cancelPlacement: () => void;
@@ -75,37 +71,6 @@ export function createPurchase(ctx: PurchaseContext) {
       }),
     );
   }
-  async function purchase(item: ShopKey) {
-    if (ctx.purchaseBusy) return;
-    const snap = ctx.snap;
-    if (!snap || SHOP[item].kind === 'placement') return;
-    ctx.purchaseBusy = true;
-    ctx.renderShop();
-    try {
-      ctx.accept(
-        await ctx.api('buy', {
-          id: ctx.id,
-          item,
-          expectedPrice: shopPrice(item, purchaseCount(snap, item), snap.balance),
-          request:
-            globalThis.crypto?.randomUUID?.() ||
-            Date.now().toString(36) +
-              '-' +
-              Math.random().toString(36).slice(2) +
-              '-' +
-              Math.random().toString(36).slice(2),
-          ground: ctx.groundReport(),
-          position: ctx.placementCandidate,
-        }),
-      );
-      ctx.sound.play('board', ctx.camera.position, { ref: 8 });
-    } catch (error) {
-      ctx.notify((error as Error).message, 4);
-    } finally {
-      ctx.purchaseBusy = false;
-      ctx.renderShop();
-    }
-  }
   function openVipPass() {
     const body = ctx.vipSelf();
     if (!body || body.vip || !nearVipGuard(body) || ctx.vipUI.opened) return false;
@@ -148,7 +113,6 @@ export function createPurchase(ctx: PurchaseContext) {
     }
   }
   return {
-    purchase,
     placePurchased,
     sheetOpen,
     renderPlanPicker,
