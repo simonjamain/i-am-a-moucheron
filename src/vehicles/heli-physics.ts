@@ -1,3 +1,4 @@
+import { scale } from '../engine/vector.ts';
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat';
 import { ACTOR_UNIT, MAP } from '../common/scale.ts';
 import { VEHICLES, type VehicleProfile } from './fleet.ts';
@@ -142,11 +143,11 @@ export function heliSpec(type: string): HeliSpec {
     })),
     parts: g.boxes.map((box) => ({
       name: box.name,
-      half: box.half.map((v) => v * u),
-      at: box.at.map((v) => v * u),
+      half: scale(box.half, u),
+      at: scale(box.at, u),
     })),
-    discs: g.discs.map((disc) => ({ at: disc.at.map((v) => v * u), r: disc.r * u })),
-    com: g.com.map((v) => v * u),
+    discs: g.discs.map((disc) => ({ at: scale(disc.at, u), r: disc.r * u })),
+    com: scale(g.com, u),
     size: {
       span: g.size.span * u,
       length: g.size.length * u,
@@ -247,7 +248,7 @@ export class HeliRig implements DebugRig {
     for (const part of spec.parts)
       this.colliders.push(
         this.physics.world.createCollider(
-          RAPIER.ColliderDesc.cuboid(...(part.half.map((v) => v * K) as [number, number, number]))
+          RAPIER.ColliderDesc.cuboid(...(scale(part.half, K) as [number, number, number]))
             .setTranslation(part.at[0] * K, part.at[1] * K, part.at[2] * K)
             .setDensity(0)
             .setFriction(0.5)
@@ -338,19 +339,19 @@ export class HeliRig implements DebugRig {
     const weight = this.spec.mass * G * K,
       p = this.body.translation(),
       at = [p.x, p.y, p.z],
-      scale = 1 / weight;
+      arrowScale = 1 / weight;
     drawColliders(this.physics.world, [this.body], sink);
     for (const gear of this.debug.gear) {
       sink(gear.origin, gear.end, DEBUG_COLORS.rest);
       if (gear.hit) {
         sink(gear.origin, gear.hit, DEBUG_COLORS.compressed);
         cross(sink, gear.hit, 0.05, DEBUG_COLORS.contact);
-        arrow(sink, gear.hit, gear.load, scale, DEBUG_COLORS.load);
+        arrow(sink, gear.hit, gear.load, arrowScale, DEBUG_COLORS.load);
       }
     }
-    arrow(sink, at, this.debug.thrust, scale, DEBUG_COLORS.thrust);
-    arrow(sink, at, this.debug.drag, scale, DEBUG_COLORS.drag);
-    arrow(sink, at, [0, -weight, 0], scale, DEBUG_COLORS.gravity);
+    arrow(sink, at, this.debug.thrust, arrowScale, DEBUG_COLORS.thrust);
+    arrow(sink, at, this.debug.drag, arrowScale, DEBUG_COLORS.drag);
+    arrow(sink, at, [0, -weight, 0], arrowScale, DEBUG_COLORS.gravity);
     const v = this.body.linvel();
     arrow(sink, at, [v.x, v.y, v.z], 0.1, DEBUG_COLORS.velocity);
     cross(sink, at, 0.06, DEBUG_COLORS.centre);

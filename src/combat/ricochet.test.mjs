@@ -121,8 +121,8 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
   model.position.set(0, 0.5, 0);
   const speed = 100;
   const trail = {
-    m: model,
-    v: new THREE.Vector3(0, -Math.sin(deg(angle)) * speed, -Math.cos(deg(angle)) * speed),
+    tracer: model,
+    velocity: new THREE.Vector3(0, -Math.sin(deg(angle)) * speed, -Math.cos(deg(angle)) * speed),
     life: 3,
     owned,
     projectile: 'mg',
@@ -187,16 +187,16 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
 const skid = fly(6);
 assert.equal(skid.trails.length, 1, 'still flying');
 assert.equal(skid.trail.bounces, 1);
-assert.ok(skid.trail.v.y > 0, 'now going up');
-assert.ok(skid.trail.v.z < 0, 'still going forward');
+assert.ok(skid.trail.velocity.y > 0, 'now going up');
+assert.ok(skid.trail.velocity.z < 0, 'still going forward');
 assert.ok(
-  skid.trail.v.length() < 100 && skid.trail.v.length() > 100 * (1 - SPEED_LOSS),
+  skid.trail.velocity.length() < 100 && skid.trail.velocity.length() > 100 * (1 - SPEED_LOSS),
   'lost speed',
 );
 assert.equal(skid.hits, 0, 'a ricochet does no damage');
 assert.equal(skid.bursts, 1, 'same impact animation');
 assert.equal(skid.sounds, 1, 'and a ricochet sound');
-assert.ok(skid.trail.m.position.y > 0, 'above the surface after the bounce');
+assert.ok(skid.trail.tracer.position.y > 0, 'above the surface after the bounce');
 const steep = fly(40);
 assert.equal(steep.trails.length, 0, 'a steep bullet is stopped as before');
 assert.equal(steep.trail.bounces, 0);
@@ -220,14 +220,19 @@ assert.equal(remoteStop.hits, 0, 'and no damage');
 // A round the shooter reports against a moving surface turns the matching remote tracer.
 const model = new THREE.Object3D();
 const mine = {
-  m: model,
-  v: new THREE.Vector3(0, 0, -50),
+  tracer: model,
+  velocity: new THREE.Vector3(0, 0, -50),
   shooter: 'alice',
   round: 7,
   owned: false,
   bounces: 0,
 };
-const other = { ...mine, m: new THREE.Object3D(), v: new THREE.Vector3(0, 0, -50), round: 8 };
+const other = {
+  ...mine,
+  tracer: new THREE.Object3D(),
+  velocity: new THREE.Vector3(0, 0, -50),
+  round: 8,
+};
 let flashes = 0;
 const skidContext = {
   trails: [mine, other],
@@ -243,14 +248,18 @@ const entry = [7, 1, 1, 2, 3, 0, 10, -5];
 const { applyRemoteSkids } = createRemoteShots(skidContext);
 const apply = (motion) => applyRemoteSkids('alice', motion);
 apply({ skids: [entry] });
-assert.deepEqual(mine.m.position.toArray(), [1, 2, 3]);
-assert.deepEqual(mine.v.toArray(), [0, 10, -5]);
+assert.deepEqual(mine.tracer.position.toArray(), [1, 2, 3]);
+assert.deepEqual(mine.velocity.toArray(), [0, 10, -5]);
 assert.equal(mine.bounces, 1);
-assert.deepEqual(other.v.toArray(), [0, 0, -50], 'another round of the same shooter is untouched');
+assert.deepEqual(
+  other.velocity.toArray(),
+  [0, 0, -50],
+  'another round of the same shooter is untouched',
+);
 apply({ skids: [entry] });
 assert.equal(flashes, 1, 'the same report, repeated in later motion states, applies once');
 apply({ skids: [[7, 1, 9, 9, 9, 9, 9, 9]] });
-assert.deepEqual(mine.m.position.toArray(), [1, 2, 3], 'an older bounce never overwrites');
+assert.deepEqual(mine.tracer.position.toArray(), [1, 2, 3], 'an older bounce never overwrites');
 const { remoteFired } = createRemoteShots({ ...skidContext });
 const fired = (shooter, motion, deltaSeconds) =>
   remoteFired({}, 'pilot', shooter, motion, deltaSeconds, 0.05, true);

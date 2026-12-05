@@ -35,7 +35,7 @@ export class RemoteRounds {
       // Reset (new life, new vehicle) or a long silence: start over, no volley from the past.
       entry.pending = [];
       entry.cooldown = 0;
-    } else for (let n = entry.seen + 1; n <= rounds; n++) entry.pending.push(n);
+    } else for (let round = entry.seen + 1; round <= rounds; round++) entry.pending.push(round);
     entry.seen = rounds;
   }
 

@@ -36,6 +36,7 @@ import { solidTarget } from '../../creatures/insect-hits.ts';
 import { spreadDirection } from '../combat.ts';
 import { stepHeavy } from '../heavy-sim.ts';
 import { pilotOf } from '../../player/pilot.ts';
+import { normalize } from '../../engine/vector.ts';
 
 /** What a defence's rapid fire report gets back: the rounds the server accepted, its ammunition. */
 interface RapidFireReply {
@@ -134,7 +135,11 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     );
     state.rapidCooldown = burst.cooldown;
     state.shotAt = performance.now() + burst.cooldown * 1000;
-    for (let i = 0; i < Math.min(ammo, burst.shots, 8 - (queue?.size || 0)); i++) {
+    for (
+      let shotIndex = 0;
+      shotIndex < Math.min(ammo, burst.shots, 8 - (queue?.size || 0));
+      shotIndex++
+    ) {
       const muzzle = state.muzzles[state.barrel++ % state.muzzles.length];
       const authorization = owned ? { accepted: null, impact: null } : null;
       const shot = ctx.emitBullet(
@@ -248,22 +253,22 @@ export function createCombatFrame(ctx: CombatFrameContext) {
   // Where each player on foot or at a turret stands, for blasts (src/combat/client/explosion.ts).
   function blastPilotPositions() {
     const out = [];
-    for (const p of ctx.snap?.pilots || []) {
-      if (p.life !== 'alive' || p.vehicle_id) continue;
-      const body = ctx.baseArena ? deckWalker(ctx.clientWorld, p.id) : undefined,
+    for (const pilot of ctx.snap?.pilots || []) {
+      if (pilot.life !== 'alive' || pilot.vehicle_id) continue;
+      const body = ctx.baseArena ? deckWalker(ctx.clientWorld, pilot.id) : undefined,
         pos =
-          p.mode === 'turret'
+          pilot.mode === 'turret'
             ? new THREE.Vector3(
-                ctx.stations[p.state.turret].x,
-                ctx.stations[p.state.turret].y + MAP.metres(1),
-                ctx.stations[p.state.turret].z,
+                ctx.stations[pilot.state.turret].x,
+                ctx.stations[pilot.state.turret].y + MAP.metres(1),
+                ctx.stations[pilot.state.turret].z,
               )
             : body
               ? new THREE.Vector3(...Object.values(baseWorld(body))).add(
                   new THREE.Vector3(0, MAP.metres(0.9), 0),
                 )
               : null;
-      if (pos) out.push({ id: p.id, position: pos });
+      if (pos) out.push({ id: pilot.id, position: pos });
     }
     return out;
   }
@@ -283,26 +288,27 @@ export function createCombatFrame(ctx: CombatFrameContext) {
   function solidTargets() {
     if (ctx.frameTargets) return ctx.frameTargets;
     ctx.frameTargets = [];
-    for (const v of ctx.snap?.vehicles || []) {
-      const model = ctx.fleet.modelOf(v.id);
-      const target = model?.visible && solidTarget(THREE, model, { vehicle: v.id });
+    for (const vehicle of ctx.snap?.vehicles || []) {
+      const model = ctx.fleet.modelOf(vehicle.id);
+      const target = model?.visible && solidTarget(THREE, model, { vehicle: vehicle.id });
       if (target) ctx.frameTargets.push(target);
     }
-    for (const p of ctx.snap?.pilots || []) {
-      if (p.id === ctx.id || p.life !== 'alive' || p.vehicle_id) continue;
+    for (const pilot of ctx.snap?.pilots || []) {
+      if (pilot.id === ctx.id || pilot.life !== 'alive' || pilot.vehicle_id) continue;
       const model =
-        p.mode === 'turret'
-          ? ctx.turrets[p.state.turret]?.userData.person
-          : ctx.basePeople.get(p.id);
-      const target = model?.visible && solidTarget(THREE, model, { target: p.id });
+        pilot.mode === 'turret'
+          ? ctx.turrets[pilot.state.turret]?.userData.person
+          : ctx.basePeople.get(pilot.id);
+      const target = model?.visible && solidTarget(THREE, model, { target: pilot.id });
       if (target) ctx.frameTargets.push(target);
     }
     return ctx.frameTargets;
   }
   function stepProjectiles(deltaSeconds: number) {
     ctx.frameTargets = null;
-    const n = Math.max(1, Math.ceil(deltaSeconds * 120));
-    for (let i = 0; i < n; i++) ctx.stepProjectileSlice(deltaSeconds / n);
+    const slices = Math.max(1, Math.ceil(deltaSeconds * 120));
+    for (let sliceIndex = 0; sliceIndex < slices; sliceIndex++)
+      ctx.stepProjectileSlice(deltaSeconds / slices);
     ctx.frameTargets = null;
   }
   function trackTankShots() {
@@ -321,11 +327,10 @@ export function createCombatFrame(ctx: CombatFrameContext) {
       const age = now - record.at;
       if (age > 600) ctx.kickSeen.add(record.shot);
       else {
-        const n = Math.hypot(...record.v) || 1;
         ctx.noteTankShot(
           owner.id,
           record.shot,
-          record.v.map((component) => component / n),
+          normalize(record.v),
           performance.now() - Math.max(0, age),
         );
       }

@@ -19,29 +19,29 @@ export const HUMAN_AERO = Object.freeze({
   canopyTerminal: 5.5,
 });
 export function stepBallisticVelocity(
-  v: Vector3,
+  velocity: Vector3,
   deltaSeconds: number,
   shell = false,
   ratio: number = MAP.ratio,
 ): void {
-  const k = (shell ? BALLISTICS.shell : BALLISTICS.bullet) / ratio;
-  v.y -= REFERENCE.gravity * ratio * deltaSeconds * 0.5;
-  v.multiplyScalar(1 / (1 + k * v.length() * deltaSeconds));
-  v.y -= REFERENCE.gravity * ratio * deltaSeconds * 0.5;
+  const drag = (shell ? BALLISTICS.shell : BALLISTICS.bullet) / ratio;
+  velocity.y -= REFERENCE.gravity * ratio * deltaSeconds * 0.5;
+  velocity.multiplyScalar(1 / (1 + drag * velocity.length() * deltaSeconds));
+  velocity.y -= REFERENCE.gravity * ratio * deltaSeconds * 0.5;
 }
 export function stepFall(body: FallingBody, deltaSeconds: number, ratio: number = MAP.ratio): void {
   const steps = Math.max(1, Math.ceil(deltaSeconds * 240)),
-    h = deltaSeconds / steps,
-    g = HUMAN_AERO.gravity * ratio,
+    stepSeconds = deltaSeconds / steps,
+    gravity = HUMAN_AERO.gravity * ratio,
     vt = (body.parachute ? HUMAN_AERO.canopyTerminal : HUMAN_AERO.terminal) * ratio,
-    k = g / (vt * vt);
-  for (let i = 0; i < steps; i++) {
+    drag = gravity / (vt * vt);
+  for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
     const previous = body.vy;
-    let v = previous - (g * h) / 2;
-    v /= 1 + k * Math.abs(v) * h;
-    v -= (g * h) / 2;
-    body.y += ((previous + v) * h) / 2;
-    body.vy = v;
+    let velocity = previous - (gravity * stepSeconds) / 2;
+    velocity /= 1 + drag * Math.abs(velocity) * stepSeconds;
+    velocity -= (gravity * stepSeconds) / 2;
+    body.y += ((previous + velocity) * stepSeconds) / 2;
+    body.vy = velocity;
   }
 }
 export function toggleParachute(body: FallingBody | null | undefined): boolean {

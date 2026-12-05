@@ -3,12 +3,12 @@ import { heliWeaponOrigin } from '../vehicles/helicopter.ts';
 import { mobileBarrelOrigin, clampProximity } from '../vehicles/mobile-flak.ts';
 import { tankBarrelOrigin } from '../vehicles/tank-view.ts';
 import { MAP } from '../common/scale.ts';
+import { add, addScaled, distance, dot, normalize, scale, subtract } from '../engine/vector.ts';
+import type { Vector } from '../engine/vector.ts';
 import { HEAVY } from './armament.ts';
 import { isBomber } from '../vehicles/fleet.ts';
 import type { HeavyKind } from './armament.ts';
 import type { VehicleType } from '../vehicles/fleet.ts';
-
-type Vec = readonly number[];
 
 /** A heavy projectile's launch, as the room keeps it and its snapshots send it. */
 export interface Launch {
@@ -70,41 +70,36 @@ export interface OrdnanceRequest {
   now: number;
   wave: number;
 }
-export const add = (a: Vec, b: Vec): number[] => a.map((v, i) => v + b[i]);
-const sub = (a: Vec, b: Vec): number[] => a.map((v, i) => v - b[i]);
-const dot = (a: Vec, b: Vec): number => a.reduce((n, v, i) => n + v * b[i], 0);
-export function segmentSphere(a: Vec, b: Vec, centre: Vec, radius: number): number | null {
-  for (let i = 0; i < 3; i++)
-    if (centre[i] + radius < Math.min(a[i], b[i]) || centre[i] - radius > Math.max(a[i], b[i]))
+export function segmentSphere(
+  start: Vector,
+  end: Vector,
+  centre: Vector,
+  radius: number,
+): number | null {
+  for (let axis = 0; axis < 3; axis++)
+    if (
+      centre[axis] + radius < Math.min(start[axis], end[axis]) ||
+      centre[axis] - radius > Math.max(start[axis], end[axis])
+    )
       return null;
-  const d = sub(b, a),
-    m = sub(a, centre),
-    n = dot(d, d);
-  if (n < 1e-16) return dot(m, m) <= radius * radius ? 0 : null;
-  const t = Math.max(0, Math.min(1, -dot(m, d) / n)),
-    p = add(
-      a,
-      d.map((v) => v * t),
-    );
-  return Math.hypot(...sub(p, centre)) <= radius ? t : null;
+  const step = subtract(end, start),
+    fromCentre = subtract(start, centre),
+    stepSquared = dot(step, step);
+  if (stepSquared < 1e-16) return dot(fromCentre, fromCentre) <= radius * radius ? 0 : null;
+  const fraction = Math.max(0, Math.min(1, -dot(fromCentre, step) / stepSquared));
+  return distance(addScaled(start, step, fraction), centre) <= radius ? fraction : null;
 }
 export function integrateOrdnance(projectile: OrdnanceState, deltaSeconds: number): number[] {
   const before = [...projectile.p];
   if (projectile.weapon === 'rocket' || projectile.weapon === 'missile') {
-    projectile.p = add(
-      projectile.p,
-      projectile.v.map((v) => v * deltaSeconds),
-    );
+    projectile.p = addScaled(projectile.p, projectile.v, deltaSeconds);
     projectile.age += deltaSeconds;
     return before;
   }
   projectile.v[1] -= MAP.metres(9.81) * deltaSeconds;
   const drag = 1 / (1 + ((Math.hypot(...projectile.v) * 0.00015) / MAP.ratio) * deltaSeconds);
-  projectile.v = projectile.v.map((v) => v * drag);
-  projectile.p = add(
-    projectile.p,
-    projectile.v.map((v) => v * deltaSeconds),
-  );
+  projectile.v = scale(projectile.v, drag);
+  projectile.p = addScaled(projectile.p, projectile.v, deltaSeconds);
   projectile.age += deltaSeconds;
   return before;
 }
@@ -118,26 +113,23 @@ export function createOrdnance({
   wave,
 }: OrdnanceRequest) {
   const profile = HEAVY[weapon],
-    q = vehicle.state.q;
+    orientation = vehicle.state.q;
   const forward = [
-    -2 * (q[0] * q[2] + q[3] * q[1]),
-    -2 * (q[1] * q[2] - q[3] * q[0]),
-    -(1 - 2 * (q[0] * q[0] + q[1] * q[1])),
+    -2 * (orientation[0] * orientation[2] + orientation[3] * orientation[1]),
+    -2 * (orientation[1] * orientation[2] - orientation[3] * orientation[0]),
+    -(1 - 2 * (orientation[0] * orientation[0] + orientation[1] * orientation[1])),
   ];
-  const n = Math.hypot(...direction) || 1,
-    dir = weapon === 'rocket' ? forward : direction.map((v) => v / n);
-  const p =
+  const aim = weapon === 'rocket' ? forward : normalize(direction);
+  const position =
     weapon === 'bomb'
-      ? vehicle.state.p.map((v, i) => v + (i === 1 ? -MAP.metres(1.5) : 0))
+      ? add(vehicle.state.p, [0, -MAP.metres(1.5), 0])
       : vehicle.type === 'helicopter'
         ? heliWeaponOrigin(vehicle, weapon, vehicle.rocketSide || 1)
         : vehicle.type === 'flaktruck'
-          ? mobileBarrelOrigin(vehicle, dir)
-          : tankBarrelOrigin(vehicle, dir);
-  const v =
-    weapon === 'bomb'
-      ? [...vehicle.state.v]
-      : dir.map((v, i) => v * profile.speed + vehicle.state.v[i]);
+          ? mobileBarrelOrigin(vehicle, aim)
+          : tankBarrelOrigin(vehicle, aim);
+  const velocity =
+    weapon === 'bomb' ? [...vehicle.state.v] : addScaled(vehicle.state.v, aim, profile.speed);
   return {
     shot,
     weapon,
@@ -147,8 +139,8 @@ export function createOrdnance({
     radiusFactor: weapon === 'bomb' && isBomber(vehicle.type) ? 2 : 1,
     shooter,
     occupation: vehicle.copilot === shooter ? vehicle.missileOccupation : undefined,
-    p,
-    v,
+    p: position,
+    v: velocity,
     age: 0,
     at: now,
     updated: now,

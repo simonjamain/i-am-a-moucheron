@@ -1,7 +1,7 @@
 import { ACTOR_UNIT } from '../common/scale.ts';
+import { add, addScaled, dot, normalize, rotate, scale, subtract } from '../engine/vector.ts';
 import { PROJECTILES } from '../combat/projectiles.ts';
 import { VEHICLE_ANCHORS } from './vehicle-anchors.ts';
-import type { Vec3 } from '../common/types.ts';
 
 /** Gunner aim: yaw (any angle, wrapped) and pitch (clamped to the turret range). */
 export interface HeliAim {
@@ -41,17 +41,6 @@ export function stepHeliAim(actual: HeliAim, pending: HeliAim, deltaSeconds: num
   Object.assign(pending, actual);
   return actual;
 }
-export function rotateLocal(q: readonly number[], [x, y, z]: readonly number[]): Vec3 {
-  const [qx, qy, qz, qw] = q,
-    tx = 2 * (qy * z - qz * y),
-    ty = 2 * (qz * x - qx * z),
-    tz = 2 * (qx * y - qy * x);
-  return [
-    x + qw * tx + qy * tz - qz * ty,
-    y + qw * ty + qz * tx - qx * tz,
-    z + qw * tz + qx * ty - qy * tx,
-  ];
-}
 export function heliWeaponOrigin(
   vehicle: { state: { p: readonly number[]; q: readonly number[] } },
   weapon: string,
@@ -60,11 +49,7 @@ export function heliWeaponOrigin(
   // Front of the H2's rocket pods and missile rails, mirrored for side -1.
   const [x, y, z] = VEHICLE_ANCHORS.helicopter[weapon === 'rocket' ? 'rocket' : 'missile'];
   const local = [side * x, y, z];
-  const offset = rotateLocal(
-    vehicle.state.q,
-    local.map((v) => v * ACTOR_UNIT),
-  );
-  return vehicle.state.p.map((v, i) => v + offset[i]);
+  return add(vehicle.state.p, rotate(vehicle.state.q, scale(local, ACTOR_UNIT)));
 }
 // Bounded turn towards the gunner's aim point; no target acquisition.
 export function steerMissile(
@@ -73,28 +58,21 @@ export function steerMissile(
   deltaSeconds: number,
 ): void {
   const speed = Math.hypot(...projectile.v),
-    desired = target.map((v, i) => v - projectile.p[i]);
-  const n = Math.hypot(...desired);
-  if (n < 1e-10 || speed < 1e-10) return;
-  const a = projectile.v.map((v) => v / speed),
-    b = desired.map((v) => v / n);
-  const dot = Math.max(
-      -1,
-      Math.min(
-        1,
-        a.reduce((s, v, i) => s + v * b[i], 0),
-      ),
-    ),
-    angle = Math.acos(dot),
-    step = Math.min(angle, HELI.missileTurn * deltaSeconds);
+    desired = subtract(target, projectile.p);
+  if (Math.hypot(...desired) < 1e-10 || speed < 1e-10) return;
+  const heading = scale(projectile.v, 1 / speed),
+    wanted = normalize(desired);
+  const cosine = Math.max(-1, Math.min(1, dot(heading, wanted))),
+    angle = Math.acos(cosine),
+    turn = Math.min(angle, HELI.missileTurn * deltaSeconds);
   if (angle < 1e-8) return;
-  let ortho = b.map((v, i) => v - a[i] * dot),
-    length = Math.hypot(...ortho);
-  if (length < 1e-9) {
-    ortho = Math.abs(a[0]) < 0.9 ? [0, -a[2], a[1]] : [-a[1], a[0], 0];
-    length = Math.hypot(...ortho);
-  }
-  projectile.v = a.map(
-    (v, i) => (v * Math.cos(step) + (ortho[i] / length) * Math.sin(step)) * speed,
+  // The turn happens in the plane of the heading and the wanted direction.
+  let sideways = addScaled(wanted, heading, -cosine);
+  if (Math.hypot(...sideways) < 1e-9)
+    sideways =
+      Math.abs(heading[0]) < 0.9 ? [0, -heading[2], heading[1]] : [-heading[1], heading[0], 0];
+  projectile.v = scale(
+    addScaled(scale(heading, Math.cos(turn)), normalize(sideways), Math.sin(turn)),
+    speed,
   );
 }

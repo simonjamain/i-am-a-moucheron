@@ -1,5 +1,7 @@
 import { ServerClock } from './server-clock.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
+import { addScaled, distance, dot, lerp, normalize, scale } from '../vector.ts';
+import type { Vector } from '../vector.ts';
 
 /** Scene body relayed with a walking player's motion (scene units). */
 export interface GroundBody {
@@ -77,21 +79,20 @@ export function validMotion(s: any): s is MotionState {
   );
 }
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-function quaternion(a: readonly number[], b: readonly number[], t: number): number[] {
-  let dot = a.reduce((n, v, i) => n + v * b[i], 0),
-    sign = dot < 0 ? -1 : 1;
-  dot = Math.min(1, Math.abs(dot));
-  let x = 1 - t,
-    y = t;
-  if (dot < 0.9995) {
-    const angle = Math.acos(dot),
-      s = Math.sin(angle);
-    x = Math.sin((1 - t) * angle) / s;
-    y = Math.sin(t * angle) / s;
+/** Spherical interpolation between two orientations, along the shorter arc. */
+function slerp(from: Vector, to: Vector, fraction: number): number[] {
+  const alignment = dot(from, to),
+    sign = alignment < 0 ? -1 : 1,
+    cosine = Math.min(1, Math.abs(alignment));
+  let fromWeight = 1 - fraction,
+    toWeight = fraction;
+  if (cosine < 0.9995) {
+    const angle = Math.acos(cosine),
+      sine = Math.sin(angle);
+    fromWeight = Math.sin((1 - fraction) * angle) / sine;
+    toWeight = Math.sin(fraction * angle) / sine;
   }
-  const q = a.map((v, i) => v * x + b[i] * y * sign),
-    n = Math.hypot(...q);
-  return q.map((v) => v / n);
+  return normalize(addScaled(scale(from, fromWeight), to, toWeight * sign));
 }
 // Remote motion is drawn a little in the past, between two real samples.
 // With `captured` (sender clock at capture), samples are placed at their
@@ -162,7 +163,7 @@ export class MotionTrack {
     if (last && time <= last.time) time = last.time + 0.01;
     if (
       last &&
-      (Math.hypot(...state.p.map((v, i) => v - last.state.p[i])) > this.teleportDistance ||
+      (distance(state.p, last.state.p) > this.teleportDistance ||
         !!state.soul !== !!last.state.soul ||
         state.hp <= 0 !== last.state.hp <= 0)
     )
@@ -214,13 +215,9 @@ export class MotionTrack {
         prev = list.at(-2) || latest,
         dt = Math.min(0.15, Math.max(0, (target - latest.time) / 1000)),
         state = structuredClone(latest.state);
-      state.p = state.p.map((v, i) => v + state.v[i] * dt);
+      state.p = addScaled(state.p, state.v, dt);
       if (latest.time > prev.time)
-        state.q = quaternion(
-          prev.state.q,
-          latest.state.q,
-          1 + (dt * 1000) / (latest.time - prev.time),
-        );
+        state.q = slerp(prev.state.q, latest.state.q, 1 + (dt * 1000) / (latest.time - prev.time));
       if (state.ground) {
         state.ground.body.x += state.ground.body.vx * dt;
         state.ground.body.z += state.ground.body.vz * dt;
@@ -236,9 +233,9 @@ export class MotionTrack {
     const t =
         b.time === a.time ? 0 : Math.max(0, Math.min(1, (target - a.time) / (b.time - a.time))),
       s = structuredClone(a.state);
-    s.p = s.p.map((v, i) => mix(v, b.state.p[i], t));
-    s.q = quaternion(a.state.q, b.state.q, t);
-    s.v = s.v.map((v, i) => mix(v, b.state.v[i], t));
+    s.p = lerp(s.p, b.state.p, t);
+    s.q = slerp(a.state.q, b.state.q, t);
+    s.v = lerp(s.v, b.state.v, t);
     if (
       s.ground &&
       b.state.ground &&

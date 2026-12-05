@@ -112,8 +112,8 @@ export class ReloadHUD {
   update(arcs: readonly ReloadArc[]): void {
     const signature = arcs.map((arc) => arc.weapon).join(':');
     if (signature === this.signature) {
-      this.circles.forEach((circle, i) =>
-        circle.setAttribute('stroke-dasharray', `${arcs[i].progress} 1`),
+      this.circles.forEach((circle, arcIndex) =>
+        circle.setAttribute('stroke-dasharray', `${arcs[arcIndex].progress} 1`),
       );
       return;
     }
@@ -123,13 +123,13 @@ export class ReloadHUD {
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '-48 -48 96 96');
     svg.setAttribute('aria-label', 'Rechargement des armes');
-    for (const [i, arc] of arcs.entries()) {
+    for (const [arcIndex, arc] of arcs.entries()) {
       const circle = document.createElementNS(ns, 'circle');
-      const radius = 19 + i * 5;
+      const radius = 19 + arcIndex * 5;
       circle.setAttribute('r', radius as unknown as string);
       circle.setAttribute('pathLength', '1');
       circle.setAttribute('stroke-dasharray', `${arc.progress} 1`);
-      circle.setAttribute('stroke', ['#d5ef73', '#f4cd81', '#a4e5f4'][i % 3]);
+      circle.setAttribute('stroke', ['#d5ef73', '#f4cd81', '#a4e5f4'][arcIndex % 3]);
       circle.setAttribute('fill', 'none');
       circle.setAttribute('stroke-width', '2');
       circle.setAttribute('transform', 'rotate(-90)');

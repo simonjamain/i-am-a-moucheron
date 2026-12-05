@@ -1,150 +1,153 @@
 import { colliderPoint, colliderBounds, type Collider } from './oriented-collider.ts';
+import { dot, subtract } from '../vector.ts';
+import type { Vector } from '../vector.ts';
 import type { Vec3Like } from '../../common/types.ts';
 
 type Axis = 'x' | 'y' | 'z';
 const AXES: readonly Axis[] = ['x', 'y', 'z'];
 
-/** Entry fraction in [0, 1] of segment a→b into the box, or null when it misses. */
-export function segmentBox(
-  a: readonly number[],
-  b: readonly number[],
-  box: Collider,
-): number | null {
+/** Entry fraction in [0, 1] of segment start→end into the box, or null when it misses. */
+export function segmentBox(start: Vector, end: Vector, box: Collider): number | null {
   if (box.oriented)
-    return segmentBox(colliderPoint(box, a), colliderPoint(box, b), colliderBounds(box));
-  let lo = 0,
-    hi = 1;
-  for (let i = 0; i < 3; i++) {
-    const k = AXES[i],
-      d = b[i] - a[i];
-    if (Math.abs(d) < 1e-12) {
-      if (a[i] < box.min[k] || a[i] > box.max[k]) return null;
+    return segmentBox(colliderPoint(box, start), colliderPoint(box, end), colliderBounds(box));
+  let entry = 0,
+    exit = 1;
+  for (let axis = 0; axis < 3; axis++) {
+    const key = AXES[axis],
+      step = end[axis] - start[axis];
+    if (Math.abs(step) < 1e-12) {
+      if (start[axis] < box.min[key] || start[axis] > box.max[key]) return null;
     } else {
-      let x = (box.min[k] - a[i]) / d,
-        y = (box.max[k] - a[i]) / d;
-      if (x > y) [x, y] = [y, x];
-      lo = Math.max(lo, x);
-      hi = Math.min(hi, y);
-      if (lo > hi) return null;
+      let near = (box.min[key] - start[axis]) / step,
+        far = (box.max[key] - start[axis]) / step;
+      if (near > far) [near, far] = [far, near];
+      entry = Math.max(entry, near);
+      exit = Math.min(exit, far);
+      if (entry > exit) return null;
     }
   }
-  return lo;
+  return entry;
 }
 // Exact swept sphere against an axis-aligned box: piecewise quadratic distance
 // to the box, split at its faces. Unlike expanded AABBs this keeps round corners.
 export function sweptBoxProximity(
-  a: readonly number[],
-  b: readonly number[],
+  start: Vector,
+  end: Vector,
   box: Collider,
   radius: number,
   closest = false,
 ): number | null {
   if (box.oriented)
     return sweptBoxProximity(
-      colliderPoint(box, a),
-      colliderPoint(box, b),
+      colliderPoint(box, start),
+      colliderPoint(box, end),
       colliderBounds(box),
       radius,
       closest,
     );
-  const keys = AXES;
-  for (let i = 0; i < 3; i++) {
-    const key = keys[i];
+  for (let axis = 0; axis < 3; axis++) {
+    const key = AXES[axis];
     if (
-      Math.max(a[i], b[i]) + radius < box.min[key] ||
-      Math.min(a[i], b[i]) - radius > box.max[key]
+      Math.max(start[axis], end[axis]) + radius < box.min[key] ||
+      Math.min(start[axis], end[axis]) - radius > box.max[key]
     )
       return null;
   }
   const cuts = [0, 1],
-    d = b.map((v, i) => v - a[i]);
-  for (let i = 0; i < 3; i++)
-    if (Math.abs(d[i]) > 1e-14)
-      for (const face of [box.min[keys[i]], box.max[keys[i]]]) {
-        const t = (face - a[i]) / d[i];
-        if (t > 0 && t < 1) cuts.push(t);
+    step = subtract(end, start);
+  for (let axis = 0; axis < 3; axis++)
+    if (Math.abs(step[axis]) > 1e-14)
+      for (const face of [box.min[AXES[axis]], box.max[AXES[axis]]]) {
+        const fraction = (face - start[axis]) / step[axis];
+        if (fraction > 0 && fraction < 1) cuts.push(fraction);
       }
-  cuts.sort((x, y) => x - y);
-  for (let k = 0; k < cuts.length - 1; k++) {
-    const lo = cuts[k],
-      hi = cuts[k + 1],
-      mid = (lo + hi) / 2;
-    let A = 0,
-      B = 0,
-      C = -radius * radius;
-    for (let i = 0; i < 3; i++) {
-      const x = a[i] + d[i] * mid,
-        key = keys[i];
-      const face = x < box.min[key] ? box.min[key] : x > box.max[key] ? box.max[key] : null;
+  cuts.sort((first, second) => first - second);
+  for (let cutIndex = 0; cutIndex < cuts.length - 1; cutIndex++) {
+    const pieceStart = cuts[cutIndex],
+      pieceEnd = cuts[cutIndex + 1],
+      middle = (pieceStart + pieceEnd) / 2;
+    // On this piece, squared distance to the box minus radius² is
+    // quadratic × t² + linear × t + constant.
+    let quadratic = 0,
+      linear = 0,
+      constant = -radius * radius;
+    for (let axis = 0; axis < 3; axis++) {
+      const coordinate = start[axis] + step[axis] * middle,
+        key = AXES[axis];
+      const face =
+        coordinate < box.min[key] ? box.min[key] : coordinate > box.max[key] ? box.max[key] : null;
       if (face === null) continue;
-      const m = a[i] - face;
-      A += d[i] * d[i];
-      B += 2 * m * d[i];
-      C += m * m;
+      const offset = start[axis] - face;
+      quadratic += step[axis] * step[axis];
+      linear += 2 * offset * step[axis];
+      constant += offset * offset;
     }
-    const f = (t: number) => (A * t + B) * t + C;
+    const excess = (fraction: number) => (quadratic * fraction + linear) * fraction + constant;
     if (closest) {
       // Distance to a convex box is piecewise quadratic. A zero-distance
       // contact is already optimal; otherwise wait until the minimum is passed.
-      if (A <= 1e-20) {
-        if (C <= -radius * radius + 1e-20) return lo;
+      if (quadratic <= 1e-20) {
+        if (constant <= -radius * radius + 1e-20) return pieceStart;
         continue;
       }
-      const t = Math.max(lo, -B / (2 * A));
-      if (t < hi && f(t) <= 1e-14) return t;
+      const fraction = Math.max(pieceStart, -linear / (2 * quadratic));
+      if (fraction < pieceEnd && excess(fraction) <= 1e-14) return fraction;
       continue;
     }
-    if (f(lo) <= 1e-14) return lo;
-    if (A > 1e-20) {
-      const discriminant = B * B - 4 * A * C;
+    if (excess(pieceStart) <= 1e-14) return pieceStart;
+    if (quadratic > 1e-20) {
+      const discriminant = linear * linear - 4 * quadratic * constant;
       if (discriminant >= 0) {
-        const t = (-B - Math.sqrt(discriminant)) / (2 * A);
-        if (t >= lo - 1e-12 && t <= hi + 1e-12) return Math.max(lo, t);
+        const fraction = (-linear - Math.sqrt(discriminant)) / (2 * quadratic);
+        if (fraction >= pieceStart - 1e-12 && fraction <= pieceEnd + 1e-12)
+          return Math.max(pieceStart, fraction);
       }
     }
   }
-  return closest ? null : segmentBox(a, b, box);
+  return closest ? null : segmentBox(start, end, box);
 }
 // Swept entry time (not closest approach) avoids tunnelling and orders triggers.
 export function sweptSphereProximity(
-  a: readonly number[],
-  b: readonly number[],
+  start: Vector,
+  end: Vector,
   centre: Vec3Like,
   radius: number,
 ): number | null {
-  const d = b.map((v, i) => v - a[i]),
-    m = a.map((v, i) => v - centre[i]);
-  const A = d.reduce((n, v) => n + v * v, 0),
-    B = 2 * d.reduce((n, v, i) => n + v * m[i], 0),
-    C = m.reduce((n, v) => n + v * v, 0) - radius * radius;
-  if (C <= 0) return 0;
-  if (A < 1e-20) return null;
-  const disc = B * B - 4 * A * C;
-  if (disc < 0) return null;
-  const t = (-B - Math.sqrt(disc)) / (2 * A);
-  return t >= 0 && t <= 1 ? t : null;
+  const step = subtract(end, start),
+    fromCentre = subtract(start, centre);
+  const quadratic = dot(step, step),
+    linear = 2 * dot(step, fromCentre),
+    constant = dot(fromCentre, fromCentre) - radius * radius;
+  if (constant <= 0) return 0;
+  if (quadratic < 1e-20) return null;
+  const discriminant = linear * linear - 4 * quadratic * constant;
+  if (discriminant < 0) return null;
+  const fraction = (-linear - Math.sqrt(discriminant)) / (2 * quadratic);
+  return fraction >= 0 && fraction <= 1 ? fraction : null;
 }
 
-// Relative motion can be supplied by subtracting target displacement from b.
+// Relative motion can be supplied by subtracting target displacement from `end`.
 export function closestSphereProximity(
-  a: readonly number[],
-  b: readonly number[],
+  start: Vector,
+  end: Vector,
   centre: Vec3Like,
   size: number,
   radius: number,
 ): number | null {
-  const d = b.map((v, i) => v - a[i]);
-  const m = a.map((v, i) => v - centre[i]);
-  const A = d.reduce((sum, v) => sum + v * v, 0);
-  const distance2 = m.reduce((sum, v) => sum + v * v, 0);
-  if (distance2 <= size * size) return 0;
-  if (A < 1e-20) return null;
-  const contact = sweptSphereProximity(a, b, centre, size);
+  const step = subtract(end, start);
+  const fromCentre = subtract(start, centre);
+  const stepSquared = dot(step, step);
+  if (dot(fromCentre, fromCentre) <= size * size) return 0;
+  if (stepSquared < 1e-20) return null;
+  const contact = sweptSphereProximity(start, end, centre, size);
   if (contact !== null) return contact;
-  const t = Math.max(0, -d.reduce((sum, v, i) => sum + v * m[i], 0) / A);
-  if (t >= 1) return null;
-  const nearest2 = m.reduce((sum, v, i) => sum + (v + t * d[i]) ** 2, 0);
-  if (nearest2 > (size + radius) ** 2) return null;
+  const fraction = Math.max(0, -dot(step, fromCentre) / stepSquared);
+  if (fraction >= 1) return null;
+  const nearestSquared = fromCentre.reduce(
+    (sum, component, axis) => sum + (component + fraction * step[axis]) ** 2,
+    0,
+  );
+  if (nearestSquared > (size + radius) ** 2) return null;
   // A direct contact reaches the minimum surface distance before centre passage.
-  return t;
+  return fraction;
 }

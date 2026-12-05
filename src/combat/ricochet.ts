@@ -1,5 +1,6 @@
 import { MATERIALS, type MaterialId } from '../engine/render/materials.ts';
 import { PROJECTILES, type ProjectileId } from './projectiles.ts';
+import { addScaled, dot, normalize } from '../engine/vector.ts';
 
 /** A projectile ricochets at most this many times; the next eligible contact ends it harmlessly. */
 export const MAX_BOUNCES = 5;
@@ -46,13 +47,13 @@ export function bounce(
   const angle = grazingAngle(direction, normal);
   if (angle > limit) return null;
   if (bounces >= MAX_BOUNCES) return { kind: 'spent', angle };
-  const nl = Math.hypot(...normal),
-    n = [normal[0] / nl, normal[1] / nl, normal[2] / nl] as const,
-    d = (direction[0] * n[0] + direction[1] * n[1] + direction[2] * n[2]) * 2;
-  const out: [number, number, number] = [
-    direction[0] - d * n[0],
-    direction[1] - d * n[1],
-    direction[2] - d * n[2],
-  ];
-  return { kind: 'ricochet', direction: out, speedFactor: 1 - SPEED_LOSS * (angle / limit), angle };
+  // Mirror the direction about the surface.
+  const unitNormal = normalize(normal);
+  const [x, y, z] = addScaled(direction, unitNormal, -2 * dot(direction, unitNormal));
+  return {
+    kind: 'ricochet',
+    direction: [x, y, z],
+    speedFactor: 1 - SPEED_LOSS * (angle / limit),
+    angle,
+  };
 }

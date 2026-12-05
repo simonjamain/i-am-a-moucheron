@@ -8,16 +8,16 @@ export function spreadDirection(
   random: () => number = Math.random,
   angle = 0.003,
 ): THREE.Vector3 {
-  const n = direction.clone().normalize(),
-    right = new THREE.Vector3(0, 1, 0).cross(n);
+  const forward = direction.clone().normalize(),
+    right = new THREE.Vector3(0, 1, 0).cross(forward);
   if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
   right.normalize();
-  const up = n.clone().cross(right),
-    r = Math.sqrt(random()) * Math.tan(angle),
-    a = random() * Math.PI * 2;
-  return n
-    .addScaledVector(right, r * Math.cos(a))
-    .addScaledVector(up, r * Math.sin(a))
+  const up = forward.clone().cross(right),
+    spread = Math.sqrt(random()) * Math.tan(angle),
+    turn = random() * Math.PI * 2;
+  return forward
+    .addScaledVector(right, spread * Math.cos(turn))
+    .addScaledVector(up, spread * Math.sin(turn))
     .normalize();
 }
 // Continuous within bounds: held Shift/Ctrl reaches any distance (issue #102).
@@ -46,13 +46,13 @@ export function diveIntensity(speed: number, forwardY: number, maxSpeed: number)
   );
 }
 interface Particle {
-  p: THREE.Mesh;
-  v: THREE.Vector3;
+  mesh: THREE.Mesh;
+  velocity: THREE.Vector3;
 }
 interface MuzzleEffect {
   kind: 'muzzle';
-  g: THREE.Group;
-  m: THREE.MeshBasicMaterial;
+  group: THREE.Group;
+  material: THREE.MeshBasicMaterial;
   anchor: THREE.Object3D | null;
   direction: THREE.Vector3;
   age: number;
@@ -60,8 +60,8 @@ interface MuzzleEffect {
 }
 interface BlastEffect {
   kind: 'blast';
-  g: THREE.Group;
-  m: THREE.MeshStandardMaterial;
+  group: THREE.Group;
+  material: THREE.MeshStandardMaterial;
   core: THREE.Mesh;
   flash: THREE.MeshBasicMaterial;
   metal: THREE.MeshBasicMaterial;
@@ -87,24 +87,27 @@ export class CombatEffects {
     anchor: THREE.Object3D | null = null,
   ): void {
     const THREE = this.THREE,
-      g = new THREE.Group(),
-      m = new THREE.MeshBasicMaterial({
+      group = new THREE.Group(),
+      material = new THREE.MeshBasicMaterial({
         color: '#fff1a5',
         transparent: true,
         opacity: 0.95,
         depthWrite: false,
       });
-    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(MAP.metres(0.3), 0), m));
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(MAP.metres(0.12), MAP.metres(0.8), 6), m);
+    group.add(new THREE.Mesh(new THREE.OctahedronGeometry(MAP.metres(0.3), 0), material));
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(MAP.metres(0.12), MAP.metres(0.8), 6),
+      material,
+    );
     flame.rotation.x = -Math.PI / 2;
     flame.position.z = -MAP.metres(0.3);
-    g.add(flame);
-    g.position.copy(position);
-    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), direction);
-    this.scene.add(g);
+    group.add(flame);
+    group.position.copy(position);
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), direction);
+    this.scene.add(group);
     this.items.push({
-      g,
-      m,
+      group,
+      material,
       anchor,
       direction: direction.clone(),
       age: 0,
@@ -114,24 +117,24 @@ export class CombatEffects {
     this.followMuzzle(this.items.at(-1) as MuzzleEffect);
     this.trim();
   }
-  followMuzzle(e: MuzzleEffect): void {
-    if (!e.anchor) return;
-    e.anchor.updateWorldMatrix(true, false);
-    e.anchor.getWorldPosition(e.g.position);
+  followMuzzle(effect: MuzzleEffect): void {
+    if (!effect.anchor) return;
+    effect.anchor.updateWorldMatrix(true, false);
+    effect.anchor.getWorldPosition(effect.group.position);
     // The flame leaves along the shot, not along the model node's own axes: a
     // gunner's barrel node is not always oriented like its aim.
-    e.g.quaternion.setFromUnitVectors(new this.THREE.Vector3(0, 0, -1), e.direction);
+    effect.group.quaternion.setFromUnitVectors(new this.THREE.Vector3(0, 0, -1), effect.direction);
   }
   blast(position: THREE.Vector3, radius = MAP.metres(FLAK.radius)): void {
     const THREE = this.THREE,
-      g = new THREE.Group(),
+      group = new THREE.Group(),
       flash = new THREE.MeshBasicMaterial({
         color: '#ffd497',
         transparent: true,
         opacity: 1,
         depthWrite: false,
       }),
-      m = new THREE.MeshStandardMaterial({
+      material = new THREE.MeshStandardMaterial({
         color: '#20251f',
         roughness: 1,
         transparent: true,
@@ -139,18 +142,22 @@ export class CombatEffects {
         depthWrite: false,
       });
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 0.3, 1), flash);
-    g.add(core);
+    group.add(core);
     const smoke: Particle[] = [];
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.39996,
-        v = new THREE.Vector3(Math.cos(a), Math.sin(i * 1.71) * 0.6, Math.sin(a)).normalize();
+    for (let puffIndex = 0; puffIndex < 11; puffIndex++) {
+      const heading = puffIndex * 2.39996,
+        velocity = new THREE.Vector3(
+          Math.cos(heading),
+          Math.sin(puffIndex * 1.71) * 0.6,
+          Math.sin(heading),
+        ).normalize();
       const puff = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(radius * (0.24 + (i % 3) * 0.06), 1),
-        m,
+        new THREE.IcosahedronGeometry(radius * (0.24 + (puffIndex % 3) * 0.06), 1),
+        material,
       );
-      puff.position.copy(v).multiplyScalar(radius * 0.15);
-      g.add(puff);
-      smoke.push({ p: puff, v: v.multiplyScalar(radius * 0.28) });
+      puff.position.copy(velocity).multiplyScalar(radius * 0.15);
+      group.add(puff);
+      smoke.push({ mesh: puff, velocity: velocity.multiplyScalar(radius * 0.28) });
     }
     const shards: Particle[] = [],
       metal = new THREE.MeshBasicMaterial({
@@ -159,20 +166,24 @@ export class CombatEffects {
         opacity: 0.9,
         depthWrite: false,
       });
-    for (let i = 0; i < 20; i++) {
-      const a = i * 2.39996,
-        v = new THREE.Vector3(Math.cos(a), Math.sin(i * 1.37), Math.sin(a))
+    for (let shardIndex = 0; shardIndex < 20; shardIndex++) {
+      const heading = shardIndex * 2.39996,
+        velocity = new THREE.Vector3(
+          Math.cos(heading),
+          Math.sin(shardIndex * 1.37),
+          Math.sin(heading),
+        )
           .normalize()
-          .multiplyScalar(radius * (1.5 + (i % 4) * 0.3)),
-        p = new THREE.Mesh(new THREE.OctahedronGeometry(radius * 0.025, 0), metal);
-      g.add(p);
-      shards.push({ p, v });
+          .multiplyScalar(radius * (1.5 + (shardIndex % 4) * 0.3)),
+        mesh = new THREE.Mesh(new THREE.OctahedronGeometry(radius * 0.025, 0), metal);
+      group.add(mesh);
+      shards.push({ mesh, velocity });
     }
-    g.position.copy(position);
-    this.scene.add(g);
+    group.position.copy(position);
+    this.scene.add(group);
     this.items.push({
-      g,
-      m,
+      group,
+      material,
       core,
       flash,
       metal,
@@ -188,42 +199,44 @@ export class CombatEffects {
   trim(): void {
     while (this.items.length > 40) this.remove(this.items[0]);
   }
-  remove(e: Effect): void {
-    this.scene.remove(e.g);
-    e.g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-    e.m.dispose();
-    if (e.kind === 'blast') {
-      e.flash.dispose();
-      e.metal.dispose();
+  remove(effect: Effect): void {
+    this.scene.remove(effect.group);
+    effect.group.traverse((node) => (node as THREE.Mesh).geometry?.dispose());
+    effect.material.dispose();
+    if (effect.kind === 'blast') {
+      effect.flash.dispose();
+      effect.metal.dispose();
     }
-    this.items.splice(this.items.indexOf(e), 1);
+    this.items.splice(this.items.indexOf(effect), 1);
   }
   update(deltaSeconds: number, _camera?: unknown): void {
-    for (const e of [...this.items]) {
-      if (e.kind === 'muzzle') this.followMuzzle(e);
-      e.age += deltaSeconds;
-      const t = e.age / e.life;
-      if (t >= 1) {
-        this.remove(e);
+    for (const effect of [...this.items]) {
+      if (effect.kind === 'muzzle') this.followMuzzle(effect);
+      effect.age += deltaSeconds;
+      const progress = effect.age / effect.life;
+      if (progress >= 1) {
+        this.remove(effect);
         continue;
       }
-      e.m.opacity =
-        e.kind === 'muzzle' ? (1 - t) * 0.95 : Math.min(1, e.age * 8) * 0.8 * Math.pow(1 - t, 0.7);
-      if (e.kind === 'blast') {
-        e.flash.opacity = Math.max(0, 1 - e.age / 0.13);
-        e.core.visible = e.age < 0.16;
-        e.core.scale.setScalar(1 + e.age * 8);
-        e.metal.opacity = Math.max(0, 1 - e.age / 3.5);
-        for (const c of e.smoke) {
-          c.p.position.addScaledVector(c.v, deltaSeconds);
-          c.p.position.y += MAP.metres(0.4) * deltaSeconds;
-          c.p.scale.setScalar(0.7 + Math.min(2.2, e.age * 0.7));
+      effect.material.opacity =
+        effect.kind === 'muzzle'
+          ? (1 - progress) * 0.95
+          : Math.min(1, effect.age * 8) * 0.8 * Math.pow(1 - progress, 0.7);
+      if (effect.kind === 'blast') {
+        effect.flash.opacity = Math.max(0, 1 - effect.age / 0.13);
+        effect.core.visible = effect.age < 0.16;
+        effect.core.scale.setScalar(1 + effect.age * 8);
+        effect.metal.opacity = Math.max(0, 1 - effect.age / 3.5);
+        for (const puff of effect.smoke) {
+          puff.mesh.position.addScaledVector(puff.velocity, deltaSeconds);
+          puff.mesh.position.y += MAP.metres(0.4) * deltaSeconds;
+          puff.mesh.scale.setScalar(0.7 + Math.min(2.2, effect.age * 0.7));
         }
-        for (const shard of e.shards) {
-          shard.v.y -= MAP.metres(9.81) * deltaSeconds;
-          shard.v.multiplyScalar(Math.exp(-0.8 * deltaSeconds));
-          shard.p.position.addScaledVector(shard.v, deltaSeconds);
-          shard.p.rotation.x += deltaSeconds * 5;
+        for (const shard of effect.shards) {
+          shard.velocity.y -= MAP.metres(9.81) * deltaSeconds;
+          shard.velocity.multiplyScalar(Math.exp(-0.8 * deltaSeconds));
+          shard.mesh.position.addScaledVector(shard.velocity, deltaSeconds);
+          shard.mesh.rotation.x += deltaSeconds * 5;
         }
       }
     }

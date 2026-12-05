@@ -28,14 +28,14 @@ export interface ExplosionContext {
 
 export function createExplosion(
   ctx: ExplosionContext,
-): (b: FlyingRound, point: THREE.Vector3) => void {
-  function explosion(b: FlyingRound, point: THREE.Vector3): void {
+): (round: FlyingRound, point: THREE.Vector3) => void {
+  function explosion(round: FlyingRound, point: THREE.Vector3): void {
     const radius = MAP.metres(FLAK.lightRadius);
-    ctx.reportSkyHits(b.shot, ctx.skyBlastHits(point, radius));
+    ctx.reportSkyHits(round.shot, ctx.skyBlastHits(point, radius));
     ctx.combatEffects.blast(point, radius);
-    ctx.effectSeen.add(b.shot);
+    ctx.effectSeen.add(round.shot);
     ctx.sound.play('crash', point, { ref: 22 });
-    ctx.action('blast', { shot: b.shot, p: point.toArray(), radius });
+    ctx.action('blast', { shot: round.shot, p: point.toArray(), radius });
     const exposed = (position: THREE.Vector3): boolean => {
       const delta = position.clone().sub(point),
         length = delta.length();
@@ -48,7 +48,7 @@ export function createExplosion(
     };
     for (const [enemy, insect] of ctx.insects) {
       if (
-        b.wave !== ctx.snap?.wave ||
+        round.wave !== ctx.snap?.wave ||
         ctx.localKills.has(enemy) ||
         insect.position.distanceTo(point) > radius ||
         !exposed(insect.position)
@@ -57,21 +57,25 @@ export function createExplosion(
       ctx.damageEnemy(
         enemy,
         blastDamage(insect.position.distanceTo(point), radius),
-        b.shot + ':' + enemy,
+        round.shot + ':' + enemy,
         insect.position,
       );
     }
-    for (const v of ctx.snap?.vehicles || []) {
-      const g = ctx.fleet.modelOf(v.id);
-      if (!g?.visible) continue;
-      const damage = blastDamage(g.position.distanceTo(point), radius);
-      if (damage && exposed(g.position))
-        ctx.action('friendly-hit', { vehicle: v.id, shot: b.shot + ':' + v.id, amount: damage });
+    for (const vehicle of ctx.snap?.vehicles || []) {
+      const model = ctx.fleet.modelOf(vehicle.id);
+      if (!model?.visible) continue;
+      const damage = blastDamage(model.position.distanceTo(point), radius);
+      if (damage && exposed(model.position))
+        ctx.action('friendly-hit', {
+          vehicle: vehicle.id,
+          shot: round.shot + ':' + vehicle.id,
+          amount: damage,
+        });
     }
     for (const { id, position } of ctx.pilotPositions()) {
       const amount = blastDamage(position.distanceTo(point), radius);
       if (amount && exposed(position))
-        ctx.action('friendly-hit', { target: id, shot: b.shot + ':' + id, amount });
+        ctx.action('friendly-hit', { target: id, shot: round.shot + ':' + id, amount });
     }
   }
   return explosion;

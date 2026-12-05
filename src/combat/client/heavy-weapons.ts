@@ -231,29 +231,33 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     for (const localKill of ctx.localKills) kills.add(localKill);
     const roster = ctx.currentRoster(),
       cache = new Map<number, ReturnType<typeof swarmFrame>>();
-    const pose = (v: VehicleRecord) => {
-      const pilot = v.seats.find((seat) => seat.seat === 'pilot')?.pilot;
+    const pose = (vehicle: VehicleRecord) => {
+      const pilot = vehicle.seats.find((seat) => seat.seat === 'pilot')?.pilot;
       const motion =
         pilot === ctx.id && ctx.localPlayer.seat === 'pilot'
           ? { p: ctx.me.position.toArray(), q: ctx.me.quaternion.toArray() }
           : pilot
-            ? ctx.remoteMotion(pilotOf(ctx.snap, pilot) || { id: pilot, state: v.state })
-            : v.state;
-      return { id: v.id, type: v.type, state: { p: motion.p, q: motion.q, hp: v.state.hp } };
+            ? ctx.remoteMotion(pilotOf(ctx.snap, pilot) || { id: pilot, state: vehicle.state })
+            : vehicle.state;
+      return {
+        id: vehicle.id,
+        type: vehicle.type,
+        state: { p: motion.p, q: motion.q, hp: vehicle.state.hp },
+      };
     };
     const players: { id: string; p: number[] }[] = [];
-    for (const p of ctx.snap?.pilots || []) {
-      if (p.life !== 'alive' || p.vehicle_id) continue;
-      if (p.mode === 'turret') {
-        const station = ctx.snap?.equipment[p.state?.turret];
+    for (const pilot of ctx.snap?.pilots || []) {
+      if (pilot.life !== 'alive' || pilot.vehicle_id) continue;
+      if (pilot.mode === 'turret') {
+        const station = ctx.snap?.equipment[pilot.state?.turret];
         if (station)
-          players.push({ id: p.id, p: [station.x, station.y + MAP.metres(1), station.z] });
+          players.push({ id: pilot.id, p: [station.x, station.y + MAP.metres(1), station.z] });
         continue;
       }
-      const body = ctx.baseArena ? walkerOfPlayer(ctx.clientWorld, OnDeck, p.id) : undefined;
+      const body = ctx.baseArena ? walkerOfPlayer(ctx.clientWorld, OnDeck, pilot.id) : undefined;
       if (!body) continue;
-      const w = baseWorld(body);
-      players.push({ id: p.id, p: [w.x, w.y + MAP.metres(0.9), w.z] });
+      const position = baseWorld(body);
+      players.push({ id: pilot.id, p: [position.x, position.y + MAP.metres(0.9), position.z] });
     }
     return {
       // Boxes and props (their triangles once the decor world exists), in Rapier (solid-query.ts).
@@ -282,8 +286,8 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
           ? ctx.weaponDirection().toArray()
           : null,
       missileLost: (projectile) => {
-        const v = ctx.snap?.vehicles.find((vehicle) => vehicle.id === projectile.vehicle);
-        return !v || v.state.hp <= 0;
+        const launcher = ctx.snap?.vehicles.find((vehicle) => vehicle.id === projectile.vehicle);
+        return !launcher || launcher.state.hp <= 0;
       },
     };
   }

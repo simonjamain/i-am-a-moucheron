@@ -26,17 +26,17 @@ export function nearestWeaponMuzzle(
     ...(model.userData.muzzles || []),
   ];
   for (const turret of (model.userData.turrets || []) as THREE.Object3D[]) {
-    const u = turret.userData;
-    candidates.push(...(u.muzzles || [u.muzzle, u.coaxMuzzle]).filter(Boolean));
+    const data = turret.userData;
+    candidates.push(...(data.muzzles || [data.muzzle, data.coaxMuzzle]).filter(Boolean));
   }
   model.updateWorldMatrix(true, true);
   let nearest: THREE.Object3D | null = null,
     distance = Infinity;
   for (const node of new Set(candidates)) {
-    const d = node.getWorldPosition(new THREE.Vector3()).distanceToSquared(position);
-    if (d < distance) {
+    const distanceSquared = node.getWorldPosition(new THREE.Vector3()).distanceToSquared(position);
+    if (distanceSquared < distance) {
       nearest = node;
-      distance = d;
+      distance = distanceSquared;
     }
   }
   return nearest;

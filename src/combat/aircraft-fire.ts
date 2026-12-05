@@ -139,7 +139,7 @@ export class AircraftFire {
       retryAt: 0,
     });
     // Full batches flush immediately; short bursts are coalesced for 50 ms.
-    if (this.queue.filter((e) => !e.sending && e.retryAt <= this.now()).length >= 32)
+    if (this.queue.filter((entry) => !entry.sending && entry.retryAt <= this.now()).length >= 32)
       this.scheduleFlush(0, true);
     else this.scheduleFlush(this.interval);
     return true;
@@ -159,7 +159,9 @@ export class AircraftFire {
     if (!unsent.length) return;
     const current = this.now();
     const ready = unsent.some((entry) => entry.retryAt <= current);
-    const retryDelay = ready ? 0 : Math.max(0, Math.min(...unsent.map((e) => e.retryAt)) - current);
+    const retryDelay = ready
+      ? 0
+      : Math.max(0, Math.min(...unsent.map((entry) => entry.retryAt)) - current);
     const wait = Math.max(delay, retryDelay);
     if (this.timer !== null) {
       if (!expedite) return;

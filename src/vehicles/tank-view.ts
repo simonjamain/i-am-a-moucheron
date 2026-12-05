@@ -1,6 +1,6 @@
 import { ACTOR_UNIT } from '../common/scale.ts';
+import { add, addScaled, conjugate, rotate, scale, subtract } from '../engine/vector.ts';
 import { vehicleUnit } from './fleet.ts';
-import { rotateLocal } from './helicopter.ts';
 import { VEHICLE_ANCHORS } from './vehicle-anchors.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../common/types.ts';
@@ -65,16 +65,13 @@ export function tankBarrelOrigin(
 ): number[] {
   const { gunPivot, gunLength, turretPivot } = VEHICLE_ANCHORS.tank;
   const unit = vehicleUnit('tank');
-  const q = vehicle.state.q;
-  const local = rotateLocal([-q[0], -q[1], -q[2], q[3]], direction);
+  const orientation = vehicle.state.q;
+  const local = rotate(conjugate(orientation), direction);
   const yaw = Math.atan2(-local[0], -local[2]),
     sin = Math.sin(yaw),
     cos = Math.cos(yaw);
-  const [x, y, z] = gunPivot.map((v, i) => v - turretPivot[i]);
+  const [x, y, z] = subtract(gunPivot, turretPivot);
   const swung = [x * cos + z * sin, y, -x * sin + z * cos];
-  const offset = rotateLocal(
-    q,
-    swung.map((v, i) => (v + turretPivot[i]) * unit),
-  );
-  return vehicle.state.p.map((v, i) => v + offset[i] + direction[i] * gunLength * unit);
+  const offset = rotate(orientation, scale(add(swung, turretPivot), unit));
+  return addScaled(add(vehicle.state.p, offset), direction, gunLength * unit);
 }

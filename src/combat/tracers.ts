@@ -148,7 +148,7 @@ export class TracerPool {
     color: THREE.ColorRepresentation | null | undefined = TRACER_COLOR,
     shell = false,
   ): Tracer | null {
-    let model = this.free.find((m) => m.userData.shell === shell);
+    let model = this.free.find((candidate) => candidate.userData.shell === shell);
     if (model) this.free.splice(this.free.indexOf(model), 1);
     else {
       if (this.all.size >= this.limit) {
@@ -278,13 +278,13 @@ export function advanceShotTrace(
   now: number,
   camera: THREE.PerspectiveCamera,
 ): boolean {
-  const d = trace.userData as TracerData & ShotTraceData;
+  const data = trace.userData as TracerData & ShotTraceData;
   const travelled = Math.min(
-    d.shotDistance,
-    Math.max(0, ((now - d.born) / 1000) * 820 * d.shotScale),
+    data.shotDistance,
+    Math.max(0, ((now - data.born) / 1000) * 820 * data.shotScale),
   );
-  trace.position.copy(d.shotOrigin).addScaledVector(d.shotDirection, travelled);
-  updateTracer(THREE, trace, d.shotDirection, camera);
-  trace.scale.z = Math.min(11 * d.shotScale, travelled) / d.length;
-  return now < d.until;
+  trace.position.copy(data.shotOrigin).addScaledVector(data.shotDirection, travelled);
+  updateTracer(THREE, trace, data.shotDirection, camera);
+  trace.scale.z = Math.min(11 * data.shotScale, travelled) / data.length;
+  return now < data.until;
 }
