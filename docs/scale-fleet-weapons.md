@@ -53,6 +53,12 @@ hélicoptères. Le char est 20 % plus grand que son dessin (`VEHICLE_SCALE`). Ca
 cinq minutes à plein gaz (`FUEL_SECONDS`, `src/economy/logistics.ts`) ; une panne sèche supprime
 la poussée sans figer le vol.
 
+Ce qui distingue un engin est un champ de sa fiche (`VehicleProfile`, `src/vehicles/fleet.ts`),
+jamais son nom : `ground`, `articulated`, `helicopter`, `support` (sphère de soutien) et `builds`,
+la construction. Le Castor construit derrière lui, depuis la place du pilote (`rear`, V : vue
+tactique) ; le Castor volant largue sous lui, depuis toutes les places (`airdrop`, V : vue
+verticale).
+
 ## Cycle de vie et postes
 
 - **Réserves gratuites.** Chasseur biplan, bombardier biplan et char sont des

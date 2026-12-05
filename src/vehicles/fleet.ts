@@ -50,6 +50,11 @@ export interface VehicleProfile extends FlightProfile {
   helicopter?: boolean;
   /** Mobile support sphere: healing, resupply, repair. */
   support?: boolean;
+  /**
+   * Builds the Castor constructions: behind it, from the pilot's seat (`rear`, V: tactical top
+   * view), or dropped straight below, from every seat (`airdrop`, V: vertical view).
+   */
+  builds?: 'rear' | 'airdrop';
   maxHP?: number;
   /** Multiplier of PILOT_FIRE_INTERVAL for the pilot's gun. */
   gunIntervalFactor?: number;
@@ -203,6 +208,7 @@ export const VEHICLES = {
     gear: 0.8 * ACTOR_UNIT,
     ground: true,
     support: true,
+    builds: 'rear',
   },
   // Castor volant: tandem-rotor logistics helicopter. One pilot and three
   // passengers; any of them can drop every Castor construction except the LEGO
@@ -218,6 +224,7 @@ export const VEHICLES = {
     gear: 0.7 * ACTOR_UNIT,
     helicopter: true,
     support: true,
+    builds: 'airdrop',
     maxHP: 200,
   },
 } satisfies Record<string, VehicleProfile>;
@@ -245,6 +252,9 @@ export const isBomber = (type: string): boolean => type === 'bomber' || type ===
 export const isRotorcraft = (type: string | undefined): boolean =>
   type !== undefined && !!PROFILES[type]?.helicopter;
 export const isSupportVehicle = (type: string): boolean => !!PROFILES[type]?.support;
+/** How a vehicle type builds (`VehicleProfile.builds`), if it does. */
+export const buildsFrom = (type: string | undefined): VehicleProfile['builds'] =>
+  type === undefined ? undefined : PROFILES[type]?.builds;
 export const isPassengerSeat = (seat: string | null | undefined): boolean =>
   /^passenger[1-3]$/.test(seat || '');
 /** A vehicle's hull points; a player on foot (no type) has 100. */

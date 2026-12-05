@@ -26,7 +26,7 @@ interface TurretGun {
   coaxial?: boolean;
 }
 /** How the pilot's gun points: the pilot's turret, the tank's hull gun, or the nose. */
-type PilotAim = 'turret' | 'hullTurret' | 'nose';
+export type PilotAim = 'turret' | 'hullTurret' | 'nose';
 interface PilotGun {
   intervalSeconds: number;
   aim: PilotAim;
@@ -82,6 +82,25 @@ export const VEHICLE_GUNS: Readonly<Record<VehicleType, VehicleGunsSpec>> = {
   },
   flyingcastor: { pilot: nose('flyingcastor') },
 };
+
+const GUNS_BY_TYPE: Readonly<Record<string, VehicleGunsSpec | undefined>> = VEHICLE_GUNS;
+
+/** How the pilot's gun of a vehicle type points (`nose` when it has none). */
+export const pilotAim = (type: string | undefined): PilotAim =>
+  (type === undefined ? undefined : GUNS_BY_TYPE[type]?.pilot?.aim) ?? 'nose';
+
+/** Where a pilot's gun points: along `direction` (a turret), within the hull gun's arc, or the nose. */
+export const aimPilotGun = (
+  THREE: Three,
+  aim: PilotAim,
+  hull: THREE.Quaternion,
+  direction: THREE.Vector3,
+): THREE.Vector3 =>
+  aim === 'turret'
+    ? direction.clone().normalize()
+    : aim === 'hullTurret'
+      ? hullGunDirection(THREE, hull, direction)
+      : new THREE.Vector3(0, 0, -1).applyQuaternion(hull);
 
 interface MountedTurret extends TurretGun {
   mount: THREE.Object3D;
@@ -244,12 +263,14 @@ export function createVehicleGuns(THREE: Three) {
     }
   }
 
+  // Without a received turret direction, the hull gun fires along the nose.
   const pilotDirection = (aim: PilotAim, model: THREE.Object3D, motion: VehicleMotion) =>
-    aim === 'turret'
-      ? directionOf(motion).normalize()
-      : aim === 'hullTurret' && motion.turretDirection
-        ? hullGunDirection(THREE, model.quaternion, directionOf(motion))
-        : forward().applyQuaternion(model.quaternion);
+    aimPilotGun(
+      THREE,
+      aim === 'hullTurret' && !motion.turretDirection ? 'nose' : aim,
+      model.quaternion,
+      directionOf(motion),
+    );
 
   /** The rounds another player fires from the pilot's seat. */
   function pilotGuns(world: GameWorld, deltaSeconds: number, frame: GunsFrame): void {

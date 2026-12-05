@@ -6,7 +6,7 @@ import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { FIXED_DCA, heavyDcaMuzzle } from '../fixed-dca.ts';
 import { HEAVY } from '../../combat/armament.ts';
-import { VEHICLES } from '../../vehicles/fleet.ts';
+import { VEHICLES, buildsFrom } from '../../vehicles/fleet.ts';
 import { baseWorld } from '../../office/base.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { groundCommand } from '../ground-defense-state.ts';
@@ -54,12 +54,14 @@ export const groundMethods = {
       player.life === 'alive' &&
       player.mode === 'flight' &&
       player.seat === 'pilot' &&
-      vehicle?.type === 'castor' &&
+      !!vehicle &&
+      buildsFrom(vehicle.type) === 'rear' &&
       vehicle.state.hp > 0;
     // Castor volant: its pilot and its three passengers drop constructions.
     const airborne =
       player.life === 'alive' &&
-      vehicle?.type === 'flyingcastor' &&
+      !!vehicle &&
+      buildsFrom(vehicle.type) === 'airdrop' &&
       player.seat !== null &&
       vehicle.state.hp > 0;
     requireGame(

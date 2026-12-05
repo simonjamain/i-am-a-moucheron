@@ -38,7 +38,7 @@ import { SEAT_POSTS } from '../seat-posts.ts';
 import { SHOP } from '../../economy/equipment.ts';
 import * as THREE from 'three/webgpu';
 import { TRACER_COLOR } from '../../combat/tracers.ts';
-import { VEHICLES } from '../fleet.ts';
+import { VEHICLES, type VehicleProfile } from '../fleet.ts';
 import { WALK_WORLDS } from '../../common/scale.ts';
 import { aircraftBay } from '../../office/base.ts';
 import { airdropSurface } from '../../economy/airdrop.ts';
@@ -50,7 +50,6 @@ import { exitSpot } from '../../player/exit-spot.ts';
 import { followMoving } from '../../player/camera-follow.ts';
 import { freeSeat } from '../seat-posts.ts';
 import { headingOf } from '../../economy/airdrop.ts';
-import { hullGunDirection } from '../hull-gun.ts';
 import { isFixedDca } from '../../defenses/fixed-dca.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { isRotorcraft } from '../fleet.ts';
@@ -61,6 +60,7 @@ import { skyPassage } from '../../office/sky-passage.ts';
 import { stationAccess } from '../../office/sortie.ts';
 import { stationExit } from '../../office/sortie.ts';
 import { pilotOf } from '../../player/pilot.ts';
+import { aimPilotGun, pilotAim } from '../../combat/client/vehicle-guns.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface BoardingContext {
@@ -285,14 +285,13 @@ export function createBoarding(ctx: BoardingContext) {
     };
   }
   function castorBuilder(): CastorBuilder | null {
+    const vehicle = ctx.localPlayer.vehicle;
+    if (!vehicle || ctx.localPlayer.respawnAt) return null;
+    const profile: VehicleProfile = VEHICLES[vehicle.type];
     // Castor volant: pilot and passengers drop below the helicopter.
-    if (
-      ctx.localPlayer.vehicle?.type === 'flyingcastor' &&
-      !ctx.localPlayer.respawnAt &&
-      ctx.localPlayer.vehicle.state.hp > 0
-    ) {
+    if (profile.builds === 'airdrop' && vehicle.state.hp > 0) {
       const x = ctx.me.position.x,
-        y = ctx.me.position.y - VEHICLES.flyingcastor.gear,
+        y = ctx.me.position.y - profile.gear,
         z = ctx.me.position.z;
       return {
         air: true,
@@ -305,18 +304,13 @@ export function createBoarding(ctx: BoardingContext) {
         parachute: false,
       };
     }
-    if (
-      ctx.localPlayer.vehicle?.type !== 'castor' ||
-      ctx.localPlayer.seat !== 'pilot' ||
-      ctx.localPlayer.respawnAt
-    )
-      return null;
-    const rear = new THREE.Vector3(0, 0, VEHICLES.castor.length * 0.5 * ACTOR_UNIT)
+    if (profile.builds !== 'rear' || ctx.localPlayer.seat !== 'pilot') return null;
+    const rear = new THREE.Vector3(0, 0, profile.length * 0.5 * ACTOR_UNIT)
       .applyQuaternion(ctx.me.quaternion)
       .add(ctx.me.position);
     return {
       x: ctx.me.position.x,
-      y: ctx.me.position.y - VEHICLES.castor.gear,
+      y: ctx.me.position.y - profile.gear,
       z: ctx.me.position.z,
       grounded: ctx.localPlayer.landed,
       parachute: false,
@@ -368,12 +362,11 @@ export function createBoarding(ctx: BoardingContext) {
     );
   }
   function weaponDirection() {
-    if (ctx.localPlayer.vehicle?.type === 'castor' && ctx.localPlayer.seat === 'pilot')
-      return ctx.mouseDirection.clone();
-    if (ctx.localPlayer.vehicle?.type === 'tank' && ctx.localPlayer.seat === 'pilot')
-      return hullGunDirection(THREE, ctx.me.quaternion, ctx.mouseDirection);
-    if (isRotorcraft(ctx.localPlayer.vehicle?.type) && ctx.localPlayer.seat === 'pilot')
-      return new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+    // A plane's pilot aims with the turret aim; a ground vehicle's or a rotorcraft's, its gun.
+    const type = ctx.localPlayer.vehicle?.type,
+      aim = pilotAim(type);
+    if (ctx.localPlayer.seat === 'pilot' && (aim !== 'nose' || isRotorcraft(type)))
+      return aimPilotGun(THREE, aim, ctx.me.quaternion, ctx.mouseDirection);
     const direction = turretDirection(
       crewPostOf(ctx.localPlayer)?.sight === 'chin' ? ctx.heliTurretAim : ctx.turretAim,
     );
