@@ -29,13 +29,18 @@ import { heavyInterval } from '../armament.ts';
 import { heavyReadyAt } from './reload-hud.ts';
 import { swarmFrame } from '../../waves/waves.ts';
 import { pilotOf } from '../../player/pilot.ts';
+import { PROJECTILES } from '../projectiles.ts';
+
+// Neutral shell colours by weapon, identical for every player (issue #106).
+const SHELL_COLORS = Object.fromEntries(
+  Object.entries(PROJECTILES).flatMap(([name, projectile]) =>
+    projectile.color ? [[name, projectile.color]] : [],
+  ),
+);
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface HeavyWeaponsContext {
   readonly clientWorld: GameWorld;
-  readonly SHELL_COLORS: {
-    [key: string]: string;
-  };
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly api: RoomApi;
   /** The office deck's arena, once received. */
@@ -312,7 +317,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
                       8,
                     ),
                 new THREE.MeshBasicMaterial({
-                  color: ctx.SHELL_COLORS[shot.weapon] || ctx.SHELL_COLORS.he,
+                  color: SHELL_COLORS[shot.weapon] || SHELL_COLORS.he,
                 }),
               );
         if (shot.weapon === 'bomb') model.scale.setScalar(MAP.metres(0.8));

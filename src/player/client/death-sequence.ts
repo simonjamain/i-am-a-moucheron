@@ -3,11 +3,12 @@ import type { LocalPlayer } from '../local-player.ts';
 import { MAP } from '../../common/scale.ts';
 import * as THREE from 'three/webgpu';
 
+const DEATH_RISE = 2.6, // seconds of rising
+  DEATH_FADE = 0.7; // seconds of each fade
+
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface DeathSequenceContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly DEATH_FADE: number;
-  readonly DEATH_RISE: number;
   deathSequence: {
     start: number;
     ghost: THREE.Object3D;
@@ -43,7 +44,7 @@ export function createDeathSequence(ctx: DeathSequenceContext) {
       );
       ctx.observationCamera.updateMatrixWorld();
     }
-    let black = Math.max(0, Math.min(1, (elapsedSeconds - ctx.DEATH_RISE) / ctx.DEATH_FADE));
+    let black = Math.max(0, Math.min(1, (elapsedSeconds - DEATH_RISE) / DEATH_FADE));
     if (black >= 1 && !sequence.sent) {
       sequence.sent = true;
       ctx.enterPurgatory();
@@ -51,7 +52,7 @@ export function createDeathSequence(ctx: DeathSequenceContext) {
     // In the purgatory (the soul is there): the fade opens on it.
     if (!ctx.spectating && ctx.localPlayer.respawnAt && ctx.soulBody) {
       sequence.arrived ||= performance.now();
-      black = 1 - (performance.now() - sequence.arrived) / 1000 / ctx.DEATH_FADE;
+      black = 1 - (performance.now() - sequence.arrived) / 1000 / DEATH_FADE;
       if (black <= 0) return ctx.endDeathSequence();
     }
     ctx.$('deathFade').style.opacity = String(Math.max(0, Math.min(1, black)));

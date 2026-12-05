@@ -44,8 +44,9 @@ Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en 
 
 `client.ts` garde l'état de la partie côté navigateur dans un seul objet, `game` : des
 propriétés de données pour ce qui change (snapshot, salle, engins, papiers…), typées par
-`ClientState` (`src/app/client/client-state.ts`), et des accesseurs pour ses constantes et
-ses fonctions, dont le type est déduit. L'état du joueur local (engin, siège, tourelle, à
+`ClientState` (`src/app/client/client-state.ts`), et des accesseurs pour ses fonctions et ses
+objets partagés, dont le type est déduit. Une constante qui ne sert qu'à un module vit dans
+ce module, pas dans `game`. L'état du joueur local (engin, siège, tourelle, à
 pied, points de vie, visées, vues) est dans `localPlayer` (`LocalPlayer`). Ce qui n'a pas
 encore de type porte le nom `Untyped` (`any`), pour qu'on le retrouve.
 
