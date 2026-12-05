@@ -24,7 +24,9 @@ gardent que l'état partagé et le câblage ; le reste vit dans les domaines.
 - **Où mettre un fichier** : dans le domaine dont il porte le comportement ; dans `client/`
   s'il touche au DOM, au rendu ou au son ; dans `common/` seulement s'il sert déjà à au
   moins deux domaines ; dans `engine/` s'il ne sait rien du jeu.
-- **Dépendances** : `engine` n'importe rien du jeu ; un domaine importe `engine`, `common`
+- **Dépendances** : `engine` n'importe du jeu que les types et l'échelle de `common/`
+  (`types.ts`, `scale.ts`), et `vehicleMaxHP` dans la validation du mouvement relayé
+  (`src/engine/net/network.ts`, que l'étape 2 remplace) ; un domaine importe `engine`, `common`
   et, pour l'instant, d'autres domaines (à réduire au fil du découpage) ; rien n'importe
   `app/`, sauf les tests qui font jouer une salle entière (`new Game()`). Le code partagé
   n'importe jamais un dossier `client/` : le serveur l'exécute.

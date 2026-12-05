@@ -1,5 +1,5 @@
 import { vehicleEntry, EXIT_LIFT, VEHICLES, type VehicleRef } from '../vehicles/fleet.ts';
-import type { FootprintQuery } from '../economy/equipment.ts';
+import type { FootprintQuery } from '../engine/physics/solid-query.ts';
 import { MAP, PERSON_HEIGHT, WALKER_RADIUS } from '../common/scale.ts';
 import type { XYZ } from '../common/types.ts';
 

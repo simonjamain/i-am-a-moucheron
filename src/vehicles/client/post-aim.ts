@@ -116,9 +116,9 @@ export function createPostAim(ctx: PostAimContext) {
         ]);
         if (hit && (!next || hit.distance < next.distance)) next = { ...hit, station: index };
       }
-      for (const st of ctx.snap?.groundDefense?.structures || []) {
-        const model = ctx.groundDefenseUI.sentries.get(String(st.id))?.container;
-        if (!model || !isTurret(st.kind) || !upgradeInReach(st, position)) continue;
+      for (const station of ctx.snap?.groundDefense?.structures || []) {
+        const model = ctx.groundDefenseUI.sentries.get(String(station.id))?.container;
+        if (!model || !isTurret(station.kind) || !upgradeInReach(station, position)) continue;
         const sphere = ctx.stationSphere(model);
         const hit = pickPost(origin, direction, [
           {
@@ -128,7 +128,7 @@ export function createPostAim(ctx: PostAimContext) {
           },
         ]);
         if (hit && (!next || hit.distance < next.distance))
-          next = { ...hit, turret: { id: st.id, kind: st.kind }, model };
+          next = { ...hit, turret: { id: station.id, kind: station.kind }, model };
       }
     }
     const key = !next

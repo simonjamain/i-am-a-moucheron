@@ -34,7 +34,7 @@ const SKIN = 0.1; // share of `hover` kept as the controller's contact offset
  * Where people walk: the room's solids in a Rapier world (the floor, the boxes of the shell
  * and constructions, the props' triangles) and Rapier's kinematic character controller to
  * move a capsule through it (sliding along walls, climbing steps, staying on the ground).
- * Gravity, jumps and parachutes stay the game's rules (field-physics.ts); this only answers
+ * Gravity, jumps and parachutes stay the game's rules (src/characters/walker-fall.ts); this only answers
  * "where does the walker end up".
  */
 export class WalkerWorld {

@@ -18,7 +18,7 @@ import { SHOP } from '../../economy/equipment.ts';
 import { baseWorld } from '../../office/base.ts';
 import { bedAccess } from '../../economy/beds.ts';
 import { bedSpawn } from '../../economy/beds.ts';
-import { impactDamage } from '../../engine/physics/field-physics.ts';
+import { impactDamage } from '../../characters/walker-fall.ts';
 import { signLoan } from '../../economy/bank.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { RESUME_MS, clone, type SnapshotOptions } from './game.ts';

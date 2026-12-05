@@ -1,4 +1,4 @@
-import { WALKER_FREEFALL_SPEED, WALKER_JUMP_SPEED } from '../engine/physics/field-physics.ts';
+import { WALKER_FREEFALL_SPEED, WALKER_JUMP_SPEED } from './walker-fall.ts';
 import { clamp } from '../engine/clamp.ts';
 
 /**

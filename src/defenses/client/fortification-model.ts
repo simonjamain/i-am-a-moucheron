@@ -13,11 +13,14 @@ export interface FortificationPlacement {
 // The only occupiable fortification is the anti-materiel howitzer (issue #113):
 // articulated Meshy model at player scale (shared resources), in the same scaled
 // reference coordinates as the fixed DCA.
-export function makeFortificationStation(THREE: Three, st: FortificationPlacement): THREE.Group {
+export function makeFortificationStation(
+  THREE: Three,
+  station: FortificationPlacement,
+): THREE.Group {
   const root = new THREE.Group();
-  root.position.set(st.x, st.y, st.z);
+  root.position.set(station.x, station.y, station.z);
   root.scale.setScalar(MAP.ratio);
-  root.rotation.y = st.angle || 0;
+  root.rotation.y = station.angle || 0;
   const howitzer = createHowitzer(THREE);
   root.add(howitzer.yaw);
   root.userData = {

@@ -28,8 +28,8 @@ export function blockedSegment(from: Vec3Like, to: Vec3Like, ground: boolean = f
   const grid = navigation();
   return (ground ? grid.groundBoxes : grid.boxes).some((box) => {
     if (box.max.y < 0.0001 || (ground && box.min.y > 0.01)) return false;
-    let lo = 0,
-      hi = 1;
+    let low = 0,
+      high = 1;
     for (let axis = 0; axis < 3; axis++) {
       const key = (['x', 'y', 'z'] as const)[axis],
         pad = axis === 1 ? 0 : ground ? groundClearance : clearance;
@@ -42,12 +42,12 @@ export function blockedSegment(from: Vec3Like, to: Vec3Like, ground: boolean = f
         let x = (min - from[axis]) / delta,
           y = (max - from[axis]) / delta;
         if (x > y) [x, y] = [y, x];
-        lo = Math.max(lo, x);
-        hi = Math.min(hi, y);
-        if (lo > hi) return false;
+        low = Math.max(low, x);
+        high = Math.min(high, y);
+        if (low > high) return false;
       }
     }
-    return hi >= 0 && lo <= 1;
+    return high >= 0 && low <= 1;
   });
 }
 // Small deterministic A* floor grid. Corridors are simplified only with a clear

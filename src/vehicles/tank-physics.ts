@@ -99,16 +99,16 @@ const hullPoints = (): Float32Array => {
   const halfWidth = 1 * MU,
     top = 0.5 * MU,
     low = -0.55 * MU,
-    mid = 0 * MU,
+    middle = 0 * MU,
     front = -1.67 * MU,
     rear = 2.15 * MU,
     noseFoot = -1.07 * MU,
     tailFoot = 1.75 * MU;
   const ring: Array<[number, number]> = [
-    [front, mid],
+    [front, middle],
     [front, top],
     [rear, top],
-    [rear, mid],
+    [rear, middle],
     [tailFoot, low],
     [noseFoot, low],
   ];

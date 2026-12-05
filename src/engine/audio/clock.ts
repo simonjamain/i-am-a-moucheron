@@ -8,7 +8,7 @@ export function defaultTimers(): AudioTimers {
     cancelAnimationFrame?: (handle: number) => void;
   };
   const timers: AudioTimers = {
-    setInterval: (callback, ms) => setInterval(callback, ms),
+    setInterval: (callback, milliseconds) => setInterval(callback, milliseconds),
     clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
   };
   if (scope.requestAnimationFrame && scope.cancelAnimationFrame) {

@@ -85,22 +85,22 @@ export class WaveForecastScene {
     }
     if (!snap || !prep || !this.entrances.length) return;
     this.trails.animate(now / 1000);
-    let cmd = (!candidate?.error && candidate?.command) || null;
+    let command = (!candidate?.error && candidate?.command) || null;
     if (
-      cmd?.action === 'repair' ||
-      (cmd?.action === 'remove' &&
+      command?.action === 'repair' ||
+      (command?.action === 'remove' &&
         !snap.groundDefense.structures.some(
-          (structure) => structure.id === cmd!.id && structure.kind === 'barricade',
+          (structure) => structure.id === command!.id && structure.kind === 'barricade',
         ))
     )
-      cmd = null;
+      command = null;
     // While walking, coalesce requests. The expensive navigation grid is built
     // off the render thread; stale snapshots and stale drafts never overwrite it.
     const key = [
       prep.id,
       activeLayout().id,
       snap.groundDefense.navigationRevision,
-      JSON.stringify(cmd || null),
+      JSON.stringify(command || null),
     ].join(':');
     this.key = key;
     if (this.busy || this.rendered === key || now < (this.nextAt || 0)) return;
@@ -118,7 +118,7 @@ export class WaveForecastScene {
       };
     }
     // Keep the colour paired with this exact request, including async replies.
-    this.draft = !!cmd;
+    this.draft = !!command;
     this.busy = true;
     this.nextAt = now + 110;
     this.worker.postMessage({
@@ -126,7 +126,7 @@ export class WaveForecastScene {
       layout: activeLayout().id,
       groups: this.entrances,
       walls: snap.groundDefense.structures.filter((structure) => structure.kind === 'barricade'),
-      command: cmd || null,
+      command: command || null,
     });
   }
   drawMarkers(groups: readonly ForecastGroup[]): void {

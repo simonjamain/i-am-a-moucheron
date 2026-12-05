@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { ACTOR_UNIT as U } from '../../common/scale.ts';
 import { stepWalker } from '../../office/sortie.ts';
-import { jumpWalker } from './field-physics.ts';
+import { jumpWalker } from '../../characters/walker-fall.ts';
 import { OFFICE_FRAME } from '../../office/base.ts';
 import { walkerWorld } from '../../../scripts/walker-harness.mjs';
 

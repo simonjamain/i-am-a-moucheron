@@ -7,7 +7,7 @@ import type { Three } from '../../common/types.ts';
 /** The part of the midge rig the loading screen animates. */
 interface LoadingFly {
   container: THREE.Object3D;
-  animate(ms: number): void;
+  animate(milliseconds: number): void;
 }
 /** The fly's pose when the departure starts. */
 interface Departure {
@@ -20,7 +20,8 @@ const loading = document.getElementById('loading')!;
 let stop = () => {};
 let depart = () => {};
 let visibleSince = performance.now();
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (milliseconds: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
 try {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const [THREE, { createMidgeRig }] = (await Promise.all([
@@ -69,16 +70,16 @@ try {
       };
     };
     visibleSince = performance.now();
-    function frame(ms: number): void {
+    function frame(milliseconds: number): void {
       if (!active) return;
       const aspect = innerWidth / innerHeight;
       renderer.setSize(innerWidth, innerHeight, false);
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
-      const seconds = ms / 1000,
+      const seconds = milliseconds / 1000,
         angle = seconds * 1.1;
       if (exit) {
-        const progress = Math.min(1, Math.max(0, (ms - exit.at) / 1400));
+        const progress = Math.min(1, Math.max(0, (milliseconds - exit.at) / 1400));
         const turn = Math.min(1, progress / 0.3);
         fly.container.quaternion.slerpQuaternions(
           exit.rotation,
@@ -104,7 +105,7 @@ try {
           0.15 * Math.sin(seconds * 2),
         );
       }
-      fly.animate(ms);
+      fly.animate(milliseconds);
       renderer.render(scene, camera);
       requestAnimationFrame(frame);
     }

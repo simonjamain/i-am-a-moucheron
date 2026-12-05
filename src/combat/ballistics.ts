@@ -1,5 +1,5 @@
 import { MAP, REFERENCE } from '../common/scale.ts';
-import { WALKER_FREEFALL_SPEED } from '../engine/physics/field-physics.ts';
+import { WALKER_FREEFALL_SPEED } from '../characters/walker-fall.ts';
 import type { Vector3 } from 'three';
 
 /** A walker's vertical fall state (office metres, m/s). */

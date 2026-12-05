@@ -29,7 +29,7 @@ import { advancePurgatory } from '../purgatory-queue.ts';
 import { deskOccupant } from '../purgatory-queue.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { isStaff } from '../purgatory-queue.ts';
-import { jumpWalker } from '../../engine/physics/field-physics.ts';
+import { jumpWalker } from '../../characters/walker-fall.ts';
 import { saintWindowX } from '../purgatory-queue.ts';
 import { stepWalker } from '../../office/sortie.ts';
 import { walkSpeed } from '../../common/scale.ts';

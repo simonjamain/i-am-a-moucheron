@@ -80,7 +80,7 @@ parachute.
 
 ## Saut, chute et parachute
 
-`src/engine/physics/field-physics.ts` porte la physique verticale du marcheur, en mètres de référence
+`src/characters/walker-fall.ts` porte la physique verticale du marcheur, en mètres de référence
 convertis par `MAP.ratio` : `jumpWalker` lance un saut depuis le sol seulement, sans voile
 (`WALKER_JUMP_SPEED` 4,9 m/s, sommet vers 1,2 m) ; `WALKER_FALL` fixe gravité (9,81), vitesse
 terminale (54 m/s, 5,5 m/s sous voile), gonflement de la voile (0,25 s) et seuils d'impact

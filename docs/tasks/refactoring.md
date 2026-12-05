@@ -94,8 +94,6 @@ appels de dessin, taille des messages), puis optimiser.
 
 - Les champs du protocole JSON gardent des noms courts (`p`, `q`, `v`…) : l'envoi binaire de
   l'étape 2 les remplace.
-- Les pages de `docs/` citent encore des scripts de test supprimés (texte, pas des liens) : à
-  reprendre en touchant leur domaine.
 
 ## Outillage
 

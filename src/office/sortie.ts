@@ -1,12 +1,12 @@
 import type { WalkerShape, WalkerWorld } from '../engine/physics/walker-world.ts';
 import { isFortification } from '../defenses/ground-fortifications.ts';
-import { stepWalkerFall, impactDamage } from '../engine/physics/field-physics.ts';
+import { stepWalkerFall, impactDamage } from '../characters/walker-fall.ts';
 import { MAP, ACTOR_UNIT, REFERENCE } from '../common/scale.ts';
 // Small vehicles keep their original dimensions; furniture uses the enlarged room.
 import { OFFICE_LAYOUT } from './layout.ts';
 import type { Primitives } from '../engine/render/primitives.ts';
 import type * as THREE from 'three/webgpu';
-import type { WalkerBody } from '../engine/physics/field-physics.ts';
+import type { WalkerBody } from '../characters/walker-fall.ts';
 import type { Three, XYZ } from '../common/types.ts';
 import { OFFICE_FRAME } from './base.ts';
 import type { ArenaFrame } from './arena-frame.ts';
@@ -111,7 +111,7 @@ const walkerShape = (radius: number): WalkerShape => ({
 // same person everywhere (ACTOR_UNIT); only the arena's planar axes come from the
 // frame. Ownership stays on the client. Collisions with the room (floor, walls, props,
 // steps) are Rapier's character controller (walker-world.ts); gravity, the jump and the
-// parachute are field-physics.ts.
+// parachute are walker-fall.ts (src/characters/).
 export function stepWalker(
   body: Walker,
   deltaSeconds: number,

@@ -287,13 +287,13 @@ function serveDesk(
   arena: Arena,
   bodies: readonly WalkBody[],
   now: number,
-  ms: number,
+  milliseconds: number,
   owned: (body: WalkBody) => boolean,
 ): void {
   arena.desk = occupant(arena, bodies)?.id ?? null;
   for (const body of bodies) {
     if (owned(body) && body.kind === 'enemy' && body.id === arena.desk) {
-      body.served += ms;
+      body.served += milliseconds;
       if (body.served >= INSECT_SERVICE_MS) {
         body.gone = true;
         arena.desk = null;
@@ -337,11 +337,11 @@ export const PURGATORY_RULES: WalkRules = Object.freeze({
     arena: Arena,
     bodies: readonly WalkBody[],
     now: number,
-    ms: number,
+    milliseconds: number,
     owned: (body: WalkBody) => boolean,
   ): void {
     placeSouls(bodies);
-    serveDesk(arena, bodies, now, ms, owned);
+    serveDesk(arena, bodies, now, milliseconds, owned);
   },
 });
 

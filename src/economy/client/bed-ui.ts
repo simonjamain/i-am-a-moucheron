@@ -235,7 +235,7 @@ export class BedUI<Snapshot extends BedSnapshot = BedSnapshot> {
     this.onClose();
   }
   // Closes now (the game takes over) while the stamped sheet stays a moment on screen.
-  closeLingering(ms: number): void {
+  closeLingering(milliseconds: number): void {
     this.opened = false;
     this.clear();
     this.root.classList.add('leaving');
@@ -245,7 +245,7 @@ export class BedUI<Snapshot extends BedSnapshot = BedSnapshot> {
       this.root.classList.add('hidden');
       this.root.classList.remove('leaving');
       this.keepInk = false;
-    }, ms);
+    }, milliseconds);
   }
   // Really refused: no command is sent; the document closes and must be started again.
   refuse() {

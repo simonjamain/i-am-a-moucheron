@@ -1,3 +1,4 @@
+import type { FootprintQuery } from '../engine/physics/solid-query.ts';
 import { VEHICLES } from '../vehicles/fleet.ts';
 import { FIXED_DCA } from '../defenses/fixed-dca.ts';
 import { MAP } from '../common/scale.ts';
@@ -191,21 +192,6 @@ export interface OccupiedSpot {
   z: number;
   kind?: string;
   clearance?: number;
-}
-/** Footprint of a placement: centre, yaw, local half sizes and headroom (metres). */
-export interface FootprintQuery {
-  x: number;
-  y: number;
-  z: number;
-  angle: number;
-  rx: number;
-  rz: number;
-  height: number;
-  /**
-   * Vehicles rest on uneven decor (keys, fan blades, books): the support is the
-   * highest contact under the hull and the headroom starts a little above it.
-   */
-  rugged?: boolean;
 }
 /** What a placement needs from the solids (SolidQuery, src/engine/physics/solid-query.ts). */
 export interface PlacementGround {

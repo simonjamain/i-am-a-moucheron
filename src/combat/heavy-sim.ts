@@ -329,23 +329,23 @@ function closestPassage(
   tolerance: number,
 ): number[] {
   const at = (fraction: number) => lerp(from, to, fraction);
-  let lo = 0,
-    hi = 1;
+  let low = 0,
+    high = 1;
   for (let iteration = 0; iteration < 24; iteration++) {
-    const m1 = lo + (hi - lo) / 3,
-      m2 = hi - (hi - lo) / 3;
-    if (distance(at(m1)) < distance(at(m2))) hi = m2;
-    else lo = m1;
+    const m1 = low + (high - low) / 3,
+      m2 = high - (high - low) / 3;
+    if (distance(at(m1)) < distance(at(m2))) high = m2;
+    else low = m1;
   }
-  const least = distance(at(lo)) + tolerance;
+  const least = distance(at(low)) + tolerance;
   if (distance(at(1)) <= least) return at(1);
-  hi = 1;
+  high = 1;
   for (let iteration = 0; iteration < 24; iteration++) {
-    const mid = (lo + hi) / 2;
-    if (distance(at(mid)) <= least) lo = mid;
-    else hi = mid;
+    const middle = (low + high) / 2;
+    if (distance(at(middle)) <= least) low = middle;
+    else high = middle;
   }
-  return at(lo);
+  return at(low);
 }
 
 function stepProximity(

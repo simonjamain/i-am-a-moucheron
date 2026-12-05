@@ -47,8 +47,8 @@ export function crowdSeparation(
       rosterIndex = Walk.rosterIndex.get(walker);
     const x = Math.floor(walkerX / CELL),
       z = Math.floor(walkerZ / CELL);
-    let sx = 0,
-      sz = 0;
+    let separationX = 0,
+      separationZ = 0;
     for (let dx = -range; dx <= range; dx++)
       for (let dz = -range; dz <= range; dz++)
         for (const other of grid.get(key(x + dx, z + dz)) || []) {
@@ -74,11 +74,11 @@ export function crowdSeparation(
             vz /= distance;
           }
           const strength = (1 - distance / space) ** 2;
-          sx += vx * strength;
-          sz += vz * strength;
+          separationX += vx * strength;
+          separationZ += vz * strength;
         }
-    const length = Math.max(1, Math.hypot(sx, sz));
-    return [sx / length, sz / length];
+    const length = Math.max(1, Math.hypot(separationX, separationZ));
+    return [separationX / length, separationZ / length];
   };
 }
 

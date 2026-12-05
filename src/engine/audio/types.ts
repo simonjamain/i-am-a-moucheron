@@ -85,7 +85,7 @@ export type PlayOptions<P> = {
 
 /** Timers used by the manager; injectable for tests. */
 export interface AudioTimers {
-  setInterval(callback: () => void, ms: number): unknown;
+  setInterval(callback: () => void, milliseconds: number): unknown;
   clearInterval(handle: unknown): void;
   /** Per-frame callback; missing = spatial updates run on the tick. */
   requestFrame?(callback: () => void): unknown;
