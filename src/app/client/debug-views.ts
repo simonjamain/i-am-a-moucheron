@@ -2,8 +2,8 @@
 // Two local views, independent of the room's debug mode (which restarts the game): the
 // volumes (hit boxes, collision boxes, ranges) and the physics (rigid bodies, springs,
 // forces, see physics-debug.ts). Each button remembers its state in this browser.
-// In debug mode, the tools of debug-tools.ts are drawn here every frame too.
-import type * as THREE from 'three/webgpu';
+// In debug mode, the tools of debug-tools.ts are built here and drawn every frame too.
+import * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { createOffice, OfficeCollider } from '../../office/office.ts';
@@ -11,7 +11,14 @@ import type { FleetView } from '../../vehicles/client/fleet-view.ts';
 import type { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
 import type { SwarmView } from '../../creatures/client/swarm-view.ts';
 import type { WaveEnemy } from '../../waves/waves.ts';
-import type { DebugTools } from './debug-tools.ts';
+import { DebugTools } from './debug-tools.ts';
+import type { PlacementFrame } from '../../defenses/client/placement-frame.ts';
+import type { RoomAction } from '../../engine/net/room-command.ts';
+import type { EnemyType } from '../../common/types.ts';
+import { ENEMY_TYPES } from '../../waves/waves.ts';
+import { SENTRY } from '../../defenses/ground-sentry.ts';
+import { speciesSymbols } from '../../waves/wave-forecast-scene.ts';
+import { MAP } from '../../common/scale.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
 
 export interface DebugViewsContext {
@@ -24,7 +31,11 @@ export interface DebugViewsContext {
   readonly colliders: readonly OfficeCollider[];
   readonly fleet: FleetView;
   readonly swarm: SwarmView;
-  readonly debugTools: DebugTools;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly action: RoomAction;
+  readonly notify: (message: string, seconds?: number) => void;
+  readonly aimPlacement: PlacementFrame['aimPlacement'];
+  readonly captureMouse: () => Promise<void>;
   readonly insectBoxes: () => InsectHitboxes | null;
   readonly currentRoster: () => WaveEnemy[];
   readonly localEnemyDamage: ReadonlyMap<number, number>;
@@ -34,6 +45,36 @@ const VIEW_BUTTONS = { volumes: 'viewVolumes', physics: 'viewPhysics' } as const
 type View = keyof typeof VIEW_BUTTONS;
 
 export function createDebugViews(ctx: DebugViewsContext) {
+  const debugTools = new DebugTools({
+    THREE,
+    scene: ctx.scene,
+    document,
+    camera: ctx.camera,
+    command: (body) => ctx.action('lab', { epoch: ctx.snap?.base.epoch, ...body }),
+    notify: ctx.notify,
+    aimSurface: () => {
+      const origin = ctx.camera.getWorldPosition(new THREE.Vector3());
+      const point = ctx.aimPlacement(
+        origin,
+        origin,
+        ctx.camera.getWorldDirection(new THREE.Vector3()),
+        MAP.metres(1000),
+      );
+      return point && new THREE.Vector3(point.x, point.y, point.z);
+    },
+    closeShop: () => {
+      ctx.$('shop').classList.add('hidden');
+      ctx.captureMouse();
+    },
+    names: Object.fromEntries(
+      Object.entries(ENEMY_TYPES).map(([type, enemy]) => [type, enemy.name]),
+    ) as Record<EnemyType, string>,
+    grounded: Object.fromEntries(
+      Object.entries(ENEMY_TYPES).map(([type, enemy]) => [type, !!enemy.ground]),
+    ) as Record<EnemyType, boolean>,
+    symbols: speciesSymbols,
+    sentryRange: SENTRY.range,
+  });
   const physicsOverlay = new PhysicsOverlay(ctx.THREE, ctx.scene);
   // The enemies' hit volumes ("Volumes" view), drawn from their Rapier world.
   const hitVolumesOverlay = new PhysicsOverlay(ctx.THREE, ctx.scene);
@@ -63,14 +104,14 @@ export function createDebugViews(ctx: DebugViewsContext) {
     const volumesOn = ctx.joined && views.volumes;
     const drivenRig = ctx.fleet.drivenRig();
     physicsOverlay.update(drivenRig ? [drivenRig] : [], ctx.joined && views.physics);
-    if (ctx.debugTools.active && !lab) ctx.debugTools.cancel();
-    else if (ctx.debugTools.active) ctx.debugTools.render();
+    if (debugTools.active && !lab) debugTools.cancel();
+    else if (debugTools.active) debugTools.render();
     const hitboxes = ctx.insectBoxes();
     hitVolumesOverlay.update(volumesOn && hitboxes ? [hitboxes] : [], volumesOn);
-    ctx.debugTools.showRanges(ctx.snap?.groundDefense?.structures, volumesOn);
-    ctx.debugTools.showColliders(ctx.colliders, volumesOn, ctx.office.decorWire);
+    debugTools.showRanges(ctx.snap?.groundDefense?.structures, volumesOn);
+    debugTools.showColliders(ctx.colliders, volumesOn, ctx.office.decorWire);
     if (ctx.snap)
-      ctx.debugTools.showDummyDamage(
+      debugTools.showDummyDamage(
         lab ? ctx.swarm.models : new Map(),
         ctx.currentRoster(),
         (enemyIndex) => ctx.localEnemyDamage.get(enemyIndex) || 0,
@@ -79,5 +120,5 @@ export function createDebugViews(ctx: DebugViewsContext) {
       );
   }
 
-  return { updateDebugViews };
+  return { debugTools, updateDebugViews };
 }
