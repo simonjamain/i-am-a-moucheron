@@ -35,7 +35,7 @@ import { WALKERS } from '../../creatures/walker-batch.ts';
 import { FLYERS, FlyerBatch } from '../../creatures/flyer-batch.ts';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { WalkerWorld } from '../../engine/physics/walker-world.ts';
-import { ReloadHUD, heavyLane } from '../../combat/client/reload-hud.ts';
+import { heavyLane } from '../../combat/client/reload-hud.ts';
 import { installOfficeFog, applyOfficeFog, OFFICE_HAZE } from '../../office/office-fog.ts';
 import { makeFortificationStation } from '../../defenses/client/fortification-model.ts';
 import { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
@@ -65,7 +65,6 @@ import { ContextHUD } from './hud.ts';
 import { AircraftFire, type FireReply } from '../../combat/aircraft-fire.ts';
 import { InsectStatus, insectScale } from '../../creatures/insect-status.ts';
 import { BloodEffects } from '../../creatures/blood-effects.ts';
-import { CONTRACTS, contractKey } from '../../economy/client/contracts.ts';
 import { RewardQueue } from '../../economy/rewards.ts';
 import { stepBallisticVelocity, toggleParachute } from '../../combat/ballistics.ts';
 import { PURGATORY_FRAME, arenaWorld } from '../../office/arena-frame.ts';
@@ -133,7 +132,6 @@ import { EngineSmoke } from '../../vehicles/engine-smoke.ts';
 import { AirRibbons } from '../../vehicles/air-ribbons.ts';
 import { resetTopCursor, TOP_VIEW_HEIGHT, topViewRay } from '../../vehicles/castor-top-view.ts';
 import { CrashEffects } from '../../vehicles/crash-effects.ts';
-import { MissileExhaust } from '../../combat/missile-exhaust.ts';
 import * as THREE from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
 import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
@@ -262,7 +260,6 @@ const game = withAccessors(state as ClientState, {
   get flushRapidImpacts() { return flushRapidImpacts; },
   get forecastScene() { return forecastScene; },
   get holdZoom() { return holdZoom; },
-  get meTarget() { return meTarget; },
   get mouseCameraQ() { return mouseCameraQ; },
   get observedPurgatory() { return observedPurgatory; },
   get physicalPurgatory() { return physicalPurgatory; },
@@ -363,7 +360,6 @@ const game = withAccessors(state as ClientState, {
   get captureMouse() { return captureMouse; },
   get clearSignature() { return clearSignature; },
   get debugTools() { return debugTools; },
-  get documents() { return documents; },
   get finishBoardingFeedback() { return finishBoardingFeedback; },
   get flightTuningUI() { return flightTuningUI; },
   get groundReport() { return groundReport; },
@@ -413,7 +409,6 @@ const game = withAccessors(state as ClientState, {
   get inHeaven() { return inHeaven; },
   get nextHeavyTime() { return nextHeavyTime; },
   get radar() { return radar; },
-  get reloadHUD() { return reloadHUD; },
   get selfBase() { return selfBase; },
   get topCursor() { return topCursor; },
   get turretAim() { return turretAim; },
@@ -455,7 +450,6 @@ const game = withAccessors(state as ClientState, {
   get localPlayer() { return localPlayer; },
   get localShots() { return localShots; },
   get makeBomb() { return makeBomb; },
-  get missileExhaust() { return missileExhaust; },
   get mouseDirection() { return mouseDirection; },
   get nearestSkyHit() { return nearestSkyHit; },
   get notify() { return notify; },
@@ -1366,12 +1360,6 @@ const {
 } = createEconomyFrame(game);
 $('signSubmit').onclick = submitPaper;
 
-const documents = Object.fromEntries(
-  ['equipment', 'boarding', 'purgatory', 'change', 'exchange-request', 'exchange-accept'].map(
-    (context) => [context, CONTRACTS[contractKey(context)]],
-  ),
-);
-
 // The purgatory's decor: an administration on a cloud (docs/purgatory-scene.md).
 const purgatory = createPurgatoryScene(THREE, {
   box: pm,
@@ -1614,13 +1602,6 @@ function updateCountdown() {
     : 'Lancer la vague maintenant →';
   $<HTMLButtonElement>('start').disabled = !!game.snap.mission_started && !game.snap.preparation;
 }
-const meTarget = {
-  read: () => [...game.me.position.toArray(), ...game.me.quaternion.toArray()],
-  write: (pose: number[]) => {
-    game.me.position.set(pose[0], pose[1], pose[2]);
-    game.me.quaternion.set(pose[3], pose[4], pose[5], pose[6]);
-  },
-};
 const { frame } = createFrame(game);
 
 requestAnimationFrame(frame);
@@ -1699,10 +1680,8 @@ const predictedReadyAt = (vehicle: { id: string }, weapon: string) =>
 // that simulates the hull (its driver, or the room host when nobody drives).
 const gunKicks = new Map<string, number>(),
   kickSeen = new Set();
-const missileExhaust = new MissileExhaust(THREE, scene);
 
 const contextHUD = new ContextHUD($('contextHUD'));
-const reloadHUD = new ReloadHUD($('reloadArcs'));
 const flightTuningUI = new FlightTuningUI({
   root: $('flightSettingsPanel'),
   document,

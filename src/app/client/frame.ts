@@ -104,10 +104,6 @@ export interface FrameContext {
   readonly keys: Record<string, boolean>;
   readonly localPlayer: LocalPlayer;
   me: THREE.Object3D;
-  readonly meTarget: {
-    read: () => number[];
-    write: (pose: number[]) => void;
-  };
   readonly midgeBatch: MidgeBatch;
   readonly mouseCameraQ: THREE.Quaternion;
   readonly mouseDirection: THREE.Vector3;
@@ -157,6 +153,13 @@ export interface FrameContext {
 }
 
 export function createFrame(ctx: FrameContext) {
+  const meTarget = {
+    read: () => [...ctx.me.position.toArray(), ...ctx.me.quaternion.toArray()],
+    write: (pose: number[]) => {
+      ctx.me.position.set(pose[0], pose[1], pose[2]);
+      ctx.me.quaternion.set(pose[3], pose[4], pose[5], pose[6]);
+    },
+  };
   const fpsCounter = createFpsCounter(THREE);
   const meView = new RenderInterpolation();
   function frame(now: number) {
@@ -194,7 +197,7 @@ export function createFrame(ctx: FrameContext) {
       ctx.acc += dt;
       // The vehicle I drive is shown between its last two physics steps (src/engine/net/render-interpolation.ts):
       // the screen's frames and the 120 Hz steps do not line up, and the raw last step stutters.
-      meView.restore(ctx.meTarget);
+      meView.restore(meTarget);
       const smooth =
         !!ctx.localPlayer.vehicle &&
         !ctx.localPlayer.onFoot &&
@@ -202,7 +205,7 @@ export function createFrame(ctx: FrameContext) {
         ctx.localPlayer.seat === 'pilot';
       if (!smooth) meView.reset();
       while (ctx.acc >= 1 / 120) {
-        if (smooth) meView.step(ctx.meTarget, () => ctx.physics(1 / 120));
+        if (smooth) meView.step(meTarget, () => ctx.physics(1 / 120));
         else ctx.physics(1 / 120);
         ctx.acc -= 1 / 120;
       }
@@ -212,7 +215,7 @@ export function createFrame(ctx: FrameContext) {
         !ctx.localPlayer.respawnAt &&
         ctx.localPlayer.vehicle
       )
-        meView.show(ctx.meTarget, ctx.acc * 120);
+        meView.show(meTarget, ctx.acc * 120);
       if (ctx.localPlayer.turret >= 0) {
         ctx.$('crosshair').classList.remove('hidden');
         ctx.$('crosshair').classList.remove('offscreen');
