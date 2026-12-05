@@ -3,7 +3,7 @@ import { levelOf } from './airdrop.ts';
 import { isTurret, turretSpec } from '../defenses/ground-sentry.ts';
 import { FORTIFICATIONS } from '../defenses/ground-fortifications.ts';
 import { distanceToSegment } from '../defenses/ground-defense.ts';
-import { FIXED_DCA } from '../defenses/fixed-dca.ts';
+import { FIXED_DCA, isFixedDca } from '../defenses/fixed-dca.ts';
 import {
   ammoCapacity,
   CASTOR_SERVICE_RADIUS,
@@ -220,7 +220,10 @@ export function advancePaidService(
         (capacity * elapsedSeconds) / SERVICE_SECONDS,
       );
       const cost =
-        quantity * (gun.kind === 'dcaRapid' ? SERVICE_RATES.machineGun : SERVICE_RATES.shell);
+        quantity *
+        (isFixedDca(gun.kind) && FIXED_DCA[gun.kind].rounds === 'bullets'
+          ? SERVICE_RATES.machineGun
+          : SERVICE_RATES.shell);
       if (cost > 0)
         jobs.push({
           cost,

@@ -23,8 +23,6 @@ import type { EngineSmoke } from '../engine-smoke.ts';
 import type { FleetView, Received, SnapshotVehicle } from './fleet-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
-import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { HOWITZER } from '../../defenses/client/howitzer-model.ts';
 import { MAP } from '../../common/scale.ts';
@@ -57,6 +55,7 @@ import { stepHeliAim } from '../helicopter.ts';
 import { tankSight } from '../tank-view.ts';
 import { pilotOf } from '../../player/pilot.ts';
 import { mannedPost } from '../../defenses/client/manned-posts.ts';
+import { mannedGun } from '../../defenses/manned-gun.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface VehicleFrameContext {
@@ -206,9 +205,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         ' ' +
         Math.floor(occupiedStation.ammo ?? 0) +
         '/' +
-        (FORTIFICATIONS[occupiedStation.kind as keyof typeof FORTIFICATIONS]?.ammo ??
-          FIXED_DCA[occupiedStation.kind as keyof typeof FIXED_DCA]?.ammo ??
-          0)
+        (mannedGun(occupiedStation.kind)?.ammo ?? 0)
       : ctx.localPlayer.vehicle
         ? VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].name +
           ' · ' +
@@ -381,12 +378,10 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       const muzzleNode = gun.userData.muzzles[gun.userData.barrel % gun.userData.muzzles.length];
       const muzzle = muzzleNode.getWorldPosition(new THREE.Vector3());
       const interval =
-        (FORTIFICATIONS[station.kind as keyof typeof FORTIFICATIONS]?.interval ??
-          FIXED_DCA[station.kind as keyof typeof FIXED_DCA]?.interval) /
-        (ctx.snap?.balance?.fireRate ?? 1);
+        (mannedGun(station.kind)?.interval ?? 0) / (ctx.snap?.balance?.fireRate ?? 1);
       if (self) {
         if (ctx.controlFocus.active) {
-          if (station.kind === 'dca')
+          if (mannedPost(station.kind).timeFuse)
             ctx.localPlayer.flakRange = advanceFuse(
               ctx.localPlayer.flakRange,
               ctx.keys,

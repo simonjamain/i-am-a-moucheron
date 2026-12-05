@@ -10,8 +10,10 @@ export interface MannedPost {
   readonly controls: string;
   /** What its magazine holds, as the HUD counts it. */
   readonly rounds: string;
-  /** A time fuse, set with the wheel (its controls panel is shown). */
+  /** A time fuse, set with the wheel or [ ] (its controls panel is shown). */
   readonly timeFuse?: true;
+  /** A proximity fuse, set with the wheel. */
+  readonly proximityFuse?: true;
 }
 const ANTI_AIRCRAFT: MannedPost = {
   startPitch: 0.2,
@@ -22,7 +24,12 @@ const ANTI_AIRCRAFT: MannedPost = {
 const MANNED_POSTS: Readonly<Record<string, MannedPost>> = Object.freeze({
   dca: ANTI_AIRCRAFT,
   dcaRapid: { startPitch: 0.2, controls: 'Clic : balles', rounds: 'Balles' },
-  dcaHeavy: { startPitch: 0.2, controls: 'Molette : proximité · Clic : obus', rounds: 'Obus' },
+  dcaHeavy: {
+    startPitch: 0.2,
+    controls: 'Molette : proximité · Clic : obus',
+    rounds: 'Obus',
+    proximityFuse: true,
+  },
   antitank: {
     startPitch: 0.05,
     title: 'Canon lourd',

@@ -14,9 +14,6 @@ import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts
 import type { FleetView } from '../../vehicles/client/fleet-view.ts';
 import type { ContextHUD } from './hud.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import { FIXED_DCA } from '../../defenses/fixed-dca.ts';
-import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
-import { HEAVY } from '../../combat/armament.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import * as THREE from 'three/webgpu';
@@ -38,6 +35,7 @@ import { reloadProgress } from '../../combat/client/reload-hud.ts';
 import { reserveAlerts } from '../../economy/reserve-feedback.ts';
 import { seatReloads } from '../../combat/client/reload-hud.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
+import { mannedGun } from '../../defenses/manned-gun.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface HudFrameContext {
@@ -321,13 +319,7 @@ export function createHudFrame(ctx: HudFrameContext) {
       const station = ctx.stations[ctx.localPlayer.turret],
         gun = ctx.turrets[ctx.localPlayer.turret];
       const duration =
-        ((station?.kind === 'antitank'
-          ? HEAVY.antitank.interval
-          : (FIXED_DCA[station?.kind as keyof typeof FIXED_DCA]?.interval ??
-            FORTIFICATIONS[station?.kind as keyof typeof FORTIFICATIONS]?.interval ??
-            0.09)) *
-          1000) /
-        (ctx.snap?.balance?.fireRate ?? 1);
+        ((mannedGun(station?.kind)?.interval ?? 0.09) * 1000) / (ctx.snap?.balance?.fireRate ?? 1);
       arcs = [
         {
           weapon: station?.kind || 'dca',
