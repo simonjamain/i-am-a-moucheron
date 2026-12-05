@@ -2,7 +2,6 @@
 // accessors to constants and functions. The modules moved out of client.ts read it through
 // their context (docs/code-structure.md). Fields will leave it as their domain becomes ECS
 // entities and components of the client world (docs/ecs.md).
-import type { Pilot } from '../../player/pilot.ts';
 import type { CombatTarget } from '../../combat/client/combat-frame.ts';
 import type { PaperSubmission } from '../../economy/client/economy-frame.ts';
 import type { SeatRequest } from '../../vehicles/room-vehicle.ts';
@@ -90,7 +89,6 @@ export interface ClientState {
   soulArenaRevision: number;
   soulEventSeen: number;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
-  appearanceIndex: { pilots: readonly Pilot[] | undefined | null; byId: Map<string, unknown> };
   // Vehicles and posts
   vehicleBusy: boolean;
   boardingOpen: boolean;

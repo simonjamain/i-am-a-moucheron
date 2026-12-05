@@ -53,7 +53,13 @@ export interface LifeContext {
 /** Where a dead player's frozen camera looks from: the office or the purgatory. */
 export type ObservationRealm = 'office' | 'purgatory';
 
+/** How often a death the server has not acknowledged is sent again, in milliseconds. */
+const DEATH_RETRY_MS = 1500;
+
 export function createLife(ctx: LifeContext) {
+  setInterval(() => {
+    if (ctx.deathPending) submitDeath();
+  }, DEATH_RETRY_MS);
   async function submitDeath() {
     if (!ctx.deathPending) return;
     try {

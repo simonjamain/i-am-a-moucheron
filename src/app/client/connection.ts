@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { LocalMotion } from '../../vehicles/client/boarding.ts';
 import type { JoinReply, RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { RoomCommandError } from '../../engine/net/room-command.ts';
 import type { UdpClientOptions } from '../../engine/net/udp-client.ts';
@@ -49,10 +50,23 @@ export interface ConnectionContext {
   room: string;
   snap: RoomSnapshot | null;
   transport: 'udp' | 'tcp';
-  // Observation and death
+  /** This player's motion, sent to the server every MOTION_SEND_MS. */
+  readonly localMotion: () => LocalMotion;
 }
 
+/** How often this player's motion leaves for the server, in milliseconds. */
+const MOTION_SEND_MS = 50;
+/** How often the connection measures its round trip, in milliseconds. */
+const MEASURE_MS = 2000;
+
 export function createConnection(ctx: ConnectionContext) {
+  setInterval(() => {
+    if (ctx.joined) ctx.peerMotion?.send(ctx.localMotion());
+  }, MOTION_SEND_MS);
+  setInterval(() => {
+    if (ctx.joined) ctx.peerMotion?.measure().catch(() => {});
+  }, MEASURE_MS);
+  addEventListener('pagehide', () => ctx.peerMotion?.leave());
   function track(peer: string): MotionTrack {
     let motion = ctx.motionTracks.get(peer);
     if (!motion) {

@@ -37,10 +37,9 @@ import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { WalkerWorld } from '../../engine/physics/walker-world.ts';
 import { heavyLane } from '../../combat/client/reload-hud.ts';
 import { installOfficeFog, applyOfficeFog, OFFICE_HAZE } from '../../office/office-fog.ts';
-import { makeFortificationStation } from '../../defenses/client/fortification-model.ts';
 import { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
 import { WaveForecastScene, speciesSymbols } from '../../waves/wave-forecast-scene.ts';
-import { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import { createGroundDefenseControls } from '../../defenses/client/ground-defense-controls.ts';
 import { GroundMotionTrack } from '../../creatures/ground-motion.ts';
 import { LabUI } from './lab-ui.ts';
 import { DebugTools } from './debug-tools.ts';
@@ -69,17 +68,7 @@ import { PURGATORY_FRAME, arenaWorld } from '../../office/arena-frame.ts';
 import { updateTracer } from '../../combat/tracers.ts';
 import { wavePlan, ENEMY_TYPES } from '../../waves/waves.ts';
 import type { EnemyType } from '../../waves/waves.ts';
-import {
-  MAP,
-  ACTOR_UNIT,
-  INSECT_SCALE,
-  FLAK,
-  WALK_WORLDS,
-  humanoidScale,
-  walkSpeed,
-} from '../../common/scale.ts';
-import type { WalkWorld } from '../../common/scale.ts';
-import type { XYZ } from '../../common/types.ts';
+import { MAP, ACTOR_UNIT, INSECT_SCALE, FLAK, WALK_WORLDS } from '../../common/scale.ts';
 import { VEHICLES, vehicleUnit } from '../../vehicles/fleet.ts';
 import { AIR_VIEW_HEIGHT } from '../../economy/airdrop.ts';
 import { fuseRange, CombatEffects } from '../../combat/combat.ts';
@@ -91,27 +80,21 @@ import { createRenderer } from '../../engine/render/renderer.ts';
 import { SelectionOutline } from '../../vehicles/post-highlight.ts';
 import { renderInfo } from '../../engine/render/render-info.ts';
 import { createGraphics } from '../../engine/render/graphics.ts';
-import {
-  availableAppearance,
-  turnToward,
-  loadCharacter,
-} from '../../characters/client/character-model.ts';
+import { loadCharacter } from '../../characters/client/character-model.ts';
 import { createAppearancePicker } from '../../characters/client/appearance-picker.ts';
+import { createWalkers } from '../../characters/client/walkers.ts';
 import { MidgeBatch } from '../../creatures/midge-batch.ts';
 import { WalkerBatch } from '../../creatures/walker-batch.ts';
 import { createOffice } from '../../office/office.ts';
-import { baseWorld, aircraftPose, footstepsAudible } from '../../office/base.ts';
+import { createWalkNetwork } from '../../office/client/walk-network.ts';
+import { baseWorld, aircraftPose } from '../../office/base.ts';
 import { GameSound } from '../../sound/client/game-sound.ts';
 import {
   InPurgatory,
   OnDeck,
-  bodyMotion,
   walkerOfPlayer,
   walkersOf,
-  type Arena,
-  type OwnBodyReport,
   type WalkBody,
-  type Realm,
 } from '../../office/walk-arena.ts';
 import {
   clipboardWindow,
@@ -127,7 +110,7 @@ import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { ServiceZones } from '../../economy/service-zones.ts';
 import { EngineSmoke } from '../../vehicles/engine-smoke.ts';
 import { AirRibbons } from '../../vehicles/air-ribbons.ts';
-import { resetTopCursor, TOP_VIEW_HEIGHT, topViewRay } from '../../vehicles/castor-top-view.ts';
+import { resetTopCursor, TOP_VIEW_HEIGHT } from '../../vehicles/castor-top-view.ts';
 import { CrashEffects } from '../../vehicles/crash-effects.ts';
 import * as THREE from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
@@ -188,7 +171,6 @@ const state: Omit<ClientState, 'office'> = {
   boardingBusy: false,
   boardingSelectionBusy: false,
   paperContext: '',
-  appearanceIndex: { pilots: null, byId: new Map() },
   soulArena: null,
   soulArenaRevision: -1,
   soulEventSeen: 0,
@@ -407,6 +389,8 @@ const game = withAccessors(state as ClientState, {
   get radar() { return radar; },
   get selfBase() { return selfBase; },
   get topCursor() { return topCursor; },
+  get cameraPlacement() { return cameraPlacement; },
+  get aimPlacement() { return aimPlacement; },
   get turretAim() { return turretAim; },
   get turrets() { return turrets; },
   get $() { return $; },
@@ -496,18 +480,7 @@ const audioSettings = { volume: 0.55, muted: false };
 const sound = new GameSound(audioSettings);
 const rewardQueue = new RewardQueue(() => sound.play('dollar', camera.position, { ref: 100000 }));
 setInterval(() => rewardQueue.tick(performance.now()), 40);
-for (const event of ['pointerdown', 'keydown'])
-  addEventListener(
-    event,
-    (event) => {
-      if (!document.hidden) sound.unlock();
-    },
-    { capture: true },
-  );
-document.addEventListener('visibilitychange', () => {
-  sound.visibility(document.hidden);
-});
-addEventListener('pagehide', () => sound.close());
+sound.followPage(document);
 const renderer = await createRenderer(THREE, canvas as HTMLCanvasElement);
 const postSelection = new SelectionOutline(THREE, renderer);
 
@@ -764,20 +737,7 @@ const airView = () =>
   localPlayer.airViewOn && localPlayer.vehicle?.type === 'flyingcastor' && !localPlayer.respawnAt;
 
 const basePeople = new Map<string, THREE.Object3D>();
-// Appearance a pilot picked on the home screen, drawn once its model is loaded
-// (the default meanwhile; humanoid models swap in place when it arrives).
-function appearanceOf(pilotId: string | null) {
-  const pilots = game.snap?.pilots;
-  if (game.appearanceIndex.pilots !== pilots)
-    game.appearanceIndex = {
-      pilots,
-      byId: new Map((pilots || []).map((pilot) => [pilot.id, pilot.appearance])),
-    };
-  return availableAppearance(pilotId === null ? undefined : game.appearanceIndex.byId.get(pilotId));
-}
-function wearAppearance(model: THREE.Object3D | null | undefined, pilotId: string | null) {
-  model?.userData.setAppearance?.(appearanceOf(pilotId));
-}
+const { wearAppearance, makeWalker, walkerYaw, poseWalker, walkerSteps } = createWalkers(game);
 function baseIntent() {
   const intent = soulIntent();
   return { x: intent.x, z: -intent.z };
@@ -870,78 +830,8 @@ const {
 
 canvas.style.touchAction = 'none';
 createInput(game);
-// One person on foot, whatever the world (office or purgatories): same model,
-// size, facing, gait, footsteps and camera, from scale.ts WALK_WORLDS.
-function makeWalker(entity: string, world: WalkWorld) {
-  const model = humanoid(entity === game.id ? '#d5ef73' : '#8bc9d6', false, appearanceOf(entity));
-  model.scale.setScalar(humanoidScale(world));
-  model.userData.walkWorld = world;
-  return model;
-}
-function walkerYaw(world: WalkWorld, face: number) {
-  return world.mirrorZ ? Math.PI - face : face;
-}
-// Turns the model toward the body's facing and plays its animation; returns the
-// ground speed in m/s. `state`: { falling, parachute } (character-model.ts).
-function poseWalker(
-  model: THREE.Object3D,
-  body: WalkBody,
-  deltaSeconds: number,
-  state: object = {},
-) {
-  const world = model.userData.walkWorld;
-  wearAppearance(model, body.entity);
-  model.rotation.y = turnToward(model.rotation.y, walkerYaw(world, body.face || 0), deltaSeconds);
-  const speed = walkSpeed(world, body);
-  model.userData.animate?.(deltaSeconds, { speed, ...state });
-  return speed;
-}
-const STEP_MIN_SPEED = 1.1, // m/s
-  STEP_STRIDE = 1.76; // metres between two footstep sounds
-function walkerSteps(body: WalkBody, speed: number, at: XYZ, key: string, ref?: number) {
-  if (footstepsAudible(body, speed, STEP_MIN_SPEED))
-    sound.play('step', at, { key, cooldown: Math.max(0.18, STEP_STRIDE / speed), ref });
-}
 
-function groundReport(): OwnBodyReport | null {
-  const [arena, realm] = localPlayer.respawnAt
-    ? [game.soulArena, InPurgatory]
-    : localPlayer.onFoot
-      ? [game.baseArena, OnDeck]
-      : [null, OnDeck];
-  if (!arena) return null;
-  const self = walkerOfPlayer(clientWorld, realm, game.id);
-  if (!self) return null;
-  return {
-    epoch: arena.epoch,
-    body: bodyMotion(self),
-    // The queue's places are a formula everyone computes: only the souls being served or
-    // gone are news.
-    npcs:
-      arena.host === game.id
-        ? walkersOf(clientWorld, realm)
-            .filter((body) => body.kind === 'enemy' && (body.served > 0 || body.gone))
-            .map((body) => bodyMotion(body))
-        : [],
-  };
-}
-/** Other players' bodies take the motion their players last sent (peer motion). */
-function remoteBodies(arena: Arena, scene: 'base' | 'soul') {
-  const realm: Realm = scene === 'soul' ? InPurgatory : OnDeck;
-  for (const body of walkersOf(clientWorld, realm)) {
-    if (body.kind !== 'player' || body.entity === game.id) continue;
-    const state = remoteMotion({ id: body.entity, state: null }),
-      ground = state?.ground;
-    if (ground?.scene === scene && ground.epoch === arena.epoch && ground.body?.id === body.id) {
-      const motion = ground.body;
-      for (const key of ['x', 'z', 'vx', 'vz', 'face', 'y', 'vy'] as const)
-        if (Number.isFinite(motion[key])) body[key] = motion[key];
-      if (motion.input) body.input = motion.input;
-      body.parachute = !!motion.parachute;
-      body.grounded = motion.grounded !== false;
-    }
-  }
-}
+const { groundReport, remoteBodies } = createWalkNetwork(game);
 // Reconnection state (see reconnect()); declared early: networkStatus() reads it.
 
 const serverClock = new ServerClock();
@@ -1079,40 +969,7 @@ const { accept } = createSnapshotAccept(game);
 renderPlanPicker();
 const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse });
 const forecastScene = new WaveForecastScene(THREE, scene, textLabel);
-const groundDefenseUI = new GroundDefenseUI({
-  THREE,
-  scene,
-  document,
-  snapshot: () => game.snap,
-  aim: () => {
-    const builder = castorBuilder();
-    if (!builder) return cameraPlacement(0.24);
-    const ray = castorTopView()
-      ? topViewRay(THREE, camera, topCursor)
-      : { origin: camera.position, direction: camera.getWorldDirection(new THREE.Vector3()) };
-    return aimPlacement(builder, ray.origin, ray.direction, 0.24);
-  },
-  foot: () => {
-    const builder = castorBuilder();
-    if (builder) return builder;
-    const base = selfBase();
-    return base && { ...base, ...baseWorld(base) };
-  },
-  builder: castorBuilder,
-  fortificationModel: (st) => makeFortificationStation(THREE, st),
-  serverNow: () => Date.now() + game.clockOffset,
-  enabled: () => canCapture() && !game.placingEquipment,
-  captureMouse,
-  available: () =>
-    game.joined &&
-    !game.spectating &&
-    !localPlayer.respawnAt &&
-    ((localPlayer.onFoot && !localPlayer.vehicle) || !!castorBuilder()),
-  command: (body) =>
-    action('ground-defense', { epoch: game.snap?.base.epoch, ground: groundReport(), ...body }),
-  notify,
-  releaseMouse,
-});
+const { groundDefenseUI } = createGroundDefenseControls(game);
 mountChangelog({
   dialog: $('changelogDialog'),
   trigger: $('changelogOpen'),
@@ -1148,35 +1005,6 @@ function launchWave() {
 }
 $('start').onclick = launchWave;
 
-// The room's state arrives pushed by the server (src/app/client/connection.ts). Besides its
-// motion, the host of a walking scene reports its NPCs: the souls being served or gone.
-let groundReportPending = false;
-setInterval(async () => {
-  if (!game.joined || game.reconnecting || game.peerMotion?.closed || groundReportPending) return;
-  const report = groundReport();
-  if (!report?.npcs.length) return;
-  groundReportPending = true;
-  try {
-    await api('ground-report', { id: game.id, ground: report });
-  } catch {
-    // The next report repeats it.
-  } finally {
-    groundReportPending = false;
-  }
-}, 100);
-setInterval(() => {
-  if (game.joined) game.peerMotion?.send(localMotion());
-}, 50);
-setInterval(() => {
-  if (game.joined) game.peerMotion?.measure().catch(() => {});
-}, 2000);
-addEventListener('pagehide', () => game.peerMotion?.leave());
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden)
-    for (const arena of [game.baseArena, game.soulArena])
-      if (arena) arena.time = Math.max(arena.time, Date.now() + game.clockOffset);
-});
-
 function notify(message: string, seconds = 2) {
   $('notice').textContent = message;
   game.msgUntil = performance.now() + seconds * 1000;
@@ -1184,9 +1012,6 @@ function notify(message: string, seconds = 2) {
 const { endDeathSequence, submitDeath, respawn, disposeCorpse, freezeObservation } =
   createLife(game);
 
-setInterval(() => {
-  if (game.deathPending) submitDeath();
-}, 1500);
 // Paper dossier state.
 
 $('paperClose').onclick = (event) => {

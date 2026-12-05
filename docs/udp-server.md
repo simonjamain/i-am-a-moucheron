@@ -124,7 +124,7 @@ la connexion.
 
 Les réponses sont découpées en blocs de 12 000 caractères (4 Mio au plus) puis
 réassemblées (`encodeReplyText`, `ReplyAssembler`). L'hôte d'une scène à pied
-(bureau, purgatoire) envoie en plus `ground-report` toutes les 100 ms tant qu'il a des
+(bureau, purgatoire) envoie en plus `ground-report` (`src/office/client/walk-network.ts`) toutes les 100 ms tant qu'il a des
 figurants à signaler (âmes servies ou parties) ; son propre corps passe par `motion-v2`.
 
 ### État poussé
