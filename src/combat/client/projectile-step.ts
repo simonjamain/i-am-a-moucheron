@@ -59,12 +59,12 @@ export interface ProjectileContext {
     far: number,
   ): { target: SkyTarget; distance: number } | null;
   reportSkyHits(shot: string, hits: unknown[]): void;
-  explosion(b: FlyingRound, point: THREE.Vector3): void;
+  explosion(round: FlyingRound, point: THREE.Vector3): void;
   action(path: string, body: object): unknown;
   damageEnemy(...args: unknown[]): void;
   queueRapidImpact(path: string, body: object): unknown;
-  stepBallisticVelocity(v: THREE.Vector3, dt: number, shell?: unknown): void;
-  updateTracer(THREE: Three, m: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
+  stepBallisticVelocity(velocity: THREE.Vector3, dt: number, shell?: unknown): void;
+  updateTracer(THREE: Three, tracer: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
 }
 
 /** One slice of every trail: `step(dt)` with dt the slice length. */
@@ -94,71 +94,76 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
     return null;
   }
   // What a bullet's contact does when it may skid: the effects and the new flight, or null (it hits).
-  function ricochetOf(b: FlyingRound, hit: ProjectileHit, dir: THREE.Vector3) {
+  function ricochetOf(round: FlyingRound, hit: ProjectileHit, dir: THREE.Vector3) {
     const contact = contactOf(hit);
     if (!contact?.normal) return null;
     const normal = contact.normal as unknown as Parameters<typeof bounce>[1];
     const result = bounce(
       dir.toArray(),
       normal,
-      b.projectile,
+      round.projectile,
       contact.material as never,
-      b.bounces,
+      round.bounces,
     );
     if (!result) return null;
     return {
       apply(travelled: number) {
-        ctx.hitEffects.burst(hit.point, ctx.camera, { key: b.shot + ':' + b.bounces });
+        ctx.hitEffects.burst(hit.point, ctx.camera, { key: round.shot + ':' + round.bounces });
         ctx.sound.play('ricochet', hit.point, { ref: 12, cooldown: 0.05, key: 'ricochet' });
-        b.travelled += travelled;
-        b.life -= SLICE_DT;
-        if (result.kind === 'spent') b.life = 0;
+        round.travelled += travelled;
+        round.life -= SLICE_DT;
+        if (result.kind === 'spent') round.life = 0;
         else {
-          const speed = b.v.length() * result.speedFactor;
-          b.v.fromArray(result.direction).normalize().multiplyScalar(speed);
-          const n = new ctx.THREE.Vector3().fromArray(normal).normalize();
-          if (n.dot(dir) > 0) n.negate();
-          b.m.position.copy(hit.point).addScaledVector(n, MAP.metres(0.02));
-          b.bounces++;
-          ctx.updateTracer(ctx.THREE, b.m, b.v.clone().normalize(), ctx.camera);
+          const speed = round.velocity.length() * result.speedFactor;
+          round.velocity.fromArray(result.direction).normalize().multiplyScalar(speed);
+          const outward = new ctx.THREE.Vector3().fromArray(normal).normalize();
+          if (outward.dot(dir) > 0) outward.negate();
+          round.tracer.position.copy(hit.point).addScaledVector(outward, MAP.metres(0.02));
+          round.bounces++;
+          ctx.updateTracer(ctx.THREE, round.tracer, round.velocity.clone().normalize(), ctx.camera);
           // Static surfaces bounce the same way for everyone; a moving one (tank, beetle) is
           // only known here, so the other players are told which round turned where.
-          if (b.owned && b.round && contact.material !== 'decor')
+          if (round.owned && round.round && contact.material !== 'decor')
             ctx.recentSkids.push({
               at: performance.now(),
-              entry: [b.round, b.bounces, ...b.m.position.toArray(), ...b.v.toArray()],
+              entry: [
+                round.round,
+                round.bounces,
+                ...round.tracer.position.toArray(),
+                ...round.velocity.toArray(),
+              ],
             });
         }
-        if (b.life <= 0) {
-          ctx.scene.remove(b.m);
-          b.m.userData.dispose();
-          ctx.trails.splice(ctx.trails.indexOf(b), 1);
+        if (round.life <= 0) {
+          ctx.scene.remove(round.tracer);
+          round.tracer.userData.dispose();
+          ctx.trails.splice(ctx.trails.indexOf(round), 1);
         }
       },
     };
   }
   function stepProjectileSlice(deltaSeconds: number): void {
     SLICE_DT = deltaSeconds;
-    for (let i = ctx.trails.length - 1; i >= 0; i--) {
-      const b = ctx.trails[i],
-        origin = b.m.position.clone();
-      const before = b.v.clone();
-      ctx.stepBallisticVelocity(b.v, deltaSeconds, b.shell);
-      const displacement = before.add(b.v).multiplyScalar(deltaSeconds / 2);
+    for (let trailIndex = ctx.trails.length - 1; trailIndex >= 0; trailIndex--) {
+      const round = ctx.trails[trailIndex],
+        origin = round.tracer.position.clone();
+      const before = round.velocity.clone();
+      ctx.stepBallisticVelocity(round.velocity, deltaSeconds, round.shell);
+      const displacement = before.add(round.velocity).multiplyScalar(deltaSeconds / 2);
       let distance = displacement.length();
       const dir = displacement.normalize();
-      ctx.updateTracer(ctx.THREE, b.m, dir, ctx.camera);
+      ctx.updateTracer(ctx.THREE, round.tracer, dir, ctx.camera);
       let fused = false;
-      if (b.shell && b.travelled + distance >= b.fuse) {
-        distance = Math.max(0, b.fuse - b.travelled);
+      if (round.shell && round.travelled + distance >= round.fuse) {
+        distance = Math.max(0, round.fuse - round.travelled);
         fused = true;
       }
-      if (b.owned && !ctx.respawnAt) {
+      if (round.owned && !ctx.respawnAt) {
         let hit: ProjectileHit | null = null;
         projectileRay.set(origin, dir);
         projectileRay.near = 0;
         projectileRay.far = distance;
-        hit = nearestSolidHit(ctx.THREE, projectileRay, ctx.solidTargets(), b.originVehicle);
+        hit = nearestSolidHit(ctx.THREE, projectileRay, ctx.solidTargets(), round.originVehicle);
         const wallHit = ctx.solidRayHit(projectileRay.ray, distance);
         if (wallHit && (!hit || wallHit.distance < hit.distance))
           hit = {
@@ -178,65 +183,79 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
             : null;
         hit = insect || blocker;
         // Saint Pierre's sky: the queue's souls, Saint Pierre and the guard (src/combat/sky-targets.ts).
-        const soulHit = !b.shell ? ctx.nearestSkyHit(origin, dir, hit?.distance ?? distance) : null;
+        const soulHit = !round.shell
+          ? ctx.nearestSkyHit(origin, dir, hit?.distance ?? distance)
+          : null;
         if (soulHit) {
           const point = origin.clone().addScaledVector(dir, soulHit.distance);
-          ctx.hitEffects.burst(point, ctx.camera, { key: b.shot });
+          ctx.hitEffects.burst(point, ctx.camera, { key: round.shot });
           ctx.sound.play('impact', point, { ref: 12 });
-          ctx.reportSkyHits(b.shot, [
-            [soulHit.target.kind, soulHit.target.key, b.baseDamage ?? 75],
+          ctx.reportSkyHits(round.shot, [
+            [soulHit.target.kind, soulHit.target.key, round.baseDamage ?? 75],
           ]);
-          b.life = 0;
+          round.life = 0;
           hit = null;
           distance = soulHit.distance;
         }
-        const skid = hit && !b.shell ? ricochetOf(b, hit, dir) : null;
+        const skid = hit && !round.shell ? ricochetOf(round, hit, dir) : null;
         if (hit && skid) {
           skid.apply(hit.distance);
           continue;
         }
         if (hit) {
-          if (b.shell) {
-            const impact = shellImpact(hit, b.travelled + hit.distance, MAP.metres(FLAK.minRange));
-            if (impact.kind === 'blast') ctx.explosion(b, hit.point);
+          if (round.shell) {
+            const impact = shellImpact(
+              hit,
+              round.travelled + hit.distance,
+              MAP.metres(FLAK.minRange),
+            );
+            if (impact.kind === 'blast') ctx.explosion(round, hit.point);
             else if (impact.kind === 'direct') {
-              if (hit.id === undefined || b.wave !== ctx.snap?.wave)
+              if (hit.id === undefined || round.wave !== ctx.snap?.wave)
                 ctx.hitEffects.burst(hit.point, ctx.camera);
               if (hit.vehicle || hit.target)
                 ctx.action('friendly-hit', {
                   vehicle: hit.vehicle,
                   target: hit.target,
-                  shot: b.shot,
+                  shot: round.shot,
                   amount: impact.damage,
                 });
-              else if (hit.id !== undefined && b.wave === ctx.snap?.wave)
-                ctx.damageEnemy(hit.id, impact.damage, b.shot, hit.point);
+              else if (hit.id !== undefined && round.wave === ctx.snap?.wave)
+                ctx.damageEnemy(hit.id, impact.damage, round.shot, hit.point);
             } else ctx.hitEffects.burst(hit.point, ctx.camera);
           } else {
             const enemyHit =
               !hit.wall &&
               hit.id !== undefined &&
-              b.wave === ctx.snap?.wave &&
+              round.wave === ctx.snap?.wave &&
               !ctx.localKills.has(hit.id);
-            if (!enemyHit) ctx.hitEffects.burst(hit.point, ctx.camera, { key: b.shot });
+            if (!enemyHit) ctx.hitEffects.burst(hit.point, ctx.camera, { key: round.shot });
             ctx.sound.play('impact', hit.point, { ref: 12 });
-            const report = b.authorization ? ctx.queueRapidImpact : ctx.action;
+            const report = round.authorization ? ctx.queueRapidImpact : ctx.action;
             const apply = () => {
               if (hit.vehicle)
-                report('friendly-hit', { vehicle: hit.vehicle, shot: b.shot, weapon: b.weapon });
+                report('friendly-hit', {
+                  vehicle: hit.vehicle,
+                  shot: round.shot,
+                  weapon: round.weapon,
+                });
               else if (hit.target)
-                report('friendly-hit', { target: hit.target, shot: b.shot, weapon: b.weapon });
-              else if (enemyHit && b.wave === ctx.snap?.wave)
-                ctx.damageEnemy(hit.id, b.baseDamage, b.shot, hit.point, report);
+                report('friendly-hit', {
+                  target: hit.target,
+                  shot: round.shot,
+                  weapon: round.weapon,
+                });
+              else if (enemyHit && round.wave === ctx.snap?.wave)
+                ctx.damageEnemy(hit.id, round.baseDamage, round.shot, hit.point, report);
             };
-            if (b.authorization?.accepted === null) b.authorization.impact = apply;
-            else if (b.authorization?.accepted !== false) apply();
+            if (round.authorization?.accepted === null) round.authorization.impact = apply;
+            else if (round.authorization?.accepted !== false) apply();
           }
-          b.life = 0;
+          round.life = 0;
           fused = false;
-        } else if (fused) ctx.explosion(b, origin.clone().addScaledVector(dir, distance));
+        } else if (fused) ctx.explosion(round, origin.clone().addScaledVector(dir, distance));
       }
-      if (!b.owned && !b.shell) {
+      if (!round.owned && !round.shell) {
         // Tracers of other players are display only: they skid off the fixed decor like any
         // bullet, or end on it, and never hurt.
         projectileRay.set(origin, dir);
@@ -245,7 +264,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
         const wallHit = ctx.solidRayHit(projectileRay.ray, distance);
         const skid = wallHit
           ? ricochetOf(
-              b,
+              round,
               {
                 wall: true,
                 point: origin.clone().addScaledVector(dir, wallHit.distance),
@@ -262,19 +281,19 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
         if (wallHit) {
           distance = wallHit.distance;
           ctx.hitEffects.burst(origin.clone().addScaledVector(dir, distance), ctx.camera, {
-            key: b.shot,
+            key: round.shot,
           });
-          b.life = 0;
+          round.life = 0;
         }
       }
-      b.m.position.addScaledVector(dir, distance);
-      b.travelled += distance;
-      b.life -= deltaSeconds;
-      if (fused) b.life = 0;
-      if (b.life <= 0) {
-        ctx.scene.remove(b.m);
-        b.m.userData.dispose();
-        ctx.trails.splice(i, 1);
+      round.tracer.position.addScaledVector(dir, distance);
+      round.travelled += distance;
+      round.life -= deltaSeconds;
+      if (fused) round.life = 0;
+      if (round.life <= 0) {
+        ctx.scene.remove(round.tracer);
+        round.tracer.userData.dispose();
+        ctx.trails.splice(trailIndex, 1);
       }
     }
   }

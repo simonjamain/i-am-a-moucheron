@@ -192,8 +192,8 @@ for (const wall of [false, true]) {
   model.userData.dispose = () => {};
   const trails = [
     {
-      m: model,
-      v: new THREE.Vector3(1, 0, 0),
+      tracer: model,
+      velocity: new THREE.Vector3(1, 0, 0),
       life: 5,
       owned: true,
       projectile: 'mg',

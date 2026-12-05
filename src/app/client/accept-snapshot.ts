@@ -177,8 +177,8 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.gunSalvos.clear();
       ctx.clearControls();
       for (const trail of ctx.trails) {
-        ctx.scene.remove(trail.m);
-        trail.m.userData.dispose();
+        ctx.scene.remove(trail.tracer);
+        trail.tracer.userData.dispose();
       }
       ctx.trails.length = 0;
       ctx.rapidImpacts.length = 0;

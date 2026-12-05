@@ -15,7 +15,8 @@ export class GunSalvos<Scope = unknown> {
   }
   enqueue(scope: Scope, now: number, count = 6): boolean {
     if (this.pending.length + count > 128) return false;
-    for (let i = 0; i < count; i++) this.pending.push({ scope, at: now + i * 2, index: i });
+    for (let salvoIndex = 0; salvoIndex < count; salvoIndex++)
+      this.pending.push({ scope, at: now + salvoIndex * 2, index: salvoIndex });
     return true;
   }
   update(scope: Scope, now: number, fire: (index: number) => void): void {

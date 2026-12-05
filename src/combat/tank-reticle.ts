@@ -1,5 +1,6 @@
 import { HEAVY } from './armament.ts';
 import { integrateOrdnance } from './ordnance.ts';
+import { addScaled, dot, lerp, normalize } from '../engine/vector.ts';
 import type { HeavyKind } from './armament.ts';
 
 /** A graduation: its range (office metres) and the trajectory point reaching it. */
@@ -19,12 +20,11 @@ export function ballisticMarks(
     weapon
   ];
   if (!profile || weapon === 'bomb') return [];
-  const n = Math.hypot(...direction),
-    d = direction.map((v) => v / n);
+  const aim = normalize(direction);
   // No `weapon` on purpose: integrateOrdnance then always applies gravity and drag.
   const projectile = {
     p: [0, 0, 0],
-    v: d.map((v, i) => v * profile.speed + carrier[i]),
+    v: addScaled(carrier, aim, profile.speed),
     age: 0,
   };
   const ranges = TANK_MARKS;
@@ -32,13 +32,12 @@ export function ballisticMarks(
   let last = [...projectile.p];
   while (projectile.age < profile.lifetime && marks.length < ranges.length) {
     integrateOrdnance(projectile, 1 / 120);
-    const along = (p: readonly number[]) => p.reduce((s, v, i) => s + v * d[i], 0);
-    const a = along(last),
-      b = along(projectile.p),
+    const before = dot(last, aim),
+      after = dot(projectile.p, aim),
       range = ranges[marks.length];
-    if (b >= range) {
-      const t = Math.max(0, Math.min(1, (range - a) / (b - a)));
-      marks.push({ metres: range, point: last.map((v, i) => v + (projectile.p[i] - v) * t) });
+    if (after >= range) {
+      const fraction = Math.max(0, Math.min(1, (range - before) / (after - before)));
+      marks.push({ metres: range, point: lerp(last, projectile.p, fraction) });
     }
     last = [...projectile.p];
   }

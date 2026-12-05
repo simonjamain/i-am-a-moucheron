@@ -12,14 +12,14 @@ export interface HeavyWeapon {
 }
 /** A heavy weapon: its own rate of fire on top of its projectile type (src/combat/projectiles.ts). */
 const heavy = (id: ProjectileId, interval: number): HeavyWeapon => {
-  const p = PROJECTILES[id];
+  const projectile = PROJECTILES[id];
   return {
     interval,
-    damage: p.damage,
-    edge: p.edge,
-    radius: MAP.metres(p.radius),
-    speed: MAP.metres(p.speed),
-    lifetime: p.lifetime,
+    damage: projectile.damage,
+    edge: projectile.edge,
+    radius: MAP.metres(projectile.radius),
+    speed: MAP.metres(projectile.speed),
+    lifetime: projectile.lifetime,
   };
 };
 export const HEAVY = Object.freeze({
@@ -66,10 +66,12 @@ export function heavyInterval(weapon: string, type?: string): number {
   return weapon === 'bomb' && type === 'bomber' ? base * 2 : base;
 }
 export function heavyDamage(weapon: string, distance: number, bonus = 1, radiusFactor = 1): number {
-  const p = HEAVY_BY_NAME[weapon];
-  return p && distance <= p.radius * radiusFactor
+  const profile = HEAVY_BY_NAME[weapon];
+  return profile && distance <= profile.radius * radiusFactor
     ? Math.round(
-        (p.damage - ((p.damage - p.edge) * distance) / Math.max(p.radius * radiusFactor, 1e-9)) *
+        (profile.damage -
+          ((profile.damage - profile.edge) * distance) /
+            Math.max(profile.radius * radiusFactor, 1e-9)) *
           bonus,
       )
     : 0;

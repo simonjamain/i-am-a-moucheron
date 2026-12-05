@@ -68,9 +68,9 @@ export class SkyTargets {
   blast(point: THREE.Vector3, radius: number): SkyHit[] {
     const hits: SkyHit[] = [];
     for (const { id, distance } of this.boxes.within(point, radius)) {
-      const t = this.byKey.get(id as string);
-      const damage = t ? blastDamage(distance, radius) : 0;
-      if (t && damage > 0) hits.push([t.kind, t.key, damage]);
+      const target = this.byKey.get(id as string);
+      const damage = target ? blastDamage(distance, radius) : 0;
+      if (target && damage > 0) hits.push([target.kind, target.key, damage]);
     }
     return hits;
   }

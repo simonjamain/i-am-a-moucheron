@@ -36,19 +36,19 @@ interface CombatRules {
 
 export const combatMethods = {
   heavyFire(this: CombatRules, room: Room, player: Pilot, body: Received) {
-    const v = vehicleOf(room, player),
+    const vehicle = vehicleOf(room, player),
       weapon = body.weapon;
     requireGame(isText(body.shot, 120), 'Identifiant de tir invalide.', 400);
     if (room.ordnanceShots.has(player.id + ':' + body.shot)) return;
     requireGame(
       player.life === 'alive' &&
-        v &&
+        vehicle &&
         isKeyOf(HEAVY, weapon) &&
-        canUseWeapon(v.type, player.seat ?? '', weapon),
+        canUseWeapon(vehicle.type, player.seat ?? '', weapon),
       'Arme indisponible.',
     );
     requireGame(
-      (body.vehicle === undefined || body.vehicle === v.id) &&
+      (body.vehicle === undefined || body.vehicle === vehicle.id) &&
         (body.occupation === undefined || body.occupation === player.occupation),
       'Poste modifié.',
     );
@@ -60,14 +60,16 @@ export const combatMethods = {
       });
     if (weapon === 'missile') {
       requireGame(
-        !inFlight(room.world).some((s) => s.vehicle === v.id && s.weapon === 'missile'),
+        !inFlight(room.world).some(
+          (flight) => flight.vehicle === vehicle.id && flight.weapon === 'missile',
+        ),
         'Un missile est déjà en vol.',
       );
-      v.arm({ missileOccupation: player.occupation });
+      vehicle.arm({ missileOccupation: player.occupation });
     }
     const selected =
-      weapon === 'he' || weapon === 'ap' ? availableShell(v.supplies.ammo, weapon) : weapon;
-    requireGame(selected && v.supplies.ammo[selected] >= 1, 'Réserve vide.');
+      weapon === 'he' || weapon === 'ap' ? availableShell(vehicle.supplies.ammo, weapon) : weapon;
+    requireGame(selected && vehicle.supplies.ammo[selected] >= 1, 'Réserve vide.');
     const lane = selected === 'bomb' ? 'bomb' : 'cannon';
     requireGame(
       inFlight(room.world).length < MAX_ORDNANCE && room.ordnanceShots.size < 128000,
@@ -76,22 +78,22 @@ export const combatMethods = {
     );
     const direction = body.direction || [0, 0, -1];
     requireGame(isVector(direction) && Math.hypot(...direction) > 0.5, 'Visée invalide.', 400);
-    if (selected === 'rocket') v.arm({ rocketSide: -(v.armament.rocketSide || -1) });
-    if (selected === 'proximity') v.arm({ proximity: clampProximity(body.proximity) });
-    v.supplies.ammo[selected]--;
-    v.supplies.revision++;
-    v.arm({ lastHeavy: { ...v.armament.lastHeavy, [lane]: this.now() } });
+    if (selected === 'rocket') vehicle.arm({ rocketSide: -(vehicle.armament.rocketSide || -1) });
+    if (selected === 'proximity') vehicle.arm({ proximity: clampProximity(body.proximity) });
+    vehicle.supplies.ammo[selected]--;
+    vehicle.supplies.revision++;
+    vehicle.arm({ lastHeavy: { ...vehicle.armament.lastHeavy, [lane]: this.now() } });
     room.ordnanceShots.add(player.id + ':' + body.shot);
     const record = createOrdnance({
       shot: body.shot,
       weapon: selected,
       vehicle: {
-        ...v.armament,
-        id: v.id,
-        type: v.type,
-        state: v.state,
-        supplies: v.supplies,
-        copilot: occupantOf(room.world, v.id, 'copilot')?.id,
+        ...vehicle.armament,
+        id: vehicle.id,
+        type: vehicle.type,
+        state: vehicle.state,
+        supplies: vehicle.supplies,
+        copilot: occupantOf(room.world, vehicle.id, 'copilot')?.id,
       },
       shooter: player.id,
       direction,
@@ -101,7 +103,7 @@ export const combatMethods = {
     record.bonus *= room.balance.damage;
     launch(room.world, record);
     // A parked tank (nobody drives it) recoils on the server's physics.
-    if (v.type === 'tank' && selected !== 'bomb') room.ecsHost?.kick(v.id, direction);
+    if (vehicle.type === 'tank' && selected !== 'bomb') room.ecsHost?.kick(vehicle.id, direction);
   },
   // Impact computed by the shooter and trusted: applied once. Damage to friends is the
   // shooter's decision too.
@@ -155,34 +157,34 @@ export const combatMethods = {
       }
     }
     for (const [id, damage] of entries(body.vehicles)) {
-      const v = typeof id === 'string' ? vehicleById(room.world, id) : undefined;
-      if (!v || v.state.hp <= 0) continue;
-      v.state.hp = Math.max(0, v.state.hp - amount(damage));
-      if (v.state.hp === 0) {
-        v.ready = 0;
-        for (const mate of crewOf(room.world, v.id)) this.kill(room, mate, mate.incarnation);
+      const vehicle = typeof id === 'string' ? vehicleById(room.world, id) : undefined;
+      if (!vehicle || vehicle.state.hp <= 0) continue;
+      vehicle.state.hp = Math.max(0, vehicle.state.hp - amount(damage));
+      if (vehicle.state.hp === 0) {
+        vehicle.ready = 0;
+        for (const mate of crewOf(room.world, vehicle.id)) this.kill(room, mate, mate.incarnation);
       }
     }
     const target = (id: unknown) => {
-      const t = typeof id === 'string' ? playerById(room.world, id) : undefined;
-      return t?.life === 'alive' && !t.vehicle_id ? t : null;
+      const pilot = typeof id === 'string' ? playerById(room.world, id) : undefined;
+      return pilot?.life === 'alive' && !pilot.vehicle_id ? pilot : null;
     };
     for (const [id, damage] of entries(body.players)) {
-      const t = target(id);
-      if (!t) continue;
-      t.health = Math.max(0, t.health - amount(damage));
-      if (!t.health) this.kill(room, t, t.incarnation);
+      const pilot = target(id);
+      if (!pilot) continue;
+      pilot.health = Math.max(0, pilot.health - amount(damage));
+      if (!pilot.health) this.kill(room, pilot, pilot.incarnation);
     }
     // Only an armour-piercing shell kills outright on a direct hit.
     if (shot.weapon === 'ap' && Array.isArray(body.kills))
       for (const id of body.kills.slice(0, 512)) {
-        const t = target(id);
-        if (t) this.kill(room, t, t.incarnation);
+        const pilot = target(id);
+        if (pilot) this.kill(room, pilot, pilot.incarnation);
       }
   },
   fire(this: CombatRules, room: Room, player: Pilot, body: Received) {
     const shots: unknown[] = Array.isArray(body.shots) ? body.shots : [body.shot],
-      v = vehicleOf(room, player),
+      vehicle = vehicleOf(room, player),
       seat = player.seat,
       weapon = body.weapon || seat;
     requireGame(
@@ -195,42 +197,42 @@ export const combatMethods = {
     );
     requireGame(
       player.life === 'alive' &&
-        v &&
+        vehicle &&
         ['flight', 'crew'].includes(player.mode) &&
-        (!body.vehicle || body.vehicle === v.id) &&
+        (!body.vehicle || body.vehicle === vehicle.id) &&
         (!body.seat || body.seat === seat) &&
         typeof weapon === 'string' &&
         !isKeyOf(HEAVY, weapon) &&
-        canUseWeapon(v.type, seat ?? '', weapon) &&
-        ammoCapacity(v.type, weapon),
+        canUseWeapon(vehicle.type, seat ?? '', weapon) &&
+        ammoCapacity(vehicle.type, weapon),
       'Poste armé requis.',
     );
     let allowed = false;
     for (const shot of shots) {
       const key = player.id + ':' + shot;
-      if (v.shots.has(key)) {
+      if (vehicle.shots.has(key)) {
         allowed = true;
         continue;
       }
-      if (v.supplies.ammo[weapon] >= 1) {
+      if (vehicle.supplies.ammo[weapon] >= 1) {
         requireGame(
-          v.shots.size < 128000,
+          vehicle.shots.size < 128000,
           'Limite de rapports de tirs atteinte ; changez d’appareil.',
           429,
         );
-        v.supplies.ammo[weapon]--;
-        v.supplies.revision++;
-        v.shots.add(key);
+        vehicle.supplies.ammo[weapon]--;
+        vehicle.supplies.revision++;
+        vehicle.shots.add(key);
         allowed = true;
       }
     }
     return {
       allowed,
       shots,
-      vehicle: v.id,
+      vehicle: vehicle.id,
       seat,
-      ammo: { ...v.supplies.ammo },
-      revision: v.supplies.revision,
+      ammo: { ...vehicle.supplies.ammo },
+      revision: vehicle.supplies.revision,
     };
   },
   friendly(this: CombatRules, room: Room, player: Pilot, body: Received) {
@@ -250,15 +252,16 @@ export const combatMethods = {
           ? Math.max(0, Math.round(amountOf(body.amount) || 80))
           : (tankDamage ?? PROJECTILES.mg.damage)) * room.balance.damage;
     if (body.vehicle) {
-      const v =
+      const struckVehicle =
         typeof body.vehicle === 'string' ? vehicleById(room.world, body.vehicle) : undefined;
-      requireGame(realmOf(player) === 'office' && v, 'Appareil hors de cet espace.');
-      this.once(room, JSON.stringify(['hull', v.id, player.id, body.shot]), () => {
-        v.state.hp = Math.max(0, v.state.hp - amount);
+      requireGame(realmOf(player) === 'office' && struckVehicle, 'Appareil hors de cet espace.');
+      this.once(room, JSON.stringify(['hull', struckVehicle.id, player.id, body.shot]), () => {
+        struckVehicle.state.hp = Math.max(0, struckVehicle.state.hp - amount);
       });
-      if (v.state.hp <= 0) {
-        v.ready = 0;
-        for (const mate of crewOf(room.world, v.id)) this.kill(room, mate, mate.incarnation);
+      if (struckVehicle.state.hp <= 0) {
+        struckVehicle.ready = 0;
+        for (const mate of crewOf(room.world, struckVehicle.id))
+          this.kill(room, mate, mate.incarnation);
       }
       return;
     }

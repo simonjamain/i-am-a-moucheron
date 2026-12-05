@@ -1,5 +1,5 @@
-import { rotateLocal } from './helicopter.ts';
 import { VEHICLES } from './fleet.ts';
+import { add, addScaled, conjugate, lerp, rotate, scale, subtract } from '../engine/vector.ts';
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { VEHICLE_ANCHORS } from './vehicle-anchors.ts';
 import type { VehicleType } from './fleet.ts';
@@ -16,9 +16,13 @@ const D2 = VEHICLE_ANCHORS.flaktruck;
 // Gun pivot in the vehicle frame for a trailer angle (trailer yaws at the hitch).
 export function trailerGunPivot(angle: number): Vec3 {
   const [x, y, z] = D2.gunOffset,
-    c = Math.cos(angle),
-    s = Math.sin(angle);
-  return [D2.hitch[0] + x * c + z * s, D2.hitch[1] + y, D2.hitch[2] - x * s + z * c];
+    cosine = Math.cos(angle),
+    sine = Math.sin(angle);
+  return [
+    D2.hitch[0] + x * cosine + z * sine,
+    D2.hitch[1] + y,
+    D2.hitch[2] - x * sine + z * cosine,
+  ];
 }
 export {
   sweptBoxProximity,
@@ -40,34 +44,23 @@ export const clampProximity = (value: unknown): number =>
     Math.min(MOBILE_FUSE.max, Number.isFinite(value) ? (value as number) : MOBILE_FUSE.initial),
   );
 export function mobileBarrelOrigin(vehicle: FlakVehicle, direction: readonly number[]): number[] {
-  const q = vehicle.state.q;
   const angle = vehicle.state.trailerAngle || 0;
-  const local = trailerGunPivot(angle).map((v) => v * ACTOR_UNIT);
-  // Quaternion rotation, shared by the model and authoritative projectile.
-  const [x, y, z] = local,
-    [qx, qy, qz, qw] = q;
-  const tx = 2 * (qy * z - qz * y),
-    ty = 2 * (qz * x - qx * z),
-    tz = 2 * (qx * y - qy * x);
-  const offset = [
-    x + qw * tx + qy * tz - qz * ty,
-    y + qw * ty + qz * tx - qx * tz,
-    z + qw * tz + qx * ty - qy * tx,
-  ];
-  return vehicle.state.p.map((v, i) => v + offset[i] + direction[i] * D2.gunLength * ACTOR_UNIT);
+  const offset = rotate(vehicle.state.q, scale(trailerGunPivot(angle), ACTOR_UNIT));
+  return addScaled(add(vehicle.state.p, offset), direction, D2.gunLength * ACTOR_UNIT);
 }
+/** The part of the step start→end flown once the fuse is armed: where and at which fraction it begins. */
 export function fuseSegment(
-  a: readonly number[],
-  b: readonly number[],
+  start: readonly number[],
+  end: readonly number[],
   ageBefore: number,
   ageAfter: number,
-): { a: number[]; t: number } | null {
+): { start: number[]; fraction: number } | null {
   if (ageAfter < MOBILE_FUSE.armedAt - 1e-12) return null;
-  const t = Math.max(
+  const fraction = Math.max(
     0,
     Math.min(1, (MOBILE_FUSE.armedAt - ageBefore) / Math.max(1e-14, ageAfter - ageBefore)),
   );
-  return { a: a.map((v, i) => v + (b[i] - v) * t), t };
+  return { start: lerp(start, end, fraction), fraction };
 }
 export const proximityRadius = (value: number | undefined | null): number =>
   MAP.metres(clampProximity(value));
@@ -75,26 +68,21 @@ export const proximityRadius = (value: number | undefined | null): number =>
 // Physical hull envelopes; decorative labels and projectiles are not colliders.
 // Test in local coordinates so an articulated trailer follows its own axis.
 export function sweptVehicle(
-  a: readonly number[],
-  b: readonly number[],
+  stepStart: readonly number[],
+  stepEnd: readonly number[],
   vehicle: FlakVehicle,
   radius = 0,
   closest = false,
 ): number | null {
-  const q = vehicle.state.q,
-    inverse = [-q[0], -q[1], -q[2], q[3]];
-  const local = (p: readonly number[]) =>
-    rotateLocal(
-      inverse,
-      p.map((v, i) => v - vehicle.state.p[i]),
-    );
-  const A = local(a),
-    B = local(b),
+  const inverse = conjugate(vehicle.state.q);
+  const local = (point: readonly number[]) => rotate(inverse, subtract(point, vehicle.state.p));
+  const localStart = local(stepStart),
+    localEnd = local(stepEnd),
     profile = VEHICLES[vehicle.type];
   if (vehicle.type !== 'flaktruck')
     return sweptBoxProximity(
-      A,
-      B,
+      localStart,
+      localEnd,
       {
         min: {
           x: -MAP.metres(profile.span / 2),
@@ -110,32 +98,36 @@ export function sweptVehicle(
       radius,
       closest,
     );
-  const scale = (lo: readonly number[], hi: readonly number[]) => ({
-    min: { x: lo[0] * ACTOR_UNIT, y: lo[1] * ACTOR_UNIT, z: lo[2] * ACTOR_UNIT },
-    max: { x: hi[0] * ACTOR_UNIT, y: hi[1] * ACTOR_UNIT, z: hi[2] * ACTOR_UNIT },
+  const boxOf = (low: readonly number[], high: readonly number[]) => ({
+    min: { x: low[0] * ACTOR_UNIT, y: low[1] * ACTOR_UNIT, z: low[2] * ACTOR_UNIT },
+    max: { x: high[0] * ACTOR_UNIT, y: high[1] * ACTOR_UNIT, z: high[2] * ACTOR_UNIT },
   });
   const tractor = sweptBoxProximity(
-    A,
-    B,
-    scale(...(D2.tractorBox as [number[], number[]])),
+    localStart,
+    localEnd,
+    boxOf(...(D2.tractorBox as [number[], number[]])),
     radius,
     closest,
   );
   const angle = -(vehicle.state.trailerAngle || 0),
-    c = Math.cos(angle),
-    sn = Math.sin(angle);
+    cosine = Math.cos(angle),
+    sine = Math.sin(angle);
   // Trailer frame: origin at the hitch, rotated with the trailer.
-  const trailer = (p: readonly number[]): Vec3 => {
-    const x = p[0] - D2.hitch[0] * ACTOR_UNIT,
-      z = p[2] - D2.hitch[2] * ACTOR_UNIT;
-    return [c * x + sn * z, p[1] - D2.hitch[1] * ACTOR_UNIT, -sn * x + c * z];
+  const trailer = (point: readonly number[]): Vec3 => {
+    const x = point[0] - D2.hitch[0] * ACTOR_UNIT,
+      z = point[2] - D2.hitch[2] * ACTOR_UNIT;
+    return [cosine * x + sine * z, point[1] - D2.hitch[1] * ACTOR_UNIT, -sine * x + cosine * z];
   };
-  const t = sweptBoxProximity(
-    trailer(A),
-    trailer(B),
-    scale(...(D2.trailerBox as [number[], number[]])),
+  const trailerContact = sweptBoxProximity(
+    trailer(localStart),
+    trailer(localEnd),
+    boxOf(...(D2.trailerBox as [number[], number[]])),
     radius,
     closest,
   );
-  return tractor === null ? t : t === null ? tractor : Math.min(tractor, t);
+  return tractor === null
+    ? trailerContact
+    : trailerContact === null
+      ? tractor
+      : Math.min(tractor, trailerContact);
 }

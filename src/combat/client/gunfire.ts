@@ -62,8 +62,8 @@ export interface RoundLaunch {
 /** A light round in flight, drawn by its tracer and stepped by projectile-step.ts. */
 export interface FlyingRound {
   /** Its tracer. */
-  m: THREE.Object3D;
-  v: THREE.Vector3;
+  tracer: THREE.Object3D;
+  velocity: THREE.Vector3;
   /** Seconds left to fly. */
   life: number;
   /** A flak shell: it bursts at its fuse distance. */
@@ -167,8 +167,8 @@ export function createGunfire(ctx: GunfireContext) {
       ctx.spitSoundAt = stamp;
     }
     if (ctx.trails.length >= 256) retireOldest();
-    const m = ctx.tracerPool.acquire(pos, dir, color, aa);
-    if (!m) return;
+    const tracer = ctx.tracerPool.acquire(pos, dir, color, aa);
+    if (!tracer) return;
     if ((owned || muzzleNode) && cue) ctx.combatEffects.muzzle(pos, dir, muzzleNode);
     if (muzzleNode) {
       let root = muzzleNode;
@@ -187,8 +187,8 @@ export function createGunfire(ctx: GunfireContext) {
       );
     const shot = ctx.id + (launch?.weapon === 'dcaRapid' ? ':rapid:' : ':') + ++ctx.shotSequence;
     ctx.trails.push({
-      m,
-      v: velocity,
+      tracer,
+      velocity,
       life: kind.lifetime,
       shell: aa,
       travelled: 0,
@@ -212,8 +212,8 @@ export function createGunfire(ctx: GunfireContext) {
   function retireOldest() {
     const oldest = ctx.trails.shift();
     if (!oldest) return;
-    ctx.scene.remove(oldest.m);
-    oldest.m.userData.dispose();
+    ctx.scene.remove(oldest.tracer);
+    oldest.tracer.userData.dispose();
   }
   function shoot(forward: THREE.Vector3) {
     if (ctx.localPlayer.vehicle?.type === 'spitfire') {

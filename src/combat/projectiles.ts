@@ -31,7 +31,7 @@ export interface ProjectileType {
   readonly color?: string;
 }
 
-const type = (t: ProjectileType): ProjectileType => Object.freeze(t);
+const type = (projectileType: ProjectileType): ProjectileType => Object.freeze(projectileType);
 
 export const PROJECTILES = Object.freeze({
   // Machine-gun bullets: one family, damage differs by gun until harmonised.

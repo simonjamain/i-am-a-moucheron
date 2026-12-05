@@ -19,6 +19,7 @@ import { MAP, enemySizeFactor, INSECT_SCALE, MIDGE_SPHERE_RADIUS } from '../comm
 import { AP_PIERCE_KEEP, HEAVY, heavyDamage } from './armament.ts';
 import { VEHICLES } from '../vehicles/fleet.ts';
 import { integrateOrdnance, segmentSphere } from './ordnance.ts';
+import { add, addScaled, dot, lerp, normalize, scale, subtract } from '../engine/vector.ts';
 import { sweptSphereMayTouch } from '../engine/physics/swept-broadphase.ts';
 import { PROJECTILES } from './projectiles.ts';
 import { bounce } from './ricochet.ts';
@@ -35,8 +36,8 @@ import type { OrdnanceState } from './ordnance.ts';
 import type { VehicleType } from '../vehicles/fleet.ts';
 import type { ProjectileId } from './projectiles.ts';
 import type { Vec3 } from '../common/types.ts';
+import type { Vector } from '../engine/vector.ts';
 
-type Vec = readonly number[];
 /** One enemy sample of `world.frames` (null for an enemy not on the field). */
 export interface HeavyFrame {
   p: number[];
@@ -48,8 +49,8 @@ export interface HeavyVehicle {
 }
 /** The caller's view of the room (see the header comment). */
 export interface HeavyWorld {
-  solidSegment?: (a: Vec, b: Vec) => { t: number; normal?: number[] } | null;
-  solidNearest?: (p: Vec, radius: number) => number | null;
+  solidSegment?: (from: Vector, to: Vector) => { t: number; normal?: number[] } | null;
+  solidNearest?: (point: Vector, radius: number) => number | null;
   frames: (time: number, projectile: HeavyProjectile) => readonly (HeavyFrame | null | undefined)[];
   roster: readonly ({ type: string; size: number } | undefined)[];
   killed: (index: number) => boolean;
@@ -165,26 +166,25 @@ export function stepHeavy(
       const direction = world.guidance?.(projectile);
       if (direction) {
         // Directional guidance must not chase a fixed point behind the missile.
-        const length = Math.hypot(...direction) || 1;
-        steerMissile(
-          projectile,
-          projectile.p.map((v, i) => v + direction[i] / length),
-          dt,
-        );
+        steerMissile(projectile, add(projectile.p, normalize(direction)), dt);
       }
     }
-    const a = integrateOrdnance(projectile, dt),
-      b = projectile.p;
+    const stepStart = integrateOrdnance(projectile, dt),
+      stepEnd = projectile.p;
     projectile.updated += dt * 1000;
     let hit = null as Hit | null;
-    const consider = (t: number | null, target: HeavyHit) => {
-      if (t !== null && t >= 0 && t <= 1 && (!hit || t < hit.t)) hit = { t, ...target };
+    const consider = (fraction: number | null, target: HeavyHit) => {
+      if (fraction !== null && fraction >= 0 && fraction <= 1 && (!hit || fraction < hit.t))
+        hit = { t: fraction, ...target };
     };
     // Boxes and the props' real triangles (a ray along the step, like any bullet).
-    const wall = world.solidSegment?.(a, b) ?? null;
+    const wall = world.solidSegment?.(stepStart, stepEnd) ?? null;
     if (wall) consider(wall.t, { solid: true, normal: wall.normal });
-    if (b[1] <= 0)
-      consider(a[1] / Math.max(1e-12, a[1] - b[1]), { solid: true, normal: [0, 1, 0] });
+    if (stepEnd[1] <= 0)
+      consider(stepStart[1] / Math.max(1e-12, stepStart[1] - stepEnd[1]), {
+        solid: true,
+        normal: [0, 1, 0],
+      });
     const frames = world.frames(projectile.updated, projectile);
     const crossings: { t: number; index: number; p: number[] }[] = [];
     for (let frameIndex = 0; frameIndex < frames.length; frameIndex++) {
@@ -192,19 +192,29 @@ export function stepHeavy(
       const radius = enemyRadius(world.roster[frameIndex]!);
       // Cheap swept-AABB rejection before the exact segment/sphere calculation.
       const frame = frames[frameIndex]!;
-      if (!sweptSphereMayTouch(a, b, frame.p, radius)) continue;
-      const t = segmentSphere(a, b, frame.p, radius);
+      if (!sweptSphereMayTouch(stepStart, stepEnd, frame.p, radius)) continue;
+      const fraction = segmentSphere(stepStart, stepEnd, frame.p, radius);
       // The armour-piercing shell goes through enemies: it only notes them
       // (once each, where they stood) and flies on until a wall or a vehicle.
       if (projectile.weapon === 'ap') {
-        if (t !== null && t >= 0 && t <= 1 && !projectile.pierced?.[frameIndex])
-          crossings.push({ t, index: frameIndex, p: frame.p });
-      } else consider(t, { enemy: frameIndex, centre: skids ? frame.p : undefined });
+        if (
+          fraction !== null &&
+          fraction >= 0 &&
+          fraction <= 1 &&
+          !projectile.pierced?.[frameIndex]
+        )
+          crossings.push({ t: fraction, index: frameIndex, p: frame.p });
+      } else consider(fraction, { enemy: frameIndex, centre: skids ? frame.p : undefined });
     }
     for (const vehicle of world.vehicles)
       if (vehicle.id !== projectile.vehicle && vehicle.state.hp > 0)
         consider(
-          segmentSphere(a, b, vehicle.state.p, MAP.metres(VEHICLES[vehicle.type].span * 0.3)),
+          segmentSphere(
+            stepStart,
+            stepEnd,
+            vehicle.state.p,
+            MAP.metres(VEHICLES[vehicle.type].span * 0.3),
+          ),
           {
             vehicle: vehicle.id,
             kind: vehicle.type,
@@ -214,35 +224,35 @@ export function stepHeavy(
     for (const player of world.players)
       // A fixed gun's own crew stands behind the muzzle, never in its path.
       if (player.id !== projectile.shooter)
-        consider(segmentSphere(a, b, player.p, MAP.metres(0.6)), { player: player.id });
+        consider(segmentSphere(stepStart, stepEnd, player.p, MAP.metres(0.6)), {
+          player: player.id,
+        });
     // Each crossed enemy takes the shell's remaining damage on contact, then
     // the shell keeps 80 % of it for the next one. Enemies behind the wall or
     // vehicle that stops the shell in this step are not reached.
     crossings
       .sort((x, y) => x.t - y.t)
-      .forEach((c) => {
-        if (hit && c.t > hit.t) return;
+      .forEach((crossing) => {
+        if (hit && crossing.t > hit.t) return;
         projectile.pierced ??= {};
         const count = Object.keys(projectile.pierced).length;
-        projectile.pierced[c.index] = c.p;
+        projectile.pierced[crossing.index] = crossing.p;
         (projectile.fresh ??= []).push([
-          c.index,
+          crossing.index,
           HEAVY.ap.damage * (projectile.bonus ?? 1) * AP_PIERCE_KEEP ** count,
-          c.p,
+          crossing.p,
         ]);
       });
     if (hit && skids) {
-      const at = hit.t;
-      const point = a.map((v, i) => v + (b[i] - v) * at);
-      const result = skid(projectile, hit, a, b, point, world);
+      const point = lerp(stepStart, stepEnd, hit.t);
+      const result = skid(projectile, hit, stepStart, stepEnd, point, world);
       if (result) {
         if (result === 'spent') projectile.done = true;
         continue;
       }
     }
     if (hit) {
-      const at = hit.t;
-      const point = a.map((v, i) => v + (b[i] - v) * at);
+      const point = lerp(stepStart, stepEnd, hit.t);
       projectile.p = point;
       projectile.done = true;
       impact = { hit, point, frames };
@@ -262,8 +272,8 @@ export function stepHeavy(
 function skid(
   projectile: HeavyProjectile,
   hit: Hit,
-  a: Vec,
-  b: Vec,
+  stepStart: Vector,
+  stepEnd: Vector,
   point: number[],
   world: HeavyWorld,
 ): boolean | 'spent' {
@@ -275,9 +285,9 @@ function skid(
         ? insectMaterial(world.roster[hit.enemy]?.type)
         : null;
   const centre = hit.centre;
-  const normal = hit.normal ?? (centre ? point.map((v, i) => v - centre[i]) : null);
+  const normal = hit.normal ?? (centre ? subtract(point, centre) : null);
   if (!material || !normal) return false;
-  const direction = b.map((v, i) => v - a[i]);
+  const direction = subtract(stepEnd, stepStart);
   const result = bounce(
     direction as unknown as Vec3,
     normal as unknown as Vec3,
@@ -290,14 +300,12 @@ function skid(
     projectile.p = point;
     return 'spent';
   }
-  const length = Math.hypot(...normal);
-  const n = normal.map((v) => v / length);
-  if (n.reduce((sum, v, i) => sum + v * direction[i], 0) > 0)
-    for (let i = 0; i < 3; i++) n[i] = -n[i];
-  const speed = Math.hypot(...projectile.v) * result.speedFactor,
-    out = Math.hypot(...result.direction) || 1;
-  projectile.p = point.map((v, i) => v + n[i] * MAP.metres(0.05));
-  projectile.v = result.direction.map((v) => (v / out) * speed);
+  // The surface's normal, turned against the incoming direction.
+  const outward = normalize(normal);
+  const facing = dot(outward, direction) > 0 ? scale(outward, -1) : outward;
+  const speed = Math.hypot(...projectile.v) * result.speedFactor;
+  projectile.p = addScaled(point, facing, MAP.metres(0.05));
+  projectile.v = scale(normalize(result.direction), speed);
   projectile.bounces = (projectile.bounces ?? 0) + 1;
   (projectile.skids ??= []).push({
     p: [...projectile.p],
@@ -314,15 +322,15 @@ function skid(
 // distance (flying along a face), its far end. Distances are sampled: ternary search for the
 // least, then bisection for the end of the plateau.
 function closestPassage(
-  distance: (p: number[]) => number,
-  from: Vec,
-  to: Vec,
+  distance: (point: number[]) => number,
+  from: Vector,
+  to: Vector,
   tolerance: number,
 ): number[] {
-  const at = (t: number) => from.map((v, i) => v + (to[i] - v) * t);
+  const at = (fraction: number) => lerp(from, to, fraction);
   let lo = 0,
     hi = 1;
-  for (let i = 0; i < 24; i++) {
+  for (let iteration = 0; iteration < 24; iteration++) {
     const m1 = lo + (hi - lo) / 3,
       m2 = hi - (hi - lo) / 3;
     if (distance(at(m1)) < distance(at(m2))) hi = m2;
@@ -331,7 +339,7 @@ function closestPassage(
   const least = distance(at(lo)) + tolerance;
   if (distance(at(1)) <= least) return at(1);
   hi = 1;
-  for (let i = 0; i < 24; i++) {
+  for (let iteration = 0; iteration < 24; iteration++) {
     const mid = (lo + hi) / 2;
     if (distance(at(mid)) <= least) lo = mid;
     else hi = mid;
@@ -355,25 +363,27 @@ function stepProximity(
       (end - projectile.updated) / 1000,
       ageBefore < 0.3 - 1e-12 ? 0.3 - ageBefore : Infinity,
     );
-    const a = integrateOrdnance(projectile, dt),
-      b = projectile.p;
+    const stepStart = integrateOrdnance(projectile, dt),
+      stepEnd = projectile.p;
     projectile.updated += dt * 1000;
     const frames = world.frames(projectile.updated, projectile);
-    const armed = fuseSegment(a, b, ageBefore, projectile.age);
+    const armed = fuseSegment(stepStart, stepEnd, ageBefore, projectile.age);
     let hit = null as { t: number; kind: string; point?: number[] } | null;
-    const consider = (t: number | null, kind: string, point?: number[]) => {
-      if (t !== null && (!hit || t < hit.t)) hit = { t, kind, point };
+    const consider = (fraction: number | null, kind: string, point?: number[]) => {
+      if (fraction !== null && (!hit || fraction < hit.t)) hit = { t: fraction, kind, point };
     };
     // Boxes and props, on their real surfaces: a ray along the step is a contact (inert
     // before arming); once armed, the fuse waits for the closest approach inside the
     // radius, so it fires as the shell moves away. The floor is the plane y = 0.
-    const touch = world.solidSegment?.(a, b)?.t ?? null;
-    const flat = b[1] <= 0 ? a[1] / Math.max(1e-12, a[1] - b[1]) : null;
+    const touch = world.solidSegment?.(stepStart, stepEnd)?.t ?? null;
+    const flat = stepEnd[1] <= 0 ? stepStart[1] / Math.max(1e-12, stepStart[1] - stepEnd[1]) : null;
     for (const contact of [touch, flat])
-      if (contact !== null && (!armed || contact < armed.t - 1e-12)) consider(contact, 'inert');
+      if (contact !== null && (!armed || contact < armed.fraction - 1e-12))
+        consider(contact, 'inert');
     if (armed) {
-      const wall = world.solidNearest?.(b, radius) ?? null;
-      const near = b[1] <= radius ? Math.min(wall ?? Infinity, Math.max(0, b[1])) : wall;
+      const wall = world.solidNearest?.(stepEnd, radius) ?? null;
+      const near =
+        stepEnd[1] <= radius ? Math.min(wall ?? Infinity, Math.max(0, stepEnd[1])) : wall;
       const before = projectile.solidNear,
         from = projectile.solidFrom;
       if (near === null) {
@@ -381,60 +391,67 @@ function stepProximity(
         delete projectile.solidFrom;
       } else {
         projectile.solidNear = near;
-        projectile.solidFrom = a;
+        projectile.solidFrom = stepStart;
       }
       // Moving away after coming within the radius: the fuse fires where the passage was closest.
       if (before !== undefined && (near === null || near > before + radius * 1e-4))
         consider(
-          armed.t,
+          armed.fraction,
           'fuse',
           closestPassage(
-            (q) => Math.min(world.solidNearest?.(q, Infinity) ?? Infinity, Math.max(0, q[1])),
-            from ?? a,
-            b,
+            (point) =>
+              Math.min(world.solidNearest?.(point, Infinity) ?? Infinity, Math.max(0, point[1])),
+            from ?? stepStart,
+            stepEnd,
             radius * 1e-4,
           ),
         );
     }
     const previousFrames =
       armed && frames.length ? world.frames(projectile.updated - dt * 1000, projectile) : [];
-    const sphere = (centre: Vec, size: number, own = false, previous: Vec = centre) => {
-      const contact = sweptSphereProximity(a, b, centre, size);
-      if (!own && contact !== null && (!armed || contact < armed.t - 1e-12))
+    const sphere = (centre: Vector, size: number, own = false, previous: Vector = centre) => {
+      const contact = sweptSphereProximity(stepStart, stepEnd, centre, size);
+      if (!own && contact !== null && (!armed || contact < armed.fraction - 1e-12))
         consider(contact, 'inert');
       if (armed) {
-        const start = previous.map((previou, i) => previou + (centre[i] - previou) * armed.t);
-        const relativeEnd = b.map((v, i) => v - (centre[i] - start[i]));
-        const t = closestSphereProximity(armed.a, relativeEnd, start, size, radius);
-        if (t !== null) consider(armed.t + t * (1 - armed.t), 'fuse');
+        const centreAtArming = lerp(previous, centre, armed.fraction);
+        const relativeEnd = add(stepEnd, subtract(centreAtArming, centre));
+        const fraction = closestSphereProximity(
+          armed.start,
+          relativeEnd,
+          centreAtArming,
+          size,
+          radius,
+        );
+        if (fraction !== null) consider(armed.fraction + fraction * (1 - armed.fraction), 'fuse');
       }
     };
-    frames.forEach((frame, i) => {
-      if (frame && !world.killed(i))
+    frames.forEach((frame, enemyIndex) => {
+      if (frame && !world.killed(enemyIndex))
         sphere(
           frame.p,
           MAP.metres(
-            world.roster[i]!.size *
+            world.roster[enemyIndex]!.size *
               0.7 *
-              (enemySizeFactor(world.roster[i]!.type) *
-                (world.roster[i]!.type === 'midge' ? 1.2 : 1)),
+              (enemySizeFactor(world.roster[enemyIndex]!.type) *
+                (world.roster[enemyIndex]!.type === 'midge' ? 1.2 : 1)),
           ),
           false,
-          previousFrames[i]?.p || frame.p,
+          previousFrames[enemyIndex]?.p || frame.p,
         );
     });
     for (const vehicle of world.vehicles)
       if (vehicle.state.hp > 0) {
-        const contact = sweptVehicle(a, b, vehicle, 0);
+        const contact = sweptVehicle(stepStart, stepEnd, vehicle, 0);
         if (
           vehicle.id !== projectile.vehicle &&
           contact !== null &&
-          (!armed || contact < armed.t - 1e-12)
+          (!armed || contact < armed.fraction - 1e-12)
         )
           consider(contact, 'inert');
         if (armed) {
-          const t = sweptVehicle(armed.a, b, vehicle, radius, true);
-          if (t !== null) consider(armed.t + t * (1 - armed.t), 'fuse');
+          const fraction = sweptVehicle(armed.start, stepEnd, vehicle, radius, true);
+          if (fraction !== null) consider(armed.fraction + fraction * (1 - armed.fraction), 'fuse');
         }
       }
     for (const player of world.players)
@@ -443,16 +460,15 @@ function stepProximity(
         MAP.metres(0.6),
         projectile.station != null && player.id === projectile.shooter,
       );
-    for (const e of world.equipment)
+    for (const station of world.equipment)
       sphere(
-        [e.x, e.y + MAP.metres(1), e.z],
+        [station.x, station.y + MAP.metres(1), station.z],
         MAP.metres(1),
-        projectile.station === e.slot && e.slot != null,
+        projectile.station === station.slot && station.slot != null,
       );
     if (hit) {
       projectile.done = true;
-      const at = hit.t;
-      projectile.p = hit.point ?? a.map((v, i) => v + (b[i] - v) * at);
+      projectile.p = hit.point ?? lerp(stepStart, stepEnd, hit.t);
       if (hit.kind === 'fuse') impact = { hit: {}, point: projectile.p, frames };
     }
   }
@@ -492,13 +508,10 @@ export function heavyImpact(
     if (hit.player) report.kills.push(hit.player);
     return report;
   }
-  const damage = (position: Vec) => {
-    const distance = Math.hypot(...point.map((v, i) => v - position[i]));
+  const damage = (position: Vector) => {
+    const distance = Math.hypot(...subtract(point, position));
     if (distance > profile.radius * (projectile.radiusFactor || 1)) return 0;
-    const wall = world.solidSegment?.(
-      point.map((v, i) => v + (i === 1 ? MAP.metres(0.05) : 0)),
-      position,
-    );
+    const wall = world.solidSegment?.(add(point, [0, MAP.metres(0.05), 0]), position);
     const obstructed = !!wall && wall.t > 0.001 && wall.t < 0.999;
     return obstructed
       ? 0
@@ -510,20 +523,20 @@ export function heavyImpact(
   if (direct && hit.enemy !== undefined) enemy(hit.enemy, profile.damage * projectile.bonus!);
   if (direct && hit.vehicle)
     report.vehicles.push([hit.vehicle, profile.damage * projectile.bonus!]);
-  frames.forEach((frame, i) => {
-    if (frame && !(direct && hit.enemy === i)) {
-      const n = damage(frame.p);
-      if (n) enemy(i, n);
+  frames.forEach((frame, enemyIndex) => {
+    if (frame && !(direct && hit.enemy === enemyIndex)) {
+      const amount = damage(frame.p);
+      if (amount) enemy(enemyIndex, amount);
     }
   });
   for (const vehicle of world.vehicles)
     if (vehicle.state.hp > 0 && !(direct && hit.vehicle === vehicle.id)) {
-      const n = damage(vehicle.state.p);
-      if (n) report.vehicles.push([vehicle.id, n]);
+      const amount = damage(vehicle.state.p);
+      if (amount) report.vehicles.push([vehicle.id, amount]);
     }
   for (const player of world.players) {
-    const n = damage(player.p);
-    if (n) report.players.push([player.id, n]);
+    const amount = damage(player.p);
+    if (amount) report.players.push([player.id, amount]);
   }
   return report;
 }

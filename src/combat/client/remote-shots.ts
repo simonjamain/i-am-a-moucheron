@@ -11,7 +11,7 @@ export interface RemoteShotsContext {
   trails: FlyingRound[];
   camera: THREE.Camera | null;
   hitEffects: { burst(point: THREE.Vector3, camera: unknown, options?: object): void };
-  updateTracer(THREE: Three, m: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
+  updateTracer(THREE: Three, tracer: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
   /** Shots of a shooter whose motion carries no round numbers (older clients, turrets). */
   remoteShotCount(
     model: unknown,
@@ -35,15 +35,20 @@ export function createRemoteShots(ctx: RemoteShotsContext) {
       if (appliedSkids.has(key) || !entry.every?.(Number.isFinite)) continue;
       appliedSkids.add(key);
       if (appliedSkids.size > 512) appliedSkids.delete(appliedSkids.values().next().value!);
-      const b = ctx.trails.find(
+      const flyingRound = ctx.trails.find(
         (trail) => !trail.owned && trail.shooter === shooter && trail.round === round,
       );
-      if (!b || b.bounces >= bounces) continue;
-      b.m.position.set(px, py, pz);
-      b.v.set(vx, vy, vz);
-      b.bounces = bounces;
-      ctx.updateTracer(ctx.THREE, b.m, b.v.clone().normalize(), ctx.camera);
-      ctx.hitEffects.burst(b.m.position, ctx.camera, { key });
+      if (!flyingRound || flyingRound.bounces >= bounces) continue;
+      flyingRound.tracer.position.set(px, py, pz);
+      flyingRound.velocity.set(vx, vy, vz);
+      flyingRound.bounces = bounces;
+      ctx.updateTracer(
+        ctx.THREE,
+        flyingRound.tracer,
+        flyingRound.velocity.clone().normalize(),
+        ctx.camera,
+      );
+      ctx.hitEffects.burst(flyingRound.tracer.position, ctx.camera, { key });
     }
   }
 
