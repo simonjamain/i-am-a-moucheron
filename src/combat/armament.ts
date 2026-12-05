@@ -44,13 +44,6 @@ export const TANK_GUN_MAX_PITCH = (30 * Math.PI) / 180;
 /** Share of its damage the armour-piercing shell keeps after each enemy it crosses. */
 export const AP_PIERCE_KEEP = 0.8;
 
-export const TANK_MG = Object.freeze({
-  pilot: { interval: 0.09, projectile: 'mgLight' as const, damage: PROJECTILES.mgLight.damage },
-  top: { interval: 0.06, projectile: 'mg' as const, damage: PROJECTILES.mg.damage },
-  coax: { interval: 0.06, projectile: 'coax' as const, damage: PROJECTILES.coax.damage },
-});
-/** Damage per bullet of the Castor driver's machine gun. */
-export const CASTOR_GUN_DAMAGE = PROJECTILES.castorGun.damage;
 export type Shell = 'he' | 'ap';
 export function availableShell(
   ammo: Partial<Record<string, number>>,
@@ -77,29 +70,41 @@ export function heavyDamage(weapon: string, distance: number, bonus = 1, radiusF
       )
     : 0;
 }
+/** A machine gun: seconds between two rounds, and what it fires (src/combat/projectiles.ts). */
+export interface MachineGun {
+  readonly intervalSeconds: number;
+  readonly projectile: ProjectileId;
+}
 /**
  * A vehicle's magazine: the seat that fires it and its rounds when full, before the room's
- * balance. A machine gun gives its rate (`intervalSeconds`) and is what its seat's trigger fires;
- * `trigger` marks a heavy weapon fired by the trigger (the helicopter's rockets, the flak shell).
+ * balance. A machine gun's magazine (`gun`) is what its seat's trigger fires; `trigger` marks a
+ * heavy weapon fired by the trigger (the helicopter's rockets, the flak shell).
  */
 export interface Magazine {
   readonly seat: SeatName;
   readonly rounds: number;
-  readonly intervalSeconds?: number;
+  readonly gun?: MachineGun;
   readonly trigger?: true;
 }
 const GUNNER_INTERVAL_SECONDS = 0.09;
 /** A machine gun holding `firingSeconds` of continuous fire. */
-const machineGun = (seat: SeatName, intervalSeconds: number, firingSeconds = 60): Magazine => ({
+const machineGun = (
+  seat: SeatName,
+  intervalSeconds: number,
+  {
+    firingSeconds = 60,
+    projectile = 'mg',
+  }: { firingSeconds?: number; projectile?: ProjectileId } = {},
+): Magazine => ({
   seat,
   rounds: Math.round(firingSeconds / intervalSeconds),
-  intervalSeconds,
+  gun: { intervalSeconds, projectile },
 });
 const noseGun = (type: VehicleType): Magazine => machineGun('pilot', pilotFireInterval(type));
 const gunner = (seat: SeatName): Magazine => machineGun(seat, GUNNER_INTERVAL_SECONDS);
 /** The tank's machine guns hold 90 s of fire. */
-const tankGun = (seat: SeatName, gun: keyof typeof TANK_MG): Magazine =>
-  machineGun(seat, TANK_MG[gun].interval, 90);
+const tankGun = (seat: SeatName, intervalSeconds: number, projectile: ProjectileId): Magazine =>
+  machineGun(seat, intervalSeconds, { firingSeconds: 90, projectile });
 
 /** Every vehicle's magazines, by supply key: what each seat fires and what a full load holds. */
 export const MAGAZINES: Readonly<Record<VehicleType, Readonly<Record<string, Magazine>>>> = {
@@ -115,19 +120,19 @@ export const MAGAZINES: Readonly<Record<VehicleType, Readonly<Record<string, Mag
     bomb: { seat: 'pilot', rounds: 50 },
   },
   tank: {
-    pilot: tankGun('pilot', 'pilot'),
-    top: tankGun('top', 'top'),
-    coax: tankGun('cannon', 'coax'),
+    pilot: tankGun('pilot', 0.09, 'mgLight'),
+    top: tankGun('top', 0.06, 'mg'),
+    coax: tankGun('cannon', 0.06, 'coax'),
     he: { seat: 'cannon', rounds: 30 },
     ap: { seat: 'cannon', rounds: 30 },
   },
   helicopter: {
     rocket: { seat: 'pilot', rounds: 30, trigger: true },
     missile: { seat: 'copilot', rounds: 10 },
-    copilot: { seat: 'copilot', rounds: 1000, intervalSeconds: HELI.gunInterval },
+    copilot: { ...machineGun('copilot', HELI.gunInterval), rounds: 1000 },
   },
   flaktruck: { proximity: { seat: 'cannon', rounds: 100, trigger: true } },
-  castor: { pilot: { seat: 'pilot', rounds: 500, intervalSeconds: 0.16 } },
+  castor: { pilot: { ...machineGun('pilot', 0.16, { projectile: 'castorGun' }), rounds: 500 } },
   // An unarmed transport.
   flyingcastor: {},
 };
@@ -147,12 +152,14 @@ export const magazine = (type: string, key: string): Magazine | undefined =>
 export const canUseWeapon = (type: string, seat: string, key: string): boolean =>
   magazine(type, key)?.seat === seat;
 
+/** The machine gun of the magazine `key`, if it is one. */
+export const gunOf = (type: string, key: string): MachineGun | undefined =>
+  magazine(type, key)?.gun;
+
 /** The supply key the seat's trigger fires: its machine gun, else its trigger weapon ('' if none). */
 export function triggerMagazine(type: string, seat: string): string {
   const magazines = Object.entries(magazinesOf(type));
   const fired = (match: (load: Magazine) => boolean) =>
     magazines.find(([, load]) => load?.seat === seat && match(load))?.[0];
-  return (
-    fired((load) => load.intervalSeconds !== undefined) ?? fired((load) => !!load.trigger) ?? ''
-  );
+  return fired((load) => load.gun !== undefined) ?? fired((load) => !!load.trigger) ?? '';
 }

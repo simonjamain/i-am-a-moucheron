@@ -1,4 +1,4 @@
-import { canUseWeapon, heavyInterval, magazine, triggerMagazine } from '../armament.ts';
+import { canUseWeapon, gunOf, heavyInterval, triggerMagazine } from '../armament.ts';
 import type { VehicleType } from '../../vehicles/fleet.ts';
 
 /** Vehicle fields the reload arcs read (a room vehicle as the client sees it). */
@@ -59,7 +59,7 @@ export function seatReloads({
   if (!vehicle || vehicle.state.hp <= 0) return [];
   const arcs: ReloadArc[] = [];
   const auto = triggerMagazine(vehicle.type, seat);
-  const interval = magazine(vehicle.type, auto)?.intervalSeconds;
+  const interval = gunOf(vehicle.type, auto)?.intervalSeconds;
   if (interval !== undefined) {
     arcs.push({
       weapon: auto,
