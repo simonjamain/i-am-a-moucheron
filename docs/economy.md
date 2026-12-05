@@ -87,8 +87,10 @@ sert lui-même.
 ## Constructions au tronçon
 
 Les constructions de la roue (à pied, au Castor ou en largage du Castor volant) sont
-débitées à la commande par `groundCommand` (`src/defenses/ground-defense-state.ts`) ; les
-longueurs suivent `lengthPrice` au centime près.
+débitées à la commande par `groundCommand` (`src/defenses/ground-defense-state.ts`). Ce
+qu'est chaque construction (tracée ou posée, depuis le Castor ou non, prix, pièces créées)
+est dans sa table `GROUND_BUILDS`, que lit aussi l'outil de construction ; les longueurs
+suivent `tracedPrice` au centime près.
 
 | Construction              | Prix                                               |
 | ------------------------- | -------------------------------------------------- |

@@ -1,7 +1,15 @@
 import { WALL_SEGMENT, WALL_SEGMENT_PRICE, HALF_BRICK, wallLength } from './brick-rules.ts';
-import { SENTRY, isTurret, turretSpec, upgradesOf, upgradeCost } from './ground-sentry.ts';
+import {
+  SENTRY,
+  BUYABLE_TURRETS,
+  isTurret,
+  turretSpec,
+  upgradesOf,
+  upgradeCost,
+} from './ground-sentry.ts';
 import type { TurretKind } from './ground-sentry.ts';
 import { FORTIFICATIONS, isFortification } from './ground-fortifications.ts';
+import type { FortificationKind } from './ground-fortifications.ts';
 import { onFloor, levelOf, FLOOR_LEVEL } from '../economy/airdrop.ts';
 import {
   splitBarricade,
@@ -115,17 +123,6 @@ export const GROUND_BAIT_TYPES = Object.freeze({
 export const GROUND_WALL_HP = 100;
 export const GROUND_WALL_COST_PER_SEGMENT = WALL_SEGMENT_PRICE;
 export const GROUND_STICKY_COST_PER_20CM = 1;
-// Walls: $0.25/48 mm after half-brick snapping. Tape: unchanged $1/20 cm.
-// Both use the existing cent precision and never round up to a full section.
-export function lengthPrice(kind: string, distance: number): number {
-  if (kind === 'barricade') distance = wallLength(distance);
-  const rate = kind === 'barricade' ? GROUND_WALL_COST_PER_SEGMENT : GROUND_STICKY_COST_PER_20CM;
-  return Math.max(
-    0.01,
-    Math.round((distance / (kind === 'barricade' ? WALL_SEGMENT : 0.2)) * rate * 100) / 100,
-  );
-}
-
 export function feedingPoint(bait: { angle?: number; position: GroundPoint }): number[] {
   const angle = bait.angle || 0;
   return [bait.position[0] + Math.sin(angle) * 0.024, bait.position[1] + Math.cos(angle) * 0.024];
@@ -195,6 +192,138 @@ export function groundFlow(
     staticObstacles: groundStaticObstacles(),
   });
 }
+/** A construction drawn from one end to the other, priced by the length it covers. */
+export interface TracedBuild {
+  /** Length of one priced section (a wall segment, 20 cm of tape). */
+  readonly section: number;
+  readonly sectionPrice: number;
+  /** The length really built for a drawn one (walls snap to half bricks). */
+  readonly snap: (length: number) => number;
+  /** Shortest length, and the refusal below it. */
+  readonly minimum?: { readonly length: number; readonly refusal: string };
+}
+/** Built from the Castor only; at most `max` of the kinds `counted` stand in a room. */
+export interface CastorBuild {
+  readonly max: number;
+  readonly counted: (kind: string) => boolean;
+  readonly away: string;
+  readonly full: string;
+}
+/**
+ * How one kind a player may build is set down, priced and made. The rules below and the
+ * build tool (src/defenses/client/ground-defense-ui.ts) read it.
+ */
+export interface GroundBuild {
+  /** Drawn from one end to the other (wall, tape); else set down at one point. */
+  readonly traced?: TracedBuild;
+  readonly castor?: CastorBuild;
+  /** Price of a point construction. */
+  readonly cost?: number;
+  /** The structures it makes, before their height is set; throws a refusal. */
+  readonly make: (start: number[], end: number[], id: string, angle: number) => GroundStructure[];
+}
+const pointBuild = (
+  kind: string,
+  cost: number,
+  fields: Partial<GroundStructure>,
+  castor?: CastorBuild,
+): GroundBuild => ({
+  cost,
+  castor,
+  make: (start, _end, id, angle) => [{ id, kind, position: [...start], angle, ...fields }],
+});
+const turretBuild = (kind: TurretKind): GroundBuild => {
+  const spec = turretSpec(kind);
+  return pointBuild(
+    kind,
+    spec.cost,
+    { hp: spec.hp, maxHp: spec.hp, ammo: spec.ammo },
+    {
+      max: SENTRY.maxPerRoom,
+      counted: isTurret,
+      away: 'Cette tourelle se construit depuis le Castor.',
+      full: 'Nombre maximal de tourelles atteint.',
+    },
+  );
+};
+const fortificationBuild = (kind: FortificationKind): GroundBuild => {
+  const spec = FORTIFICATIONS[kind];
+  return pointBuild(
+    kind,
+    spec.cost,
+    { hp: spec.hp, maxHp: spec.hp, ammo: spec.ammo },
+    {
+      max: spec.maxPerRoom,
+      counted: (other) => other === kind,
+      away: 'Cette défense occupable se construit depuis le Castor.',
+      full: 'Nombre maximal de défenses occupables atteint.',
+    },
+  );
+};
+const sugar = pointBuild('sugar', GROUND_BAIT_TYPES.sugar.cost, {
+  type: 'sugar',
+  radius: GROUND_BAIT_TYPES.sugar.radius,
+});
+// Walls: $0.25/48 mm after half-brick snapping. Tape: $1/20 cm. Both keep cent precision and
+// never round up to a full section.
+export const GROUND_BUILDS: Readonly<Record<string, GroundBuild>> = Object.freeze({
+  barricade: {
+    traced: {
+      section: WALL_SEGMENT,
+      sectionPrice: GROUND_WALL_COST_PER_SEGMENT,
+      snap: wallLength,
+      minimum: { length: HALF_BRICK, refusal: 'Tracez au moins une demi-brique (12 mm).' },
+    },
+    make: (start, end, id) =>
+      splitBarricade(start, end, id).map((piece) => ({
+        ...piece,
+        kind: 'barricade',
+        hp: GROUND_WALL_HP,
+        maxHp: GROUND_WALL_HP,
+      })),
+  },
+  sticky: {
+    traced: {
+      section: 0.2,
+      sectionPrice: GROUND_STICKY_COST_PER_20CM,
+      snap: (length: number) => length,
+    },
+    make: (start, end, id) => [
+      { id, kind: 'sticky', a: [...start], b: [...end], width: STICKY_WIDTH },
+    ],
+  },
+  sugar: {
+    ...sugar,
+    make: (start, end, id, angle) => {
+      const items = sugar.make(start, end, id, angle);
+      if (!finitePoint(feedingPoint(items[0] as { position: number[] })))
+        fail('Les cristaux dépassent du bureau.');
+      return items;
+    },
+  },
+  ...Object.fromEntries(BUYABLE_TURRETS.map((kind) => [kind, turretBuild(kind)])),
+  ...Object.fromEntries(
+    (Object.keys(FORTIFICATIONS) as FortificationKind[]).map((kind) => [
+      kind,
+      fortificationBuild(kind),
+    ]),
+  ),
+});
+export const groundBuild = (kind: unknown): GroundBuild | undefined =>
+  typeof kind === 'string' && Object.hasOwn(GROUND_BUILDS, kind) ? GROUND_BUILDS[kind] : undefined;
+/** Price of a traced construction over `length`, snapped as it would be built. */
+export function tracedPrice(traced: TracedBuild, length: number): number {
+  return Math.max(
+    0.01,
+    Math.round((traced.snap(length) / traced.section) * traced.sectionPrice * 100) / 100,
+  );
+}
+/** Ground radius a standing construction keeps clear around it; none for walls and tape. */
+function footprintOf(kind: string): number | undefined {
+  if (isTurret(kind)) return turretSpec(kind).footprint;
+  if (isFortification(kind)) return FORTIFICATIONS[kind].footprint;
+  return undefined;
+}
 /**
  * Judges a command: its price and what it changes, or an error. Changes nothing: the server
  * applies the change (applyGroundChange), a client only previews it. Never accept costs, HP,
@@ -211,93 +340,42 @@ export function groundCommand(
     fail('Commande de défense invalide.');
   const action = command.action;
   if (action === 'build') {
-    const { kind, a: start } = command as { kind: string; a: number[] };
+    const build = groundBuild(command.kind);
+    if (!build) fail('Emplacement de construction invalide.');
+    const { a: start } = command as { a: number[] };
     let { b: end } = command as { b: number[] };
-    const pointItem = kind === 'sugar' || isTurret(kind) || isFortification(kind);
-    if (isFortification(kind)) {
-      if (!access.castor) fail('Cette défense occupable se construit depuis le Castor.');
+    const { traced, castor } = build;
+    if (castor) {
+      if (!access.castor) fail(castor.away);
       if (
-        ledger.structures.filter((structure) => structure.kind === kind).length >=
-        FORTIFICATIONS[kind].maxPerRoom
+        ledger.structures.filter((structure) => castor.counted(structure.kind)).length >= castor.max
       )
-        fail('Nombre maximal de défenses occupables atteint.');
+        fail(castor.full);
     }
-    if (isTurret(kind)) {
-      if (!access.castor) fail('Cette tourelle se construit depuis le Castor.');
-      if (
-        ledger.structures.filter((structure) => isTurret(structure.kind)).length >=
-        SENTRY.maxPerRoom
-      )
-        fail('Nombre maximal de tourelles atteint.');
-    }
-    if (
-      !['barricade', 'sticky', 'sugar', 'sentry', 'antitank'].includes(kind) ||
-      !finitePoint(start) ||
-      (!pointItem && !finitePoint(end))
-    )
+    if (!finitePoint(start) || (traced && !finitePoint(end)))
       fail('Emplacement de construction invalide.');
-    if (!nearFoot(start, foot) && (pointItem || !nearFoot(end, foot)))
+    if (!nearFoot(start, foot) && (!traced || !nearFoot(end, foot)))
       fail('Construisez à proximité de votre personnage.');
-    if (kind === 'barricade') {
+    if (traced) {
       const requested = length(start, end),
-        span = wallLength(requested);
-      if (span < HALF_BRICK) fail('Tracez au moins une demi-brique (12 mm).');
-      end = start.map(
-        (coordinate, axis) => coordinate + ((end[axis] - coordinate) * span) / requested,
-      );
+        span = traced.snap(requested);
+      if (traced.minimum && span < traced.minimum.length) fail(traced.minimum.refusal);
+      if (span !== requested)
+        end = start.map(
+          (coordinate, axis) => coordinate + ((end[axis] - coordinate) * span) / requested,
+        );
     }
-    const distance = pointItem ? 0 : length(start, end);
-    if (!pointItem && distance < 0.002) fail('Tracez la construction depuis votre position.');
-    const count = kind === 'barricade' ? Math.ceil((distance - 1e-9) / WALL_SEGMENT) : 1;
-    if (ledger.structures.length + count > GROUND_LIMIT)
-      fail('Trop de constructions dans la salle.');
-    const price = isFortification(kind)
-      ? FORTIFICATIONS[kind].cost
-      : isTurret(kind)
-        ? turretSpec(kind).cost
-        : kind === 'sugar'
-          ? GROUND_BAIT_TYPES.sugar.cost
-          : lengthPrice(kind, distance);
-    if (dollars + 1e-8 < price) fail('Caisse commune insuffisante.');
+    const distance = traced ? length(start, end) : 0;
+    if (traced && distance < 0.002) fail('Tracez la construction depuis votre position.');
+    const price = traced ? tracedPrice(traced, distance) : build.cost!;
     // Castor volant drops land on furniture too: those keep their height.
     const level = Number.isFinite(access.y) && access.y! > FLOOR_LEVEL ? access.y! : 0;
-    const id = String(ledger.nextId + 1);
-    const items: GroundStructure[] =
-      kind === 'barricade'
-        ? splitBarricade(start, end, id).map((piece) => ({
-            ...piece,
-            kind,
-            hp: GROUND_WALL_HP,
-            maxHp: GROUND_WALL_HP,
-          }))
-        : kind === 'sticky'
-          ? [{ id, kind, a: [...start], b: [...end], width: STICKY_WIDTH }]
-          : [
-              {
-                id,
-                kind,
-                position: [...start],
-                angle: Number.isFinite(command.angle)
-                  ? (command.angle as number) % (2 * Math.PI)
-                  : 0,
-                ...(isTurret(kind)
-                  ? {
-                      hp: turretSpec(kind).hp,
-                      maxHp: turretSpec(kind).hp,
-                      ammo: turretSpec(kind).ammo,
-                    }
-                  : isFortification(kind)
-                    ? {
-                        hp: FORTIFICATIONS[kind].hp,
-                        maxHp: FORTIFICATIONS[kind].hp,
-                        ammo: FORTIFICATIONS[kind].ammo,
-                      }
-                    : { type: 'sugar', radius: GROUND_BAIT_TYPES.sugar.radius }),
-              },
-            ];
+    const angle = Number.isFinite(command.angle) ? (command.angle as number) % (2 * Math.PI) : 0;
+    const items = build.make(start, end, String(ledger.nextId + 1), angle);
+    if (ledger.structures.length + items.length > GROUND_LIMIT)
+      fail('Trop de constructions dans la salle.');
+    if (dollars + 1e-8 < price) fail('Caisse commune insuffisante.');
     if (level) for (const item of items) item.y = level;
-    if (kind === 'sugar' && !finitePoint(feedingPoint(items[0] as { position: number[] })))
-      fail('Les cristaux dépassent du bureau.');
     // Validate collisions with existing barricades, preserving adjacent segments
     // of the same stroke; bail out before spending anything.
     for (const item of items) {
@@ -308,14 +386,14 @@ export function groundCommand(
         ledger.structures.some((existing) => {
           // Only constructions on the same surface (floor or furniture) collide.
           if (Math.abs(levelOf(existing) - level) > 0.02) return false;
-          if ((isTurret(existing.kind) || existing.kind === 'antitank') && existing.hp! > 0)
+          const footprint = footprintOf(existing.kind);
+          if (footprint !== undefined && existing.hp! > 0)
             return (
               Math.hypot(sample[0] - existing.position![0], sample[1] - existing.position![1]) <
-              (isTurret(existing.kind)
-                ? turretSpec(existing.kind).footprint
-                : FORTIFICATIONS.antitank.footprint)
+              footprint
             );
-          if (existing.kind !== 'barricade' || existing.hp! <= 0) return false;
+          // Walls block new constructions along their length.
+          if (!BLOCKING_KINDS.includes(existing.kind) || existing.hp! <= 0) return false;
           if (!item.position) {
             const joins = [item.a!, item.b!].some((itemEnd) =>
               [existing.a!, existing.b!].some((existingEnd) => length(itemEnd, existingEnd) < 1e-7),
@@ -359,11 +437,8 @@ export function groundCommand(
     return { price, ids: [item.id], change: { action: 'upgrade', id: item.id, kind: variant } };
   }
   if (action === 'repair') {
-    if (
-      !['barricade', 'sentry', 'gatling', 'antitank'].includes(item.kind) ||
-      item.hp! <= 0 ||
-      item.hp! >= item.maxHp!
-    )
+    // What has hit points can be repaired: walls, turrets, fortifications.
+    if ((item.maxHp ?? 0) <= 0 || item.hp! <= 0 || item.hp! >= item.maxHp!)
       fail('Ce segment ne peut pas être réparé.');
     if (dollars < 1) fail('Caisse commune insuffisante.');
     return { price: 1, ids: [item.id], change: { action: 'repair', id: item.id } };

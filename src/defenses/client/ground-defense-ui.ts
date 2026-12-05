@@ -1,9 +1,9 @@
-import { WALL_SEGMENT, HALF_BRICK, wallLength, wallVisualRuns } from '../brick-rules.ts';
+import { WALL_SEGMENT, HALF_BRICK, wallVisualRuns } from '../brick-rules.ts';
 import { createGroundModel } from './ground-model.ts';
 import { ModelPreview } from '../../engine/render/model-preview.ts';
 import { groundPlacement, airdropPlacement } from '../ground-placement.ts';
 import { deliveryHeightAt } from '../../economy/delivery.ts';
-import { lengthPrice } from '../ground-defense-state.ts';
+import { groundBuild, tracedPrice } from '../ground-defense-state.ts';
 import { BRICK_PITCH } from '../brick-wall.ts';
 import {
   sentryAimAngles,
@@ -400,7 +400,7 @@ export class GroundDefenseUI {
       this.notify('Le Castor volant ne largue pas de mur LEGO.', 3);
       return false;
     }
-    if (['sentry', 'antitank'].includes(kind) && !this.builder()) {
+    if (groundBuild(kind)?.castor && !this.builder()) {
       this.notify('Construisez cette défense depuis un Castor.', 3);
       return false;
     }
@@ -429,18 +429,13 @@ export class GroundDefenseUI {
       this.confirm();
       return;
     }
-    if (castor && ['barricade', 'sticky'].includes(this.mode)) {
+    if (castor && groundBuild(this.mode)?.traced) {
       if (this.trailAnchor) this.finishTrail(castor);
       else this.trailAnchor = castor.rear;
       return;
     }
     this.update();
-    if (
-      !this.anchor &&
-      this.active &&
-      this.candidate?.center &&
-      ['barricade', 'sticky'].includes(this.mode)
-    )
+    if (!this.anchor && this.active && this.candidate?.center && groundBuild(this.mode)?.traced)
       this.anchor = this.candidate.center;
     else this.confirm();
   }
@@ -464,9 +459,10 @@ export class GroundDefenseUI {
     this.trailAnchor = null;
     this.previewModel.clear();
     const raw = Math.hypot(castor.rear[0] - from[0], castor.rear[1] - from[1]);
-    const distance = this.mode === 'barricade' ? wallLength(raw) : raw;
+    const traced = groundBuild(this.mode)!.traced!;
+    const distance = traced.snap(raw);
     if (
-      distance < (this.mode === 'barricade' ? HALF_BRICK : TRAIL_MIN) ||
+      distance < (traced.minimum?.length ?? TRAIL_MIN) ||
       distance > TRAIL_MAX ||
       this.busy ||
       !this.enabled()
@@ -508,7 +504,7 @@ export class GroundDefenseUI {
     const distance = Math.hypot(castor.rear[0] - from[0], castor.rear[1] - from[1]);
     // Commit 48 mm LEGO / 20 cm tape sections (billed pro rata); the bricks in between are shown
     // one by one by the trail preview.
-    const step = this.mode === 'barricade' ? WALL_SEGMENT : 0.2;
+    const step = groundBuild(this.mode)!.traced!.section;
     if (distance + 1e-9 < step) return;
     if (distance > TRAIL_MAX) {
       this.trailAnchor = null;
@@ -619,7 +615,7 @@ export class GroundDefenseUI {
       candidate.error ||
       (this.busy
         ? 'Envoi…'
-        : `${this.anchor ? 'Clic pour terminer' : ['sticky', 'barricade'].includes(this.mode) ? 'Clic pour commencer' : 'Clic'} · ${this.mode === 'repair' ? 'Réparer' : this.mode === 'remove' ? 'Enlever' : 'Poser'} · ${candidate.price} $ · Échap : quitter`);
+        : `${this.anchor ? 'Clic pour terminer' : groundBuild(this.mode)?.traced ? 'Clic pour commencer' : 'Clic'} · ${this.mode === 'repair' ? 'Réparer' : this.mode === 'remove' ? 'Enlever' : 'Poser'} · ${candidate.price} $ · Échap : quitter`);
     this.status.disabled = !!candidate.error || this.busy;
     if (!candidate.center) return;
     const cmd = candidate.command as PreviewCommand | undefined;
@@ -631,8 +627,7 @@ export class GroundDefenseUI {
     const shape = target || cmd;
     const shapeStart = shape?.a || candidate.center!;
     const shapeEnd =
-      shape?.b ||
-      (['barricade', 'sticky'].includes(kind) ? [shapeStart[0] + 0.024, shapeStart[1]] : null);
+      shape?.b || (groundBuild(kind)?.traced ? [shapeStart[0] + 0.024, shapeStart[1]] : null);
     const position =
       target?.position ||
       (shapeEnd
@@ -772,7 +767,7 @@ export class GroundDefenseUI {
       { x: (anchor[0] + end[0]) / 2, y: 0, z: (anchor[1] + end[1]) / 2, angle: -angle },
       true,
     );
-    return lengthPrice(this.mode, length);
+    return tracedPrice(groundBuild(this.mode)!.traced!, length);
   }
 
   updateSentryAim(snap: UISnapshot | null | undefined): void {
