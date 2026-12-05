@@ -23,7 +23,7 @@ import type { EngineSmoke } from '../engine-smoke.ts';
 import type { FleetView, Received, SnapshotVehicle } from './fleet-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { HEAVY } from '../../combat/armament.ts';
+import { HEAVY, magazine } from '../../combat/armament.ts';
 import { HOWITZER } from '../../defenses/client/howitzer-model.ts';
 import { MAP } from '../../common/scale.ts';
 import { seatName } from '../fleet.ts';
@@ -322,7 +322,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       if (post.sightOnBarrel) mount.userData.pitch.getWorldQuaternion(ctx.camera.quaternion);
       else ctx.camera.lookAt(view.target);
       ctx.$('crosshair').classList.remove('hidden', 'offscreen');
-      const interval = post.gunInterval(ctx.currentAmmoKey());
+      const interval = magazine(ownVehicle.type, ctx.currentAmmoKey())?.intervalSeconds ?? null;
       ctx.localPlayer.shooting =
         interval !== null &&
         !observing &&

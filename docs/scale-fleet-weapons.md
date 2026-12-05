@@ -90,8 +90,11 @@ la poussée sans figer le vol.
 
 ## Armement
 
-Stocks pleins par `fullAmmo()` (`src/economy/logistics.ts`), cadences dans `src/vehicles/fleet.ts`,
-`src/combat/armament.ts` et `src/app/client/client.ts`, dégâts par type dans [projectiles](projectiles.md).
+Les magasins de chaque engin sont une table, `MAGAZINES` (`src/combat/armament.ts`) : par clé de
+réserve, la place qui tire, le stock plein et, pour une mitrailleuse, sa cadence. Elle répond seule
+à « qui tire quoi » (`canUseWeapon`), au stock (`ammoCapacity`, `fullAmmo`), à la munition de la
+gâchette d'une place (`triggerMagazine`) et à la cadence de sa mitrailleuse. Cadence des nez dans
+`src/vehicles/fleet.ts`, dégâts par type dans [projectiles](projectiles.md).
 Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 
 | Engin / poste                 | Arme (type)                          |   Stock | Cadence |
@@ -157,6 +160,7 @@ Le canon anti-matériel construit depuis le Castor (`FORTIFICATIONS`,
 - `src/vehicles/server/ecs-host.test.mjs`, `src/app/server/plane-server.test.mjs` : engins
   laissés au serveur.
 - `src/app/server/heavy-impact.test.mjs` : armes lourdes.
+- `src/combat/armament.test.mjs` : magasins de chaque engin, places qui les tirent.
 - `src/app/server/udp-native.test.mjs` : armes et postes entre deux vrais pairs UDP.
 
 Ces contrôles ne prouvent ni le ressenti du pilotage, ni le rendu WebGL, ni une partie WAN.

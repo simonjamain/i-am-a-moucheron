@@ -1,6 +1,4 @@
-import { canUseWeapon, heavyInterval, TANK_MG } from '../armament.ts';
-import { HELI } from '../../vehicles/helicopter.ts';
-import { pilotFireInterval } from '../../vehicles/fleet.ts';
+import { canUseWeapon, heavyInterval, magazine, triggerMagazine } from '../armament.ts';
 import type { VehicleType } from '../../vehicles/fleet.ts';
 
 /** Vehicle fields the reload arcs read (a room vehicle as the client sees it). */
@@ -60,22 +58,9 @@ export function seatReloads({
 }): ReloadArc[] {
   if (!vehicle || vehicle.state.hp <= 0) return [];
   const arcs: ReloadArc[] = [];
-  const auto = vehicle.type === 'tank' && seat === 'cannon' ? 'coax' : seat;
-  if (
-    canUseWeapon(vehicle.type, seat, auto) &&
-    !(vehicle.type === 'helicopter' && seat === 'pilot') &&
-    vehicle.type !== 'flaktruck'
-  ) {
-    const interval =
-      vehicle.type === 'helicopter'
-        ? HELI.gunInterval
-        : vehicle.type === 'tank'
-          ? TANK_MG[auto as keyof typeof TANK_MG]?.interval || 0.09
-          : vehicle.type === 'castor'
-            ? 0.16
-            : seat === 'pilot'
-              ? pilotFireInterval(vehicle.type)
-              : 0.09;
+  const auto = triggerMagazine(vehicle.type, seat);
+  const interval = magazine(vehicle.type, auto)?.intervalSeconds;
+  if (interval !== undefined) {
     arcs.push({
       weapon: auto,
       progress: reloadProgress(0, automaticCooldown * 1000, (interval * 1000) / fireRate),

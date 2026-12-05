@@ -33,6 +33,7 @@ import { GROUND_VIEW_PITCH } from '../../player/personal-aim.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
 import { seatName } from '../fleet.ts';
+import { triggerMagazine } from '../../combat/armament.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
 import { SHOP } from '../../economy/equipment.ts';
 import * as THREE from 'three/webgpu';
@@ -650,12 +651,9 @@ export function createBoarding(ctx: BoardingContext) {
     };
   }
   function currentAmmoKey() {
-    if (ctx.localPlayer.vehicle?.type === 'helicopter')
-      return ctx.localPlayer.seat === 'pilot' ? 'rocket' : 'copilot';
-    if (ctx.localPlayer.vehicle?.type === 'flaktruck') return 'proximity';
-    return ctx.localPlayer.vehicle?.type === 'tank' && ctx.localPlayer.seat === 'cannon'
-      ? 'coax'
-      : (ctx.localPlayer.seat ?? '');
+    return ctx.localPlayer.vehicle
+      ? triggerMagazine(ctx.localPlayer.vehicle.type, ctx.localPlayer.seat ?? '')
+      : '';
   }
   function hasAmmo() {
     return (
