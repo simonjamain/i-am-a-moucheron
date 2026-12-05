@@ -51,6 +51,9 @@ assert.throws(() => applyPatch({}, { a: { 0: { $: 1 } }, n: 1 }), /invalide/);
 assert.throws(() => applyPatch([], { a: { 5: { $: 1 } }, n: 2 }), /invalide/);
 assert.throws(() => applyPatch({}, 'bad'), /invalide/);
 assert.throws(() => applyPatch({}, JSON.parse('{"o":{"__proto__":{"$":1}}}')), /invalide/);
+// A list of removed keys must be a list: a string would remove one key per character.
+assert.throws(() => applyPatch({ x: 1 }, { o: {}, d: 'x' }), /invalide/);
+assert.throws(() => applyPatch([], { a: 5, n: 1 }), /invalide/);
 
 // 2. A real session: every decoded reply equals the full snapshot the room
 // would produce at that moment (minus the roster, kept from the first reply).

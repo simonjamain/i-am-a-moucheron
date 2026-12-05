@@ -162,48 +162,42 @@ export function unpackRoster(groups: readonly RosterGroup[]): RosterEnemy[] {
 //   { o: { key: node }, d: [keys] }    patch an object; d lists removed keys
 //   { a: { index: node }, n: length }  patch an array; n is the new length
 // JSON semantics apply: undefined is absent, the receiver works on parsed JSON.
-// Not a type guard: diffValue/applyPatch walk `any` JSON and must keep indexing it.
-const plain = (value: unknown): boolean => value !== null && typeof value === 'object';
+/** A parsed JSON object or array: the walk below indexes both alike. */
+type JsonBranch = { readonly [key: string]: Json };
+const plain = (value: unknown): value is JsonBranch => value !== null && typeof value === 'object';
 const absent = (value: unknown): boolean => value === undefined || typeof value === 'function';
-// Callers pass parsed JSON; `any` lets the walk index arrays and objects alike.
-export function diffValue(previous: any, next: any): PatchNode | undefined {
+// Array holes and undefined entries are null in JSON.
+const asJson = (value: Json): Json => (absent(value) ? null : value);
+export function diffValue(previous: Json, next: Json): PatchNode | undefined {
   if (absent(next)) return absent(previous) ? undefined : { $: null };
   if (Object.is(previous, next)) return undefined;
-  if (!plain(next) || !plain(previous) || Array.isArray(next) !== Array.isArray(previous))
-    return { $: next };
-  if (Array.isArray(next)) {
-    // Vectors and other lists of plain values are cheaper to resend whole.
-    if (!next.some(plain)) {
-      if (next.length !== previous.length) return { $: next };
-      for (let itemIndex = 0; itemIndex < next.length; itemIndex++)
-        if (
-          !Object.is(
-            absent(previous[itemIndex]) ? null : previous[itemIndex],
-            absent(next[itemIndex]) ? null : next[itemIndex],
-          )
-        )
-          return { $: next };
-      return undefined;
-    }
-    const items: Record<number, PatchNode> = {};
-    let changed = next.length !== previous.length;
-    for (let itemIndex = 0; itemIndex < next.length; itemIndex++) {
-      // Array holes and undefined entries are null in JSON.
-      const node = diffValue(
-        itemIndex < previous.length
-          ? absent(previous[itemIndex])
-            ? null
-            : previous[itemIndex]
-          : undefined,
-        absent(next[itemIndex]) ? null : next[itemIndex],
-      );
-      if (node) {
-        items[itemIndex] = node;
-        changed = true;
-      }
-    }
-    return changed ? { a: items, n: next.length } : undefined;
+  if (!plain(next) || !plain(previous)) return { $: next };
+  if (Array.isArray(next)) return Array.isArray(previous) ? diffList(previous, next) : { $: next };
+  return Array.isArray(previous) ? { $: next } : diffFields(previous, next);
+}
+function diffList(previous: readonly Json[], next: readonly Json[]): PatchNode | undefined {
+  // Vectors and other lists of plain values are cheaper to resend whole.
+  if (!next.some(plain)) {
+    if (next.length !== previous.length) return { $: next };
+    for (let itemIndex = 0; itemIndex < next.length; itemIndex++)
+      if (!Object.is(asJson(previous[itemIndex]), asJson(next[itemIndex]))) return { $: next };
+    return undefined;
   }
+  const items: Record<number, PatchNode> = {};
+  let changed = next.length !== previous.length;
+  for (let itemIndex = 0; itemIndex < next.length; itemIndex++) {
+    const node = diffValue(
+      itemIndex < previous.length ? asJson(previous[itemIndex]) : undefined,
+      asJson(next[itemIndex]),
+    );
+    if (node) {
+      items[itemIndex] = node;
+      changed = true;
+    }
+  }
+  return changed ? { a: items, n: next.length } : undefined;
+}
+function diffFields(previous: JsonBranch, next: JsonBranch): PatchNode | undefined {
   const fields: Record<string, PatchNode> = {},
     removed: string[] = [];
   let changed = false;
@@ -225,32 +219,43 @@ export function diffValue(previous: any, next: any): PatchNode | undefined {
   return removed.length ? { o: fields, d: removed } : { o: fields };
 }
 const MAX_PATCH_DEPTH = 64;
-export function applyPatch(previous: any, node: any, depth = 0): any {
+// `node` is parsed JSON from the server: its shape is checked as it is applied.
+export function applyPatch(previous: Json, node: Json, depth = 0): Json {
   if (depth > MAX_PATCH_DEPTH || !plain(node)) throw Error('Patch de snapshot invalide.');
   if (Object.hasOwn(node, '$')) return structuredClone(node.$);
-  if (node.a) {
-    if (!Array.isArray(previous) || !Number.isSafeInteger(node.n) || node.n < 0 || node.n > 1e6)
+  const { a: entries, n: length, o: fields, d: removed = [] } = node;
+  if (entries) {
+    if (
+      !plain(entries) ||
+      !Array.isArray(previous) ||
+      typeof length !== 'number' ||
+      !Number.isSafeInteger(length) ||
+      length < 0 ||
+      length > 1e6
+    )
       throw Error('Patch de liste invalide.');
-    const out: Json[] = previous.slice(0, node.n);
-    while (out.length < node.n) out.push(null);
-    for (const [entryKey, child] of Object.entries(node.a)) {
+    const before: readonly Json[] = previous;
+    const out: Json[] = before.slice(0, length);
+    while (out.length < length) out.push(null);
+    for (const [entryKey, child] of Object.entries(entries)) {
       const index = Number(entryKey);
-      if (!Number.isSafeInteger(index) || index < 0 || index >= node.n)
+      if (!Number.isSafeInteger(index) || index < 0 || index >= length)
         throw Error('Patch de liste invalide.');
-      out[index] = applyPatch(
-        index < previous.length ? previous[index] : undefined,
-        child,
-        depth + 1,
-      );
+      out[index] = applyPatch(index < before.length ? before[index] : undefined, child, depth + 1);
     }
     return out;
   }
-  if (!plain(node.o) || !plain(previous) || Array.isArray(previous))
+  if (
+    !plain(fields) ||
+    !plain(previous) ||
+    Array.isArray(previous) ||
+    !Array.isArray(removed) ||
+    Object.hasOwn(fields, '__proto__')
+  )
     throw Error('Patch d’objet invalide.');
-  if (Object.hasOwn(node.o, '__proto__')) throw Error('Patch d’objet invalide.');
   const out: JsonObject = { ...previous };
-  for (const key of node.d || []) delete out[key];
-  for (const [key, child] of Object.entries(node.o))
+  for (const key of removed) delete out[String(key)];
+  for (const [key, child] of Object.entries(fields))
     out[key] = applyPatch(
       Object.hasOwn(previous, key) ? previous[key] : undefined,
       child,
@@ -417,7 +422,8 @@ export function decodeSnapshotFromWire(
 ): WireState {
   if (Object.hasOwn(snapshot, '$patch')) {
     if (!previous?.fields) throw Error('Patch de snapshot sans état initial.');
-    const fields: JsonObject = applyPatch(previous.fields, snapshot.$patch);
+    const fields = applyPatch(previous.fields, snapshot.$patch);
+    if (!plain(fields) || Array.isArray(fields)) throw Error('Patch de snapshot invalide.');
     delete snapshot.$patch;
     for (const [field, value] of Object.entries(fields))
       if (!UNPATCHED.has(field)) snapshot[field] = value;

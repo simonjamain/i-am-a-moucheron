@@ -53,6 +53,9 @@ travaillent de façon cadrée.
   l'armement lourd et les contacts sont de petites fiches remplacées à chaque changement.
 - Plus aucun nom d'une lettre dans le code, tests et scripts compris, hors champs du
   protocole JSON et composante `w` des quaternions.
+- Le JSON reçu d'un pair ou du serveur (mouvement, patch d'instantané) se lit en `unknown`
+  et se vérifie champ par champ. Restent en `any` les enregistrements que l'étape 2 refait
+  (`PilotState`, mouvement relayé) et les nœuds TSL du rendu.
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
   `setOwner`), essaim et corps qui marchent, avec un composant `Model`.
 
@@ -77,8 +80,7 @@ travaillent de façon cadrée.
      Ces deux points changent ce que les joueurs voient bouger : ils se vérifient en jouant, avec
      l'utilisateur. L'étape 3 avance en attendant.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
-   quelques `any` sur du JSON non vérifié (diff de l'instantané, `validMotion`) ; branches
-   `kind ===` restantes, vers des tables ou des composants. Restent ouverts les enregistrements
+   branches `kind ===` restantes, vers des tables ou des composants. Restent ouverts les enregistrements
    que l'étape 2 refait : `PilotState`, `VehicleMotionState` et le mouvement relayé
    (`remoteMotion`, encore `Untyped` : `MotionState` ne décrit pas tout ce que les joueurs
    relaient).
