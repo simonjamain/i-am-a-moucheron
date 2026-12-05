@@ -256,7 +256,7 @@ export const PILOT_FIRE_INTERVAL = 0.06;
 export const pilotFireInterval = (type: string): number =>
   PILOT_FIRE_INTERVAL * (PROFILES[type]?.gunIntervalFactor ?? 1);
 
-export const SEAT_NAMES: Readonly<Record<SeatName, string>> = {
+const SEAT_NAMES: Readonly<Record<SeatName, string>> = {
   pilot: 'Pilote',
   copilot: 'Copilote armement',
   dorsal: 'Mitrailleur dorsal',
@@ -268,6 +268,9 @@ export const SEAT_NAMES: Readonly<Record<SeatName, string>> = {
   passenger2: 'Passager',
   passenger3: 'Passager',
 };
+/** A seat's name shown to the player; an unknown seat is shown as it is called. */
+export const seatName = (seat: string | null | undefined): string =>
+  seat && Object.hasOwn(SEAT_NAMES, seat) ? SEAT_NAMES[seat as SeatName] : (seat ?? '');
 // Parking spot of each vehicle along the deck, in actor units east of the base
 // origin. Vehicles not listed share the default spot.
 export const PAD_OFFSET: Readonly<Partial<Record<VehicleType, number>>> = {

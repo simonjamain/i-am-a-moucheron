@@ -543,10 +543,7 @@ export function createInput(ctx: InputContext) {
       ctx.localPlayer.vehicle &&
       !ctx.localPlayer.respawnAt
     ) {
-      const seat =
-        VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].seats[
-          Number(event.code.slice(-1)) - 1
-        ];
+      const seat = VEHICLES[ctx.localPlayer.vehicle.type].seats[Number(event.code.slice(-1)) - 1];
       if (seat && seat !== ctx.localPlayer.seat) {
         event.preventDefault();
         ctx.action('seat-request', { seat });
