@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { ACTOR_UNIT, MAP } from '../common/scale.ts';
 import { VEHICLES, vehicleScale, vehicleUnit } from './fleet.ts';
-import { MODEL_DATA } from './meshy-tank-data.ts';
+import { MODEL_DATA } from '../elements/vehicles/tank/tank.data.ts';
 import {
   GRAVITY,
   MODEL_UNIT,

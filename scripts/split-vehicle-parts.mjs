@@ -19,7 +19,7 @@ const GRID = 0.0005;
 const near = (value, target, tolerance) => Math.abs(value - target) <= tolerance;
 const SPECS = {
   flaktruck: {
-    file: 'src/vehicles/meshy-flaktruck-data.ts',
+    file: 'src/elements/vehicles/flak-truck/flak-truck.data.ts',
     // Six tractor wheels (three axles), named in the physics order: for each axle from the
     // front, left (-x) then right (+x). Then the four trailer wheels.
     groups: [
@@ -65,7 +65,7 @@ const byFront = (first, second) =>
   Math.round(first.centre[2] * 3) - Math.round(second.centre[2] * 3) ||
   first.centre[0] - second.centre[0];
 SPECS.tank = {
-  file: 'src/vehicles/meshy-tank-data.ts',
+  file: 'src/elements/vehicles/tank/tank.data.ts',
   groups: [
     {
       from: 'body',

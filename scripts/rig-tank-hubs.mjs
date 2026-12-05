@@ -59,7 +59,7 @@ export function rigHubs(data) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const file = 'src/vehicles/meshy-tank-data.ts';
+  const file = 'src/elements/vehicles/tank/tank.data.ts';
   const { MODEL_DATA } = await import(pathToFileURL(file).href);
   const result = rigHubs(MODEL_DATA);
   const header = readFileSync(file, 'utf8')

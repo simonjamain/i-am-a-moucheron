@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { ACTOR_UNIT, MAP } from '../common/scale.ts';
 import { TRAILER_LIMITS, VEHICLES } from './fleet.ts';
-import { MODEL_DATA } from './meshy-flaktruck-data.ts';
+import { MODEL_DATA } from '../elements/vehicles/flak-truck/flak-truck.data.ts';
 import { MODEL_UNIT, loadRapier, toPhysics, toWorld } from '../engine/physics/physics-world.ts';
 import {
   HITCH_LIMITS,

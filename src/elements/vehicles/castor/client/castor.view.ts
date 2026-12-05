@@ -1,7 +1,7 @@
-import { MODEL_DATA } from '../meshy-castor-data.ts';
-import { texturedMeshyParts } from '../../engine/render/meshy-texture.ts';
+import { MODEL_DATA } from '../castor.data.ts';
+import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // The remodelled Castor is one Meshy mesh whose movable pieces are separate
 // islands; scripts/import-meshy-castor.py stores each piece around its pivot.
@@ -32,7 +32,7 @@ function pivotGroup(
 
 export const CASTOR_WHEEL_COUNT = 6;
 
-export function makeCastorMeshy(THREE: Three, scene: THREE.Object3D): THREE.Group {
+export function makeCastorModel(THREE: Three, scene: THREE.Object3D): THREE.Group {
   const model = new THREE.Group();
   model.add(piece(THREE, 'body').mesh);
   const wheels: THREE.Group[] = [];

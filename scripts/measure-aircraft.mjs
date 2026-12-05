@@ -10,11 +10,11 @@ import { pathToFileURL } from 'node:url';
 import { components, decode } from './split-vehicle-parts.mjs';
 
 export const MODELS = {
-  bomber: ['meshy-biplane-bomber-data.ts', 'BIPLANE_BOMBER_DATA'],
-  lightfighter: ['meshy-m1-data.ts', 'M1_DATA'],
-  medbomber: ['meshy-b3-data.ts', 'B3_DATA'],
-  interceptor: ['meshy-stuka-data.ts', 'MODEL_DATA'],
-  spitfire: ['meshy-spitfire-data.ts', 'MODEL_DATA'],
+  bomber: ['src/elements/vehicles/bomber/client/bomber.data.ts', 'BIPLANE_BOMBER_DATA'],
+  lightfighter: ['src/elements/vehicles/light-fighter/client/light-fighter.data.ts', 'M1_DATA'],
+  medbomber: ['src/elements/vehicles/medium-bomber/client/medium-bomber.data.ts', 'B3_DATA'],
+  interceptor: ['src/elements/vehicles/interceptor/client/interceptor.data.ts', 'MODEL_DATA'],
+  spitfire: ['src/elements/vehicles/spitfire/client/spitfire.data.ts', 'MODEL_DATA'],
 };
 // The medium bomber's fuselage island also holds the dorsal turret and the fin: one box around
 // it all is far too bulky. Three volumes instead, nose / body / fin, fitted on the model.
@@ -155,7 +155,7 @@ export function measure(data) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = { fighter: FIGHTER };
   for (const [type, [file, name]] of Object.entries(MODELS)) {
-    const module = await import(pathToFileURL('src/vehicles/client/' + file).href);
+    const module = await import(pathToFileURL(file).href);
     out[type] = measure(module[name]);
     const parts = BOX_SPLITS[type];
     if (parts) out[type].boxes = out[type].boxes.flatMap((box) => parts[box.name] ?? [box]);

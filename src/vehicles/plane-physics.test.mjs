@@ -5,12 +5,12 @@ import * as THREE from 'three/webgpu';
 import { mouseFlightControls } from './mouse-flight.ts';
 import { MAP } from '../common/scale.ts';
 import { VEHICLES } from './fleet.ts';
-import { BIPLANE_DATA } from './client/meshy-biplane-data.ts';
-import { BIPLANE_BOMBER_DATA } from './client/meshy-biplane-bomber-data.ts';
-import { M1_DATA } from './client/meshy-m1-data.ts';
-import { B3_DATA } from './client/meshy-b3-data.ts';
-import { MODEL_DATA as STUKA } from './client/meshy-stuka-data.ts';
-import { MODEL_DATA as SPITFIRE } from './client/meshy-spitfire-data.ts';
+import { BIPLANE_DATA } from '../elements/vehicles/fighter/client/fighter.data.ts';
+import { BIPLANE_BOMBER_DATA } from '../elements/vehicles/bomber/client/bomber.data.ts';
+import { M1_DATA } from '../elements/vehicles/light-fighter/client/light-fighter.data.ts';
+import { B3_DATA } from '../elements/vehicles/medium-bomber/client/medium-bomber.data.ts';
+import { MODEL_DATA as STUKA } from '../elements/vehicles/interceptor/client/interceptor.data.ts';
+import { MODEL_DATA as SPITFIRE } from '../elements/vehicles/spitfire/client/spitfire.data.ts';
 import { loadRapier, toPhysics } from '../engine/physics/physics-world.ts';
 import {
   PLANE_TYPES,

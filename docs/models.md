@@ -14,19 +14,19 @@ est la livrée : aucune couleur par joueur ni pastille n'est ajoutée, et les d�
 voient par la fumée, jamais par un changement de forme. Règles de jeu, postes et
 armement : [flotte et armes](scale-fleet-weapons.md).
 
-| Id (`src/vehicles/fleet.ts`) | Source inscrite (SHA-256)                           | Triangles | Import                                                  | Module, rig                                             |
-| ---------------------------- | --------------------------------------------------- | --------: | ------------------------------------------------------- | ------------------------------------------------------- |
-| `fighter`                    | `613c3ebe-chasseur_biplan.glb` (`4ca14796…228a`)    |     2 702 | `import-meshy-vehicle.py biplane`                       | `meshy-biplane-data.ts`, `biplane-model.ts`             |
-| `bomber`                     | `c4732118-bombardier_biplan.glb` (`62a9205e…8023`)  |     1 762 | `import-meshy-vehicle.py biplanebomber`                 | `meshy-biplane-bomber-data.ts`, `biplane-model.ts`      |
-| `lightfighter` (M1)          | `scout2.glb` (`d4115c13…7387`)                      |     2 357 | ancienne entrée `fighter` de l'importeur (voir limites) | `meshy-m1-data.ts`, `m1-model.ts`                       |
-| `medbomber` (B3)             | `bomber.glb` (`a50363b8…4307`)                      |     5 797 | `import-meshy-vehicle.py bomber`                        | `meshy-b3-data.ts`, `b3-model.ts`                       |
-| `interceptor` (Stuka)        | `sparrow.glb` (`6290811f…9ade`)                     |     3 261 | `import-meshy-vehicle.py interceptor`                   | `meshy-stuka-data.ts`, `meshy-rig.ts`                   |
-| `spitfire`                   | `spitfire.glb` (`b18e5558…26c4`)                    |     3 002 | `import-meshy-vehicle.py spitfire`                      | `meshy-spitfire-data.ts`, `meshy-rig.ts`                |
-| `tank` (T3)                  | `tank.glb` (`fb105cc1…86e9`)                        |     3 833 | `import-meshy-vehicle.py tank`                          | `meshy-tank-data.ts`, `meshy-rig.ts`                    |
-| `flaktruck` (D2)             | `flak.glb` (`3861d4bf…18ed`)                        |     4 689 | `import-meshy-vehicle.py flaktruck`                     | `meshy-flaktruck-data.ts`, `meshy-rig.ts`               |
-| `helicopter` (H2)            | `heli.glb` (`488832fc…6a9a`)                        |     5 102 | `import-meshy-vehicle.py helicopter`                    | `meshy-h2-data.ts`, `h2-model.ts`                       |
-| `castor` (G1)                | `Meshy_AI_Tactical_Rescue_Rover…` (`b211b423…c466`) |     3 700 | `import-meshy-castor.py`                                | `meshy-castor-data.ts`, `castor-model.ts`               |
-| `flyingcastor`               | `Meshy_AI_Rescue_Rotorcraft…` (`dfcd21c0…e691`)     |     2 767 | `import-meshy-flying-castor.py`                         | `meshy-flying-castor-data.ts`, `flying-castor-model.ts` |
+| Id (`src/vehicles/fleet.ts`) | Source inscrite (SHA-256)                           | Triangles | Import                                                  | Données, vue (`src/elements/vehicles/<engin>/`)  |
+| ---------------------------- | --------------------------------------------------- | --------: | ------------------------------------------------------- | ------------------------------------------------ |
+| `fighter`                    | `613c3ebe-chasseur_biplan.glb` (`4ca14796…228a`)    |     2 702 | `import-meshy-vehicle.py biplane`                       | `fighter.data.ts`, `fighter.view.ts`             |
+| `bomber`                     | `c4732118-bombardier_biplan.glb` (`62a9205e…8023`)  |     1 762 | `import-meshy-vehicle.py biplanebomber`                 | `bomber.data.ts`, `bomber.view.ts`               |
+| `lightfighter` (M1)          | `scout2.glb` (`d4115c13…7387`)                      |     2 357 | ancienne entrée `fighter` de l'importeur (voir limites) | `light-fighter.data.ts`, `light-fighter.view.ts` |
+| `medbomber` (B3)             | `bomber.glb` (`a50363b8…4307`)                      |     5 797 | `import-meshy-vehicle.py bomber`                        | `medium-bomber.data.ts`, `medium-bomber.view.ts` |
+| `interceptor` (Stuka)        | `sparrow.glb` (`6290811f…9ade`)                     |     3 261 | `import-meshy-vehicle.py interceptor`                   | `interceptor.data.ts`, `interceptor.view.ts`     |
+| `spitfire`                   | `spitfire.glb` (`b18e5558…26c4`)                    |     3 002 | `import-meshy-vehicle.py spitfire`                      | `spitfire.data.ts`, `spitfire.view.ts`           |
+| `tank` (T3)                  | `tank.glb` (`fb105cc1…86e9`)                        |     3 833 | `import-meshy-vehicle.py tank`                          | `tank.data.ts`, `tank.view.ts`                   |
+| `flaktruck` (D2)             | `flak.glb` (`3861d4bf…18ed`)                        |     4 689 | `import-meshy-vehicle.py flaktruck`                     | `flak-truck.data.ts`, `flak-truck.view.ts`       |
+| `helicopter` (H2)            | `heli.glb` (`488832fc…6a9a`)                        |     5 102 | `import-meshy-vehicle.py helicopter`                    | `helicopter.data.ts`, `helicopter.view.ts`       |
+| `castor` (G1)                | `Meshy_AI_Tactical_Rescue_Rover…` (`b211b423…c466`) |     3 700 | `import-meshy-castor.py`                                | `castor.data.ts`, `castor.view.ts`               |
+| `flyingcastor`               | `Meshy_AI_Rescue_Rotorcraft…` (`dfcd21c0…e691`)     |     2 767 | `import-meshy-flying-castor.py`                         | `flying-castor.data.ts`, `flying-castor.view.ts` |
 
 Les images de conception de la flotte d'origine restent dans
 [`vehicle-references/`](vehicle-references/) :
@@ -95,7 +95,7 @@ extérieurs (53 triangles). Le mât caméra et l'antenne restent dans la coque.
 comme rotors les îlots au-dessus des pylônes (Y source ≥ 0,165) proches de l'axe avant
 (X ≈ −0,25, 5 îlots) ou arrière (X ≈ +0,28, 8 îlots), sinon échoue ; tourne −X vers −Z,
 échelonne à 9 unités de long, patins à −1, et enregistre `body`, `rotorFront`,
-`rotorRear` autour de leur axe vertical. `src/vehicles/client/flying-castor-model.ts` fait tourner les
+`rotorRear` autour de leur axe vertical. `src/elements/vehicles/flying-castor/client/flying-castor.view.ts` fait tourner les
 deux rotors en sens opposés ; la fumée de dégâts sort sous chaque moyeu.
 
 ### Vérifier
@@ -361,7 +361,7 @@ assets/originals/office-pack/Cartoon_Office_Pack_Extra_All.glb` (SHA-256 épingl
 
 ## Limites connues
 
-- Le module du M1 (`meshy-m1-data.ts`) a été produit par une entrée `fighter` qui n'existe
+- Le module du M1 (`light-fighter.data.ts`) a été produit par une entrée `fighter` qui n'existe
   plus dans `import-meshy-vehicle.py` : il ne se régénère pas tel quel.
 - Performances sur GPU réel non mesurées pour la flotte et les nuées (plusieurs centaines
   de créatures, un appel de dessin par espèce).

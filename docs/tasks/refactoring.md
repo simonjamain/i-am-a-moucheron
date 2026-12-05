@@ -92,7 +92,8 @@ travaillent de façon cadrée.
    qui les assemblent ([cible](#cible--mécaniques-et-éléments)). Dans l'ordre :
    - fait : règles dans [architecture](../code-structure.md#mécaniques-et-éléments),
      vérifiées par `npm run check:structure` ; un dossier par engin avec sa recette (profil,
-     échelle, place de stationnement, largeur de coque), que `VEHICLES` assemble ;
+     échelle, place de stationnement, largeur de coque), que `VEHICLES` assemble, son modèle 3D
+     et ses données Meshy (`move-files.mjs` déplace les fichiers en suivant leurs imports) ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
      qui remplace les tables par type (`control-hints.ts`, `equipment-panels.ts`,
@@ -215,3 +216,5 @@ Codemods de `scripts/codemod/` : scripts qui réécrivent le code sur son arbre 
   méthodes d'une classe vers un module de domaine ; `name-listeners.mjs` nomme les écouteurs.
 - `annotate-any.mjs`, `fix-index.mjs` : typage de départ.
 - `rename-params.mjs`, `name-from-collection.mjs`, `rename-identifier.mjs` : renommages.
+- `move-files.mjs` déplace des fichiers (`git mv`) et corrige les imports relatifs, les chemins
+  cités et les noms de fichier seuls dans le code, les scripts et la doc.

@@ -53,7 +53,8 @@ sans liste de types à recopier ailleurs.
 5. Armes et réserves : `src/combat/armament.ts` (magasins de l'engin : entrée de `MAGAZINES`,
    que le typage rend obligatoire ; nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
    `src/combat/ordnance.ts`.
-6. Rendu et HUD : `src/vehicles/client/vehicle-models.ts` (modèle, une fabrique par type),
+6. Rendu et HUD : le modèle dans `src/elements/vehicles/<engin>/client/<engin>.view.ts`,
+   ses données Meshy à côté (`<engin>.data.ts`), inscrit dans `src/vehicles/client/vehicle-models.ts`,
    `src/vehicles/client/equipment-panels.ts` (panneau d'équipement) et
    `src/vehicles/client/control-hints.ts` (aide des commandes), tous deux obligatoires par le
    typage, `src/economy/client/shop-thumbs.ts` ;

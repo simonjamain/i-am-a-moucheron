@@ -27,7 +27,7 @@ export const WHEEL_SPEC = {
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const file = 'src/vehicles/client/meshy-biplane-data.ts';
+  const file = 'src/elements/vehicles/fighter/client/fighter.data.ts';
   const { BIPLANE_DATA } = await import(pathToFileURL(file).href);
   const result = split(BIPLANE_DATA, WHEEL_SPEC);
   const header = readFileSync(file, 'utf8')
