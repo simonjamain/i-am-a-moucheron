@@ -28,10 +28,10 @@ const reference = (origin, direction, far) => {
     bestBox = null,
     point = null;
   for (const candidate of solids) {
-    const p = rayCollider(THREE, ray, candidate, new THREE.Vector3());
-    if (!p) continue;
-    const d = origin.distanceTo(p);
-    if (d < best) [best, bestBox, point] = [d, candidate, p.clone()];
+    const hit = rayCollider(THREE, ray, candidate, new THREE.Vector3());
+    if (!hit) continue;
+    const distance = origin.distanceTo(hit);
+    if (distance < best) [best, bestBox, point] = [distance, candidate, hit.clone()];
   }
   return best <= far ? { distance: best, normal: colliderNormal(bestBox, point.toArray()) } : null;
 };
@@ -39,7 +39,7 @@ const reference = (origin, direction, far) => {
 let hits = 0,
   seed = 7;
 const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
-for (let n = 0; n < 600; n++) {
+for (let trial = 0; trial < 600; trial++) {
   const origin = new THREE.Vector3(
     toWorld((random() - 0.5) * 60),
     toWorld(0.5 + random() * 2),
@@ -52,21 +52,21 @@ for (let n = 0; n < 600; n++) {
   const far = toWorld(40),
     expected = reference(origin, dir, far),
     got = query.hit(origin.toArray(), dir.toArray(), far);
-  assert.equal(!!got, !!expected, `same hit or miss (${n})`);
+  assert.equal(!!got, !!expected, `same hit or miss (${trial})`);
   if (!got) continue;
   hits++;
-  assert.ok(Math.abs(got.distance - expected.distance) < toWorld(1e-3), `distance ${n}`);
+  assert.ok(Math.abs(got.distance - expected.distance) < toWorld(1e-3), `distance ${trial}`);
   // Rapier returns the normal facing the ray; the box rule the outward one: the same for an entry.
   assert.ok(
-    got.normal.every((v, k) => Math.abs(v - expected.normal[k]) < 1e-3),
-    `normal ${n}: ${got.normal} vs ${expected.normal}`,
+    got.normal.every((component, axis) => Math.abs(component - expected.normal[axis]) < 1e-3),
+    `normal ${trial}: ${got.normal} vs ${expected.normal}`,
   );
 }
 assert.ok(hits > 50, `rays that hit: ${hits}`);
 
 // `far` bounds the query, and the physics floor slab is not a solid of the game.
-const o = [toWorld(7), toWorld(1), toWorld(-20)];
-assert.equal(query.distance(o, [0, 0, 1], toWorld(1)), Infinity, 'out of reach');
+const start = [toWorld(7), toWorld(1), toWorld(-20)];
+assert.equal(query.distance(start, [0, 0, 1], toWorld(1)), Infinity, 'out of reach');
 assert.equal(query.distance([0, toWorld(1), 0], [0, -1, 0], toWorld(10)), Infinity, 'no slab');
 // A moved box is seen after the next sync; a removed one is gone.
 plain.translate(new THREE.Vector3(toWorld(10), 0, 0));
@@ -114,7 +114,7 @@ assert.equal(query.hit([0, ay, toWorld(-30)], [0, 0, 1], toWorld(50)), null, 'sk
   const roof = box(toWorld(-3), toWorld(4), toWorld(-3), toWorld(3), toWorld(5), toWorld(3));
   const world = new SolidQuery(RAPIER);
   world.sync([floor, table, roof]);
-  const q = {
+  const footprint = {
     x: 0,
     y: toWorld(2),
     z: 0,
@@ -123,16 +123,16 @@ assert.equal(query.hit([0, ay, toWorld(-30)], [0, 0, 1], toWorld(50)), null, 'sk
     rz: toWorld(1.5),
     height: toWorld(1.5),
   };
-  const tops = world.supports(q, toWorld(1), toWorld(6));
+  const tops = world.supports(footprint, toWorld(1), toWorld(6));
   assert.equal(tops.length, 2, 'the table top and the floor under it');
   assert.ok(Math.abs(tops[0] - toWorld(2)) < 1e-6 && Math.abs(tops[1]) < 1e-6, 'highest first');
-  assert.equal(world.clear(q, tops[0]), true, 'free headroom above the table');
+  assert.equal(world.clear(footprint, tops[0]), true, 'free headroom above the table');
   assert.equal(
-    world.clear({ ...q, height: toWorld(2.5) }, tops[0]),
+    world.clear({ ...footprint, height: toWorld(2.5) }, tops[0]),
     false,
     'the roof 2 m above blocks 2.5 m',
   );
-  const edge = world.supports({ ...q, x: toWorld(2.5) }, toWorld(1), toWorld(6));
+  const edge = world.supports({ ...footprint, x: toWorld(2.5) }, toWorld(1), toWorld(6));
   assert.ok(
     edge.every((y) => Math.abs(y) < 1e-6),
     'over the table edge only the floor carries it',

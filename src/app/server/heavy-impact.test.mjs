@@ -13,18 +13,18 @@ import { playerById, roomPlayers } from '../../player/server/room-players.ts';
 // applies the shooter's impact report once, capped by the launch's power.
 let now = 800000;
 const game = new Game({ now: () => now });
-const a = game.join({ code: 'HEAVY', name: 'Tireur' }),
-  b = game.join({ code: 'HEAVY', name: 'Allie' });
-const r = game.rooms.get('HEAVY'),
-  shooter = playerById(r.world, a.id),
-  friend = playerById(r.world, b.id);
-applyGroundChange(r.world, r.groundDefense, {
+const gunner = game.join({ code: 'HEAVY', name: 'Tireur' }),
+  ally = game.join({ code: 'HEAVY', name: 'Allie' });
+const room = game.rooms.get('HEAVY'),
+  shooter = playerById(room.world, gunner.id),
+  friend = playerById(room.world, ally.id);
+applyGroundChange(room.world, room.groundDefense, {
   action: 'build',
   items: [
     { id: 'gun', kind: 'antitank', position: [0.5, -0.5], angle: 0, hp: 180, maxHp: 180, ammo: 24 },
   ],
 });
-registerFortification(r.world, 'gun');
+registerFortification(room.world, 'gun');
 shooter.mode = 'turret';
 shooter.state.turret = 0;
 const command = (pilot, path, body) => {
@@ -40,16 +40,16 @@ const fire = (shot) =>
   });
 // 1. A launch is recorded, not simulated by the server.
 fire('one');
-const flight = () => launchOf(r.world, shooter.id, 'one');
+const flight = () => launchOf(room.world, shooter.id, 'one');
 const launched = structuredClone(flight());
 now += 2000;
-game.advance(r);
+game.advance(room);
 assert.deepEqual(
-  inFlight(r.world).find((s) => s.shot === 'one'),
+  inFlight(room.world).find((heavyLaunch) => heavyLaunch.shot === 'one'),
   launched,
   'the server does not fly it',
 );
-assert.equal(r.effects.filter((effect) => effect.shot === 'one').length, 0);
+assert.equal(room.effects.filter((effect) => effect.shot === 'one').length, 0);
 // 1b. A ricochet reported by the shooter restarts the recorded flight; nobody else can, and an
 // older report never overwrites a newer one.
 const bounced = {
@@ -71,12 +71,12 @@ assert.deepEqual(flight().p, [0.1, 0.2, 0.3], 'a repeated or older bounce is ign
 assert.throws(() => command(shooter, 'heavy-bounce', { ...bounced, bounces: 2, v: [1, NaN, 3] }));
 command(shooter, 'heavy-bounce', { ...bounced, shot: 'unknown', bounces: 3 });
 // The shell starts again, fired during wave 1.
-land(r.world, flight());
-launch(r.world, { ...launched, wave: 1 });
+land(room.world, flight());
+launch(room.world, { ...launched, wave: 1 });
 // 2. Combat: an enemy, a friend's vehicle and a friend on foot in the report.
-Object.assign(r, { phase: 'combat', wave: 1, started: now, next_wave_at: 0 });
-r.upcomingPlan = r.preparation = null;
-r.plan = {
+Object.assign(room, { phase: 'combat', wave: 1, started: now, next_wave_at: 0 });
+room.upcomingPlan = room.preparation = null;
+room.plan = {
   budget: 1,
   roster: debugSwarmRoster(
     { rat: 1 },
@@ -85,13 +85,13 @@ r.plan = {
       wave: 1,
       started: now,
       now,
-      balance: r.balance,
+      balance: room.balance,
       firstId: 0,
       revision: 1,
     },
   ),
 };
-const vehicle = [...roomVehicles(r.world)][0];
+const vehicle = [...roomVehicles(room.world)][0];
 const report = {
   shot: 'one',
   weapon: 'antitank',
@@ -107,16 +107,16 @@ assert.ok(flight(), "only the shooter's report counts");
 command(shooter, 'heavy-impact', report);
 assert.equal(flight(), undefined, 'the launch ends with its impact');
 assert.equal(
-  r.effects.filter((effect) => effect.shot === 'one' && effect.kind === 'blast').length,
+  room.effects.filter((effect) => effect.shot === 'one' && effect.kind === 'blast').length,
   1,
 );
 // The shooter's report is trusted as is: no cap, no cheat control.
-assert.equal(r.enemyDamage[0], 99999, 'reported damage is applied as is');
+assert.equal(room.enemyDamage[0], 99999, 'reported damage is applied as is');
 assert.equal(vehicle.state.hp, 70, 'friendly hull damage is applied');
 assert.equal(friend.health, 75, 'friendly blast damage is applied');
 assert.equal(friend.life, 'alive', 'only an armour-piercing shell kills outright');
 command(shooter, 'heavy-impact', report);
-assert.equal(r.effects.filter((effect) => effect.shot === 'one').length, 1, 'applied once');
+assert.equal(room.effects.filter((effect) => effect.shot === 'one').length, 1, 'applied once');
 assert.equal(vehicle.state.hp, 70);
 // A malformed entry of a report is skipped; the rest of the report applies.
 fire('junk');
@@ -133,28 +133,31 @@ assert.equal(vehicle.state.hp, 65, 'the well-formed entry still applies');
 now += 5000;
 fire('two');
 command(shooter, 'heavy-impact', { shot: 'two', fizzle: true });
-assert.ok(!inFlight(r.world).some((s) => s.shot === 'two'));
-assert.equal(r.effects.filter((effect) => effect.shot === 'two').length, 0);
+assert.ok(!inFlight(room.world).some((heavyLaunch) => heavyLaunch.shot === 'two'));
+assert.equal(room.effects.filter((effect) => effect.shot === 'two').length, 0);
 // 4. Forgotten launch: expires after its lifetime plus a delay, without effect.
 now += 5000;
 fire('three');
 now += HEAVY.antitank.lifetime * 500;
 // Players stay connected during the long flight.
-for (const pilot of roomPlayers(r.world)) pilot.seen = now;
+for (const pilot of roomPlayers(room.world)) pilot.seen = now;
 now += HEAVY.antitank.lifetime * 500 + IMPACT_GRACE_MS - 10;
-for (const pilot of roomPlayers(r.world)) pilot.seen = now;
-game.advance(r);
+for (const pilot of roomPlayers(room.world)) pilot.seen = now;
+game.advance(room);
 assert.ok(
-  inFlight(r.world).some((s) => s.shot === 'three'),
+  inFlight(room.world).some((heavyLaunch) => heavyLaunch.shot === 'three'),
   'kept until the delay ends',
 );
 // Two steps: the last one surely ends after the delay.
 now += 2 * ROOM_STEP_SECONDS * 1000;
-game.advance(r);
-assert.ok(!inFlight(r.world).some((s) => s.shot === 'three'), 'then forgotten');
+game.advance(room);
+assert.ok(
+  !inFlight(room.world).some((heavyLaunch) => heavyLaunch.shot === 'three'),
+  'then forgotten',
+);
 // 5. A shell still in flight when its shooter dies keeps its effect.
 fire('four');
-game.kill(r, shooter, shooter.incarnation);
+game.kill(room, shooter, shooter.incarnation);
 assert.equal(shooter.state.awaitingPurgatory, true);
 command(shooter, 'heavy-impact', {
   shot: 'four',
@@ -167,7 +170,7 @@ command(shooter, 'heavy-impact', {
 });
 assert.equal(vehicle.state.hp, 55);
 // 6. Cadence: launches brought closer by network jitter stay accepted.
-const shooter2 = playerById(r.world, game.join({ code: 'HEAVY', name: 'Second' }).id);
+const shooter2 = playerById(room.world, game.join({ code: 'HEAVY', name: 'Second' }).id);
 shooter2.mode = 'turret';
 shooter2.state.turret = 0;
 const fire2 = (shot) =>

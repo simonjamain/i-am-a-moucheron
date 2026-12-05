@@ -14,7 +14,7 @@ const game = new Game({ now: () => now });
 const sent = [];
 const session = new GameSession(game, {
   now: () => now,
-  send: (p) => sent.push(p),
+  send: (packet) => sent.push(packet),
   relay() {},
   close() {},
 });
@@ -50,7 +50,7 @@ const pushed = () => {
 const joined = call('join', { code: 'FIRE', name: 'Gunner' }).body;
 const room = game.rooms.get('FIRE');
 const pilot = playerById(room.world, joined.id);
-const plane = [...roomVehicles(room.world)].find((v) => v.type === 'fighter');
+const plane = [...roomVehicles(room.world)].find((vehicle) => vehicle.type === 'fighter');
 game.assign(room, pilot, plane, 'pilot', null);
 now += 100;
 assert.equal(pushed().status, 200);

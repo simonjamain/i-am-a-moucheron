@@ -15,7 +15,7 @@ export function solidQuery(boxes = [], decor = null) {
 export function solidView(boxes = [], decor = null) {
   const query = solidQuery(boxes, decor);
   return {
-    solidSegment: (a, b) => query.segment(a, b),
-    solidNearest: (p, radius) => query.nearest(p, radius),
+    solidSegment: (from, to) => query.segment(from, to),
+    solidNearest: (point, radius) => query.nearest(point, radius),
   };
 }

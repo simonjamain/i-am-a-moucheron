@@ -14,17 +14,17 @@ const WHEEL = /^(roadWheel|idler|sprocket)\d+$/;
 
 export function rigHubs(data) {
   const result = structuredClone(data);
-  const wheels = result.parts.filter((p) => WHEEL.test(p.part));
+  const wheels = result.parts.filter((part) => WHEEL.test(part.part));
   if (wheels.length !== 12) throw Error('expected 12 wheel parts, found ' + wheels.length);
   for (const wheel of wheels) {
-    const index = result.parts.findIndex((p) => p.part === 'body');
+    const index = result.parts.findIndex((part) => part.part === 'body');
     // The hub is the 22-triangle island on the wheel's axle, just outside it.
     const hubs = components(result.parts[index]).filter(
-      (c) =>
-        c.tris === 22 &&
-        Math.abs(c.centre[1] - wheel.pivot[1]) < 0.05 &&
-        Math.abs(c.centre[2] - wheel.pivot[2]) < 0.06 &&
-        Math.abs(c.centre[0] - wheel.pivot[0]) < 0.2,
+      (island) =>
+        island.tris === 22 &&
+        Math.abs(island.centre[1] - wheel.pivot[1]) < 0.05 &&
+        Math.abs(island.centre[2] - wheel.pivot[2]) < 0.06 &&
+        Math.abs(island.centre[0] - wheel.pivot[0]) < 0.2,
     );
     if (hubs.length !== 1)
       throw Error(`${wheel.part}: expected one hub island, found ${hubs.length} (already done?)`);
@@ -39,10 +39,10 @@ export function rigHubs(data) {
       hubIndices = decode(piece.indices, Uint16Array);
     const offset = positions.length / 3;
     if (offset + hubPositions.length / 3 > 65535) throw Error('part too large for 16-bit indices');
-    const join = (a, b, Type) => {
-      const out = new Type(a.length + b.length);
-      out.set(a);
-      out.set(b, a.length);
+    const join = (head, tail, Type) => {
+      const out = new Type(head.length + tail.length);
+      out.set(head);
+      out.set(tail, head.length);
       return out;
     };
     wheel.positions = encode(join(positions, hubPositions, Int16Array));
@@ -50,7 +50,7 @@ export function rigHubs(data) {
     wheel.indices = encode(
       join(
         indices,
-        Uint16Array.from(hubIndices, (i) => i + offset),
+        Uint16Array.from(hubIndices, (hubIndex) => hubIndex + offset),
         Uint16Array,
       ),
     );
@@ -72,7 +72,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     '\n// prettier-ignore\nexport const MODEL_DATA = ' +
     JSON.stringify(result) +
     ';\n';
-  const tris = (d) => d.parts.reduce((n, p) => n + decode(p.indices, Uint16Array).length / 3, 0);
+  const tris = (data) =>
+    data.parts.reduce((sum, part) => sum + decode(part.indices, Uint16Array).length / 3, 0);
   console.log('triangles', tris(MODEL_DATA), '→', tris(result));
   if (process.argv[2] !== '--dry-run') writeFileSync(file, text);
 }

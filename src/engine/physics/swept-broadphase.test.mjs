@@ -12,15 +12,15 @@ const cases = [
 ];
 let seed = 0x1234abcd;
 const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
-for (let i = 0; i < 50 * 900; i++) {
-  const a = Array.from({ length: 3 }, () => (rand() - 0.5) * 4);
-  const b = a.map((v) => v + (rand() - 0.5) * 0.4);
-  const c = Array.from({ length: 3 }, () => (rand() - 0.5) * 4);
-  cases.push([a, b, c, 0.002 + rand() * 0.1]);
+for (let trial = 0; trial < 50 * 900; trial++) {
+  const start = Array.from({ length: 3 }, () => (rand() - 0.5) * 4);
+  const end = start.map((coordinate) => coordinate + (rand() - 0.5) * 0.4);
+  const centre = Array.from({ length: 3 }, () => (rand() - 0.5) * 4);
+  cases.push([start, end, centre, 0.002 + rand() * 0.1]);
 }
-for (const [a, b, c, radius] of cases) {
-  if (segmentSphere(a, b, c, radius) !== null)
-    assert.equal(sweptSphereMayTouch(a, b, c, radius), true, 'no missed exact hit');
+for (const [start, end, centre, radius] of cases) {
+  if (segmentSphere(start, end, centre, radius) !== null)
+    assert.equal(sweptSphereMayTouch(start, end, centre, radius), true, 'no missed exact hit');
 }
 assert.equal(sweptSphereMayTouch([0, 0, 0], [1, 0, 0], [2, 0, 0], 0.1), false);
 console.log('PASS: conservative swept-sphere broad phase (45,000 randomized pairs).');

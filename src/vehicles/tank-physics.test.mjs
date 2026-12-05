@@ -47,22 +47,22 @@ assert.ok(Math.abs(profile.turn - 0.6 / Math.sqrt(scale)) < 0.2, 'pivot ' + prof
     assert.ok(found, name);
     return found;
   };
-  const bounds = (p) => {
-    const bytes = Buffer.from(p.positions, 'base64');
+  const bounds = (meshPart) => {
+    const bytes = Buffer.from(meshPart.positions, 'base64');
     const raw = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
-    const lo = [Infinity, Infinity, Infinity],
-      hi = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < raw.length; i += 3)
-      for (let a = 0; a < 3; a++) {
-        lo[a] = Math.min(lo[a], p.pivot[a] + raw[i + a] * 0.0005);
-        hi[a] = Math.max(hi[a], p.pivot[a] + raw[i + a] * 0.0005);
+    const low = [Infinity, Infinity, Infinity],
+      high = [-Infinity, -Infinity, -Infinity];
+    for (let offset = 0; offset < raw.length; offset += 3)
+      for (let axis = 0; axis < 3; axis++) {
+        low[axis] = Math.min(low[axis], meshPart.pivot[axis] + raw[offset + axis] * 0.0005);
+        high[axis] = Math.max(high[axis], meshPart.pivot[axis] + raw[offset + axis] * 0.0005);
       }
-    return { lo, hi };
+    return { lo: low, hi: high };
   };
   const names = [
     'trackL',
     'trackR',
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => 'roadWheel' + i),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((wheelIndex) => 'roadWheel' + wheelIndex),
     'idler0',
     'idler1',
     'sprocket0',
@@ -98,7 +98,7 @@ assert.ok(Math.abs(profile.turn - 0.6 / Math.sqrt(scale)) < 0.2, 'pivot ' + prof
   // The physics' axles are the model's, front to back.
   assert.equal(WHEEL_Z.length, 6);
   assert.ok(
-    WHEEL_Z.every((z, i) => i === 0 || z > WHEEL_Z[i - 1]),
+    WHEEL_Z.every((z, wheelIndex) => wheelIndex === 0 || z > WHEEL_Z[wheelIndex - 1]),
     'front to back',
   );
   assert.ok(Math.abs(WHEEL_Z[0] - part('idler0').pivot[2] * MODEL_UNIT * TANK_SCALE) < 0.03);
@@ -109,7 +109,7 @@ assert.ok(Math.abs(profile.turn - 0.6 / Math.sqrt(scale)) < 0.2, 'pivot ' + prof
   assert.ok(GROUND_CLEARANCE > 0);
   // Nothing was lost in the split: every triangle of the source is still there.
   const triangles = MODEL_DATA.parts.reduce(
-    (n, p) => n + Buffer.from(p.indices, 'base64').length / 6,
+    (sum, meshPart) => sum + Buffer.from(meshPart.indices, 'base64').length / 6,
     0,
   );
   assert.equal(triangles, MODEL_DATA.triangles);
@@ -121,15 +121,15 @@ const fresh = (x = 0, z = 0, y = 0) => ({
   v: [0, 0, 0],
   hp: 100,
 });
-const speed = (s) => Math.hypot(...s.v.map(toPhysics));
+const speed = (state) => Math.hypot(...state.v.map(toPhysics));
 const run = (rig, state, controls, seconds, solids = [], each) => {
-  for (let i = 0; i < seconds * 120; i++) {
+  for (let step = 0; step < seconds * 120; step++) {
     rig.step(state, controls, solids, DT, profile);
-    each?.(i);
+    each?.(step);
   }
 };
-const euler = (s) =>
-  new THREE.Euler().setFromQuaternion(new THREE.Quaternion().fromArray(s.q), 'YXZ');
+const euler = (state) =>
+  new THREE.Euler().setFromQuaternion(new THREE.Quaternion().fromArray(state.q), 'YXZ');
 const box = (x0, y0, z0, x1, y1, z1) =>
   new THREE.Box3(
     new THREE.Vector3(toWorld(x0), toWorld(y0), toWorld(z0)),
@@ -139,15 +139,21 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 // Springs: at rest the hull sags by the design compression, level, on twelve springs.
 {
   const rig = new TankRig(RAPIER),
-    s = fresh();
-  run(rig, s, {}, 3);
-  assert.ok(Math.abs(s.p[1] - profile.gear) < 0.02 * ACTOR_UNIT, 'ride height');
-  assert.equal(s.landed, true);
-  assert.ok(speed(s) < 0.03, 'parked');
-  for (const c of rig.wheelCompression)
-    assert.ok(Math.abs(c - TANK_PHYSICS.sag) < 0.4 * TANK_PHYSICS.sag, 'sag ' + c);
+    state = fresh();
+  run(rig, state, {}, 3);
+  assert.ok(Math.abs(state.p[1] - profile.gear) < 0.02 * ACTOR_UNIT, 'ride height');
+  assert.equal(state.landed, true);
+  assert.ok(speed(state) < 0.03, 'parked');
+  for (const compression of rig.wheelCompression)
+    assert.ok(
+      Math.abs(compression - TANK_PHYSICS.sag) < 0.4 * TANK_PHYSICS.sag,
+      'sag ' + compression,
+    );
   // Springs carry the weight: the total spring force at rest is the tank's weight.
-  const load = rig.wheelCompression.reduce((sum, c) => sum + rig.stiffness * c, 0);
+  const load = rig.wheelCompression.reduce(
+    (sum, compression) => sum + rig.stiffness * compression,
+    0,
+  );
   assert.ok(Math.abs(load - TANK_PHYSICS.mass * GRAVITY) < 0.12 * TANK_PHYSICS.mass * GRAVITY);
   // 2.5 Hz: the Froude-scaled 1.1 Hz of a real tank's hull on its suspension.
   const hz = Math.sqrt((WHEEL_COUNT * rig.stiffness) / TANK_PHYSICS.mass) / (2 * Math.PI);
@@ -158,61 +164,67 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 // Driving straight: progressive start, top speed, nose dives under braking, holds still.
 {
   const rig = new TankRig(RAPIER),
-    s = fresh(),
+    state = fresh(),
     marks = {};
   let squat = 0;
-  run(rig, s, { forward: 1 }, 16, [], (i) => {
-    if ((i + 1) % 120 === 0) marks[(i + 1) / 120] = -toPhysics(s.v[2]);
-    squat = Math.max(squat, Math.abs(euler(s).x));
-    assert.ok(speed(s) < topSpeed * 1.03, 'never above the top speed');
+  run(rig, state, { forward: 1 }, 16, [], (step) => {
+    if ((step + 1) % 120 === 0) marks[(step + 1) / 120] = -toPhysics(state.v[2]);
+    squat = Math.max(squat, Math.abs(euler(state).x));
+    assert.ok(speed(state) < topSpeed * 1.03, 'never above the top speed');
   });
   assert.ok(marks[1] > 0.8 && marks[1] < 1.6, 'about 1.2 m/s² at the start: ' + marks[1]);
   assert.ok(marks[1] < 0.6 * topSpeed, 'a progressive start');
   assert.ok(marks[5] < 0.85 * topSpeed, 'a calm acceleration: ' + marks[5]);
   assert.ok(marks[15] > 0.95 * topSpeed, 'reaches the top speed: ' + marks[15]);
-  assert.ok(Math.abs(s.p[0]) < toWorld(0.1) && s.p[2] < 0, 'straight along -z');
+  assert.ok(Math.abs(state.p[0]) < toWorld(0.1) && state.p[2] < 0, 'straight along -z');
   assert.ok(squat > 0.004, 'the hull pitches under acceleration: ' + squat);
   let dive = 0;
-  run(rig, s, {}, 2, [], () => (dive = Math.min(dive, euler(s).x)));
+  run(rig, state, {}, 2, [], () => (dive = Math.min(dive, euler(state).x)));
   assert.ok(dive < -0.03, 'the nose dives under braking: ' + dive);
-  assert.ok(speed(s) < 0.05, 'stops and holds');
-  assert.ok(Math.abs(euler(s).x) < 0.02, 'and settles level');
+  assert.ok(speed(state) < 0.05, 'stops and holds');
+  assert.ok(Math.abs(euler(state).x) < 0.02, 'and settles level');
   // Reversing is slower than driving forward.
-  run(rig, s, { forward: -1 }, 6);
-  assert.ok(toPhysics(s.v[2]) > 0.4 * topSpeed && toPhysics(s.v[2]) < 0.55 * topSpeed);
+  run(rig, state, { forward: -1 }, 6);
+  assert.ok(toPhysics(state.v[2]) > 0.4 * topSpeed && toPhysics(state.v[2]) < 0.55 * topSpeed);
   rig.dispose();
 }
 
 // Tracked steering: pivots on the spot, and asks for less yaw as the speed grows.
 {
   const rig = new TankRig(RAPIER),
-    s = fresh();
-  run(rig, s, {}, 2);
-  run(rig, s, { turn: 1 }, 3);
-  assert.ok(s.omega[1] > 0.8 && s.omega[1] < profile.turn * 1.05, 'pivot rate ' + s.omega[1]);
-  assert.ok(Math.hypot(toPhysics(s.p[0]), toPhysics(s.p[2])) < 0.6, 'pivots in place');
-  run(rig, s, { turn: -1 }, 3);
-  assert.ok(s.omega[1] < -0.8, 'right is the other way: ' + s.omega[1]);
+    state = fresh();
+  run(rig, state, {}, 2);
+  run(rig, state, { turn: 1 }, 3);
+  assert.ok(
+    state.omega[1] > 0.8 && state.omega[1] < profile.turn * 1.05,
+    'pivot rate ' + state.omega[1],
+  );
+  assert.ok(Math.hypot(toPhysics(state.p[0]), toPhysics(state.p[2])) < 0.6, 'pivots in place');
+  run(rig, state, { turn: -1 }, 3);
+  assert.ok(state.omega[1] < -0.8, 'right is the other way: ' + state.omega[1]);
   const fast = new TankRig(RAPIER),
-    f = fresh();
-  run(fast, f, { forward: 1 }, 6);
+    fastState = fresh();
+  run(fast, fastState, { forward: 1 }, 6);
   let worst = 1;
-  run(fast, f, { forward: 1, turn: 1 }, 5, [], () => {
+  run(fast, fastState, { forward: 1, turn: 1 }, 5, [], () => {
     worst = Math.min(
       worst,
-      new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion().fromArray(f.q)).y,
+      new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion().fromArray(fastState.q)).y,
     );
   });
-  const lateral = Math.abs(f.omega[1]) * speed(f);
-  assert.ok(f.omega[1] > 0.2 && f.omega[1] < 0.8, 'less yaw at speed: ' + f.omega[1]);
+  const lateral = Math.abs(fastState.omega[1]) * speed(fastState);
+  assert.ok(
+    fastState.omega[1] > 0.2 && fastState.omega[1] < 0.8,
+    'less yaw at speed: ' + fastState.omega[1],
+  );
   assert.ok(lateral < 0.5 * GRAVITY, 'lateral ' + lateral);
   assert.ok(worst > 0.97, 'no rollover');
   // The same yaw command turns left going backwards too (the former arcade behaviour).
   const back = new TankRig(RAPIER),
-    b = fresh();
-  run(back, b, { forward: -0.6, turn: 1 }, 3);
-  assert.ok(b.omega[1] > 0.1, 'left stays left in reverse: ' + b.omega[1]);
-  [rig, fast, back].forEach((r) => r.dispose());
+    backState = fresh();
+  run(back, backState, { forward: -0.6, turn: 1 }, 3);
+  assert.ok(backState.omega[1] > 0.1, 'left stays left in reverse: ' + backState.omega[1]);
+  [rig, fast, back].forEach((tankRig) => tankRig.dispose());
 }
 
 // The keys: Z / S push both tracks forward / backward, Q / D add a difference between
@@ -220,11 +232,11 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 {
   const after = (controls, seconds) => {
     const rig = new TankRig(RAPIER),
-      s = fresh();
-    run(rig, s, {}, 2);
-    run(rig, s, controls, seconds);
+      state = fresh();
+    run(rig, state, {}, 2);
+    run(rig, state, controls, seconds);
     rig.dispose();
-    return { yaw: s.omega[1], along: -toPhysics(s.v[2]), speed: speed(s) };
+    return { yaw: state.omega[1], along: -toPhysics(state.v[2]), speed: speed(state) };
   };
   const pivot = after({ turn: 1 }, 0.5),
     ahead = after({ forward: 1 }, 0.5),
@@ -239,12 +251,15 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   assert.ok(backLeft.yaw > 0.5 * pivot.yaw && backLeft.along < -0.3, 'S+Q backs up turning');
   // At speed, Z+Q still turns, less tightly (the tracks keep their grip).
   const rig = new TankRig(RAPIER),
-    s = fresh();
-  run(rig, s, { forward: 1 }, 12);
-  const cruise = speed(s);
-  run(rig, s, { forward: 1, turn: 1 }, 1);
-  assert.ok(s.omega[1] > 0.3 && s.omega[1] < 0.8 * pivot.yaw, 'less yaw at speed: ' + s.omega[1]);
-  assert.ok(speed(s) > 0.8 * cruise, 'and the tank keeps its speed');
+    parked = fresh();
+  run(rig, parked, { forward: 1 }, 12);
+  const cruise = speed(parked);
+  run(rig, parked, { forward: 1, turn: 1 }, 1);
+  assert.ok(
+    parked.omega[1] > 0.3 && parked.omega[1] < 0.8 * pivot.yaw,
+    'less yaw at speed: ' + parked.omega[1],
+  );
+  assert.ok(speed(parked) > 0.8 * cruise, 'and the tank keeps its speed');
   rig.dispose();
 }
 
@@ -252,17 +267,17 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 {
   const wall = box(-10, 0, -21, 10, 3, -20),
     rig = new TankRig(RAPIER),
-    s = fresh();
-  run(rig, s, { forward: 1 }, 8, [wall]);
-  assert.ok(toPhysics(s.p[2]) > -20 && toPhysics(s.p[2]) < -18, 'stopped at the wall');
-  assert.ok(s.hp === 100 && s.v.every((x) => Math.abs(toPhysics(x)) < 0.4), 'no rebound');
+    state = fresh();
+  run(rig, state, { forward: 1 }, 8, [wall]);
+  assert.ok(toPhysics(state.p[2]) > -20 && toPhysics(state.p[2]) < -18, 'stopped at the wall');
+  assert.ok(state.hp === 100 && state.v.every((x) => Math.abs(toPhysics(x)) < 0.4), 'no rebound');
   rig.dispose();
   const climb = (height) => {
-    const r = new TankRig(RAPIER),
-      st = fresh();
-    run(r, st, { forward: 1 }, 10, [box(-5, 0, -30, 5, height, -4)]);
-    r.dispose();
-    return toPhysics(st.p[2]) < -5;
+    const climber = new TankRig(RAPIER),
+      climbing = fresh();
+    run(climber, climbing, { forward: 1 }, 10, [box(-5, 0, -30, 5, height, -4)]);
+    climber.dispose();
+    return toPhysics(climbing.p[2]) < -5;
   };
   assert.ok(climb(0.08), 'climbs a step of 8 cm');
   assert.ok(climb(0.18), 'climbs a step of 18 cm (about two wheel radii)');
@@ -273,19 +288,21 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 // compression off the wheels in the air.
 {
   const rig = new TankRig(RAPIER),
-    s = fresh();
-  run(rig, s, { forward: 1 }, 2);
-  s.p = [toWorld(30), profile.gear, toWorld(-30)];
-  s.v = [0, 0, 0];
-  run(rig, s, {}, 1);
-  assert.ok(Math.abs(toPhysics(s.p[0]) - 30) < 0.1 && Math.abs(toPhysics(s.p[2]) + 30) < 0.1);
-  s.p = [0, profile.gear + 5, 0];
-  rig.step(s, {}, [], DT, profile);
+    state = fresh();
+  run(rig, state, { forward: 1 }, 2);
+  state.p = [toWorld(30), profile.gear, toWorld(-30)];
+  state.v = [0, 0, 0];
+  run(rig, state, {}, 1);
   assert.ok(
-    rig.wheelCompression.every((c) => c === 0),
+    Math.abs(toPhysics(state.p[0]) - 30) < 0.1 && Math.abs(toPhysics(state.p[2]) + 30) < 0.1,
+  );
+  state.p = [0, profile.gear + 5, 0];
+  rig.step(state, {}, [], DT, profile);
+  assert.ok(
+    rig.wheelCompression.every((compression) => compression === 0),
     'wheels hang in the air',
   );
-  assert.equal(s.landed, false);
+  assert.equal(state.landed, false);
   rig.dispose();
 }
 
@@ -295,10 +312,10 @@ const box = (x0, y0, z0, x1, y1, z1) =>
     const top = height,
       solid = box(-10, 0, -40, 10, toPhysics(top), 10),
       rig = new TankRig(RAPIER),
-      s = fresh(0, 0, top);
-    run(rig, s, { forward: 1 }, 24, [solid]);
+      state = fresh(0, 0, top);
+    run(rig, state, { forward: 1 }, 24, [solid]);
     rig.dispose();
-    return s;
+    return state;
   };
   assert.equal(drop(0.75).hp, 0, 'desk');
   assert.equal(drop(0.004).hp, 100, '4 mm step');

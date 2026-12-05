@@ -11,37 +11,41 @@ import { playerById } from '../../player/server/room-players.ts';
 // snapshotShareMs; commands and roster changes rebuild it at once.
 let now = 700000;
 const game = new Game({ now: () => now, snapshotShareMs: 50 });
-const a = game.join({ code: 'SHARED', name: 'Alpha' }),
-  b = game.join({ code: 'SHARED', name: 'Bravo' });
-const r = game.rooms.get('SHARED');
+const alpha = game.join({ code: 'SHARED', name: 'Alpha' }),
+  bravo = game.join({ code: 'SHARED', name: 'Bravo' });
+const sharedRoom = game.rooms.get('SHARED');
 const sync = (id) => game.state('SHARED', id);
-const first = sync(a.id);
-r.dollars += 5; // direct domain change, invisible until the window ends
+const first = sync(alpha.id);
+sharedRoom.dollars += 5; // direct domain change, invisible until the window ends
 now += 20;
-const second = sync(b.id);
+const second = sync(bravo.id);
 assert.equal(second.dollars, first.dollars, 'a state inside the window reuses the snapshot');
 assert.equal(second.now, now, 'the reply time stays exact');
 assert.equal(second.sentAt, now);
 assert.deepEqual(second.damage, [], 'per-player damage is added to a copy');
 assert.ok(second.pilots === first.pilots, 'the room part is shared, not cloned again');
 now += 30;
-assert.equal(sync(a.id).dollars, first.dollars + 5, 'the window expires after 50 ms');
-r.dollars += 1;
+assert.equal(sync(alpha.id).dollars, first.dollars + 5, 'the window expires after 50 ms');
+sharedRoom.dollars += 1;
 now += 5;
-game.command('SHARED', a.id, 'start', {});
+game.command('SHARED', alpha.id, 'start', {});
 now += 5;
-assert.equal(sync(b.id).mission_started, r.mission_started, 'other commands rebuild at once');
-assert.equal(sync(b.id).dollars, r.dollars);
-const before = sync(a.id);
-r.next_wave_at = now - 1;
+assert.equal(
+  sync(bravo.id).mission_started,
+  sharedRoom.mission_started,
+  'other commands rebuild at once',
+);
+assert.equal(sync(bravo.id).dollars, sharedRoom.dollars);
+const before = sync(alpha.id);
+sharedRoom.next_wave_at = now - 1;
 now += ROOM_STEP_SECONDS * 1000;
-const wave = sync(b.id);
-assert.equal(wave.wave, r.wave, 'a new wave (roster key) never reuses the old room');
+const wave = sync(bravo.id);
+assert.equal(wave.wave, sharedRoom.wave, 'a new wave (roster key) never reuses the old room');
 assert.notEqual(wave.wave, before.wave);
 assert.ok(wave.roster?.length, 'and the matching roster is sent');
 const exact = new Game({ now: () => now });
-const c = exact.join({ code: 'EXACT', name: 'Alpha' });
-const exactSync = () => exact.state('EXACT', c.id);
+const exactAlpha = exact.join({ code: 'EXACT', name: 'Alpha' });
+const exactSync = () => exact.state('EXACT', exactAlpha.id);
 exactSync();
 exact.rooms.get('EXACT').dollars += 3;
 assert.equal(exactSync().dollars, 3, 'sharing is off by default');
@@ -49,11 +53,11 @@ assert.equal(exactSync().dollars, 3, 'sharing is off by default');
 // 2. Other players' positions in reliable messages refresh at 1 Hz; gameplay
 // fields, the player's own data and discontinuities are sent at once.
 now = 900000;
-const g = new Game({ now: () => now });
+const clockedGame = new Game({ now: () => now });
 const sent = [];
-const session = new GameSession(g, {
+const session = new GameSession(clockedGame, {
   now: () => now,
-  send: (p) => sent.push(p),
+  send: (packet) => sent.push(packet),
   relay() {},
   close() {},
 });
@@ -86,11 +90,11 @@ const pushed = () => {
   return reply.body;
 };
 const me = call('join', { code: 'HOLD', name: 'Me' });
-const other = g.join({ code: 'HOLD', name: 'Other' });
-const room = g.rooms.get('HOLD');
+const other = clockedGame.join({ code: 'HOLD', name: 'Other' });
+const room = clockedGame.rooms.get('HOLD');
 const mine = playerById(room.world, me.id),
   theirs = playerById(room.world, other.id);
-const view = (s) => s.pilots.find((pilot) => pilot.id === other.id);
+const view = (snapshot) => snapshot.pilots.find((pilot) => pilot.id === other.id);
 now += 1000;
 const base = pushed();
 const startP = view(base).state.p;
@@ -107,7 +111,7 @@ assert.equal(
   77,
   'own data is never held',
 );
-const body = (s) => s.base.bodies.find((x) => x.entity === other.id);
+const body = (snapshot) => snapshot.base.bodies.find((x) => x.entity === other.id);
 const bodyBefore = body(held).x;
 deckWalker(room.world, other.id).x += 3;
 now += 200;

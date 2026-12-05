@@ -11,25 +11,25 @@ import {
 } from './motion-wire.ts';
 
 // Same state at the wire's precision (float32, int16 quaternions), whatever the order of keys.
-const close = (a, b, label) => {
+const close = (actual, expected, label) => {
   const near = (x, y, path) => {
     if (typeof x === 'number' && typeof y === 'number')
       return assert.ok(Math.abs(x - y) < 1e-3, `${label}: ${path} ${x} vs ${y}`);
     if (Array.isArray(x) && Array.isArray(y)) {
       assert.equal(x.length, y.length, `${label}: ${path} length`);
-      return x.forEach((v, i) => near(v, y[i], `${path}[${i}]`));
+      return x.forEach((item, itemIndex) => near(item, y[itemIndex], `${path}[${itemIndex}]`));
     }
     if (x && y && typeof x === 'object' && typeof y === 'object') {
-      const keys = (o) =>
-        Object.keys(o)
-          .filter((k) => o[k] !== undefined)
+      const keys = (object) =>
+        Object.keys(object)
+          .filter((key) => object[key] !== undefined)
           .sort();
       assert.deepEqual(keys(x), keys(y), `${label}: ${path} keys`);
-      return keys(x).forEach((k) => near(x[k], y[k], `${path}.${k}`));
+      return keys(x).forEach((key) => near(x[key], y[key], `${path}.${key}`));
     }
     assert.equal(x ?? null, y ?? null, `${label}: ${path}`);
   };
-  near(a, b, 'state');
+  near(actual, expected, 'state');
 };
 let seed = 3;
 const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
@@ -39,10 +39,10 @@ const uuid = () =>
   );
 
 // A pilot flying and a walker, moving every tick; their other fields stay (vehicle, seat, aim…).
-const pilot = (t, vehicle) => ({
-  p: [Math.sin(t), 2 + t * 0.01, Math.cos(t)],
-  q: [0, Math.sin(t / 2), 0, Math.cos(t / 2)],
-  v: [Math.cos(t), 0.1, -Math.sin(t)],
+const pilot = (time, vehicle) => ({
+  p: [Math.sin(time), 2 + time * 0.01, Math.cos(time)],
+  q: [0, Math.sin(time / 2), 0, Math.cos(time / 2)],
+  v: [Math.cos(time), 0.1, -Math.sin(time)],
   hp: 100,
   type: 'fighter',
   collective: 0,
@@ -64,8 +64,8 @@ const pilot = (t, vehicle) => ({
   turretDirection: [0, 0, -1],
   ground: null,
 });
-const walker = (t, epoch) => ({
-  ...pilot(t, null),
+const walker = (time, epoch) => ({
+  ...pilot(time, null),
   type: undefined,
   seat: null,
   engine: 0,
@@ -76,11 +76,11 @@ const walker = (t, epoch) => ({
     epoch,
     body: {
       id: 3,
-      x: t,
-      z: -t,
+      x: time,
+      z: -time,
       vx: 1,
       vz: -1,
-      face: t / 10,
+      face: time / 10,
       served: 0,
       queueTicket: 0,
       input: { x: 0, z: 1 },
@@ -125,16 +125,16 @@ const receiver = () => {
     vehicle = uuid(),
     rx = receiver(),
     kinds = [];
-  for (let t = 0; t <= 2000; t += 50) {
-    const state = pilot(t / 1000, vehicle);
-    relay.push('R', { peer, seq: t, at: t, state });
-    const chunks = relay.flush(t).get('R');
+  for (let time = 0; time <= 2000; time += 50) {
+    const state = pilot(time / 1000, vehicle);
+    relay.push('R', { peer, seq: time, at: time, state });
+    const chunks = relay.flush(time).get('R');
     kinds.push(decodeMotionBatch(chunks[0]).entries[0].key);
     rx.take(chunks);
-    close(rx.states.get(peer), state, `rebuilt at ${t} ms`);
+    close(rx.states.get(peer), state, `rebuilt at ${time} ms`);
   }
   assert.deepEqual(
-    kinds.flatMap((key, i) => (key ? [i * 50] : [])),
+    kinds.flatMap((key, sampleIndex) => (key ? [sampleIndex * 50] : [])),
     [0, KEY_FRAME_MS, 2 * KEY_FRAME_MS],
     'one key frame per second',
   );
@@ -148,16 +148,16 @@ const receiver = () => {
     vehicle = uuid(),
     rx = receiver();
   let lastApplied = null;
-  for (let t = 0; t <= 5000; t += 50) {
-    const state = pilot(t / 1000, vehicle);
-    relay.push('R', { peer, seq: t, at: t, state });
-    const chunks = relay.flush(t).get('R');
+  for (let time = 0; time <= 5000; time += 50) {
+    const state = pilot(time / 1000, vehicle);
+    relay.push('R', { peer, seq: time, at: time, state });
+    const chunks = relay.flush(time).get('R');
     const lost = random() < 0.2;
     if (lost) continue;
     const before = rx.skipped;
     rx.take(chunks);
     if (rx.skipped === before) lastApplied = state;
-    close(rx.states.get(peer), lastApplied, `at ${t} ms`);
+    close(rx.states.get(peer), lastApplied, `at ${time} ms`);
   }
   assert.ok(lastApplied, 'states were applied despite 20 % loss');
 }
@@ -183,35 +183,35 @@ const receiver = () => {
 // 4. Downlink volume of a 50-player room (half flying, half on foot), 20 flushes a second, with
 // key frames and deltas versus every state whole (the former batches).
 {
-  const players = Array.from({ length: 50 }, (_, i) => ({
-    peer: i + 1,
+  const players = Array.from({ length: 50 }, (_, playerIndex) => ({
+    peer: playerIndex + 1,
     vehicle: uuid(),
     epoch: uuid(),
-    flying: i % 2 === 0,
+    flying: playerIndex % 2 === 0,
   }));
   const relay = new MotionRelay();
   let deltaBytes = 0,
     wholeBytes = 0;
-  for (let t = 0; t < 5000; t += 50) {
+  for (let time = 0; time < 5000; time += 50) {
     const entries = [];
-    for (const [i, player] of players.entries()) {
-      const phase = t / 1000 + i;
+    for (const [playerIndex, player] of players.entries()) {
+      const phase = time / 1000 + playerIndex;
       const state = player.flying ? pilot(phase, player.vehicle) : walker(phase, player.epoch);
-      relay.push('R', { peer: player.peer, seq: t, at: t, state });
+      relay.push('R', { peer: player.peer, seq: time, at: time, state });
       entries.push({
         peer: player.peer,
-        seq: t,
-        at: t,
+        seq: time,
+        at: time,
         key: true,
         keyId: 0,
         bytes: encodeMotionState(state),
       });
     }
     deltaBytes += relay
-      .flush(t)
+      .flush(time)
       .get('R')
-      .reduce((n, c) => n + c.length, 0);
-    wholeBytes += encodeMotionBatch(t, entries).reduce((n, c) => n + c.length, 0);
+      .reduce((sum, chunk) => sum + chunk.length, 0);
+    wholeBytes += encodeMotionBatch(time, entries).reduce((sum, chunk) => sum + chunk.length, 0);
   }
   const perClient = (bytes) => bytes / 5 / 1024;
   console.log(

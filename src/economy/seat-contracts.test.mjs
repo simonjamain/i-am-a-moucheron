@@ -10,22 +10,22 @@ rewards.tick(0);
 assert.equal(count, 0);
 rewards.observe(8);
 rewards.observe(8);
-for (let t = 0; t < 1000; t += 40) rewards.tick(t);
+for (let time = 0; time < 1000; time += 40) rewards.tick(time);
 assert.equal(count, 3);
 rewards.observe(0, true);
 rewards.tick(2000);
 assert.equal(count, 3);
-assert.ok(synthesize('dollar').some((v) => v !== 0));
+assert.ok(synthesize('dollar').some((sample) => sample !== 0));
 let docs = 0;
 const book = new ContractBook(() => 0);
 for (const [key, forms] of Object.entries(CONTRACTS))
-  for (const [i, variants] of forms.entries()) {
+  for (const [formIndex, variants] of forms.entries()) {
     docs++;
     assert.equal(variants.length, 10);
     assert.equal(new Set(variants.map((variant) => variant.text)).size, 10);
-    const first = book.get(key, i, 'first');
-    assert.strictEqual(book.get(key, i, 'first'), first);
-    assert.notEqual(book.get(key, i, 'second').text, first.text);
+    const first = book.get(key, formIndex, 'first');
+    assert.strictEqual(book.get(key, formIndex, 'first'), first);
+    assert.notEqual(book.get(key, formIndex, 'second').text, first.text);
   }
 assert.equal(docs, 76);
 assert.ok(

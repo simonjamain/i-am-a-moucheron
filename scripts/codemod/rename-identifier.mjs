@@ -29,7 +29,7 @@ for (const file of files) {
   };
   visit(program);
   let out = source;
-  for (const start of [...starts].sort((a, b) => b - a))
+  for (const start of [...starts].sort((first, second) => second - first))
     out = out.slice(0, start) + to + out.slice(start + from.length);
   if (starts.size) writeFileSync(file, out);
   total += starts.size;

@@ -15,14 +15,15 @@ import { occupantOf, playerById, roomPlayers } from '../../player/server/room-pl
 
 let now = 100000;
 const game = new Game({ now: () => now, roomTTL: 30000 });
-const a = game.join({ code: 'RAMTEST', name: 'Alpha' }),
-  b = game.join({ code: 'RAMTEST', name: 'Bravo' });
+const alpha = game.join({ code: 'RAMTEST', name: 'Alpha' }),
+  bravo = game.join({ code: 'RAMTEST', name: 'Bravo' });
 let room = game.rooms.get('RAMTEST');
 const call = (id, path, body = {}) => game.command('RAMTEST', id, path, body);
 assert.equal(roomPlayers(room.world).length, 2);
 // Snapshot shape must remain compatible with many players and signed purchases.
 const extra = new Game({ now: () => now });
-for (let i = 0; i < 50; i++) extra.join({ code: 'SNAP50', name: 'Pilot ' + i });
+for (let pilotIndex = 0; pilotIndex < 50; pilotIndex++)
+  extra.join({ code: 'SNAP50', name: 'Pilot ' + pilotIndex });
 const snapshot50 = extra.snapshot(extra.rooms.get('SNAP50'));
 assert.equal(snapshot50.pilots.length, 50);
 // Rapid motion updates must not recompute the vacant-aircraft host when none
@@ -43,7 +44,7 @@ extra.live = originalLive;
 // helicopters included: no client's report for a vacant hull is accepted, host or not.
 const emptyVehicle = extra.createVehicle(motionRoom, 'helicopter', 'purchase');
 const elected = roomPlayers(motionRoom.world).sort((x, y) => x.id.localeCompare(y.id))[0];
-const nonElected = roomPlayers(motionRoom.world).find((p) => p.id !== elected.id);
+const nonElected = roomPlayers(motionRoom.world).find((player) => player.id !== elected.id);
 const vacantState = { ...stateView(emptyVehicle.state), p: [0.25, 0.8, 0.2] };
 for (const reporter of [nonElected, elected])
   extra.sync(motionRoom, reporter, {
@@ -65,48 +66,48 @@ assert.equal(snapshot50.superSouls, undefined, 'no super purgatory');
 assert.equal(snapshot50.leaked, 0);
 assert.ok(Object.values(snapshot50.pendingInstallations).every((count) => count === 0));
 assert.equal(new Game().rooms.size, 0, 'restarting has no state to restore');
-let s = call(a.id, 'start');
-assert.equal(s.next_wave_at, now + 60000);
+let started = call(alpha.id, 'start');
+assert.equal(started.next_wave_at, now + 60000);
 now += 60000;
 for (const pilot of roomPlayers(room.world)) pilot.seen = now;
-s = game.state('RAMTEST', a.id);
-assert.equal(s.phase, 'combat');
-assert.equal(s.wave, 1);
-const firstTotal = s.total;
+started = game.state('RAMTEST', alpha.id);
+assert.equal(started.phase, 'combat');
+assert.equal(started.wave, 1);
+const firstTotal = started.total;
 assert.ok(firstTotal >= 8, 'first wave has its full budget');
 // Nobody carries a weapon on foot: an impact reported by a walker is ignored.
-call(a.id, 'hit', { wave: 1, enemy: 0, amount: 75, shot: 'office' });
+call(alpha.id, 'hit', { wave: 1, enemy: 0, amount: 75, shot: 'office' });
 assert.equal(game.snapshot(room).enemyDamage[0] ?? 0, 0);
 // A fixed gun operator reports the wave hits instead; each shot counts once.
-playerById(room.world, a.id).mode = 'turret';
+playerById(room.world, alpha.id).mode = 'turret';
 // Any species can open a wave: hit each one until dead (spiders add their brood as they fall).
 let total = 0;
 for (let enemy = 0; enemy < game.plan(room).roster.length; enemy++) {
   const one = 'wave1:' + enemy + ':one';
-  call(a.id, 'hit', { wave: 1, enemy, amount: 75, shot: one });
-  call(a.id, 'hit', { wave: 1, enemy, amount: 75, shot: one });
-  for (let n = 0; !room.kills.has(enemy) && n < 400; n++)
-    call(a.id, 'hit', { wave: 1, enemy, amount: 75, shot: 'wave1:' + enemy + ':' + n });
+  call(alpha.id, 'hit', { wave: 1, enemy, amount: 75, shot: one });
+  call(alpha.id, 'hit', { wave: 1, enemy, amount: 75, shot: one });
+  for (let tickIndex = 0; !room.kills.has(enemy) && tickIndex < 400; tickIndex++)
+    call(alpha.id, 'hit', { wave: 1, enemy, amount: 75, shot: 'wave1:' + enemy + ':' + tickIndex });
   total++;
 }
-playerById(room.world, a.id).mode = 'foot';
+playerById(room.world, alpha.id).mode = 'foot';
 // The next step ends the wave.
 now += ROOM_STEP_SECONDS * 1000;
-s = game.snapshot(room);
-assert.equal(s.phase, 'prep');
-assert.equal(s.dollars, 0, 'no wave stipend: only freed souls pay');
-assert.equal(s.kills.length, total);
-assert.equal(s.arena.queue.length, total, 'every freed soul stands in the queue');
-assert.equal(s.enemyDamage[0], 150);
+started = game.snapshot(room);
+assert.equal(started.phase, 'prep');
+assert.equal(started.dollars, 0, 'no wave stipend: only freed souls pay');
+assert.equal(started.kills.length, total);
+assert.equal(started.arena.queue.length, total, 'every freed soul stands in the queue');
+assert.equal(started.enemyDamage[0], 150);
 room.dollars = 30;
 for (const gone of ['engine', 'weapons'])
   assert.throws(
-    () => call(a.id, 'buy', { item: gone, request: 'purchase-' + gone, expectedPrice: 4 }),
+    () => call(alpha.id, 'buy', { item: gone, request: 'purchase-' + gone, expectedPrice: 4 }),
     /Achat invalide/,
     'upgrades no longer exist',
   );
 assert.equal(room.dollars, 30);
-assert.equal(s.upgrades, undefined);
+assert.equal(started.upgrades, undefined);
 
 function approach(id, vehicle, seat) {
   const entry = vehicleEntry(vehicle, seat),
@@ -120,39 +121,39 @@ function approach(id, vehicle, seat) {
 function board(id, vehicle, seat) {
   const ground = approach(id, vehicle, seat);
   call(id, 'vehicle-select', { vehicle: vehicle.id, seat, ground });
-  const p = playerById(room.world, id),
-    token = p.state.boarding.token;
+  const player = playerById(room.world, id),
+    token = player.state.boarding.token;
   for (const form of [1, 2]) {
     call(id, 'vehicle-sign', { vehicle: vehicle.id, seat, signature: true, form, ground });
   }
 }
-const bomber = [...roomVehicles(room.world)].find((v) => v.type === 'bomber');
-board(a.id, bomber, 'pilot');
-board(b.id, bomber, 'dorsal');
-assert.equal(playerById(room.world, a.id).mode, 'flight');
-assert.equal(occupantOf(room.world, bomber.id, 'dorsal')?.id, b.id);
-call(a.id, 'seat-request', { seat: 'dorsal' });
-let q = [...room.requests.values()].at(-1);
-call(a.id, 'seat-sign', { request: q.id, signature: true });
-assert.equal(q.status, 'offered');
-assert.equal(occupantOf(room.world, bomber.id, 'pilot')?.id, a.id);
-call(b.id, 'seat-reject', { request: q.id });
-assert.equal(occupantOf(room.world, bomber.id, 'pilot')?.id, a.id);
-call(a.id, 'seat-request', { seat: 'dorsal' });
-q = [...room.requests.values()].at(-1);
-call(a.id, 'seat-sign', { request: q.id, signature: true });
-call(b.id, 'seat-sign', { request: q.id, signature: true });
-assert.equal(occupantOf(room.world, bomber.id, 'pilot')?.id, b.id);
-assert.equal(occupantOf(room.world, bomber.id, 'dorsal')?.id, a.id);
-assert.equal(playerById(room.world, a.id).mode, 'crew');
+const bomber = [...roomVehicles(room.world)].find((vehicle) => vehicle.type === 'bomber');
+board(alpha.id, bomber, 'pilot');
+board(bravo.id, bomber, 'dorsal');
+assert.equal(playerById(room.world, alpha.id).mode, 'flight');
+assert.equal(occupantOf(room.world, bomber.id, 'dorsal')?.id, bravo.id);
+call(alpha.id, 'seat-request', { seat: 'dorsal' });
+let request = [...room.requests.values()].at(-1);
+call(alpha.id, 'seat-sign', { request: request.id, signature: true });
+assert.equal(request.status, 'offered');
+assert.equal(occupantOf(room.world, bomber.id, 'pilot')?.id, alpha.id);
+call(bravo.id, 'seat-reject', { request: request.id });
+assert.equal(occupantOf(room.world, bomber.id, 'pilot')?.id, alpha.id);
+call(alpha.id, 'seat-request', { seat: 'dorsal' });
+request = [...room.requests.values()].at(-1);
+call(alpha.id, 'seat-sign', { request: request.id, signature: true });
+call(bravo.id, 'seat-sign', { request: request.id, signature: true });
+assert.equal(occupantOf(room.world, bomber.id, 'pilot')?.id, bravo.id);
+assert.equal(occupantOf(room.world, bomber.id, 'dorsal')?.id, alpha.id);
+assert.equal(playerById(room.world, alpha.id).mode, 'crew');
 const ammo = bomber.supplies.ammo.dorsal;
-let fire = call(a.id, 'aircraft-fire', {
+let fire = call(alpha.id, 'aircraft-fire', {
   vehicle: bomber.id,
   seat: 'dorsal',
   shots: ['a', 'b', 'c'],
 });
 assert.equal(fire.ammo.dorsal, ammo - 3);
-call(a.id, 'aircraft-fire', { vehicle: bomber.id, seat: 'dorsal', shots: ['a', 'b', 'c'] });
+call(alpha.id, 'aircraft-fire', { vehicle: bomber.id, seat: 'dorsal', shots: ['a', 'b', 'c'] });
 assert.equal(bomber.supplies.ammo.dorsal, ammo - 3);
 // No refuel and no backwards clock double debit.
 bomber.state.landed = false;
@@ -163,40 +164,40 @@ const [bomberX, bomberY, bomberZ] = bomber.state.p;
 bomber.state.p = [bomberX + 0.8, bomberY, bomberZ];
 const fuel = bomber.supplies.fuel;
 now += 1000;
-call(a.id, 'aircraft-fire', { shots: ['d'] });
+call(alpha.id, 'aircraft-fire', { shots: ['d'] });
 assert.equal(bomber.supplies.fuel, fuel - 1);
 now -= 500;
-call(a.id, 'aircraft-fire', { shots: ['d'] });
+call(alpha.id, 'aircraft-fire', { shots: ['d'] });
 assert.equal(bomber.supplies.fuel, fuel - 1);
 now += 500;
 // A pilot exit leaves the hull and independent crew in place.
-call(b.id, 'vehicle-exit');
-assert.equal(playerById(room.world, a.id).mode, 'crew');
-assert.equal(playerById(room.world, b.id).mode, 'foot');
+call(bravo.id, 'vehicle-exit');
+assert.equal(playerById(room.world, alpha.id).mode, 'crew');
+assert.equal(playerById(room.world, bravo.id).mode, 'foot');
 assert.equal(vehicleById(room.world, bomber.id) !== undefined, true);
-call(a.id, 'vehicle-exit');
-assert.equal(playerById(room.world, a.id).state.walkSpawn.parachute, false);
+call(alpha.id, 'vehicle-exit');
+assert.equal(playerById(room.world, alpha.id).state.walkSpawn.parachute, false);
 // No weapon on foot: a walker cannot hurt another walker.
-call(a.id, 'friendly-hit', { target: b.id, incarnation: 0, shot: 'p0' });
-assert.equal(playerById(room.world, b.id).health, 100);
-call(b.id, 'death', { incarnation: 0 });
-assert.equal(playerById(room.world, b.id).life, 'dead');
-assert.equal(playerById(room.world, b.id).health, 100);
-call(a.id, 'death', { incarnation: 0 });
-call(a.id, 'enter-purgatory', { incarnation: playerById(room.world, a.id).incarnation });
-call(b.id, 'enter-purgatory', { incarnation: playerById(room.world, b.id).incarnation });
-for (let i = 0; i < 10; i++)
-  call(a.id, 'friendly-hit', { target: b.id, incarnation: 1, shot: 's' + i });
-assert.equal(playerById(room.world, b.id).state.realm, 'purgatory', 'souls are unarmed');
-game.kill(room, playerById(room.world, b.id), playerById(room.world, b.id).incarnation);
+call(alpha.id, 'friendly-hit', { target: bravo.id, incarnation: 0, shot: 'p0' });
+assert.equal(playerById(room.world, bravo.id).health, 100);
+call(bravo.id, 'death', { incarnation: 0 });
+assert.equal(playerById(room.world, bravo.id).life, 'dead');
+assert.equal(playerById(room.world, bravo.id).health, 100);
+call(alpha.id, 'death', { incarnation: 0 });
+call(alpha.id, 'enter-purgatory', { incarnation: playerById(room.world, alpha.id).incarnation });
+call(bravo.id, 'enter-purgatory', { incarnation: playerById(room.world, bravo.id).incarnation });
+for (let attempt = 0; attempt < 10; attempt++)
+  call(alpha.id, 'friendly-hit', { target: bravo.id, incarnation: 1, shot: 's' + attempt });
+assert.equal(playerById(room.world, bravo.id).state.realm, 'purgatory', 'souls are unarmed');
+game.kill(room, playerById(room.world, bravo.id), playerById(room.world, bravo.id).incarnation);
 assert.equal(
-  playerById(room.world, b.id).state.realm,
+  playerById(room.world, bravo.id).state.realm,
   'purgatory',
   'a purgatory death stays there',
 );
-assert.throws(() => call(b.id, 'death', { incarnation: 1 }), /purgatoire/);
-call(b.id, 'enter-purgatory', { incarnation: playerById(room.world, b.id).incarnation });
-assert.equal(playerById(room.world, b.id).incarnation, 2, 'old death discarded');
+assert.throws(() => call(bravo.id, 'death', { incarnation: 1 }), /purgatoire/);
+call(bravo.id, 'enter-purgatory', { incarnation: playerById(room.world, bravo.id).incarnation });
+assert.equal(playerById(room.world, bravo.id).incarnation, 2, 'old death discarded');
 function signAll(id, count) {
   for (let form = 1; form <= count; form++) {
     game.purgatory(room);
@@ -212,14 +213,14 @@ function signAll(id, count) {
   }
 }
 // Keep the other player away from the counter.
-const abody = walkersOf(room.world, InPurgatory).find((body) => body.entity === a.id);
+const abody = walkersOf(room.world, InPurgatory).find((body) => body.entity === alpha.id);
 if (abody) abody.z = 20;
-signAll(b.id, 3);
-assert.equal(playerById(room.world, b.id).life, 'alive');
-assert.equal(playerById(room.world, b.id).health, 100);
+signAll(bravo.id, 3);
+assert.equal(playerById(room.world, bravo.id).life, 'alive');
+assert.equal(playerById(room.world, bravo.id).health, 100);
 const enemy = souls(room.world).find((soul) => soul.kind === 'enemy');
 const dollars = room.dollars;
-assert.throws(() => call(a.id, 'soul-hit', { soul: enemy.id, shot: 'soul0' }), /inconnue/);
+assert.throws(() => call(alpha.id, 'soul-hit', { soul: enemy.id, shot: 'soul0' }), /inconnue/);
 game.releaseSoul(room, enemy);
 game.releaseSoul(room, enemy);
 assert.equal(
@@ -228,7 +229,7 @@ assert.equal(
   'a freed soul pays the power of its species',
 );
 const epoch = room.base.epoch;
-call(b.id, 'reset');
+call(bravo.id, 'reset');
 assert.notEqual(room.base.epoch, epoch);
 assert.equal(room.dollars, 0);
 assert.equal(souls(room.world).length, 0);
@@ -236,7 +237,7 @@ assert.equal(souls(room.world).length, 0);
 // mark after its bounded response cache evicts an old command.
 const packets = [],
   session = new GameSession(game, {
-    send: (p) => packets.push(p),
+    send: (packet) => packets.push(packet),
     relay: () => {
       relayed++;
     },
@@ -290,7 +291,8 @@ assert.equal(new ReplyAssembler().receive(last).status, 409);
 assert.equal(roomPlayers(game.rooms.get('SESSION').world).length, 1);
 assert.ok(!!playerById(game.rooms.get('SESSION').world, owner));
 // Terminal records are removed; only materialized souls enter snapshots.
-for (let i = 0; i < 100; i++) addSoul(sessionRoom, 'enemy', 'e' + i, 'Moucheron');
+for (let soulIndex = 0; soulIndex < 100; soulIndex++)
+  addSoul(sessionRoom, 'enemy', 'e' + soulIndex, 'Moucheron');
 // They enter the queue at the next step.
 now += ROOM_STEP_SECONDS * 1000;
 sp.seen = now;
@@ -309,15 +311,15 @@ sp.seen = now;
 game.advance(sessionRoom);
 assert.equal(vehicleById(sessionRoom.world, oldVehicle.id) !== undefined, false);
 session.stop();
-game.disconnect('RAMTEST', a.id);
-game.disconnect('RAMTEST', b.id);
+game.disconnect('RAMTEST', alpha.id);
+game.disconnect('RAMTEST', bravo.id);
 now += 31000;
 // Command bursts above the rate limit are refused (429), never fatal and never executed.
 {
   const sent = [];
   let closed = 0;
   const burst = new GameSession(new Game({ now: () => now }), {
-    send: (p) => sent.push(p),
+    send: (packet) => sent.push(packet),
     relay: () => {},
     close: () => closed++,
     now: () => now,

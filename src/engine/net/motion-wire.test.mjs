@@ -10,19 +10,19 @@ import {
   MOTION_BATCH_BYTES,
 } from './motion-wire.ts';
 
-const json = (v) => JSON.parse(JSON.stringify(v));
+const json = (value) => JSON.parse(JSON.stringify(value));
 let seed = 7;
 const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
-const r = (scale = 10) => (random() - 0.5) * scale;
+const randomOffset = (scale = 10) => (random() - 0.5) * scale;
 const uuid = () =>
   'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () =>
     Math.floor(random() * 16).toString(16),
   );
-const angle = r(6);
+const angle = randomOffset(6);
 const foot = () => ({
-  p: [r(), r(), r()],
+  p: [randomOffset(), randomOffset(), randomOffset()],
   q: [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)],
-  v: [r(), 0, r()],
+  v: [randomOffset(), 0, randomOffset()],
   hp: 100,
   type: undefined,
   collective: 0,
@@ -40,18 +40,18 @@ const foot = () => ({
   steer: 0,
   omega: [0, 0, 0],
   turret: -1,
-  turretDirection: [r(1), r(1), r(1)],
+  turretDirection: [randomOffset(1), randomOffset(1), randomOffset(1)],
   aimPoint: undefined,
   ground: {
     scene: 'base',
     epoch: uuid(),
     body: {
       id: 3,
-      x: r(50),
-      z: r(50),
-      vx: r(),
-      vz: r(),
-      face: r(6),
+      x: randomOffset(50),
+      z: randomOffset(50),
+      vx: randomOffset(),
+      vz: randomOffset(),
+      face: randomOffset(6),
       served: 1794205811325,
       queueTicket: 4,
       input: { x: 0, z: 1 },
@@ -73,8 +73,8 @@ const fly = () => ({
   fire: true,
   gas: 0.4321234,
   collective: -0.33,
-  omega: [r(1), r(1), r(1)],
-  aimPoint: [r(), r(), r()],
+  omega: [randomOffset(1), randomOffset(1), randomOffset(1)],
+  aimPoint: [randomOffset(), randomOffset(), randomOffset()],
   extraFromNewerClient: { any: ['value', 1] },
 });
 const soul = () => ({
@@ -105,7 +105,7 @@ function close(actual, expected, path = 'state') {
 }
 const sizes = {};
 for (const [name, make] of Object.entries({ foot, fly, soul }))
-  for (let i = 0; i < 300; i++) {
+  for (let round = 0; round < 300; round++) {
     const state = make();
     const bytes = encodeMotionState(state);
     const decoded = decodeMotionState(bytes);
@@ -135,15 +135,15 @@ assert.equal(odd.wing, 0.5);
 assert.deepEqual(odd.p, [1, null, 2], 'NaN becomes null as in JSON');
 assert.equal(odd.seat.length, 300);
 // Batches: shared bytes, split below the UDP payload size, ages and order kept.
-const entries = Array.from({ length: 49 }, (_, i) => {
-  const state = i % 2 ? fly() : foot();
+const entries = Array.from({ length: 49 }, (_, entryIndex) => {
+  const state = entryIndex % 2 ? fly() : foot();
   return {
-    peer: 1 + i * 1337,
-    seq: 1000 + i,
-    captured: i % 2 ? 123456.7 + i : undefined,
-    at: 5000 - i,
-    key: i % 3 === 0,
-    keyId: i,
+    peer: 1 + entryIndex * 1337,
+    seq: 1000 + entryIndex,
+    captured: entryIndex % 2 ? 123456.7 + entryIndex : undefined,
+    at: 5000 - entryIndex,
+    key: entryIndex % 3 === 0,
+    keyId: entryIndex,
     bytes: encodeMotionState(state),
     state,
   };
@@ -156,16 +156,16 @@ assert.ok(
 );
 const received = chunks.flatMap((chunk) => decodeMotionBatch(chunk.buffer.slice(0)).entries);
 assert.equal(received.length, 49);
-received.forEach((e, i) => {
-  assert.equal(e.peer, entries[i].peer, 'motion index on 2 bytes');
+received.forEach((entry, entryIndex) => {
+  assert.equal(entry.peer, entries[entryIndex].peer, 'motion index on 2 bytes');
   assert.equal(
-    e.captured,
-    entries[i].captured === undefined ? null : Math.round(entries[i].captured),
+    entry.captured,
+    entries[entryIndex].captured === undefined ? null : Math.round(entries[entryIndex].captured),
     'capture time in whole ms',
   );
-  assert.equal(e.seq, entries[i].seq);
-  assert.equal(e.age, i);
-  close(e.state, json(entries[i].state));
+  assert.equal(entry.seq, entries[entryIndex].seq);
+  assert.equal(entry.age, entryIndex);
+  close(entry.state, json(entries[entryIndex].state));
 });
 assert.equal(decodeMotionBatch(Buffer.from(chunks[0])).time, 5000, 'Node buffers decode too');
 // Malformed packets are rejected, never partially applied.
@@ -203,10 +203,11 @@ for (const bad of [new Uint8Array([0x4d]), new Uint8Array([1, 2, 3]), chunks[0].
   assert.ok(part * 2 < whole, `pilot delta ${part} B, whole state ${whole} B`);
 }
 const jsonBatch = entries.reduce(
-  (n, e) => n + JSON.stringify({ v: 1, peer: e.peer, seq: e.seq, state: e.state }).length,
+  (sum, entry) =>
+    sum + JSON.stringify({ v: 1, peer: entry.peer, seq: entry.seq, state: entry.state }).length,
   0,
 );
-const binaryBatch = chunks.reduce((n, c) => n + c.length, 0);
+const binaryBatch = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
 console.log(
   'Motion wire: exact IDs/timestamps, float32 motion, rest JSON; sizes ' +
     JSON.stringify(sizes) +

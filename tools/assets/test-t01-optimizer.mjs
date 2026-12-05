@@ -21,10 +21,10 @@ const texturePng = Buffer.from(
 );
 const kinds = ['socle', 'tete', 'canon', 'capteur'];
 const readSigned = (raw) => Float32Array.from(
-  Array.from({ length: raw.length / 2 }, (_, i) => raw.readInt16LE(i * 2) * 0.0005),
+  Array.from({ length: raw.length / 2 }, (_, index) => raw.readInt16LE(index * 2) * 0.0005),
 );
 const readUnsigned = (raw, div = 1) => Float32Array.from(
-  Array.from({ length: raw.length / 2 }, (_, i) => raw.readUInt16LE(i * 2) / div),
+  Array.from({ length: raw.length / 2 }, (_, index) => raw.readUInt16LE(index * 2) / div),
 );
 const run = (...args) => {
   const result = spawnSync(process.execPath, ['/opt/assets/cli.mjs', ...args], {

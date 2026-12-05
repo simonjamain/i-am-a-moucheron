@@ -9,38 +9,44 @@ for (const file of process.argv.slice(2)) {
   const { program, errors } = await parse(file, src);
   if (errors.length) throw Error(file + ': ' + errors[0].message);
   const inserts = []; // [offset, text]
-  const annotate = (p) => {
-    if (p.typeAnnotation) return;
-    if (p.type === 'Identifier' || p.type === 'ObjectPattern' || p.type === 'ArrayPattern')
-      inserts.push([p.end, ': any']);
-    else if (p.type === 'AssignmentPattern') {
-      if (!p.left.typeAnnotation) inserts.push([p.left.end, ': any']);
-    } else if (p.type === 'RestElement') inserts.push([p.argument.end, ': any[]']);
-    else if (p.type === 'TSParameterProperty') return;
+  const annotate = (parameter) => {
+    if (parameter.typeAnnotation) return;
+    if (
+      parameter.type === 'Identifier' ||
+      parameter.type === 'ObjectPattern' ||
+      parameter.type === 'ArrayPattern'
+    )
+      inserts.push([parameter.end, ': any']);
+    else if (parameter.type === 'AssignmentPattern') {
+      if (!parameter.left.typeAnnotation) inserts.push([parameter.left.end, ': any']);
+    } else if (parameter.type === 'RestElement') inserts.push([parameter.argument.end, ': any[]']);
+    else if (parameter.type === 'TSParameterProperty') return;
   };
-  const visit = (n, parent) => {
-    if (!n || typeof n.type !== 'string') return;
-    if (/Function|ArrowFunctionExpression/.test(n.type) && Array.isArray(n.params)) {
+  const visit = (node, parent) => {
+    if (!node || typeof node.type !== 'string') return;
+    if (/Function|ArrowFunctionExpression/.test(node.type) && Array.isArray(node.params)) {
       // A single unparenthesised arrow parameter needs parentheses to take a type.
       if (
-        n.type === 'ArrowFunctionExpression' &&
-        n.params.length === 1 &&
-        src[n.params[0].start - 1] !== '(' &&
-        n.params[0].type === 'Identifier' &&
-        !n.params[0].typeAnnotation
+        node.type === 'ArrowFunctionExpression' &&
+        node.params.length === 1 &&
+        src[node.params[0].start - 1] !== '(' &&
+        node.params[0].type === 'Identifier' &&
+        !node.params[0].typeAnnotation
       ) {
-        inserts.push([n.params[0].start, '(']);
-        inserts.push([n.params[0].end, ': any)']);
-      } else n.params.forEach(annotate);
+        inserts.push([node.params[0].start, '(']);
+        inserts.push([node.params[0].end, ': any)']);
+      } else node.params.forEach(annotate);
     }
     // Catch clause parameters are already unknown/any.
-    for (const [k, v] of Object.entries(n))
-      if (k !== 'start' && k !== 'end')
-        (Array.isArray(v) ? v : [v]).forEach((c) => c && typeof c === 'object' && visit(c, n));
+    for (const [key, value] of Object.entries(node))
+      if (key !== 'start' && key !== 'end')
+        (Array.isArray(value) ? value : [value]).forEach(
+          (child) => child && typeof child === 'object' && visit(child, node),
+        );
   };
   visit(program, null);
   let out = src;
-  for (const [at, text] of inserts.sort((a, b) => b[0] - a[0]))
+  for (const [at, text] of inserts.sort((first, second) => second[0] - first[0]))
     out = out.slice(0, at) + text + out.slice(at);
   out = out.replace(/^\/\/ @ts-nocheck[^\n]*\n/, '');
   writeFileSync(file, out);

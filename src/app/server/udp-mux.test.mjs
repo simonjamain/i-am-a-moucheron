@@ -46,7 +46,9 @@ async function offer(base, index) {
   return { connection, commands, motion, sdp: answer.sdp };
 }
 const ports = (sdp) =>
-  [...sdp.matchAll(/^a=candidate:\S+\s+\d+\s+UDP\s+\d+\s+\S+\s+(\d+)/gim)].map((m) => +m[1]);
+  [...sdp.matchAll(/^a=candidate:\S+\s+\d+\s+UDP\s+\d+\s+\S+\s+(\d+)/gim)].map(
+    (match) => +match[1],
+  );
 
 const app = createGameServer({ muxPort: 25000, bindAddress: '127.0.0.1' });
 await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));

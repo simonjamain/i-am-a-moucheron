@@ -13,38 +13,47 @@ import { components, decode, extract } from './split-vehicle-parts.mjs';
 import { MODELS } from './measure-aircraft.mjs';
 
 export function splitWheels(data) {
-  if (data.parts.some((p) => p.part === 'wheelL')) return null;
+  if (data.parts.some((part) => part.part === 'wheelL')) return null;
   const result = structuredClone(data);
   const ground = data.bounds[0][1];
-  const index = result.parts.findIndex((p) => p.part === 'body');
+  const index = result.parts.findIndex((part) => part.part === 'body');
   const islands = components(result.parts[index]);
   const wheels = islands
-    .filter((c) => c.min[1] <= ground + 0.02 && c.tris >= 50 && Math.abs(c.centre[0]) > 0.3)
-    .sort((a, b) => a.centre[0] - b.centre[0]);
+    .filter(
+      (island) =>
+        island.min[1] <= ground + 0.02 && island.tris >= 50 && Math.abs(island.centre[0]) > 0.3,
+    )
+    .sort((first, second) => first.centre[0] - second.centre[0]);
   if (wheels.length !== 2) throw Error('expected two wheel islands, found ' + wheels.length);
   // Hub caps: small islands whose centre is inside the wheel's box.
-  const hubs = (w) =>
+  const hubs = (wheel) =>
     islands.filter(
-      (c) =>
-        c !== w &&
-        c.tris < 60 &&
-        c.centre.every((v, a) => v >= w.min[a] - 0.02 && v <= w.max[a] + 0.02) &&
-        !wheels.includes(c),
+      (island) =>
+        island !== wheel &&
+        island.tris < 60 &&
+        island.centre.every(
+          (coordinate, axis) =>
+            coordinate >= wheel.min[axis] - 0.02 && coordinate <= wheel.max[axis] + 0.02,
+        ) &&
+        !wheels.includes(island),
     );
-  ['wheelL', 'wheelR'].forEach((name, i) => {
-    const w = wheels[i];
+  ['wheelL', 'wheelR'].forEach((name, wheelIndex) => {
+    const found = wheels[wheelIndex];
     // Recompute: the previous extraction renumbered the triangles of the body.
     const current = components(result.parts[index]);
-    const match = (c) =>
-      c.tris === w.tris && c.centre.every((v, a) => Math.abs(v - w.centre[a]) < 1e-9);
+    const match = (island) =>
+      island.tris === found.tris &&
+      island.centre.every((coordinate, axis) => Math.abs(coordinate - found.centre[axis]) < 1e-9);
     const wheel = current.find(match);
-    const extra = hubs(w).flatMap((h) =>
+    const extra = hubs(found).flatMap((hub) =>
       current.filter(
-        (c) => c.tris === h.tris && c.centre.every((v, a) => Math.abs(v - h.centre[a]) < 1e-9),
+        (island) =>
+          island.tris === hub.tris &&
+          island.centre.every((coordinate, axis) => Math.abs(coordinate - hub.centre[axis]) < 1e-9),
       ),
     );
-    const list = [wheel, ...extra].flatMap((c) => c.list);
-    const [rest, piece] = extract(result.parts[index], list, w.centre, name);
+    const list = [wheel, ...extra].flatMap((island) => island.list);
+    const [rest, piece] = extract(result.parts[index], list, found.centre, name);
     result.parts[index] = rest;
     result.parts.push(piece);
     result.rig.push({
@@ -59,7 +68,8 @@ export function splitWheels(data) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const tris = (d) => d.parts.reduce((n, p) => n + decode(p.indices, Uint16Array).length / 3, 0);
+  const tris = (data) =>
+    data.parts.reduce((sum, part) => sum + decode(part.indices, Uint16Array).length / 3, 0);
   for (const [type, [file, name]] of Object.entries(MODELS)) {
     const path = 'src/vehicles/client/' + file;
     const module = await import(pathToFileURL(path).href);
@@ -73,10 +83,10 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       .slice(0, source.indexOf('export const ' + name))
       .split('\n')
       .filter(
-        (l) =>
-          l.startsWith('//') &&
-          !l.includes('prettier-ignore') &&
-          !l.includes('rig-aircraft-wheels'),
+        (line) =>
+          line.startsWith('//') &&
+          !line.includes('prettier-ignore') &&
+          !line.includes('rig-aircraft-wheels'),
       );
     const note =
       '// Main wheels split from the hull by scripts/rig-aircraft-wheels.mjs (no triangle, UV or texture change).';

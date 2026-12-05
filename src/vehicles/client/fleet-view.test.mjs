@@ -32,9 +32,9 @@ const state = (x) => ({
   hp: 100,
   fuelAvailable: true,
 });
-const drive = (s, forward, seconds) => {
-  for (let t = 0; t < seconds; t += DT)
-    driven.step('c1', 'castor', s, { forward, turn: 0 }, DT, null);
+const drive = (drivenState, forward, seconds) => {
+  for (let time = 0; time < seconds; time += DT)
+    driven.step('c1', 'castor', drivenState, { forward, turn: 0 }, DT, null);
 };
 
 // Settles, then drives forward (-Z) under the throttle.
@@ -60,7 +60,7 @@ assert.ok(driven.rig(), 'a rig for the tank');
 // from the vehicles driven before, which stay in the world as obstacles).
 const plane = { ...state(MAP.metres(30)), gas: 1, engine: true, omega: [0, 0, 0] };
 const start = plane.p[2];
-for (let t = 0; t < 2; t += DT)
+for (let time = 0; time < 2; time += DT)
   driven.step('p1', 'fighter', plane, { pitch: 0, roll: 0, yaw: 0 }, DT, null);
 assert.ok(start - plane.p[2] > MAP.metres(0.5), `the plane rolls: ${start} -> ${plane.p[2]}`);
 assert.ok(Number.isFinite(driven.rig().stall), 'the plane rig reports its stall');
@@ -75,7 +75,7 @@ const heli = {
 };
 const ground = heli.p[1];
 const up = { collective: 1, pitch: 0, roll: 0, yaw: 0, direction: null };
-for (let t = 0; t < 3; t += DT) driven.step('h1', 'helicopter', heli, up, DT, null);
+for (let time = 0; time < 3; time += DT) driven.step('h1', 'helicopter', heli, up, DT, null);
 assert.ok(heli.p[1] - ground > MAP.metres(0.3), `the helicopter climbs: ${ground} -> ${heli.p[1]}`);
 // Another vehicle of the room, parked ahead of a driven Castor: a kinematic obstacle.
 const room = new FleetView(
@@ -107,7 +107,7 @@ const parked = {
 };
 const vehicles = [{ id: 'mine', type: 'castor', state: mine, seats: [], supplies: {} }, parked];
 const received = (vehicle) => ({ vehicle, motion: vehicle.state, piloted: false });
-for (let t = 0; t < 4; t += DT) {
+for (let time = 0; time < 4; time += DT) {
   room.update(vehicles, received, DT, frame);
   room.drive({ id: 'mine', type: 'castor' }, mine, { forward: 1, turn: 0 }, DT, null);
 }

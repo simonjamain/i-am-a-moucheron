@@ -14,12 +14,12 @@ import { playerById } from '../../player/server/room-players.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const TYPES = ['castor', 'tank', 'flaktruck'];
-const vehicle = (type, id, p, extra = {}) => ({
+const vehicle = (type, id, position, extra = {}) => ({
   id,
   type,
-  state: { p, q: [0, 0, 0, 1], v: [0, 0, 0], omega: [0, 0, 0], hp: 100, ...extra },
+  state: { p: position, q: [0, 0, 0, 1], v: [0, 0, 0], omega: [0, 0, 0], hp: 100, ...extra },
 });
-const castor = (id, p, extra) => vehicle('castor', id, p, extra);
+const castor = (id, position, extra) => vehicle('castor', id, position, extra);
 const body = (host, id) => Rig.get(host.entity(id)).rig.bodies[0];
 // Each update with the pose and speeds its vehicle's columns hold then.
 const steps = (host, now) =>
@@ -28,10 +28,10 @@ const steps = (host, now) =>
     state: { ...update.state, ...poseOf(host.entity(update.id)) },
   }));
 const run = (host, seconds, from = 0) => {
-  let t = from,
+  let time = from,
     updates = [];
-  for (; t < from + seconds * 1000; t += 50) updates = updates.concat(steps(host, t));
-  return { t, updates };
+  for (; time < from + seconds * 1000; time += 50) updates = updates.concat(steps(host, time));
+  return { t: time, updates };
 };
 for (const type of TYPES) assert.ok(ECS_HOSTED.has(type), type);
 
@@ -81,16 +81,20 @@ for (const type of TYPES) {
   assert.deepEqual(mine.at(-1).state.v, [0, 0, 0], type + ' asleep: no velocity reported');
   assert.deepEqual(mine.at(-1).state.omega, [0, 0, 0], type + ' asleep: no spin reported');
   assert.ok(
-    mine.some((u) => Math.hypot(...u.state.v) === 0 && !host.asleep('g')) ||
-      mine.filter((u) => Math.hypot(...u.state.v) === 0).length > 1,
+    mine.some((update) => Math.hypot(...update.state.v) === 0 && !host.asleep('g')) ||
+      mine.filter((update) => Math.hypot(...update.state.v) === 0).length > 1,
     type + ' reports rest before it is put to sleep',
   );
   // Asleep, it is no longer reported: nothing to send.
   assert.deepEqual(run(host, 2, 6000).updates, [], type + ' asleep: no updates');
   // The body itself carries no velocity either: waking it later starts from rest.
-  const v = body(host, 'g').linvel(),
-    w = body(host, 'g').angvel();
-  assert.equal(Math.hypot(v.x, v.y, v.z, w.x, w.y, w.z), 0, type + ' body at rest');
+  const linear = body(host, 'g').linvel(),
+    angular = body(host, 'g').angvel();
+  assert.equal(
+    Math.hypot(linear.x, linear.y, linear.z, angular.x, angular.y, angular.z),
+    0,
+    type + ' body at rest',
+  );
   host.dispose();
 }
 
@@ -105,11 +109,11 @@ for (const type of TYPES)
       q: tankPad.q,
     });
     host.sync([first]);
-    const { t } = run(host, settleSeconds);
+    const { t: time } = run(host, settleSeconds);
     const pad = vehiclePad(type);
     const late = vehicle(type, 'late', [pad.p[0] + 0.3, pad.p[1], pad.p[2]], { q: pad.q });
     host.sync([first, late]);
-    const { updates } = run(host, 6, t);
+    const { updates } = run(host, 6, time);
     const label = `${type} added after ${settleSeconds} s of stepping`;
     assert.ok(body(host, 'late').isEnabled(), label + ': the body is simulated, not disabled');
     const last = updates.filter((update) => update.id === 'late').at(-1).state;
@@ -123,12 +127,12 @@ for (const type of TYPES)
 {
   const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([vehicle('tank', 't', [0, VEHICLES.tank.gear, 0])]);
-  const { t } = run(host, 6);
+  const { t: time } = run(host, 6);
   assert.ok(host.asleep('t'));
   host.kick('t', [0, 0, -1]);
   assert.ok(!host.asleep('t'), 'the shot wakes it');
-  assert.ok(run(host, 0.2, t).updates.length > 0, 'it is simulated and reported again');
-  run(host, 8, t + 200);
+  assert.ok(run(host, 0.2, time).updates.length > 0, 'it is simulated and reported again');
+  run(host, 8, time + 200);
   assert.ok(host.asleep('t'), 'asleep again');
   host.dispose();
 }
@@ -167,17 +171,17 @@ for (const type of TYPES)
   const host = new EcsVehicleHost(RAPIER, null, []);
   let seed = 7;
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const all = Array.from({ length: 8 }, (_, i) =>
-    castor('v' + i, [i * MAP.metres(15), VEHICLES.castor.gear, 0]),
+  const all = Array.from({ length: 8 }, (_, vehicleIndex) =>
+    castor('v' + vehicleIndex, [vehicleIndex * MAP.metres(15), VEHICLES.castor.gear, 0]),
   );
   const hosted = new Set();
-  for (let t = 0; t < 200; t++) {
-    const v = all[Math.floor(rnd() * all.length)];
-    if (hosted.has(v.id)) hosted.delete(v.id);
-    else hosted.add(v.id);
+  for (let round = 0; round < 200; round++) {
+    const picked = all[Math.floor(rnd() * all.length)];
+    if (hosted.has(picked.id)) hosted.delete(picked.id);
+    else hosted.add(picked.id);
     host.sync(all.filter((x) => hosted.has(x.id)));
-    host.step(t * 50);
-    for (const x of all) assert.equal(host.has(x.id), hosted.has(x.id), `step ${t}: ${x.id}`);
+    host.step(round * 50);
+    for (const x of all) assert.equal(host.has(x.id), hosted.has(x.id), `step ${round}: ${x.id}`);
   }
   host.dispose();
 }
@@ -193,47 +197,47 @@ for (const type of TYPES)
   const room = game.rooms.get('ECSH');
   // 20 m from its pad, which the fighter's starter pad overlaps (a castor there wrecks it).
   const pad = vehiclePad('castor');
-  const v = game.createVehicle(room, 'castor', 'purchase', {
+  const purchased = game.createVehicle(room, 'castor', 'purchase', {
     x: pad.p[0] - MAP.metres(20),
     y: 0,
     z: pad.p[2],
   });
-  assert.ok(isHostedVehicle(room.world, v.id), 'born hosted');
-  const born = { p: v.state.p };
-  for (let i = 0; i < 400; i++) {
+  assert.ok(isHostedVehicle(room.world, purchased.id), 'born hosted');
+  const born = { p: purchased.state.p };
+  for (let tickIndex = 0; tickIndex < 400; tickIndex++) {
     now += 50;
     playerById(room.world, player.id).seen = now;
     game.advance(room);
     // Damage taken while parked and settling stays: the host never reports hit points back.
-    if (i === 5) v.state.hp = 60;
+    if (tickIndex === 5) purchased.state.hp = 60;
   }
-  assert.ok(room.ecsHost?.has(v.id), "in the room's ECS world");
-  assert.ok(room.ecsHost.asleep(v.id), 'asleep at rest');
-  assert.equal(v.state.hp, 60, 'its damage kept, nothing more');
-  assert.deepEqual(v.state.v, [0, 0, 0], 'no motion reported');
+  assert.ok(room.ecsHost?.has(purchased.id), "in the room's ECS world");
+  assert.ok(room.ecsHost.asleep(purchased.id), 'asleep at rest');
+  assert.equal(purchased.state.hp, 60, 'its damage kept, nothing more');
+  assert.deepEqual(purchased.state.v, [0, 0, 0], 'no motion reported');
   assert.ok(
-    Math.hypot(v.state.p[0] - born.p[0], v.state.p[2] - born.p[2]) < MAP.metres(1),
+    Math.hypot(purchased.state.p[0] - born.p[0], purchased.state.p[2] - born.p[2]) < MAP.metres(1),
     'it stayed where it was placed',
   );
   const driver = playerById(room.world, player.id);
-  Object.assign(driver, { mode: 'flight', vehicle_id: v.id, seat: 'pilot' });
+  Object.assign(driver, { mode: 'flight', vehicle_id: purchased.id, seat: 'pilot' });
   now += 50;
   game.advance(room);
   assert.ok(
-    !isHostedVehicle(room.world, v.id) && !room.ecsHost.has(v.id),
+    !isHostedVehicle(room.world, purchased.id) && !room.ecsHost.has(purchased.id),
     'driven: no longer hosted',
   );
-  const entity = vehicleEntity(room.world, v.id, v.state);
+  const entity = vehicleEntity(room.world, purchased.id, purchased.state);
   assert.ok(alive(room.world, entity) && !has(room.world, entity, Rig), 'driven: bodiless');
   Object.assign(driver, { mode: 'foot', vehicle_id: null, seat: null });
-  v.state.hp = 0;
-  for (let i = 0; i < 2; i++) {
+  purchased.state.hp = 0;
+  for (let round = 0; round < 2; round++) {
     now += 16000;
     playerById(room.world, player.id).seen = now;
     game.advance(room);
   }
   assert.ok(
-    !(vehicleById(room.world, v.id) !== undefined) && !alive(room.world, entity),
+    !(vehicleById(room.world, purchased.id) !== undefined) && !alive(room.world, entity),
     'the wreck left the world',
   );
 }

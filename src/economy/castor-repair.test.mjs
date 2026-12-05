@@ -6,12 +6,12 @@ import { playerById } from '../player/server/room-players.ts';
 
 const station = { kind: 'refuel', x: 0, y: 0.01, z: 0 };
 // A wall as the paid service sees it: its values, and where it writes the repaired ones.
-const wall = (id, a, b, hp = 50) => {
+const wall = (id, start, end, hp = 50) => {
   const structure = {
     kind: 'barricade',
     id,
-    a,
-    b,
+    a: start,
+    b: end,
     hp,
     maxHp: 100,
     setHp: (value) => (structure.hp = value),
@@ -61,29 +61,29 @@ assert.equal(fair[0].hp, 55, 'existing debt cannot buy repair');
 let now = 100000;
 const game = new Game({ now: () => now });
 const joined = game.join({ code: 'CARE', name: 'Constructeur' });
-const r = game.rooms.get('CARE');
-applyGroundChange(r.world, r.groundDefense, {
+const room = game.rooms.get('CARE');
+applyGroundChange(room.world, room.groundDefense, {
   action: 'build',
   items: [{ kind: 'barricade', id: 'room', a: [0, 0], b: [0.2, 0], hp: 50, maxHp: 100 }],
 });
-const c = game.createVehicle(r, 'castor');
-c.state.p = [0.12, 0.12, 0.05];
-c.state.hp = 100;
-c.supplies.fuel = 300;
-c.supplies.ammo.pilot = 500;
-r.dollars = 1;
-const rev = r.groundDefense.revision;
+const bought = game.createVehicle(room, 'castor');
+bought.state.p = [0.12, 0.12, 0.05];
+bought.state.hp = 100;
+bought.supplies.fuel = 300;
+bought.supplies.ammo.pilot = 500;
+room.dollars = 1;
+const rev = room.groundDefense.revision;
 now += 1000;
-const one = game.snapshot(r);
-const hp = structureList(r.world)[0].hp;
+const one = game.snapshot(room);
+const hp = structureList(room.world)[0].hp;
 assert.equal(hp, 60, 'server paid service updates the wall once per second');
-assert.ok(r.dollars < 1);
-assert.equal(r.groundDefense.revision, rev + 1);
+assert.ok(room.dollars < 1);
+assert.equal(room.groundDefense.revision, rev + 1);
 assert.equal(one.groundDefense.structures[0].hp, hp);
-game.snapshot(r);
-assert.equal(structureList(r.world)[0].hp, hp, 'no double repair for repeated snapshots');
-assert.equal(r.groundDefense.navigationRevision, 1, 'only the wall built on the floor');
-assert.equal(playerById(r.world, joined.id).id, joined.id);
+game.snapshot(room);
+assert.equal(structureList(room.world)[0].hp, hp, 'no double repair for repeated snapshots');
+assert.equal(room.groundDefense.navigationRevision, 1, 'only the wall built on the floor');
+assert.equal(playerById(room.world, joined.id).id, joined.id);
 console.log(
   'Castor auto-repair: fixed stations, moving support, fairness, debt, room snapshots OK',
 );

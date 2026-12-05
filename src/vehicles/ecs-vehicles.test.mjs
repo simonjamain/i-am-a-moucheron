@@ -27,38 +27,44 @@ const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const DT = 1 / 60;
 const FIELDS = [...POSE, ...OWNER];
 const schedule = vehicleSchedule();
-const run = (w, side, seconds) => {
-  for (let t = 0; t < seconds; t += DT) schedule.run(w, DT, side);
+const run = (world, side, seconds) => {
+  for (let time = 0; time < seconds; time += DT) schedule.run(world, DT, side);
 };
-const pos = (e) => [Transform.px.get(e), Transform.py.get(e), Transform.pz.get(e)];
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
-const metres = (d) => d / MAP.metres(1);
-const close = (a, b, label) =>
-  a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-3, `${label}: ${a} vs ${b}`));
+const pos = (entity) => [
+  Transform.px.get(entity),
+  Transform.py.get(entity),
+  Transform.pz.get(entity),
+];
+const dist = (from, to) => Math.hypot(from[0] - to[0], from[2] - to[2]);
+const metres = (distance) => distance / MAP.metres(1);
+const close = (actual, expected, label) =>
+  actual.forEach((component, axis) =>
+    assert.ok(Math.abs(component - expected[axis]) < 1e-3, `${label}: ${actual} vs ${expected}`),
+  );
 
 // A client: its world, its net ids, and a constructor for entities it learns about.
 const client = (withRapier) => {
-  const w = createGameWorld();
-  if (withRapier) usePhysics(w, RAPIER);
+  const world = createGameWorld();
+  if (withRapier) usePhysics(world, RAPIER);
   const ids = new NetIds();
   const local = (net) => {
-    const e = spawnVehicle(w, { p: [0, 0, 0] });
-    ids.bind(net, e);
-    return e;
+    const vehicleEntity = spawnVehicle(world, { p: [0, 0, 0] });
+    ids.bind(net, vehicleEntity);
+    return vehicleEntity;
   };
-  return { w, ids, local };
+  return { w: world, ids, local };
 };
 
 // The server: a player entity (its id is the driver's owner id) and a Castor on the floor.
-const S = createGameWorld();
-usePhysics(S, RAPIER);
-const player = spawn(S);
-const vehicle = spawnVehicle(S, { p: [0, VEHICLES.castor.gear + 0.002, 0] });
+const serverWorld = createGameWorld();
+usePhysics(serverWorld, RAPIER);
+const player = spawn(serverWorld);
+const vehicle = spawnVehicle(serverWorld, { p: [0, VEHICLES.castor.gear + 0.002, 0] });
 const server = { me: SERVER };
 assert.notEqual(player, SERVER);
 
 // 1. Nobody drives it: the server simulates it, it settles where it is.
-run(S, server, 2);
+run(serverWorld, server, 2);
 const parked = pos(vehicle);
 assert.ok(metres(dist(parked, [0, 0, 0])) < 0.1, 'settled in place');
 
@@ -84,7 +90,7 @@ for (const [sender, to] of [
 
 // 3. Boarding: the server hands the vehicle to the driver (`setOwner`). The packet carrying it is lost;
 // the next one carries the change again, until it is acknowledged.
-setOwner(S, vehicle, player);
+setOwner(serverWorld, vehicle, player);
 const lost = send(toDriver, driver);
 assert.ok(lost.bytes.byteLength > 6, 'the owner change is sent');
 const repaired = send(toDriver, driver);
@@ -98,22 +104,22 @@ assert.equal(toDriver.unacknowledged, 0, 'the lost packet is no longer awaited')
 // 4. The driver simulates it (it starts from the replicated pose); the server no longer does.
 const side = { me: player };
 setOwner(driver.w, mine, player);
-assert.deepEqual(owned(S, SERVER), [], 'the server leaves it to its driver');
+assert.deepEqual(owned(serverWorld, SERVER), [], 'the server leaves it to its driver');
 Drive.forward.set(mine, 1);
 run(driver.w, side, 2);
 // Throttle released: it coasts, then the brakes hold it once slow.
 Drive.forward.set(mine, 0);
 for (
-  let t = 0;
-  t < 60 && Math.hypot(Motion.vx.get(mine), Motion.vz.get(mine)) > MAP.metres(0.05);
-  t += 0.5
+  let elapsed = 0;
+  elapsed < 60 && Math.hypot(Motion.vx.get(mine), Motion.vz.get(mine)) > MAP.metres(0.05);
+  elapsed += 0.5
 )
   run(driver.w, side, 0.5);
 assert.ok(
   Math.hypot(Motion.vx.get(mine), Motion.vz.get(mine)) <= MAP.metres(0.05),
   'the driver stopped',
 );
-run(S, server, 2);
+run(serverWorld, server, 2);
 const driven = pos(mine);
 assert.ok(metres(dist(driven, parked)) > 1, `driven ${metres(dist(driven, parked))} m`);
 close(pos(vehicle), parked, 'the server did not move it meanwhile');
@@ -132,9 +138,9 @@ toServer.ack(
 close(pos(vehicle), driven, 'the server has the driver’s pose');
 
 // 6. Leaving a stopped vehicle: it goes back to the server and stays where it was left.
-setOwner(S, vehicle, SERVER);
+setOwner(serverWorld, vehicle, SERVER);
 assert.equal(Authority.owner.get(vehicle), SERVER);
-run(S, server, 3);
+run(serverWorld, server, 3);
 const left = pos(vehicle);
 assert.ok(
   metres(dist(left, driven)) < 0.6,
@@ -156,16 +162,16 @@ assert.ok(
 // 7b. Leaving a moving vehicle: it carries its speed (the game's rule), brakes on, engine off;
 // once calm it reports no motion and is put to sleep.
 {
-  const w = createGameWorld();
-  usePhysics(w, RAPIER);
-  const rolling = spawnVehicle(w, {
+  const world = createGameWorld();
+  usePhysics(world, RAPIER);
+  const rolling = spawnVehicle(world, {
     p: [0, VEHICLES.castor.gear + 0.002, 0],
     v: [0, 0, -MAP.metres(8)],
   });
-  run(w, server, 0.25);
+  run(world, server, 0.25);
   const early = -Transform.pz.get(rolling);
   assert.ok(metres(early) > 1, `it keeps rolling (${metres(early)} m in 0.25 s)`);
-  run(w, server, 8);
+  run(world, server, 8);
   assert.equal(Rest.frozen.get(rolling), 1, 'stopped, then put to sleep');
   assert.deepEqual(
     [Motion.vx.get(rolling), Motion.vy.get(rolling), Motion.vz.get(rolling)],
@@ -181,19 +187,19 @@ assert.ok(
   const length = MAP.metres(VEHICLES.castor.length),
     floor = VEHICLES.castor.gear + 0.002;
   const drive = (obstacles, makeOther) => {
-    const w = createGameWorld();
-    usePhysics(w, RAPIER, obstacles);
+    const world = createGameWorld();
+    usePhysics(world, RAPIER, obstacles);
     const me = { me: 7 };
-    const mine = spawnVehicle(w, { p: [0, floor, 0] });
-    setOwner(w, mine, me.me);
-    const other = makeOther ? spawnVehicle(w, { p: [0, floor, -3 * length] }) : null;
+    const mine = spawnVehicle(world, { p: [0, floor, 0] });
+    setOwner(world, mine, me.me);
+    const other = makeOther ? spawnVehicle(world, { p: [0, floor, -3 * length] }) : null;
     Drive.forward.set(mine, 1);
     let ahead = 0;
-    for (let t = 0; t < 4; t += DT) {
-      schedule.run(w, DT, me);
+    for (let time = 0; time < 4; time += DT) {
+      schedule.run(world, DT, me);
       ahead = Math.min(ahead, Transform.pz.get(mine));
     }
-    return { w, mine, other, ahead };
+    return { w: world, mine, other, ahead };
   };
   const met = drive([], true);
   assert.equal(physicsWorld(met.w).world.bodies.len(), 2, 'both vehicles share the world');

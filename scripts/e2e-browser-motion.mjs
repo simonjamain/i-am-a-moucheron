@@ -19,7 +19,7 @@ try {
 }
 const bindAddress = process.argv[2] || '127.0.0.1';
 const app = createGameServer({ portBegin: 23100, portEnd: 23199, bindAddress });
-await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
 const url = 'http://127.0.0.1:' + app.server.address().port + '/';
 const browser = await chromium.launch({
   args: ['--allow-loopback-in-peer-connection', '--disable-features=WebRtcHideLocalIpsWithMdns'],
@@ -28,7 +28,7 @@ const browser = await chromium.launch({
 // browsers from starving each other on a shared runner (the server drops a
 // pilot silent for 15 s). The scenario checks networking, not the picture.
 const SMALL_VIEWPORT = { width: 320, height: 240 };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const until = async (test, ms, label) => {
   const start = Date.now();
   while (!(await test())) {
@@ -45,8 +45,8 @@ const harness = () => {
     constructor(...args) {
       super(...args);
       this.gathered = false;
-      this.addEventListener('icecandidate', (e) => {
-        if (e.candidate && !this.gathered)
+      this.addEventListener('icecandidate', (event) => {
+        if (event.candidate && !this.gathered)
           setTimeout(() => {
             this.gathered = true;
             this.dispatchEvent(new Event('icegatheringstatechange'));
@@ -59,9 +59,9 @@ const harness = () => {
     createDataChannel(label, options) {
       const channel = super.createDataChannel(label, options);
       if (label.startsWith('motion'))
-        channel.addEventListener('message', (e) => {
-          if (e.data instanceof ArrayBuffer && motionMessages.length < 200)
-            motionMessages.push(e.data);
+        channel.addEventListener('message', (event) => {
+          if (event.data instanceof ArrayBuffer && motionMessages.length < 200)
+            motionMessages.push(event.data);
         });
       return channel;
     }
@@ -72,7 +72,7 @@ try {
   for (const name of ['Alpha', 'Bravo']) {
     const page = await browser.newPage({ viewport: SMALL_VIEWPORT });
     page.errors = [];
-    page.on('pageerror', (e) => page.errors.push(e.message));
+    page.on('pageerror', (error) => page.errors.push(error.message));
     await page.addInitScript(harness);
     await page.goto(url);
     // The lobby is usable once the loading screen has left (see e2e-loading).
@@ -130,12 +130,14 @@ try {
     );
   } catch (error) {
     // Say what each side saw, so a runner-only failure can be diagnosed.
-    const sessions = [...app.connections].map((c) => ({
-      pilot: c.session.player?.id,
-      name: c.session.player?.name,
-      transport: c.transport,
-      lastSeq: c.session.lastSeq,
-      lastMotionMsAgo: Number.isFinite(c.session.lastAt) ? Date.now() - c.session.lastAt : null,
+    const sessions = [...app.connections].map((connection) => ({
+      pilot: connection.session.player?.id,
+      name: connection.session.player?.name,
+      transport: connection.transport,
+      lastSeq: connection.session.lastSeq,
+      lastMotionMsAgo: Number.isFinite(connection.session.lastAt)
+        ? Date.now() - connection.session.lastAt
+        : null,
     }));
     throw new Error(
       error.message +
@@ -144,12 +146,16 @@ try {
         ' alpha-saw=' +
         JSON.stringify(await decodePeers()) +
         ' room=' +
-        JSON.stringify(roomPlayers(room.world).map((p) => [p.id.slice(0, 4), p.name])) +
+        JSON.stringify(
+          roomPlayers(room.world).map((player) => [player.id.slice(0, 4), player.name]),
+        ) +
         ' server-sessions=' +
         JSON.stringify(sessions),
     );
   }
-  const sizes = await pages[0].evaluate(() => motionMessages.map((m) => m.byteLength));
+  const sizes = await pages[0].evaluate(() =>
+    motionMessages.map((motionMessage) => motionMessage.byteLength),
+  );
   assert.ok(Math.max(...sizes) <= 1100, 'batches fit the UDP payload');
   for (const page of pages) assert.deepEqual(page.errors, [], 'no page error');
   console.log(

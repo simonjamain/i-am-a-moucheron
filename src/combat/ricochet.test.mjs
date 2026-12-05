@@ -20,9 +20,9 @@ const boxHitter = (colliders) => (ray, far) => {
   return solidQuery.hit(ray.origin.toArray(), ray.direction.toArray(), far);
 };
 
-const deg = (a) => (a * Math.PI) / 180;
+const deg = (degrees) => (degrees * Math.PI) / 180;
 // Floor (normal up); direction at `a` degrees from the surface, moving along -z and down.
-const dir = (a) => [0, -Math.sin(deg(a)), -Math.cos(deg(a))];
+const dir = (angle) => [0, -Math.sin(deg(angle)), -Math.cos(deg(angle))];
 const up = [0, 1, 0];
 
 // Angle: 0 is tangent, 90 head-on.
@@ -64,8 +64,8 @@ assert.ok(
 );
 
 // At most five ricochets; the next eligible contact ends the projectile, without damage.
-for (let n = 0; n < MAX_BOUNCES; n++)
-  assert.equal(bounce(dir(3), up, 'mg', 'decor', n).kind, 'ricochet');
+for (let bounceIndex = 0; bounceIndex < MAX_BOUNCES; bounceIndex++)
+  assert.equal(bounce(dir(3), up, 'mg', 'decor', bounceIndex).kind, 'ricochet');
 assert.equal(bounce(dir(3), up, 'mg', 'decor', MAX_BOUNCES).kind, 'spent');
 assert.equal(
   bounce(dir(50), up, 'mg', 'decor', MAX_BOUNCES),
@@ -108,8 +108,8 @@ const turned = {
     bounds: { min: { x: -1, y: 0, z: -1 }, max: { x: 1, y: 1, z: 1 } },
   },
 };
-const n = colliderNormal(turned, [0, 1, 0]);
-assert.ok(Math.abs(n[1] - 1) < 1e-9);
+const normal = colliderNormal(turned, [0, 1, 0]);
+assert.ok(Math.abs(normal[1] - 1) < 1e-9);
 console.log(
   'PASS: ricochet limit = min(type, material), reflection, speed loss, 5 bounces, normals.',
 );
@@ -181,7 +181,7 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
       hits++;
     },
   });
-  for (let i = 0; i < slices; i++) stepSlice(0.05);
+  for (let slice = 0; slice < slices; slice++) stepSlice(0.05);
   return { trail, trails, hits, bursts, sounds };
 }
 const skid = fly(6);

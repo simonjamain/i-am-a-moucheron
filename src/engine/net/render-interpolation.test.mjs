@@ -12,9 +12,9 @@ function simulate(hz, { jitter = 0, interpolate, seconds = 20, seed = 7 }) {
   const body = { x: 0, q: [0, 0, 0, 1] };
   const target = {
     read: () => [body.x, 0, 0, ...body.q],
-    write: (p) => {
-      body.x = p[0];
-      body.q = [p[3], p[4], p[5], p[6]];
+    write: (pose) => {
+      body.x = pose[0];
+      body.q = [pose[3], pose[4], pose[5], pose[6]];
     },
   };
   const view = new RenderInterpolation();
@@ -39,13 +39,15 @@ function simulate(hz, { jitter = 0, interpolate, seconds = 20, seed = 7 }) {
   // Advance per frame relative to what the clock says it should be.
   const ratios = [];
   let back = 0;
-  for (let i = 5; i < shown.length; i++) {
-    const advance = shown[i] - shown[i - 1];
+  for (let frame = 5; frame < shown.length; frame++) {
+    const advance = shown[frame] - shown[frame - 1];
     if (advance < 0) back++;
-    ratios.push(advance / (SPEED * frames[i]));
+    ratios.push(advance / (SPEED * frames[frame]));
   }
-  const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
-  const spread = Math.sqrt(ratios.reduce((a, r) => a + (r - mean) ** 2, 0) / ratios.length);
+  const mean = ratios.reduce((sum, ratio) => sum + ratio, 0) / ratios.length;
+  const spread = Math.sqrt(
+    ratios.reduce((sum, ratio) => sum + (ratio - mean) ** 2, 0) / ratios.length,
+  );
   return { spread, back, worst: Math.max(...ratios.map((ratio) => Math.abs(ratio - 1))) };
 }
 
@@ -66,43 +68,43 @@ for (const hz of [60, 75, 90, 120, 144, 165]) {
   }
 }
 console.log('Hz  jitter  spread before → after   worst before → after');
-for (const [hz, j, a, b, c, d] of rows)
+for (const [hz, jitter, spreadBefore, spreadAfter, worstBefore, worstAfter] of rows)
   console.log(
     String(hz).padEnd(4),
-    String(j).padEnd(7),
-    a.toFixed(3),
+    String(jitter).padEnd(7),
+    spreadBefore.toFixed(3),
     '→',
-    b.toFixed(3),
+    spreadAfter.toFixed(3),
     '      ',
-    c.toFixed(2),
+    worstBefore.toFixed(2),
     '→',
-    d.toFixed(2),
+    worstAfter.toFixed(2),
   );
 
 // Blending: shortest rotation, unit quaternion, endpoints exact; a moved vehicle is not blended.
 {
-  const a = [0, 0, 0, 0, 0, 0, 1],
-    b = [10, 0, 0, 0, 0, Math.sin(0.5), Math.cos(0.5)];
-  assert.deepEqual(blend(a, b, 0).slice(0, 3), [0, 0, 0]);
-  assert.deepEqual(blend(a, b, 1).slice(0, 3), [10, 0, 0]);
-  const mid = blend(a, [10, 0, 0, 0, 0, -Math.sin(0.5), -Math.cos(0.5)], 0.5);
+  const from = [0, 0, 0, 0, 0, 0, 1],
+    to = [10, 0, 0, 0, 0, Math.sin(0.5), Math.cos(0.5)];
+  assert.deepEqual(blend(from, to, 0).slice(0, 3), [0, 0, 0]);
+  assert.deepEqual(blend(from, to, 1).slice(0, 3), [10, 0, 0]);
+  const mid = blend(from, [10, 0, 0, 0, 0, -Math.sin(0.5), -Math.cos(0.5)], 0.5);
   assert.ok(Math.abs(Math.hypot(...mid.slice(3)) - 1) < 1e-9, 'unit quaternion');
   assert.ok(Math.abs(mid[5]) < 0.3, 'the opposite sign is the same rotation: short way round');
-  const body = { p: [0, 0, 0, 0, 0, 0, 1] };
-  const target = { read: () => [...body.p], write: (p) => (body.p = [...p]) };
+  const body = { pose: [0, 0, 0, 0, 0, 0, 1] };
+  const target = { read: () => [...body.pose], write: (pose) => (body.pose = [...pose]) };
   const view = new RenderInterpolation();
-  view.step(target, () => (body.p = [1, 0, 0, 0, 0, 0, 1]));
-  view.step(target, () => (body.p = [2, 0, 0, 0, 0, 0, 1]));
+  view.step(target, () => (body.pose = [1, 0, 0, 0, 0, 0, 1]));
+  view.step(target, () => (body.pose = [2, 0, 0, 0, 0, 0, 1]));
   view.show(target, 0.5);
-  assert.equal(body.p[0], 1.5, 'half way between the last two steps');
+  assert.equal(body.pose[0], 1.5, 'half way between the last two steps');
   view.restore(target);
-  assert.equal(body.p[0], 2, 'the stepped pose is back for the next step');
+  assert.equal(body.pose[0], 2, 'the stepped pose is back for the next step');
   view.show(target, 0.5);
-  body.p = [500, 0, 0, 0, 0, 0, 1]; // something teleports the vehicle between frames
+  body.pose = [500, 0, 0, 0, 0, 0, 1]; // something teleports the vehicle between frames
   view.restore(target);
-  assert.equal(body.p[0], 500, 'a moved vehicle is left where it is');
-  view.step(target, () => (body.p = [5000, 0, 0, 0, 0, 0, 1]));
+  assert.equal(body.pose[0], 500, 'a moved vehicle is left where it is');
+  view.step(target, () => (body.pose = [5000, 0, 0, 0, 0, 0, 1]));
   view.show(target, 0.5);
-  assert.equal(body.p[0], 5000, 'a teleport is not blended');
+  assert.equal(body.pose[0], 5000, 'a teleport is not blended');
 }
 console.log('test-render-interpolation ok');

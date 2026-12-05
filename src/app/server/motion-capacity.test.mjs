@@ -8,7 +8,8 @@ import { roomPlayers } from '../../player/server/room-players.ts';
 const now = () => 100000;
 for (const count of [2, 39, 40, 50]) {
   const game = new Game({ now });
-  for (let i = 0; i < count; i++) game.join({ code: 'MOTION50', name: 'Pilot ' + i });
+  for (let pilotIndex = 0; pilotIndex < count; pilotIndex++)
+    game.join({ code: 'MOTION50', name: 'Pilot ' + pilotIndex });
   const room = game.rooms.get('MOTION50');
   const player = roomPlayers(room.world)[0];
   const vehicle = [...roomVehicles(room.world)][0];

@@ -13,7 +13,7 @@ function simulate(method) {
     const transit = random() < 0.05 ? 300 : 20 + random() * 100;
     replies.push({ serverTime: sent + OFFSET, receivedAt: sent + transit });
   }
-  replies.sort((a, b) => a.receivedAt - b.receivedAt);
+  replies.sort((first, second) => first.receivedAt - second.receivedAt);
   const clock = new ServerClock();
   let latest = null,
     next = 0,
@@ -67,12 +67,12 @@ assert.equal(clock.now(100), 100 + 1000 + SNAP_MS + 1, 'large gap: resynchronise
 const slow = new ServerClock();
 slow.observe(5000, 0);
 slow.now(0);
-for (let t = 4000; t <= 8000; t += 100) slow.observe(5000 + t - 200, t + 3000); // slower path
+for (let time = 4000; time <= 8000; time += 100) slow.observe(5000 + time - 200, time + 3000); // slower path
 let last = slow.now(3000);
-for (let t = 3016; t < 6000; t += 16) {
-  const v = slow.now(t);
-  assert.ok(v > last, 'still monotonic while slewing');
-  last = v;
+for (let time = 3016; time < 6000; time += 16) {
+  const estimate = slow.now(time);
+  assert.ok(estimate > last, 'still monotonic while slewing');
+  last = estimate;
 }
 assert.equal(new ServerClock().now(5), null, 'no sample, no time');
 console.log(
