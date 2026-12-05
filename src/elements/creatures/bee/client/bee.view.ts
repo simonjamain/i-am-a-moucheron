@@ -1,13 +1,13 @@
-import { BEE_DATA as D } from './bee-data.ts';
+import { BEE_DATA as D } from './bee.data.ts';
 import {
   boneReach,
   centredPresentation,
   defineCreature,
   TAU,
-} from '../../engine/render/rigged-creature.ts';
-import type { CreatureHelpers, CreaturePose } from '../../engine/render/rigged-creature.ts';
+} from '../../../../engine/render/rigged-creature.ts';
+import type { CreatureHelpers, CreaturePose } from '../../../../engine/render/rigged-creature.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // Bee (`guard`): user-supplied Meshy "Angry Low Poly Bee" with its 45-bone
 // SmartRig (no clip). Weights are cleaned at import (scripts/import-bee.py):
@@ -71,10 +71,10 @@ const spans = new WeakMap<Three, THREE.Vector3[]>();
 function wingSpan(THREE: Three, side: number): THREE.Vector3 {
   let list = spans.get(THREE);
   if (!list) {
-    const geometry = BEE.geometry(THREE);
-    const { bind } = BEE.helpers(THREE);
+    const geometry = BEE_CREATURE.geometry(THREE);
+    const { bind } = BEE_CREATURE.helpers(THREE);
     list = BEE_BONES.wings.map((name) =>
-      boneReach(THREE, geometry, BEE.boneIndex(name), bind(name)),
+      boneReach(THREE, geometry, BEE_CREATURE.boneIndex(name), bind(name)),
     );
     spans.set(THREE, list);
   }
@@ -85,7 +85,7 @@ function wingSpan(THREE: Three, side: number): THREE.Vector3 {
 export function beeFlightPose(
   THREE: Three,
   phase: number,
-  { euler }: Pick<CreatureHelpers, 'euler'> = BEE.helpers(THREE),
+  { euler }: Pick<CreatureHelpers, 'euler'> = BEE_CREATURE.helpers(THREE),
 ): CreaturePose {
   const flight = BEE_FLIGHT;
   const beat = TAU * flight.beats * phase;
@@ -149,7 +149,7 @@ export function beeFlightPose(
   return pose;
 }
 
-export const BEE = defineCreature(D, {
+export const BEE_CREATURE = defineCreature(D, {
   name: 'abeille',
   presentation,
   pose: beeFlightPose,

@@ -7,31 +7,51 @@
 import { CreatureBatch, type CreatureVat } from '../creature-batch.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
-import { ANT, ANT_BONES, ANT_HIT, ANT_MODEL } from './ant-model.ts';
-import { SPIDER, SPIDER_BONES, SPIDER_HIT, SPIDER_MODEL } from './spider-model.ts';
-import { ROACH, ROACH_BONES, ROACH_HIT, ROACH_MODEL } from './roach-model.ts';
-import { RAT, RAT_BONES, RAT_HIT, RAT_MODEL } from './rat-model.ts';
 import {
-  SPIDERLING,
+  ANT_CREATURE,
+  ANT_BONES,
+  ANT_HIT,
+  ANT_MODEL,
+} from '../../elements/creatures/ant/client/ant.view.ts';
+import {
+  SPIDER_CREATURE,
+  SPIDER_BONES,
+  SPIDER_HIT,
+  SPIDER_MODEL,
+} from '../../elements/creatures/spider/client/spider.view.ts';
+import {
+  ROACH_CREATURE,
+  ROACH_BONES,
+  ROACH_HIT,
+  ROACH_MODEL,
+} from '../../elements/creatures/roach/client/roach.view.ts';
+import {
+  RAT_CREATURE,
+  RAT_BONES,
+  RAT_HIT,
+  RAT_MODEL,
+} from '../../elements/creatures/rat/client/rat.view.ts';
+import {
+  SPIDERLING_CREATURE,
   SPIDERLING_BONES,
   SPIDERLING_HIT,
   SPIDERLING_MODEL,
-} from './spiderling-model.ts';
+} from '../../elements/creatures/spiderling/client/spiderling.view.ts';
 import { nearestRest } from '../walker-gait.ts';
 import { TAU } from '../../engine/render/rigged-creature.ts';
 
 export const WALKERS = Object.freeze({
-  ant: { creature: ANT, model: ANT_MODEL, hit: ANT_HIT, bones: ANT_BONES },
-  spider: { creature: SPIDER, model: SPIDER_MODEL, hit: SPIDER_HIT, bones: SPIDER_BONES },
-  roach: { creature: ROACH, model: ROACH_MODEL, hit: ROACH_HIT, bones: ROACH_BONES },
+  ant: { creature: ANT_CREATURE, model: ANT_MODEL, hit: ANT_HIT, bones: ANT_BONES },
+  spider: { creature: SPIDER_CREATURE, model: SPIDER_MODEL, hit: SPIDER_HIT, bones: SPIDER_BONES },
+  roach: { creature: ROACH_CREATURE, model: ROACH_MODEL, hit: ROACH_HIT, bones: ROACH_BONES },
   spiderling: {
-    creature: SPIDERLING,
+    creature: SPIDERLING_CREATURE,
     model: SPIDERLING_MODEL,
     hit: SPIDERLING_HIT,
     bones: SPIDERLING_BONES,
   },
   // The rat replays its own Meshy walking clip instead of a procedural gait.
-  rat: { creature: RAT, model: RAT_MODEL, hit: RAT_HIT, bones: RAT_BONES, clip: true },
+  rat: { creature: RAT_CREATURE, model: RAT_MODEL, hit: RAT_HIT, bones: RAT_BONES, clip: true },
 });
 /** Ground species drawn by this batch (every ground species). */
 export type WalkerType = keyof typeof WALKERS;

@@ -1,9 +1,9 @@
-import { SPIDERLING_DATA as D } from './spiderling-data.ts';
-import { defineCreature, TAU } from '../../engine/render/rigged-creature.ts';
-import type { CreatureHelpers } from '../../engine/render/rigged-creature.ts';
-import { walkLegs, groundPresentation, REST_PHASES } from '../walker-gait.ts';
-import type { GaitHelpers, Pose } from '../walker-gait.ts';
-import type { Three } from '../../common/types.ts';
+import { SPIDERLING_DATA as D } from './spiderling.data.ts';
+import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
+import type { CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
+import { walkLegs, groundPresentation, REST_PHASES } from '../../../../creatures/walker-gait.ts';
+import type { GaitHelpers, Pose } from '../../../../creatures/walker-gait.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // lowest() of the creature helpers may return null; the gait expects a bone tip.
 type WalkerHelpers = CreatureHelpers & GaitHelpers;
@@ -92,7 +92,7 @@ export function spiderlingWalkPose(THREE: Three, phase: number, helpers: WalkerH
   return pose;
 }
 
-export const SPIDERLING = defineCreature(D, {
+export const SPIDERLING_CREATURE = defineCreature(D, {
   name: 'bebe-araignee',
   presentation: (THREE) =>
     new THREE.Matrix4()

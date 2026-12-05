@@ -1,10 +1,10 @@
 // The insects' rigged Meshy models, for what the instanced batches do not draw: corpses,
 // purgatory souls and the fallback without WebGL. Living insects are drawn by the batches
-// (walker-batch.ts, flyer-batch.ts, midge-batch.ts).
+// (walker-batch.ts, flyer-batch.ts, midge-batch.view.ts).
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import { hitUserData } from '../insect-hits.ts';
-import { createMidgeRig } from './midge-model.ts';
+import { createMidgeRig } from '../../elements/creatures/midge/client/midge.view.ts';
 import { WALKERS, walkerStride, type WalkerType } from './walker-batch.ts';
 import { FLYERS, type FlyerType } from './flyer-batch.ts';
 import { TAU, type CreatureRig } from '../../engine/render/rigged-creature.ts';

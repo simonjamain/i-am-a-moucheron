@@ -7,16 +7,24 @@
 import { CreatureBatch, type CreatureVat } from '../creature-batch.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
-import { BEETLE, BEETLE_FLIGHT, BEETLE_HIT } from './beetle-model.ts';
-import { BEE, BEE_FLIGHT, BEE_HIT } from './bee-model.ts';
-import { MOSQUITO, MOSQUITO_FLIGHT, MOSQUITO_HIT } from './mosquito-model.ts';
+import {
+  BEETLE_CREATURE,
+  BEETLE_FLIGHT,
+  BEETLE_HIT,
+} from '../../elements/creatures/beetle/client/beetle.view.ts';
+import { BEE_CREATURE, BEE_FLIGHT, BEE_HIT } from '../../elements/creatures/bee/client/bee.view.ts';
+import {
+  MOSQUITO_CREATURE,
+  MOSQUITO_FLIGHT,
+  MOSQUITO_HIT,
+} from '../../elements/creatures/mosquito/client/mosquito.view.ts';
 import { FLYER_HIT_TOLERANCE } from '../../common/scale.ts';
 import { hitUserData } from '../insect-hits.ts';
 
 export const FLYERS = Object.freeze({
-  brute: { creature: BEETLE, flight: BEETLE_FLIGHT, hit: BEETLE_HIT },
-  guard: { creature: BEE, flight: BEE_FLIGHT, hit: BEE_HIT },
-  mosquito: { creature: MOSQUITO, flight: MOSQUITO_FLIGHT, hit: MOSQUITO_HIT },
+  brute: { creature: BEETLE_CREATURE, flight: BEETLE_FLIGHT, hit: BEETLE_HIT },
+  guard: { creature: BEE_CREATURE, flight: BEE_FLIGHT, hit: BEE_HIT },
+  mosquito: { creature: MOSQUITO_CREATURE, flight: MOSQUITO_FLIGHT, hit: MOSQUITO_HIT },
 });
 
 /** Flying species drawn by this batch (every flyer but the midge). */

@@ -26,7 +26,8 @@ Domaine partagé (serveur et client) :
 
 Rendu et interface :
 
-5. Modèle : `src/creatures/client/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
+5. Modèle : `src/elements/creatures/<espèce>/client/<espèce>.view.ts` (+ `<espèce>.data.ts`
+   généré), puis entrée dans
    `WALKERS` (`src/creatures/client/walker-batch.ts`) ou `FLYERS` (`src/creatures/client/flyer-batch.ts`).
 6. `src/waves/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
    `src/waves/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
