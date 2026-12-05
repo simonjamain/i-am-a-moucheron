@@ -1,6 +1,6 @@
 import { MODEL_DATA } from './meshy-gatling-data.ts';
 import { texturedMeshyParts } from '../../engine/render/meshy-texture.ts';
-import { GATLING } from '../ground-sentry.ts';
+import { GATLING } from '../../elements/defenses/gatling/gatling.recipe.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 

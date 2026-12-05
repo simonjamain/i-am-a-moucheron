@@ -16,7 +16,7 @@ import type { PlacementFrame } from '../../defenses/client/placement-frame.ts';
 import type { RoomAction } from '../../engine/net/room-command.ts';
 import type { EnemyType } from '../../common/types.ts';
 import { ENEMY_TYPES } from '../../waves/waves.ts';
-import { SENTRY } from '../../defenses/ground-sentry.ts';
+import { SENTRY } from '../../elements/defenses/sentry/sentry.recipe.ts';
 import { speciesSymbols } from '../../waves/wave-forecast-scene.ts';
 import { MAP } from '../../common/scale.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';

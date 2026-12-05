@@ -4,7 +4,8 @@ import { isInteger, isRequestToken, type Received } from '../../engine/net/recei
 import { roomPlayers } from '../../player/server/room-players.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
-import { FIXED_DCA, heavyDcaMuzzle } from '../fixed-dca.ts';
+import { FIXED_DCA } from '../fixed-dca.ts';
+import { heavyDcaMuzzle } from '../../elements/defenses/heavy-flak/heavy-flak.rules.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { VEHICLES, buildsFrom } from '../../vehicles/fleet.ts';
 import { baseWorld } from '../../office/base.ts';
