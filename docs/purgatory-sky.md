@@ -104,13 +104,8 @@ Le tireur rapporte ses coups (`purgatory-hit`), comptés une fois par tir et par
 
 ## Vérifier
 
-- `scripts/test-purgatory-sky.mjs` : passage (montée, descente au point d’entrée ou
-  au-dessus de la base) et blanc de la traversée ; refuge et solides communs ; cibles et
-  souffle ; côté serveur, âmes libérées une seule fois et payées, personnel tué puis
-  rendu, guichets fermés, âmes non blessées et désarmées, embarquement, constructions
-  refusées.
-- `scripts/test-office-clouds.mjs` : absence de plafond.
-- `scripts/e2e-purgatory-walk.mjs` : le purgatoire dans la scène unique.
+- `src/purgatory/server/souls.test.mjs` : âmes de la file côté serveur.
 
-Restent à essayer en partie réelle : la montée en vol, et le coût des nuages
-volumétriques du ciel sur une carte graphique.
+Restent à essayer en partie réelle : la montée en vol, la descente, les tirs sur le
+personnel et l'embarquement d'une âme, et le coût des nuages volumétriques du ciel sur une
+carte graphique.

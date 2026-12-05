@@ -94,11 +94,11 @@ fer jaune (`MESH_COLLIDER_COLOR`, `src/app/client/debug-tools.ts`), en plus des 
 
 ## Vérifier
 
-`scripts/test-collision-mesh.mjs` charge le même Rapier que le navigateur,
-compare chaque rayon à un test sur tous les triangles, vérifie points les plus
-proches, objets tournés, formes approchées et fente de la photocopieuse ouverte ;
-il affiche nombre de triangles et temps (sur Diagonale : 79 objets, 80 168
-triangles, construction d'environ 180 ms sous Node, rayon à travers la pièce
-d'environ 16 µs). `scripts/test-collision-motion.mjs` couvre atterrissage, crash,
-marche et mondes des véhicules. Le ressenti en vol sur les triangles reste à
-juger en partie.
+- `src/engine/physics/solid-query.test.mjs` : rayons sur les solides du jeu, mêmes
+  impacts que les tests boîte par boîte qu'ils remplacent.
+- `src/engine/physics/swept-broadphase.test.mjs` : phase large par sphère balayée,
+  prudente (faux positifs permis, jamais de faux négatif).
+- `src/engine/physics/walker-world.test.mjs` et les tests de physique des engins
+  (`src/vehicles/*-physics.test.mjs`) : marche, roulage, murs et chutes.
+
+Le ressenti en vol sur les triangles reste à juger en partie.

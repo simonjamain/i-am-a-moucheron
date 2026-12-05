@@ -118,11 +118,8 @@ traitement serveur ; signatures, limites et règles de pose restent appliquées.
 
 - `src/economy/paid-service.test.mjs` : sources, tarifs, partage équitable, caisse vide.
 - `src/economy/seat-contracts.test.mjs` : séquence sonore des gains (`RewardQueue`).
-- `scripts/test-fixed-dca-ammo.mjs` : stocks et recharge des DCA fixes.
+- `src/defenses/ground-sentry.test.mjs` : tourelle automatique, prix, tirs finis, service payé.
 - `src/economy/castor-repair.test.mjs` : réparation des barricades et tourelles.
-- `scripts/test-service-placement.mjs`, `scripts/test-ground-placement.mjs` : pose dans
-  une zone de service et sur le décor.
-- `scripts/test-clean-flight.mjs` : prix en direct, bon prépayé, prix ou fonds périmés,
-  achats concurrents, pose idempotente, remboursement à l’expiration.
-- `scripts/test-economy-ballistics.mjs` : pose physique sur les livres (et balistique,
-  voir [projectiles](projectiles.md)).
+- `src/economy/server/deliveries.test.mjs` : colis largués, chute et livraison.
+- `src/defenses/ground-defense-state.test.mjs`, `src/defenses/server/structures.test.mjs` :
+  coût et effet d’un ordre de construction, défenses de la salle.

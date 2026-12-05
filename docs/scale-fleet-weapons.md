@@ -152,13 +152,11 @@ Le canon anti-matériel construit depuis le Castor (`FORTIFICATIONS`,
 
 ## Vérifier
 
-- `npm test -- fleet-scale`, `npm test -- units` : échelle et unités affichées.
-- `npm test -- next-backlog` : stocks et bascules d'obus, délais, accès de rôle,
-  conduite sur support, effets de crash bornés.
-- `npm test -- boarding`, `npm test -- seat-posts`, `npm test -- vehicle-exit` : accès
-  et sortie des postes.
-- `npm test -- fixed-dca-ammo`, `npm test -- fuse-continuous` : DCA fixes.
-- `npm test -- muzzle-alignment` : bouches de tir.
-- `npm test -- udp-native` : armes et postes entre deux vrais pairs UDP.
+- `src/vehicles/ecs-vehicles.test.mjs`, `src/vehicles/client/fleet-view.test.mjs` : engins
+  du monde ECS et leur vue.
+- `src/vehicles/server/ecs-host.test.mjs`, `src/app/server/plane-server.test.mjs` : engins
+  laissés au serveur.
+- `src/app/server/heavy-impact.test.mjs` : armes lourdes.
+- `src/app/server/udp-native.test.mjs` : armes et postes entre deux vrais pairs UDP.
 
 Ces contrôles ne prouvent ni le ressenti du pilotage, ni le rendu WebGL, ni une partie WAN.

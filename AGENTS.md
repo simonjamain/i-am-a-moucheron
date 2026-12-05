@@ -44,7 +44,7 @@ instructions ou dans la page de `docs/` qui en traite, dans la PR qui l'applique
 - On teste un comportement qu'on ne voit pas en jouant : réseau, autorité, physique, règles.
 - On ne teste pas le texte du code source, ni des valeurs de réglage, ni un rendu.
 - `npm test` lance `node --test` ; un nouveau test se nomme `<module>.test.mjs`, à côté du module, rien à
-  enregistrer ailleurs. `npm run check` ajoute format, types et liens de doc ; `npm run e2e`
+  enregistrer ailleurs. `npm run check` ajoute format, types, liens et chemins cités de la doc ; `npm run e2e`
   fait jouer deux Chromium dans une salle.
 
 ## Documentation

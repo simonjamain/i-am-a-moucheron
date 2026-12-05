@@ -71,12 +71,10 @@ même rayon après une boîte englobante balayée. Mesures de charge :
 
 ## Vérifier
 
-- `npm test -- wave-preparation` : meutes, budget, colosse, départs.
-- `npm test -- dense-swarms` : parité du voisinage avec le parcours exhaustif,
-  invariance après suppression d'un moucheron, échantillons CPU 1k/5k/10k.
-- `npm test -- midge-batch` : instances, matrices, collisions, suppressions.
-- `npm test -- roster-sync` : omission du roster inchangé, resynchronisation.
-- `npm test -- ground-paths` et `npm test -- ground-crowd` : chemins et foule au sol.
+- `src/waves/server/wave-preparation.test.mjs` : meutes, budget, colosse, départs.
+- `src/app/server/roster-sync.test.mjs` : omission du roster inchangé, resynchronisation.
+- `src/creatures/server/ground-walk.test.mjs` : insectes au sol du serveur, marche vers la
+  poubelle.
 
-Un benchmark CPU n'est pas une mesure jouable : taille du premier snapshot, rendu GPU
-et réseau à plusieurs joueurs restent à mesurer en partie réelle.
+Taille du premier snapshot, rendu GPU et réseau à plusieurs joueurs restent à mesurer en
+partie réelle.

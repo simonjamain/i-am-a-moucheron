@@ -1,16 +1,16 @@
 # Audio : gestionnaire de voix
 
 Le son du jeu passe par une bibliothèque de voix virtualisées sur la Web Audio
-API (`src/audio/`) et par son adaptateur propre au jeu (`src/game-audio/`). Le
+API (`src/engine/audio/`) et par son adaptateur propre au jeu (`src/sound/client/`). Le
 jeu demande autant de sons qu'il veut ; seules les voix au meilleur score sont
 réellement jouées, les autres boucles restent virtuelles et presque gratuites.
 Tout reste côté client : le serveur n'en sait rien et aucun message réseau
 n'est ajouté.
 
-## Bibliothèque `src/audio/`
+## Bibliothèque `src/engine/audio/`
 
 Conçue pour devenir une bibliothèque indépendante : elle n'importe que ses
-propres fichiers et des types Three.js (`scripts/test-audio-boundary.mjs`).
+propres fichiers et des types Three.js.
 
 | Fichier        | Rôle                                                                        |
 | -------------- | --------------------------------------------------------------------------- |
@@ -43,7 +43,7 @@ Contrat :
   boucles virtuelles jusqu'au prochain `resume()`. `setVolume`, `setMuted`,
   `stopAll`, `stats()` et `dispose()` complètent le cycle de vie.
 
-## Adaptateur du jeu `src/game-audio/`
+## Adaptateur du jeu `src/sound/client/`
 
 - `synth.ts` : les sons synthétisés (aucun fichier audio) et leurs niveaux.
 - `catalog.ts` : catalogue ; boucles `ambience`, `engine`, `dive`, `insect`, `gatling`, `airflow`
@@ -62,12 +62,8 @@ Contrat :
 
 ## Vérifications
 
-`npm test -- audio` lance `test-audio` (synthèse, nuées), `test-audio-library`
-(contrat sur un faux contexte, dont 500 sons logiques), `test-audio-boundary` et
-`test-game-audio` (catalogue, scores, saturation, boucles, suiveurs, cycle de vie).
-`scripts/audio-library-types.ts` vérifie les erreurs de typage attendues via
-`npm run typecheck`. Ces tests ne valident ni l'écoute en partie, ni le confort
-des fondus, ni le coût HRTF sur une machine modeste.
+Aucun test automatique : le son se juge en partie (écoute, confort des fondus, coût HRTF
+sur une machine modeste).
 
 ## Bourdonnements et arrivées
 

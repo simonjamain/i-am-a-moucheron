@@ -46,7 +46,7 @@ GPU, le WAN ni le confort.
 ## Contrôles avant une PR
 
 ```sh
-npm run check      # format, types, tests, liens de doc
+npm run check      # format, types, tests, liens et chemins cités de la doc
 npm run e2e        # si Playwright est disponible
 node scripts/build-info.ts && docker build -t i-am-a-moucheron:local .
 ```

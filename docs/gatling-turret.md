@@ -101,11 +101,9 @@ les six `bouche-barillet-*`). Le recul ne déplace que `ensemble-canons`.
 
 ## Vérifier
 
-- `npm test -- gatling` : valeurs, plafond partagé, 120 tirs en 10 s au tick de 250 ms,
-  cible abattue, munitions, recharge, absence d'achat et de largage, effets du tick,
-  hiérarchie du modèle, atlas partagé, symétrie du faisceau, inertie, tirs étalés, voix
-  et raccord de la boucle.
-- `npm test -- turret-upgrade` : ordre de refonte, portée, prix, réparation et munitions.
+- `src/defenses/server/structures.test.mjs` : une tourelle construite tire sur l'insecte à
+  portée quand la salle avance ; amélioration.
+- `src/economy/castor-repair.test.mjs` : réparation et munitions des tourelles.
 
 Restent à juger en partie réelle : lisibilité du faisceau en rotation, confort du son
 avec plusieurs Gatling et coût de 12 Gatling (144 traceurs par seconde dans le plafond

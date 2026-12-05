@@ -95,12 +95,10 @@ limite de 24 équipements ne concerne que la pose à pied.
 
 ## Vérifier
 
-- `scripts/test-logistics-contracts.mjs` : panne de carburant, plein, paliers de prix,
-  couverture radar cylindrique, plaques d’occupants et libération de leurs textures.
-- `scripts/test-aircraft-fire.mjs` : tir immédiat par le vrai point d’entrée client,
-  regroupement, épuisement local, réponses tardives et reprises sur erreur.
-- `scripts/test-vehicle-identity.mjs` : couleurs d’origine, pas d’identité colorée.
-- `scripts/test-paper-feedback.mjs` : vrais gestionnaires de pointeur (souris, toucher,
-  annulation, documents consécutifs), sélection après accusé, tampon unique.
+- `src/economy/paid-service.test.mjs` : plein et recharge payés, partage équitable, vol
+  en mouvement, capacités.
+- `src/app/server/fire-reply.test.mjs` : réponses aux tirs d’un engin, décodées avec les
+  patchs d’instantané.
+- `src/economy/seat-contracts.test.mjs` : variantes des contrats de poste.
 
-Ce sont des scénarios réseau déterministes, pas une mesure de latence WAN.
+Signature des papiers (souris, toucher) et latence WAN se jugent en partie réelle.

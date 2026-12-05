@@ -38,7 +38,7 @@ cassé ou une page absente du menu fait échouer le contrôle.
 
 ## Ajouter ou déplacer une page
 
-1. Écrire la page dans `docs/` (liens relatifs habituels, vérifiés par `npm run check:docs`).
+1. Écrire la page dans `docs/` (liens relatifs habituels ; liens et chemins `src/…` ou `scripts/…` cités sont vérifiés par `npm run check:docs`).
 2. L'ajouter au `nav` de `mkdocs.yml`, dans la bonne section : **Le jeu** (joueurs),
    **Conception** (direction artistique, interface, modèles), **Règles détaillées**,
    **Technique** ou **Contribuer**.

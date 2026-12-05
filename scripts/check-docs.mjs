@@ -12,7 +12,8 @@ async function walk(dir = '.') {
   return found;
 }
 const files = (await walk()).sort(),
-  errors = [];
+  errors = [],
+  missingPaths = [];
 for (const file of files) {
   const text = (await readFile(file, 'utf8')).replace(/```[\s\S]*?```/g, '');
   for (const match of text.matchAll(/!?\[[^\]]*\]\(([^\s)]+)(?:\s+"[^"]*")?\)/g)) {
@@ -24,10 +25,26 @@ for (const file of files) {
       errors.push(`${file}: ${link}`);
     }
   }
+  // A source path quoted as code (`src/…`, `scripts/…`) names a file or folder of the repository.
+  for (const match of text.matchAll(/`((?:src|scripts)\/[^`\s]+)`/g)) {
+    const quoted = match[1].replace(/[:#].*$/, '');
+    if (/[*…<>{}]/.test(quoted)) continue;
+    try {
+      await access(quoted);
+    } catch {
+      missingPaths.push(`${file}: ${quoted}`);
+    }
+  }
 }
 console.log(`Markdown inventory: ${files.length} files\n` + files.join('\n'));
+if (missingPaths.length) {
+  console.error('Quoted source paths that do not exist:\n' + missingPaths.join('\n'));
+  process.exitCode = 1;
+}
 if (errors.length) {
   console.error('Broken local links:\n' + errors.join('\n'));
   process.exitCode = 1;
-} else
-  console.log('All local Markdown links resolve. Semantic review remains required by AGENTS.md.');
+} else if (!missingPaths.length)
+  console.log(
+    'All local Markdown links and quoted source paths resolve. Semantic review remains required by AGENTS.md.',
+  );

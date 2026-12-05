@@ -67,9 +67,7 @@ quoi faire, avec la ligne des commandes en bas d’écran.
 
 ## Vérifier
 
-- `scripts/test-purgatory-queue.mjs` : file de douze insectes, attroupement remis en
-  place, attente derrière le signataire, mille âmes placées par la formule sans se
-  chevaucher, place faite à un joueur.
-- `scripts/test-purgatory-vip.mjs` : cordon, priorité, prix, refus, signature au guichet
-  VIP, porte-bloc utilisable selon le guichet.
-- `scripts/test-walk-worlds.mjs` : marche commune au bureau et au purgatoire.
+- `src/purgatory/server/souls.test.mjs` : les âmes de la file côté serveur.
+
+La file, le cordon VIP et les guichets se jugent en partie : file qui avance, attente
+derrière le signataire, coupe-file payé puis signé.

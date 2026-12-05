@@ -109,8 +109,6 @@ du survol.
 
 ## Vérifier
 
-`scripts/test-purgatory-scene.mjs` : salle plate là où l’on marche, nuage plus large que
-la salle, nuages du ciel à l’écart du nuage-sol et dans la portée de la caméra, aucun meuble bloquant dans la salle ni sur les cordons, mobilier de la
-file et du guichet, provenance et taille du vigile et de Saint Pierre, pas, tampon et
-regard, construction de la scène sans document ni shader. `scripts/e2e-purgatory-walk.mjs`
-rend le purgatoire dans le navigateur.
+Aucun test automatique : la scène se juge en jeu (sol plat là où l’on marche, nuage plus
+large que la salle, aucun meuble bloquant sur les cordons, taille du vigile et de Saint
+Pierre, pas, tampon et regard).

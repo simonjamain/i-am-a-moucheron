@@ -368,7 +368,7 @@ assets/originals/office-pack/Cartoon_Office_Pack_Extra_All.glb` (SHA-256 épingl
   (centre au sol pour un meuble, face arrière pour un objet mural, tourné vers +X) ; un
   module de mur (5,4 unités du pack) vaut 1,2 m, pour 2,7 m de haut (`WALL_HEIGHT`).
 - **Seulement ce qui sert** : `MODELS` (dans le script) liste les objets placés par les
-  plans ; `scripts/test-office-pack.mjs` refuse un modèle importé inutilisé. Pour en
+  plans ; un modèle importé inutilisé n'a rien à faire dans les données. Pour en
   ajouter un, l'ajouter à la liste et relancer l'import. Rendu et placement :
   [plans du bureau](office-layouts.md#décor--le-cartoon-office-pack).
 

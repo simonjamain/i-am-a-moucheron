@@ -1,9 +1,8 @@
 # Ajouter un ennemi ou un véhicule
 
-Liste des endroits à modifier, du domaine partagé vers le rendu. Les gardes
-automatiques sont `scripts/test-registries.mjs` (tables incomplètes, nommées dans
-l'erreur) et `npm run typecheck` (tables `Record<EnemyType, …>` en TypeScript).
-Lancer `npm test -- registries typescript` après chaque étape, puis la suite entière.
+Liste des endroits à modifier, du domaine partagé vers le rendu. La garde
+automatique est `npm run typecheck` (tables `Record<EnemyType, …>` en TypeScript : une
+entrée manquante est une erreur). Lancer `npm run check` après chaque étape.
 Pour un modèle Meshy, suivre d'abord [le pipeline d'assets](asset-pipeline.md).
 
 ## Nouvelle espèce d'insecte
@@ -29,8 +28,7 @@ Rendu et interface :
 6. Modèle : `src/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
    `WALKERS` (`src/creatures/walker-batch.ts`) ou `FLYERS` (`src/creatures/flyer-batch.ts`).
 7. `src/waves/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
-   `src/waves/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug,
-   vérifié par `scripts/test-debug-enemies.mjs`).
+   `src/waves/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
 8. Vérifier les cas particuliers par nom d'espèce : `grep -n "'midge'\|'spiderling'" src server`.
 9. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
 
@@ -56,8 +54,7 @@ sans liste de types à recopier ailleurs.
 5. Armes et réserves : `src/combat/armament.ts` (nouvelle arme lourde : entrée `HEAVY`, forme
    `HeavyWeapon`), `src/economy/logistics.ts`, `src/combat/ordnance.ts`.
 6. Rendu et HUD : `src/engine/render/graphics.ts` (modèle), `src/app/client/hud.ts`, `src/economy/client/shop-thumbs.ts` ;
-   postes visables de chaque siège dans `src/vehicles/seat-posts.ts` (`scripts/test-seat-posts.mjs`
-   exige un poste par siège).
+   postes visables de chaque siège dans `src/vehicles/seat-posts.ts` (un poste par siège).
 7. Autorité : la méthode de domaine du serveur (`src/combat/server/combat-methods.ts`,
    `src/defenses/server/ground-methods.ts`) pour toute arme lourde ou règle simulée au serveur.
 8. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

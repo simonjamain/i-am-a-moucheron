@@ -139,9 +139,6 @@ partie continue pendant son ouverture. L’instructeur est dans `src/vehicles/mo
 
 ## Vérifier
 
-`npm test -- controls` (`test-controls.mjs` : AZERTY, gaz, priorités manuelles,
-sortie F, un verbe par entrée, `lookScale`), `test-pointer-capture`,
-`test-control-hints` (chaque rôle et siège de `VEHICLES`), `test-fuse-continuous`,
-`test-camera-clearance`, `test-flight-tuning`, `test-flight`, `test-mouse-flight`,
-`test-heli-controls`. Le confort réel (Pointer Lock, sensations) se juge en partie
+Aucun test automatique : commandes, capture du pointeur et aide contextuelle se vérifient
+en jeu. Le confort réel (Pointer Lock, sensations) se juge en partie
 WebGL.

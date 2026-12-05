@@ -88,7 +88,6 @@ s'entend : [rubans d'air](air-ribbons.md).
 `src/vehicles/plane-physics.test.mjs` : courbe de portance, croisière en palier,
 décollage, décrochage, atterrissage sur une pente de 7°, piqué contre le sol,
 visée à la souris (virages jusqu'à 170°) sans décrocher.
-`scripts/test-aircraft-wheels.mjs` : roues et compression.
 
 Essai en jeu (ressenti non vérifié automatiquement) : décoller (gaz à fond, tirer
 vers 24 m/s), tenir la visée souris, virer serré, ralentir jusqu'au décrochage,

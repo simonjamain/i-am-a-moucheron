@@ -103,13 +103,8 @@ vague, de monde ou de phase.
 
 ## Vérifier
 
-- `npm test -- enemy-bestiary` : naissances, identifiants, doublons, infestation, profils.
-- `npm test -- enemy-speeds` : vitesses, trajet réel, nuées de 10 à 5 000, bébés,
-  multiplicateur de salle.
-- `npm test -- enemy-readability` : tailles projetées, hauteurs, zones de tir, pieds au sol.
-- `npm test -- enemy-visibility` : aérations, modèles entre vagues, corps hors du mobilier.
-- `npm test -- ground-motion` : interpolation des terrestres.
-- `npm test -- feedback` : blessures, apparitions, découverte tardive.
+- `src/waves/server/wave-preparation.test.mjs` : composition des vagues.
+- `src/creatures/server/ground-walk.test.mjs` : marche des terrestres côté serveur.
 
-Ces contrôles ne remplacent pas un essai WebGL/UDP réel pour l'animation, la fluidité
+Ils ne remplacent pas un essai WebGL/UDP réel pour l'animation, la fluidité
 et la circulation des gros animaux entre les meubles.

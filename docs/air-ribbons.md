@@ -57,4 +57,4 @@ avion à voilure habité. Niveau = `level^1,4` (muet en vol normal), hauteur de 
 
 ## Vérifier
 
-`scripts/test-air-ribbons.mjs`. L'aspect et le son se jugent en vol, à l'approche du décrochage.
+Aucun test automatique : l'aspect et le son se jugent en vol, à l'approche du décrochage.

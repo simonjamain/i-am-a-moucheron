@@ -243,8 +243,5 @@ informations de poste près du viseur et l’aide contextuelle en bas à gauche
 
 ## Vérifier
 
-`npm test -- <fragment>` pour : `test-shop-catalog`, `test-ground-paths`,
-`test-ground-crowd`, `test-ground-spread`, `test-castor-wheels`, `test-castor-trail`,
-`test-takeoff`, `test-boarding`, `test-seat-posts`, `test-clean-flight`,
-`test-multiplayer-return`, `test-comfort`, `test-field-backlog`, `test-udp-native`.
-Le ressenti (pilotage, lisibilité, confort de pose) demande une vraie partie WebGL/UDP.
+Chaque page de domaine liste ses tests (`*.test.mjs`, à côté du module ; `npm test` les
+lance tous). Le ressenti (pilotage, lisibilité, confort de pose) demande une vraie partie WebGL/UDP.

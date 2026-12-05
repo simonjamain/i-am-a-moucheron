@@ -48,12 +48,10 @@ quitte son poste. Un joueur n’a qu’une demande en cours.
 
 ## Vérifier
 
-- `scripts/test-backlog.mjs` : PV des espèces, échelle des dégâts, classification des
-  obus (contact, distance de sécurité, obstacle).
-- `src/app/server/ram-game.test.mjs`, `scripts/test-b3-crew.mjs` : échanges de poste côté
-  serveur.
+- `src/app/server/ram-game.test.mjs` : échanges de poste côté serveur.
+- `src/app/server/heavy-impact.test.mjs`, `src/combat/client/explosion.test.mjs` : impacts
+  des armes lourdes et souffle des explosions.
 - `src/economy/seat-contracts.test.mjs` : variantes de documents (et séquence sonore des
   gains, voir [économie](economy.md#revenus)).
-- `scripts/test-purgatory-sky.mjs` : tirs dans le ciel du purgatoire.
 
 Le ressenti du tir reste à confirmer sur des appareils réels.
