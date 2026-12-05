@@ -36,6 +36,10 @@ export interface ShopItem {
   cost: number;
   kind: 'vehicle' | 'placement';
   description: string;
+  /** Dollars added to the price by each one already bought or installed. */
+  priceStep?: number;
+  /** The most it ever costs. */
+  priceCap?: number;
 }
 export const SHOP = Object.freeze({
   fighter: {
@@ -66,12 +70,14 @@ export const SHOP = Object.freeze({
     name: 'Lit de réapparition',
     cost: 15,
     kind: 'placement',
+    priceStep: 2,
     description: 'Signez un contrat personnel au lit pour choisir votre retour après purgatoire.',
   },
   refuel: {
     name: 'Station de ravitaillement',
     cost: 20,
     kind: 'placement',
+    priceStep: 2,
     description:
       'Répare et recharge automatiquement les véhicules proches, même en mouvement, contre paiement.',
   },
@@ -79,12 +85,15 @@ export const SHOP = Object.freeze({
     name: 'Radar',
     cost: 10,
     kind: 'placement',
+    priceStep: 2,
     description: 'Révèle les ennemis dans un cylindre de rayon 2 m sur la carte.',
   },
   dca: {
     name: 'Flak léger',
     cost: 5,
     kind: 'placement',
+    priceStep: 2,
+    priceCap: 40,
     description:
       'Canon fixe avec réserve de 120 obus, rechargeable automatiquement à proximité d’une station ou d’un Castor.',
   },
@@ -158,13 +167,10 @@ export interface PriceBalance {
 }
 export function shopPrice(key: string, installed = 0, balance: PriceBalance | null = null): number {
   if (balance) return Math.round(shopPrice(key, installed) * balance.prices * 100) / 100;
-  const item = SHOP_BY_KEY[key];
+  const item = Object.hasOwn(SHOP, key) ? SHOP_BY_KEY[key] : undefined;
   if (!item) return Infinity;
-  if (['dca', 'refuel', 'radar', 'bed'].includes(key))
-    return key === 'dca'
-      ? Math.min(40, item.cost + 2 * Math.max(0, installed))
-      : item.cost + 2 * Math.max(0, installed);
-  return item.cost;
+  const price = item.cost + (item.priceStep ?? 0) * Math.max(0, installed);
+  return Math.min(item.priceCap ?? Infinity, price);
 }
 export function placementAhead(
   body: { x: number; y: number; z: number; face: number },

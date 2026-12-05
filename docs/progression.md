@@ -85,8 +85,9 @@ de leur espèce ([revenus](economy.md#revenus)). L’âme d’une araignée pond
 puissance descendance comprise, puis chaque âme de bébé paie la sienne ; l’âme d’un
 colosse paie la puissance de base de son espèce. La monnaie appartient à la salle.
 
-Les prix viennent de `SHOP` et `shopPrice` (`src/economy/equipment.ts`), partagés par
-l’affichage et le serveur ; la colonne du magasin est dans `src/economy/shop-catalog.ts`.
+Les prix viennent de `SHOP` (`src/economy/equipment.ts` : prix de base, hausse par exemplaire
+`priceStep`, plafond `priceCap`) et de `shopPrice`, partagés par l’affichage et le serveur ; la
+colonne du magasin est dans `src/economy/shop-catalog.ts`.
 
 | Achat                            | Prix                                   |
 | -------------------------------- | -------------------------------------- |
