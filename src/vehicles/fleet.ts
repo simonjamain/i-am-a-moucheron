@@ -56,6 +56,8 @@ export interface VehicleProfile extends FlightProfile {
    */
   builds?: 'rear' | 'airdrop';
   maxHP?: number;
+  /** The pilot gets in and out on the left (`SEAT_DOORS` puts it on the right). */
+  leftDoor?: true;
 }
 // The original light fighter stays the reference the Stuka, the Spitfire and the
 // H2 are derived from; the biplane fighter replaced it as the base fighter.
@@ -87,6 +89,7 @@ export const VEHICLES = {
   fighter: {
     ...LIGHT_FIGHTER,
     name: 'Chasseur biplan',
+    leftDoor: true,
     length: 8.2,
     maxSpeed: LIGHT_FIGHTER.maxSpeed * 0.75,
     thrust: 7.4,
@@ -110,7 +113,7 @@ export const VEHICLES = {
   },
   // The original aircraft stay in the game as purchases: the M1-style light
   // fighter and the four-seat medium bomber. Only the biplanes are free starters.
-  lightfighter: { ...LIGHT_FIGHTER, name: 'Chasseur léger' },
+  lightfighter: { ...LIGHT_FIGHTER, name: 'Chasseur léger', leftDoor: true },
   medbomber: {
     name: 'Bombardier moyen',
     seats: ['pilot', 'dorsal', 'tail', 'ventral'],
@@ -356,32 +359,33 @@ export function doorOffset(type: VehicleType): number {
  */
 export const EXIT_LIFT = 0.3 * ACTOR_UNIT;
 
+/** A seat's door: its side of the hull (1 right, -1 left) and how far along it (reference metres). */
+interface Door {
+  side: 1 | -1;
+  along: number;
+}
+const SEAT_DOORS: Readonly<Record<SeatName, Door>> = {
+  pilot: { side: 1, along: -4 },
+  copilot: { side: 1, along: 0 },
+  dorsal: { side: 1, along: 4 },
+  tail: { side: -1, along: 0 },
+  ventral: { side: -1, along: -6 },
+  cannon: { side: 1, along: 4 },
+  top: { side: -1, along: 0 },
+  passenger1: { side: 1, along: 0 },
+  passenger2: { side: 1, along: 4 },
+  passenger3: { side: -1, along: 0 },
+};
+const MIDSHIP_DOOR: Door = { side: 1, along: 0 };
+
+/** Where a player gets out of `seat`: by its door, mid-hull on a single-seat vehicle. */
 export function vehicleEntry(vehicle: VehicleRef, seat: string = 'pilot'): XYZ {
   const profile: VehicleProfile = VEHICLES[vehicle.type];
+  const door = Object.hasOwn(SEAT_DOORS, seat) ? SEAT_DOORS[seat as SeatName] : MIDSHIP_DOOR;
   const position = vehicle.state.p,
     orientation = vehicle.state.q,
-    sideways =
-      doorOffset(vehicle.type) *
-      (vehicle.type === 'fighter' ||
-      vehicle.type === 'lightfighter' ||
-      seat === 'tail' ||
-      seat === 'top' ||
-      seat === 'ventral' ||
-      seat === 'passenger3'
-        ? -1
-        : 1),
-    along =
-      profile.seats.length < 2
-        ? 0
-        : seat === 'ventral'
-          ? -6
-          : seat === 'pilot'
-            ? -4
-            : seat === 'passenger2'
-              ? 4
-              : seat === 'dorsal' || seat === 'cannon'
-                ? 4
-                : 0;
+    sideways = doorOffset(vehicle.type) * (profile.leftDoor ? -1 : door.side),
+    along = profile.seats.length < 2 ? 0 : door.along;
   const x = 1 - 2 * (orientation[1] * orientation[1] + orientation[2] * orientation[2]),
     z = 2 * (orientation[0] * orientation[2] - orientation[3] * orientation[1]);
   return {
