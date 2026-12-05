@@ -53,16 +53,20 @@ export const hostParked: RoomSystem<VehicleRules> = (world, _seconds, { game, ro
   room.ecsHost.sync(hosted);
   const updates = room.ecsHost.step(now);
   for (const update of updates) {
-    const v = vehicleById(room.world, update.id);
-    if (!v) continue;
-    updateState(v.state, update.state);
-    if (update.destroyed) v.state.hp = 0;
+    const vehicle = vehicleById(room.world, update.id);
+    if (!vehicle) continue;
+    updateState(vehicle.state, update.state);
+    if (update.destroyed) vehicle.state.hp = 0;
     if (update.destroyed) unhostVehicle(world, update.id);
     // Left the pad: dead, or in the air for a while once it has settled (a bounce or a
     // gust on the pad is not leaving it).
-    if (v.state.landed || now < (v.settleUntil ?? 0)) v.airSince = null;
-    else v.airSince ??= now;
-    if (v.state.hp <= 0 || (v.airSince !== null && now - v.airSince >= AIRBORNE_MS)) v.ready = 0;
+    if (vehicle.state.landed || now < (vehicle.settleUntil ?? 0)) vehicle.airSince = null;
+    else vehicle.airSince ??= now;
+    if (
+      vehicle.state.hp <= 0 ||
+      (vehicle.airSince !== null && now - vehicle.airSince >= AIRBORNE_MS)
+    )
+      vehicle.ready = 0;
   }
 };
 

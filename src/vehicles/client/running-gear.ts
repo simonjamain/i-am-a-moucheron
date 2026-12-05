@@ -33,24 +33,24 @@ export interface GearMotion {
 export function animateRunningGear(
   THREE: Three,
   // The model's parts are found in its userData, set by each vehicle's model builder.
-  g: THREE.Object3D,
+  model: THREE.Object3D,
   type: string,
   motion: GearMotion,
   solids: SolidProbe | null,
   deltaSeconds: number,
 ): void {
-  if (g.userData.trailer)
-    g.userData.trailer.rotation.set(motion.trailerPitch, motion.trailerAngle, 0, 'YXZ');
-  if (g.userData.truckWheels) {
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
+  if (model.userData.trailer)
+    model.userData.trailer.rotation.set(motion.trailerPitch, motion.trailerAngle, 0, 'YXZ');
+  if (model.userData.truckWheels) {
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion);
     const ground = trackGroundMotion(
-      (g.userData.wheelMemory ??= {}),
+      (model.userData.wheelMemory ??= {}),
       Math.atan2(-forward.x, -forward.z),
       motion.velocity.dot(forward),
       deltaSeconds,
     );
     animateDrivenWheels(
-      g.userData.truckWheels,
+      model.userData.truckWheels,
       {
         steer: motion.steer,
         ...ground,
@@ -64,20 +64,27 @@ export function animateRunningGear(
       deltaSeconds,
     );
     animateRollingWheels(
-      g.userData.trailerWheels,
+      model.userData.trailerWheels,
       ground.forwardSpeed * Math.cos(motion.trailerAngle),
       { scale: ACTOR_UNIT, radius: TRAILER_WHEEL_RADIUS },
       deltaSeconds,
     );
   }
-  if (g.userData.suspension)
-    updateSuspension(g, g.userData.suspension, g.userData.tracks, solids, TRACK_HALF, deltaSeconds);
-  if (g.userData.runningGear) {
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
+  if (model.userData.suspension)
+    updateSuspension(
+      model,
+      model.userData.suspension,
+      model.userData.tracks,
+      solids,
+      TRACK_HALF,
+      deltaSeconds,
+    );
+  if (model.userData.runningGear) {
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion);
     animateTrackedWheels(
-      g.userData.runningGear,
+      model.userData.runningGear,
       trackGroundMotion(
-        (g.userData.wheelMemory ??= {}),
+        (model.userData.wheelMemory ??= {}),
         Math.atan2(-forward.x, -forward.z),
         motion.velocity.dot(forward),
         deltaSeconds,
@@ -86,12 +93,12 @@ export function animateRunningGear(
       deltaSeconds,
     );
   }
-  if (g.userData.wheels && !g.userData.fixedWheels) {
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
+  if (model.userData.wheels && !model.userData.fixedWheels) {
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion);
     animateCastorWheels(
-      g.userData.wheels,
+      model.userData.wheels,
       trackGroundMotion(
-        (g.userData.wheelMemory ??= {}),
+        (model.userData.wheelMemory ??= {}),
         Math.atan2(-forward.x, -forward.z),
         motion.velocity.dot(forward),
         deltaSeconds,

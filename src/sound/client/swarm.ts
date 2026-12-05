@@ -1,4 +1,5 @@
 // Dense swarms share a few spatial emitters (one per occupied world cell).
+import { clamp } from '../../engine/clamp.ts';
 interface Vec3 {
   x: number;
   y: number;
@@ -23,7 +24,6 @@ export interface SwarmSource {
   rate: number;
   score: number;
 }
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /**
  * Group many insects into a few spatial HRTF emitters. Group keys depend only

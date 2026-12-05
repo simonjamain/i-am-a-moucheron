@@ -189,6 +189,9 @@ try {
   const person = playerById(gameRoom.world, bj.body.id);
   app.game.release(gameRoom, person);
   person.mode = 'foot';
+  // The room bills its paid services (refuelling, rearming) once a second from the common
+  // fund: hold them while the exact balance is checked, or a bill can land between the two.
+  gameRoom.lastPaidServiceAt = Number.MAX_SAFE_INTEGER;
   gameRoom.dollars = 100;
   const sign = await b.request('purchase-sign', {
     item: 'radar',
@@ -215,6 +218,7 @@ try {
     incarnation: person.incarnation,
   });
   assert.equal(purchased.status, 200);
+  gameRoom.lastPaidServiceAt = undefined;
   const position = supportedPlacement(
     { x: 1.5, y: 0, z: 2.8 },
     solidQuery(layoutSolids(LAYOUTS[0])),

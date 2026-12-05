@@ -29,8 +29,8 @@ export function paintVehicle(
   if (model.userData.preserveTexture || model.userData.paint) return;
   const old = new THREE.Color(baseColor);
   const paint = new THREE.MeshStandardMaterial({ color: old.clone(), roughness: 0.75 });
-  model.traverse((o) => {
-    const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  model.traverse((node) => {
+    const mesh = node as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     if (mesh.isMesh && mesh.material?.color?.equals(old)) mesh.material = paint;
   });
   model.userData.paint = paint;

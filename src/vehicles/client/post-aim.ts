@@ -94,32 +94,32 @@ export function createPostAim(ctx: PostAimContext) {
         ),
         ctx.camera,
       );
-      const w = baseWorld(body),
+      const position = baseWorld(body),
         origin = ctx.postRay.ray.origin.toArray(),
         direction = ctx.postRay.ray.direction.toArray();
-      for (const v of ctx.snap?.vehicles || []) {
-        if (!SEAT_POSTS[v.type] || !vehicleAccess(w, v)) continue;
-        const g = ctx.fleet.modelOf(v.id);
-        if (!g) continue;
-        g.updateMatrixWorld(true);
-        const k = g.getWorldScale(new THREE.Vector3()).x;
-        const block = ctx.postRay.intersectObject(g, true)[0];
+      for (const vehicle of ctx.snap?.vehicles || []) {
+        if (!SEAT_POSTS[vehicle.type] || !vehicleAccess(position, vehicle)) continue;
+        const model = ctx.fleet.modelOf(vehicle.id);
+        if (!model) continue;
+        model.updateMatrixWorld(true);
+        const modelScale = model.getWorldScale(new THREE.Vector3()).x;
+        const block = ctx.postRay.intersectObject(model, true)[0];
         const hit = aimPost(
           origin,
           direction,
-          SEAT_POSTS[v.type].map((post) => ({
+          SEAT_POSTS[vehicle.type].map((post) => ({
             seat: post.seats[0],
-            centre: g.localToWorld(new THREE.Vector3(...post.local)).toArray(),
-            radius: post.radius * k,
+            centre: model.localToWorld(new THREE.Vector3(...post.local)).toArray(),
+            radius: post.radius * modelScale,
           })),
           block ? { point: block.point.toArray(), distance: block.distance } : null,
         );
         if (!hit || (next && hit.distance >= next.distance)) continue;
-        next = { ...hit, vehicle: v };
+        next = { ...hit, vehicle };
       }
       for (const [index, station] of ctx.stations.entries()) {
         const gun = ctx.turrets[index];
-        if (!gun || !ctx.usableStation(station, w, body)) continue;
+        if (!gun || !ctx.usableStation(station, position, body)) continue;
         const sphere = ctx.stationSphere(gun);
         const hit = pickPost(origin, direction, [
           { seat: 'station', centre: sphere.center.toArray(), radius: sphere.radius },
@@ -128,7 +128,7 @@ export function createPostAim(ctx: PostAimContext) {
       }
       for (const st of ctx.snap?.groundDefense?.structures || []) {
         const model = ctx.groundDefenseUI.sentries.get(String(st.id))?.container;
-        if (!model || !isTurret(st.kind) || !upgradeInReach(st, w)) continue;
+        if (!model || !isTurret(st.kind) || !upgradeInReach(st, position)) continue;
         const sphere = ctx.stationSphere(model);
         const hit = pickPost(origin, direction, [
           {

@@ -47,6 +47,38 @@ export const rotate = (
   };
 };
 
+/** A rotation as Rapier gives and takes it: a unit quaternion. */
+export interface Rotation {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+}
+/** `first` then `second` in the frame `first` makes (the quaternion product first · second). */
+export function composeRotations(first: Rotation, second: Rotation): Rotation {
+  return {
+    x: first.w * second.x + first.x * second.w + first.y * second.z - first.z * second.y,
+    y: first.w * second.y - first.x * second.z + first.y * second.w + first.z * second.x,
+    z: first.w * second.z + first.x * second.y - first.y * second.x + first.z * second.w,
+    w: first.w * second.w - first.x * second.x - first.y * second.y - first.z * second.z,
+  };
+}
+/** The opposite turn of a unit quaternion. */
+export function inverseRotation(rotation: Rotation): Rotation {
+  return { x: -rotation.x, y: -rotation.y, z: -rotation.z, w: rotation.w };
+}
+/** A turn of `angle` radians about the axis (x, y, z), which need not be unit length. */
+export function axisRotation(x: number, y: number, z: number, angle: number): Rotation {
+  const sine = Math.sin(angle / 2),
+    length = Math.hypot(x, y, z) || 1;
+  return {
+    x: (x / length) * sine,
+    y: (y / length) * sine,
+    z: (z / length) * sine,
+    w: Math.cos(angle / 2),
+  };
+}
+
 let loading: Promise<Rapier> | null = null;
 // Rapier is a 4 MB script (WebAssembly inlined): load it only when a rig needs
 // it. The caller passes the import itself, `() => import('@dimforge/rapier3d-compat')`, so that

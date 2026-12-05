@@ -273,16 +273,16 @@ export function createPilotStep(ctx: PilotStepContext) {
     ctx.localPlayer.cooldown = burst.cooldown;
     for (let shot = 0; shot < burst.shots; shot++) ctx.shoot(forward);
     ctx.localPlayer.damageCd -= deltaSeconds;
-    const p = ctx.me.position;
+    const position = ctx.me.position;
     // Through the clouds into Saint Pierre's sky and back (src/office/sky-passage.ts).
-    if (ctx.flightPassage(previousPosition.y, p)) previousPosition.copy(p);
+    if (ctx.flightPassage(previousPosition.y, position)) previousPosition.copy(position);
     // Only the physics engine's contacts (walls and floor included) hurt: the speed change of
     // the contact is the damage, and nothing else moves the aircraft.
     const collision = landing.impact > 2.5;
     // A destroying impact never waits for the cooldown of a lighter one.
     if (collision && (ctx.localPlayer.damageCd <= 0 || landing.hard)) {
       const impact = landing.impact * 2;
-      ctx.sound.play(impact > 30 ? 'crash' : 'impact', p, { ref: 12 });
+      ctx.sound.play(impact > 30 ? 'crash' : 'impact', position, { ref: 12 });
       ctx.localPlayer.hp = Math.max(0, ctx.localPlayer.hp - impact * 2.1);
       ctx.localPlayer.damageCd = 0.65;
       if (ctx.localPlayer.hp <= 0 || impact > 30) {

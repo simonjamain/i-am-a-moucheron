@@ -66,13 +66,13 @@ export class CrashEffects {
     if (this.seen.size > 1024) this.seen.delete(this.seen.values().next().value!);
     const THREE = this.THREE,
       root = source.clone(true);
-    root.traverse((o: Renderable) => {
-      o.userData = { projectileSolid: false };
-      if (o.geometry) o.geometry = o.geometry.clone();
-      if (o.material)
-        o.material = Array.isArray(o.material)
-          ? o.material.map((m) => m.clone())
-          : o.material.clone();
+    root.traverse((node: Renderable) => {
+      node.userData = { projectileSolid: false };
+      if (node.geometry) node.geometry = node.geometry.clone();
+      if (node.material)
+        node.material = Array.isArray(node.material)
+          ? node.material.map((material) => material.clone())
+          : node.material.clone();
     });
     root.position.fromArray(event.p);
     root.quaternion.fromArray(event.q);
@@ -100,9 +100,10 @@ export class CrashEffects {
     if (!item) return;
     for (const root of [item.root, ...item.debris.map((fragment) => fragment.mesh)]) {
       this.scene.remove(root);
-      root.traverse((o: Renderable) => {
-        o.geometry?.dispose();
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) m?.dispose();
+      root.traverse((node: Renderable) => {
+        node.geometry?.dispose();
+        for (const material of Array.isArray(node.material) ? node.material : [node.material])
+          material?.dispose();
       });
     }
     this.items.delete(id);
@@ -126,8 +127,8 @@ export class CrashEffects {
         let point: THREE.Vector3 | null = end.y <= 0 ? new THREE.Vector3(end.x, 0, end.z) : null;
         const wall = delta.lengthSq() > 0 ? ground?.segment(start.toArray(), end.toArray()) : null;
         if (wall) {
-          const p = start.clone().addScaledVector(delta, wall.t);
-          if (!point || p.distanceTo(start) < point.distanceTo(start)) point = p;
+          const contact = start.clone().addScaledVector(delta, wall.t);
+          if (!point || contact.distanceTo(start) < point.distanceTo(start)) point = contact;
         }
         item.root.rotateZ(deltaSeconds * 1.4);
         item.root.rotateX(deltaSeconds * 0.8);
@@ -138,10 +139,10 @@ export class CrashEffects {
             this.blast?.(item.root.position);
             this.sound?.('crash', item.root.position);
           }
-          for (let i = 0; i < 10; i++) {
+          for (let debrisIndex = 0; debrisIndex < 10; debrisIndex++) {
             const mesh = new THREE.Mesh(
               new THREE.BoxGeometry(MAP.metres(0.5), MAP.metres(0.25), MAP.metres(1)),
-              new THREE.MeshStandardMaterial({ color: i % 2 ? '#6f7960' : '#c1b77b' }),
+              new THREE.MeshStandardMaterial({ color: debrisIndex % 2 ? '#6f7960' : '#c1b77b' }),
             );
             mesh.position.copy(item.root.position);
             mesh.userData.projectileSolid = false;
@@ -149,20 +150,20 @@ export class CrashEffects {
             item.debris.push({
               mesh,
               v: new THREE.Vector3(
-                Math.cos(i * 2.4),
-                0.7 + 0.1 * i,
-                Math.sin(i * 2.4),
+                Math.cos(debrisIndex * 2.4),
+                0.7 + 0.1 * debrisIndex,
+                Math.sin(debrisIndex * 2.4),
               ).multiplyScalar(MAP.metres(3)),
             });
           }
         }
       } else {
         const alpha = Math.max(0, 1 - (item.age - item.impact) / 4);
-        item.root.traverse((o: Renderable) => {
-          for (const m of Array.isArray(o.material) ? o.material : [o.material])
-            if (m) {
-              m.transparent = true;
-              m.opacity = alpha;
+        item.root.traverse((node: Renderable) => {
+          for (const material of Array.isArray(node.material) ? node.material : [node.material])
+            if (material) {
+              material.transparent = true;
+              material.opacity = alpha;
             }
         });
         for (const fragment of item.debris) {

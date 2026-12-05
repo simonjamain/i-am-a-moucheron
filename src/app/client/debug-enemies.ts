@@ -12,6 +12,7 @@ import type { DebugEnemyKind, WaveEnemy } from '../../waves/waves.ts';
 import { GROUND_BOUNDS } from '../../defenses/ground-defense.ts';
 import { GROUND_FOOT_DEPTH, INSECT_SCALE, enemySizeFactor } from '../../common/scale.ts';
 import type { EnemyType, Vec3 } from '../../common/types.ts';
+import { clamp } from '../../engine/clamp.ts';
 
 export const DEBUG_ENEMY_KINDS: readonly DebugEnemyKind[] = Object.freeze(['dummy', 'live']);
 /** Shop order of the debug columns: every species, ground then air. */
@@ -77,7 +78,6 @@ export function debugPlacement(body: unknown): DebugPlacement {
     y > DEBUG_CEILING
   )
     fail('Visez un point dans la pièce.');
-  const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value));
   const [dx, dz] = dir as [number, number];
   const length = Math.hypot(dx, dz);
   return {

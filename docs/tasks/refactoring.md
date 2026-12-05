@@ -77,7 +77,7 @@ travaillent de façon cadrée.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
    quelques `any` sur du JSON non vérifié (diff de l'instantané, `validMotion`) ; branches
    `kind ===` restantes, vers des tables ou des composants ;
-   noms d'une lettre, module par module (restent engins et `engine/`). Restent ouverts les enregistrements que l'étape 2
+   noms d'une lettre, module par module (reste `engine/`). Restent ouverts les enregistrements que l'étape 2
    refait : `PilotState`, `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore
    `Untyped` : `MotionState` ne décrit pas tout ce que les joueurs relaient).
 
@@ -90,9 +90,6 @@ appels de dessin, taille des messages), puis optimiser.
   l'étape 2 les remplace.
 - Les pages de `docs/` citent encore des scripts de test supprimés (texte, pas des liens) : à
   reprendre en touchant leur domaine.
-- `src/app/server/udp-native.test.mjs` a échoué trois fois en CI sur la suite complète, jamais
-  en local. Le rapport `dot` cachait l'erreur d'un test écrit en script ; `npm test` utilise
-  `spec`, qui l'affiche : lire la cause au prochain échec.
 
 ## Outillage
 

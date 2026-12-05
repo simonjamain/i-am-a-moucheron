@@ -41,14 +41,14 @@ export function axleOffsets(
   const sin = Math.sin(yaw),
     cos = Math.cos(yaw);
   const baseY = position[1] - groundOffset * unit;
-  AXLE_Z.forEach((z, i) => {
+  AXLE_Z.forEach((z, axleIndex) => {
     const x = side * trackX * unit,
       zz = z * unit;
     // Model +z is the back; yaw turns the model about y (three.js convention).
     const wx = position[0] + x * cos + zz * sin,
       wz = position[2] - x * sin + zz * cos;
     const rise = terrainHeight(ground, wx, wz, baseY + WHEEL_TRAVEL * unit + 1e-6) - baseY;
-    out[i] = Math.max(-WHEEL_TRAVEL, Math.min(WHEEL_TRAVEL, rise / unit));
+    out[axleIndex] = Math.max(-WHEEL_TRAVEL, Math.min(WHEEL_TRAVEL, rise / unit));
   });
   return out;
 }
@@ -60,10 +60,10 @@ export function axleOffsets(
 export function beltDisplacement(offsets: readonly number[], y: number, z: number): number {
   const weight = Math.max(0, Math.min(1, (-0.2 - y) / 0.42));
   if (!weight) return 0;
-  let k = 0;
-  while (k < AXLE_Z.length - 2 && z > AXLE_Z[k + 1]) k++;
-  const t = Math.max(0, Math.min(1, (z - AXLE_Z[k]) / (AXLE_Z[k + 1] - AXLE_Z[k])));
-  return weight * (offsets[k] * (1 - t) + offsets[k + 1] * t);
+  let axle = 0;
+  while (axle < AXLE_Z.length - 2 && z > AXLE_Z[axle + 1]) axle++;
+  const fraction = Math.max(0, Math.min(1, (z - AXLE_Z[axle]) / (AXLE_Z[axle + 1] - AXLE_Z[axle])));
+  return weight * (offsets[axle] * (1 - fraction) + offsets[axle + 1] * fraction);
 }
 
 // ---- Rendering ----------------------------------------------------------------------------
@@ -119,10 +119,14 @@ export function bendBelt(node: THREE.Object3D, offsets: readonly number[]): void
   if (!belt || !mesh) return;
   const attribute = mesh.geometry.getAttribute('position');
   const array = attribute.array as Float32Array;
-  for (let i = 0; i < array.length; i += 3) {
-    array[i + 1] =
-      belt.rest[i + 1] +
-      beltDisplacement(offsets, belt.pivotY + belt.rest[i + 1], belt.pivotZ + belt.rest[i + 2]);
+  for (let index = 0; index < array.length; index += 3) {
+    array[index + 1] =
+      belt.rest[index + 1] +
+      beltDisplacement(
+        offsets,
+        belt.pivotY + belt.rest[index + 1],
+        belt.pivotZ + belt.rest[index + 2],
+      );
   }
   attribute.needsUpdate = true;
 }
@@ -155,28 +159,29 @@ const RESPONSE = 14; // 1/s: how fast the wheels follow the terrain
 
 /** Ride the wheels and bend the belts of the tank model `g` on the terrain below it. */
 export function updateSuspension(
-  g: THREE.Object3D,
+  model: THREE.Object3D,
   suspension: Suspension,
   tracks: readonly THREE.Object3D[],
   ground: SolidProbe | null,
   trackX: number,
   deltaSeconds: number,
 ): void {
-  const unit = g.scale.x,
+  const unit = model.scale.x,
     yaw = Math.atan2(
-      2 * (g.quaternion.w * g.quaternion.y + g.quaternion.x * g.quaternion.z),
-      1 - 2 * (g.quaternion.y * g.quaternion.y + g.quaternion.x * g.quaternion.x),
+      2 * (model.quaternion.w * model.quaternion.y + model.quaternion.x * model.quaternion.z),
+      1 - 2 * (model.quaternion.y * model.quaternion.y + model.quaternion.x * model.quaternion.x),
     );
-  const position = [g.position.x, g.position.y, g.position.z];
-  const k = Math.min(1, deltaSeconds * RESPONSE);
+  const position = [model.position.x, model.position.y, model.position.z];
+  const follow = Math.min(1, deltaSeconds * RESPONSE);
   const raw: number[] = [];
-  ([-1, 1] as const).forEach((side, s) => {
+  ([-1, 1] as const).forEach((side, sideIndex) => {
     axleOffsets(ground, position, yaw, side, trackX, unit, -GROUND_Y, raw);
-    const smooth = suspension.sides[s];
-    for (let i = 0; i < raw.length; i++) smooth[i] += (raw[i] - smooth[i]) * k;
-    suspension.axles.forEach((pair, i) => {
-      pair[s].position.y = suspension.rest[i][s] + smooth[i];
+    const smooth = suspension.sides[sideIndex];
+    for (let axleIndex = 0; axleIndex < raw.length; axleIndex++)
+      smooth[axleIndex] += (raw[axleIndex] - smooth[axleIndex]) * follow;
+    suspension.axles.forEach((pair, axleIndex) => {
+      pair[sideIndex].position.y = suspension.rest[axleIndex][sideIndex] + smooth[axleIndex];
     });
-    bendBelt(tracks[s], smooth);
+    bendBelt(tracks[sideIndex], smooth);
   });
 }

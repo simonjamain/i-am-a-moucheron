@@ -11,7 +11,9 @@ export function makeH2(THREE: Three, scene: THREE.Object3D): THREE.Group {
   // their common longitudinal axis. No geometry or UV is modified.
   const spin = new THREE.Group();
   spin.position.set(0.0115, -0.0055, 0);
-  for (const mesh of [...nodes.gunBarrel.children].filter((o) => (o as THREE.Mesh).isMesh)) {
+  for (const mesh of [...nodes.gunBarrel.children].filter(
+    (child) => (child as THREE.Mesh).isMesh,
+  )) {
     nodes.gunBarrel.remove(mesh);
     mesh.position.sub(spin.position);
     spin.add(mesh);

@@ -59,13 +59,13 @@ export const WHEEL_RADIUS = MODEL_DATA.wheelRadius * MU;
 // Axles: forward is -z. The front axle steers; the rear axles steer the other
 // way around the pivot (the middle axle), as on a real multi-axle truck, so that
 // no axle drags its tyres sideways.
-const FRONT_Z = Math.min(...WHEELS.map((w) => w.z));
-const axleZ = [...new Set(WHEELS.map((w) => w.z.toFixed(3)))]
+const FRONT_Z = Math.min(...WHEELS.map((wheel) => wheel.z));
+const axleZ = [...new Set(WHEELS.map((wheel) => wheel.z.toFixed(3)))]
   .map((key) => {
-    const group = WHEELS.filter((w) => w.z.toFixed(3) === key);
-    return group.reduce((sum, w) => sum + w.z, 0) / group.length;
+    const group = WHEELS.filter((wheel) => wheel.z.toFixed(3) === key);
+    return group.reduce((sum, wheel) => sum + wheel.z, 0) / group.length;
   })
-  .sort((a, b) => a - b);
+  .sort((first, second) => first - second);
 const PIVOT_Z = axleZ[1];
 export const WHEELBASE = PIVOT_Z - FRONT_Z; // front axle to steering pivot
 
@@ -138,7 +138,7 @@ export class CastorRig implements DebugRig {
     const width = 2.4 * MU,
       height = 1.6 * MU,
       length = 6 * MU,
-      m = params.mass,
+      mass = params.mass,
       comY = 0.1 * MU;
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
@@ -147,12 +147,12 @@ export class CastorRig implements DebugRig {
         .setAngularDamping(params.angularDamping)
         .setCanSleep(false)
         .setAdditionalMassProperties(
-          m,
+          mass,
           { x: 0, y: comY, z: 0 },
           {
-            x: (m * (height * height + length * length)) / 12,
-            y: (m * (width * width + length * length)) / 12,
-            z: (m * (width * width + height * height)) / 12,
+            x: (mass * (height * height + length * length)) / 12,
+            y: (mass * (width * width + length * length)) / 12,
+            z: (mass * (width * width + height * height)) / 12,
           },
           { x: 0, y: 0, z: 0, w: 1 },
         ),
@@ -167,22 +167,22 @@ export class CastorRig implements DebugRig {
     );
     this.vehicle = world.createVehicleController(this.body);
     const lift = 0.12 * MU;
-    for (const w of WHEELS)
+    for (const wheel of WHEELS)
       this.vehicle.addWheel(
-        { x: w.x, y: w.y + lift, z: w.z },
+        { x: wheel.x, y: wheel.y + lift, z: wheel.z },
         { x: 0, y: -1, z: 0 },
         { x: 1, y: 0, z: 0 },
         lift + 0.04 * MU,
         WHEEL_RADIUS,
       );
-    for (let i = 0; i < WHEELS.length; i++) {
-      this.vehicle.setWheelSuspensionStiffness(i, params.stiffness);
-      this.vehicle.setWheelSuspensionCompression(i, params.compression);
-      this.vehicle.setWheelSuspensionRelaxation(i, params.relaxation);
-      this.vehicle.setWheelMaxSuspensionTravel(i, 0.3 * MU);
-      this.vehicle.setWheelMaxSuspensionForce(i, 1e5);
-      this.vehicle.setWheelFrictionSlip(i, params.tyreGrip);
-      this.vehicle.setWheelSideFrictionStiffness(i, 1);
+    for (let wheelIndex = 0; wheelIndex < WHEELS.length; wheelIndex++) {
+      this.vehicle.setWheelSuspensionStiffness(wheelIndex, params.stiffness);
+      this.vehicle.setWheelSuspensionCompression(wheelIndex, params.compression);
+      this.vehicle.setWheelSuspensionRelaxation(wheelIndex, params.relaxation);
+      this.vehicle.setWheelMaxSuspensionTravel(wheelIndex, 0.3 * MU);
+      this.vehicle.setWheelMaxSuspensionForce(wheelIndex, 1e5);
+      this.vehicle.setWheelFrictionSlip(wheelIndex, params.tyreGrip);
+      this.vehicle.setWheelSideFrictionStiffness(wheelIndex, 1);
     }
   }
 
@@ -200,11 +200,12 @@ export class CastorRig implements DebugRig {
   }
 
   adopt(state: CastorState): void {
-    const p = state.p.map(toPhysics),
+    const position = state.p.map(toPhysics),
       last = this.pose;
     if (
       last &&
-      Math.hypot(p[0] - last.p[0], p[1] - last.p[1], p[2] - last.p[2]) < 1e-3 &&
+      Math.hypot(position[0] - last.p[0], position[1] - last.p[1], position[2] - last.p[2]) <
+        1e-3 &&
       Math.abs(
         state.q[0] * last.q[0] +
           state.q[1] * last.q[1] +
@@ -213,7 +214,7 @@ export class CastorRig implements DebugRig {
       ) > 0.99999
     )
       return;
-    this.body.setTranslation({ x: p[0], y: p[1], z: p[2] }, true);
+    this.body.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
     this.body.setRotation({ x: state.q[0], y: state.q[1], z: state.q[2], w: state.q[3] }, true);
     this.body.setLinvel(
       { x: toPhysics(state.v[0]), y: toPhysics(state.v[1]), z: toPhysics(state.v[2]) },
@@ -241,8 +242,8 @@ export class CastorRig implements DebugRig {
     const throttle =
       state.fuelAvailable === false ? 0 : Math.max(-1, Math.min(1, controls.forward || 0));
     const forward = rotate(body.rotation(), { x: 0, y: 0, z: -1 }),
-      v = body.linvel(),
-      along = v.x * forward.x + v.y * forward.y + v.z * forward.z;
+      velocity = body.linvel(),
+      along = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
 
     // Steering: the wheel is turned at a limited rate, and the lock closes with
     // speed so that the tyres keep their grip. Reversing flips the yaw naturally.
@@ -255,7 +256,7 @@ export class CastorRig implements DebugRig {
     );
 
     // Engine and brakes: throttle against the motion brakes first, then reverses.
-    const n = WHEELS.length;
+    const wheelCount = WHEELS.length;
     let engine = 0,
       brake = 0;
     if (Math.abs(throttle) > 0.05) {
@@ -266,32 +267,36 @@ export class CastorRig implements DebugRig {
         engine = Math.sign(throttle) * Math.abs(throttle) * params.accel * share;
       }
     } else brake = Math.abs(along) < 0.25 ? params.hold : params.coast;
-    for (let i = 0; i < n; i++) {
-      vehicle.setWheelEngineForce(i, (engine * params.mass) / n);
-      vehicle.setWheelBrake(i, brake * BRAKE_PER_DECEL);
-      vehicle.setWheelSteering(i, wheelSteering(this.steer, WHEELS[i]));
+    for (let stepIndex = 0; stepIndex < wheelCount; stepIndex++) {
+      vehicle.setWheelEngineForce(stepIndex, (engine * params.mass) / wheelCount);
+      vehicle.setWheelBrake(stepIndex, brake * BRAKE_PER_DECEL);
+      vehicle.setWheelSteering(stepIndex, wheelSteering(this.steer, WHEELS[stepIndex]));
     }
     if (this.stepped) vehicle.updateVehicle(deltaSeconds);
     this.physics.step(deltaSeconds);
     this.stepped = true;
 
     // Write back (world units). Landing: three wheels on the ground.
-    const t = body.translation(),
-      r = body.rotation(),
+    const position = body.translation(),
+      rotation = body.rotation(),
       lv = body.linvel(),
       av = body.angvel();
     let contacts = 0;
-    for (let i = 0; i < n; i++) if (vehicle.wheelIsInContact(i)) contacts++;
+    for (let stepIndex = 0; stepIndex < wheelCount; stepIndex++)
+      if (vehicle.wheelIsInContact(stepIndex)) contacts++;
     const grounded = contacts >= 3;
     // A hard landing is a sudden stop of a fast fall (the hull may hit first, the
     // wheels may never touch): the vertical speed jumps up in a single step.
     if (this.fallSpeed < -FALL_KILL_SPEED && lv.y - this.fallSpeed > FALL_KILL_SPEED / 2)
       state.hp = 0;
     this.fallSpeed = lv.y;
-    this.pose = { p: [t.x, t.y, t.z], q: [r.x, r.y, r.z, r.w] };
+    this.pose = {
+      p: [position.x, position.y, position.z],
+      q: [rotation.x, rotation.y, rotation.z, rotation.w],
+    };
     Object.assign(state, {
-      p: [toWorld(t.x), toWorld(t.y), toWorld(t.z)],
-      q: [r.x, r.y, r.z, r.w],
+      p: [toWorld(position.x), toWorld(position.y), toWorld(position.z)],
+      q: [rotation.x, rotation.y, rotation.z, rotation.w],
       v: [toWorld(lv.x), toWorld(lv.y), toWorld(lv.z)],
       omega: [av.x, av.y, av.z],
       gas: Math.abs(throttle),

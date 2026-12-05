@@ -15,8 +15,8 @@ import { loadRapier, toPhysics } from '../engine/physics/physics-world.ts';
 import {
   PLANE_TYPES,
   planeSpec,
-  MODEL_TO_REF,
-  K,
+  MODEL_TO_REFERENCE,
+  REFERENCE_METRE,
   PLANE_PARAMS,
   PlaneRig,
   liftCoefficient,
@@ -229,8 +229,11 @@ for (const [name, yawDeg, pitchDeg] of [
   assert.ok(hubs.every(Boolean), 'the model has its two wheel parts');
   hubs.forEach((hub, i) => {
     const gear = planeSpec('fighter').gears[i];
-    assert.ok(Math.abs(gear.x - hub.pivot[0] * MODEL_TO_REF) < 0.05, 'wheel ' + i + ' across');
-    assert.ok(Math.abs(gear.z - hub.pivot[2] * MODEL_TO_REF) < 0.05, 'wheel ' + i + ' along');
+    assert.ok(
+      Math.abs(gear.x - hub.pivot[0] * MODEL_TO_REFERENCE) < 0.05,
+      'wheel ' + i + ' across',
+    );
+    assert.ok(Math.abs(gear.z - hub.pivot[2] * MODEL_TO_REFERENCE) < 0.05, 'wheel ' + i + ' along');
   });
   const fighterGears = planeSpec('fighter').gears;
   assert.ok(
@@ -271,11 +274,11 @@ for (const type of PLANE_TYPES) {
   assert.ok(hubs.every(Boolean), type + ': the model has its two wheel parts');
   hubs.forEach((hub, i) => {
     assert.ok(
-      Math.abs(Math.abs(spec.gears[i].x) - Math.abs(hub.pivot[0]) * MODEL_TO_REF) < 0.15,
+      Math.abs(Math.abs(spec.gears[i].x) - Math.abs(hub.pivot[0]) * MODEL_TO_REFERENCE) < 0.15,
       type + ' wheel across',
     );
     assert.ok(
-      Math.abs(spec.gears[i].z - hub.pivot[2] * MODEL_TO_REF) < 0.15,
+      Math.abs(spec.gears[i].z - hub.pivot[2] * MODEL_TO_REFERENCE) < 0.15,
       type + ' wheel along',
     );
   });
@@ -382,7 +385,10 @@ for (const type of PLANE_TYPES) {
     assert.ok(worst > 12, `${type}: a dive hits hard (${worst.toFixed(1)} m/s)`);
   }
 }
-console.log('test-plane-physics ok', { K: +K.toFixed(4), toPhysics: +toPhysics(m(1)).toFixed(4) });
+console.log('test-plane-physics ok', {
+  referenceMetre: +REFERENCE_METRE.toFixed(4),
+  toPhysics: +toPhysics(m(1)).toFixed(4),
+});
 
 // The Spitfire lifts at a modest speed: its stall speed is a fifth of its top speed, well
 // under the third the other planes have, and its control surfaces bite from a lower speed.

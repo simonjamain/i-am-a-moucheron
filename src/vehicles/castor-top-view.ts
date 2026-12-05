@@ -41,7 +41,8 @@ export function moveTopCursor(
   dy: number,
   { width, height, sensitivity = 1 }: { width: number; height: number; sensitivity?: number },
 ): TopCursor {
-  const clamp = (v: number) => Math.max(-TOP_VIEW_CURSOR_LIMIT, Math.min(TOP_VIEW_CURSOR_LIMIT, v));
+  const clamp = (value: number) =>
+    Math.max(-TOP_VIEW_CURSOR_LIMIT, Math.min(TOP_VIEW_CURSOR_LIMIT, value));
   cursor.x = clamp(cursor.x + ((2 * dx) / Math.max(1, width)) * sensitivity);
   cursor.y = clamp(cursor.y - ((2 * dy) / Math.max(1, height)) * sensitivity);
   return cursor;
@@ -92,6 +93,6 @@ export function topViewGroundPoint(
 ): THREE.Vector3 | null {
   const { origin, direction } = topViewRay(THREE, camera, cursor);
   if (direction.y > -1e-6) return null;
-  const t = (groundY - origin.y) / direction.y;
-  return t > 0 ? origin.addScaledVector(direction, t) : null;
+  const distance = (groundY - origin.y) / direction.y;
+  return distance > 0 ? origin.addScaledVector(direction, distance) : null;
 }
