@@ -87,9 +87,10 @@ travaillent de façon cadrée.
 3. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
    `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par
-   `RapidFire`). Les plus nombreuses restantes, `kind === 'enemy'`/`'player'` des corps qui
-   marchent, touchent la file du purgatoire : elles se font avec des tags et se vérifient en
-   jouant. Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
+   `RapidFire` ; armes, munitions et postes d'équipage des engins, `MAGAZINES` et
+   `crewPostOf` ; service payant, par composants et tables). Les plus nombreuses restantes,
+   `kind === 'enemy'`/`'player'` des corps qui marchent, touchent la file du purgatoire : elles
+   se font avec des tags et se vérifient en jouant. Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
    `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore `Untyped` :
    `MotionState` ne décrit pas tout ce que les joueurs relaient).
 
