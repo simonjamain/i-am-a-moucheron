@@ -47,6 +47,9 @@ import { stationAccess } from '../../office/sortie.ts';
 import { vehicleAccess } from '../../vehicles/fleet.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
+// Installations whose whole model stops a player; the others, a box around their foot.
+const MODEL_COLLIDERS: ReadonlySet<string> = new Set(['refuel', 'bed']);
+
 /** The paper this player signed, kept while its command is on its way. */
 export interface PaperSubmission {
   context: string;
@@ -409,27 +412,17 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       gun.rotation.y = station.angle || 0;
       gun.userData.kind = station.kind;
       gun.userData.slot = station.slot;
-      const radius = isFortification(station.kind)
-        ? FORTIFICATIONS.antitank.footprint
-        : MAP.metres(2);
-      const collider =
-        station.kind === 'refuel' || station.kind === 'bed'
-          ? makeInstallationCollider(THREE, gun)
-          : isFixedDca(station.kind)
-            ? makeInstallationCollider(THREE, gun.userData.baseMesh)
-            : new THREE.Box3(
-                new THREE.Vector3(station.x - radius, station.y, station.z - radius),
-                new THREE.Vector3(
-                  station.x + radius,
-                  station.y +
-                    (station.kind === 'antitank'
-                      ? MAP.metres(2.2)
-                      : isFortification(station.kind)
-                        ? 0.04
-                        : MAP.metres(0.8)),
-                  station.z + radius,
-                ),
-              );
+      const fortification = isFortification(station.kind) ? FORTIFICATIONS[station.kind] : null;
+      const radius = fortification?.footprint ?? MAP.metres(2),
+        height = MAP.metres(fortification?.colliderHeight ?? 0.8);
+      const collider = MODEL_COLLIDERS.has(station.kind)
+        ? makeInstallationCollider(THREE, gun)
+        : isFixedDca(station.kind)
+          ? makeInstallationCollider(THREE, gun.userData.baseMesh)
+          : new THREE.Box3(
+              new THREE.Vector3(station.x - radius, station.y, station.z - radius),
+              new THREE.Vector3(station.x + radius, station.y + height, station.z + radius),
+            );
       ctx.colliders.push(collider);
       gun.userData.collider = collider;
       const person = ctx.humanoid('#91b4a0');

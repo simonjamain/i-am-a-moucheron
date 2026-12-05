@@ -255,20 +255,18 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     const out = [];
     for (const pilot of ctx.snap?.pilots || []) {
       if (pilot.life !== 'alive' || pilot.vehicle_id) continue;
-      const body = ctx.baseArena ? deckWalker(ctx.clientWorld, pilot.id) : undefined,
-        pos =
-          pilot.mode === 'turret'
-            ? new THREE.Vector3(
-                ctx.stations[pilot.state.turret].x,
-                ctx.stations[pilot.state.turret].y + MAP.metres(1),
-                ctx.stations[pilot.state.turret].z,
-              )
-            : body
-              ? new THREE.Vector3(...Object.values(baseWorld(body))).add(
-                  new THREE.Vector3(0, MAP.metres(0.9), 0),
-                )
-              : null;
-      if (pos) out.push({ id: pilot.id, position: pos });
+      if (pilot.mode === 'turret') {
+        const station = ctx.stations[pilot.state.turret];
+        out.push({
+          id: pilot.id,
+          position: new THREE.Vector3(station.x, station.y + MAP.metres(1), station.z),
+        });
+        continue;
+      }
+      const body = ctx.baseArena ? deckWalker(ctx.clientWorld, pilot.id) : undefined;
+      if (!body) continue;
+      const { x, y, z } = baseWorld(body);
+      out.push({ id: pilot.id, position: new THREE.Vector3(x, y + MAP.metres(0.9), z) });
     }
     return out;
   }

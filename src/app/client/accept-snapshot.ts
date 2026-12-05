@@ -44,6 +44,7 @@ import { SEAT_NAMES } from '../../vehicles/fleet.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { insectScale } from '../../creatures/insect-status.ts';
+import { mannedPost } from '../../defenses/client/manned-posts.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface SnapshotAcceptContext {
@@ -331,19 +332,11 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         ctx.groundView.scene = '';
         ctx.sound.play('board', ctx.camera.position, { ref: 8 });
         ctx.turretAim.yaw = 0;
-        const kind = ctx.stations[ctx.localPlayer.turret]?.kind;
-        ctx.turretAim.pitch = kind === 'antitank' ? 0.05 : 0.2;
+        const station = ctx.stations[ctx.localPlayer.turret],
+          post = mannedPost(station?.kind);
+        ctx.turretAim.pitch = post.startPitch;
         ctx.notify(
-          kind === 'antitank'
-            ? 'Canon lourd · Souris : pointer (lent) · Clic : obus · F : sortir'
-            : ctx.stationLabel(ctx.stations[ctx.localPlayer.turret]) +
-                ' · ' +
-                (kind === 'dcaRapid'
-                  ? 'Clic : balles'
-                  : kind === 'dcaHeavy'
-                    ? 'Molette : proximité · Clic : obus'
-                    : 'Molette / [ ] : fusée · Clic : obus') +
-                ' · F : sortir',
+          (post.title ?? ctx.stationLabel(station)) + ' · ' + post.controls + ' · F : sortir',
           4,
         );
       }

@@ -619,10 +619,12 @@ export function createBoarding(ctx: BoardingContext) {
       ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.engine : vehicle.state.engine;
     return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
   }
-  function installationModel(st: Pick<EquipmentStation, 'kind' | 'x' | 'y' | 'z'>) {
+  function installationModel(station: Pick<EquipmentStation, 'kind' | 'x' | 'y' | 'z'>) {
     const model =
-      st.kind === 'bed' ? makeBed(THREE) : makeServiceStation(THREE, st.kind as ServiceStationKind);
-    model.position.set(st.x, st.y, st.z);
+      station.kind === 'bed'
+        ? makeBed(THREE)
+        : makeServiceStation(THREE, station.kind as ServiceStationKind);
+    model.position.set(station.x, station.y, station.z);
     model.scale.setScalar(MAP.ratio);
     ctx.scene.add(model);
     return model;

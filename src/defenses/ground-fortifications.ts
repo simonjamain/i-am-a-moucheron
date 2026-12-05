@@ -13,6 +13,8 @@ export const FORTIFICATIONS = Object.freeze({
     // Map-unit radius swept by the player-scale howitzer (muzzle 3.4 m from the
     // axle, #113): placement spacing and collision box.
     footprint: 0.0105,
+    // Height of the box players bump into (metres).
+    colliderHeight: 2.2,
   }),
 });
 export type FortificationKind = keyof typeof FORTIFICATIONS;

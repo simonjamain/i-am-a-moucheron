@@ -214,6 +214,36 @@ export interface PlacementGround {
   /** True when nothing stands in the headroom above `y`. */
   clear(query: FootprintQuery, y: number): boolean;
 }
+/** Room an item takes where it stands (metres): half sizes, headroom, spacing from others. */
+interface PlacementFootprint {
+  readonly halfX: number;
+  readonly halfZ: number;
+  readonly height: number;
+  /** Distance kept from any other item, both ways; else the anti-aircraft spacing. */
+  readonly spacing?: number;
+  /** Rests on the highest contact under it (vehicles on uneven decor). */
+  readonly rugged?: true;
+}
+const FOOTPRINTS: Readonly<Record<string, PlacementFootprint>> = Object.freeze({
+  refuel: { halfX: 6.1, halfZ: 3.7, height: 6.3, spacing: 6.3 },
+  bed: { halfX: 3, halfZ: 2.1, height: 3.2 },
+});
+// The spacing two items keep: the placed item's own, else the other's, if either has one.
+const spacing = (kind: string, other: string | undefined): number | undefined =>
+  FOOTPRINTS[kind]?.spacing ?? (other === undefined ? undefined : FOOTPRINTS[other]?.spacing);
+function placementFootprint(kind: string): PlacementFootprint {
+  const profile = VEHICLE_BY_KEY[kind];
+  if (profile)
+    return { halfX: profile.span / 2 + 1, halfZ: profile.length / 2 + 1, height: 4, rugged: true };
+  const dca = FIXED_DCA_BY_KEY[kind];
+  return (
+    FOOTPRINTS[kind] ?? {
+      halfX: dca?.clearance ?? 2.1,
+      halfZ: dca?.clearance ?? 1.5,
+      height: dca?.height ?? 3.2,
+    }
+  );
+}
 export function supportedPlacement(
   point: PlacementPoint,
   ground: PlacementGround | null,
@@ -223,19 +253,10 @@ export function supportedPlacement(
   window = { up: MAP.metres(2), down: MAP.metres(6) },
 ): PlacementPoint | null {
   if (!ground) return null;
-  const profile = VEHICLE_BY_KEY[kind];
-  const dca = FIXED_DCA_BY_KEY[kind];
-  const localRx = profile
-      ? MAP.metres(profile.span / 2 + 1)
-      : kind === 'refuel'
-        ? MAP.metres(6.1)
-        : MAP.metres(kind === 'bed' ? 3 : (dca?.clearance ?? 2.1)),
-    localRz = profile
-      ? MAP.metres(profile.length / 2 + 1)
-      : kind === 'refuel'
-        ? MAP.metres(3.7)
-        : MAP.metres(kind === 'bed' ? 2.1 : (dca?.clearance ?? 1.5)),
-    height = MAP.metres(profile ? 4 : kind === 'refuel' ? 6.3 : (dca?.height ?? 3.2));
+  const footprint = placementFootprint(kind);
+  const localRx = MAP.metres(footprint.halfX),
+    localRz = MAP.metres(footprint.halfZ),
+    height = MAP.metres(footprint.height);
   const angle = Number.isFinite(point.angle) ? (point.angle as number) : 0;
   const rx = Math.abs(Math.cos(angle)) * localRx + Math.abs(Math.sin(angle)) * localRz;
   const query: FootprintQuery = {
@@ -246,26 +267,28 @@ export function supportedPlacement(
     rx: localRx,
     rz: localRz,
     height,
-    ...(profile ? { rugged: true } : {}),
+    ...(footprint.rugged ? { rugged: true } : {}),
   };
   const surfaces = ground.supports(query, window.up, window.down);
   for (const y of surfaces) {
     const blocked = !ground.clear(query, y);
     if (
       blocked ||
-      occupied.some(
-        (other) =>
+      occupied.some((other) => {
+        const kept = spacing(kind, other.kind);
+        return (
           Math.abs(other.y - y) < height &&
           Math.hypot(other.x - point.x, other.z - point.z) <
             (other.clearance
               ? other.clearance + rx
-              : kind === 'refuel' || other.kind === 'refuel'
-                ? MAP.metres(6.3) + rx
+              : kept !== undefined
+                ? MAP.metres(kept) + rx
                 : Math.max(
                     MAP.metres(5),
                     rx + MAP.metres(FIXED_DCA_BY_KEY[other.kind ?? '']?.clearance ?? 0),
-                  )),
-      )
+                  ))
+        );
+      })
     )
       continue;
     return {
