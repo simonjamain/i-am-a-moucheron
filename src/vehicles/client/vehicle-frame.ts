@@ -26,7 +26,7 @@ import { ACTOR_UNIT } from '../../common/scale.ts';
 import { HEAVY } from '../../combat/armament.ts';
 import { HOWITZER } from '../../defenses/client/howitzer-model.ts';
 import { MAP } from '../../common/scale.ts';
-import { SEAT_NAMES } from '../fleet.ts';
+import { seatName } from '../fleet.ts';
 import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
 import * as THREE from 'three/webgpu';
 import { TRACER_COLOR } from '../../combat/tracers.ts';
@@ -207,9 +207,9 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         '/' +
         (mannedGun(occupiedStation.kind)?.ammo ?? 0)
       : ctx.localPlayer.vehicle
-        ? VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].name +
+        ? VEHICLES[ctx.localPlayer.vehicle.type].name +
           ' · ' +
-          SEAT_NAMES[ctx.localPlayer.seat as keyof typeof SEAT_NAMES] +
+          seatName(ctx.localPlayer.seat) +
           ' · ' +
           Math.round(ctx.localPlayer.hp) +
           ' PV · Carburant ' +
@@ -562,10 +562,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       ctx.releaseMouse();
       ctx.paperContext = '';
     }
-    panel.classList.toggle(
-      'hidden',
-      !vehicle || VEHICLES[vehicle.type as keyof typeof VEHICLES].seats.length < 2,
-    );
+    panel.classList.toggle('hidden', !vehicle || VEHICLES[vehicle.type].seats.length < 2);
     const renderKey = JSON.stringify([
       self?.vehicle_id,
       self?.seat,
@@ -577,7 +574,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
     panel.replaceChildren();
     if (!snap || !self || !vehicle) return;
     const title = document.createElement('strong');
-    title.textContent = 'Postes du ' + VEHICLES[vehicle.type as keyof typeof VEHICLES].name;
+    title.textContent = 'Postes du ' + VEHICLES[vehicle.type].name;
     panel.append(title);
     const pending = snap.seatRequests.find(
       (seatRequest) => seatRequest.requester === ctx.id || seatRequest.recipient === ctx.id,
@@ -604,17 +601,14 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         panel.append(open);
       }
     } else
-      for (const seat of VEHICLES[vehicle.type as keyof typeof VEHICLES].seats) {
+      for (const seat of VEHICLES[vehicle.type].seats) {
         const occupant = vehicle.seats.find((occupied) => occupied.seat === seat),
           button = document.createElement('button');
         button.textContent =
           '[' +
-          ((VEHICLES[vehicle.type as keyof typeof VEHICLES].seats as readonly string[]).indexOf(
-            seat,
-          ) +
-            1) +
+          ((VEHICLES[vehicle.type].seats as readonly string[]).indexOf(seat) + 1) +
           '] ' +
-          SEAT_NAMES[seat as keyof typeof SEAT_NAMES] +
+          seatName(seat) +
           (occupant ? ' · ' + (pilotOf(snap, occupant.pilot)?.name || 'Occupé') : ' · Libre') +
           (seat === self.seat ? ' · Vous' : '');
         button.disabled = seat === self.seat;

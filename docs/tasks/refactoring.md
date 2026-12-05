@@ -25,6 +25,9 @@ travaillent de façon cadrée.
   `create…(ctx)` côté client, `*-methods.ts` et systèmes côté serveur) ; plus aucun domaine
   n'importe `app/`, et le serveur n'importe aucun dossier `client/`. `game.ts` ne garde que
   la vie d'une salle (entrée, départ, pas, remise à zéro, instantané, commandes).
+- Les modèles 3D sont fabriqués dans leur domaine (`vehicle-models.ts`, `insect-model.ts`,
+  `humanoid.ts`) ; `engine/` ne garde que des formes de base (`primitives.ts`). Plus aucun code
+  partagé n'importe un dossier `client/`.
 - Corps des commandes typé `Received`, instantané typé `RoomSnapshot` ; méthodes de domaine
   du serveur typées par ce qu'elles lisent de `Game` (`…Rules`), effets de la salle, demandes
   d'échange de poste et bons d'achat typés. Côté client, le combat est typé (balles en vol,
@@ -83,7 +86,10 @@ travaillent de façon cadrée.
      l'utilisateur. L'étape 3 avance en attendant.
 3. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
-   `GROUND_BUILDS`). Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
+   `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par
+   `RapidFire`). Les plus nombreuses restantes, `kind === 'enemy'`/`'player'` des corps qui
+   marchent, touchent la file du purgatoire : elles se font avec des tags et se vérifient en
+   jouant. Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
    `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore `Untyped` :
    `MotionState` ne décrit pas tout ce que les joueurs relaient).
 

@@ -40,7 +40,7 @@ import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import { SEAT_NAMES } from '../../vehicles/fleet.ts';
+import { seatName } from '../../vehicles/fleet.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../vehicles/fleet.ts';
 import { insectScale } from '../../creatures/insect-status.ts';
@@ -309,9 +309,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
           ctx.resetMouseAim();
           ctx.sound.play('board', ctx.me.position, { ref: 10 });
           ctx.notify(
-            VEHICLES[ctx.localPlayer.vehicle.type as keyof typeof VEHICLES].name +
-              ' · ' +
-              SEAT_NAMES[ctx.localPlayer.seat as keyof typeof SEAT_NAMES],
+            VEHICLES[ctx.localPlayer.vehicle.type].name + ' · ' + seatName(ctx.localPlayer.seat),
             3,
           );
         }

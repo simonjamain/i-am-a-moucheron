@@ -24,7 +24,7 @@ import type { PurchaseUI } from './purchase-ui.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { MAP } from '../../common/scale.ts';
-import { SEAT_NAMES } from '../../vehicles/fleet.ts';
+import { seatName } from '../../vehicles/fleet.ts';
 import { SHOP } from '../equipment.ts';
 import { ShopThumbnails } from './shop-thumbs.ts';
 import * as THREE from 'three/webgpu';
@@ -280,9 +280,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     ctx.$('paperBody').textContent = doc.text;
     ctx.$('paperOwner').textContent = pilot?.name || 'Pilote';
     ctx.$('paperVehicle').textContent = ctx.activeTransfer
-      ? SEAT_NAMES[ctx.activeTransfer.from_seat as keyof typeof SEAT_NAMES] +
-        ' ↔ ' +
-        SEAT_NAMES[ctx.activeTransfer.to_seat as keyof typeof SEAT_NAMES]
+      ? seatName(ctx.activeTransfer.from_seat) + ' ↔ ' + seatName(ctx.activeTransfer.to_seat)
       : context === 'equipment'
         ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment ?? -1])
         : context === 'boarding'
@@ -291,7 +289,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
                 ?.type as keyof typeof VEHICLES
             ]?.name || 'Appareil') +
             ' · ' +
-            SEAT_NAMES[ctx.localPlayer.selectedSeat as keyof typeof SEAT_NAMES]
+            seatName(ctx.localPlayer.selectedSeat)
           : 'Retour à la base Alpha';
     ctx.$('paperProgress').textContent = `${index + 1} sur ${total}`;
 

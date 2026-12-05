@@ -146,11 +146,7 @@ export function createAudioFrame(ctx: AudioFrameContext) {
               : vehicle.state,
           forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion),
           speed = new THREE.Vector3().fromArray(state.v).length() / MAP.ratio,
-          intensity = diveIntensity(
-            speed,
-            forward.y,
-            VEHICLES[vehicle.type as keyof typeof VEHICLES].maxSpeed,
-          );
+          intensity = diveIntensity(speed, forward.y, VEHICLES[vehicle.type].maxSpeed);
         if (vehicle.type === 'interceptor' && vehicle.seats.length && intensity > 0.01) {
           const key = 'dive-' + vehicle.id;
           keep.add(key);
