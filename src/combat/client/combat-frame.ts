@@ -88,7 +88,6 @@ export interface CombatFrameContext {
   }[];
   readonly reloadNow: () => number;
   /** Other players' heavy projectiles, flown here from their launch record. */
-  readonly remoteFlights: Map<string, Launch>;
   readonly remoteMotion: (pilot: Pilot) => MotionState;
   readonly reportSkyHits: PurgatoryFrame['reportSkyHits'];
   readonly serverClock: ServerClock;
@@ -103,6 +102,8 @@ export interface CombatFrameContext {
 export type CombatTarget = SolidTarget<{ vehicle?: string; target?: string }>;
 
 export function createCombatFrame(ctx: CombatFrameContext) {
+  // Other players' shells: flown here from their recorded launch, for display.
+  const remoteFlights = new Map<string, Launch>();
   function ownMissileMotion() {
     for (const shot of ctx.localShots.values())
       if (shot.weapon === 'missile') return { shot: shot.shot, p: [...shot.p], v: [...shot.v] };
@@ -457,10 +458,10 @@ export function createCombatFrame(ctx: CombatFrameContext) {
         ctx.effectSeen.has(record.shot)
       )
         continue;
-      let flight = ctx.remoteFlights.get(record.shot);
+      let flight = remoteFlights.get(record.shot);
       // A ricochet reported by the shooter (heavy-bounce) replaces the flight from the new launch.
       if (!flight || (record.bounces ?? 0) !== (flight.bounces ?? 0))
-        ctx.remoteFlights.set(record.shot, (flight = structuredClone(record)));
+        remoteFlights.set(record.shot, (flight = structuredClone(record)));
       const owner = pilotOf(ctx.snap, record.shooter);
       const relayed = owner && ctx.remoteMotion(owner)?.missile;
       if (record.weapon === 'missile' && relayed?.shot === record.shot) {
@@ -475,8 +476,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
         }
       shots.push(flight);
     }
-    for (const shot of ctx.remoteFlights.keys())
-      if (!listed.has(shot)) ctx.remoteFlights.delete(shot);
+    for (const shot of remoteFlights.keys()) if (!listed.has(shot)) remoteFlights.delete(shot);
     return shots;
   }
   return {

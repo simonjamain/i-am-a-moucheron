@@ -83,8 +83,6 @@ export interface HudFrameContext {
   readonly remainingFuel: Boarding['remainingFuel'];
   reticleKey: string;
   readonly selfBase: () => WalkBody | undefined;
-  readonly setBar: (element: HTMLElement, value: number, max: number) => void;
-  readonly setGaugeLabel: (element: HTMLElement, label: string, value: string) => void;
   snap: RoomSnapshot | null;
   spectating: boolean;
   stations: EquipmentStation[];
@@ -100,6 +98,16 @@ export interface HudFrameContext {
   readonly weaponDirection: () => THREE.Vector3;
 }
 
+// Gauge bars are plain boxes: native <progress> ignores a 4 px height in most browsers.
+function setBar(element: HTMLElement, value: number, max: number) {
+  const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+  (element.firstElementChild as HTMLElement).style.width = ratio * 100 + '%';
+}
+function setGaugeLabel(element: HTMLElement, label: string, value: string) {
+  const strong = document.createElement('strong');
+  strong.textContent = value;
+  element.replaceChildren(label, strong);
+}
 export function createHudFrame(ctx: HudFrameContext) {
   function updateAimHUD() {
     const enabled =
@@ -398,8 +406,8 @@ export function createHudFrame(ctx: HudFrameContext) {
         proximity: ctx.localPlayer.mobileProximity,
         guiding: !!ctx.activeMissile(),
       });
-      ctx.setBar(ctx.$('cursorHPbar'), stats.hp, vehicleMaxHP(vehicle.type));
-      ctx.setBar(
+      setBar(ctx.$('cursorHPbar'), stats.hp, vehicleMaxHP(vehicle.type));
+      setBar(
         ctx.$('cursorAmmoBar'),
         stats.ammo,
         Math.max(1, ammoCapacity(vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance)),
@@ -421,10 +429,10 @@ export function createHudFrame(ctx: HudFrameContext) {
           (ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.gas : vehicle.state.gas || 0) * 100,
         ),
       );
-      ctx.setBar(ctx.$('cursorFuel'), fuelPercent, 100);
-      ctx.setGaugeLabel(ctx.$('cursorFuelLabel'), 'Carburant ', Math.round(fuelPercent) + ' %');
-      ctx.setBar(ctx.$('cursorGas'), power, 100);
-      ctx.setGaugeLabel(ctx.$('cursorGasLabel'), 'Gaz ', Math.round(power) + ' %');
+      setBar(ctx.$('cursorFuel'), fuelPercent, 100);
+      setGaugeLabel(ctx.$('cursorFuelLabel'), 'Carburant ', Math.round(fuelPercent) + ' %');
+      setBar(ctx.$('cursorGas'), power, 100);
+      setGaugeLabel(ctx.$('cursorGasLabel'), 'Gaz ', Math.round(power) + ' %');
       ctx.$('cursorStats').style.left =
         'calc(' + (ctx.$('crosshair').style.left || '50%') + ' + 30px)';
       ctx.$('cursorStats').style.top =

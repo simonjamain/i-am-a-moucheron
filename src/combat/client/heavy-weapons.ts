@@ -69,7 +69,6 @@ export interface HeavyWeaponsContext {
   readonly missileExhaust: MissileExhaust;
   readonly notify: (message: string, seconds?: number) => void;
   /** The model drawn for each heavy projectile in flight, by shot. */
-  readonly ordnanceModels: Map<string, THREE.Object3D>;
   readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
   readonly predictedReloads: Map<string, number>;
   readonly reloadKey: (vehicle: { id: string }, weapon: string) => string;
@@ -77,7 +76,6 @@ export interface HeavyWeaponsContext {
   /** Where another player is now, from its motion track (or the state it reported). */
   readonly remoteMotion: (pilot: { id: string; state: object }) => MotionState;
   /** The rail of each helicopter's last rocket (-1 or 1). */
-  readonly rocketSides: Map<string, number>;
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   readonly serverClock: ServerClock;
   shotSequence: number;
@@ -90,6 +88,12 @@ export interface HeavyWeaponsContext {
 }
 
 export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
+  // Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the shell
+  // leaves the displayed muzzle at once, flies and collides in this browser, and
+  // its impact (damage included, friends too) is reported to the server, which
+  // only debits ammunition and cadence and informs the other players.
+  const rocketSides = new Map<string, number>();
+  const ordnanceModels = new Map<string, THREE.Object3D>();
   function activeMissile() {
     for (const shot of ctx.localShots.values())
       if (shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id) return shot;
@@ -127,7 +131,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
               },
             )
           : aircraft.state;
-    const side = -(ctx.rocketSides.get(aircraft.id) || -1);
+    const side = -(rocketSides.get(aircraft.id) || -1);
     return {
       ...aircraft,
       state: {
@@ -189,7 +193,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       now + (heavyInterval(weapon, aircraft.type) * 1000) / (ctx.snap?.balance?.fireRate ?? 1),
     );
     const vehicle = launchVehicle(aircraft);
-    if (weapon === 'rocket') ctx.rocketSides.set(aircraft.id, vehicle.rocketSide);
+    if (weapon === 'rocket') rocketSides.set(aircraft.id, vehicle.rocketSide);
     if (aircraft.type === 'tank' && ctx.localPlayer.seat === 'cannon')
       noteTankShot(aircraft.id, shot, direction, performance.now());
     const projectile = launchLocal(
@@ -302,7 +306,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     ctx.updateLocalHeavy();
     for (const shot of ctx.displayedShots()) {
       active.add(shot.shot);
-      let model = ctx.ordnanceModels.get(shot.shot);
+      let model = ordnanceModels.get(shot.shot);
       if (!model) {
         model =
           shot.weapon === 'bomb'
@@ -323,7 +327,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
         if (shot.weapon === 'bomb') model.scale.setScalar(MAP.metres(0.8));
         model.userData.projectileSolid = false;
         ctx.scene.add(model);
-        ctx.ordnanceModels.set(shot.shot, model);
+        ordnanceModels.set(shot.shot, model);
         if (shot.weapon === 'rocket' || shot.weapon === 'missile')
           ctx.missileExhaust.attach(shot.shot, model, shot.weapon);
       }
@@ -337,7 +341,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
         );
     }
     ctx.missileExhaust.update(deltaSeconds, exhaustPositions);
-    for (const [id, model] of ctx.ordnanceModels)
+    for (const [id, model] of ordnanceModels)
       if (!active.has(id)) {
         const hasExhaust = ctx.missileExhaust.emitters.has(id);
         ctx.missileExhaust.detach(id);
@@ -348,7 +352,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
           mesh.geometry?.dispose();
           (mesh.material as THREE.Material | undefined)?.dispose();
         });
-        ctx.ordnanceModels.delete(id);
+        ordnanceModels.delete(id);
       }
   }
   return {

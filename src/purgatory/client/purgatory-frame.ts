@@ -56,7 +56,6 @@ export interface PurgatoryFrameContext {
   aimMouse: [number, number] | null;
   aimedPurgatory: PurgatoryPost | null;
   readonly api: RoomApi;
-  readonly boardingPosts: Map<string, PurgatoryPost>;
   readonly camera: THREE.PerspectiveCamera;
   readonly canvas: HTMLElement;
   clockOffset: number;
@@ -105,7 +104,6 @@ export interface PurgatoryFrameContext {
   ) => XYZ;
   readonly purgatory: PurgatoryScene;
   readonly purgatoryPosts: PurgatoryPost[];
-  readonly purgatoryRay: THREE.Raycaster;
   rapier: typeof import('@dimforge/rapier3d-compat') | null;
   readonly remoteBodies: (arena: Arena, scene: 'base' | 'soul') => void;
   readonly renderPaper: () => void;
@@ -128,6 +126,10 @@ export interface PurgatoryFrameContext {
 }
 
 export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
+  const purgatoryRay = new THREE.Raycaster();
+  // An aircraft standing in Saint Pierre's sky (on the cloud), with a free seat and
+  // within reach: a soul climbs aboard and lives again (docs/purgatory-sky.md).
+  const boardingPosts = new Map<string, PurgatoryPost>();
   function soulIntent() {
     if (!ctx.groundActive() || ctx.spectating) return { x: 0, z: 0 };
     let x =
@@ -207,7 +209,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       if (!VEHICLES[vehicle.type as keyof typeof VEHICLES]?.seats.some((seat) => !taken.has(seat)))
         continue;
       if (at.distanceTo(new THREE.Vector3().fromArray(vehicle.state.p)) > MAP.metres(8)) continue;
-      let post = ctx.boardingPosts.get(vehicle.id);
+      let post = boardingPosts.get(vehicle.id);
       if (!post || post.object !== model) {
         post = {
           object: model,
@@ -217,7 +219,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
             return true;
           },
         };
-        ctx.boardingPosts.set(vehicle.id, post);
+        boardingPosts.set(vehicle.id, post);
       }
       posts.push(post);
     }
@@ -233,14 +235,14 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       const rect = ctx.canvas.getBoundingClientRect();
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
       ctx.purgCamera.updateMatrixWorld();
-      ctx.purgatoryRay.setFromCamera(
+      purgatoryRay.setFromCamera(
         new THREE.Vector2(
           free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
           free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
         ),
         ctx.purgCamera,
       );
-      const hit = ctx.purgatoryRay.intersectObjects(
+      const hit = purgatoryRay.intersectObjects(
         usable.map((post) => post.object),
         true,
       )[0];

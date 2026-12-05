@@ -53,7 +53,6 @@ export interface PostAimContext {
   readonly localPlayer: LocalPlayer;
   readonly postHighlight: Boarding['postHighlight'];
   readonly postHighlights: Map<string, PostHighlight>;
-  readonly postRay: THREE.Raycaster;
   readonly postSelection: SelectionOutline;
   readonly purchaseUI: PurchaseUI;
   readonly selfBase: () => WalkBody | undefined;
@@ -68,6 +67,7 @@ export interface PostAimContext {
 }
 
 export function createPostAim(ctx: PostAimContext) {
+  const postRay = new THREE.Raycaster();
   function updateAimedPost() {
     const body = ctx.selfBase();
     let next: AimedPost | null = null;
@@ -89,7 +89,7 @@ export function createPostAim(ctx: PostAimContext) {
       const rect = ctx.canvas.getBoundingClientRect();
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
       ctx.camera.updateMatrixWorld();
-      ctx.postRay.setFromCamera(
+      postRay.setFromCamera(
         new THREE.Vector2(
           free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
           free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
@@ -97,15 +97,15 @@ export function createPostAim(ctx: PostAimContext) {
         ctx.camera,
       );
       const position = baseWorld(body),
-        origin = ctx.postRay.ray.origin.toArray(),
-        direction = ctx.postRay.ray.direction.toArray();
+        origin = postRay.ray.origin.toArray(),
+        direction = postRay.ray.direction.toArray();
       for (const vehicle of ctx.snap?.vehicles || []) {
         if (!SEAT_POSTS[vehicle.type] || !vehicleAccess(position, vehicle)) continue;
         const model = ctx.fleet.modelOf(vehicle.id);
         if (!model) continue;
         model.updateMatrixWorld(true);
         const modelScale = model.getWorldScale(new THREE.Vector3()).x;
-        const block = ctx.postRay.intersectObject(model, true)[0];
+        const block = postRay.intersectObject(model, true)[0];
         const hit = aimPost(
           origin,
           direction,

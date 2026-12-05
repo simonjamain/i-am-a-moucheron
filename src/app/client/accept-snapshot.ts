@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { ArrivalSignals } from '../../economy/reserve-feedback.ts';
 import type { EnemyFrame, FallingCorpse } from '../../creatures/client/enemy-frame.ts';
 import type { MotionTrack } from '../../engine/net/network.ts';
 import type { FlyingRound } from '../../combat/client/gunfire.ts';
@@ -24,7 +25,6 @@ import type { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
 import type { BankUI } from '../../economy/client/bank-ui.ts';
 import type { BedUI } from '../../economy/client/bed-ui.ts';
 import type { PurchaseUI } from '../../economy/client/purchase-ui.ts';
-import type { ArrivalSignals } from '../../economy/reserve-feedback.ts';
 import type { RewardQueue } from '../../economy/rewards.ts';
 import type { ServerClock } from '../../engine/net/server-clock.ts';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
@@ -52,7 +52,6 @@ export interface SnapshotAcceptContext {
   readonly clientWorld: GameWorld;
   readonly aircraftFire: AircraftFire;
   readonly applyLayout: (planId: string) => void;
-  readonly arrivalSignals: ArrivalSignals;
   readonly bankUI: BankUI;
   baseArena: Arena | null;
   baseAudioSeq: number;
@@ -109,7 +108,6 @@ export interface SnapshotAcceptContext {
   paperContext: string;
   paperSuppressed: boolean;
   peerMotion: UdpClient | null;
-  readonly powerText: (value: number) => string;
   readonly purchaseUI: PurchaseUI;
   readonly rapidImpacts: object[];
   readonly reconcileEquipment: EconomyFrame['reconcileEquipment'];
@@ -146,7 +144,9 @@ export interface SnapshotAcceptContext {
   readonly track: (peer: string) => MotionTrack;
 }
 
+const powerText = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');
 export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
+  const arrivalSignals = new ArrivalSignals();
   function accept(reply: unknown, force = false) {
     const snapshot = reply as RoomSnapshot;
     // Every reply is a clock sample, even one too old to apply.
@@ -516,16 +516,16 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         Math.max(ctx.localEnemyDamage.get(Number(enemy)) || 0, damage),
       );
     ctx.networkStatus();
-    ctx.$('threat').textContent = 'MENACE ' + ctx.powerText(snapshot.difficulty);
+    ctx.$('threat').textContent = 'MENACE ' + powerText(snapshot.difficulty);
     ctx.$('wave').textContent = String(snapshot.wave).padStart(2, '0');
     // Debug mode cannot be lost: show the bin's remaining HP, even negative.
     ctx.$('infest').textContent = snapshot.lab?.enabled
-      ? ctx.powerText(20 - (snapshot.infestation + snapshot.leakedPower)) + ' / 20 PV'
-      : ctx.powerText(snapshot.infestation + snapshot.leakedPower) + ' / 20';
+      ? powerText(20 - (snapshot.infestation + snapshot.leakedPower)) + ' / 20 PV'
+      : powerText(snapshot.infestation + snapshot.leakedPower) + ' / 20';
     ctx.$('infest').previousElementSibling!.textContent = snapshot.lab?.enabled
       ? 'Poubelle'
       : 'Infestation';
-    for (const arrived of ctx.arrivalSignals.update(
+    for (const arrived of arrivalSignals.update(
       snapshot.code + ':' + snapshot.base?.epoch + ':' + snapshot.wave,
       snapshot.arrived || [],
     ))

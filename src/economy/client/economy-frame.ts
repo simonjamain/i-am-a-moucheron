@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { ContractBook } from './contracts.ts';
 import { isKeyOf } from '../../engine/net/received.ts';
 import type { Purchase } from './purchase.ts';
 import type { Boarding } from '../../vehicles/client/boarding.ts';
@@ -20,7 +21,6 @@ import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
 import type { BankUI } from './bank-ui.ts';
 import type { BedUI } from './bed-ui.ts';
-import type { ContractBook } from './contracts.ts';
 import type { PurchaseUI } from './purchase-ui.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
@@ -84,11 +84,9 @@ export interface EconomyFrameContext {
   readonly clearSignature: () => void;
   clockOffset: number;
   readonly colliders: OfficeCollider[];
-  readonly contractBook: ContractBook;
   readonly controlFocus: ControlFocus;
   /** The lab's tools (src/app/client/debug-tools.ts): its shop items and placement. */
   readonly debugTools: { cancel(): void; shopSections(): HTMLElement[] };
-  readonly deliveryModels: Map<string, THREE.Object3D>;
   readonly documents: {
     [key: string]: ContractDoc[][];
   };
@@ -138,6 +136,8 @@ export interface EconomyFrameContext {
 }
 
 export function createEconomyFrame(ctx: EconomyFrameContext) {
+  const contractBook = new ContractBook();
+  const deliveryModels = new Map<string, THREE.Object3D>();
   // Paper dossier (docs/ui-guidelines.md): every document is signed as it is; only
   // workshop orders ask for a motive.
   function paperInkHint() {
@@ -261,7 +261,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       ctx.clearSignature();
       ctx.redrawInk();
     }
-    const doc = ctx.contractBook.get(
+    const doc = contractBook.get(
         contractKey(
           context,
           ctx.activeTransfer
@@ -568,7 +568,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     const active = new Set();
     for (const delivery of ctx.snap?.deliveries || []) {
       active.add(delivery.token);
-      let model = ctx.deliveryModels.get(delivery.token);
+      let model = deliveryModels.get(delivery.token);
       if (!model) {
         model = new THREE.Group();
         const crate = new THREE.Mesh(
@@ -583,7 +583,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
         canopy.position.y = MAP.metres(7);
         model.add(canopy);
         ctx.scene.add(model);
-        ctx.deliveryModels.set(delivery.token, model);
+        deliveryModels.set(delivery.token, model);
       }
       model.position.set(
         delivery.x,
@@ -591,7 +591,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
         delivery.z,
       );
     }
-    for (const [token, model] of ctx.deliveryModels)
+    for (const [token, model] of deliveryModels)
       if (!active.has(token)) {
         ctx.scene.remove(model);
         model.traverse((part) => {
@@ -599,7 +599,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
           mesh.geometry?.dispose();
           mesh.material?.dispose();
         });
-        ctx.deliveryModels.delete(token);
+        deliveryModels.delete(token);
       }
   }
   function toggleBank() {
