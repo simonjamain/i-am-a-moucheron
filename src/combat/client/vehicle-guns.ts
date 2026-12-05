@@ -26,7 +26,7 @@ export type PilotAim = 'turret' | 'hullTurret' | 'nose';
 /**
  * What a vehicle's model carries beyond its magazines: the turrets its crew aims, how the
  * pilot's gun points, and how they fire. The guns themselves (supply key, rate) are the seats'
- * machine guns in the vehicle's magazines (`MAGAZINES`, src/combat/armament.ts).
+ * machine guns in the vehicle's magazines (`magazines` of its recipe, read by src/combat/armament.ts).
  */
 interface VehicleGunsSpec {
   turrets?: readonly CrewTurret[];

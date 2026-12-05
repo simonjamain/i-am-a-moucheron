@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAGAZINES, canUseWeapon, gunOf, pilotGunOf, triggerMagazine } from './armament.ts';
+import { canUseWeapon, gunOf, pilotGunOf, triggerMagazine } from './armament.ts';
 import { VEHICLES } from '../vehicles/fleet.ts';
 
 test('every magazine is fired from a seat its vehicle has', () => {
-  for (const [type, magazines] of Object.entries(MAGAZINES))
+  for (const [type, { magazines }] of Object.entries(VEHICLES))
     for (const [key, magazine] of Object.entries(magazines))
       assert.ok(VEHICLES[type].seats.includes(magazine.seat), `${type}.${key} on ${magazine.seat}`);
 });

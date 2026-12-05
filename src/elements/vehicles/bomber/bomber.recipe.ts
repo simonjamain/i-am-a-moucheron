@@ -1,3 +1,4 @@
+import { gunner } from '../../../combat/magazines.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import type { VehicleProfile } from '../../../vehicles/fleet.ts';
 
@@ -16,4 +17,8 @@ export const BOMBER = {
   gear: 1.45 * ACTOR_UNIT,
   padOffset: 5,
   hullHalfWidth: 1.4,
+  magazines: {
+    dorsal: gunner('dorsal'),
+    bomb: { seat: 'pilot', rounds: 30, blastFactor: 2, intervalFactor: 2 },
+  },
 } satisfies VehicleProfile;

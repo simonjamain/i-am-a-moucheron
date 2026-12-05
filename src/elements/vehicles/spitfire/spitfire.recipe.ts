@@ -1,3 +1,4 @@
+import { noseGun } from '../../../combat/magazines.ts';
 import { REFERENCE_AIRFRAME } from '../../../vehicles/reference-airframe.ts';
 import type { VehicleProfile } from '../../../vehicles/fleet.ts';
 
@@ -14,4 +15,5 @@ export const SPITFIRE = {
   length: 7,
   padOffset: 34,
   hullHalfWidth: 0.9,
+  magazines: { pilot: { ...noseGun(), rounds: 1000 } },
 } satisfies VehicleProfile;

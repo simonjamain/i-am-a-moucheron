@@ -1,3 +1,5 @@
+import { HELI } from '../../../vehicles/helicopter.ts';
+import { machineGun } from '../../../combat/magazines.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { REFERENCE_AIRFRAME } from '../../../vehicles/reference-airframe.ts';
 import type { VehicleProfile } from '../../../vehicles/fleet.ts';
@@ -13,4 +15,9 @@ export const HELICOPTER = {
   helicopter: true,
   maxHP: 200,
   hullHalfWidth: 1.7,
+  magazines: {
+    rocket: { seat: 'pilot', rounds: 30, trigger: true },
+    missile: { seat: 'copilot', rounds: 10 },
+    copilot: { ...machineGun('copilot', HELI.gunInterval), rounds: 1000 },
+  },
 } satisfies VehicleProfile;

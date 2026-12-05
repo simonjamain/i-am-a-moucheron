@@ -98,19 +98,19 @@ travaillent de façon cadrée.
      `FORTIFICATIONS` et `TURRET_SPECS` assemblent, avec son modèle 3D et ses données (les
      trois DCA fixes partagent leur assemblage, `flak-model.ts`) ; une recette par espèce
      d'insecte (statistiques, traits de marcheur), que `SPECIES_RECIPES` assemble, avec sa vue
-     et ses données Meshy ;
+     et ses données Meshy ; les magasins de chaque engin dans sa recette (`magazines`) ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
      qui remplace les tables par type (`control-hints.ts`, `equipment-panels.ts`,
      `station-panels.ts`, `chase-camera.ts`, `crew-posts.ts`) ;
-   - les recettes des éléments remplacent les tables de contenu (`VEHICLES`, `MAGAZINES`,
+   - les recettes des éléments remplacent les tables de contenu (`VEHICLES`,
      `GROUND_BUILDS`) ;
    - un dossier de domaine vidé est supprimé.
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
    `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par
-   `RapidFire` ; armes, munitions et postes d'équipage des engins, `MAGAZINES` et
-   `crewPostOf` ; service payant, par composants et tables). Les plus nombreuses restantes,
+   `RapidFire` ; armes, munitions et postes d'équipage des engins, magasins des
+   recettes et `crewPostOf` ; service payant, par composants et tables). Les plus nombreuses restantes,
    `kind === 'enemy'`/`'player'` des corps qui marchent, touchent la file du purgatoire : elles
    se font avec des tags et se vérifient en jouant. Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
    `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore `Untyped` :
@@ -158,7 +158,7 @@ src/mechanics/
     seating.components.ts  seating.commands.ts  seat-exchange.system.ts
     client/  seating.input.ts  seating.hud.ts (boarding.ts, manned-posts.ts)
   turret/          canon antichar, char, D2, DCA (manned-gun.ts, post-aim.ts)
-  machine-gun/     Castor, chasseurs, char (MAGAZINES, gunfire.ts)
+  machine-gun/     Castor, chasseurs, char (magazines.ts, gunfire.ts)
   heavy-gun/       canon antichar, char, D2, H2, bombes (HEAVY, ordnance.ts, heavy-sim.ts)
   magazine/        réserves et recharge (armament.ts, ground-ammo.ts, reload-hud.ts)
   builder/         Castor : construire (ground-defense-state.ts, placement-*.ts)

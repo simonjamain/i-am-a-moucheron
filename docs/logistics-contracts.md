@@ -37,7 +37,7 @@ Leur horodatage ne recule jamais et la mise à jour est conditionnée à la rév
 - **Carburant** : `FUEL_SECONDS`, 300 s à plein gaz ; consommation proportionnelle aux
   gaz, nulle moteur coupé ; un hélicoptère consomme une seconde par seconde de vol, rien
   posé. À zéro, seule la poussée cesse.
-- **Munitions** (`fullAmmo`, `ammoCapacity`, lus dans la table `MAGAZINES` de `src/combat/armament.ts`) :
+- **Munitions** (`fullAmmo`, `ammoCapacity`, lus dans les magasins de la recette de l'engin, `magazines`) :
 
 | Appareil          | Réserves                                                    |
 | ----------------- | ----------------------------------------------------------- |

@@ -12,6 +12,7 @@ import { TANK } from '../elements/vehicles/tank/tank.recipe.ts';
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { OFFICE_LAYOUT } from '../office/layout.ts';
 import type { Vec3, Vec3Like, XYZ } from '../common/types.ts';
+import type { Magazine } from '../combat/magazines.ts';
 import { postReach } from './seat-posts.ts';
 
 /** Crew seats; display names in SEAT_NAMES. */
@@ -45,6 +46,8 @@ export interface FlightProfile {
 export interface VehicleProfile extends FlightProfile {
   name: string;
   seats: readonly SeatName[];
+  /** What each seat fires and what a full load holds, by supply key (src/combat/magazines.ts). */
+  magazines: Readonly<Record<string, Magazine>>;
   span: number;
   length: number;
   maxSpeed: number;

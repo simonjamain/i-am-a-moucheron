@@ -17,4 +17,5 @@ export const FLAK_TRUCK = {
   gear: 0.8 * ACTOR_UNIT,
   ground: true,
   articulated: true,
+  magazines: { proximity: { seat: 'cannon', rounds: 100, trigger: true } },
 } satisfies VehicleProfile;

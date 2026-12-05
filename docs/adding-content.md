@@ -52,8 +52,8 @@ sans liste de types à recopier ailleurs.
 3. `src/economy/shop-catalog.ts` — colonne dans `SHOP_CATEGORIES`.
 4. `src/economy/client/contracts.ts` — contrats d'embarquement de chaque siège (`contractKey`,
    tableau des rôles pour les sièges spécifiques).
-5. Armes et réserves : `src/combat/armament.ts` (magasins de l'engin : entrée de `MAGAZINES`,
-   que le typage rend obligatoire ; nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
+5. Armes et réserves : magasins de l'engin dans sa recette (`magazines`, que le typage rend
+   obligatoire ; constructeurs dans `src/combat/magazines.ts`) ; `src/combat/armament.ts` (nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
    `src/combat/ordnance.ts`.
 6. Rendu et HUD : le modèle dans `src/elements/vehicles/<engin>/client/<engin>.view.ts`,
    ses données Meshy à côté (`<engin>.data.ts`), inscrit dans `src/vehicles/client/vehicle-models.ts`,
