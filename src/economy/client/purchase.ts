@@ -16,9 +16,6 @@ import { shopPrice } from '../equipment.ts';
 import { pilotOf } from '../../player/pilot.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 
-/** A point of the signature, in the pad's unit square; `joined` (1) links it to the previous one. */
-export type SignaturePoint = [x: number, y: number, joined: number];
-
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface PurchaseContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
@@ -31,16 +28,11 @@ export interface PurchaseContext {
   readonly cancelPlacement: () => void;
   readonly groundReport: () => OwnBodyReport | null;
   id: string;
-  readonly ink: CanvasRenderingContext2D;
   readonly notify: (message: string, seconds?: number) => void;
-  readonly paperInkHint: () => string;
   placementCandidate: PlacementPoint | null;
   placementToken: string | null;
   purchaseBusy: boolean;
   readonly renderShop: () => void;
-  readonly sig: HTMLCanvasElement;
-  signaturePointer: number | null;
-  signaturePoints: SignaturePoint[];
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
   readonly updatePlacement: () => void;
@@ -82,69 +74,6 @@ export function createPurchase(ctx: PurchaseContext) {
         return button;
       }),
     );
-  }
-  function inkReady() {
-    let length = 0;
-    for (
-      let signaturePointIndex = 1;
-      signaturePointIndex < ctx.signaturePoints.length;
-      signaturePointIndex++
-    )
-      if (ctx.signaturePoints[signaturePointIndex][2])
-        length += Math.hypot(
-          ctx.signaturePoints[signaturePointIndex][0] -
-            ctx.signaturePoints[signaturePointIndex - 1][0],
-          ctx.signaturePoints[signaturePointIndex][1] -
-            ctx.signaturePoints[signaturePointIndex - 1][1],
-        );
-    return ctx.signaturePoints.length >= 2 && length > 0.12;
-  }
-  function clearSignature() {
-    const pointer = ctx.signaturePointer;
-    ctx.signaturePointer = null;
-    if (pointer !== null && ctx.sig.hasPointerCapture?.(pointer))
-      ctx.sig.releasePointerCapture(pointer);
-    ctx.signaturePoints = [];
-    if (ctx.$('inkState')) ctx.$('inkState').textContent = ctx.paperInkHint();
-    ctx.ink.clearRect(0, 0, ctx.sig.width, ctx.sig.height);
-    ctx.$<HTMLButtonElement>('signSubmit').disabled = true;
-  }
-  function signaturePoint(event: PointerEvent): [x: number, y: number] {
-    const rect = ctx.sig.getBoundingClientRect();
-    return [
-      THREE.MathUtils.clamp((event.clientX - rect.left) / rect.width, 0, 1),
-      THREE.MathUtils.clamp((event.clientY - rect.top) / rect.height, 0, 1),
-    ];
-  }
-  function redrawInk() {
-    ctx.ink.clearRect(0, 0, ctx.sig.width, ctx.sig.height);
-    ctx.ink.strokeStyle = '#183832';
-    ctx.ink.lineWidth = 2.8;
-    ctx.ink.lineCap = 'round';
-    ctx.ink.lineJoin = 'round';
-    ctx.ink.beginPath();
-    for (
-      let signaturePointIndex = 0;
-      signaturePointIndex < ctx.signaturePoints.length;
-      signaturePointIndex++
-    ) {
-      const point = ctx.signaturePoints[signaturePointIndex],
-        x = point[0] * ctx.sig.width,
-        y = point[1] * ctx.sig.height;
-      if (!point[2]) ctx.ink.moveTo(x, y);
-      else {
-        const previous = ctx.signaturePoints[signaturePointIndex - 1];
-        ctx.ink.quadraticCurveTo(
-          previous[0] * ctx.sig.width,
-          previous[1] * ctx.sig.height,
-          (previous[0] + point[0]) * 0.5 * ctx.sig.width,
-          (previous[1] + point[1]) * 0.5 * ctx.sig.height,
-        );
-      }
-    }
-    ctx.ink.stroke();
-    ctx.$<HTMLButtonElement>('signSubmit').disabled = !inkReady() || ctx.boardingBusy;
-    ctx.$('inkState').textContent = inkReady() ? 'Relâchez pour signer' : ctx.paperInkHint();
   }
   async function purchase(item: ShopKey) {
     if (ctx.purchaseBusy) return;
@@ -221,10 +150,6 @@ export function createPurchase(ctx: PurchaseContext) {
   return {
     purchase,
     placePurchased,
-    redrawInk,
-    inkReady,
-    clearSignature,
-    signaturePoint,
     sheetOpen,
     renderPlanPicker,
     openVipPass,

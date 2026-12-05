@@ -58,6 +58,7 @@ import { followMoving } from '../../player/camera-follow.ts';
 import { clearEye } from '../../player/camera-clearance.ts';
 import { GROUND_VIEW_DISTANCE, GROUND_VIEW_PITCH } from '../../player/personal-aim.ts';
 import { createPaperForms } from '../../economy/client/paper-forms.ts';
+import { createSignaturePad } from '../../economy/client/signature-pad.ts';
 import { ContextHUD } from './hud.ts';
 import { AircraftFire, type FireReply } from '../../combat/aircraft-fire.ts';
 import { InsectStatus, insectScale } from '../../creatures/insect-status.ts';
@@ -85,7 +86,7 @@ import { fuseRange, CombatEffects } from '../../combat/combat.ts';
 import { DEFAULT_LAYOUT_ID, setActiveLayout, isLayoutId } from '../../office/layouts.ts';
 import { HitEffects } from '../../creatures/insect-hits.ts';
 import { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
-import { ControlFocus, gameKey } from '../../common/control-focus.ts';
+import { ControlFocus } from '../../common/control-focus.ts';
 import { createRenderer } from '../../engine/render/renderer.ts';
 import { SelectionOutline } from '../../vehicles/post-highlight.ts';
 import { renderInfo } from '../../engine/render/render-info.ts';
@@ -207,8 +208,6 @@ const state: Omit<ClientState, 'office'> = {
   paperLingerTimer: 0,
   soulBody: null,
   signatureForm: -1,
-  signaturePoints: [],
-  signaturePointer: null,
   paperSuppressed: true,
   paperSubmission: null,
   activeTransfer: null,
@@ -279,9 +278,7 @@ const game = withAccessors(state as ClientState, {
   get updateVehicles() { return updateVehicles; },
   get zoomScope() { return zoomScope; },
   get appearancePicker() { return appearancePicker; },
-  get ink() { return ink; },
   get paperInkHint() { return paperInkHint; },
-  get sig() { return sig; },
   get updatePlacement() { return updatePlacement; },
   get lastSelfPosition() { return lastSelfPosition; },
   get castCamera() { return castCamera; },
@@ -387,6 +384,7 @@ const game = withAccessors(state as ClientState, {
   get vipSelf() { return vipSelf; },
   get openPaperForm() { return openPaperForm; },
   get paperSource() { return paperSource; },
+  get submitPaper() { return submitPaper; },
   get walkerSteps() { return walkerSteps; },
   get walkers() { return walkers; },
   get disposeCorpse() { return disposeCorpse; },
@@ -871,45 +869,7 @@ const {
 } = createPurgatoryFrame(game);
 
 canvas.style.touchAction = 'none';
-addEventListener('blur', () => groundDefenseUI.cancel());
-canvas.addEventListener('contextmenu', (event) => {
-  if (game.joined && (localPlayer.onFoot || localPlayer.respawnAt)) event.preventDefault();
-});
-canvas.addEventListener('pointerdown', (event) => {
-  if (!groundActive() || event.pointerType === 'mouse') return;
-  groundView.pointer = event.pointerId;
-  groundView.x = event.clientX;
-  groundView.y = event.clientY;
-  canvas.setPointerCapture(event.pointerId);
-  event.preventDefault();
-});
-canvas.addEventListener('pointermove', (event) => onCanvasPointermove(event));
-const {
-  onCanvasPointermove,
-  onWindowPointermove,
-  onCanvasMousedown,
-  onCanvasWheel,
-  onFormSubmit,
-  onWindowKeydown,
-} = createInput(game);
-
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
-  canvas.addEventListener(type, (event) => {
-    if (groundView.pointer === event.pointerId) groundView.pointer = null;
-  });
-canvas.addEventListener(
-  'wheel',
-  (event) => {
-    if (!groundActive()) return;
-    event.preventDefault();
-    groundView.distance = THREE.MathUtils.clamp(
-      groundView.distance + Math.sign(event.deltaY) * 0.5,
-      GROUND_VIEW_DISTANCE.min,
-      GROUND_VIEW_DISTANCE.max,
-    );
-  },
-  { passive: false },
-);
+createInput(game);
 // One person on foot, whatever the world (office or purgatories): same model,
 // size, facing, gait, footsteps and camera, from scale.ts WALK_WORLDS.
 function makeWalker(entity: string, world: WalkWorld) {
@@ -1059,17 +1019,7 @@ const controlFocus = new ControlFocus({
 function releaseMouse() {
   controlFocus.release();
 }
-const {
-  purchase,
-  placePurchased,
-  redrawInk,
-  inkReady,
-  clearSignature,
-  signaturePoint,
-  sheetOpen,
-  renderPlanPicker,
-  openVipPass,
-} = createPurchase(game);
+const { purchase, placePurchased, sheetOpen, renderPlanPicker, openVipPass } = createPurchase(game);
 
 function canCapture() {
   return (
@@ -1095,29 +1045,6 @@ function updateControlHUD() {
 async function captureMouse() {
   if (canCapture()) await controlFocus.capture();
 }
-$('captureMouse').onclick = () => (controlFocus.active ? releaseMouse() : captureMouse());
-addEventListener('pointermove', (event) => onWindowPointermove(event));
-canvas.addEventListener('pointerleave', () => {
-  game.mousePrevious = null;
-  game.aimMouse = null;
-});
-// Free-cursor position, for aiming at posts (updateAimedPost).
-
-canvas.addEventListener('mousemove', (event) => {
-  game.aimMouse = [event.clientX, event.clientY];
-});
-canvas.addEventListener('mousedown', (event) => onCanvasMousedown(event));
-addEventListener('mouseup', (event) => {
-  if (event.button === 0) {
-    game.mouseFire = false;
-  }
-  if (event.button === 1 && groundDefenseUI.radial) groundDefenseUI.finishWheel();
-  if (event.button === 2) holdZoom.reset();
-});
-addEventListener('blur', () => groundDefenseUI.cancel());
-canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-canvas.addEventListener('wheel', (event) => onCanvasWheel(event), { passive: false });
-addEventListener('blur', releaseMouse);
 
 const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } = createHudFrame(game);
 
@@ -1150,7 +1077,6 @@ const appearancePicker = createAppearancePicker(THREE, {
 const { accept } = createSnapshotAccept(game);
 
 renderPlanPicker();
-$('form').addEventListener('submit', (event) => onFormSubmit(event));
 const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse });
 const forecastScene = new WaveForecastScene(THREE, scene, textLabel);
 const groundDefenseUI = new GroundDefenseUI({
@@ -1182,22 +1108,8 @@ const groundDefenseUI = new GroundDefenseUI({
     !game.spectating &&
     !localPlayer.respawnAt &&
     ((localPlayer.onFoot && !localPlayer.vehicle) || !!castorBuilder()),
-  command: async (body) => {
-    try {
-      accept(
-        await api('ground-defense', {
-          id: game.id,
-          epoch: game.snap?.base.epoch,
-          ground: groundReport(),
-          ...body,
-        }),
-      );
-      return true;
-    } catch (error) {
-      notify((error as Error).message, 3);
-      return false;
-    }
-  },
+  command: (body) =>
+    action('ground-defense', { epoch: game.snap?.base.epoch, ground: groundReport(), ...body }),
   notify,
   releaseMouse,
 });
@@ -1235,23 +1147,6 @@ function launchWave() {
   if (game.snap.preparation) return action('start', { preparation: game.snap.preparation.id });
 }
 $('start').onclick = launchWave;
-addEventListener('keydown', (event) => onWindowKeydown(event));
-addEventListener('keyup', (event) => {
-  const code = keyBindings.get(event.code) || gameKey(event);
-  if (groundDefenseUI.handleWheelKey(code, false)) event.preventDefault();
-  keys[code] = false;
-  keyBindings.delete(event.code);
-});
-addEventListener('blur', clearControls);
-for (const button of document.querySelectorAll<HTMLElement>('[data-key]')) {
-  button.onpointerdown = (event) => {
-    event.preventDefault();
-    button.setPointerCapture(event.pointerId);
-    if (!canCapture()) return;
-    keys[button.dataset.key!] = true;
-  };
-  button.onpointerup = button.onpointercancel = () => (keys[button.dataset.key!] = false);
-}
 
 // The room's state arrives pushed by the server (src/app/client/connection.ts). Besides its
 // motion, the host of a walking scene reports its NPCs: the souls being served or gone.
@@ -1294,47 +1189,6 @@ setInterval(() => {
 }, 1500);
 // Paper dossier state.
 
-const sig = $<HTMLCanvasElement>('signature'),
-  ink = sig.getContext('2d')!;
-sig.onpointerdown = (event) => {
-  event.preventDefault();
-  if (game.boardingBusy || game.boardingSelectionBusy || game.signaturePointer !== null) return;
-  game.signaturePointer = event.pointerId;
-  try {
-    sig.setPointerCapture(event.pointerId);
-  } catch {}
-  const point = signaturePoint(event);
-  game.signaturePoints.push([...point, 0]);
-};
-sig.onpointermove = (event) => {
-  if (game.signaturePointer !== event.pointerId) return;
-  const point = signaturePoint(event),
-    previous = game.signaturePoints.at(-1);
-  if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 0.003) return;
-  game.signaturePoints.push([...point, 1]);
-  if (game.signaturePoints.length > 180)
-    game.signaturePoints = game.signaturePoints.filter(
-      (signaturePoint, pointIndex, points) =>
-        !signaturePoint[2] || pointIndex % 2 === 0 || pointIndex === points.length - 1,
-    );
-  sound.play('paper', paperSource(), { key: 'pen', cooldown: 0.09, level: 0.45, ref: 6 });
-  redrawInk();
-};
-sig.onpointerup = (event) => {
-  if (game.signaturePointer !== event.pointerId) return;
-  const point = signaturePoint(event),
-    previous = game.signaturePoints.at(-1);
-  if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) >= 0.003) {
-    game.signaturePoints.push([...point, 1]);
-    redrawInk();
-  }
-  game.signaturePointer = null;
-  if (inkReady()) submitPaper();
-};
-sig.onpointercancel = () => clearSignature();
-sig.onlostpointercapture = () => {
-  game.signaturePointer = null;
-};
 $('paperClose').onclick = (event) => {
   if (game.boardingBusy) return;
   game.boardingOpen = false;
@@ -1357,6 +1211,7 @@ const {
   toggleBank,
 } = createEconomyFrame(game);
 $('signSubmit').onclick = submitPaper;
+const { inkReady, clearSignature, redrawInk } = createSignaturePad(game);
 
 // The purgatory's decor: an administration on a cloud (docs/purgatory-scene.md).
 const purgatory = createPurgatoryScene(THREE, {
@@ -1709,15 +1564,7 @@ const debugTools = new DebugTools({
   scene,
   document,
   camera,
-  command: async (body) => {
-    try {
-      accept(await api('lab', { id: game.id, epoch: game.snap?.base.epoch, ...body }));
-      return true;
-    } catch (error) {
-      notify((error as Error).message, 3);
-      return false;
-    }
-  },
+  command: (body) => action('lab', { epoch: game.snap?.base.epoch, ...body }),
   notify,
   aimSurface: () => {
     const origin = camera.getWorldPosition(new THREE.Vector3());
