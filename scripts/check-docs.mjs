@@ -7,11 +7,13 @@ async function walk(dir = '.') {
     if (skipped.has(entry.name)) continue;
     const name = path.join(dir, entry.name);
     if (entry.isDirectory()) found.push(...(await walk(name)));
-    else if (name.endsWith('.md')) found.push(name);
+    else found.push(name);
   }
   return found;
 }
-const files = (await walk()).sort(),
+const everything = await walk(),
+  fileNames = new Set(everything.map((name) => path.basename(name))),
+  files = everything.filter((name) => name.endsWith('.md')).sort(),
   errors = [],
   missingPaths = [];
 for (const file of files) {
@@ -35,6 +37,9 @@ for (const file of files) {
       missingPaths.push(`${file}: ${quoted}`);
     }
   }
+  // A code file quoted by its bare name (`ram-game.test.mjs`) is a file of the repository.
+  for (const match of text.matchAll(/`([A-Za-z0-9_.][A-Za-z0-9_.-]*\.(?:mjs|cjs|js|ts|py|sh))`/g))
+    if (!fileNames.has(match[1])) missingPaths.push(`${file}: ${match[1]}`);
 }
 console.log(`Markdown inventory: ${files.length} files\n` + files.join('\n'));
 if (missingPaths.length) {

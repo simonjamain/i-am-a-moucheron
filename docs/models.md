@@ -100,13 +100,8 @@ deux rotors en sens opposés ; la fumée de dégâts sort sous chaque moyeu.
 
 ### Vérifier
 
-`test-meshy-vehicles.mjs` (empreintes, triangles, contact au sol, hiérarchies, bouches
-dessinées = origines de la physique), `test-meshy-textures.mjs` (atlas, indices, UV),
-`test-meshy-fleet.mjs` (maillages, partage des buffers, ailes, remorque),
-`test-vehicle-identity.mjs`, `test-muzzle-alignment.mjs`, `test-aircraft-wheels.mjs`,
-`test-biplane-models.mjs`, `test-m1-model.mjs`, `test-b3-model.mjs`, `test-h2-model.mjs`,
-`test-castor-meshy.mjs`, `test-castor-wheels.mjs`, `test-flying-castor.mjs`. Ces tests ne
-remplacent pas un essai WebGL : rendu, tirs de chaque poste, braquage de la remorque,
+Un modèle est un rendu : aucun test automatique ne le vérifie (voir `AGENTS.md`). On le
+regarde en jeu : rendu, tirs de chaque poste depuis la bouche dessinée, braquage de la remorque,
 rotors, performances avec plusieurs véhicules.
 
 ## Défenses et installations
@@ -134,7 +129,6 @@ lacet (360°) ; canon sur un groupe d'élévation de −10° à +90°
 monté sur le côté pour laisser passer le canon à +90°. Une échelle uniforme
 `SENTRY_SCALE = 0,22` à la racine donne environ 1,5 cm et un canon de 9 mm comme celui du
 Castor ; `SENTRY_MUZZLE_HEIGHT` en découle. Le tir part de la bouche `bouche-canon`.
-Contrôles : `test-sentry-meshy.mjs`, `test-sentry-model.mjs`, `test-sentry-scale.mjs`.
 
 ![T-01 assemblée à 0° et +90°](assets/t01-assembly-preview.jpg)
 
@@ -157,8 +151,7 @@ Modèle « Sentinel Sentry » découpé par `scripts/import-meshy-gatling.py` : 
 - `src/defenses/client/howitzer-model.ts` : pointage 45°/s, élévation 30°/s entre −5° et +40° (au-delà
   la culasse traverserait les flèches), recul du tube de 30 % en 0,06 s, retour en 0,6 s.
   `src/defenses/howitzer-geometry.ts` (sans three.js) reprend les pivots pour que l'obus parte de
-  la vraie bouche (écart < 2 cm). Contrôles : `test-howitzer.mjs`,
-  `test-antitank-shell.mjs`.
+  la vraie bouche (écart < 2 cm).
 
 ### DCA fixes
 
@@ -196,8 +189,7 @@ Brique LEGO 2×4 générée par Meshy (image-to-3D, tâche
 texture** : le jeu colore chaque instance. GLB `42c02791…65c7`, 844 triangles. Tenons
 vers +Y, longueur X, profondeur Z ; en jeu, pas `BRICK_PITCH` 24 mm, rangée `BRICK_ROW`
 6 mm, profondeur `BRICK_DEPTH` 12 mm. `PYTHONPATH=scripts python3
-scripts/import-meshy-brick.py <GLB>` écrit `src/defenses/client/meshy-brick-data.ts` ; contrôle :
-`test-brick-model.mjs`.
+scripts/import-meshy-brick.py <GLB>` écrit `src/defenses/client/meshy-brick-data.ts`.
 
 ### Lit de réapparition
 
@@ -245,7 +237,6 @@ les noms ne sont lus que par les lecteurs d'écran.
   (viewport et ciseaux sur son rectangle) et recompose l'ombre latérale et le panneau
   (`SIDE_SHADE`, `PANEL_TINT`) : un second contexte WebGL ou une relecture de pixels
   ralentissaient toute la partie.
-- Contrôles : `test-character.mjs`, `test-appearances.mjs`.
 
 ## Créatures
 
@@ -313,11 +304,6 @@ Les comptes d'os du tableau sont ceux des modules, os ajoutés compris.
 - **Rat** (`rat-model.ts`) : rejoue son clip ; seuls les orteils arrière sont corrigés
   au décollement pour rester au-dessus du plan des semelles.
 
-Contrôles : `test-midge-model.mjs`, `test-midge-batch.mjs`, `test-walker-models.mjs`
-(fourmi, araignée, cafard, bébé), `test-rat-model.mjs`, `test-beetle-model.mjs`,
-`test-bee-model.mjs`, `test-mosquito-model.mjs` ; tailles et dégagement du sol :
-`test-enemy-readability.mjs`, `test-enemy-visibility.mjs`.
-
 ![Cycle de vol du moucheron](midge-model-review.jpg)
 ![Marche de la fourmi et de l'araignée](walkers-model-review.jpg)
 ![Marche du cafard](roach-model-review.jpg)
@@ -346,8 +332,7 @@ Contrôles : `test-midge-model.mjs`, `test-midge-batch.mjs`, `test-walker-models
   `src/characters/client/clipboard-data.ts` ; posé à plat, pince vers −Z, 21 × 2,3 × 32 cm ;
   `createClipboard` (`src/characters/client/clipboard-model.ts`).
 
-Intégration et contrôles : [décor du purgatoire](purgatory-scene.md),
-`test-purgatory-scene.mjs`.
+Intégration : [décor du purgatoire](purgatory-scene.md).
 
 ## Cartoon Office Pack (BloxBits)
 

@@ -106,6 +106,4 @@ d'écran (`#altitudeFog`, `passageWhiteness`) suit la hauteur de la caméra : ju
 puis blanc complet à l'approche de `SKY_FLOOR` ; le HUD reste devant. La pièce est fermée par quatre murs du pack ; au-dessus d'eux, le fond
 de scène a la couleur du brouillard (`OFFICE_HAZE`, blanc), sans enveloppe colorée
 autour de la pièce. Le purgatoire garde son brouillard linéaire, sans voile d'altitude.
-Contrôles : `test-office-clouds.mjs` ; rendu réel : `e2e-office-clouds.mjs`
-(Playwright + Chromium, hors `npm test`, dans `npm run e2e` et sa CI ; variables `PLAYWRIGHT_PATH`,
-`CHROMIUM_PATH`, `CLOUD_SCREENSHOT`).
+C'est un rendu : il se vérifie en jeu, sans test automatique.

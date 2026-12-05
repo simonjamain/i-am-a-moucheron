@@ -188,4 +188,3 @@ cœur ambre/orange et un contour brun sombre en mélange normal, dessinés dans 
 ordre (contour puis cœur), y compris en rendu instancié. La largeur projetée du
 cœur vise au moins 2 pixels ; seule la largeur change, jamais la trajectoire ni
 les collisions. Brouillard et obstacles masquent toujours les tirs.
-Contrôles : `test-tracer-contrast.mjs`, `test-instanced-tracers.mjs`.

@@ -293,8 +293,8 @@ posé) et l'épave, jamais les points de vie : les dégâts subis par un engin g
 - les poses sont copiées une fois par appel, après les pas (`vehicleSteps`, puis `syncPoses`) :
   les lire dans Rapier à chaque pas coûtait 15 % de plus avec des aéronefs actifs.
 
-Mesure (`npm run bench:parked` : 6 engins de chaque type parmi Castor, char, camion, biplan
-et hélicoptère, 5 essais alternés avec l'ancien hôte `parked-host.ts` sur la même machine,
+Mesure faite au passage à cet hôte (6 engins de chaque type parmi Castor, char, camion, biplan
+et hélicoptère, 5 essais alternés avec l'ancien hôte, depuis supprimé, sur la même machine,
 médianes) : 107 ms contre 113 ms pour les 3 premières secondes simulées, 133 ms contre 128 ms
 pour les 10 suivantes (24 engins sur 30 endormis dans les deux cas). L'écart est sous le bruit :
 les mesures varient du simple au double d'un essai à l'autre sur cette machine.
