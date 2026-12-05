@@ -167,7 +167,7 @@ déjà découpé et inscrit sa trace dans l'en-tête du module de données) :
 
 Quand le pilote d'un avion, d'un hélicoptère, d'un char, d'un camion ou d'un
 Castor en sort, le serveur marque l'engin `hosted` (`vehicle-exit`,
-`src/app/server/game.ts`) et le simule avec le même rig que le client, moteur coupé et
+`src/vehicles/server/vehicle-methods.ts`) et le simule avec le même rig que le client, moteur coupé et
 freins serrés. Aucun client ne simule d'engin vide.
 
 - Un monde [ECS](ecs.md) par salle (`EcsVehicleHost`, `src/vehicles/server/ecs-host.ts`) avec un seul

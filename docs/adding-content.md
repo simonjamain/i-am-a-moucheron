@@ -29,7 +29,7 @@ Rendu et interface :
 6. Modèle : `src/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
    `WALKERS` (`src/creatures/walker-batch.ts`) ou `FLYERS` (`src/creatures/flyer-batch.ts`).
 7. `src/waves/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
-   `src/app/client/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug,
+   `src/waves/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug,
    vérifié par `scripts/test-debug-enemies.mjs`).
 8. Vérifier les cas particuliers par nom d'espèce : `grep -n "'midge'\|'spiderling'" src server`.
 9. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
@@ -58,5 +58,6 @@ sans liste de types à recopier ailleurs.
 6. Rendu et HUD : `src/engine/render/graphics.ts` (modèle), `src/app/client/hud.ts`, `src/economy/client/shop-thumbs.ts` ;
    postes visables de chaque siège dans `src/vehicles/seat-posts.ts` (`scripts/test-seat-posts.mjs`
    exige un poste par siège).
-7. Autorité : `src/app/server/game.ts` pour toute arme lourde ou règle simulée au serveur.
+7. Autorité : la méthode de domaine du serveur (`src/combat/server/combat-methods.ts`,
+   `src/defenses/server/ground-methods.ts`) pour toute arme lourde ou règle simulée au serveur.
 8. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

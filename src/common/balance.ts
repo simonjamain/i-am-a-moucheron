@@ -149,6 +149,8 @@ export function validateBalance(patch: unknown): Partial<Balance> {
   }
   return patch as Partial<Balance>;
 }
+/** The common purse in debug mode (docs/laboratory.md), refilled at every step. */
+export const LAB_FUNDS = 1000000000;
 export const money = (value: number, factor = 1): number => Math.round(value * factor * 100) / 100;
 export function scaleRoster<E extends WaveEnemy>(
   plan: { budget: number; roster: readonly E[] },

@@ -21,8 +21,10 @@ travaillent de façon cadrée.
 ## Acquis
 
 - Client regroupé par Vite ; code rangé par domaine ; tout passe `tsc` sans `@ts-nocheck`.
-- `client.ts` et `game.ts` découpés en modules de domaine (`*-frame.ts` côté client,
-  `*-methods.ts` et systèmes côté serveur) ; plus aucun domaine n'importe `app/`.
+- `client.ts` et `game.ts` découpés en modules de domaine (`*-frame.ts` et fabriques
+  `create…(ctx)` côté client, `*-methods.ts` et systèmes côté serveur) ; plus aucun domaine
+  n'importe `app/`, et le serveur n'importe aucun dossier `client/`. `game.ts` ne garde que
+  la vie d'une salle (entrée, départ, pas, remise à zéro, instantané, commandes).
 - Corps des commandes typé `Received`, instantané typé `RoomSnapshot` ; méthodes de domaine
   du serveur typées par ce qu'elles lisent de `Game` (`…Rules`), effets de la salle, demandes
   d'échange de poste et bons d'achat typés. Côté client, le combat est typé (balles en vol,

@@ -51,7 +51,7 @@ export interface WaveEnemy extends RouteEnemy {
   offspringOf?: number;
   swarmSize?: number;
   legacyCost?: number;
-  /** An insect placed by hand in the test room (src/app/client/debug-enemies.ts). */
+  /** An insect placed by hand in the test room (src/waves/debug-enemies.ts). */
   debug?: DebugEnemyKind;
   debugFlock?: boolean;
   /** Debug-mode dummy (debug-enemies.ts): fixed pose once placed. */

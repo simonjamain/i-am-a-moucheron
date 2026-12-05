@@ -50,7 +50,7 @@ serveur ramène dans la pièce un point visé à moins de 10 cm du sol ou des bo
 praticables (`DEBUG_SLACK`). **Retirer les mannequins** les enlève tous, sans âme envoyée
 au purgatoire. Aucune limite de nombre (utile pour tester la charge). Tant qu’un
 mannequin est debout, la vague ne se termine pas. Les ennemis posés sont partagés par la
-room et ajoutés au roster de la vague comme une ponte (`src/app/client/debug-enemies.ts`).
+room et ajoutés au roster de la vague comme une ponte (`src/waves/debug-enemies.ts`).
 
 ## Commande et sortie
 

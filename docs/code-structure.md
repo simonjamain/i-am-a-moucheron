@@ -2,7 +2,8 @@
 
 Tout le code est dans `src/`, rangé **par domaine d'abord**. Le refactoring en cours
 ([note du chantier](tasks/refactoring.md)) fait passer chaque domaine au modèle
-[ECS](ecs.md) ; `client.ts` et `game.ts` sont les deux gros fichiers encore à découper.
+[ECS](ecs.md). Les deux points d'entrée, `client.ts` (navigateur) et `game.ts` (serveur), ne
+gardent que l'état partagé et le câblage ; le reste vit dans les domaines.
 
 ## Arborescence
 

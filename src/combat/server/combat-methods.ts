@@ -1,26 +1,41 @@
-import { isInteger, isKeyOf, isText, isVector, type Received } from '../../engine/net/received.ts';
-import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
 // Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
 // these methods read of it (`CombatRules`).
+import {
+  isInteger,
+  isKeyOf,
+  isText,
+  isVector,
+  type Received,
+  amountOf,
+  isFiniteNumber,
+} from '../../engine/net/received.ts';
+import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
+import type { Entity } from '../../engine/ecs/ecs.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
-import { HEAVY } from '../armament.ts';
+import { HEAVY, TANK_MG, availableShell, canUseWeapon } from '../armament.ts';
 import { PROJECTILES } from '../projectiles.ts';
-import { RAPID_DCA_DAMAGE } from '../../defenses/fixed-dca.ts';
-import { TANK_MG } from '../armament.ts';
+import { RAPID_DCA_DAMAGE, isFixedDca } from '../../defenses/fixed-dca.ts';
 import { ammoCapacity } from '../../economy/logistics.ts';
-import { availableShell } from '../armament.ts';
-import { canUseWeapon } from '../armament.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { createOrdnance } from '../ordnance.ts';
-import { inFlight, land, launch, launchOf } from './ordnance.ts';
-import { MAX_ORDNANCE } from './ordnance.ts';
+import { inFlight, land, launch, launchOf, MAX_ORDNANCE, rebound } from './ordnance.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
-import { amountOf, isFiniteNumber } from '../../engine/net/received.ts';
 import { realmOf } from '../../player/pilot.ts';
 import { vehicleById, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
 import type { Launch } from '../ordnance.ts';
 import type { WavePlan } from '../../waves/waves.ts';
+import { stationOf, stationAt } from '../../economy/server/stations.ts';
+import { isFortification } from '../../defenses/ground-fortifications.ts';
+import { Magazine } from '../../common/server/components.ts';
+import { addSoul } from '../../purgatory/server/souls.ts';
+import {
+  swarmFrame,
+  spawnOffspring,
+  MAX_OFFSPRING_ROSTER,
+  assignMidgeSwarmSizes,
+} from '../../waves/waves.ts';
+import { groundPoses } from '../../creatures/server/ground-walk.ts';
 
 /** What these methods read of the Game. */
 interface CombatRules {
@@ -28,7 +43,10 @@ interface CombatRules {
   plan(room: Room): WavePlan;
   sync(room: Room, player: Pilot, body: Received): void;
   kill(room: Room, player: Pilot, incarnation: unknown): void;
-  once(room: Room, key: string, action: () => void): void;
+  once(room: Room, key: string, action: () => void, ledger?: Set<string>): void;
+  hit(room: Room, player: Pilot, body: Received): void;
+  friendly(room: Room, player: Pilot, body: Received): void;
+  rapidDcaFire(room: Room, player: Pilot, gun: Entity, shots: unknown): unknown;
   endOrdnance(room: Room, shot: Launch, now: number): void;
   defeatEnemy(room: Room, index: number, position?: number[] | null): void;
   rapidImpactAllowed(room: Room, player: Pilot, shot: string): boolean;
@@ -288,6 +306,154 @@ export const combatMethods = {
         target.health = Math.max(0, target.health - amount);
         if (!target.health) this.kill(room, target, target.incarnation);
       },
+    );
+  },
+  fixedDcaFire(this: CombatRules, room: Room, player: Pilot, body: Received) {
+    const gun = stationOf(room.world, body.station);
+    requireGame(
+      player.life === 'alive' &&
+        player.mode === 'turret' &&
+        Number.isInteger(body.station) &&
+        player.state.turret === body.station &&
+        gun !== undefined &&
+        (isFixedDca(gun?.kind) || (isFortification(gun?.kind) && (gun.hp ?? 0) > 0)) &&
+        player.incarnation === body.incarnation,
+      'Occupez ce poste pour tirer.',
+    );
+    // The heavy gun fires server shells only (antitank-fire), never client rounds.
+    requireGame(!['antitank', 'dcaHeavy'].includes(gun.kind), 'Le canon lourd tire des obus.');
+    if (gun.kind === 'dcaRapid')
+      return this.rapidDcaFire(room, player, stationAt(room.world, body.station)!, body.shots);
+    requireGame(
+      typeof body.shot === 'string' && body.shot.length > 0 && body.shot.length <= 120,
+      'Identifiant de tir invalide.',
+      400,
+    );
+    const key = player.id + ':' + player.incarnation + ':' + body.shot;
+    if (room.fixedDcaShots.has(key)) return;
+    const ammo = gun.ammo ?? 0;
+    requireGame(ammo >= 1, 'Cette arme est à court de munitions.');
+    requireGame(room.fixedDcaShots.size < 128000, 'Trop de tirs enregistrés.', 429);
+    Magazine.ammo.set(stationAt(room.world, body.station)!, ammo - 1);
+    room.fixedDcaShots.add(key);
+  },
+  endOrdnance(this: CombatRules, room: Room, shot: Launch, now: number) {
+    if (shot.weapon !== 'missile') return;
+    const vehicle = shot.vehicle === null ? undefined : vehicleById(room.world, shot.vehicle);
+    if (vehicle) vehicle.arm({ nextMissileAt: now + 2000 / room.balance.fireRate });
+  },
+  // A shell that ricocheted: its flight restarts from the shooter's new position and velocity,
+  // for the players who fly it from the record. Same trust as the impact.
+  heavyBounce(this: CombatRules, room: Room, player: Pilot, body: Received) {
+    requireGame(typeof body.shot === 'string' && body.shot.length <= 120, 'Rebond invalide.', 400);
+    const shot = launchOf(room.world, player.id, body.shot);
+    if (!shot) return;
+    requireGame(
+      isVector(body.p) &&
+        isVector(body.v) &&
+        isFiniteNumber(body.age) &&
+        isFiniteNumber(body.updated) &&
+        isInteger(body.bounces),
+      'Rebond invalide.',
+      400,
+    );
+    // Only the latest bounce counts if reports arrive out of order.
+    if (body.bounces <= (shot.bounces ?? 0)) return;
+    rebound(room.world, shot, {
+      p: [...body.p],
+      v: [...body.v],
+      age: body.age,
+      updated: body.updated,
+      bounces: body.bounces,
+    });
+  },
+  defeatEnemy(
+    this: CombatRules,
+    room: Room,
+    index: number,
+    position: number[] | null | undefined = null,
+  ) {
+    if (room.kills.has(index)) return false;
+    const plan = this.plan(room),
+      enemy = plan.roster[index];
+    if (!enemy) return false;
+    room.kills.add(index);
+    addSoul(room, 'enemy', room.wave + ':' + index, enemy.name, enemy.type);
+    if (enemy.onDeath?.spawn) {
+      const at = (this.now() - room.started) / 1000;
+      const location = position || swarmFrame(plan.roster, at, groundPoses(room.world))[index]?.p;
+      if (location) {
+        const children = spawnOffspring(
+          enemy,
+          location,
+          at,
+          room.balance,
+          plan.roster.length,
+          room.wave,
+          Math.max(0, MAX_OFFSPRING_ROSTER - plan.roster.length),
+        );
+        if (children.length) {
+          plan.roster.push(...children);
+          assignMidgeSwarmSizes(plan.roster);
+          room.rosterRevision++;
+        }
+      }
+    }
+    return true;
+  },
+  rapidDcaImpacts(this: CombatRules, room: Room, player: Pilot, impacts: unknown) {
+    requireGame(Array.isArray(impacts) && impacts.length <= 16, 'Impacts invalides.', 400);
+    for (const impact of impacts) {
+      if (typeof impact?.shot !== 'string' || !this.rapidImpactAllowed(room, player, impact.shot))
+        continue;
+      if (Number.isInteger(impact.enemy)) this.hit(room, player, impact);
+      else if (
+        impact.vehicle
+          ? vehicleById(room.world, impact.vehicle) !== undefined
+          : !!playerById(room.world, impact.target)
+      ) {
+        try {
+          this.friendly(room, player, impact);
+        } catch (error) {
+          // The target can disappear or move between realms before arrival.
+          if ((error as { status?: number }).status !== 409) throw error;
+        }
+      }
+    }
+    return {};
+  },
+  rapidImpactAllowed(this: CombatRules, room: Room, player: Pilot, shot: string) {
+    return room.rapidDcaShots.has(player.id + ':' + player.incarnation + ':' + shot);
+  },
+  hit(this: CombatRules, room: Room, player: Pilot, body: Received) {
+    if (player.life !== 'alive' || room.phase !== 'combat' || body.wave !== room.wave) return;
+    if (!isInteger(body.enemy)) return;
+    const index = body.enemy,
+      enemy = this.plan(room).roster[index];
+    if (!enemy) return;
+    if (room.kills.has(index)) return;
+    const shot = body.shot,
+      rapid = typeof shot === 'string' && shot.startsWith(player.id + ':rapid:');
+    // Nobody carries a weapon on foot (docs/gameplay.md).
+    if (rapid ? !this.rapidImpactAllowed(room, player, shot) : player.mode === 'foot') return;
+    const damage = rapid
+      ? RAPID_DCA_DAMAGE
+      : Math.max(1, amountOf(body.amount) || PROJECTILES.mg.damage);
+    const amount = damage * room.balance.damage;
+    this.once(
+      room,
+      JSON.stringify([
+        'enemy',
+        room.wave,
+        index,
+        player.id,
+        String(body.shot || 'legacy').slice(0, 120),
+      ]),
+      () => {
+        room.enemyDamage[index] = (room.enemyDamage[index] || 0) + amount;
+        if (room.enemyDamage[index] >= enemy.hp) this.defeatEnemy(room, index);
+      },
+      room.enemyHits,
     );
   },
 };
