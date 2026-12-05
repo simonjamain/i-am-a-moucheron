@@ -184,7 +184,10 @@ suivent les tubes ; la culasse du Flak lourd fait partie du groupe inclinable.
 `Meshy_AI_Signal_Sentinel…` (`a8533b34…0e13`, 674 triangles, 4 m de haut) dans
 `src/economy/client/meshy-refuel-data.ts` et `src/economy/client/meshy-radar-data.ts`. Le radar détache son antenne
 et sa fourche (sept îlots, compte vérifié) au-dessus du roulement vertical. Assemblage :
-`src/economy/client/station-model.ts` ; contrôle : `test-station-visuals.mjs`.
+`src/economy/client/station-model.ts`. Le modèle de chaque genre de station (lit, radar,
+ravitaillement, DCA fixes, canon anti-matériel), posé à sa place et à l'échelle, vient d'une seule
+fonction, `stationModel` (`src/economy/client/station-models.ts`) : stations posées, aperçus de
+pose et vignettes de la boutique.
 
 ### Brique du mur Castor
 
@@ -205,7 +208,6 @@ fichier : l'original est importé. `python3 scripts/import-bed.py SOURCE.glb` é
 `makeBed` (`src/economy/client/bed-model.ts`) : 12 × 3,381 × 5,55 mm, géométrie partagée entre lits
 posés, aperçus de pose et vignettes d'achat ; réapparition à 2,6 m de référence du
 centre, côté +X du lit et tournée avec lui (`bedSpawn`, `src/economy/beds.ts`).
-Contrôle : `test-bed-model.mjs`.
 
 ![Lit texturé](drawer-bed-290.png)
 

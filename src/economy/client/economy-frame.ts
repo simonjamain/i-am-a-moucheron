@@ -35,8 +35,7 @@ import { deliveryHeightAt } from '../delivery.ts';
 import { deskOccupant } from '../../purgatory/purgatory-queue.ts';
 import { isFixedDca } from '../../defenses/fixed-dca.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
-import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
-import { makeFortificationStation } from '../../defenses/client/fortification-model.ts';
+import { stationModel } from './station-models.ts';
 import { makeInstallationCollider } from './station-model.ts';
 import { purchaseCount } from '../equipment.ts';
 import { shopColumns } from '../shop-catalog.ts';
@@ -93,7 +92,6 @@ export interface EconomyFrameContext {
   readonly humanoid: (appearance?: unknown) => THREE.Group;
   id: string;
   readonly inkReady: () => boolean;
-  readonly installationModel: Boarding['installationModel'];
   joined: boolean;
   readonly localPlayer: LocalPlayer;
   readonly notify: (message: string, seconds?: number) => void;
@@ -391,11 +389,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     ctx.stations = next;
     for (const [stationIndex, station] of ctx.stations.entries()) {
       if (ctx.turrets[stationIndex] || station.kind === 'retired') continue;
-      const gun = isFixedDca(station.kind)
-        ? makeFixedDca(THREE, { ...station, kind: station.kind })
-        : isFortification(station.kind)
-          ? makeFortificationStation(THREE, station)
-          : ctx.installationModel(station);
+      const gun = stationModel(THREE, station);
       ctx.scene.add(gun);
       gun.rotation.y = station.angle || 0;
       gun.userData.kind = station.kind;

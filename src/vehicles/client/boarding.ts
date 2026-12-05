@@ -12,7 +12,6 @@ import type { PostHighlight } from '../post-highlight.ts';
 import type { ObservationRealm } from '../../player/client/life.ts';
 import type { XYZ } from '../../common/types.ts';
 import type { WorldPoint } from '../../office/sky-passage.ts';
-import type { ServiceStationKind } from '../../economy/client/station-model.ts';
 import type { VehicleRecord } from '../room-vehicle.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
@@ -53,8 +52,6 @@ import { headingOf } from '../../economy/airdrop.ts';
 import { isFixedDca } from '../../defenses/fixed-dca.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { isRotorcraft } from '../fleet.ts';
-import { makeBed } from '../../economy/client/bed-model.ts';
-import { makeServiceStation } from '../../economy/client/station-model.ts';
 import { shoulderCamera } from '../../player/personal-aim.ts';
 import { skyPassage } from '../../office/sky-passage.ts';
 import { stationAccess } from '../../office/sortie.ts';
@@ -611,16 +608,6 @@ export function createBoarding(ctx: BoardingContext) {
       ctx.localPlayer.seat === 'pilot' ? ctx.localPlayer.engine : vehicle.state.engine;
     return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
   }
-  function installationModel(station: Pick<EquipmentStation, 'kind' | 'x' | 'y' | 'z'>) {
-    const model =
-      station.kind === 'bed'
-        ? makeBed(THREE)
-        : makeServiceStation(THREE, station.kind as ServiceStationKind);
-    model.position.set(station.x, station.y, station.z);
-    model.scale.setScalar(MAP.ratio);
-    ctx.scene.add(model);
-    return model;
-  }
   function heliAimPoint() {
     const direction = weaponDirection(),
       origin = ctx.camera.position.clone(),
@@ -697,7 +684,6 @@ export function createBoarding(ctx: BoardingContext) {
     stationSphere,
     usableStation,
     postHighlight,
-    installationModel,
     assignedBay,
   };
 }
