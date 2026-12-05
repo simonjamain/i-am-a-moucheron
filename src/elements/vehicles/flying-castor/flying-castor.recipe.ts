@@ -18,4 +18,6 @@ export const FLYING_CASTOR = {
   support: true,
   builds: 'airdrop',
   maxHP: 200,
+  // An unarmed transport.
+  magazines: {},
 } satisfies VehicleProfile;

@@ -1,3 +1,4 @@
+import { tankGun } from '../../../combat/magazines.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import type { VehicleProfile } from '../../../vehicles/fleet.ts';
 
@@ -22,4 +23,11 @@ export const TANK = {
   gear: 0.8 * ACTOR_UNIT * SCALE,
   ground: true,
   padOffset: -21,
+  magazines: {
+    pilot: tankGun('pilot', 0.09, 'mgLight'),
+    top: tankGun('top', 0.06, 'mg'),
+    coax: tankGun('cannon', 0.06, 'coax'),
+    he: { seat: 'cannon', rounds: 30 },
+    ap: { seat: 'cannon', rounds: 30 },
+  },
 } satisfies VehicleProfile;

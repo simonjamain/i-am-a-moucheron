@@ -40,7 +40,7 @@ stock, recul). Les distances et vitesses sont en mètres de référence
 | `antitank`  |                        800 → 90 |         5 |                750 |        12 |       0° | canon anti-matériel                        |
 
 `projectileDamage(id, vitesse)` applique `speedExponent` ; aucun tir ne l'appelle. Les armes lourdes lisent leur type via `HEAVY` (`src/combat/armament.ts`), les
-balles des engins via la mitrailleuse de leur magasin (`gun.projectile` de `MAGAZINES`, `mg` par
+balles des engins via la mitrailleuse de leur magasin (`gun.projectile` des `magazines` de sa recette, `mg` par
 défaut, y compris pour une touche amie), la DCA rapide via `RAPID_DCA_DAMAGE`.
 `REFERENCE.bullet` (820) et `REFERENCE.shell` (800) sont dans `src/common/scale.ts` ; la DCA
 mobile et le Flak lourd tirent à 70 % de `shell`.
@@ -51,7 +51,7 @@ Règles particulières :
   décor ; les explosions blessent aussi alliés et coques.
 - **Bombe** : hérite de la vitesse de l'avion et tombe ; un piqué (avant de l'avion
   plus bas que −0,65) multiplie les dégâts par 1,35 ; le rayon double pour les
-  bombardiers (`blastFactor` de leur magasin, `MAGAZINES`).
+  bombardiers (`blastFactor` de leur magasin).
 - **Obus perforant** : sans souffle, il traverse les ennemis en appliquant ses dégâts à
   chacun puis en garde 80 % (`AP_PIERCE_KEEP`) ; il s'arrête sur le décor, une coque ou
   un joueur, et seul lui tue net un joueur touché.

@@ -1,3 +1,4 @@
+import { NOSE_GUN_INTERVAL_SECONDS, noseGun } from '../../../combat/magazines.ts';
 import { REFERENCE_AIRFRAME } from '../../../vehicles/reference-airframe.ts';
 import type { VehicleProfile } from '../../../vehicles/fleet.ts';
 
@@ -15,4 +16,6 @@ export const FIGHTER = {
   authoritySpeed: 8,
   stallAngle: 0.45,
   hullHalfWidth: 0.9,
+  // The biplane fighter fires half as fast.
+  magazines: { pilot: noseGun(2 * NOSE_GUN_INTERVAL_SECONDS) },
 } satisfies VehicleProfile;

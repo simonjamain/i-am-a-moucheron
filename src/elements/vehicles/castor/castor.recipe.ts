@@ -1,3 +1,4 @@
+import { machineGun } from '../../../combat/magazines.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import type { VehicleProfile } from '../../../vehicles/fleet.ts';
 
@@ -18,4 +19,5 @@ export const CASTOR = {
   ground: true,
   support: true,
   builds: 'rear',
+  magazines: { pilot: { ...machineGun('pilot', 0.16, { projectile: 'castorGun' }), rounds: 500 } },
 } satisfies VehicleProfile;

@@ -98,8 +98,10 @@ verticale).
 
 ## Armement
 
-Les magasins de chaque engin sont une table, `MAGAZINES` (`src/combat/armament.ts`) : par clé de
-réserve, la place qui tire, le stock plein et, pour une mitrailleuse, sa cadence. Elle répond seule
+Les magasins de chaque engin sont dans sa recette (`magazines`, forme `Magazine` de
+`src/combat/magazines.ts`) : par clé de réserve, la place qui tire, le stock plein et, pour une
+mitrailleuse, sa cadence ; pour une arme lourde, un souffle élargi (`blastFactor`) ou une cadence
+ralentie (`intervalFactor`, les bombes du biplan). `src/combat/armament.ts` les lit et répond seul
 à « qui tire quoi » (`canUseWeapon`), au stock (`ammoCapacity`, `fullAmmo`), à la munition de la
 gâchette d'une place (`triggerMagazine`), à la mitrailleuse du pilote (`pilotGunOf`) et à sa
 cadence. Dégâts par type dans [projectiles](projectiles.md).
