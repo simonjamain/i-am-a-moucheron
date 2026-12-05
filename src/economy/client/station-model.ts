@@ -66,8 +66,8 @@ export function makeInstallationCollider(THREE: Three, model: THREE.Object3D): O
   return orientedBox(THREE, broad, {
     x: position.x,
     z: position.z,
-    c: Math.cos(angle),
-    s: Math.sin(angle),
+    cosine: Math.cos(angle),
+    sine: Math.sin(angle),
     bounds,
   });
 }

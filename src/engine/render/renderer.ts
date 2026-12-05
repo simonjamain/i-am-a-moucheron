@@ -35,105 +35,115 @@ export async function createRenderer(
       this.ratio = 1;
       this.last = 0;
     }
-    setPixelRatio(r: number): void {
-      this.ratio = Math.min(1, r);
+    setPixelRatio(ratio: number): void {
+      this.ratio = Math.min(1, ratio);
     }
-    setSize(w: number, h: number): void {
-      canvas.width = w * this.ratio;
-      canvas.height = h * this.ratio;
+    setSize(width: number, height: number): void {
+      canvas.width = width * this.ratio;
+      canvas.height = height * this.ratio;
     }
     render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
       if (performance.now() - this.last < 40) return;
       this.last = performance.now();
       const ctx = this.ctx;
       if (!ctx) return;
-      const w = canvas.width,
-        h = canvas.height;
+      const width = canvas.width,
+        height = canvas.height;
       ctx.fillStyle = (scene.background as THREE.Color | null)?.getStyle() || '#829f91';
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(0, 0, width, height);
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       const view = camera.matrixWorldInverse,
-        proj = camera.projectionMatrix,
+        projection = camera.projectionMatrix,
         faces: SoftwareFace[] = [],
         near = Math.max(0.000001, camera.near),
         light = new THREE.Vector3(-0.4, 0.85, 0.3).normalize();
       scene.traverseVisible((object) => {
-        const o = object as SoftwareMesh;
-        if (o.userData.softwareTrail) {
-          const a = o.geometry.attributes.position;
-          const p = new THREE.Vector3();
-          for (let i = 0; i < a.count; i += 15) {
-            p.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).applyMatrix4(view);
-            const distance = -p.z;
+        const mesh = object as SoftwareMesh;
+        if (mesh.userData.softwareTrail) {
+          const positions = mesh.geometry.attributes.position;
+          const point = new THREE.Vector3();
+          for (let vertexIndex = 0; vertexIndex < positions.count; vertexIndex += 15) {
+            point
+              .fromBufferAttribute(positions, vertexIndex)
+              .applyMatrix4(mesh.matrixWorld)
+              .applyMatrix4(view);
+            const distance = -point.z;
             if (distance < near) continue;
-            p.applyMatrix4(proj);
-            if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue;
+            point.applyMatrix4(projection);
+            if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) continue;
             faces.push({
-              dot: [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h],
+              dot: [(point.x * 0.5 + 0.5) * width, (-point.y * 0.5 + 0.5) * height],
               distance,
-              color: (o.material as THREE.MeshBasicMaterial).color.getStyle(),
+              color: (mesh.material as THREE.MeshBasicMaterial).color.getStyle(),
               alpha: 0.52,
             });
           }
           return;
         }
-        if (!o.isMesh || !o.geometry?.attributes.position) return;
-        const a = o.geometry.attributes.position,
-          idx = o.geometry.index,
-          world = o.matrixWorld,
-          mv = new THREE.Matrix4().multiplyMatrices(view, world),
-          count = idx ? idx.count : a.count;
-        for (let i = 0; i < count; i += 3) {
-          const v: THREE.Vector3[] = [];
-          for (let j = 0; j < 3; j++)
-            v.push(
+        if (!mesh.isMesh || !mesh.geometry?.attributes.position) return;
+        const vertexPositions = mesh.geometry.attributes.position,
+          indices = mesh.geometry.index,
+          world = mesh.matrixWorld,
+          modelView = new THREE.Matrix4().multiplyMatrices(view, world),
+          count = indices ? indices.count : vertexPositions.count;
+        for (let vertexIndex = 0; vertexIndex < count; vertexIndex += 3) {
+          const corners: THREE.Vector3[] = [];
+          for (let cornerIndex = 0; cornerIndex < 3; cornerIndex++)
+            corners.push(
               new THREE.Vector3()
-                .fromBufferAttribute(a, idx ? idx.getX(i + j) : i + j)
-                .applyMatrix4(mv),
+                .fromBufferAttribute(
+                  vertexPositions,
+                  indices ? indices.getX(vertexIndex + cornerIndex) : vertexIndex + cornerIndex,
+                )
+                .applyMatrix4(modelView),
             );
-          if (v.every((p) => p.z > -near)) continue;
-          const n = new THREE.Vector3()
-            .subVectors(v[1], v[0])
-            .cross(new THREE.Vector3().subVectors(v[2], v[0]));
-          if (n.dot(v[0]) >= 0) continue;
-          let poly: THREE.Vector3[] = [];
-          for (let j = 0; j < 3; j++) {
-            const A = v[j],
-              B = v[(j + 1) % 3],
-              insideA = A.z < -near,
-              insideB = B.z < -near;
-            if (insideA) poly.push(A);
-            if (insideA !== insideB) poly.push(A.clone().lerp(B, (-near - A.z) / (B.z - A.z)));
+          if (corners.every((corner) => corner.z > -near)) continue;
+          const faceNormal = new THREE.Vector3()
+            .subVectors(corners[1], corners[0])
+            .cross(new THREE.Vector3().subVectors(corners[2], corners[0]));
+          if (faceNormal.dot(corners[0]) >= 0) continue;
+          let polygon: THREE.Vector3[] = [];
+          for (let cornerIndex = 0; cornerIndex < 3; cornerIndex++) {
+            const corner = corners[cornerIndex],
+              next = corners[(cornerIndex + 1) % 3],
+              cornerInside = corner.z < -near,
+              nextInside = next.z < -near;
+            if (cornerInside) polygon.push(corner);
+            if (cornerInside !== nextInside)
+              polygon.push(corner.clone().lerp(next, (-near - corner.z) / (next.z - corner.z)));
           }
-          if (poly.length < 3) continue;
-          const normal = n.normalize().transformDirection(camera.matrixWorld),
+          if (polygon.length < 3) continue;
+          const normal = faceNormal.normalize().transformDirection(camera.matrixWorld),
             brightness = 0.45 + Math.max(0, normal.dot(light)) * 0.65;
-          const material = Array.isArray(o.material) ? o.material[0] : o.material;
-          const c = material.color.clone().multiplyScalar(brightness);
+          const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          const shade = material.color.clone().multiplyScalar(brightness);
           // Near-plane-clipped furniture may straddle the camera in a giant room.
           // Sort its visible polygon, not vertices behind the camera.
-          const distance = -poly.reduce((s, p) => s + p.z, 0) / poly.length;
-          c.lerp(new THREE.Color('#829f91'), Math.min(0.7, distance / 400));
-          const points = poly
-            .map((p) => p.clone().applyMatrix4(proj))
-            .map((p): [number, number] => [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h]);
+          const distance = -polygon.reduce((sum, corner) => sum + corner.z, 0) / polygon.length;
+          shade.lerp(new THREE.Color('#829f91'), Math.min(0.7, distance / 400));
+          const points = polygon
+            .map((corner) => corner.clone().applyMatrix4(projection))
+            .map((corner): [number, number] => [
+              (corner.x * 0.5 + 0.5) * width,
+              (-corner.y * 0.5 + 0.5) * height,
+            ]);
           if (
             points.every((point) => point[0] < 0) ||
-            points.every((point) => point[0] > w) ||
+            points.every((point) => point[0] > width) ||
             points.every((point) => point[1] < 0) ||
-            points.every((point) => point[1] > h)
+            points.every((point) => point[1] > height)
           )
             continue;
           faces.push({
             points,
             distance,
-            color: c.getStyle(),
+            color: shade.getStyle(),
             alpha: material.transparent ? material.opacity : 1,
           });
         }
       });
-      faces.sort((a, b) => b.distance - a.distance);
+      faces.sort((first, second) => second.distance - first.distance);
       for (const face of faces) {
         if (face.dot) {
           ctx.fillStyle = face.color;
@@ -142,7 +152,9 @@ export async function createRenderer(
           continue;
         }
         ctx.beginPath();
-        face.points!.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+        face.points!.forEach((point, pointIndex) =>
+          pointIndex ? ctx.lineTo(...point) : ctx.moveTo(...point),
+        );
         ctx.closePath();
         ctx.fillStyle = face.color;
         ctx.globalAlpha = face.alpha;

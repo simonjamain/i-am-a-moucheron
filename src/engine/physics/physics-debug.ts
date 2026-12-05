@@ -9,7 +9,7 @@ import type { Three } from '../../common/types.ts';
 // metres through `debugDraw(sink)`; this module turns them into world-space lines.
 // Colours are listed in docs/physics-debug.md.
 export type Point = readonly number[];
-export type DebugSink = (a: Point, b: Point, color: number) => void;
+export type DebugSink = (from: Point, to: Point, color: number) => void;
 export interface DebugRig {
   debugDraw(sink: DebugSink): void;
 }
@@ -30,13 +30,13 @@ export const DEBUG_COLORS = Object.freeze({
 });
 
 /** Edges of a cross at `p`, `size` physics metres wide. */
-export function cross(sink: DebugSink, p: Point, size: number, color: number): void {
+export function cross(sink: DebugSink, centre: Point, size: number, color: number): void {
   for (let axis = 0; axis < 3; axis++) {
-    const a = [p[0], p[1], p[2]],
-      b = [p[0], p[1], p[2]];
-    a[axis] -= size / 2;
-    b[axis] += size / 2;
-    sink(a, b, color);
+    const start = [centre[0], centre[1], centre[2]],
+      end = [centre[0], centre[1], centre[2]];
+    start[axis] -= size / 2;
+    end[axis] += size / 2;
+    sink(start, end, color);
   }
 }
 
@@ -47,9 +47,13 @@ export function drawColliders(world: World, bodies: readonly RigidBody[], sink: 
     const parent = collider.parent();
     return !!parent && mine.has(parent.handle);
   });
-  const v = buffers.vertices;
-  for (let i = 0; i + 5 < v.length; i += 6)
-    sink([v[i], v[i + 1], v[i + 2]], [v[i + 3], v[i + 4], v[i + 5]], DEBUG_COLORS.collider);
+  const vertices = buffers.vertices;
+  for (let offset = 0; offset + 5 < vertices.length; offset += 6)
+    sink(
+      [vertices[offset], vertices[offset + 1], vertices[offset + 2]],
+      [vertices[offset + 3], vertices[offset + 4], vertices[offset + 5]],
+      DEBUG_COLORS.collider,
+    );
 }
 
 /** An arrow from `from` along `force`, `scale` metres per newton. */
@@ -62,21 +66,29 @@ export function arrow(
 ): void {
   const to = [from[0] + force[0] * scale, from[1] + force[1] * scale, from[2] + force[2] * scale];
   sink(from, to, color);
-  const len = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-  if (len < 1e-6) return;
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  if (length < 1e-6) return;
   // Small head: two barbs back along the arrow, perpendicular to a helper axis.
-  const d = [(to[0] - from[0]) / len, (to[1] - from[1]) / len, (to[2] - from[2]) / len];
-  const h = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-  const s = [d[1] * h[2] - d[2] * h[1], d[2] * h[0] - d[0] * h[2], d[0] * h[1] - d[1] * h[0]];
-  const sl = Math.hypot(...s) || 1,
-    head = Math.min(0.12 * len, 0.06);
-  for (const k of [-1, 1])
+  const direction = [
+    (to[0] - from[0]) / length,
+    (to[1] - from[1]) / length,
+    (to[2] - from[2]) / length,
+  ];
+  const helper = Math.abs(direction[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const side = [
+    direction[1] * helper[2] - direction[2] * helper[1],
+    direction[2] * helper[0] - direction[0] * helper[2],
+    direction[0] * helper[1] - direction[1] * helper[0],
+  ];
+  const sideLength = Math.hypot(...side) || 1,
+    head = Math.min(0.12 * length, 0.06);
+  for (const barb of [-1, 1])
     sink(
       to,
       [
-        to[0] - d[0] * head + (s[0] / sl) * head * 0.5 * k,
-        to[1] - d[1] * head + (s[1] / sl) * head * 0.5 * k,
-        to[2] - d[2] * head + (s[2] / sl) * head * 0.5 * k,
+        to[0] - direction[0] * head + (side[0] / sideLength) * head * 0.5 * barb,
+        to[1] - direction[1] * head + (side[1] / sideLength) * head * 0.5 * barb,
+        to[2] - direction[2] * head + (side[2] / sideLength) * head * 0.5 * barb,
       ],
       color,
     );
@@ -93,41 +105,41 @@ export function drawWheels(
   sink: DebugSink,
   weight: number,
 ): void {
-  const q = body.rotation(),
-    p = body.translation();
-  for (let i = 0; i < controller.numWheels(); i++) {
-    const cs = controller.wheelChassisConnectionPointCs(i),
-      dir = controller.wheelDirectionCs(i);
-    if (!cs || !dir) continue;
-    const r = rotate(q, cs),
-      d = rotate(q, dir),
-      origin = [p.x + r.x, p.y + r.y, p.z + r.z];
-    const rest = controller.wheelSuspensionRestLength(i) ?? 0,
-      travel = controller.wheelMaxSuspensionTravel(i) ?? 0,
-      now = controller.wheelSuspensionLength(i) ?? rest;
-    const at = (t: number): number[] => [
-      origin[0] + d.x * t,
-      origin[1] + d.y * t,
-      origin[2] + d.z * t,
+  const rotation = body.rotation(),
+    position = body.translation();
+  for (let wheel = 0; wheel < controller.numWheels(); wheel++) {
+    const connection = controller.wheelChassisConnectionPointCs(wheel),
+      wheelDirection = controller.wheelDirectionCs(wheel);
+    if (!connection || !wheelDirection) continue;
+    const offset = rotate(rotation, connection),
+      direction = rotate(rotation, wheelDirection),
+      origin = [position.x + offset.x, position.y + offset.y, position.z + offset.z];
+    const rest = controller.wheelSuspensionRestLength(wheel) ?? 0,
+      travel = controller.wheelMaxSuspensionTravel(wheel) ?? 0,
+      now = controller.wheelSuspensionLength(wheel) ?? rest;
+    const at = (length: number): number[] => [
+      origin[0] + direction.x * length,
+      origin[1] + direction.y * length,
+      origin[2] + direction.z * length,
     ];
     sink(origin, at(rest), DEBUG_COLORS.rest);
     sink(at(rest), at(rest + travel), DEBUG_COLORS.travel);
     cross(sink, origin, 0.04, DEBUG_COLORS.contact);
-    if (controller.wheelIsInContact(i)) {
+    if (controller.wheelIsInContact(wheel)) {
       sink(origin, at(now), DEBUG_COLORS.compressed);
       cross(sink, at(now), 0.05, DEBUG_COLORS.contact);
-      const force = controller.wheelSuspensionForce(i) ?? 0;
+      const force = controller.wheelSuspensionForce(wheel) ?? 0;
       arrow(
         sink,
         at(now),
-        [-d.x * force, -d.y * force, -d.z * force],
+        [-direction.x * force, -direction.y * force, -direction.z * force],
         1 / weight,
         DEBUG_COLORS.load,
       );
     }
   }
-  const c = body.worldCom();
-  cross(sink, [c.x, c.y, c.z], 0.06, DEBUG_COLORS.centre);
+  const centre = body.worldCom();
+  cross(sink, [centre.x, centre.y, centre.z], 0.06, DEBUG_COLORS.centre);
 }
 
 /** The lines of the rigs, drawn in the scene in world units. */
@@ -152,7 +164,7 @@ export class PhysicsOverlay {
     scene.add(this.lines);
   }
 
-  private push: DebugSink = (a, b, color) => {
+  private push: DebugSink = (from, to, color) => {
     if (this.count * 6 + 6 > this.positions.length) {
       const grow = (old: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
         const next = new Float32Array(old.length * 2);
@@ -162,15 +174,15 @@ export class PhysicsOverlay {
       this.positions = grow(this.positions);
       this.colors = grow(this.colors);
     }
-    const o = this.count * 6,
-      r = ((color >> 16) & 255) / 255,
-      g = ((color >> 8) & 255) / 255,
-      bl = (color & 255) / 255;
-    for (let i = 0; i < 3; i++) {
-      this.positions[o + i] = toWorld(a[i]);
-      this.positions[o + 3 + i] = toWorld(b[i]);
+    const offset = this.count * 6,
+      red = ((color >> 16) & 255) / 255,
+      green = ((color >> 8) & 255) / 255,
+      blue = (color & 255) / 255;
+    for (let axis = 0; axis < 3; axis++) {
+      this.positions[offset + axis] = toWorld(from[axis]);
+      this.positions[offset + 3 + axis] = toWorld(to[axis]);
     }
-    this.colors.set([r, g, bl, r, g, bl], o);
+    this.colors.set([red, green, blue, red, green, blue], offset);
     this.count++;
   };
 

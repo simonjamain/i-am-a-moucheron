@@ -42,74 +42,77 @@ export type Graphics = ReturnType<typeof createGraphics>;
 
 export function createGraphics(THREE: Three, scene: THREE.Object3D) {
   const materials = new Map<Color, THREE.MeshStandardMaterial>();
-  function mat(c: Color): THREE.MeshStandardMaterial {
-    if (!materials.has(c))
-      materials.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 }));
-    return materials.get(c)!;
+  function materialOf(color: Color): THREE.MeshStandardMaterial {
+    if (!materials.has(color))
+      materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.75 }));
+    return materials.get(color)!;
   }
   function box(
     x: number,
     y: number,
     z: number,
-    w: number,
-    h: number,
-    d: number,
-    c: Color,
+    width: number,
+    height: number,
+    depth: number,
+    color: Color,
     parent: THREE.Object3D = scene,
   ) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    parent.add(m);
-    return m;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), materialOf(color));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
   }
   function cyl(
     x: number,
     y: number,
     z: number,
-    rt: number,
-    rb: number,
-    h: number,
-    c: Color,
+    topRadius: number,
+    bottomRadius: number,
+    height: number,
+    color: Color,
     parent: THREE.Object3D = scene,
   ) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 28), mat(c));
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    parent.add(m);
-    return m;
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(topRadius, bottomRadius, height, 28),
+      materialOf(color),
+    );
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
   }
   function ball(
     x: number,
     y: number,
     z: number,
-    r: number,
-    c: Color,
+    radius: number,
+    color: Color,
     parent: THREE.Object3D = scene,
   ) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mat(c));
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    parent.add(m);
-    return m;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), materialOf(color));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    parent.add(mesh);
+    return mesh;
   }
   function textLabel(text: string, color = '#d5ef73', scale = 12): THREE.Sprite {
-    const c = document.createElement('canvas');
-    c.width = 1024;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.font = 'bold 70px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = color;
-    ctx.fillText(text, 512, 90);
-    const tex = new THREE.CanvasTexture(c);
-    const s = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }),
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 128;
+    const context = canvas.getContext('2d')!;
+    context.font = 'bold 70px sans-serif';
+    context.textAlign = 'center';
+    context.fillStyle = color;
+    context.fillText(text, 512, 90);
+    const texture = new THREE.CanvasTexture(canvas);
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
     );
-    s.scale.set(scale, scale / 8, 1);
-    return s;
+    sprite.scale.set(scale, scale / 8, 1);
+    return sprite;
   }
   // `color` is kept for callers; the Meshy biplane carries its own livery.
   function makePlane(color?: Color) {
@@ -117,8 +120,8 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
   }
   // Remodelled Spitfire: real propeller, wings and six wing-gun muzzles.
   function makeSpitfire() {
-    const { root: g, nodes, anchors } = buildMeshyRig(THREE, SPITFIRE, 'spitfire');
-    g.userData = {
+    const { root: model, nodes, anchors } = buildMeshyRig(THREE, SPITFIRE, 'spitfire');
+    model.userData = {
       wing: nodes.wing,
       prop: nodes.prop,
       gunMeshes: [],
@@ -127,18 +130,18 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
       vehicleType: 'spitfire',
       preserveTexture: true,
     };
-    rigWheels(g, nodes, 'spitfire');
-    scene.add(g);
-    return g;
+    rigWheels(model, nodes, 'spitfire');
+    scene.add(model);
+    return model;
   }
   function makeBomber() {
     return makeBiplaneBomber(THREE, scene);
   }
   // The original light fighter and four-seat medium bomber (shop purchases).
   function makeLightFighter() {
-    const g = makeM1(THREE, scene);
-    g.userData.vehicleType = 'lightfighter';
-    return g;
+    const model = makeM1(THREE, scene);
+    model.userData.vehicleType = 'lightfighter';
+    return model;
   }
   function makeMediumBomber() {
     return makeB3(THREE, scene);
@@ -146,8 +149,8 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
   // Remodelled Stuka: gull wings, propeller and two wing guns; its belly bomb
   // is part of the hull.
   function makeStuka() {
-    const { root: g, nodes, anchors } = buildMeshyRig(THREE, STUKA, 'stuka');
-    g.userData = {
+    const { root: model, nodes, anchors } = buildMeshyRig(THREE, STUKA, 'stuka');
+    model.userData = {
       wing: nodes.wing,
       prop: nodes.prop,
       gunMeshes: [],
@@ -156,34 +159,34 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
       vehicleType: 'interceptor',
       preserveTexture: true,
     };
-    rigWheels(g, nodes, 'interceptor');
-    scene.add(g);
-    return g;
+    rigWheels(model, nodes, 'interceptor');
+    scene.add(model);
+    return model;
   }
   function makeBomb() {
-    const g = new THREE.Group();
-    const body = ball(0, 0, 0, 0.35, '#3c4937', g);
+    const model = new THREE.Group();
+    const body = ball(0, 0, 0, 0.35, '#3c4937', model);
     body.scale.set(1, 1, 2.6);
-    const nose = ball(0, 0, -0.65, 0.25, '#536044', g);
+    const nose = ball(0, 0, -0.65, 0.25, '#536044', model);
     nose.scale.z = 1.3;
-    box(0, 0, 0.73, 0.9, 0.045, 0.5, '#59664b', g);
-    box(0, 0, 0.73, 0.045, 0.9, 0.5, '#59664b', g);
-    g.userData.projectileSolid = false;
-    return g;
+    box(0, 0, 0.73, 0.9, 0.045, 0.5, '#59664b', model);
+    box(0, 0, 0.73, 0.045, 0.9, 0.5, '#59664b', model);
+    model.userData.projectileSolid = false;
+    return model;
   }
   // Remodelled T3: turret with elevating gun and coaxial MG, roof MG on its
   // own pintle (carried by the turret), hull MG for the driver.
   function makeTank() {
-    const { root: g, nodes, anchors } = buildMeshyRig(THREE, TANK, 'tank');
+    const { root: model, nodes, anchors } = buildMeshyRig(THREE, TANK, 'tank');
     const main = gunMount(nodes.cannon, nodes.cannonGun, anchors.muzzle[0], anchors.coax[0]);
     main.userData.barrel = nodes.cannonBarrel; // slides back when the gun fires
     const top = gunMount(nodes.top, nodes.topGun, anchors.topMuzzle[0]);
     // Running gear (parts of the rig): the road wheels, idlers and sprockets spin with their
     // track; the two belts are meshes of their own (the deformable tracks draw them).
     const gear = [
-      ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => nodes['roadWheel' + i]),
-      ...[0, 1].map((i) => nodes['idler' + i]),
-      ...[0, 1].map((i) => nodes['sprocket' + i]),
+      ...[0, 1, 2, 3, 4, 5, 6, 7].map((wheelIndex) => nodes['roadWheel' + wheelIndex]),
+      ...[0, 1].map((wheelIndex) => nodes['idler' + wheelIndex]),
+      ...[0, 1].map((wheelIndex) => nodes['sprocket' + wheelIndex]),
     ];
     for (const wheel of gear) {
       const geometry = (wheel.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh)
@@ -194,7 +197,7 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
     // Deformable tracks: own, finely cut belt geometry, and wheels that ride the terrain.
     const tracks = [nodes.trackL, nodes.trackR];
     prepareBelts(THREE, tracks);
-    g.userData = {
+    model.userData = {
       preserveTexture: true,
       runningGear: gear,
       tracks,
@@ -204,8 +207,8 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
       prop: new THREE.Object3D(),
       wing: new THREE.Object3D(),
     };
-    scene.add(g);
-    return g;
+    scene.add(model);
+    return model;
   }
   function makeCastor() {
     return makeCastorMeshy(THREE, scene);
@@ -220,32 +223,32 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
   // Remodelled D2: truck towing an articulated trailer whose carriage yaws
   // and whose twin guns elevate; pivots match src/vehicles/vehicle-anchors.ts.
   function makeFlakTruck() {
-    const { root: g, nodes, anchors } = buildMeshyRig(THREE, FLAKTRUCK, 'flaktruck');
-    g.userData = {
+    const { root: model, nodes, anchors } = buildMeshyRig(THREE, FLAKTRUCK, 'flaktruck');
+    model.userData = {
       preserveTexture: true,
       turrets: [gunMount(nodes.cannon, nodes.cannonGun, anchors.muzzle[0])],
       trailer: nodes.trailer,
       // Wheels (parts of the rig): the tractor's six, steered and spun, and the trailer's four.
-      truckWheels: [0, 1, 2, 3, 4, 5].map((i) => nodes['wheel' + i]),
-      trailerWheels: [0, 1, 2, 3].map((i) => nodes['trailerWheel' + i]),
+      truckWheels: [0, 1, 2, 3, 4, 5].map((wheelIndex) => nodes['wheel' + wheelIndex]),
+      trailerWheels: [0, 1, 2, 3].map((wheelIndex) => nodes['trailerWheel' + wheelIndex]),
       prop: new THREE.Object3D(),
       wing: new THREE.Object3D(),
     };
-    scene.add(g);
-    return g;
+    scene.add(model);
+    return model;
   }
 
   function insect(type: string = 'midge'): THREE.Group {
-    const g = new THREE.Group();
-    g.userData.hitTolerance = type === 'midge' ? MIDGE_HIT_TOLERANCE : 1;
+    const model = new THREE.Group();
+    model.userData.hitTolerance = type === 'midge' ? MIDGE_HIT_TOLERANCE : 1;
     if ((WALKERS as Record<string, unknown>)[type]) {
       // Rigged Meshy walkers (corpses, purgatory souls, non-WebGL fallback).
       // Living WebGL walkers are drawn by WalkerBatch; hits use the ellipsoid.
       const walker = WALKERS[type as WalkerType];
       const rig = walker.creature.createRig(THREE);
       rig.mesh.castShadow = true;
-      g.add(rig.container);
-      g.userData = {
+      model.add(rig.container);
+      model.userData = {
         enemyType: type,
         wings: [],
         legs: [],
@@ -259,12 +262,12 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
         animate(deltaSeconds: number, { speed = 0 }: { speed?: number } = {}) {
           if (speed > 1e-6)
             rig.pose(
-              rig.phase + (speed * deltaSeconds) / walkerStride(type as WalkerType, g.scale.x),
+              rig.phase + (speed * deltaSeconds) / walkerStride(type as WalkerType, model.scale.x),
             );
         },
       };
-      scene.add(g);
-      return g;
+      scene.add(model);
+      return model;
     }
     if ((FLYERS as Record<string, unknown>)[type]) {
       // Rigged Meshy flyers (corpses, purgatory souls, non-WebGL fallback).
@@ -276,8 +279,8 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
       // Flight cycle at time `ms` for a flyer whose roster phase is in radians.
       rig.animate = (ms: number, phase = 0) =>
         rig.pose(ms / 1000 / flyer.flight.loop + phase / TAU);
-      g.add(rig.container);
-      g.userData = {
+      model.add(rig.container);
+      model.userData = {
         enemyType: type,
         wings: [],
         legs: [],
@@ -291,16 +294,16 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
           rig.pose(rig.phase + deltaSeconds / flyer.flight.loop);
         },
       };
-      scene.add(g);
-      return g;
+      scene.add(model);
+      return model;
     }
     if (type === 'midge') {
       // Rigged Meshy midge (corpses, non-WebGL fallback). Living WebGL midges
       // are drawn by MidgeBatch; hits use the sphere, not the mesh.
       const rig = createMidgeRig(THREE);
       rig.mesh.castShadow = true;
-      g.add(rig.container);
-      g.userData = {
+      model.add(rig.container);
+      model.userData = {
         wings: [],
         legs: [],
         hitParts: [],
@@ -309,8 +312,8 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
         sphereRadius: MIDGE_SPHERE_RADIUS,
         flight: rig,
       };
-      scene.add(g);
-      return g;
+      scene.add(model);
+      return model;
     }
     if (type === 'ant' || type === 'roach') {
       const shell = ball(
@@ -319,36 +322,42 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
         0,
         type === 'roach' ? 0.55 : 0.35,
         type === 'roach' ? '#ba8850' : '#c5843b',
-        g,
+        model,
       );
       shell.scale.set(0.7, 0.45, 1.3);
-      const head = ball(0, 0, -0.55, 0.25, '#e0bc72', g),
+      const head = ball(0, 0, -0.55, 0.25, '#e0bc72', model),
         legs: THREE.Mesh[] = [];
-      if (type === 'ant') ball(0, 0, 0.5, 0.3, '#d59b4d', g);
+      if (type === 'ant') ball(0, 0, 0.5, 0.3, '#d59b4d', model);
       for (const side of [-1, 1])
-        for (let i = 0; i < 3; i++) {
+        for (let legIndex = 0; legIndex < 3; legIndex++) {
           const leg = box(
             side * 0.45,
             GROUND_LEGS.y,
-            (i - 1) * 0.3,
+            (legIndex - 1) * 0.3,
             GROUND_LEGS.length,
             GROUND_LEGS.thickness,
             0.045,
             '#382c23',
-            g,
+            model,
           );
           leg.rotation.z = side * GROUND_LEGS.tilt;
           legs.push(leg);
         }
       for (const x of [-0.12, 0.12]) {
-        const antenna = box(x, 0.06, -0.87, 0.025, 0.025, 0.5, '#49362b', g);
+        const antenna = box(x, 0.06, -0.87, 0.025, 0.025, 0.5, '#49362b', model);
         antenna.rotation.y = x * 3;
       }
-      g.userData = { wings: [], legs, hitParts: [shell, head], disposables: [], hitTolerance: 1 };
-      scene.add(g);
-      return g;
+      model.userData = {
+        wings: [],
+        legs,
+        hitParts: [shell, head],
+        disposables: [],
+        hitTolerance: 1,
+      };
+      scene.add(model);
+      return model;
     }
-    const body = ball(0, 0, 0, 0.5, '#393e2b', g);
+    const body = ball(0, 0, 0, 0.5, '#393e2b', model);
     body.scale.set(0.7, 0.7, 1.4);
     const head = ball(
       0,
@@ -360,46 +369,46 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
           midge: '#c6b96e',
         } as Record<string, string>
       )[type],
-      g,
+      model,
     );
-    const wm = new THREE.MeshStandardMaterial({
+    const wingMaterial = new THREE.MeshStandardMaterial({
       color: '#edf2d5',
       transparent: true,
       opacity: 0.55,
       side: THREE.DoubleSide,
     });
     const wings: THREE.Mesh[] = [];
-    for (const s of [-1, 1]) {
-      const w = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), wm);
-      w.scale.set(1, 0.025, 0.45);
-      w.position.set(s * 0.8, 0.15, 0);
-      g.add(w);
-      wings.push(w);
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), wingMaterial);
+      wing.scale.set(1, 0.025, 0.45);
+      wing.position.set(side * 0.8, 0.15, 0);
+      model.add(wing);
+      wings.push(wing);
     }
-    g.userData.disposables = [wm];
-    g.userData.wings = wings;
-    g.userData.hitParts = [body, head, ...wings];
-    if (type === 'midge') g.userData.sphereRadius = MIDGE_SPHERE_RADIUS;
-    scene.add(g);
-    return g;
+    model.userData.disposables = [wingMaterial];
+    model.userData.wings = wings;
+    model.userData.hitParts = [body, head, ...wings];
+    if (type === 'midge') model.userData.sphereRadius = MIDGE_SPHERE_RADIUS;
+    scene.add(model);
+    return model;
   }
   function pm(
     parent: THREE.Object3D,
-    w: number,
-    h: number,
-    d: number,
+    width: number,
+    height: number,
+    depth: number,
     color: Color,
     x = 0,
     y = 0,
     z = 0,
   ) {
-    const m = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(width, height, depth),
       new THREE.MeshStandardMaterial({ color, roughness: 0.8 }),
     );
-    m.position.set(x, y, z);
-    parent.add(m);
-    return m;
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
   }
   // Issue #111: players use the Meshy/Mixamo character, the same model and
   // animations everywhere (office, purgatory, turret seat). Nobody carries a weapon.
@@ -408,17 +417,17 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
   // everything attached to the group.
   // The second argument is no longer used (it chose the former blocky Saint Pierre).
   function humanoid(color?: Color, _unused = false, appearance?: unknown): THREE.Group {
-    const g = new THREE.Group();
+    const model = new THREE.Group();
     let character: Character;
     function wear(id: unknown) {
-      if (character) g.remove(character.container);
+      if (character) model.remove(character.container);
       character = createCharacter(THREE, id);
       character.container.scale.setScalar(LEGACY_HEIGHT / CHARACTER_HEIGHT);
-      g.add(character.container);
-      g.userData.character = character;
-      g.userData.appearance = character.appearance;
+      model.add(character.container);
+      model.userData.character = character;
+      model.userData.appearance = character.appearance;
     }
-    g.userData = {
+    model.userData = {
       setAppearance(id: unknown) {
         if (id !== character.appearance) wear(id);
       },
@@ -428,10 +437,10 @@ export function createGraphics(THREE: Three, scene: THREE.Object3D) {
       },
     };
     wear(appearance);
-    return g;
+    return model;
   }
   return {
-    mat,
+    mat: materialOf,
     box,
     cyl,
     ball,

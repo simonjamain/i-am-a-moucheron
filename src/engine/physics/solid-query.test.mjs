@@ -12,8 +12,8 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 const rotated = orientedBox(THREE, box(-30, 0, -22, 30, toWorld(3), -18), {
   x: 0,
   z: toWorld(-20),
-  c: Math.cos(0.5),
-  s: Math.sin(0.5),
+  cosine: Math.cos(0.5),
+  sine: Math.sin(0.5),
   bounds: box(toWorld(-12), 0, toWorld(-1.5), toWorld(20), toWorld(3), toWorld(1.5)),
 });
 const plain = box(toWorld(5), 0, toWorld(-8), toWorld(9), toWorld(3), toWorld(-3));
@@ -82,7 +82,7 @@ const wall = query.segment([0, ay, toWorld(-30)], [0, ay, toWorld(30)]);
 const wallRay = query.hit([0, ay, toWorld(-30)], [0, 0, 1], toWorld(60));
 assert.ok(wall && wallRay, 'a segment across the room meets a solid');
 assert.ok(
-  Math.abs(wall.t * toWorld(60) - wallRay.distance) < 1e-6,
+  Math.abs(wall.fraction * toWorld(60) - wallRay.distance) < 1e-6,
   'segment fraction = ray distance',
 );
 assert.equal(query.segment([0, ay, toWorld(-30)], [0, ay, toWorld(-30)]), null, 'empty segment');

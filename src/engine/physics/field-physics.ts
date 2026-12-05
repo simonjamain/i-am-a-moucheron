@@ -45,26 +45,33 @@ export function impactDamage(speed: number): number {
       : Math.ceil(100 * ((speed - safeImpact) / (fatalImpact - safeImpact)) ** 2);
 }
 export function stepWalkerFall(body: WalkerBody, deltaSeconds: number): void {
-  const n = Math.max(1, Math.ceil(deltaSeconds * 240)),
-    h = deltaSeconds / n,
-    f = WALKER_FALL;
-  for (let i = 0; i < n; i++) {
+  const substeps = Math.max(1, Math.ceil(deltaSeconds * 240)),
+    stepSeconds = deltaSeconds / substeps,
+    fall = WALKER_FALL;
+  for (let substep = 0; substep < substeps; substep++) {
     body.canopyInflation = Math.max(
       0,
       Math.min(
         1,
-        (body.canopyInflation || 0) + ((body.parachute ? 1 : -2) * h) / f.inflationSeconds,
+        (body.canopyInflation || 0) +
+          ((body.parachute ? 1 : -2) * stepSeconds) / fall.inflationSeconds,
       ),
     );
-    const v = body.vy,
+    const verticalSpeed = body.vy,
       free = Math.max(
-        -f.gravity,
-        Math.min(f.brake, -f.gravity * (1 - (Math.min(0, v) / f.terminal) ** 2)),
+        -fall.gravity,
+        Math.min(
+          fall.brake,
+          -fall.gravity * (1 - (Math.min(0, verticalSpeed) / fall.terminal) ** 2),
+        ),
       ),
-      brake = Math.max(-f.gravity, Math.min(f.brake, (-f.canopyTerminal - v) * 12)),
+      brake = Math.max(
+        -fall.gravity,
+        Math.min(fall.brake, (-fall.canopyTerminal - verticalSpeed) * 12),
+      ),
       inflation = body.canopyInflation,
-      next = v + (free * (1 - inflation) + brake * inflation) * h;
-    body.y += ((v + next) * h) / 2;
+      next = verticalSpeed + (free * (1 - inflation) + brake * inflation) * stepSeconds;
+    body.y += ((verticalSpeed + next) * stepSeconds) / 2;
     body.vy = next;
   }
 }

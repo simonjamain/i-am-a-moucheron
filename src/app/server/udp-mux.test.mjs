@@ -22,25 +22,28 @@ const until = async (check, timeout = 10000) => {
 };
 const peers = [];
 async function offer(base, index) {
-  const pc = new PeerConnection('mux-' + index, {
+  const connection = new PeerConnection('mux-' + index, {
     iceServers: [],
     enableIceTcp: false,
     bindAddress: '127.0.0.1',
     portRangeBegin: 25100,
     portRangeEnd: 25199,
   });
-  peers.push(pc);
-  const commands = pc.createDataChannel(COMMAND_CHANNEL, { unordered: false });
-  const motion = pc.createDataChannel(MOTION_CHANNEL, { unordered: true, maxRetransmits: 0 });
-  await until(() => pc.gatheringState() === 'complete');
+  peers.push(connection);
+  const commands = connection.createDataChannel(COMMAND_CHANNEL, { unordered: false });
+  const motion = connection.createDataChannel(MOTION_CHANNEL, {
+    unordered: true,
+    maxRetransmits: 0,
+  });
+  await until(() => connection.gatheringState() === 'complete');
   const response = await fetch(base + '/rtc/offer', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ v: PROTOCOL, sdp: pc.localDescription().sdp }),
+    body: JSON.stringify({ v: PROTOCOL, sdp: connection.localDescription().sdp }),
   });
   const answer = await response.json();
   assert.equal(response.status, 200, JSON.stringify(answer));
-  return { pc, commands, motion, sdp: answer.sdp };
+  return { connection, commands, motion, sdp: answer.sdp };
 }
 const ports = (sdp) =>
   [...sdp.matchAll(/^a=candidate:\S+\s+\d+\s+UDP\s+\d+\s+\S+\s+(\d+)/gim)].map((m) => +m[1]);
@@ -52,9 +55,9 @@ try {
   for (let index = 0; index < 3; index++) {
     const peer = await offer(base, index);
     assert.deepEqual(ports(peer.sdp), [25000], 'answer announces only the shared port');
-    peer.pc.setRemoteDescription(peer.sdp, 'answer');
+    peer.connection.setRemoteDescription(peer.sdp, 'answer');
     await until(() => peer.commands.isOpen() && peer.motion.isOpen());
-    assert.equal(peer.pc.getSelectedCandidatePair().remote.port, 25000);
+    assert.equal(peer.connection.getSelectedCandidatePair().remote.port, 25000);
     const assembler = new ReplyAssembler();
     let reply;
     peer.commands.onMessage((raw) => (reply = assembler.receive(JSON.parse(String(raw))) || reply));
@@ -76,7 +79,7 @@ try {
     'three pilots through one UDP port',
   );
 } finally {
-  for (const pc of peers.splice(0)) pc.close();
+  for (const connection of peers.splice(0)) connection.close();
   await app.close();
 }
 
@@ -93,7 +96,7 @@ try {
   assert.deepEqual(ports(sdp), [3478]);
   assert.match(sdp, /^a=candidate:\S+\s+\d+\s+UDP\s+\d+\s+203\.0\.113\.10\s+3478\s+typ host/im);
 } finally {
-  for (const pc of peers.splice(0)) pc.close();
+  for (const connection of peers.splice(0)) connection.close();
   await remapped.close();
   cleanup();
 }

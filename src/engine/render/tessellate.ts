@@ -23,24 +23,25 @@ export function tessellate(
     uv = Array.from(mesh.uv),
     normals = mesh.normals ? Array.from(mesh.normals) : null;
   let indices = Array.from(mesh.indices);
-  const length = (a: number, b: number): number =>
+  const length = (from: number, to: number): number =>
     Math.hypot(
-      (positions[3 * a] - positions[3 * b]) * axes[0],
-      (positions[3 * a + 1] - positions[3 * b + 1]) * axes[1],
-      (positions[3 * a + 2] - positions[3 * b + 2]) * axes[2],
+      (positions[3 * from] - positions[3 * to]) * axes[0],
+      (positions[3 * from + 1] - positions[3 * to + 1]) * axes[1],
+      (positions[3 * from + 2] - positions[3 * to + 2]) * axes[2],
     );
   for (let pass = 0; pass < passes; pass++) {
     const middles = new Map<string, number>();
-    const middle = (a: number, b: number): number => {
-      const key = a < b ? a + ',' + b : b + ',' + a;
+    const middle = (from: number, to: number): number => {
+      const key = from < to ? from + ',' + to : to + ',' + from;
       let found = middles.get(key);
       if (found === undefined) {
         found = positions.length / 3;
-        for (let k = 0; k < 3; k++)
-          positions.push((positions[3 * a + k] + positions[3 * b + k]) / 2);
+        for (let axis = 0; axis < 3; axis++)
+          positions.push((positions[3 * from + axis] + positions[3 * to + axis]) / 2);
         if (normals)
-          for (let k = 0; k < 3; k++) normals.push((normals[3 * a + k] + normals[3 * b + k]) / 2);
-        uv.push((uv[2 * a] + uv[2 * b]) / 2, (uv[2 * a + 1] + uv[2 * b + 1]) / 2);
+          for (let axis = 0; axis < 3; axis++)
+            normals.push((normals[3 * from + axis] + normals[3 * to + axis]) / 2);
+        uv.push((uv[2 * from] + uv[2 * to]) / 2, (uv[2 * from + 1] + uv[2 * to + 1]) / 2);
         middles.set(key, found);
       }
       return found;
@@ -48,29 +49,73 @@ export function tessellate(
     const out: number[] = [];
     let changed = false;
     for (let indexIndex = 0; indexIndex < indices.length; indexIndex += 3) {
-      const [a, b, c] = [indices[indexIndex], indices[indexIndex + 1], indices[indexIndex + 2]];
-      const ab = length(a, b) > maxEdge,
-        bc = length(b, c) > maxEdge,
-        ca = length(c, a) > maxEdge;
-      const count = +ab + +bc + +ca;
+      const [first, second, third] = [
+        indices[indexIndex],
+        indices[indexIndex + 1],
+        indices[indexIndex + 2],
+      ];
+      const splitFirst = length(first, second) > maxEdge,
+        splitSecond = length(second, third) > maxEdge,
+        splitThird = length(third, first) > maxEdge;
+      const count = +splitFirst + +splitSecond + +splitThird;
       if (!count) {
-        out.push(a, b, c);
+        out.push(first, second, third);
         continue;
       }
       changed = true;
       if (count === 3) {
-        const [mab, mbc, mca] = [middle(a, b), middle(b, c), middle(c, a)];
-        out.push(a, mab, mca, mab, b, mbc, mca, mbc, c, mab, mbc, mca);
+        const [middleFirst, middleSecond, middleThird] = [
+          middle(first, second),
+          middle(second, third),
+          middle(third, first),
+        ];
+        out.push(
+          first,
+          middleFirst,
+          middleThird,
+          middleFirst,
+          second,
+          middleSecond,
+          middleThird,
+          middleSecond,
+          third,
+          middleFirst,
+          middleSecond,
+          middleThird,
+        );
       } else if (count === 1) {
-        // Rotate so that the long edge is p-q.
-        const [p, q, r] = ab ? [a, b, c] : bc ? [b, c, a] : [c, a, b];
-        const m = middle(p, q);
-        out.push(p, m, r, m, q, r);
+        // Rotate so that the long edge is start-end.
+        const [start, end, opposite] = splitFirst
+          ? [first, second, third]
+          : splitSecond
+            ? [second, third, first]
+            : [third, first, second];
+        const split = middle(start, end);
+        out.push(start, split, opposite, split, end, opposite);
       } else {
-        // Two long edges meet at v; rotate to (v, x, y) with v-x and y-v long, x-y short.
-        const [v, x, y] = ab && bc ? [b, c, a] : bc && ca ? [c, a, b] : [a, b, c];
-        const [m1, m2] = [middle(v, x), middle(y, v)];
-        out.push(v, m1, m2, m1, x, y, m1, y, m2);
+        // Two long edges meet at `shared`: shared-following and preceding-shared are long,
+        // following-preceding short.
+        const [shared, following, preceding] =
+          splitFirst && splitSecond
+            ? [second, third, first]
+            : splitSecond && splitThird
+              ? [third, first, second]
+              : [first, second, third];
+        const [splitFollowing, splitPreceding] = [
+          middle(shared, following),
+          middle(preceding, shared),
+        ];
+        out.push(
+          shared,
+          splitFollowing,
+          splitPreceding,
+          splitFollowing,
+          following,
+          preceding,
+          splitFollowing,
+          preceding,
+          splitPreceding,
+        );
       }
     }
     indices = out;

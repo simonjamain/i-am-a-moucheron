@@ -93,7 +93,7 @@ export class UdpClient {
   incarnation: number;
   occupation: number;
   mode: string;
-  pc?: RTCPeerConnection;
+  peerConnection?: RTCPeerConnection;
   commands!: RTCDataChannel;
   motion!: RTCDataChannel;
   self?: string;
@@ -139,30 +139,33 @@ export class UdpClient {
   }
   async connect(): Promise<this> {
     if (!this.Peer) throw Error('Ce navigateur ne prend pas en charge WebRTC sur UDP.');
-    const pc = (this.pc = new this.Peer({ iceServers: [], bundlePolicy: 'max-bundle' }));
-    this.commands = pc.createDataChannel(COMMAND_CHANNEL, { ordered: true });
-    this.motion = pc.createDataChannel(MOTION_CHANNEL, MOTION_OPTIONS);
-    this.commands.onmessage = (e) => this.receiveReply(e.data);
+    const connection = (this.peerConnection = new this.Peer({
+      iceServers: [],
+      bundlePolicy: 'max-bundle',
+    }));
+    this.commands = connection.createDataChannel(COMMAND_CHANNEL, { ordered: true });
+    this.motion = connection.createDataChannel(MOTION_CHANNEL, MOTION_OPTIONS);
+    this.commands.onmessage = (event) => this.receiveReply(event.data);
     this.motion.binaryType = 'arraybuffer';
-    this.motion.onmessage = (e) => {
+    this.motion.onmessage = (event) => {
       try {
-        if (typeof e.data !== 'string') return this.receiveBatch(e.data);
-        if (e.data.length > 4096) return;
-        const m = JSON.parse(e.data);
+        if (typeof event.data !== 'string') return this.receiveBatch(event.data);
+        if (event.data.length > 4096) return;
+        const message = JSON.parse(event.data);
         if (
-          m.v !== PROTOCOL ||
-          typeof m.peer !== 'string' ||
-          !this.members.has(m.peer) ||
-          !Number.isSafeInteger(m.seq) ||
-          m.seq < 0 ||
-          m.seq <= (this.remoteSeq.get(m.peer) ?? -1) ||
-          !validMotion(m.state)
+          message.v !== PROTOCOL ||
+          typeof message.peer !== 'string' ||
+          !this.members.has(message.peer) ||
+          !Number.isSafeInteger(message.seq) ||
+          message.seq < 0 ||
+          message.seq <= (this.remoteSeq.get(message.peer) ?? -1) ||
+          !validMotion(message.state)
         )
           return;
-        this.remoteSeq.set(m.peer, m.seq);
-        this.freshAt.set(m.peer, performance.now());
+        this.remoteSeq.set(message.peer, message.seq);
+        this.freshAt.set(message.peer, performance.now());
         this.received++;
-        this.onMotion(m.peer, m.state, performance.now(), m.seq);
+        this.onMotion(message.peer, message.state, performance.now(), message.seq);
       } catch {}
     };
     // A closed data channel never reopens (the server ended the session, or the
@@ -172,12 +175,12 @@ export class UdpClient {
     // 'disconnected' is often transient in WebRTC (lost consent checks, Wi-Fi
     // hiccup) and recovers by itself. Only 'failed'/'closed', or a disconnection
     // lasting longer than the grace period, end the game connection.
-    pc.onconnectionstatechange = () => {
-      const state = pc.connectionState;
+    connection.onconnectionstatechange = () => {
+      const state = connection.connectionState;
       if (state === 'disconnected') {
         this.graceTimer ??= setTimeout(() => {
           this.graceTimer = null;
-          if (pc.connectionState === 'disconnected')
+          if (connection.connectionState === 'disconnected')
             this.fail(Error('Connexion UDP interrompue. Rechargez pour rejoindre la partie.'));
         }, this.disconnectGrace);
         return;
@@ -188,17 +191,23 @@ export class UdpClient {
         this.fail(Error('Connexion UDP interrompue. Rechargez pour rejoindre la partie.'));
     };
     try {
-      await pc.setLocalDescription(await pc.createOffer());
-      await this.gather(pc);
+      await connection.setLocalDescription(await connection.createOffer());
+      await this.gather(connection);
       const response = await this.fetcher('/rtc/offer', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         signal: AbortSignal.timeout(this.timeout),
-        body: JSON.stringify({ v: PROTOCOL, sdp: udpDescription(pc.localDescription!.sdp) }),
+        body: JSON.stringify({
+          v: PROTOCOL,
+          sdp: udpDescription(connection.localDescription!.sdp),
+        }),
       });
       const answer = await response.json();
       if (!response.ok) throw Error(answer.error || 'Serveur UDP indisponible.');
-      await pc.setRemoteDescription({ type: 'answer', sdp: udpDescription(answer.sdp) as string });
+      await connection.setRemoteDescription({
+        type: 'answer',
+        sdp: udpDescription(answer.sdp) as string,
+      });
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => {
           clearInterval(poll);
@@ -283,15 +292,15 @@ export class UdpClient {
   transmitMotion(data: string): void {
     this.motion.send(data);
   }
-  gather(pc: RTCPeerConnection): Promise<void> {
-    if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  gather(connection: RTCPeerConnection): Promise<void> {
+    if (connection.iceGatheringState === 'complete') return Promise.resolve();
     return new Promise<void>((resolve, reject) => {
       const finish = () => {
         clearTimeout(timer);
-        pc.removeEventListener('icegatheringstatechange', check);
+        connection.removeEventListener('icegatheringstatechange', check);
       };
       const check = () => {
-        if (pc.iceGatheringState === 'complete') {
+        if (connection.iceGatheringState === 'complete') {
           finish();
           resolve();
         }
@@ -300,7 +309,7 @@ export class UdpClient {
         finish();
         reject(Error('Découverte UDP impossible.'));
       }, this.timeout);
-      pc.addEventListener('icegatheringstatechange', check);
+      connection.addEventListener('icegatheringstatechange', check);
       check();
     });
   }
@@ -377,11 +386,11 @@ export class UdpClient {
   }
   observe(snapshot: UdpObservedSnapshot | null | undefined, self: string): void {
     this.self = self;
-    const p = snapshot?.pilots?.find((pilot) => pilot.id === self);
-    if (p) {
-      this.incarnation = p.incarnation;
-      this.occupation = p.occupation;
-      this.mode = p.mode;
+    const own = snapshot?.pilots?.find((pilot) => pilot.id === self);
+    if (own) {
+      this.incarnation = own.incarnation;
+      this.occupation = own.occupation;
+      this.mode = own.mode;
     }
   }
   send(state: MotionState): void {
@@ -405,10 +414,11 @@ export class UdpClient {
   }
   /** The room's pilots (snapshot `pilots`): ids, and their motion index in the batches. */
   reconcile(pilots: Iterable<string | { id: string; motionIndex?: number }>): void {
-    const list = [...pilots].map((p) => (typeof p === 'string' ? { id: p } : p));
-    this.members = new Set(list.map((p) => p.id));
-    for (const p of list)
-      if (Number.isInteger(p.motionIndex)) this.peerIds.set(p.motionIndex as number, p.id);
+    const list = [...pilots].map((pilot) => (typeof pilot === 'string' ? { id: pilot } : pilot));
+    this.members = new Set(list.map((pilot) => pilot.id));
+    for (const pilot of list)
+      if (Number.isInteger(pilot.motionIndex))
+        this.peerIds.set(pilot.motionIndex as number, pilot.id);
     for (const [index, peerId] of this.peerIds)
       if (!this.members.has(peerId)) {
         this.peerIds.delete(index);
@@ -424,16 +434,17 @@ export class UdpClient {
     return performance.now() - (this.freshAt.get(id) ?? -Infinity) < 750;
   }
   async measure(): Promise<void> {
-    if (!this.pc || this.closed) return;
-    const report = await this.pc.getStats();
+    if (!this.peerConnection || this.closed) return;
+    const report = await this.peerConnection.getStats();
     let pair: RTCIceCandidatePairStats | undefined;
-    report.forEach((s) => {
-      if (s.type === 'transport' && s.selectedCandidatePairId)
-        pair = report.get(s.selectedCandidatePairId);
+    report.forEach((stats) => {
+      if (stats.type === 'transport' && stats.selectedCandidatePairId)
+        pair = report.get(stats.selectedCandidatePairId);
     });
     if (!pair)
-      report.forEach((s) => {
-        if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) pair = s;
+      report.forEach((stats) => {
+        if (stats.type === 'candidate-pair' && stats.state === 'succeeded' && stats.nominated)
+          pair = stats;
       });
     const local = pair && report.get(pair.localCandidateId),
       remote = pair && report.get(pair.remoteCandidateId);
@@ -467,9 +478,9 @@ export class UdpClient {
     clearTimeout(this.graceTimer as Timer);
     this.graceTimer = null;
     this.protocol = '';
-    for (const p of this.pending.values()) {
-      clearTimeout(p.timer);
-      p.reject(Error(this.lastError || 'Connexion UDP fermée.'));
+    for (const request of this.pending.values()) {
+      clearTimeout(request.timer);
+      request.reject(Error(this.lastError || 'Connexion UDP fermée.'));
     }
     this.pending.clear();
     for (const awaited of this.awaitedStates)
@@ -478,6 +489,6 @@ export class UdpClient {
     this.assembler.clear();
     this.commands?.close();
     this.motion?.close();
-    this.pc?.close();
+    this.peerConnection?.close();
   }
 }

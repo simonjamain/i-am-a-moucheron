@@ -14,7 +14,7 @@ let rapier: typeof import('@dimforge/rapier3d-compat') | null = null;
 let rapierLoading: Promise<unknown> | null = null;
 export function physicsEngine() {
   rapierLoading ??= loadRapier(() => import('@dimforge/rapier3d-compat')).then(
-    (R) => (rapier = R),
+    (RAPIER) => (rapier = RAPIER),
     (error) => {
       console.warn('Physique serveur indisponible :', error?.message ?? error);
     },

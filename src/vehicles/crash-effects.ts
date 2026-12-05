@@ -127,7 +127,7 @@ export class CrashEffects {
         let point: THREE.Vector3 | null = end.y <= 0 ? new THREE.Vector3(end.x, 0, end.z) : null;
         const wall = delta.lengthSq() > 0 ? ground?.segment(start.toArray(), end.toArray()) : null;
         if (wall) {
-          const contact = start.clone().addScaledVector(delta, wall.t);
+          const contact = start.clone().addScaledVector(delta, wall.fraction);
           if (!point || contact.distanceTo(start) < point.distanceTo(start)) point = contact;
         }
         item.root.rotateZ(deltaSeconds * 1.4);

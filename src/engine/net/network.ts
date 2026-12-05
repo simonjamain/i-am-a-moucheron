@@ -45,40 +45,44 @@ interface MotionSample {
   time: number;
   captured: boolean;
 }
-const finiteArray = (v: unknown, n: number): boolean =>
-  Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 10000);
-// `s` is untrusted JSON from a peer or the server: every field is checked here.
-export function validMotion(s: any): s is MotionState {
+const finiteArray = (value: unknown, length: number): boolean =>
+  Array.isArray(value) &&
+  value.length === length &&
+  value.every((x) => Number.isFinite(x) && Math.abs(x) < 10000);
+// `state` is untrusted JSON from a peer or the server: every field is checked here.
+export function validMotion(state: any): state is MotionState {
   return (
-    !!s &&
-    finiteArray(s.p, 3) &&
-    finiteArray(s.q, 4) &&
-    Math.hypot(...s.q) > 0.5 &&
-    Math.hypot(...s.q) < 1.5 &&
-    finiteArray(s.v, 3) &&
-    Number.isFinite(s.hp) &&
-    s.hp >= 0 &&
-    s.hp <= vehicleMaxHP(s.type) &&
-    [0, 1].includes(s.wing) &&
-    [0, 1].includes(s.engine) &&
-    typeof s.fire === 'boolean' &&
-    (!s.ground ||
-      (['base', 'soul'].includes(s.ground.scene) &&
-        typeof s.ground.epoch === 'string' &&
-        s.ground.body &&
+    !!state &&
+    finiteArray(state.p, 3) &&
+    finiteArray(state.q, 4) &&
+    Math.hypot(...state.q) > 0.5 &&
+    Math.hypot(...state.q) < 1.5 &&
+    finiteArray(state.v, 3) &&
+    Number.isFinite(state.hp) &&
+    state.hp >= 0 &&
+    state.hp <= vehicleMaxHP(state.type) &&
+    [0, 1].includes(state.wing) &&
+    [0, 1].includes(state.engine) &&
+    typeof state.fire === 'boolean' &&
+    (!state.ground ||
+      (['base', 'soul'].includes(state.ground.scene) &&
+        typeof state.ground.epoch === 'string' &&
+        state.ground.body &&
         ['x', 'z', 'vx', 'vz', 'face'].every(
-          (k) => Number.isFinite(s.ground.body[k]) && Math.abs(s.ground.body[k]) < 1000000,
+          (field) =>
+            Number.isFinite(state.ground.body[field]) &&
+            Math.abs(state.ground.body[field]) < 1000000,
         ))) &&
-    (!s.soul ||
-      (['x', 'z', 'vx', 'vz', 'face'].every((k) => Number.isFinite(s.soul[k])) &&
-        Math.abs(s.soul.x) <= 10.1 &&
-        s.soul.z >= 0 &&
-        s.soul.z <= 200.1 &&
-        Math.abs(s.soul.vx) < 40 &&
-        Math.abs(s.soul.vz) < 40))
+    (!state.soul ||
+      (['x', 'z', 'vx', 'vz', 'face'].every((field) => Number.isFinite(state.soul[field])) &&
+        Math.abs(state.soul.x) <= 10.1 &&
+        state.soul.z >= 0 &&
+        state.soul.z <= 200.1 &&
+        Math.abs(state.soul.vx) < 40 &&
+        Math.abs(state.soul.vz) < 40))
   );
 }
-const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const mix = (from: number, to: number, fraction: number): number => from + (to - from) * fraction;
 /** Spherical interpolation between two orientations, along the shorter arc. */
 function slerp(from: Vector, to: Vector, fraction: number): number[] {
   const alignment = dot(from, to),
@@ -102,10 +106,10 @@ function slerp(from: Vector, to: Vector, fraction: number): number[] {
 // the measured lateness, so that drawing rarely runs past the latest sample.
 export const MOTION_DELAY_MIN_MS = 60;
 export const MOTION_DELAY_MAX_MS = 350;
-const quantile = (values: readonly number[], q: number): number => {
+const quantile = (values: readonly number[], fraction: number): number => {
   if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
+  const sorted = [...values].sort((first, second) => first - second);
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))];
 };
 export class MotionTrack {
   teleportDistance: number;
@@ -200,67 +204,80 @@ export class MotionTrack {
     const list = this.samples;
     if (!list.length) return null;
     const target = now - this.displayDelay(now);
-    let a = list[0],
-      b = list[0];
-    for (const s of list) {
-      if (s.time <= target) a = s;
-      if (s.time >= target) {
-        b = s;
+    let before = list[0],
+      after = list[0];
+    for (const candidate of list) {
+      if (candidate.time <= target) before = candidate;
+      if (candidate.time >= target) {
+        after = candidate;
         break;
       }
-      b = s;
+      after = candidate;
     }
-    if (target > b.time) {
+    if (target > after.time) {
       const latest = list.at(-1)!,
-        prev = list.at(-2) || latest,
-        dt = Math.min(0.15, Math.max(0, (target - latest.time) / 1000)),
+        previous = list.at(-2) || latest,
+        aheadSeconds = Math.min(0.15, Math.max(0, (target - latest.time) / 1000)),
         state = structuredClone(latest.state);
-      state.p = addScaled(state.p, state.v, dt);
-      if (latest.time > prev.time)
-        state.q = slerp(prev.state.q, latest.state.q, 1 + (dt * 1000) / (latest.time - prev.time));
+      state.p = addScaled(state.p, state.v, aheadSeconds);
+      if (latest.time > previous.time)
+        state.q = slerp(
+          previous.state.q,
+          latest.state.q,
+          1 + (aheadSeconds * 1000) / (latest.time - previous.time),
+        );
       if (state.ground) {
-        state.ground.body.x += state.ground.body.vx * dt;
-        state.ground.body.z += state.ground.body.vz * dt;
+        state.ground.body.x += state.ground.body.vx * aheadSeconds;
+        state.ground.body.z += state.ground.body.vz * aheadSeconds;
         if (Number.isFinite(state.ground.body.y))
-          state.ground.body.y! += (state.ground.body.vy || 0) * dt;
+          state.ground.body.y! += (state.ground.body.vy || 0) * aheadSeconds;
       }
       if (state.soul) {
-        state.soul.x = Math.max(-10, Math.min(10, state.soul.x + state.soul.vx * dt));
-        state.soul.z = Math.max(0, Math.min(200, state.soul.z + state.soul.vz * dt));
+        state.soul.x = Math.max(-10, Math.min(10, state.soul.x + state.soul.vx * aheadSeconds));
+        state.soul.z = Math.max(0, Math.min(200, state.soul.z + state.soul.vz * aheadSeconds));
       }
       return state;
     }
-    const t =
-        b.time === a.time ? 0 : Math.max(0, Math.min(1, (target - a.time) / (b.time - a.time))),
-      s = structuredClone(a.state);
-    s.p = lerp(s.p, b.state.p, t);
-    s.q = slerp(a.state.q, b.state.q, t);
-    s.v = lerp(s.v, b.state.v, t);
+    const fraction =
+        after.time === before.time
+          ? 0
+          : Math.max(0, Math.min(1, (target - before.time) / (after.time - before.time))),
+      blended = structuredClone(before.state);
+    blended.p = lerp(blended.p, after.state.p, fraction);
+    blended.q = slerp(before.state.q, after.state.q, fraction);
+    blended.v = lerp(blended.v, after.state.v, fraction);
     if (
-      s.ground &&
-      b.state.ground &&
-      s.ground.epoch === b.state.ground.epoch &&
-      s.ground.scene === b.state.ground.scene &&
-      s.ground.body.id === b.state.ground.body.id
+      blended.ground &&
+      after.state.ground &&
+      blended.ground.epoch === after.state.ground.epoch &&
+      blended.ground.scene === after.state.ground.scene &&
+      blended.ground.body.id === after.state.ground.body.id
     ) {
-      for (const k of ['x', 'z', 'vx', 'vz', 'y', 'vy'] as const)
-        if (Number.isFinite(s.ground.body[k]) && Number.isFinite(b.state.ground.body[k]))
-          s.ground.body[k] = mix(s.ground.body[k]!, b.state.ground.body[k]!, t);
+      for (const field of ['x', 'z', 'vx', 'vz', 'y', 'vy'] as const)
+        if (
+          Number.isFinite(blended.ground.body[field]) &&
+          Number.isFinite(after.state.ground.body[field])
+        )
+          blended.ground.body[field] = mix(
+            blended.ground.body[field]!,
+            after.state.ground.body[field]!,
+            fraction,
+          );
       const delta = Math.atan2(
-        Math.sin(b.state.ground.body.face - s.ground.body.face),
-        Math.cos(b.state.ground.body.face - s.ground.body.face),
+        Math.sin(after.state.ground.body.face - blended.ground.body.face),
+        Math.cos(after.state.ground.body.face - blended.ground.body.face),
       );
-      s.ground.body.face += delta * t;
+      blended.ground.body.face += delta * fraction;
     }
-    if (s.soul && b.state.soul) {
-      for (const k of ['x', 'z', 'vx', 'vz'] as const)
-        s.soul[k] = mix(s.soul[k], b.state.soul[k], t);
+    if (blended.soul && after.state.soul) {
+      for (const field of ['x', 'z', 'vx', 'vz'] as const)
+        blended.soul[field] = mix(blended.soul[field], after.state.soul[field], fraction);
       const delta = Math.atan2(
-        Math.sin(b.state.soul.face - s.soul.face),
-        Math.cos(b.state.soul.face - s.soul.face),
+        Math.sin(after.state.soul.face - blended.soul.face),
+        Math.cos(after.state.soul.face - blended.soul.face),
       );
-      s.soul.face += delta * t;
+      blended.soul.face += delta * fraction;
     }
-    return s;
+    return blended;
   }
 }

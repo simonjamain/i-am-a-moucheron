@@ -3,7 +3,7 @@
 import type { AudioTimers } from './types.ts';
 
 export function defaultTimers(): AudioTimers {
-  const g = globalThis as typeof globalThis & {
+  const scope = globalThis as typeof globalThis & {
     requestAnimationFrame?: (callback: () => void) => number;
     cancelAnimationFrame?: (handle: number) => void;
   };
@@ -11,9 +11,9 @@ export function defaultTimers(): AudioTimers {
     setInterval: (callback, ms) => setInterval(callback, ms),
     clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
   };
-  if (g.requestAnimationFrame && g.cancelAnimationFrame) {
-    const request = g.requestAnimationFrame.bind(g),
-      cancel = g.cancelAnimationFrame.bind(g);
+  if (scope.requestAnimationFrame && scope.cancelAnimationFrame) {
+    const request = scope.requestAnimationFrame.bind(scope),
+      cancel = scope.cancelAnimationFrame.bind(scope);
     timers.requestFrame = (callback) => request(callback);
     timers.cancelFrame = (handle) => cancel(handle as number);
   }

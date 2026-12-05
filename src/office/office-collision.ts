@@ -114,7 +114,7 @@ export function modelTriangles(data: PackData, model: OfficeModel): Float32Array
 export interface DecorSolid {
   model: OfficeModel;
   /** Origin of the prop and its yaw (c = cos, s = sin), Three.js convention. */
-  frame: { x: number; y: number; z: number; c: number; s: number };
+  frame: { x: number; y: number; z: number; cosine: number; sine: number };
   collider: RapierCollider;
 }
 /** Ray hit, in game metres: distance along the unit direction, point, normal. */
@@ -137,7 +137,7 @@ export interface DecorNearest {
  * metres. Built once per layout; `dispose` frees the world.
  */
 export class DecorCollision {
-  R: Rapier;
+  RAPIER: Rapier;
   world: World;
   solids: DecorSolid[] = [];
   byHandle = new Map<number, DecorSolid>();
@@ -145,9 +145,9 @@ export class DecorCollision {
   /** Trimesh data per model (physics units), shared by every copy of the decor. */
   shapes = new Map<OfficeModel, { vertices: Float32Array; indices: Uint32Array }>();
 
-  constructor(R: Rapier, data: PackData, props: readonly Prop[]) {
-    this.R = R;
-    this.world = new R.World({ x: 0, y: 0, z: 0 });
+  constructor(RAPIER: Rapier, data: PackData, props: readonly Prop[]) {
+    this.RAPIER = RAPIER;
+    this.world = new RAPIER.World({ x: 0, y: 0, z: 0 });
     const shapes = this.shapes;
     for (const prop of props) {
       if (prop.ghost || collisionShape(prop.model) === 'none') continue;
@@ -167,8 +167,8 @@ export class DecorCollision {
         x: prop.x,
         y: prop.y,
         z: prop.z,
-        c: Math.cos(prop.yaw),
-        s: Math.sin(prop.yaw),
+        cosine: Math.cos(prop.yaw),
+        sine: Math.sin(prop.yaw),
       };
       const collider = this.world.createCollider(this.colliderDesc(prop.model, frame));
       const solid: DecorSolid = { model: prop.model, frame, collider };
@@ -183,8 +183,8 @@ export class DecorCollision {
   // Fixed trimesh collider of a model at a frame (yaw only), physics units.
   private colliderDesc(model: OfficeModel, frame: DecorSolid['frame']) {
     const shape = this.shapes.get(model)!;
-    const yaw = Math.atan2(frame.s, frame.c);
-    return this.R.ColliderDesc.trimesh(shape.vertices, shape.indices)
+    const yaw = Math.atan2(frame.sine, frame.cosine);
+    return this.RAPIER.ColliderDesc.trimesh(shape.vertices, shape.indices)
       .setTranslation(toPhysics(frame.x), toPhysics(frame.y), toPhysics(frame.z))
       .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
       .setFriction(0.4);
@@ -207,8 +207,8 @@ export class DecorCollision {
     far = 1e3,
     only?: DecorSolid,
   ): DecorHit | null {
-    const R = this.R;
-    const ray = new R.Ray(
+    const RAPIER = this.RAPIER;
+    const ray = new RAPIER.Ray(
       { x: toPhysics(origin[0]), y: toPhysics(origin[1]), z: toPhysics(origin[2]) },
       { x: direction[0], y: direction[1], z: direction[2] },
     );
@@ -312,10 +312,10 @@ export class DecorCollision {
 
   /** True when no decor triangle lies in the footprint's headroom above `y`. */
   clear(query: FootprintQuery, y: number): boolean {
-    const R = this.R;
+    const RAPIER = this.RAPIER;
     const gap = query.rugged ? RUGGED_GAP : HEADROOM_GAP;
     const half = (query.height - (gap - HEADROOM_GAP)) / 2;
-    const shape = new R.Cuboid(
+    const shape = new RAPIER.Cuboid(
       toPhysics(query.rx),
       toPhysics(half - HEADROOM_GAP / 2),
       toPhysics(query.rz),
@@ -335,12 +335,12 @@ export class DecorCollision {
 
   /** True when a sphere (game metres) touches a decor triangle. */
   touches(centre: readonly number[], radius: number): boolean {
-    const R = this.R;
+    const RAPIER = this.RAPIER;
     let hit = false;
     this.world.intersectionsWithShape(
       { x: toPhysics(centre[0]), y: toPhysics(centre[1]), z: toPhysics(centre[2]) },
       { x: 0, y: 0, z: 0, w: 1 },
-      new R.Ball(toPhysics(radius)),
+      new RAPIER.Ball(toPhysics(radius)),
       () => {
         hit = true;
         return false;
@@ -373,10 +373,14 @@ export function solidTriangles(data: PackData, solid: DecorSolid): Float32Array 
     out = new Float32Array(coordinates.length);
   for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 3) {
     out[coordinateIndex] =
-      frame.x + frame.c * coordinates[coordinateIndex] + frame.s * coordinates[coordinateIndex + 2];
+      frame.x +
+      frame.cosine * coordinates[coordinateIndex] +
+      frame.sine * coordinates[coordinateIndex + 2];
     out[coordinateIndex + 1] = frame.y + coordinates[coordinateIndex + 1];
     out[coordinateIndex + 2] =
-      frame.z - frame.s * coordinates[coordinateIndex] + frame.c * coordinates[coordinateIndex + 2];
+      frame.z -
+      frame.sine * coordinates[coordinateIndex] +
+      frame.cosine * coordinates[coordinateIndex + 2];
   }
   return out;
 }

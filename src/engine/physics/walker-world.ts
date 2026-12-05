@@ -39,17 +39,17 @@ const SKIN = 0.1; // share of `hover` kept as the controller's contact offset
  */
 export class WalkerWorld {
   private physics: PhysicsWorld;
-  private R: Rapier;
+  private RAPIER: Rapier;
   private controller: KinematicCharacterController | null = null;
   private collider: RapierCollider | null = null;
   private key = '';
   private lastDecor: Decor | undefined;
   private ray: InstanceType<Rapier['Ray']>;
 
-  constructor(R: Rapier) {
-    this.R = R;
-    this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
-    this.physics = new PhysicsWorld(R, { gravity: 0, floorHalf: FLOOR_HALF });
+  constructor(RAPIER: Rapier) {
+    this.RAPIER = RAPIER;
+    this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    this.physics = new PhysicsWorld(RAPIER, { gravity: 0, floorHalf: FLOOR_HALF });
     // Fills the broad phase with the floor, so queries see it from the first step.
     this.physics.world.step();
   }
@@ -73,14 +73,14 @@ export class WalkerWorld {
   private ensure(shape: WalkerShape): RapierCollider {
     const key = [shape.radius, shape.height, shape.hover, shape.step].join(',');
     if (this.collider && key === this.key) return this.collider;
-    const R = this.R,
+    const RAPIER = this.RAPIER,
       world = this.physics.world;
     if (this.collider) world.removeCollider(this.collider, false);
     if (this.controller) world.removeCharacterController(this.controller);
     const skin = shape.hover * SKIN,
       radius = toPhysics(shape.radius),
       half = Math.max(0.001, toPhysics(shape.height) / 2 - radius);
-    this.collider = world.createCollider(R.ColliderDesc.capsule(half, radius));
+    this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(half, radius));
     this.controller = world.createCharacterController(toPhysics(skin));
     this.controller.setUp({ x: 0, y: 1, z: 0 });
     this.controller.setSlideEnabled(true);
@@ -127,15 +127,15 @@ export class WalkerWorld {
       y: toPhysics(delta.y),
       z: toPhysics(delta.z),
     });
-    const m = controller.computedMovement(),
-      dy = toWorld(m.y);
+    const movement = controller.computedMovement(),
+      dropY = toWorld(movement.y);
     // Falling, the ground is under the feet only when it stopped the descent: the controller's own
     // flag already holds a step above it.
-    const blocked = delta.y < 0 && dy - delta.y > shape.hover * 0.01;
+    const blocked = delta.y < 0 && dropY - delta.y > shape.hover * 0.01;
     return {
-      x: from.x + toWorld(m.x),
-      y: from.y + dy,
-      z: from.z + toWorld(m.z),
+      x: from.x + toWorld(movement.x),
+      y: from.y + dropY,
+      z: from.z + toWorld(movement.z),
       grounded: snap ? controller.computedGrounded() : blocked,
     };
   }

@@ -106,7 +106,7 @@ interface Hitbox {
  */
 export class InsectHitboxes {
   private THREE: Three;
-  private R: Rapier;
+  private RAPIER: Rapier;
   private world: World;
   private boxes = new Map<InsectId, Hitbox>();
   private ids = new Map<number, InsectId>();
@@ -119,12 +119,12 @@ export class InsectHitboxes {
   private worldScale: THREE.Vector3;
   private worldCentre: THREE.Vector3;
 
-  constructor(THREE: Three, R: Rapier) {
+  constructor(THREE: Three, RAPIER: Rapier) {
     this.THREE = THREE;
-    this.R = R;
-    this.world = new R.World({ x: 0, y: 0, z: 0 });
+    this.RAPIER = RAPIER;
+    this.world = new RAPIER.World({ x: 0, y: 0, z: 0 });
     this.world.timestep = 1 / 60;
-    this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+    this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
     // A capsule stands along Y; these turn it onto a model axis.
     const up = new THREE.Vector3(0, 1, 0);
     this.axes = {
@@ -220,7 +220,7 @@ export class InsectHitboxes {
     const found = this.world.intersectionWithShape(
       { x: toPhysics(point.x), y: toPhysics(point.y), z: toPhysics(point.z) },
       { x: 0, y: 0, z: 0, w: 1 },
-      new this.R.Ball(Math.max(1e-6, toPhysics(padding))),
+      new this.RAPIER.Ball(Math.max(1e-6, toPhysics(padding))),
     );
     return found ? (this.ids.get(found.handle) ?? null) : null;
   }
@@ -232,7 +232,7 @@ export class InsectHitboxes {
     this.world.intersectionsWithShape(
       at,
       { x: 0, y: 0, z: 0, w: 1 },
-      new this.R.Ball(Math.max(1e-6, toPhysics(radius))),
+      new this.RAPIER.Ball(Math.max(1e-6, toPhysics(radius))),
       (collider) => {
         const id = this.ids.get(collider.handle);
         const projection = collider.projectPoint(at, true);
@@ -276,8 +276,8 @@ export class InsectHitboxes {
     const shape = declaredShape(model) ?? fitShape(this.THREE, model);
     const desc =
       shape.halfHeight > 0
-        ? this.R.ColliderDesc.capsule(1e-3, 1e-3)
-        : this.R.ColliderDesc.ball(1e-3);
+        ? this.RAPIER.ColliderDesc.capsule(1e-3, 1e-3)
+        : this.RAPIER.ColliderDesc.ball(1e-3);
     const collider = this.world.createCollider(desc);
     return { model, shape, collider, size: 0, enabled: true };
   }

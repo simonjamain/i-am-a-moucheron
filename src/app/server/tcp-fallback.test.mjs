@@ -71,27 +71,30 @@ try {
   assert.equal(health.tcpFallback, true);
 
   // A native UDP player of the same room: motion crosses both transports.
-  const pc = new PeerConnection('udp-peer', {
+  const connection = new PeerConnection('udp-peer', {
     iceServers: [],
     enableIceTcp: false,
     bindAddress: '127.0.0.1',
     portRangeBegin: 26100,
     portRangeEnd: 26149,
   });
-  natives.push(pc);
-  const commands = pc.createDataChannel(COMMAND_CHANNEL, { unordered: false });
-  const motion = pc.createDataChannel(MOTION_CHANNEL, { unordered: true, maxRetransmits: 0 });
+  natives.push(connection);
+  const commands = connection.createDataChannel(COMMAND_CHANNEL, { unordered: false });
+  const motion = connection.createDataChannel(MOTION_CHANNEL, {
+    unordered: true,
+    maxRetransmits: 0,
+  });
   let udpBatches = 0;
   motion.onMessage((raw) => typeof raw !== 'string' && udpBatches++);
-  await until(() => pc.gatheringState() === 'complete');
+  await until(() => connection.gatheringState() === 'complete');
   const offer = await (
     await fetch('http://' + host + '/rtc/offer', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ v: PROTOCOL, sdp: pc.localDescription().sdp }),
+      body: JSON.stringify({ v: PROTOCOL, sdp: connection.localDescription().sdp }),
     })
   ).json();
-  pc.setRemoteDescription(offer.sdp, 'answer');
+  connection.setRemoteDescription(offer.sdp, 'answer');
   await until(() => commands.isOpen() && motion.isOpen());
   const assembler = new ReplyAssembler();
   let reply, joinReply;

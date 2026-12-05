@@ -83,22 +83,22 @@ export class ReplyAssembler {
       packet.data.length > CHUNK_BYTES
     )
       throw Error('Réponse réseau invalide.');
-    let m = this.messages.get(packet.id);
-    if (!m) {
+    let message = this.messages.get(packet.id);
+    if (!message) {
       if (this.messages.size >= 32) throw Error('Trop de réponses incomplètes.');
-      this.messages.set(packet.id, (m = { count: packet.count, parts: new Map(), size: 0 }));
+      this.messages.set(packet.id, (message = { count: packet.count, parts: new Map(), size: 0 }));
     }
-    if (m.count !== packet.count) throw Error('Réponse réseau incohérente.');
-    if (!m.parts.has(packet.part)) {
-      m.parts.set(packet.part, packet.data);
-      m.size += packet.data.length;
+    if (message.count !== packet.count) throw Error('Réponse réseau incohérente.');
+    if (!message.parts.has(packet.part)) {
+      message.parts.set(packet.part, packet.data);
+      message.size += packet.data.length;
     }
-    if (m.size > MAX_REPLY_BYTES) throw Error('Réponse réseau trop volumineuse.');
-    if (m.parts.size !== m.count) return null;
+    if (message.size > MAX_REPLY_BYTES) throw Error('Réponse réseau trop volumineuse.');
+    if (message.parts.size !== message.count) return null;
     this.messages.delete(packet.id);
-    const parts = m.parts;
+    const parts = message.parts;
     const reply: Reply = JSON.parse(
-      Array.from({ length: m.count }, (_, i) => parts.get(i)).join(''),
+      Array.from({ length: message.count }, (_, partIndex) => parts.get(partIndex)).join(''),
     );
     // Room states arrive only pushed, decoded in the order the server sent them against the
     // connection's differential baseline; replies carry no snapshot.

@@ -5,16 +5,17 @@
 // tells the other players. This module is the shared simulation, moved from the
 // server unchanged; it works on a `world` view supplied by the caller:
 //
-//   solidSegment(a, b)     first solid met by the step a→b: { t, normal } or null (boxes and
-//                          prop triangles, see SolidQuery)
-//   solidNearest(p, r)     distance to the nearest solid within r, or null (proximity fuses)
-//   frames(time)           enemy samples indexed like `roster` ([] outside combat)
-//   roster, killed(i)      enemy profiles and already defeated indices
-//   vehicles               [{ id, type, state: { p, q, hp } }]
-//   players                [{ id, p }] alive players outside vehicles
-//   equipment              [{ x, y, z }] ground equipment (proximity fuse)
-//   guidance(projectile)   missile direction, or null when not guided
-//   missileLost(projectile) true when the launching helicopter is gone
+//   solidSegment(from, to)      first solid met by the step from→to: { fraction, normal } or
+//                               null (boxes and prop triangles, see SolidQuery)
+//   solidNearest(point, radius) distance to the nearest solid within radius, or null
+//                               (proximity fuses)
+//   frames(time)                enemy samples indexed like `roster` ([] outside combat)
+//   roster, killed(index)       enemy profiles and already defeated indices
+//   vehicles                    [{ id, type, state: { p, q, hp } }]
+//   players                     [{ id, p }] alive players outside vehicles
+//   equipment                   [{ x, y, z }] ground equipment (proximity fuse)
+//   guidance(projectile)        missile direction, or null when not guided
+//   missileLost(projectile)     true when the launching helicopter is gone
 import { MAP, enemySizeFactor, INSECT_SCALE, MIDGE_SPHERE_RADIUS } from '../common/scale.ts';
 import { AP_PIERCE_KEEP, HEAVY, heavyDamage } from './armament.ts';
 import { VEHICLES } from '../vehicles/fleet.ts';
@@ -49,7 +50,7 @@ export interface HeavyVehicle {
 }
 /** The caller's view of the room (see the header comment). */
 export interface HeavyWorld {
-  solidSegment?: (from: Vector, to: Vector) => { t: number; normal?: number[] } | null;
+  solidSegment?: (from: Vector, to: Vector) => { fraction: number; normal?: number[] } | null;
   solidNearest?: (point: Vector, radius: number) => number | null;
   frames: (time: number, projectile: HeavyProjectile) => readonly (HeavyFrame | null | undefined)[];
   roster: readonly ({ type: string; size: number } | undefined)[];
@@ -179,7 +180,7 @@ export function stepHeavy(
     };
     // Boxes and the props' real triangles (a ray along the step, like any bullet).
     const wall = world.solidSegment?.(stepStart, stepEnd) ?? null;
-    if (wall) consider(wall.t, { solid: true, normal: wall.normal });
+    if (wall) consider(wall.fraction, { solid: true, normal: wall.normal });
     if (stepEnd[1] <= 0)
       consider(stepStart[1] / Math.max(1e-12, stepStart[1] - stepEnd[1]), {
         solid: true,
@@ -375,7 +376,7 @@ function stepProximity(
     // Boxes and props, on their real surfaces: a ray along the step is a contact (inert
     // before arming); once armed, the fuse waits for the closest approach inside the
     // radius, so it fires as the shell moves away. The floor is the plane y = 0.
-    const touch = world.solidSegment?.(stepStart, stepEnd)?.t ?? null;
+    const touch = world.solidSegment?.(stepStart, stepEnd)?.fraction ?? null;
     const flat = stepEnd[1] <= 0 ? stepStart[1] / Math.max(1e-12, stepStart[1] - stepEnd[1]) : null;
     for (const contact of [touch, flat])
       if (contact !== null && (!armed || contact < armed.fraction - 1e-12))
@@ -512,7 +513,7 @@ export function heavyImpact(
     const distance = Math.hypot(...subtract(point, position));
     if (distance > profile.radius * (projectile.radiusFactor || 1)) return 0;
     const wall = world.solidSegment?.(add(point, [0, MAP.metres(0.05), 0]), position);
-    const obstructed = !!wall && wall.t > 0.001 && wall.t < 0.999;
+    const obstructed = !!wall && wall.fraction > 0.001 && wall.fraction < 0.999;
     return obstructed
       ? 0
       : heavyDamage(weapon, distance, projectile.bonus, projectile.radiusFactor || 1);

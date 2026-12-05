@@ -44,8 +44,8 @@ let GENERATIONS = new Uint16Array(slotCount);
 export const idOf = (slot: number): Entity => ((GENERATIONS[slot] << SLOT_BITS) | slot) >>> 0;
 
 /** Index of an entity in the component arrays. A raw id with a generation is out of range. */
-export const slotOf = (e: Entity): number => e & SLOT_MASK;
-export const generationOf = (e: Entity): number => e >>> SLOT_BITS;
+export const slotOf = (entity: Entity): number => entity & SLOT_MASK;
+export const generationOf = (entity: Entity): number => entity >>> SLOT_BITS;
 
 export type NumberArray =
   | Float64Array
@@ -78,22 +78,22 @@ export class Field {
     grown.set(this.array);
     this.array = grown;
   }
-  get(e: Entity): number {
-    return this.array[e & SLOT_MASK];
+  get(entity: Entity): number {
+    return this.array[entity & SLOT_MASK];
   }
-  set(e: Entity, value: number): void {
-    this.array[e & SLOT_MASK] = value;
+  set(entity: Entity, value: number): void {
+    this.array[entity & SLOT_MASK] = value;
   }
 }
 
 /** A reference outside the arrays (a Rapier rig, a mesh): kept by slot, never serialized. */
 export class Refs<T> {
   readonly array: (T | undefined)[] = [];
-  get(e: Entity): T | undefined {
-    return this.array[e & SLOT_MASK];
+  get(entity: Entity): T | undefined {
+    return this.array[entity & SLOT_MASK];
   }
-  set(e: Entity, value: T | undefined): void {
-    this.array[e & SLOT_MASK] = value;
+  set(entity: Entity, value: T | undefined): void {
+    this.array[entity & SLOT_MASK] = value;
   }
 }
 
@@ -101,7 +101,7 @@ export type Schema = Readonly<Record<string, ArrayType>>;
 export type Component<S extends Schema = Schema> = { readonly [K in keyof S]: Field } & {
   readonly name: string;
   /** Clears the entity's values: a reused slot keeps those of its former occupant. */
-  clear(e: Entity): void;
+  clear(entity: Entity): void;
 };
 
 /** A component: one dense array per field. The object itself is the bitECS component. */
@@ -113,8 +113,8 @@ export function defineComponent<S extends Schema>(name: string, schema: S): Comp
   return Object.freeze({
     ...fields,
     name,
-    clear(e: Entity): void {
-      const slot = e & SLOT_MASK;
+    clear(entity: Entity): void {
+      const slot = entity & SLOT_MASK;
       for (const field of list) field.array[slot] = 0;
     },
   });
@@ -148,72 +148,74 @@ export function createGameWorld(capacity = MAX_SLOTS): GameWorld {
   return { ecs: createWorld(INDEX), capacity, size: 0 };
 }
 
-export function spawn(w: GameWorld): Entity {
-  if (w.size >= w.capacity) throw RangeError(`ECS: world full (${w.capacity} entities)`);
-  const slot = addEntity(w.ecs);
+export function spawn(world: GameWorld): Entity {
+  if (world.size >= world.capacity)
+    throw RangeError(`ECS: world full (${world.capacity} entities)`);
+  const slot = addEntity(world.ecs);
   if (slot >= MAX_SLOTS) {
-    removeEntity(w.ecs, slot);
+    removeEntity(world.ecs, slot);
     throw RangeError(`ECS: no free slot in the process (${MAX_SLOTS})`);
   }
   if (slot >= slotCount) growSlots(slot);
-  w.size++;
+  world.size++;
   return idOf(slot);
 }
 
 /** False for an id whose slot was freed or reused since (the generation differs). */
-export const alive = (w: GameWorld, e: Entity): boolean =>
-  entityExists(w.ecs, e & SLOT_MASK) && GENERATIONS[e & SLOT_MASK] === generationOf(e);
+export const alive = (world: GameWorld, entity: Entity): boolean =>
+  entityExists(world.ecs, entity & SLOT_MASK) &&
+  GENERATIONS[entity & SLOT_MASK] === generationOf(entity);
 
-export function despawn(w: GameWorld, e: Entity): void {
-  if (!alive(w, e)) return;
-  const slot = e & SLOT_MASK;
-  removeEntity(w.ecs, slot);
+export function despawn(world: GameWorld, entity: Entity): void {
+  if (!alive(world, entity)) return;
+  const slot = entity & SLOT_MASK;
+  removeEntity(world.ecs, slot);
   GENERATIONS[slot] = (GENERATIONS[slot] + 1) & GENERATION_MASK;
-  w.size--;
+  world.size--;
 }
 
 /**
  * Despawns every entity of the world (a room closes): the slots go back to the process, which
  * all worlds share.
  */
-export function clear(w: GameWorld): void {
-  for (const slot of [...getAllEntities(w.ecs)]) despawn(w, idOf(slot));
+export function clear(world: GameWorld): void {
+  for (const slot of [...getAllEntities(world.ecs)]) despawn(world, idOf(slot));
 }
 
 /** Adds a component with cleared values, then the given ones. */
 export function attach<S extends Schema>(
-  w: GameWorld,
-  e: Entity,
+  world: GameWorld,
+  entity: Entity,
   component: Component<S>,
   values: Partial<Record<keyof S, number>> = {},
 ): void {
-  component.clear(e);
-  for (const key in values) (component[key] as Field).set(e, values[key] as number);
-  addComponent(w.ecs, e & SLOT_MASK, component);
+  component.clear(entity);
+  for (const key in values) (component[key] as Field).set(entity, values[key] as number);
+  addComponent(world.ecs, entity & SLOT_MASK, component);
 }
 
-export function tag(w: GameWorld, e: Entity, t: object): void {
-  addComponent(w.ecs, e & SLOT_MASK, t);
+export function tag(world: GameWorld, entity: Entity, marker: object): void {
+  addComponent(world.ecs, entity & SLOT_MASK, marker);
 }
 
 /** Removes a component or a tag: queries no longer see it, its values stay unread. */
-export function detach(w: GameWorld, e: Entity, component: object): void {
-  removeComponent(w.ecs, e & SLOT_MASK, component);
+export function detach(world: GameWorld, entity: Entity, component: object): void {
+  removeComponent(world.ecs, entity & SLOT_MASK, component);
 }
 
-export const has = (w: GameWorld, e: Entity, component: object): boolean =>
-  hasComponent(w.ecs, e & SLOT_MASK, component);
+export const has = (world: GameWorld, entity: Entity, component: object): boolean =>
+  hasComponent(world.ecs, entity & SLOT_MASK, component);
 
 /**
  * Slots of the entities with every term (bitECS `query`), without allocation: what systems
  * iterate. Fields and refs read a slot like an id. Do not keep the result across changes.
  */
-export const slots = (w: GameWorld, terms: QueryTerm[]): readonly number[] =>
-  query(w.ecs, terms) as unknown as readonly number[];
+export const slots = (world: GameWorld, terms: QueryTerm[]): readonly number[] =>
+  query(world.ecs, terms) as unknown as readonly number[];
 
 /** Ids of the entities with every term (a new array). */
-export const entities = (w: GameWorld, terms: QueryTerm[]): Entity[] =>
-  Array.from(slots(w, terms), idOf);
+export const entities = (world: GameWorld, terms: QueryTerm[]): Entity[] =>
+  Array.from(slots(world, terms), idOf);
 
 // ------------------------------------------------------------------- systems
 /** Order of a frame (or of a server tick); a system runs in its phase, in order of addition. */
@@ -228,17 +230,17 @@ export const PHASES = [
 ] as const;
 export type Phase = (typeof PHASES)[number];
 /** A system is a function; one with state of its own closes over it. */
-export type System<C> = (w: GameWorld, deltaSeconds: number, context: C) => void;
+export type System<C> = (world: GameWorld, deltaSeconds: number, context: C) => void;
 
 export class Schedule<C> {
-  private readonly phases = new Map<Phase, System<C>[]>(PHASES.map((p) => [p, []]));
+  private readonly phases = new Map<Phase, System<C>[]>(PHASES.map((phase) => [phase, []]));
   add(phase: Phase, system: System<C>): this {
     this.phases.get(phase)!.push(system);
     return this;
   }
-  run(w: GameWorld, deltaSeconds: number, context: C): void {
+  run(world: GameWorld, deltaSeconds: number, context: C): void {
     for (const systems of this.phases.values())
-      for (const system of systems) system(w, deltaSeconds, context);
+      for (const system of systems) system(world, deltaSeconds, context);
   }
 }
 
@@ -250,32 +252,32 @@ export class Schedule<C> {
 export class NetIds {
   private readonly toLocal = new Map<number, Entity>();
   private readonly toNet = new Map<Entity, number>();
-  private readonly waiting = new Map<number, ((e: Entity) => void)[]>();
+  private readonly waiting = new Map<number, ((entity: Entity) => void)[]>();
 
-  bind(net: number, e: Entity): void {
-    this.toLocal.set(net, e);
-    this.toNet.set(e, net);
+  bind(net: number, entity: Entity): void {
+    this.toLocal.set(net, entity);
+    this.toNet.set(entity, net);
     const callbacks = this.waiting.get(net);
     if (!callbacks) return;
     this.waiting.delete(net);
-    for (const callback of callbacks) callback(e);
+    for (const callback of callbacks) callback(entity);
   }
   unbind(net: number): void {
-    const e = this.toLocal.get(net);
-    if (e !== undefined) this.toNet.delete(e);
+    const entity = this.toLocal.get(net);
+    if (entity !== undefined) this.toNet.delete(entity);
     this.toLocal.delete(net);
     this.waiting.delete(net);
   }
   local(net: number): Entity | undefined {
     return this.toLocal.get(net);
   }
-  net(e: Entity): number | undefined {
-    return this.toNet.get(e);
+  net(entity: Entity): number | undefined {
+    return this.toNet.get(entity);
   }
   /** Calls back now if the entity is known, otherwise once it is bound. */
-  resolve(net: number, callback: (e: Entity) => void): void {
-    const e = this.toLocal.get(net);
-    if (e !== undefined) return callback(e);
+  resolve(net: number, callback: (entity: Entity) => void): void {
+    const entity = this.toLocal.get(net);
+    if (entity !== undefined) return callback(entity);
     const list = this.waiting.get(net);
     if (list) list.push(callback);
     else this.waiting.set(net, [callback]);
@@ -307,9 +309,9 @@ export class FixedStep {
     );
     this.last = now;
     // The epsilon absorbs float error on whole multiples of the step.
-    const n = Math.floor(this.pending / this.step + 1e-9);
-    this.pending = Math.max(0, this.pending - n * this.step);
-    return n;
+    const steps = Math.floor(this.pending / this.step + 1e-9);
+    this.pending = Math.max(0, this.pending - steps * this.step);
+    return steps;
   }
   /** Time already gathered toward the next step: the last step due ended this long ago. */
   get pendingSeconds(): number {

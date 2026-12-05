@@ -13,7 +13,8 @@ export interface Candidate {
 export type Target = 'real' | 'virtual' | 'ended';
 
 /** Where a candidate goes when it does not get (or keep) a voice. */
-export const withoutVoice = (c: Candidate): Target => (c.loop ? 'virtual' : 'ended');
+export const withoutVoice = (candidate: Candidate): Target =>
+  candidate.loop ? 'virtual' : 'ended';
 
 /**
  * Returns the target state of every candidate: the `slots` best scores get a
@@ -25,12 +26,14 @@ export function schedule(
   slots: number,
   minScore: number,
 ): Map<Candidate, Target> {
-  const rank = (c: Candidate) => (c.score > minScore ? c.score : -Infinity);
-  candidates.sort((a, b) => {
-    const ra = rank(a),
-      rb = rank(b);
-    if (ra !== rb) return rb - ra;
-    return (a.state === 'real' ? 0 : 1) - (b.state === 'real' ? 0 : 1) || a.id - b.id;
+  const rank = (candidate: Candidate) => (candidate.score > minScore ? candidate.score : -Infinity);
+  candidates.sort((first, second) => {
+    const firstRank = rank(first),
+      secondRank = rank(second);
+    if (firstRank !== secondRank) return secondRank - firstRank;
+    return (
+      (first.state === 'real' ? 0 : 1) - (second.state === 'real' ? 0 : 1) || first.id - second.id
+    );
   });
   const targets = new Map<Candidate, Target>();
   let used = 0;

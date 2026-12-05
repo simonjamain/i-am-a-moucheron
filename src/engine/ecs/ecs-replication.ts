@@ -56,19 +56,19 @@ export class DeltaSender {
   }
 
   /** The entities' differences from the acknowledged state; empty when nothing differs. */
-  encode(list: Iterable<{ net: number; e: Entity }>): { seq: number; bytes: ArrayBuffer } {
+  encode(list: Iterable<{ net: number; entity: Entity }>): { seq: number; bytes: ArrayBuffer } {
     const seq = ++this.seq,
       view = this.view,
       fields = this.fields,
       carried = new Map<number, Float64Array>();
     let offset = HEADER,
       count = 0;
-    for (const { net, e } of list) {
+    for (const { net, entity } of list) {
       const base = this.baseline.get(net)?.values;
       const values = new Float64Array(fields.length);
       let mask = 0;
       for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex++) {
-        values[fieldIndex] = onWire(fields[fieldIndex].kind, fields[fieldIndex].field.get(e));
+        values[fieldIndex] = onWire(fields[fieldIndex].kind, fields[fieldIndex].field.get(entity));
         if (!base || base[fieldIndex] !== values[fieldIndex]) mask |= 1 << fieldIndex;
       }
       if (!mask) continue;
@@ -126,14 +126,14 @@ export function applyDelta(
     count = view.getUint16(4, true),
     changed: number[] = [];
   let offset = HEADER;
-  for (let n = 0; n < count; n++) {
+  for (let entryIndex = 0; entryIndex < count; entryIndex++) {
     const net = view.getUint32(offset, true),
       mask = view.getUint16(offset + 4, true);
     offset += ENTRY;
-    const e = ids.local(net) ?? local(net);
+    const entity = ids.local(net) ?? local(net);
     for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex++)
       if (mask & (1 << fieldIndex)) {
-        fields[fieldIndex].field.set(e, read(view, offset, fields[fieldIndex].kind));
+        fields[fieldIndex].field.set(entity, read(view, offset, fields[fieldIndex].kind));
         offset += SIZE[fields[fieldIndex].kind];
       }
     changed.push(net);
