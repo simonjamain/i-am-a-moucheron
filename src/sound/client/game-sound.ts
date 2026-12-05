@@ -102,6 +102,22 @@ export class GameSound {
     this.applyVolume();
     if (this.muted) this.clear();
   }
+  /**
+   * Follows the page: opens on the first gesture (pointer or key) while the tab is shown,
+   * falls silent while it is hidden, closes when it is left.
+   */
+  followPage(page: Document) {
+    for (const eventType of ['pointerdown', 'keydown'])
+      addEventListener(
+        eventType,
+        () => {
+          if (!page.hidden) this.unlock();
+        },
+        { capture: true },
+      );
+    page.addEventListener('visibilitychange', () => this.visibility(page.hidden));
+    addEventListener('pagehide', () => this.close());
+  }
   visibility(hidden: boolean) {
     this.hidden = hidden;
     this.applyVolume();
