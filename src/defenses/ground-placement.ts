@@ -1,4 +1,4 @@
-import { GROUND_BOUNDS, groundCommand } from './ground-defense-state.ts';
+import { GROUND_BOUNDS, groundBuild, groundCommand } from './ground-defense-state.ts';
 import type {
   GroundCommand,
   GroundDefenseSnapshot,
@@ -117,7 +117,8 @@ export function groundPlacement({
   )
     return { error: 'Visez une surface proche au sol.' };
   const center: [number, number] = [aim.x, aim.z];
-  if (['barricade', 'sticky'].includes(mode)) {
+  const build = groundBuild(mode);
+  if (build?.traced) {
     if (!anchor) return { center, startOnly: true };
     if (Math.hypot(center[0] - anchor[0], center[1] - anchor[1]) < 0.002)
       return { center, error: 'Visez la fin du mur, à distance du début.' };
@@ -127,7 +128,7 @@ export function groundPlacement({
     const target = nearestStructure(defense, center, 0.035);
     if (!target) return { center, error: 'Visez une construction proche devant vous.' };
     command = { action: mode, id: target.id };
-  } else if (['sugar', 'sentry', 'gatling', 'antitank'].includes(mode))
+  } else if (build && !build.traced)
     command = { action: 'build', kind: mode, a: center, angle: rotation };
   else
     command =
