@@ -359,7 +359,7 @@ function cloudMaterial(
     exp,
     pow,
   } = tsl(THREE);
-  const { hash3, fbm, hg } = cloudNodes(THREE);
+  const { hash3, fbm, henyeyGreenstein: hg } = cloudNodes(THREE);
   const sunDir = uniform(sunLocal);
   const density = uniform(1.6);
   const fade = uniform(1);

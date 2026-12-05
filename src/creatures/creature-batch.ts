@@ -99,7 +99,7 @@ export async function prepareCreatureVat(
     budgetMs = 4,
   }: PrepareVatOptions = {},
 ): Promise<CreatureVat> {
-  async function drain<R>(steps: Generator<unknown, R, unknown>): Promise<R> {
+  async function drain<Result>(steps: Generator<unknown, Result, unknown>): Promise<Result> {
     let since = performance.now();
     while (true) {
       const result = steps.next();

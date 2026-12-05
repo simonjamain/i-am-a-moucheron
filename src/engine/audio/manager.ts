@@ -49,7 +49,7 @@ interface LogicalSound {
 }
 
 const noop: Stop = () => {};
-const clamp01 = (v: number) => Math.max(0, Math.min(1, Number(v) || 0));
+const clamp01 = (value: number) => Math.max(0, Math.min(1, Number(value) || 0));
 
 type ContextConstructor = new (options?: AudioContextOptions) => AudioContext;
 
@@ -102,7 +102,7 @@ export function createAudioManager<const C extends Catalog>(
     ? new Promise<void>((resolve) => (resolveReady = resolve))
     : Promise.resolve();
   const loaded = (def: SoundDef<unknown>) =>
-    !def.preload || def.preload.every((u) => buffers.has(u));
+    !def.preload || def.preload.every((url) => buffers.has(url));
 
   function preload(context: AudioContext) {
     if (preloading || !preloadUrls.length) return;
@@ -137,8 +137,9 @@ export function createAudioManager<const C extends Catalog>(
         ctx = source;
         ownsContext = false;
       } else {
-        const g = globalThis as typeof globalThis & { webkitAudioContext?: ContextConstructor };
-        const Context: ContextConstructor | undefined = g.AudioContext ?? g.webkitAudioContext;
+        const scope = globalThis as typeof globalThis & { webkitAudioContext?: ContextConstructor };
+        const Context: ContextConstructor | undefined =
+          scope.AudioContext ?? scope.webkitAudioContext;
         if (!Context) {
           unavailable = true;
           return null;

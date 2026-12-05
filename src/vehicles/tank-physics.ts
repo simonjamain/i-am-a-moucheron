@@ -299,7 +299,7 @@ export class TankRig implements DebugRig {
         offset = rotate(rotation, local),
         origin = { x: position.x + offset.x, y: position.y + offset.y, z: position.z + offset.z };
       const hit = this.physics.world.castRay(
-        new this.physics.R.Ray(origin, { x: -up.x, y: -up.y, z: -up.z }),
+        new this.physics.RAPIER.Ray(origin, { x: -up.x, y: -up.y, z: -up.z }),
         this.restLength,
         true,
         undefined,

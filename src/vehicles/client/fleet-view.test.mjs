@@ -10,7 +10,7 @@ import * as THREE from 'three/webgpu';
 import { FleetView } from './fleet-view.ts';
 import { createGameWorld } from '../../engine/ecs/ecs.ts';
 
-const R = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const DT = 1 / 60;
 const solids = [];
 const fleet = new FleetView(
@@ -19,7 +19,7 @@ const fleet = new FleetView(
   () => new THREE.Group(),
   () => {},
 );
-fleet.usePhysics(R, solids);
+fleet.usePhysics(RAPIER, solids);
 const driven = {
   step: (id, type, state, controls, deltaSeconds) =>
     fleet.drive({ id, type }, state, controls, deltaSeconds, null),
@@ -84,7 +84,7 @@ const room = new FleetView(
   () => new THREE.Group(),
   () => {},
 );
-room.usePhysics(R, solids);
+room.usePhysics(RAPIER, solids);
 const frame = {
   drivenId: 'mine',
   snapshotAgeSeconds: 0,

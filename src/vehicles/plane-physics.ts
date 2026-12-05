@@ -588,7 +588,7 @@ export class PlaneRig implements DebugRig {
       });
       const origin = { x: position.x + mount.x, y: position.y + mount.y, z: position.z + mount.z };
       const hit = this.physics.world.castRayAndGetNormal(
-        new this.physics.R.Ray(origin, down),
+        new this.physics.RAPIER.Ray(origin, down),
         gear.rest * REFERENCE_METRE,
         true,
         undefined,

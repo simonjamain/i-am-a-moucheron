@@ -102,14 +102,14 @@ export class EcsVehicleHost {
 
   /** `w` is the room's world; without one the host has a world of its own. */
   constructor(
-    R: Rapier,
+    RAPIER: Rapier,
     decor: Parameters<PhysicsWorld['useDecor']>[0],
     solids: readonly Solid[],
     world?: GameWorld,
   ) {
     this.ownsWorld = !world;
     this.w = world ?? createGameWorld(CAPACITY);
-    this.physics = usePhysics(this.w, R, solids, decor);
+    this.physics = usePhysics(this.w, RAPIER, solids, decor);
   }
 
   get size(): number {

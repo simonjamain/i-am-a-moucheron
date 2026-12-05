@@ -33,16 +33,16 @@ const HEADROOM_GAP = 0.001;
 
 export class SolidQuery {
   private physics: PhysicsWorld;
-  private R: Rapier;
+  private RAPIER: Rapier;
   private boxes: Solid[] = [];
   private decor: DecorProbe | null = null;
   private ray: InstanceType<Rapier['Ray']>;
   private point = { x: 0, y: 0, z: 0 };
 
-  constructor(R: Rapier) {
-    this.R = R;
-    this.ray = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
-    this.physics = new PhysicsWorld(R, { gravity: 0 });
+  constructor(RAPIER: Rapier) {
+    this.RAPIER = RAPIER;
+    this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
+    this.physics = new PhysicsWorld(RAPIER, { gravity: 0 });
   }
 
   /** Brings the world in line with the game's list of solids; cheap when nothing moved. */
@@ -115,18 +115,18 @@ export class SolidQuery {
     return { distance: toWorld(hit.timeOfImpact), normal };
   }
 
-  /** First contact of the segment a→b: its fraction in [0, 1] and the surface normal facing it, or null. */
+  /** First contact of the segment from→to: its fraction in [0, 1] and the surface normal facing it, or null. */
   segment(
-    a: readonly number[],
-    b: readonly number[],
-  ): { t: number; normal: [number, number, number] } | null {
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      dz = b[2] - a[2];
+    from: readonly number[],
+    to: readonly number[],
+  ): { fraction: number; normal: [number, number, number] } | null {
+    const dx = to[0] - from[0],
+      dy = to[1] - from[1],
+      dz = to[2] - from[2];
     const length = Math.hypot(dx, dy, dz);
     if (length < 1e-12) return null;
-    const hit = this.hit(a, [dx / length, dy / length, dz / length], length);
-    return hit ? { t: hit.distance / length, normal: hit.normal } : null;
+    const hit = this.hit(from, [dx / length, dy / length, dz / length], length);
+    return hit ? { fraction: hit.distance / length, normal: hit.normal } : null;
   }
 
   /**
@@ -146,12 +146,12 @@ export class SolidQuery {
   }
 
   private boxNearest(point: readonly number[], radius: number): number | null {
-    const p = this.point;
-    p.x = toPhysics(point[0]);
-    p.y = toPhysics(point[1]);
-    p.z = toPhysics(point[2]);
+    const probe = this.point;
+    probe.x = toPhysics(point[0]);
+    probe.y = toPhysics(point[1]);
+    probe.z = toPhysics(point[2]);
     const found = this.physics.world.projectPoint(
-      p,
+      probe,
       true,
       undefined,
       undefined,
@@ -160,7 +160,9 @@ export class SolidQuery {
     if (!found) return null;
     const distance = found.isInside
       ? 0
-      : toWorld(Math.hypot(found.point.x - p.x, found.point.y - p.y, found.point.z - p.z));
+      : toWorld(
+          Math.hypot(found.point.x - probe.x, found.point.y - probe.y, found.point.z - probe.z),
+        );
     return distance <= radius ? distance : null;
   }
 
@@ -174,20 +176,33 @@ export class SolidQuery {
    * highest first, from `up` above to `down` below the aimed height: the floor, furniture,
    * constructions, and the props' triangles. A furniture top under another is a further one.
    */
-  supports(q: FootprintQuery, up: number, down: number): number[] {
-    const ys: number[] = [];
-    const c = Math.cos(q.angle),
-      s = Math.sin(q.angle);
-    const at = (u: number, v: number): [number, number] => [
-      q.x + c * u + s * v,
-      q.z - s * u + c * v,
+  supports(footprint: FootprintQuery, up: number, down: number): number[] {
+    const heights: number[] = [];
+    const cosine = Math.cos(footprint.angle),
+      sine = Math.sin(footprint.angle);
+    const at = (across: number, along: number): [number, number] => [
+      footprint.x + cosine * across + sine * along,
+      footprint.z - sine * across + cosine * along,
     ];
-    const corners = [at(-q.rx, -q.rz), at(-q.rx, q.rz), at(q.rx, q.rz), at(q.rx, -q.rz)];
-    const from = q.y + up,
+    const corners = [
+      at(-footprint.rx, -footprint.rz),
+      at(-footprint.rx, footprint.rz),
+      at(footprint.rx, footprint.rz),
+      at(footprint.rx, -footprint.rz),
+    ];
+    const from = footprint.y + up,
       skip = new Set<number>(),
       found = { handle: 0 };
-    for (let i = 0; i < 8; i++) {
-      const centre = this.cast([q.x, from, q.z], DOWN, up + down, true, true, skip, found);
+    for (let layer = 0; layer < 8; layer++) {
+      const centre = this.cast(
+        [footprint.x, from, footprint.z],
+        DOWN,
+        up + down,
+        true,
+        true,
+        skip,
+        found,
+      );
       if (!centre) break;
       skip.add(found.handle);
       const top = from - centre.distance;
@@ -206,27 +221,31 @@ export class SolidQuery {
           Math.abs(SUPPORT_RISE - hit.distance) <= SUPPORT_LEVEL
         );
       });
-      if (level) ys.push(top);
+      if (level) heights.push(top);
     }
-    const prop = this.decor?.surface?.(q);
-    if (prop != null && prop <= q.y + up && prop >= q.y - down) ys.push(prop);
-    return ys.sort((a, b) => b - a);
+    const prop = this.decor?.surface?.(footprint);
+    if (prop != null && prop <= footprint.y + up && prop >= footprint.y - down) heights.push(prop);
+    return heights.sort((first, second) => second - first);
   }
 
   /** True when nothing (box or prop triangle) stands in the footprint's headroom above `y`. */
-  clear(q: FootprintQuery, y: number): boolean {
+  clear(footprint: FootprintQuery, y: number): boolean {
     const gap = HEADROOM_GAP,
-      half = (q.height - gap) / 2;
-    const shape = new this.R.Cuboid(toPhysics(q.rx), toPhysics(half), toPhysics(q.rz));
+      half = (footprint.height - gap) / 2;
+    const shape = new this.RAPIER.Cuboid(
+      toPhysics(footprint.rx),
+      toPhysics(half),
+      toPhysics(footprint.rz),
+    );
     const blocked = this.physics.world.intersectionWithShape(
-      { x: toPhysics(q.x), y: toPhysics(y + gap + half), z: toPhysics(q.z) },
-      { x: 0, y: Math.sin(q.angle / 2), z: 0, w: Math.cos(q.angle / 2) },
+      { x: toPhysics(footprint.x), y: toPhysics(y + gap + half), z: toPhysics(footprint.z) },
+      { x: 0, y: Math.sin(footprint.angle / 2), z: 0, w: Math.cos(footprint.angle / 2) },
       shape,
       undefined,
       undefined,
       this.physics.floor as RapierCollider,
     );
-    return !blocked && (this.decor?.clear?.(q, y) ?? true);
+    return !blocked && (this.decor?.clear?.(footprint, y) ?? true);
   }
 
   dispose(): void {

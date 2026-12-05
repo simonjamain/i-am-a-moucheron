@@ -17,8 +17,8 @@ export class PoseSmoother {
     this.tau = tau;
   }
 
-  /** `raw`: the target position; `v`: its velocity (same units per second). Returns the display. */
-  update(raw: readonly number[], v: readonly number[], deltaSeconds: number): number[] {
+  /** `raw`: the target position; `velocity`: its velocity (same units per second). Returns the display. */
+  update(raw: readonly number[], velocity: readonly number[], deltaSeconds: number): number[] {
     const out = [0, 0, 0];
     if (!this.last) {
       this.last = [raw[0], raw[1], raw[2]];
@@ -26,22 +26,27 @@ export class PoseSmoother {
     }
     const step = Math.max(0, deltaSeconds);
     // Absorb the deviation from "the target carried on at its own velocity".
-    for (let i = 0; i < 3; i++) this.offset[i] += this.last[i] + v[i] * step - raw[i];
+    for (let axis = 0; axis < 3; axis++)
+      this.offset[axis] += this.last[axis] + velocity[axis] * step - raw[axis];
     // Decay, but never faster along the direction of travel than half the distance covered
     // this frame: a vehicle shown ahead of its target is brought back by slowing down, not by
     // sliding backwards.
     const decay = 1 - Math.exp(-step / this.tau),
-      speed = Math.hypot(v[0], v[1], v[2]);
-    const d = this.offset.map((o) => o * decay);
+      speed = Math.hypot(velocity[0], velocity[1], velocity[2]);
+    const correction = this.offset.map((offset) => offset * decay);
     if (speed > 1e-9) {
-      const along = (d[0] * v[0] + d[1] * v[1] + d[2] * v[2]) / speed;
+      const along =
+        (correction[0] * velocity[0] + correction[1] * velocity[1] + correction[2] * velocity[2]) /
+        speed;
       const cap = 0.5 * speed * step;
-      if (along > cap) for (let i = 0; i < 3; i++) d[i] -= ((along - cap) * v[i]) / speed;
+      if (along > cap)
+        for (let axis = 0; axis < 3; axis++)
+          correction[axis] -= ((along - cap) * velocity[axis]) / speed;
     }
-    for (let i = 0; i < 3; i++) {
-      this.offset[i] -= d[i];
-      out[i] = raw[i] + this.offset[i];
-      this.last[i] = raw[i];
+    for (let axis = 0; axis < 3; axis++) {
+      this.offset[axis] -= correction[axis];
+      out[axis] = raw[axis] + this.offset[axis];
+      this.last[axis] = raw[axis];
     }
     return out;
   }

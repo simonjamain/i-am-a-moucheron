@@ -36,15 +36,18 @@ const until = async (test, ms = 5000) => {
   }
 };
 async function client() {
-  const pc = new PeerConnection('test', {
+  const connection = new PeerConnection('test', {
     iceServers: [],
     enableIceTcp: false,
     bindAddress: '127.0.0.1',
     portRangeBegin: 22100,
     portRangeEnd: 22199,
   });
-  const commands = pc.createDataChannel(COMMAND_CHANNEL, { unordered: false });
-  const motion = pc.createDataChannel(MOTION_CHANNEL, { unordered: true, maxRetransmits: 0 });
+  const commands = connection.createDataChannel(COMMAND_CHANNEL, { unordered: false });
+  const motion = connection.createDataChannel(MOTION_CHANNEL, {
+    unordered: true,
+    maxRetransmits: 0,
+  });
   const assembler = new ReplyAssembler(),
     replies = new Map(),
     packets = [];
@@ -70,18 +73,18 @@ async function client() {
     if (typeof raw === 'string') packets.push(JSON.parse(raw));
     else for (const entry of decodeMotionBatch(raw).entries) packets.push(entry);
   });
-  clients.push(pc);
-  await until(() => pc.gatheringState() === 'complete');
+  clients.push(connection);
+  await until(() => connection.gatheringState() === 'complete');
   const response = await fetch(base + '/rtc/offer', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ v: PROTOCOL, sdp: pc.localDescription().sdp }),
+    body: JSON.stringify({ v: PROTOCOL, sdp: connection.localDescription().sdp }),
   });
   const answer = await response.json();
   assert.equal(response.status, 200, JSON.stringify(answer));
-  pc.setRemoteDescription(answer.sdp, 'answer');
+  connection.setRemoteDescription(answer.sdp, 'answer');
   await until(() => commands.isOpen() && motion.isOpen());
-  assert.equal(pc.getSelectedCandidatePair().local.transportType.toLowerCase(), 'udp');
+  assert.equal(connection.getSelectedCandidatePair().local.transportType.toLowerCase(), 'udp');
   let seq = 0;
   const request = async (path, body = {}, commandId = ++seq) => {
     replies.delete(commandId);
@@ -95,7 +98,7 @@ async function client() {
     await until(() => replies.has(STATE_PUSH_ID));
     return replies.get(STATE_PUSH_ID);
   };
-  return { pc, commands, motion, replies, packets, request, nextState };
+  return { connection, commands, motion, replies, packets, request, nextState };
 }
 try {
   const health = await (await fetch(base + '/healthz')).json();
@@ -279,7 +282,7 @@ try {
     });
     assert.equal(refused.status, 410, 'a wrong identity key cannot resume');
     assert.equal(roomPlayers(resumeRoom.world).length, 1);
-    second.pc.close();
+    second.connection.close();
     await until(
       () => ![...app.connections].some((c) => c.session.player?.id === pilot && !c.session.closed),
       15000,

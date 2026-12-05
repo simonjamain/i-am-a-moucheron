@@ -27,11 +27,14 @@ export const Authority = defineComponent('Authority', { owner: Uint32Array });
 
 /** What a side replicates of a moving body: pose, speeds, owner. */
 export const POSE: readonly Replicated[] = [
-  ...(['px', 'py', 'pz'] as const).map((k) => ({ field: Transform[k], kind: 'f32' as const })),
-  ...(['qx', 'qy', 'qz', 'qw'] as const).map((k) => ({
-    field: Transform[k],
+  ...(['px', 'py', 'pz'] as const).map((axis) => ({
+    field: Transform[axis],
+    kind: 'f32' as const,
+  })),
+  ...(['qx', 'qy', 'qz', 'qw'] as const).map((axis) => ({
+    field: Transform[axis],
     kind: 'snorm16' as const,
   })),
-  ...(['vx', 'vy', 'vz'] as const).map((k) => ({ field: Motion[k], kind: 'f32' as const })),
+  ...(['vx', 'vy', 'vz'] as const).map((axis) => ({ field: Motion[axis], kind: 'f32' as const })),
 ];
 export const OWNER: readonly Replicated[] = [{ field: Authority.owner, kind: 'u32' }];

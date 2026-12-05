@@ -271,9 +271,9 @@ export class FleetView {
    * Gives the world its Rapier world once Rapier has loaded, and every vehicle its rig.
    * `solids` is the game's collider list, edited in place as stations come and go.
    */
-  usePhysics(R: Rapier, solids: readonly Solid[]): void {
+  usePhysics(RAPIER: Rapier, solids: readonly Solid[]): void {
     if (physicsWorld(this.world)) return;
-    usePhysics(this.world, R, solids);
+    usePhysics(this.world, RAPIER, solids);
     // One simulated vehicle: its rig steps at once and writes back the stepped pose.
     physicsWorld(this.world)!.deferred = false;
     for (const entity of this.ids.values())

@@ -1,7 +1,7 @@
 // Shared machinery for rigged Meshy creatures without clips (midge, ant,
 // spider): decode the imported data, build a SkinnedMesh rig posed by a
 // procedural cycle, and skin that cycle into frames for a vertex animation
-// texture (src/creature-batch.js). Poses are rotation/offset deltas expressed
+// texture (src/creatures/creature-batch.ts). Poses are rotation/offset deltas expressed
 // in model space around each bone's own pivot, so species code never depends
 // on the SmartRig bones' local axes.
 
@@ -58,7 +58,7 @@ export interface CreatureHelpers {
 export interface CreatureConfig {
   name: string;
   presentation(THREE: Three): THREE.Matrix4;
-  pose(THREE: Three, t: number, helpers: CreatureHelpers): CreaturePose;
+  pose(THREE: Three, phase: number, helpers: CreatureHelpers): CreaturePose;
   rest: number;
   frames: number;
 }
@@ -77,7 +77,7 @@ export interface CreatureRig {
   skeleton: THREE.Skeleton;
   bones: Record<string, THREE.Bone>;
   phase: number;
-  pose(t: number): CreatureRig;
+  pose(phase: number): CreatureRig;
 }
 export interface CreatureBakeResult {
   frames: number;
@@ -101,23 +101,35 @@ export function solveLeg(
   target: THREE.Vector3,
   bindHip: THREE.Vector3 = hip,
 ): LegSolve {
-  const a = new THREE.Vector3().subVectors(knee, bindHip),
-    b = new THREE.Vector3().subVectors(foot, knee);
-  const la = a.length(),
-    lb = b.length();
-  const axis = new THREE.Vector3().crossVectors(a, b).normalize();
+  const thigh = new THREE.Vector3().subVectors(knee, bindHip),
+    shin = new THREE.Vector3().subVectors(foot, knee);
+  const thighLength = thigh.length(),
+    shinLength = shin.length();
+  const axis = new THREE.Vector3().crossVectors(thigh, shin).normalize();
   const reach = new THREE.Vector3().subVectors(target, hip);
-  const d = Math.min(la + lb - 1e-3, Math.max(Math.abs(la - lb) + 1e-3, reach.length()));
-  const bend = Math.acos(Math.max(-1, Math.min(1, (d * d - la * la - lb * lb) / (2 * la * lb))));
-  const bind = Math.acos(Math.max(-1, Math.min(1, a.dot(b) / (la * lb))));
+  const span = Math.min(
+    thighLength + shinLength - 1e-3,
+    Math.max(Math.abs(thighLength - shinLength) + 1e-3, reach.length()),
+  );
+  const bend = Math.acos(
+    Math.max(
+      -1,
+      Math.min(
+        1,
+        (span * span - thighLength * thighLength - shinLength * shinLength) /
+          (2 * thighLength * shinLength),
+      ),
+    ),
+  );
+  const bind = Math.acos(Math.max(-1, Math.min(1, thigh.dot(shin) / (thighLength * shinLength))));
   const kneeDelta = new THREE.Quaternion().setFromAxisAngle(axis, bend - bind);
-  const straight = a.clone().add(b.clone().applyQuaternion(kneeDelta));
+  const straight = thigh.clone().add(shin.clone().applyQuaternion(kneeDelta));
   const hipDelta = new THREE.Quaternion().setFromUnitVectors(
     straight.clone().normalize(),
     reach.clone().normalize(),
   );
   const landed = hip.clone().add(straight.applyQuaternion(hipDelta));
-  return { hipDelta, kneeDelta, landed, clamped: Math.abs(d - reach.length()) > 1e-6 };
+  return { hipDelta, kneeDelta, landed, clamped: Math.abs(span - reach.length()) > 1e-6 };
 }
 
 /** Model metres (feet at y = 0, head +Z) to game units: centred on `centre`, scaled, head to -Z. */
@@ -155,45 +167,47 @@ export function boneReach(
   return tip.sub(hinge).normalize();
 }
 
-// `D` is the imported data module; `config`:
-//   name: scene object names; presentation(T): Matrix4 model metres -> game units;
-//   pose(T, t, helpers): model-space deltas {bone: {rotation?, offset?}} at cycle
-//   phase t in [0, 1); rest: phase of the bind-like resting pose; frames: VAT
+// `data` is the imported data module; `config`:
+//   name: scene object names; presentation(THREE): Matrix4 model metres -> game units;
+//   pose(THREE, phase, helpers): model-space deltas {bone: {rotation?, offset?}} at cycle
+//   phase in [0, 1); rest: phase of the bind-like resting pose; frames: VAT
 //   frames per cycle.
-export function defineCreature<Data extends CreatureData>(D: Data, config: CreatureConfig) {
-  const index = Object.fromEntries(D.bones.map((bone, i) => [bone.name, i]));
+export function defineCreature<Data extends CreatureData>(data: Data, config: CreatureConfig) {
+  const index = Object.fromEntries(data.bones.map((bone, boneIndex) => [bone.name, boneIndex]));
   const cache = new WeakMap<Three, CreatureShared>();
   function shared(THREE: Three): CreatureShared {
-    let s = cache.get(THREE);
-    if (s) return s;
+    let cached = cache.get(THREE);
+    if (cached) return cached;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       'position',
-      new THREE.BufferAttribute(decodeArray(D.positions, Float32Array), 3),
+      new THREE.BufferAttribute(decodeArray(data.positions, Float32Array), 3),
     );
-    geometry.setAttribute('uv', new THREE.BufferAttribute(decodeArray(D.uvs, Float32Array), 2));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(decodeArray(data.uvs, Float32Array), 2));
     geometry.setAttribute(
       'skinIndex',
-      new THREE.Uint16BufferAttribute(Array.from(decodeBytes(D.joints)), 4),
+      new THREE.Uint16BufferAttribute(Array.from(decodeBytes(data.joints)), 4),
     );
     geometry.setAttribute(
       'skinWeight',
       new THREE.Float32BufferAttribute(
-        Array.from(decodeBytes(D.weights), (w) => w / 255),
+        Array.from(decodeBytes(data.weights), (weight) => weight / 255),
         4,
       ),
     );
-    geometry.setIndex(new THREE.BufferAttribute(decodeArray(D.indices, Uint16Array), 1));
+    geometry.setIndex(new THREE.BufferAttribute(decodeArray(data.indices, Uint16Array), 1));
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
     const texture =
       typeof document === 'undefined'
         ? new THREE.Texture()
-        : new THREE.TextureLoader().load(D.texture);
+        : new THREE.TextureLoader().load(data.texture);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.flipY = false;
-    const inverses = decodeArray(D.inverseBindMatrices, Float32Array);
-    const boneInverses = D.bones.map((bone, i) => new THREE.Matrix4().fromArray(inverses, i * 16));
+    const inverses = decodeArray(data.inverseBindMatrices, Float32Array);
+    const boneInverses = data.bones.map((bone, boneIndex) =>
+      new THREE.Matrix4().fromArray(inverses, boneIndex * 16),
+    );
     const bindMatrices = boneInverses.map((boneInverse) => boneInverse.clone().invert());
     // Bind-pose world rotations and positions (model space).
     const bindWorld = bindMatrices.map((bindMatrix) =>
@@ -202,9 +216,9 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
     const bindPosition = bindMatrices.map((bindMatrix) =>
       new THREE.Vector3().setFromMatrixPosition(bindMatrix),
     );
-    s = { geometry, texture, boneInverses, bindWorld, bindPosition };
-    cache.set(THREE, s);
-    return s;
+    cached = { geometry, texture, boneInverses, bindWorld, bindPosition };
+    cache.set(THREE, cached);
+    return cached;
   }
   // Bind-pose vertex of `bone` (dominant weight) with the lowest y: the point
   // that touches the ground for a foot bone.
@@ -212,12 +226,12 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
   function lowestVertex(THREE: Three, name: string): THREE.Vector3 | null {
     if (!lowest.has(name)) {
       const { geometry } = shared(THREE);
-      const p = geometry.attributes.position.array,
-        j = geometry.attributes.skinIndex.array;
+      const positions = geometry.attributes.position.array,
+        joints = geometry.attributes.skinIndex.array;
       let best: THREE.Vector3 | null = null;
-      for (let v = 0; v < p.length / 3; v++)
-        if (j[v * 4] === index[name] && (!best || p[v * 3 + 1] < best.y))
-          best = new THREE.Vector3().fromArray(p, v * 3);
+      for (let vertex = 0; vertex < positions.length / 3; vertex++)
+        if (joints[vertex * 4] === index[name] && (!best || positions[vertex * 3 + 1] < best.y))
+          best = new THREE.Vector3().fromArray(positions, vertex * 3);
       lowest.set(name, best);
     }
     return lowest.get(name)?.clone() ?? null;
@@ -229,23 +243,28 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
       new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, order)),
     solveLeg: (...args) => solveLeg(THREE, ...args),
   });
-  const pose = (THREE: Three, t: number): CreaturePose =>
-    config.pose(THREE, ((t % 1) + 1) % 1, helpers(THREE));
+  const pose = (THREE: Three, phase: number): CreaturePose =>
+    config.pose(THREE, ((phase % 1) + 1) % 1, helpers(THREE));
 
   // One rigged instance (SkinnedMesh): corpses, previews, non-WebGL fallback.
   function createRig(THREE: Three, material?: THREE.Material | null): CreatureRig {
     const { geometry, texture, boneInverses, bindWorld } = shared(THREE);
-    const bones = D.bones.map((b) => {
+    const bones = data.bones.map((source) => {
       const bone = new THREE.Bone();
-      bone.name = b.name;
-      bone.position.fromArray(b.t);
-      bone.quaternion.fromArray(b.r);
+      bone.name = source.name;
+      bone.position.fromArray(source.t);
+      bone.quaternion.fromArray(source.r);
       return bone;
     });
-    const rest = bones.map((bone) => ({ p: bone.position.clone(), q: bone.quaternion.clone() }));
+    const rest = bones.map((bone) => ({
+      position: bone.position.clone(),
+      rotation: bone.quaternion.clone(),
+    }));
     const rig = new THREE.Group();
     rig.name = config.name + '-squelette';
-    D.bones.forEach((bone, i) => (bone.parent >= 0 ? bones[bone.parent] : rig).add(bones[i]));
+    data.bones.forEach((bone, boneIndex) =>
+      (bone.parent >= 0 ? bones[bone.parent] : rig).add(bones[boneIndex]),
+    );
     const mesh = new THREE.SkinnedMesh(
       geometry,
       material ||
@@ -271,22 +290,25 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
       skeleton,
       bones: Object.fromEntries(bones.map((bone) => [bone.name, bone])),
       phase: config.rest,
-      pose(t) {
-        instance.phase = ((t % 1) + 1) % 1;
+      pose(phase) {
+        instance.phase = ((phase % 1) + 1) % 1;
         const deltas = pose(THREE, instance.phase);
-        bones.forEach((bone, i) => {
-          bone.position.copy(rest[i].p);
-          bone.quaternion.copy(rest[i].q);
-          const p = deltas[bone.name];
-          if (!p) return;
+        bones.forEach((bone, boneIndex) => {
+          bone.position.copy(rest[boneIndex].position);
+          bone.quaternion.copy(rest[boneIndex].rotation);
+          const delta = deltas[bone.name];
+          if (!delta) return;
           // local = inverse(parent bind world) * delta(model space) * bind world.
-          const parent = D.bones[i].parent;
+          const parent = data.bones[boneIndex].parent;
           if (parent >= 0) inverseParent.copy(bindWorld[parent]).invert();
           else inverseParent.identity();
-          if (p.rotation)
-            bone.quaternion.copy(inverseParent).multiply(p.rotation).multiply(bindWorld[i]);
-          if (p.offset)
-            bone.position.add(offset.fromArray(p.offset).applyQuaternion(inverseParent));
+          if (delta.rotation)
+            bone.quaternion
+              .copy(inverseParent)
+              .multiply(delta.rotation)
+              .multiply(bindWorld[boneIndex]);
+          if (delta.offset)
+            bone.position.add(offset.fromArray(delta.offset).applyQuaternion(inverseParent));
         });
         rig.updateMatrixWorld(true);
         skeleton.update();
@@ -316,49 +338,54 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
     const count = base.length / 3;
     const positions = new Float32Array(frames * count * 3),
       normals = new Float32Array(frames * count * 3);
-    const P = config.presentation(THREE);
+    const presentation = config.presentation(THREE);
     const skin = bones.map(() => new THREE.Matrix4());
     const rigInverse = new THREE.Matrix4();
-    const m = new THREE.Matrix4(),
-      n = new THREE.Matrix3();
-    const v = new THREE.Vector3(),
-      w = new THREE.Vector3(),
-      acc = new THREE.Vector3(),
-      nacc = new THREE.Vector3();
-    for (let f = 0; f < frames; f++) {
-      instance.pose(f / frames);
+    const boneMatrix = new THREE.Matrix4(),
+      normalMatrix = new THREE.Matrix3();
+    const vertex = new THREE.Vector3(),
+      vertexNormal = new THREE.Vector3(),
+      skinned = new THREE.Vector3(),
+      skinnedNormal = new THREE.Vector3();
+    for (let frame = 0; frame < frames; frame++) {
+      instance.pose(frame / frames);
       rigInverse.copy(instance.rig.matrixWorld).invert();
       // Bone matrices relative to the rig root (model metres), then presentation.
-      bones.forEach((bone, i) =>
-        skin[i]
+      bones.forEach((bone, boneIndex) =>
+        skin[boneIndex]
           .multiplyMatrices(rigInverse, bone.matrixWorld)
-          .multiply(boneInverses[i])
-          .premultiply(P),
+          .multiply(boneInverses[boneIndex])
+          .premultiply(presentation),
       );
-      for (let k = 0; k < count; k++) {
-        acc.set(0, 0, 0);
-        nacc.set(0, 0, 0);
-        for (let j = 0; j < 4; j++) {
-          const weight = weights[k * 4 + j];
+      for (let vertexIndex = 0; vertexIndex < count; vertexIndex++) {
+        skinned.set(0, 0, 0);
+        skinnedNormal.set(0, 0, 0);
+        for (let influence = 0; influence < 4; influence++) {
+          const weight = weights[vertexIndex * 4 + influence];
           if (!weight) continue;
-          m.copy(skin[joints[k * 4 + j]]);
-          acc.addScaledVector(v.fromArray(base, k * 3).applyMatrix4(m), weight);
-          nacc.addScaledVector(
-            w.fromArray(normal, k * 3).applyMatrix3(n.setFromMatrix4(m)),
+          boneMatrix.copy(skin[joints[vertexIndex * 4 + influence]]);
+          skinned.addScaledVector(
+            vertex.fromArray(base, vertexIndex * 3).applyMatrix4(boneMatrix),
+            weight,
+          );
+          skinnedNormal.addScaledVector(
+            vertexNormal
+              .fromArray(normal, vertexIndex * 3)
+              .applyMatrix3(normalMatrix.setFromMatrix4(boneMatrix)),
             weight,
           );
         }
-        nacc.normalize();
-        const o = (f * count + k) * 3;
-        positions[o] = acc.x;
-        positions[o + 1] = acc.y;
-        positions[o + 2] = acc.z;
-        normals[o] = nacc.x;
-        normals[o + 1] = nacc.y;
-        normals[o + 2] = nacc.z;
+        skinnedNormal.normalize();
+        const offset = (frame * count + vertexIndex) * 3;
+        positions[offset] = skinned.x;
+        positions[offset + 1] = skinned.y;
+        positions[offset + 2] = skinned.z;
+        normals[offset] = skinnedNormal.x;
+        normals[offset + 1] = skinnedNormal.y;
+        normals[offset + 2] = skinnedNormal.z;
         // Bound startup work even for a detailed mesh; synchronous callers
         // drain these same steps without changing any animation samples.
-        if ((k + 1) % 256 === 0) yield;
+        if ((vertexIndex + 1) % 256 === 0) yield;
       }
       yield;
     }
@@ -377,8 +404,8 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
 
   return {
     name: config.name,
-    data: D,
-    source: D.source,
+    data,
+    source: data.source,
     frames: config.frames,
     rest: config.rest,
     boneIndex: (name: string) => index[name],

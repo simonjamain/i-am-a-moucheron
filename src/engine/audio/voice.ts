@@ -83,8 +83,8 @@ export class Voice {
 
   /** Context time at which a one-shot with a known duration is over. */
   get endsAt(): number {
-    const d = this.output.duration;
-    return d !== undefined && d >= 0 ? this.startedAt + d : Infinity;
+    const duration = this.output.duration;
+    return duration !== undefined && duration >= 0 ? this.startedAt + duration : Infinity;
   }
 
   update(params: unknown): void {
@@ -101,10 +101,10 @@ export class Voice {
     this.releasing = true;
     this.onFinish = onFreed;
     const now = this.ctx.currentTime,
-      g = this.gain.gain;
-    g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(0, now + fade);
+      volume = this.gain.gain;
+    volume.cancelScheduledValues(now);
+    volume.setValueAtTime(volume.value, now);
+    volume.linearRampToValueAtTime(0, now + fade);
     this.freeAt = now + fade + 0.1;
     for (const source of this.output.sources)
       try {

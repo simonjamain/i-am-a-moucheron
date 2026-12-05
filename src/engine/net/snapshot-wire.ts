@@ -74,21 +74,27 @@ type RosterSource = Pick<
   base?: { epoch?: string };
 };
 
-export function snapshotRosterCore(s: RosterSource): string {
-  return [s.code, s.base?.epoch, s.wave, s.started, s.balanceRevision].join(':');
+export function snapshotRosterCore(source: RosterSource): string {
+  return [
+    source.code,
+    source.base?.epoch,
+    source.wave,
+    source.started,
+    source.balanceRevision,
+  ].join(':');
 }
 
-export function snapshotRosterKey(s: RosterSource): string {
-  return [snapshotRosterCore(s), s.rosterRevision].join(':');
+export function snapshotRosterKey(source: RosterSource): string {
+  return [snapshotRosterCore(source), source.rosterRevision].join(':');
 }
 
-const same = (a: Json, b: Json): boolean =>
-  Object.is(a, b) ||
-  (a !== null &&
-    b !== null &&
-    typeof a === 'object' &&
-    typeof b === 'object' &&
-    JSON.stringify(a) === JSON.stringify(b));
+const same = (first: Json, second: Json): boolean =>
+  Object.is(first, second) ||
+  (first !== null &&
+    second !== null &&
+    typeof first === 'object' &&
+    typeof second === 'object' &&
+    JSON.stringify(first) === JSON.stringify(second));
 
 export function packRoster(roster: readonly RosterEnemy[]): RosterGroup[] {
   const groups: RosterGroup[] = [];
@@ -110,8 +116,8 @@ export function packRoster(roster: readonly RosterEnemy[]): RosterGroup[] {
       for (const key of keys) {
         const first = roster[start][key];
         let varies = false;
-        for (let i = start + 1; i < end; i++)
-          if (!same(roster[i][key], first)) {
+        for (let enemyIndex = start + 1; enemyIndex < end; enemyIndex++)
+          if (!same(roster[enemyIndex][key], first)) {
             varies = true;
             break;
           }
@@ -135,12 +141,12 @@ export function unpackRoster(groups: readonly RosterGroup[]): RosterEnemy[] {
     const [count, fixed, columns] = group;
     if (!Number.isSafeInteger(count) || count < 1 || count > 20000)
       throw Error('Groupe de nuée invalide.');
-    for (let i = 0; i < count; i++) {
+    for (let enemyIndex = 0; enemyIndex < count; enemyIndex++) {
       const enemy: RosterEnemy = { ...fixed };
       for (const [key, values] of Object.entries(columns)) {
         if (!Array.isArray(values) || values.length !== count)
           throw Error('Colonne de nuée invalide.');
-        enemy[key] = values[i];
+        enemy[key] = values[enemyIndex];
       }
       roster.push(enemy);
     }
@@ -157,80 +163,99 @@ export function unpackRoster(groups: readonly RosterGroup[]): RosterEnemy[] {
 //   { a: { index: node }, n: length }  patch an array; n is the new length
 // JSON semantics apply: undefined is absent, the receiver works on parsed JSON.
 // Not a type guard: diffValue/applyPatch walk `any` JSON and must keep indexing it.
-const plain = (v: unknown): boolean => v !== null && typeof v === 'object';
-const absent = (v: unknown): boolean => v === undefined || typeof v === 'function';
+const plain = (value: unknown): boolean => value !== null && typeof value === 'object';
+const absent = (value: unknown): boolean => value === undefined || typeof value === 'function';
 // Callers pass parsed JSON; `any` lets the walk index arrays and objects alike.
-export function diffValue(prev: any, next: any): PatchNode | undefined {
-  if (absent(next)) return absent(prev) ? undefined : { $: null };
-  if (Object.is(prev, next)) return undefined;
-  if (!plain(next) || !plain(prev) || Array.isArray(next) !== Array.isArray(prev))
+export function diffValue(previous: any, next: any): PatchNode | undefined {
+  if (absent(next)) return absent(previous) ? undefined : { $: null };
+  if (Object.is(previous, next)) return undefined;
+  if (!plain(next) || !plain(previous) || Array.isArray(next) !== Array.isArray(previous))
     return { $: next };
   if (Array.isArray(next)) {
     // Vectors and other lists of plain values are cheaper to resend whole.
     if (!next.some(plain)) {
-      if (next.length !== prev.length) return { $: next };
-      for (let i = 0; i < next.length; i++)
-        if (!Object.is(absent(prev[i]) ? null : prev[i], absent(next[i]) ? null : next[i]))
+      if (next.length !== previous.length) return { $: next };
+      for (let itemIndex = 0; itemIndex < next.length; itemIndex++)
+        if (
+          !Object.is(
+            absent(previous[itemIndex]) ? null : previous[itemIndex],
+            absent(next[itemIndex]) ? null : next[itemIndex],
+          )
+        )
           return { $: next };
       return undefined;
     }
-    const a: Record<number, PatchNode> = {};
-    let changed = next.length !== prev.length;
-    for (let i = 0; i < next.length; i++) {
+    const items: Record<number, PatchNode> = {};
+    let changed = next.length !== previous.length;
+    for (let itemIndex = 0; itemIndex < next.length; itemIndex++) {
       // Array holes and undefined entries are null in JSON.
-      const d = diffValue(
-        i < prev.length ? (absent(prev[i]) ? null : prev[i]) : undefined,
-        absent(next[i]) ? null : next[i],
+      const node = diffValue(
+        itemIndex < previous.length
+          ? absent(previous[itemIndex])
+            ? null
+            : previous[itemIndex]
+          : undefined,
+        absent(next[itemIndex]) ? null : next[itemIndex],
       );
-      if (d) {
-        a[i] = d;
+      if (node) {
+        items[itemIndex] = node;
         changed = true;
       }
     }
-    return changed ? { a, n: next.length } : undefined;
+    return changed ? { a: items, n: next.length } : undefined;
   }
-  const o: Record<string, PatchNode> = {},
-    d: string[] = [];
+  const fields: Record<string, PatchNode> = {},
+    removed: string[] = [];
   let changed = false;
   for (const key of Object.keys(next)) {
     const node = absent(next[key])
-      ? absent(prev[key])
+      ? absent(previous[key])
         ? undefined
-        : (d.push(key), undefined)
-      : diffValue(prev[key], next[key]);
+        : (removed.push(key), undefined)
+      : diffValue(previous[key], next[key]);
     if (node) {
-      o[key] = node;
+      fields[key] = node;
       changed = true;
     }
   }
-  for (const key of Object.keys(prev))
-    if (!absent(prev[key]) && !Object.hasOwn(next, key)) d.push(key);
-  if (d.length) changed = true;
+  for (const key of Object.keys(previous))
+    if (!absent(previous[key]) && !Object.hasOwn(next, key)) removed.push(key);
+  if (removed.length) changed = true;
   if (!changed) return undefined;
-  return d.length ? { o, d } : { o };
+  return removed.length ? { o: fields, d: removed } : { o: fields };
 }
 const MAX_PATCH_DEPTH = 64;
-export function applyPatch(prev: any, node: any, depth = 0): any {
+export function applyPatch(previous: any, node: any, depth = 0): any {
   if (depth > MAX_PATCH_DEPTH || !plain(node)) throw Error('Patch de snapshot invalide.');
   if (Object.hasOwn(node, '$')) return structuredClone(node.$);
   if (node.a) {
-    if (!Array.isArray(prev) || !Number.isSafeInteger(node.n) || node.n < 0 || node.n > 1e6)
+    if (!Array.isArray(previous) || !Number.isSafeInteger(node.n) || node.n < 0 || node.n > 1e6)
       throw Error('Patch de liste invalide.');
-    const out: Json[] = prev.slice(0, node.n);
+    const out: Json[] = previous.slice(0, node.n);
     while (out.length < node.n) out.push(null);
-    for (const [index, child] of Object.entries(node.a)) {
-      const i = Number(index);
-      if (!Number.isSafeInteger(i) || i < 0 || i >= node.n) throw Error('Patch de liste invalide.');
-      out[i] = applyPatch(i < prev.length ? prev[i] : undefined, child, depth + 1);
+    for (const [entryKey, child] of Object.entries(node.a)) {
+      const index = Number(entryKey);
+      if (!Number.isSafeInteger(index) || index < 0 || index >= node.n)
+        throw Error('Patch de liste invalide.');
+      out[index] = applyPatch(
+        index < previous.length ? previous[index] : undefined,
+        child,
+        depth + 1,
+      );
     }
     return out;
   }
-  if (!plain(node.o) || !plain(prev) || Array.isArray(prev)) throw Error('Patch d’objet invalide.');
+  if (!plain(node.o) || !plain(previous) || Array.isArray(previous))
+    throw Error('Patch d’objet invalide.');
   if (Object.hasOwn(node.o, '__proto__')) throw Error('Patch d’objet invalide.');
-  const out: JsonObject = { ...prev };
+  const out: JsonObject = { ...previous };
   for (const key of node.d || []) delete out[key];
   for (const [key, child] of Object.entries(node.o))
-    out[key] = applyPatch(Object.hasOwn(prev, key) ? prev[key] : undefined, child, depth + 1);
+    out[key] = applyPatch(
+      Object.hasOwn(previous, key) ? previous[key] : undefined,
+      child,
+      depth + 1,
+    );
   return out;
 }
 // Roster, kills and damage keep their dedicated encoding above.
@@ -323,13 +348,14 @@ export function holdRemoteMotion(
     });
   }
   if (Array.isArray(fields.base?.bodies) && Array.isArray(previous.base?.bodies)) {
-    const before = new Map(previous.base!.bodies!.map((b) => [b?.id, b]));
+    const before = new Map(previous.base!.bodies!.map((body) => [body?.id, body]));
     out.base = {
       ...fields.base,
-      bodies: fields.base!.bodies!.map((b) => {
-        const old = before.get(b?.id);
-        if (!old || b.kind !== 'player' || b.entity === self || old.entity !== b.entity) return b;
-        return holdKeys(b, old, BODY_MOTION);
+      bodies: fields.base!.bodies!.map((body) => {
+        const old = before.get(body?.id);
+        if (!old || body.kind !== 'player' || body.entity === self || old.entity !== body.entity)
+          return body;
+        return holdKeys(body, old, BODY_MOTION);
       }),
     };
   }

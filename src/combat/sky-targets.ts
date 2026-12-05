@@ -31,9 +31,9 @@ export class SkyTargets {
   private byKey = new Map<string, SkyTarget>();
   private THREE: Three;
 
-  constructor(THREE: Three, R: Rapier) {
+  constructor(THREE: Three, RAPIER: Rapier) {
     this.THREE = THREE;
-    this.boxes = new InsectHitboxes(THREE, R);
+    this.boxes = new InsectHitboxes(THREE, RAPIER);
   }
 
   /** Brings the volumes in line with the targets of this frame. */

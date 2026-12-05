@@ -52,8 +52,10 @@ export class WsClient extends UdpClient {
       throw error;
     }
     this.protocol = 'tcp';
-    socket.onmessage = (e) =>
-      typeof e.data === 'string' ? this.receiveReply(e.data) : this.receiveBatch(e.data);
+    socket.onmessage = (event) =>
+      typeof event.data === 'string'
+        ? this.receiveReply(event.data)
+        : this.receiveBatch(event.data);
     socket.onerror = null;
     socket.onclose = () => this.fail(Error('Connexion TCP fermée par le serveur.'));
     return this;

@@ -50,10 +50,10 @@ export interface DecodedMotionBatch {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const plain = (v: unknown): v is MotionObject =>
-  v !== null && typeof v === 'object' && !Array.isArray(v);
-const finite3 = (v: unknown): v is [number, number, number] =>
-  Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+const plain = (value: unknown): value is MotionObject =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+const finite3 = (value: unknown): value is [number, number, number] =>
+  Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
 const MAX_STRING = 255;
 const MAX_REST = 4096;
 const QUAT_SCALE = 1.5 / 32767;
@@ -126,45 +126,45 @@ class Writer {
     this.view = new DataView(this.bytes.buffer);
     this.length = 0;
   }
-  room(n: number): void {
-    if (this.length + n <= this.bytes.length) return;
-    const next = new Uint8Array(Math.max(this.bytes.length * 2, this.length + n));
+  room(byteCount: number): void {
+    if (this.length + byteCount <= this.bytes.length) return;
+    const next = new Uint8Array(Math.max(this.bytes.length * 2, this.length + byteCount));
     next.set(this.bytes.subarray(0, this.length));
     this.bytes = next;
     this.view = new DataView(next.buffer);
   }
-  u8(v: number): void {
+  u8(value: number): void {
     this.room(1);
-    this.view.setUint8(this.length++, v);
+    this.view.setUint8(this.length++, value);
   }
-  u16(v: number): void {
+  u16(value: number): void {
     this.room(2);
-    this.view.setUint16(this.length, v);
+    this.view.setUint16(this.length, value);
     this.length += 2;
   }
-  u32(v: number): void {
+  u32(value: number): void {
     this.room(4);
-    this.view.setUint32(this.length, v);
+    this.view.setUint32(this.length, value);
     this.length += 4;
   }
-  i16(v: number): void {
+  i16(value: number): void {
     this.room(2);
-    this.view.setInt16(this.length, v);
+    this.view.setInt16(this.length, value);
     this.length += 2;
   }
-  i32(v: number): void {
+  i32(value: number): void {
     this.room(4);
-    this.view.setInt32(this.length, v);
+    this.view.setInt32(this.length, value);
     this.length += 4;
   }
-  f32(v: number): void {
+  f32(value: number): void {
     this.room(4);
-    this.view.setFloat32(this.length, v);
+    this.view.setFloat32(this.length, value);
     this.length += 4;
   }
-  f64(v: number): void {
+  f64(value: number): void {
     this.room(8);
-    this.view.setFloat64(this.length, v);
+    this.view.setFloat64(this.length, value);
     this.length += 8;
   }
   raw(bytes: Uint8Array): void {
@@ -185,10 +185,11 @@ class Reader {
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     this.offset = 0;
   }
-  take(n: number): number {
-    if (this.offset + n > this.bytes.length) throw RangeError('Paquet de mouvement tronqué.');
+  take(byteCount: number): number {
+    if (this.offset + byteCount > this.bytes.length)
+      throw RangeError('Paquet de mouvement tronqué.');
     const at = this.offset;
-    this.offset += n;
+    this.offset += byteCount;
     return at;
   }
   u8(): number {
@@ -212,14 +213,14 @@ class Reader {
   f64(): number {
     return this.view.getFloat64(this.take(8));
   }
-  raw(n: number): Uint8Array {
-    const at = this.take(n);
-    return this.bytes.subarray(at, at + n);
+  raw(byteCount: number): Uint8Array {
+    const at = this.take(byteCount);
+    return this.bytes.subarray(at, at + byteCount);
   }
 }
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const nanToNull = (v: number): number | null => (Number.isNaN(v) ? null : v);
+const nanToNull = (value: number): number | null => (Number.isNaN(value) ? null : value);
 
 function accepts(codec: Codec, value: unknown): boolean {
   if (Array.isArray(codec)) return value === null || plain(value);
@@ -230,7 +231,9 @@ function accepts(codec: Codec, value: unknown): boolean {
       return (
         Array.isArray(value) &&
         value.length === 4 &&
-        value.every((n) => Number.isFinite(n) && Math.abs(n as number) <= 1.5)
+        value.every(
+          (component) => Number.isFinite(component) && Math.abs(component as number) <= 1.5,
+        )
       );
     case 'real':
     case 'num':
@@ -250,24 +253,25 @@ function accepts(codec: Codec, value: unknown): boolean {
   }
   return false;
 }
-function writeString(w: Writer, value: string | null): void {
-  if (value === null) return w.u8(0);
+function writeString(writer: Writer, value: string | null): void {
+  if (value === null) return writer.u8(0);
   if (UUID.test(value)) {
-    w.u8(1);
+    writer.u8(1);
     const hex = value.replace(/-/g, '');
-    for (let i = 0; i < 32; i += 2) w.u8(parseInt(hex.slice(i, i + 2), 16));
+    for (let digit = 0; digit < 32; digit += 2)
+      writer.u8(parseInt(hex.slice(digit, digit + 2), 16));
     return;
   }
   const bytes = encoder.encode(value);
-  w.u8(2);
-  w.u8(bytes.length);
-  w.raw(bytes);
+  writer.u8(2);
+  writer.u8(bytes.length);
+  writer.raw(bytes);
 }
-function readString(r: Reader): string | null {
-  const tag = r.u8();
+function readString(reader: Reader): string | null {
+  const tag = reader.u8();
   if (tag === 0) return null;
   if (tag === 1) {
-    const hex = [...r.raw(16)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const hex = [...reader.raw(16)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
     return [
       hex.slice(0, 8),
       hex.slice(8, 12),
@@ -276,97 +280,101 @@ function readString(r: Reader): string | null {
       hex.slice(20),
     ].join('-');
   }
-  if (tag === 2) return decoder.decode(r.raw(r.u8()));
+  if (tag === 2) return decoder.decode(reader.raw(reader.u8()));
   throw RangeError('Chaîne de mouvement invalide.');
 }
-function writeNumber(w: Writer, value: number, exact: boolean): void {
-  if (value === 0 && !Object.is(value, -0)) return w.u8(0);
+function writeNumber(writer: Writer, value: number, exact: boolean): void {
+  if (value === 0 && !Object.is(value, -0)) return writer.u8(0);
   if (Number.isInteger(value) && value >= -2147483648 && value <= 2147483647) {
-    w.u8(1);
-    return w.i32(value);
+    writer.u8(1);
+    return writer.i32(value);
   }
   if (exact) {
-    w.u8(3);
-    return w.f64(value);
+    writer.u8(3);
+    return writer.f64(value);
   }
-  w.u8(2);
-  w.f32(value);
+  writer.u8(2);
+  writer.f32(value);
 }
-function readNumber(r: Reader): number | null {
-  const tag = r.u8();
+function readNumber(reader: Reader): number | null {
+  const tag = reader.u8();
   if (tag === 0) return 0;
-  if (tag === 1) return r.i32();
-  if (tag === 2) return nanToNull(r.f32());
-  if (tag === 3) return nanToNull(r.f64());
+  if (tag === 1) return reader.i32();
+  if (tag === 2) return nanToNull(reader.f32());
+  if (tag === 3) return nanToNull(reader.f64());
   throw RangeError('Nombre de mouvement invalide.');
 }
-function writeJson(w: Writer, value: unknown): void {
+function writeJson(writer: Writer, value: unknown): void {
   const bytes = encoder.encode(JSON.stringify(value) ?? 'null');
   if (bytes.length > MAX_REST) throw RangeError('Champ de mouvement trop long.');
-  w.u16(bytes.length);
-  w.raw(bytes);
+  writer.u16(bytes.length);
+  writer.raw(bytes);
 }
-function readJson(r: Reader): unknown {
-  return JSON.parse(decoder.decode(r.raw(r.u16())));
+function readJson(reader: Reader): unknown {
+  return JSON.parse(decoder.decode(reader.raw(reader.u16())));
 }
 // `value` was validated by accepts(codec, value) before reaching the writer.
-function writeValue(w: Writer, codec: Codec, value: unknown): void {
+function writeValue(writer: Writer, codec: Codec, value: unknown): void {
   if (Array.isArray(codec)) {
-    if (value === null) return w.u8(0);
-    w.u8(1);
-    return writeObject(w, codec, value as MotionObject);
+    if (value === null) return writer.u8(0);
+    writer.u8(1);
+    return writeObject(writer, codec, value as MotionObject);
   }
   switch (codec) {
     case 'vec3':
-      return (value as number[]).forEach((n) => w.f32(n));
+      return (value as number[]).forEach((component) => writer.f32(component));
     case 'quat':
-      return (value as number[]).forEach((n) => w.i16(Math.round(n / QUAT_SCALE)));
+      return (value as number[]).forEach((component) =>
+        writer.i16(Math.round(component / QUAT_SCALE)),
+      );
     case 'real':
-      return writeNumber(w, value as number, false);
+      return writeNumber(writer, value as number, false);
     case 'num':
-      return writeNumber(w, value as number, true);
+      return writeNumber(writer, value as number, true);
     case 'u8':
-      return w.u8(value as number);
+      return writer.u8(value as number);
     case 'bool':
-      return w.u8(value ? 1 : 0);
+      return writer.u8(value ? 1 : 0);
     case 'str':
-      return writeString(w, value as string | null);
+      return writeString(writer, value as string | null);
     case 'json':
-      return writeJson(w, value);
+      return writeJson(writer, value);
   }
 }
-function readValue(r: Reader, codec: Codec, depth: number): unknown {
-  if (Array.isArray(codec)) return r.u8() ? readObject(r, codec, depth + 1) : null;
+function readValue(reader: Reader, codec: Codec, depth: number): unknown {
+  if (Array.isArray(codec)) return reader.u8() ? readObject(reader, codec, depth + 1) : null;
   switch (codec) {
     case 'vec3':
-      return [nanToNull(r.f32()), nanToNull(r.f32()), nanToNull(r.f32())];
+      return [nanToNull(reader.f32()), nanToNull(reader.f32()), nanToNull(reader.f32())];
     case 'quat':
-      return [r.i16(), r.i16(), r.i16(), r.i16()].map((n) => n * QUAT_SCALE);
+      return [reader.i16(), reader.i16(), reader.i16(), reader.i16()].map(
+        (component) => component * QUAT_SCALE,
+      );
     case 'real':
     case 'num':
-      return readNumber(r);
+      return readNumber(reader);
     case 'u8':
-      return r.u8();
+      return reader.u8();
     case 'bool':
-      return r.u8() === 1;
+      return reader.u8() === 1;
     case 'str':
-      return readString(r);
+      return readString(reader);
     case 'json':
-      return readJson(r);
+      return readJson(reader);
   }
   throw RangeError('Schéma de mouvement invalide.');
 }
-function writeObject(w: Writer, schema: Schema, object: MotionObject): void {
+function writeObject(writer: Writer, schema: Schema, object: MotionObject): void {
   let mask = 0;
   const known = new Set<string>();
-  schema.forEach(([key, codec], i) => {
+  schema.forEach(([key, codec], fieldIndex) => {
     known.add(key);
     if (Object.hasOwn(object, key) && object[key] !== undefined && accepts(codec, object[key]))
-      mask |= 1 << i;
+      mask |= 1 << fieldIndex;
   });
-  w.u32(mask >>> 0);
-  schema.forEach(([key, codec], i) => {
-    if (mask & (1 << i)) writeValue(w, codec, object[key]);
+  writer.u32(mask >>> 0);
+  schema.forEach(([key, codec], fieldIndex) => {
+    if (mask & (1 << fieldIndex)) writeValue(writer, codec, object[key]);
   });
   const rest: MotionObject = {};
   let extra = false;
@@ -378,20 +386,20 @@ function writeObject(w: Writer, schema: Schema, object: MotionObject): void {
     extra = true;
   }
   if (extra) {
-    w.u8(1);
-    writeJson(w, rest);
-  } else w.u8(0);
+    writer.u8(1);
+    writeJson(writer, rest);
+  } else writer.u8(0);
 }
-function readObject(r: Reader, schema: Schema, depth = 0): MotionObject {
+function readObject(reader: Reader, schema: Schema, depth = 0): MotionObject {
   if (depth > 4) throw RangeError('Mouvement trop imbriqué.');
-  const mask = r.u32(),
+  const mask = reader.u32(),
     object: MotionObject = {};
-  schema.forEach(([key, codec], i) => {
-    if (mask & (1 << i)) object[key] = readValue(r, codec, depth);
+  schema.forEach(([key, codec], fieldIndex) => {
+    if (mask & (1 << fieldIndex)) object[key] = readValue(reader, codec, depth);
   });
   if (mask >>> schema.length) throw RangeError('Masque de mouvement invalide.');
-  if (r.u8()) {
-    const rest = readJson(r);
+  if (reader.u8()) {
+    const rest = readJson(reader);
     if (!plain(rest)) throw RangeError('Complément de mouvement invalide.');
     for (const [key, value] of Object.entries(rest)) if (key !== '__proto__') object[key] = value;
   }
@@ -399,14 +407,14 @@ function readObject(r: Reader, schema: Schema, depth = 0): MotionObject {
 }
 
 export function encodeMotionState(state: MotionObject): Uint8Array {
-  const w = new Writer();
-  writeObject(w, MOTION_SCHEMA, state);
-  return w.done();
+  const writer = new Writer();
+  writeObject(writer, MOTION_SCHEMA, state);
+  return writer.done();
 }
 export function decodeMotionState(bytes: Uint8Array): MotionObject {
-  const r = new Reader(bytes);
-  const state = readObject(r, MOTION_SCHEMA);
-  if (r.offset !== bytes.length) throw RangeError('Mouvement de longueur invalide.');
+  const reader = new Reader(bytes);
+  const state = readObject(reader, MOTION_SCHEMA);
+  if (reader.offset !== bytes.length) throw RangeError('Mouvement de longueur invalide.');
   return state;
 }
 
@@ -430,14 +438,14 @@ export function encodeMotionBatch(
   maxBytes = MOTION_BATCH_BYTES,
 ): Uint8Array[] {
   const chunks: Uint8Array[] = [];
-  let w: Writer | null = null as Writer | null,
+  let writer: Writer | null = null as Writer | null,
     count = 0,
     countAt = 0;
   const flush = () => {
-    if (!w) return;
-    w.view.setUint8(countAt, count);
-    chunks.push(w.done());
-    w = null;
+    if (!writer) return;
+    writer.view.setUint8(countAt, count);
+    chunks.push(writer.done());
+    writer = null;
   };
   for (const entry of entries) {
     const body = new Writer();
@@ -455,17 +463,17 @@ export function encodeMotionBatch(
     body.u16(entry.bytes.length);
     body.raw(entry.bytes);
     const piece = body.done();
-    if (w && (w.length + piece.length > maxBytes || count === 255)) flush();
-    if (!w) {
-      w = new Writer();
-      w.u8(MAGIC);
-      w.u8(MOTION_BATCH_VERSION);
-      w.f64(time);
-      countAt = w.length;
-      w.u8(0);
+    if (writer && (writer.length + piece.length > maxBytes || count === 255)) flush();
+    if (!writer) {
+      writer = new Writer();
+      writer.u8(MAGIC);
+      writer.u8(MOTION_BATCH_VERSION);
+      writer.f64(time);
+      countAt = writer.length;
+      writer.u8(0);
       count = 0;
     }
-    w.raw(piece);
+    writer.raw(piece);
     count++;
   }
   flush();
@@ -478,24 +486,24 @@ export function decodeMotionBatch(
     data instanceof Uint8Array
       ? data
       : new Uint8Array('buffer' in data && data.buffer ? data.buffer : (data as ArrayBuffer));
-  const r = new Reader(bytes);
-  if (r.u8() !== MAGIC || r.u8() !== MOTION_BATCH_VERSION)
+  const reader = new Reader(bytes);
+  if (reader.u8() !== MAGIC || reader.u8() !== MOTION_BATCH_VERSION)
     throw RangeError('Lot de mouvements inconnu.');
-  const time = r.f64(),
-    count = r.u8(),
+  const time = reader.f64(),
+    count = reader.u8(),
     entries: DecodedMotionEntry[] = [];
-  for (let i = 0; i < count; i++) {
-    const peer = r.u16(),
-      seq = readNumber(r),
-      age = r.u16(),
-      flags = r.u8(),
-      keyId = r.u8(),
-      captured = flags & CAPTURED_FLAG ? r.u32() : null,
+  for (let entryIndex = 0; entryIndex < count; entryIndex++) {
+    const peer = reader.u16(),
+      seq = readNumber(reader),
+      age = reader.u16(),
+      flags = reader.u8(),
+      keyId = reader.u8(),
+      captured = flags & CAPTURED_FLAG ? reader.u32() : null,
       key = (flags & KEY_FLAG) !== 0,
-      state = decodeMotionState(r.raw(r.u16()));
+      state = decodeMotionState(reader.raw(reader.u16()));
     entries.push({ peer, seq, age, captured, key, keyId, state });
   }
-  if (r.offset !== bytes.length) throw RangeError('Lot de mouvements de longueur invalide.');
+  if (reader.offset !== bytes.length) throw RangeError('Lot de mouvements de longueur invalide.');
   return { time, entries };
 }
 
@@ -505,14 +513,20 @@ export function decodeMotionBatch(
 // repaired by the next one, without acknowledgements, and the room's batch is still encoded
 // once for every receiver. Nested objects (`ground.body`) differ field by field. A field the
 // key frame had and the state no longer has is sent as null.
-const same = (a: unknown, b: unknown): boolean => {
-  if (a === b) return true;
-  if (Array.isArray(a) && Array.isArray(b))
-    return a.length === b.length && a.every((v, i) => same(v, b[i]));
-  if (plain(a) && plain(b)) {
-    const ka = Object.keys(a).filter((k) => a[k] !== undefined),
-      kb = Object.keys(b).filter((k) => b[k] !== undefined);
-    return ka.length === kb.length && ka.every((k) => same(a[k], b[k]));
+const same = (first: unknown, second: unknown): boolean => {
+  if (first === second) return true;
+  if (Array.isArray(first) && Array.isArray(second))
+    return (
+      first.length === second.length &&
+      first.every((item, itemIndex) => same(item, second[itemIndex]))
+    );
+  if (plain(first) && plain(second)) {
+    const firstKeys = Object.keys(first).filter((key) => first[key] !== undefined),
+      secondKeys = Object.keys(second).filter((key) => second[key] !== undefined);
+    return (
+      firstKeys.length === secondKeys.length &&
+      firstKeys.every((key) => same(first[key], second[key]))
+    );
   }
   return false;
 };
@@ -520,28 +534,32 @@ const same = (a: unknown, b: unknown): boolean => {
 /** The fields of `next` that differ from the key frame `key` (null: removed). */
 export function motionDelta(key: MotionObject, next: MotionObject): MotionObject {
   const delta: MotionObject = {};
-  for (const k of Object.keys(next)) {
-    const v = next[k];
-    if (v === undefined) continue;
-    const before = key[k];
-    if (plain(v) && plain(before)) {
-      const inner = motionDelta(before, v);
-      if (Object.keys(inner).length) delta[k] = inner;
-    } else if (!same(before, v)) delta[k] = v;
+  for (const field of Object.keys(next)) {
+    const value = next[field];
+    if (value === undefined) continue;
+    const before = key[field];
+    if (plain(value) && plain(before)) {
+      const inner = motionDelta(before, value);
+      if (Object.keys(inner).length) delta[field] = inner;
+    } else if (!same(before, value)) delta[field] = value;
   }
-  for (const k of Object.keys(key))
-    if (key[k] !== undefined && key[k] !== null && (next[k] === undefined || next[k] === null))
-      delta[k] = null;
+  for (const field of Object.keys(key))
+    if (
+      key[field] !== undefined &&
+      key[field] !== null &&
+      (next[field] === undefined || next[field] === null)
+    )
+      delta[field] = null;
   return delta;
 }
 
 /** The state a delta stands for, from its key frame. */
 export function mergeMotion(key: MotionObject, delta: MotionObject): MotionObject {
   const state: MotionObject = { ...key };
-  for (const k of Object.keys(delta)) {
-    const v = delta[k],
-      before = key[k];
-    state[k] = plain(v) && plain(before) ? mergeMotion(before, v) : v;
+  for (const field of Object.keys(delta)) {
+    const value = delta[field],
+      before = key[field];
+    state[field] = plain(value) && plain(before) ? mergeMotion(before, value) : value;
   }
   return state;
 }

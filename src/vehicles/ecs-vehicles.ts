@@ -55,9 +55,12 @@ type GroundRig = CastorRig | TankRig | TruckRig;
 /** The physics rig of a vehicle the ECS simulates: ground or air. */
 export type VehicleRig = GroundRig | AirRig;
 const RIGS = {
-  castor: (R: Rapier, world: PhysicsWorld): GroundRig => new CastorRig(R, CASTOR_PHYSICS, world),
-  tank: (R: Rapier, world: PhysicsWorld): GroundRig => new TankRig(R, TANK_PHYSICS, world),
-  flaktruck: (R: Rapier, world: PhysicsWorld): GroundRig => new TruckRig(R, TRUCK_PHYSICS, world),
+  castor: (RAPIER: Rapier, world: PhysicsWorld): GroundRig =>
+    new CastorRig(RAPIER, CASTOR_PHYSICS, world),
+  tank: (RAPIER: Rapier, world: PhysicsWorld): GroundRig =>
+    new TankRig(RAPIER, TANK_PHYSICS, world),
+  flaktruck: (RAPIER: Rapier, world: PhysicsWorld): GroundRig =>
+    new TruckRig(RAPIER, TRUCK_PHYSICS, world),
 } as const;
 export type GroundType = keyof typeof RIGS;
 export const GROUND_TYPES = Object.freeze(Object.keys(RIGS) as GroundType[]);
@@ -69,12 +72,12 @@ export const AIR_TYPES: ReadonlySet<string> = new Set([...PLANE_TYPES, ...HELI_T
 /** Every type the ECS simulates. */
 export const isVehicleType = (type: unknown): type is string =>
   isGroundType(type) || AIR_TYPES.has(type as string);
-const makeRig = (type: string, R: Rapier, world: PhysicsWorld): GroundRig | AirRig =>
+const makeRig = (type: string, RAPIER: Rapier, world: PhysicsWorld): GroundRig | AirRig =>
   isGroundType(type)
-    ? RIGS[type](R, world)
+    ? RIGS[type](RAPIER, world)
     : HELI_TYPES.has(type)
-      ? new HeliRig(R, type, world, true)
-      : new PlaneRig(R, type, world, true);
+      ? new HeliRig(RAPIER, type, world, true)
+      : new PlaneRig(RAPIER, type, world, true);
 const isAir = (rig: GroundRig | AirRig): rig is AirRig =>
   rig instanceof PlaneRig || rig instanceof HeliRig;
 const bodiesOf = (rig: GroundRig | AirRig): RigidBody[] => (isAir(rig) ? [rig.body] : rig.bodies);
@@ -102,7 +105,7 @@ export interface Side {
 
 // ------------------------------------------------------------------- the side's Rapier world
 interface Physics {
-  readonly R: Rapier;
+  readonly RAPIER: Rapier;
   readonly world: PhysicsWorld;
   /** The decor's boxes (layout solids), handed to every rig step. */
   readonly solids: readonly Solid[];
@@ -115,15 +118,15 @@ const physicsOf = new WeakMap<GameWorld, Physics>();
  */
 export function usePhysics(
   world: GameWorld,
-  R: Rapier,
+  RAPIER: Rapier,
   solids: readonly Solid[] = [],
   decor: Parameters<PhysicsWorld['useDecor']>[0] = null,
 ): PhysicsWorld {
-  const physics = new PhysicsWorld(R);
+  const physics = new PhysicsWorld(RAPIER);
   physics.deferred = true;
   physics.useDecor(decor);
   physics.sync(solids);
-  physicsOf.set(world, { R, world: physics, solids });
+  physicsOf.set(world, { RAPIER: RAPIER, world: physics, solids });
   return physics;
 }
 export const physicsWorld = (world: GameWorld): PhysicsWorld | undefined =>
@@ -191,7 +194,7 @@ export function rigVehicle(
 ): void {
   const physics = physicsOf.get(world);
   if (!physics || Rig.get(vehicle)) return;
-  const rig = makeRig(type, physics.R, physics.world);
+  const rig = makeRig(type, physics.RAPIER, physics.world);
   const rigState: RigState = { hp: 100, ...state, ...poseOf(vehicle) };
   // At its pose at once: every rig is built at the origin, and two bodies overlapping there
   // during the first step throw each other out (the kinematic one only moves at the step).
@@ -282,12 +285,12 @@ export const asleepOf = (vehicle: Entity): boolean => {
 export const driveRigs: System<Side> = (world, deltaSeconds, side) => {
   const physics = physicsOf.get(world);
   if (!physics) return;
-  const { R, solids } = physics;
+  const { RAPIER: RAPIER, solids } = physics;
   for (const vehicle of rigged(world)) {
     const entry = Rig.get(vehicle)!,
       body = bodiesOf(entry.rig)[0];
     if (Authority.owner.get(vehicle) !== side.me) {
-      if (!body.isKinematic()) body.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
+      if (!body.isKinematic()) body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
       body.setNextKinematicTranslation({
         x: toPhysics(Transform.px.get(vehicle)),
         y: toPhysics(Transform.py.get(vehicle)),
@@ -305,7 +308,7 @@ export const driveRigs: System<Side> = (world, deltaSeconds, side) => {
       profile = VEHICLES[entry.type as keyof typeof VEHICLES];
     if (body.isKinematic()) {
       // Taken over: the rig starts again from the pose it was given (setOwner).
-      body.setBodyType(R.RigidBodyType.Dynamic, true);
+      body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
       if (isAir(rig)) rig.adopt({ ...entry.state, gas: 0 } as never);
       else rig.pose = null;
     }

@@ -151,9 +151,9 @@ un modèle de données sur lequel les traiter.
    requêtes que les siennes, et chacun a son budget d'entités (`createGameWorld(capacity)`). Pas
    d'allocation par entité ni par image ; une boucle relit `Field.array` par le champ, sans le
    garder d'une apparition à l'autre (il est remplacé quand les tableaux grandissent).
-2. **Le composant est son propre stockage, lu par `get`/`set`.** `Health.hp.get(e)` et
-   `Health.hp.set(e, 40)` masquent l'emplacement ; les boucles chaudes lisent
-   `Health.hp.array[slotOf(e)]`. Ce qu'un système parcourt (position, vitesse, PV, minuteries,
+2. **Le composant est son propre stockage, lu par `get`/`set`.** `Health.hp.get(entity)` et
+   `Health.hp.set(entity, 40)` masquent l'emplacement ; les boucles chaudes lisent
+   `Health.hp.array[slotOf(entity)]`. Ce qu'un système parcourt (position, vitesse, PV, minuteries,
    états codés en nombres) est un champ de composant. `Refs<T>` garde ce qui n'est pas un
    nombre (rig Rapier, maillage, ensembles de noms), ou ce qu'est une entité quand cela ne
    change pas (la forme d'une construction, envoyée telle quelle) : jamais ce qui change. Un
@@ -198,7 +198,7 @@ un modèle de données sur lequel les traiter.
 
 - **Local : 20 bits d'emplacement et 12 bits de génération** dans un entier de 32 bits
   (`slotOf`, `generationOf`), la répartition par défaut d'EnTT en 32 bits. Une génération
-  augmente à chaque réutilisation de l'emplacement ; `alive(w, e)` détecte un identifiant périmé.
+  augmente à chaque réutilisation de l'emplacement ; `alive(world, entity)` détecte un identifiant périmé.
 - **Réseau : l'identifiant du serveur**, de même format, relié à l'entité locale par `NetIds`
   (pratique d'Unity Netcode for Entities, où le `ghostId` est recyclé et l'unicité demande un
   second élément, le `spawnTick` ; ici la génération joue ce rôle).

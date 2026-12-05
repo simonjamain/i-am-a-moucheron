@@ -31,19 +31,16 @@ export const toWorld = (metres: number): number => metres * WORLD_PER_METRE;
 const KILL_DROP = toPhysics(MAP.metres(20) ** 2 / (2 * MAP.metres(9.81)));
 export const FALL_KILL_SPEED = Math.sqrt(2 * GRAVITY * KILL_DROP);
 
-/** q * v * q^-1 for a unit quaternion (x, y, z, w). */
-export const rotate = (
-  q: { x: number; y: number; z: number; w: number },
-  v: { x: number; y: number; z: number },
-): XYZ => {
-  const { x, y, z, w } = q,
-    tx = 2 * (y * v.z - z * v.y),
-    ty = 2 * (z * v.x - x * v.z),
-    tz = 2 * (x * v.y - y * v.x);
+/** `vector` turned by the unit quaternion `rotation` (Rapier objects). */
+export const rotate = (rotation: Rotation, vector: { x: number; y: number; z: number }): XYZ => {
+  const { x, y, z, w } = rotation,
+    crossX = 2 * (y * vector.z - z * vector.y),
+    crossY = 2 * (z * vector.x - x * vector.z),
+    crossZ = 2 * (x * vector.y - y * vector.x);
   return {
-    x: v.x + w * tx + (y * tz - z * ty),
-    y: v.y + w * ty + (z * tx - x * tz),
-    z: v.z + w * tz + (x * ty - y * tx),
+    x: vector.x + w * crossX + (y * crossZ - z * crossY),
+    y: vector.y + w * crossY + (z * crossX - x * crossZ),
+    z: vector.z + w * crossZ + (x * crossY - y * crossX),
   };
 };
 
@@ -100,22 +97,26 @@ const MIN_HALF = 0.005; // metres: thinner solids would be degenerate cuboids
 // building strings every step.
 const SIG_LENGTH = 10;
 function signature(box: Solid, into: Float64Array = new Float64Array(SIG_LENGTH)): Float64Array {
-  const f = box.oriented;
+  const frame = box.oriented;
   into[0] = box.min.x;
   into[1] = box.min.y;
   into[2] = box.min.z;
   into[3] = box.max.x;
   into[4] = box.max.y;
   into[5] = box.max.z;
-  into[6] = f ? f.x : NaN;
-  into[7] = f ? f.z : NaN;
-  into[8] = f ? f.c : NaN;
-  into[9] = f ? f.s : NaN;
+  into[6] = frame ? frame.x : NaN;
+  into[7] = frame ? frame.z : NaN;
+  into[8] = frame ? frame.cosine : NaN;
+  into[9] = frame ? frame.sine : NaN;
   return into;
 }
-const sameSignature = (a: Float64Array, b: Float64Array): boolean => {
-  for (let i = 0; i < SIG_LENGTH; i++)
-    if (a[i] !== b[i] && !(a[i] !== a[i] && b[i] !== b[i])) return false;
+const sameSignature = (first: Float64Array, second: Float64Array): boolean => {
+  for (let index = 0; index < SIG_LENGTH; index++)
+    if (
+      first[index] !== second[index] &&
+      !(first[index] !== first[index] && second[index] !== second[index])
+    )
+      return false;
   return true;
 };
 
@@ -123,7 +124,7 @@ const sameSignature = (a: Float64Array, b: Float64Array): boolean => {
 // Box3 (optionally with a yaw frame, see oriented-collider.ts); the list changes
 // when placements are added or removed, so sync() diffs it on every step.
 export class PhysicsWorld {
-  R: Rapier;
+  RAPIER: Rapier;
   world: World;
   solids = new Map<Solid, { collider: RapierCollider; signature: Float64Array }>();
   private scratch = new Float64Array(SIG_LENGTH);
@@ -143,7 +144,7 @@ export class PhysicsWorld {
    * centimetres inside it), a heightfield made of small cells does not.
    */
   constructor(RAPIER: Rapier, { gravity = GRAVITY, floorHalf = 0 } = {}) {
-    this.R = RAPIER;
+    this.RAPIER = RAPIER;
     this.gravity = gravity;
     this.world = new RAPIER.World({ x: 0, y: -gravity, z: 0 });
     // The office floor (y = 0) is a wide slab, not a box of the layout.
@@ -161,24 +162,26 @@ export class PhysicsWorld {
   }
 
   addSolid(box: Solid): RapierCollider {
-    const R = this.R,
-      f = box.oriented,
-      b = colliderBounds(box);
+    const RAPIER = this.RAPIER,
+      frame = box.oriented,
+      bounds = colliderBounds(box);
     // The local rectangle is relative to the frame origin; y is already world y.
-    const lx = (b.min.x + b.max.x) / 2,
-      lz = (b.min.z + b.max.z) / 2,
-      cx = f ? f.x + f.c * lx + f.s * lz : lx,
-      cz = f ? f.z - f.s * lx + f.c * lz : lz,
-      cy = (box.min.y + box.max.y) / 2,
-      half = [(b.max.x - b.min.x) / 2, (box.max.y - box.min.y) / 2, (b.max.z - b.min.z) / 2].map(
-        (v) => Math.max(MIN_HALF, toPhysics(v)),
-      ) as [number, number, number];
-    const yaw = f ? Math.atan2(f.s, f.c) : 0;
-    const desc = R.ColliderDesc.cuboid(...half)
-      .setTranslation(toPhysics(cx), toPhysics(cy), toPhysics(cz))
+    const localX = (bounds.min.x + bounds.max.x) / 2,
+      localZ = (bounds.min.z + bounds.max.z) / 2,
+      centreX = frame ? frame.x + frame.cosine * localX + frame.sine * localZ : localX,
+      centreZ = frame ? frame.z - frame.sine * localX + frame.cosine * localZ : localZ,
+      centreY = (box.min.y + box.max.y) / 2,
+      half = [
+        (bounds.max.x - bounds.min.x) / 2,
+        (box.max.y - box.min.y) / 2,
+        (bounds.max.z - bounds.min.z) / 2,
+      ].map((extent) => Math.max(MIN_HALF, toPhysics(extent))) as [number, number, number];
+    const yaw = frame ? Math.atan2(frame.sine, frame.cosine) : 0;
+    const description = RAPIER.ColliderDesc.cuboid(...half)
+      .setTranslation(toPhysics(centreX), toPhysics(centreY), toPhysics(centreZ))
       .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
       .setFriction(0.4);
-    return this.world.createCollider(desc);
+    return this.world.createCollider(description);
   }
 
   /**
@@ -202,20 +205,22 @@ export class PhysicsWorld {
   addRoomWalls(halfX: number, halfZ: number, height: number): void {
     if (this.walled) return;
     this.walled = true;
-    const R = this.R,
+    const RAPIER = this.RAPIER,
       thick = toPhysics(1),
-      h = toPhysics(height) / 2,
-      hx = toPhysics(halfX),
-      hz = toPhysics(halfZ);
+      halfHeight = toPhysics(height) / 2,
+      wallX = toPhysics(halfX),
+      wallZ = toPhysics(halfZ);
     const wall = (x: number, z: number, ex: number, ez: number): void => {
       this.world.createCollider(
-        R.ColliderDesc.cuboid(ex, h, ez).setTranslation(x, h, z).setFriction(0.4),
+        RAPIER.ColliderDesc.cuboid(ex, halfHeight, ez)
+          .setTranslation(x, halfHeight, z)
+          .setFriction(0.4),
       );
     };
-    wall(hx + thick, 0, thick, hz + 2 * thick);
-    wall(-hx - thick, 0, thick, hz + 2 * thick);
-    wall(0, hz + thick, hx + 2 * thick, thick);
-    wall(0, -hz - thick, hx + 2 * thick, thick);
+    wall(wallX + thick, 0, thick, wallZ + 2 * thick);
+    wall(-wallX - thick, 0, thick, wallZ + 2 * thick);
+    wall(0, wallZ + thick, wallX + 2 * thick, thick);
+    wall(0, -wallZ - thick, wallX + 2 * thick, thick);
   }
 
   /** Mirrors the game's solids; returns true when a solid was added, moved or removed. */

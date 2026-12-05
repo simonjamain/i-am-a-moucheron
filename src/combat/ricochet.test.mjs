@@ -103,8 +103,8 @@ const turned = {
   oriented: {
     x: 0,
     z: 0,
-    c: Math.cos(Math.PI / 2),
-    s: Math.sin(Math.PI / 2),
+    cosine: Math.cos(Math.PI / 2),
+    sine: Math.sin(Math.PI / 2),
     bounds: { min: { x: -1, y: 0, z: -1 }, max: { x: 1, y: 1, z: 1 } },
   },
 };

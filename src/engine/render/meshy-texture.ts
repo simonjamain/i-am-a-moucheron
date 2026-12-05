@@ -25,7 +25,7 @@ const caches = new WeakMap<Three, WeakMap<MeshyTexturedData, MeshyPartResource[]
 
 function unpack(encoded: string, signed: boolean, scale: number): Float32Array {
   const values = signed ? decodeArray(encoded, Int16Array) : decodeArray(encoded, Uint16Array);
-  return Float32Array.from(values, (n) => n * scale);
+  return Float32Array.from(values, (value) => value * scale);
 }
 
 export function texturedMeshyParts<D extends MeshyTexturedData>(

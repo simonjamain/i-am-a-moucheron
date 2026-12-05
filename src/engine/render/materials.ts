@@ -8,7 +8,7 @@
 export interface Material {
   readonly ricochetMaxAngle: number;
 }
-const material = (m: Material): Material => Object.freeze(m);
+const material = (frozen: Material): Material => Object.freeze(frozen);
 
 export const MATERIALS = Object.freeze({
   /** Every office prop, furniture, wall and floor until they get finer materials. */

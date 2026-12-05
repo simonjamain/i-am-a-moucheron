@@ -20,8 +20,8 @@ export type TrackedPosition = Object3D | MutableVec3 | (() => Vec3Like);
 
 export function trackPosition(position: SoundPosition): TrackedPosition {
   if (typeof position === 'function' || isObject3D(position)) return position;
-  const p = position as Vec3Like;
-  return { x: p.x, y: p.y, z: p.z };
+  const point = position as Vec3Like;
+  return { x: point.x, y: point.y, z: point.z };
 }
 
 /** Writes the current world position into `out`; false if it is not finite. */
@@ -29,10 +29,10 @@ export function readPosition(position: TrackedPosition, out: MutableVec3): boole
   let x: number, y: number, z: number;
   if (typeof position === 'function') ({ x, y, z } = position());
   else if (isObject3D(position)) {
-    const e = position.matrixWorld.elements;
-    x = e[12];
-    y = e[13];
-    z = e[14];
+    const elements = position.matrixWorld.elements;
+    x = elements[12];
+    y = elements[13];
+    z = elements[14];
   } else ({ x, y, z } = position);
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return false;
   out.x = x;
@@ -49,11 +49,11 @@ const unit = (x: number, y: number, z: number): MutableVec3 => {
 /** Pose of an Object3D: Three.js objects look along their local -Z axis. */
 export function poseOf(listener: Object3D | (() => ListenerPose | null)): ListenerPose | null {
   if (typeof listener === 'function') return listener();
-  const e = listener.matrixWorld.elements;
+  const elements = listener.matrixWorld.elements;
   return {
-    position: { x: e[12], y: e[13], z: e[14] },
-    forward: unit(-e[8], -e[9], -e[10]),
-    up: unit(e[4], e[5], e[6]),
+    position: { x: elements[12], y: elements[13], z: elements[14] },
+    forward: unit(-elements[8], -elements[9], -elements[10]),
+    up: unit(elements[4], elements[5], elements[6]),
   };
 }
 
@@ -69,22 +69,22 @@ function setParam(param: AudioParam, value: number, now: number, immediate: bool
 
 /** Moves the context listener; falls back to setPosition where AudioParams are missing. */
 export function applyListener(ctx: BaseAudioContext, pose: ListenerPose, immediate: boolean): void {
-  const l = ctx.listener as LegacyListener,
+  const listener = ctx.listener as LegacyListener,
     now = ctx.currentTime,
-    { position: p, forward: f, up: u } = pose;
-  if (l.positionX) {
-    setParam(l.positionX, p.x, now, immediate);
-    setParam(l.positionY, p.y, now, immediate);
-    setParam(l.positionZ, p.z, now, immediate);
-    setParam(l.forwardX, f.x, now, immediate);
-    setParam(l.forwardY, f.y, now, immediate);
-    setParam(l.forwardZ, f.z, now, immediate);
-    setParam(l.upX, u.x, now, immediate);
-    setParam(l.upY, u.y, now, immediate);
-    setParam(l.upZ, u.z, now, immediate);
+    { position, forward, up } = pose;
+  if (listener.positionX) {
+    setParam(listener.positionX, position.x, now, immediate);
+    setParam(listener.positionY, position.y, now, immediate);
+    setParam(listener.positionZ, position.z, now, immediate);
+    setParam(listener.forwardX, forward.x, now, immediate);
+    setParam(listener.forwardY, forward.y, now, immediate);
+    setParam(listener.forwardZ, forward.z, now, immediate);
+    setParam(listener.upX, up.x, now, immediate);
+    setParam(listener.upY, up.y, now, immediate);
+    setParam(listener.upZ, up.z, now, immediate);
   } else {
-    l.setPosition?.(p.x, p.y, p.z);
-    l.setOrientation?.(f.x, f.y, f.z, u.x, u.y, u.z);
+    listener.setPosition?.(position.x, position.y, position.z);
+    listener.setOrientation?.(forward.x, forward.y, forward.z, up.x, up.y, up.z);
   }
 }
 
@@ -106,13 +106,13 @@ type LegacyPanner = PannerNode & { setPosition?: (x: number, y: number, z: numbe
 
 export function placePanner(
   panner: PannerNode,
-  p: Vec3Like,
+  position: Vec3Like,
   now: number,
   immediate: boolean,
 ): void {
   if (panner.positionX) {
-    setParam(panner.positionX, p.x, now, immediate);
-    setParam(panner.positionY, p.y, now, immediate);
-    setParam(panner.positionZ, p.z, now, immediate);
-  } else (panner as LegacyPanner).setPosition?.(p.x, p.y, p.z);
+    setParam(panner.positionX, position.x, now, immediate);
+    setParam(panner.positionY, position.y, now, immediate);
+    setParam(panner.positionZ, position.z, now, immediate);
+  } else (panner as LegacyPanner).setPosition?.(position.x, position.y, position.z);
 }

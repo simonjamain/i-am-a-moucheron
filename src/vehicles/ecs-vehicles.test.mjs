@@ -23,7 +23,7 @@ import {
   vehicleSchedule,
 } from './ecs-vehicles.ts';
 
-const R = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const DT = 1 / 60;
 const FIELDS = [...POSE, ...OWNER];
 const schedule = vehicleSchedule();
@@ -39,7 +39,7 @@ const close = (a, b, label) =>
 // A client: its world, its net ids, and a constructor for entities it learns about.
 const client = (withRapier) => {
   const w = createGameWorld();
-  if (withRapier) usePhysics(w, R);
+  if (withRapier) usePhysics(w, RAPIER);
   const ids = new NetIds();
   const local = (net) => {
     const e = spawnVehicle(w, { p: [0, 0, 0] });
@@ -51,7 +51,7 @@ const client = (withRapier) => {
 
 // The server: a player entity (its id is the driver's owner id) and a Castor on the floor.
 const S = createGameWorld();
-usePhysics(S, R);
+usePhysics(S, RAPIER);
 const player = spawn(S);
 const vehicle = spawnVehicle(S, { p: [0, VEHICLES.castor.gear + 0.002, 0] });
 const server = { me: SERVER };
@@ -68,7 +68,7 @@ const driver = client(true),
 const toDriver = new DeltaSender(FIELDS),
   toSpectator = new DeltaSender(FIELDS);
 const send = (sender, to) => {
-  const { seq, bytes } = sender.encode([{ net: vehicle, e: vehicle }]);
+  const { seq, bytes } = sender.encode([{ net: vehicle, entity: vehicle }]);
   return { seq, bytes, deliver: () => applyDelta(bytes, FIELDS, to.ids, to.local) };
 };
 for (const [sender, to] of [
@@ -122,7 +122,7 @@ close(pos(vehicle), parked, 'the server did not move it meanwhile');
 const toServer = new DeltaSender(POSE);
 const serverIds = new NetIds();
 serverIds.bind(vehicle, vehicle);
-const upload = toServer.encode(owned(driver.w, player).map((e) => ({ net: vehicle, e })));
+const upload = toServer.encode(owned(driver.w, player).map((entity) => ({ net: vehicle, entity })));
 assert.equal(Authority.owner.get(vehicle), player);
 toServer.ack(
   applyDelta(upload.bytes, POSE, serverIds, () => {
@@ -157,7 +157,7 @@ assert.ok(
 // once calm it reports no motion and is put to sleep.
 {
   const w = createGameWorld();
-  usePhysics(w, R);
+  usePhysics(w, RAPIER);
   const rolling = spawnVehicle(w, {
     p: [0, VEHICLES.castor.gear + 0.002, 0],
     v: [0, 0, -MAP.metres(8)],
@@ -182,7 +182,7 @@ assert.ok(
     floor = VEHICLES.castor.gear + 0.002;
   const drive = (obstacles, makeOther) => {
     const w = createGameWorld();
-    usePhysics(w, R, obstacles);
+    usePhysics(w, RAPIER, obstacles);
     const me = { me: 7 };
     const mine = spawnVehicle(w, { p: [0, floor, 0] });
     setOwner(w, mine, me.me);

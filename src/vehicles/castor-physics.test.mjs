@@ -223,8 +223,8 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   const rotated = orientedBox(THREE, box(-30, 0, -22, 30, toWorld(3), -18), {
     x: 0,
     z: toWorld(-20),
-    c: Math.cos(0.5),
-    s: Math.sin(0.5),
+    cosine: Math.cos(0.5),
+    sine: Math.sin(0.5),
     bounds: new THREE.Box3(
       new THREE.Vector3(toWorld(-12), 0, toWorld(-1.5)),
       new THREE.Vector3(toWorld(20), toWorld(3), toWorld(1.5)),
