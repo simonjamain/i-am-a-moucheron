@@ -2,7 +2,6 @@
 // accessors to constants and functions. The modules moved out of client.ts read it through
 // their context (docs/code-structure.md). Fields will leave it as their domain becomes ECS
 // entities and components of the client world (docs/ecs.md).
-import type { SignaturePoint } from '../../economy/client/purchase.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import type { CombatTarget } from '../../combat/client/combat-frame.ts';
 import type { PaperSubmission } from '../../economy/client/economy-frame.ts';
@@ -125,8 +124,6 @@ export interface ClientState {
   paperSuppressed: boolean;
   paperSubmission: PaperSubmission | null;
   signatureForm: number;
-  signaturePoints: SignaturePoint[];
-  signaturePointer: number | null;
   activeTransfer: SeatRequest | null;
   // Purchases and placement
   purchaseBusy: boolean;

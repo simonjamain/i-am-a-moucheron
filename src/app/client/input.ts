@@ -32,6 +32,7 @@ import { availableShell } from '../../combat/armament.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
 import { contextKey } from '../../combat/equipment-controls.ts';
 import { equipmentExitAction } from '../../common/control-focus.ts';
+import { GROUND_VIEW_DISTANCE } from '../../player/personal-aim.ts';
 import { flightClickAction } from '../../vehicles/mouse-flight.ts';
 import { fuseRange } from '../../combat/combat.ts';
 import { gameKey } from '../../common/control-focus.ts';
@@ -65,6 +66,7 @@ export interface InputContext {
   readonly camera: THREE.PerspectiveCamera;
   readonly canCapture: () => boolean;
   readonly cancelPlacement: () => void;
+  readonly clearControls: () => void;
   readonly canvas: HTMLElement;
   readonly captureMouse: () => Promise<void>;
   readonly castorTopView: () => boolean;
@@ -104,6 +106,8 @@ export interface InputContext {
   me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
   mouseFire: boolean;
+  mousePrevious: [number, number] | null;
+  aimMouse: [number, number] | null;
   readonly notify: (message: string, seconds?: number) => void;
   peerMotion: UdpClient | null;
   readonly placePurchased: () => Promise<void>;
@@ -604,12 +608,74 @@ export function createInput(ctx: InputContext) {
     }
     if (code === 'Space' && !event.repeat) ctx.contextHUD.reveal();
   }
-  return {
-    onCanvasPointermove,
-    onWindowPointermove,
-    onCanvasMousedown,
-    onCanvasWheel,
-    onFormSubmit,
-    onWindowKeydown,
-  };
+  function onWindowKeyup(event: KeyboardEvent) {
+    const code = ctx.keyBindings.get(event.code) || gameKey(event);
+    if (ctx.groundDefenseUI.handleWheelKey(code, false)) event.preventDefault();
+    ctx.keys[code] = false;
+    ctx.keyBindings.delete(event.code);
+  }
+  function onWindowMouseup(event: MouseEvent) {
+    if (event.button === 0) ctx.mouseFire = false;
+    if (event.button === 1 && ctx.groundDefenseUI.radial) ctx.groundDefenseUI.finishWheel();
+    if (event.button === 2) ctx.holdZoom.reset();
+  }
+  // Touch drag turns the camera around a body on foot (groundView); the wheel moves it closer.
+  function onCanvasPointerdown(event: PointerEvent) {
+    if (!ctx.groundActive() || event.pointerType === 'mouse') return;
+    ctx.groundView.pointer = event.pointerId;
+    ctx.groundView.x = event.clientX;
+    ctx.groundView.y = event.clientY;
+    ctx.canvas.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+  function onGroundViewWheel(event: WheelEvent) {
+    if (!ctx.groundActive()) return;
+    event.preventDefault();
+    ctx.groundView.distance = Math.min(
+      Math.max(ctx.groundView.distance + Math.sign(event.deltaY) * 0.5, GROUND_VIEW_DISTANCE.min),
+      GROUND_VIEW_DISTANCE.max,
+    );
+  }
+
+  const canvas = ctx.canvas;
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  canvas.addEventListener('pointerdown', onCanvasPointerdown);
+  canvas.addEventListener('pointermove', onCanvasPointermove);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    canvas.addEventListener(type, (event) => {
+      if (ctx.groundView.pointer === event.pointerId) ctx.groundView.pointer = null;
+    });
+  canvas.addEventListener('pointerleave', () => {
+    ctx.mousePrevious = null;
+    ctx.aimMouse = null;
+  });
+  // Free-cursor position, for aiming at posts (updateAimedPost).
+  canvas.addEventListener('mousemove', (event) => {
+    ctx.aimMouse = [event.clientX, event.clientY];
+  });
+  canvas.addEventListener('mousedown', onCanvasMousedown);
+  canvas.addEventListener('wheel', onGroundViewWheel, { passive: false });
+  canvas.addEventListener('wheel', onCanvasWheel, { passive: false });
+  addEventListener('pointermove', onWindowPointermove);
+  addEventListener('mouseup', onWindowMouseup);
+  addEventListener('keydown', onWindowKeydown);
+  addEventListener('keyup', onWindowKeyup);
+  addEventListener('blur', () => {
+    ctx.groundDefenseUI.cancel();
+    ctx.releaseMouse();
+    ctx.clearControls();
+  });
+  ctx.$('captureMouse').onclick = () =>
+    ctx.controlFocus.active ? ctx.releaseMouse() : ctx.captureMouse();
+  ctx.$('form').addEventListener('submit', onFormSubmit);
+  // On-screen keys (touch screens): held while pressed.
+  for (const button of document.querySelectorAll<HTMLElement>('[data-key]')) {
+    button.onpointerdown = (event) => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      if (!ctx.canCapture()) return;
+      ctx.keys[button.dataset.key!] = true;
+    };
+    button.onpointerup = button.onpointercancel = () => (ctx.keys[button.dataset.key!] = false);
+  }
 }
