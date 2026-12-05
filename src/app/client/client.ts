@@ -44,6 +44,7 @@ import { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
 import { GroundMotionTrack } from '../../creatures/ground-motion.ts';
 import { LabUI } from './lab-ui.ts';
 import { DebugTools } from './debug-tools.ts';
+import { createDebugViews } from './debug-views.ts';
 import { SENTRY } from '../../defenses/ground-sentry.ts';
 import { mountChangelog } from './changelog.ts';
 import { GunSalvos } from '../../combat/salvos.ts';
@@ -51,16 +52,12 @@ import { FIXED_DCA, isFixedDca } from '../../defenses/fixed-dca.ts';
 import type { FixedDcaKind } from '../../defenses/fixed-dca.ts';
 import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
 import { TracerPool } from '../../combat/tracers.ts';
-import { PurchaseUI } from '../../economy/client/purchase-ui.ts';
 import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
 import { InteractionTiming } from '../../common/interaction-timing.ts';
-import { BedUI } from '../../economy/client/bed-ui.ts';
-import { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
-import { UpgradeUI } from '../../defenses/client/upgrade-ui.ts';
 import { followMoving } from '../../player/camera-follow.ts';
 import { clearEye } from '../../player/camera-clearance.ts';
 import { GROUND_VIEW_DISTANCE, GROUND_VIEW_PITCH } from '../../player/personal-aim.ts';
-import { BankUI } from '../../economy/client/bank-ui.ts';
+import { createPaperForms } from '../../economy/client/paper-forms.ts';
 import { ContextHUD } from './hud.ts';
 import { AircraftFire, type FireReply } from '../../combat/aircraft-fire.ts';
 import { InsectStatus, insectScale } from '../../creatures/insect-status.ts';
@@ -126,7 +123,6 @@ import { ServerClock } from '../../engine/net/server-clock.ts';
 import { createRemoteShots } from '../../combat/client/remote-shots.ts';
 import { HoldZoom } from '../../combat/equipment-controls.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
-import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
 import { ServiceZones } from '../../economy/service-zones.ts';
 import { EngineSmoke } from '../../vehicles/engine-smoke.ts';
 import { AirRibbons } from '../../vehicles/air-ribbons.ts';
@@ -275,7 +271,7 @@ const game = withAccessors(state as ClientState, {
   get updateBaseWorld() { return updateBaseWorld; },
   get updateContextHUD() { return updateContextHUD; },
   get updateDeathSequence() { return updateDeathSequence; },
-  get updateDebugTools() { return updateDebugTools; },
+  get updateDebugViews() { return updateDebugViews; },
   get updateFallingEnemies() { return updateFallingEnemies; },
   get updateOrdnance() { return updateOrdnance; },
   get updateOthers() { return updateOthers; },
@@ -389,6 +385,8 @@ const game = withAccessors(state as ClientState, {
   get soulStatus() { return soulStatus; },
   get staffStatus() { return staffStatus; },
   get vipSelf() { return vipSelf; },
+  get openPaperForm() { return openPaperForm; },
+  get paperSource() { return paperSource; },
   get walkerSteps() { return walkerSteps; },
   get walkers() { return walkers; },
   get disposeCorpse() { return disposeCorpse; },
@@ -1703,17 +1701,7 @@ const flightTuningUI = new FlightTuningUI({
   },
 });
 $('flightSettingsOpen').onclick = () => {
-  if (
-    !game.joined ||
-    bankUI.opened ||
-    bedUI.opened ||
-    purchaseUI.opened ||
-    vipUI.opened ||
-    upgradeUI.opened ||
-    game.boardingBusy ||
-    game.boardingSelectionBusy
-  )
-    return;
+  if (!game.joined || openPaperForm() || game.boardingBusy || game.boardingSelectionBusy) return;
   flightTuningUI.open();
 };
 const debugTools = new DebugTools({
@@ -1754,63 +1742,7 @@ const debugTools = new DebugTools({
   symbols: speciesSymbols,
   sentryRange: SENTRY.range,
 });
-// Debug mode: placement marker, hit volumes, turret and sugar ranges, collision
-// volumes of the room, dummy damage.
-// Two local views, independent of the room's debug mode (which restarts the game): the
-// volumes (hit boxes, collision boxes, ranges) and the physics (rigid bodies, springs,
-// forces, see physics-debug.ts). Each button remembers its state in this browser.
-const physicsOverlay = new PhysicsOverlay(THREE, scene);
-// The enemies' hit volumes ("Volumes" view), drawn from their Rapier world.
-const hitVolumesOverlay = new PhysicsOverlay(THREE, scene);
-const views: Record<string, boolean> = { volumes: false, physics: false };
-function setupViewToggles() {
-  for (const [key, id] of [
-    ['volumes', 'viewVolumes'],
-    ['physics', 'viewPhysics'],
-  ]) {
-    const button = $(id);
-    try {
-      views[key] = localStorage.getItem('view.' + key) === '1';
-    } catch {
-      // storage unavailable: the view starts off
-    }
-    const show = () => button.setAttribute('aria-pressed', String(views[key]));
-    show();
-    button.addEventListener('click', () => {
-      views[key] = !views[key];
-      show();
-      try {
-        localStorage.setItem('view.' + key, views[key] ? '1' : '0');
-      } catch {
-        // not persisted
-      }
-    });
-  }
-}
-setupViewToggles();
-function physicsRigs() {
-  const rig = fleet.drivenRig();
-  return rig ? [rig] : [];
-}
-function updateDebugTools() {
-  const lab = game.joined && !!game.snap?.lab?.enabled;
-  const on = game.joined && views.volumes;
-  physicsOverlay.update(physicsRigs(), game.joined && views.physics);
-  if (debugTools.active && !lab) debugTools.cancel();
-  else if (debugTools.active) debugTools.render();
-  const hitboxes = insectBoxes();
-  hitVolumesOverlay.update(on && hitboxes ? [hitboxes] : [], on);
-  debugTools.showRanges(game.snap?.groundDefense?.structures, on);
-  debugTools.showColliders(colliders, on, game.office.decorWire);
-  if (game.snap)
-    debugTools.showDummyDamage(
-      lab ? swarm.models : new Map(),
-      currentRoster(),
-      (enemyIndex) => game.localEnemyDamage.get(enemyIndex) || 0,
-      game.snap.wave,
-      performance.now() / 1000,
-    );
-}
+const { updateDebugViews } = createDebugViews(game);
 const labUI = new LabUI({
   button: $('labOpen'),
   snapshot: () => (game.joined ? game.snap : null),
@@ -1818,126 +1750,17 @@ const labUI = new LabUI({
   accept,
   notify,
 });
-const bankUI = new BankUI({
-  root: $('bank'),
-  document,
-  snapshot: () => game.snap,
-  command: (path, body) => api(path, { id: game.id, ...body }),
-  accept,
-  onOpen: () => {
-    releaseMouse();
-    cancelPlacement();
-    $('shop').classList.add('hidden');
-    renderPaper();
-  },
-  onClose: () => {
-    renderPaper();
-    captureMouse();
-  },
-  onSigned: () => sound.play('stamp', paperSource(), { ref: 6 }),
-});
+const { bankUI, bedUI, vipUI, upgradeUI, purchaseUI, openPaperForm } = createPaperForms(game);
 $('bankOpen').onclick = toggleBank;
 
-const bedUI = new BedUI({
-  root: $('bedPanel'),
-  snapshot: () => game.snap,
-  command: (body) => api('bed-contract', { id: game.id, ...body }),
-  accept,
-  ground: groundReport,
-  onOpen: () => {
-    releaseMouse();
-    $('shop').classList.add('hidden');
-    renderPaper();
-  },
-  onClose: () => {
-    renderPaper();
-    captureMouse();
-  },
-});
-
-// VIP lane pass (docs/purgatory-queue.md): E next to the guard opens the slip.
-const vipUI = new VipPassUI({
-  root: $('vipPanel'),
-  snapshot: () => game.snap,
-  command: (body) => api('vip-pass', { id: game.id, ...body }),
-  accept,
-  ground: groundReport,
-  onOpen: () => {
-    releaseMouse();
-    renderPaper();
-  },
-  onClose: () => {
-    renderPaper();
-    captureMouse();
-  },
-});
 function vipSelf() {
   if (!localPlayer.respawnAt || game.spectating) return null;
   return selfSoul() || null;
 }
-// Refit order of an automatic turret (docs/gatling-turret.md): signed on paper, paid
-// from the common fund; the server refits it (fully repaired and reloaded).
-const upgradeUI = new UpgradeUI({
-  root: $('upgradePanel'),
-  snapshot: () => game.snap,
-  command: () =>
-    api('ground-defense', {
-      id: game.id,
-      epoch: game.snap?.base.epoch,
-      ground: groundReport(),
-      action: 'upgrade',
-      target: upgradeUI.turret!.id,
-      variant: upgradeUI.variant(),
-    }),
-  accept,
-  ground: groundReport,
-  onOpen: () => {
-    releaseMouse();
-    $('shop').classList.add('hidden');
-    renderPaper();
-  },
-  onClose: () => {
-    renderPaper();
-    captureMouse();
-  },
-});
-
 const interactionTiming = new InteractionTiming();
 // Read-only development diagnostics; no body positions, names or credentials.
 Object.defineProperty(globalThis, 'moucheronInteractionTimings', {
   get: () => structuredClone(interactionTiming.records),
-});
-
-const purchaseUI = new PurchaseUI({
-  root: $('purchasePanel'),
-  snapshot: () => game.snap,
-  ground: groundReport,
-  command: (body) =>
-    api('purchase-sign', {
-      id: game.id,
-      ...body,
-      item: purchaseUI.item,
-      request: purchaseUI.request,
-      expectedPrice: purchaseUI.price,
-    }),
-  accept,
-  onOpen: () => {
-    releaseMouse();
-    $('shop').classList.add('hidden');
-    renderPaper();
-  },
-  onClose: () => {
-    renderPaper();
-    const order = game.snap?.purchases?.find(
-      (purchase) => purchase.token === purchaseUI.request && purchase.owner === game.id,
-    );
-    if (order && !purchaseUI.invalidated) beginPlacement(order);
-    else {
-      if (localPlayer.vehicle && !purchaseUI.invalidated)
-        notify('Colis en descente · 1 m/s dans la pièce', 6);
-      captureMouse();
-    }
-  },
 });
 
 // Death is a passage, not an end (docs/purgatory-sky.md): the camera stays on the
