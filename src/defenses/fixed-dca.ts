@@ -40,6 +40,9 @@ export const FIXED_DCA = Object.freeze({
 export type FixedDcaKind = keyof typeof FIXED_DCA;
 export const isFixedDca = (kind: unknown): kind is FixedDcaKind =>
   Object.hasOwn(FIXED_DCA, kind as PropertyKey);
+/** A fixed DCA firing machine-gun bullets in bursts (the high-rate one), not shells. */
+export const firesBullets = (kind: unknown): boolean =>
+  isFixedDca(kind) && FIXED_DCA[kind].rounds === 'bullets';
 
 // These offsets are in reference metres, from the reviewed GLB import.
 // Pitch pivot relative to the yaw axis, then the mouth relative to that pivot.

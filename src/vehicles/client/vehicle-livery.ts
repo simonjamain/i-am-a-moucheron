@@ -36,6 +36,31 @@ export function paintVehicle(
   model.userData.paint = paint;
   model.userData.baseColor = old;
 }
+/**
+ * Where a vehicle's name plates sit, on both sides of its fuselage (model units): plate width,
+ * distance from the axis, height, and position along the hull for each seat (`along`), else
+ * `alongOthers`. Fuselage centre 0.31 high on the fighter, 0.5 on the bomber.
+ */
+interface Nameplate {
+  width: number;
+  side: number;
+  height: number;
+  along: Readonly<Record<string, number>>;
+  alongOthers: number;
+}
+const NAMEPLATE: Nameplate = { width: 0.8, side: 0.34, height: 0.3, along: {}, alongOthers: 0.2 };
+const NAMEPLATES: Readonly<Partial<Record<string, Nameplate>>> = {
+  bomber: { width: 1.0, side: 0.46, height: 0.42, along: { pilot: -0.4 }, alongOthers: 1.4 },
+  medbomber: {
+    width: 1.35,
+    side: 0.665,
+    height: -0.12,
+    along: { pilot: -1.7, tail: 2.2, ventral: 1 },
+    alongOthers: 0,
+  },
+  lightfighter: { ...NAMEPLATE, side: 0.405, height: -0.12 },
+};
+
 export function updateInscriptions(
   THREE: Three,
   model: LiveryModel,
@@ -57,6 +82,7 @@ export function updateInscriptions(
   }
   model.userData.inscriptionKey = key;
   const inscriptions: InscriptionMesh[] = (model.userData.inscriptions = []);
+  const plate = (Object.hasOwn(NAMEPLATES, vehicle.type) && NAMEPLATES[vehicle.type]) || NAMEPLATE;
   for (const [seat, name] of names) {
     if (!name) continue;
     const canvas = canvasFactory();
@@ -72,10 +98,7 @@ export function updateInscriptions(
     for (const side of [-1, 1]) {
       const texture = new THREE.CanvasTexture(canvas);
       const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(
-          vehicle.type === 'medbomber' ? 1.35 : vehicle.type === 'bomber' ? 1.0 : 0.8,
-          0.2,
-        ),
+        new THREE.PlaneGeometry(plate.width, 0.2),
         new THREE.MeshBasicMaterial({
           map: texture,
           polygonOffset: true,
@@ -84,21 +107,11 @@ export function updateInscriptions(
         }),
       );
       mesh.rotation.y = (side * Math.PI) / 2;
-      // Plates sit on the fuselage side of the biplane models (fuselage centre
-      // 0.31 high on the fighter, 0.5 on the bomber).
-      if (vehicle.type === 'medbomber')
-        mesh.position.set(
-          side * 0.665,
-          -0.12,
-          seat === 'pilot' ? -1.7 : seat === 'tail' ? 2.2 : seat === 'ventral' ? 1 : 0,
-        );
-      else if (vehicle.type === 'lightfighter') mesh.position.set(side * 0.405, -0.12, 0.2);
-      else
-        mesh.position.set(
-          side * (vehicle.type === 'bomber' ? 0.46 : 0.34),
-          vehicle.type === 'bomber' ? 0.42 : 0.3,
-          vehicle.type === 'bomber' ? (seat === 'pilot' ? -0.4 : 1.4) : 0.2,
-        );
+      mesh.position.set(
+        side * plate.side,
+        plate.height,
+        (Object.hasOwn(plate.along, seat) ? plate.along[seat] : undefined) ?? plate.alongOthers,
+      );
       mesh.userData.projectileSolid = false;
       model.add(mesh);
       inscriptions.push(mesh);
