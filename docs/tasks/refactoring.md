@@ -77,7 +77,7 @@ travaillent de façon cadrée.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
    quelques `any` sur du JSON non vérifié (diff de l'instantané, `validMotion`) ; branches
    `kind ===` restantes, vers des tables ou des composants ;
-   noms d'une lettre, module par module (restent créatures, engins et `engine/`). Restent ouverts les enregistrements que l'étape 2
+   noms d'une lettre, module par module (restent engins et `engine/`). Restent ouverts les enregistrements que l'étape 2
    refait : `PilotState`, `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore
    `Untyped` : `MotionState` ne décrit pas tout ce que les joueurs relaient).
 

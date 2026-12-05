@@ -4,6 +4,7 @@ import heavy from './fixed-dca-dcaHeavy-data.ts';
 import { MAP } from '../../common/scale.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three, Vec3 } from '../../common/types.ts';
+import { decodeArray } from '../../engine/render/encoded-arrays.ts';
 
 const data = { dca: light, dcaRapid: rapid, dcaHeavy: heavy };
 export type FixedDcaModelKind = keyof typeof data;
@@ -24,11 +25,6 @@ const seats: Record<FixedDcaModelKind, Vec3> = {
   dcaHeavy: [0.64, 1.18, 2.34],
 };
 
-function typed<A>(encoded: string, Type: new (buffer: ArrayBufferLike) => A): A {
-  const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
-  return new Type(bytes.buffer);
-}
-
 function shared(THREE: Three, kind: FixedDcaModelKind): DcaShared {
   if (!cache.has(THREE)) cache.set(THREE, new Map());
   const models = cache.get(THREE)!;
@@ -46,14 +42,14 @@ function shared(THREE: Three, kind: FixedDcaModelKind): DcaShared {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       'position',
-      new THREE.BufferAttribute(typed(part.positions, Float32Array), 3),
+      new THREE.BufferAttribute(decodeArray(part.positions, Float32Array), 3),
     );
     geometry.setAttribute(
       'normal',
-      new THREE.BufferAttribute(typed(part.normals, Float32Array), 3),
+      new THREE.BufferAttribute(decodeArray(part.normals, Float32Array), 3),
     );
-    geometry.setAttribute('uv', new THREE.BufferAttribute(typed(part.uvs, Float32Array), 2));
-    geometry.setIndex(new THREE.BufferAttribute(typed(part.indices, Uint16Array), 1));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(decodeArray(part.uvs, Float32Array), 2));
+    geometry.setIndex(new THREE.BufferAttribute(decodeArray(part.indices, Uint16Array), 1));
     geometries[name] = geometry;
   }
   const result = { material, geometries };

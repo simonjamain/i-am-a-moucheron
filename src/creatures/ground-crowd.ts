@@ -34,10 +34,10 @@ export function crowdSeparation(
     if (Walk.arrived.get(walker)) continue;
     const radius = groundRadius(enemy);
     maxRadius = Math.max(maxRadius, radius);
-    const p = [WalkPose.x.get(walker), WalkPose.z.get(walker)],
-      cell = key(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL));
+    const position = [WalkPose.x.get(walker), WalkPose.z.get(walker)],
+      cell = key(Math.floor(position[0] / CELL), Math.floor(position[1] / CELL));
     if (!grid.has(cell)) grid.set(cell, []);
-    grid.get(cell)!.push({ id: Walk.rosterIndex.get(walker), p, radius });
+    grid.get(cell)!.push({ id: Walk.rosterIndex.get(walker), p: position, radius });
   }
   return (walker: number, enemy: CrowdEnemy): Vec2 => {
     const radius = groundRadius(enemy),
@@ -60,13 +60,13 @@ export function crowdSeparation(
           if (distance >= space) continue;
           if (distance < 1e-9) {
             // Antisymmetric tie-break for coincident spawns, without random state.
-            const a = String(rosterIndex),
-              b = String(other.id);
-            const pair = a < b ? a + ':' + b : b + ':' + a;
+            const own = String(rosterIndex),
+              theirs = String(other.id);
+            const pair = own < theirs ? own + ':' + theirs : theirs + ':' + own;
             let hash = 2166136261;
             for (const ch of pair) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
             const angle = ((hash >>> 0) / 4294967296) * Math.PI * 2,
-              sign = a < b ? 1 : -1;
+              sign = own < theirs ? 1 : -1;
             vx = Math.cos(angle) * sign;
             vz = Math.sin(angle) * sign;
           } else {

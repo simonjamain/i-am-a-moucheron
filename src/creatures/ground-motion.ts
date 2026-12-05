@@ -67,19 +67,26 @@ export class GroundMotionTrack {
     }
     const older = frames[next - 1];
     const newer = frames[next];
-    const t = (target - older.time) / (newer.time - older.time);
+    const fraction = (target - older.time) / (newer.time - older.time);
     return (id: number): GroundPose | undefined => {
-      const a = older.units[id];
-      const b = newer.units[id];
+      const before = older.units[id];
+      const after = newer.units[id];
       // A newly spawned agent has no earlier pose to blend from. Likewise,
       // don't interpolate across a missing or already-arrived entity.
-      if (!a) return b;
-      if (!b || a.arrived) return a;
-      const p = [a.p[0] + (b.p[0] - a.p[0]) * t, a.p[1] + (b.p[1] - a.p[1]) * t];
-      const dx = a.dir[0] + (b.dir[0] - a.dir[0]) * t;
-      const dz = a.dir[1] + (b.dir[1] - a.dir[1]) * t;
+      if (!before) return after;
+      if (!after || before.arrived) return before;
+      const position = [
+        before.p[0] + (after.p[0] - before.p[0]) * fraction,
+        before.p[1] + (after.p[1] - before.p[1]) * fraction,
+      ];
+      const dx = before.dir[0] + (after.dir[0] - before.dir[0]) * fraction;
+      const dz = before.dir[1] + (after.dir[1] - before.dir[1]) * fraction;
       const length = Math.hypot(dx, dz);
-      return { p, dir: length > 0 ? [dx / length, dz / length] : b.dir, arrived: false };
+      return {
+        p: position,
+        dir: length > 0 ? [dx / length, dz / length] : after.dir,
+        arrived: false,
+      };
     };
   }
 }

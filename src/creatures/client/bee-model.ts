@@ -1,5 +1,10 @@
 import { BEE_DATA as D } from './bee-data.ts';
-import { defineCreature, TAU } from '../../engine/render/rigged-creature.ts';
+import {
+  boneReach,
+  centredPresentation,
+  defineCreature,
+  TAU,
+} from '../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers, CreaturePose } from '../../engine/render/rigged-creature.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
@@ -57,36 +62,20 @@ export const BEE_BONES = Object.freeze({
 
 // Presentation matrix: model metres (feet at y = 0, head +Z) -> game units.
 export function presentation(THREE: Three): THREE.Matrix4 {
-  const [x, y, z] = BEE_MODEL.centre;
-  const s = BEE_MODEL.scale;
-  return new THREE.Matrix4()
-    .makeRotationY(Math.PI)
-    .multiply(new THREE.Matrix4().makeScale(s, s, s))
-    .multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+  return centredPresentation(THREE, BEE_MODEL.centre, BEE_MODEL.scale);
 }
 
 // Bind-pose span of a wing pair (model space): hinge -> farthest vertex, and
 // the hinge itself.
 const spans = new WeakMap<Three, THREE.Vector3[]>();
-export function wingSpan(THREE: Three, side: number): THREE.Vector3 {
+function wingSpan(THREE: Three, side: number): THREE.Vector3 {
   let list = spans.get(THREE);
   if (!list) {
     const geometry = BEE.geometry(THREE);
-    const p = geometry.attributes.position.array,
-      j = geometry.attributes.skinIndex.array;
     const { bind } = BEE.helpers(THREE);
-    list = BEE_BONES.wings.map((name) => {
-      const bone = BEE.boneIndex(name);
-      const hinge = bind(name);
-      let tip = hinge.clone(),
-        best = 0;
-      for (let v = 0; v < p.length / 3; v++) {
-        if (j[v * 4] !== bone) continue;
-        const d = new THREE.Vector3().fromArray(p, v * 3).distanceToSquared(hinge);
-        if (d > best) ((best = d), tip.fromArray(p, v * 3));
-      }
-      return tip.sub(hinge).normalize();
-    });
+    list = BEE_BONES.wings.map((name) =>
+      boneReach(THREE, geometry, BEE.boneIndex(name), bind(name)),
+    );
     spans.set(THREE, list);
   }
   return list[side];
@@ -95,63 +84,67 @@ export function wingSpan(THREE: Three, side: number): THREE.Vector3 {
 // Model-space rotation deltas of the flight cycle at loop phase t in [0, 1).
 export function beeFlightPose(
   THREE: Three,
-  t: number,
-  { euler: e }: Pick<CreatureHelpers, 'euler'> = BEE.helpers(THREE),
+  phase: number,
+  { euler }: Pick<CreatureHelpers, 'euler'> = BEE.helpers(THREE),
 ): CreaturePose {
-  const F = BEE_FLIGHT;
-  const beat = TAU * F.beats * t;
-  const slow = TAU * t;
+  const flight = BEE_FLIGHT;
+  const beat = TAU * flight.beats * phase;
+  const slow = TAU * phase;
   const pose: CreaturePose = {};
   const stroke = Math.cos(beat);
-  const elevation = F.wingDown + ((F.wingUp - F.wingDown) * (1 + stroke)) / 2;
-  const sweep = F.wingSweep - F.wingSweepRange * Math.sin(beat);
-  const twist = -F.wingTwist * Math.sin(beat);
-  for (const [k, name] of BEE_BONES.wings.entries()) {
-    const s = k ? -1 : 1;
+  const elevation = flight.wingDown + ((flight.wingUp - flight.wingDown) * (1 + stroke)) / 2;
+  const sweep = flight.wingSweep - flight.wingSweepRange * Math.sin(beat);
+  const twist = -flight.wingTwist * Math.sin(beat);
+  for (const [wingIndex, name] of BEE_BONES.wings.entries()) {
+    const mirror = wingIndex ? -1 : 1;
     const direction = new THREE.Vector3(
-      s * Math.cos(elevation) * Math.cos(sweep),
+      mirror * Math.cos(elevation) * Math.cos(sweep),
       Math.sin(elevation),
       -Math.cos(elevation) * Math.sin(sweep),
     );
-    const turn = new THREE.Quaternion().setFromUnitVectors(wingSpan(THREE, k), direction);
+    const turn = new THREE.Quaternion().setFromUnitVectors(wingSpan(THREE, wingIndex), direction);
     pose[name] = {
-      rotation: new THREE.Quaternion().setFromAxisAngle(direction, s * twist).multiply(turn),
+      rotation: new THREE.Quaternion().setFromAxisAngle(direction, mirror * twist).multiply(turn),
     };
   }
   // Body: a little bob on each downstroke and a slow wobble.
   pose[BEE_BONES.root] = {
     offset: [0, 0.02 * Math.sin(beat - 0.6), 0],
-    rotation: e(
+    rotation: euler(
       -0.08 + 0.03 * Math.sin(slow),
       0.03 * Math.sin(slow * 2),
       0.04 * Math.sin(slow + 1),
     ),
   };
   // Abdomen hangs under the thorax and pumps twice per loop, the sting curls.
-  BEE_BONES.abdomen.forEach((name, k) => {
+  BEE_BONES.abdomen.forEach((name, segmentIndex) => {
     pose[name] = {
-      rotation: e(-(0.22 + 0.05 * Math.sin(slow * 2 - k * 0.7)) * (k ? 0.5 : 1), 0, 0),
+      rotation: euler(
+        -(0.22 + 0.05 * Math.sin(slow * 2 - segmentIndex * 0.7)) * (segmentIndex ? 0.5 : 1),
+        0,
+        0,
+      ),
     };
   });
-  pose[BEE_BONES.head] = { rotation: e(0.05 * Math.sin(slow * 3), 0.06 * Math.sin(slow), 0) };
+  pose[BEE_BONES.head] = { rotation: euler(0.05 * Math.sin(slow * 3), 0.06 * Math.sin(slow), 0) };
   BEE_BONES.antennae.forEach((chain, side) => {
-    chain.forEach((name, k) => {
+    chain.forEach((name, segmentIndex) => {
       pose[name] = {
-        rotation: e(
-          0.08 * Math.sin(slow * 4 + side * 1.3 - k * 0.6),
-          0.1 * Math.sin(slow * 2 + side * Math.PI - k * 0.5),
+        rotation: euler(
+          0.08 * Math.sin(slow * 4 + side * 1.3 - segmentIndex * 0.6),
+          0.1 * Math.sin(slow * 2 + side * Math.PI - segmentIndex * 0.5),
           0,
         ),
       };
     });
   });
   // Legs hang under the body, trailing back, and paddle slowly.
-  BEE_BONES.legs.forEach(([hip, knee], k) => {
-    const s = k % 2 ? -1 : 1;
-    const pair = Math.floor(k / 2);
-    const swing = 0.08 * Math.sin(slow * 2 - pair * 0.9 + (s > 0 ? 0 : 0.6));
-    pose[hip] = { rotation: e(-0.5 - pair * 0.1 + swing, 0, -s * 0.2, 'ZXY') };
-    pose[knee] = { rotation: e(-0.4 + swing * 0.5, 0, s * 0.2, 'ZXY') };
+  BEE_BONES.legs.forEach(([hip, knee], legIndex) => {
+    const mirror = legIndex % 2 ? -1 : 1;
+    const pair = Math.floor(legIndex / 2);
+    const swing = 0.08 * Math.sin(slow * 2 - pair * 0.9 + (mirror > 0 ? 0 : 0.6));
+    pose[hip] = { rotation: euler(-0.5 - pair * 0.1 + swing, 0, -mirror * 0.2, 'ZXY') };
+    pose[knee] = { rotation: euler(-0.4 + swing * 0.5, 0, mirror * 0.2, 'ZXY') };
   });
   return pose;
 }

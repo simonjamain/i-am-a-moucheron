@@ -79,7 +79,8 @@ export const GROUND_ATTACK_DAMAGE: Readonly<Partial<Record<EnemyType, number>>> 
   rat: 30,
 });
 
-const dist = (a: GroundPoint, b: GroundPoint): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const dist = (from: GroundPoint, to: GroundPoint): number =>
+  Math.hypot(from[0] - to[0], from[1] - to[1]);
 
 /** The insect enters the world where its route puts it at `elapsed` (seconds of the wave). */
 export function spawnGroundWalker(world: GameWorld, enemy: GroundEnemy, elapsed: number): Entity {
@@ -100,45 +101,51 @@ export function spawnGroundWalker(world: GameWorld, enemy: GroundEnemy, elapsed:
   tag(world, walker, WalkMemory);
   return walker;
 }
-function cross(a: GroundPoint, b: GroundPoint, c: GroundPoint): number {
-  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+function cross(origin: GroundPoint, first: GroundPoint, second: GroundPoint): number {
+  return (
+    (first[0] - origin[0]) * (second[1] - origin[1]) -
+    (first[1] - origin[1]) * (second[0] - origin[0])
+  );
 }
 // Check the swept segment, not only frame endpoints, to catch narrow sticky tape.
 export function crossedSticky(
-  a: GroundPoint,
-  b: GroundPoint,
+  from: GroundPoint,
+  to: GroundPoint,
   tape: { a: GroundPoint; b: GroundPoint; width: number },
 ): boolean {
-  const c = tape.a;
-  const d = tape.b;
+  const tapeStart = tape.a;
+  const tapeEnd = tape.b;
   const width = tape.width / 2;
   if (
-    cross(a, b, c) * cross(a, b, d) <= 0 &&
-    cross(c, d, a) * cross(c, d, b) <= 0 &&
-    Math.max(Math.min(a[0], b[0]), Math.min(c[0], d[0])) <=
-      Math.min(Math.max(a[0], b[0]), Math.max(c[0], d[0])) &&
-    Math.max(Math.min(a[1], b[1]), Math.min(c[1], d[1])) <=
-      Math.min(Math.max(a[1], b[1]), Math.max(c[1], d[1]))
+    cross(from, to, tapeStart) * cross(from, to, tapeEnd) <= 0 &&
+    cross(tapeStart, tapeEnd, from) * cross(tapeStart, tapeEnd, to) <= 0 &&
+    Math.max(Math.min(from[0], to[0]), Math.min(tapeStart[0], tapeEnd[0])) <=
+      Math.min(Math.max(from[0], to[0]), Math.max(tapeStart[0], tapeEnd[0])) &&
+    Math.max(Math.min(from[1], to[1]), Math.min(tapeStart[1], tapeEnd[1])) <=
+      Math.min(Math.max(from[1], to[1]), Math.max(tapeStart[1], tapeEnd[1]))
   )
     return true;
   return (
-    distanceToSegment(a, c, d) <= width ||
-    distanceToSegment(b, c, d) <= width ||
-    distanceToSegment(c, a, b) <= width ||
-    distanceToSegment(d, a, b) <= width
+    distanceToSegment(from, tapeStart, tapeEnd) <= width ||
+    distanceToSegment(to, tapeStart, tapeEnd) <= width ||
+    distanceToSegment(tapeStart, from, to) <= width ||
+    distanceToSegment(tapeEnd, from, to) <= width
   );
 }
 function closestWall(
-  p: GroundPoint,
+  point: GroundPoint,
   structures: readonly GroundStructure[],
-): { item: Segment; d: number } | undefined {
+): { item: Segment; distance: number } | undefined {
   return (
     structures.filter(
       (structure) => structure.kind === 'barricade' && structure.hp! > 0,
     ) as Segment[]
   )
-    .map((s) => ({ item: s, d: distanceToSegment(p, s.a, s.b) }))
-    .sort((a, b) => a.d - b.d || (a.item.id < b.item.id ? -1 : 1))[0];
+    .map((wall) => ({ item: wall, distance: distanceToSegment(point, wall.a, wall.b) }))
+    .sort(
+      (first, second) =>
+        first.distance - second.distance || (first.item.id < second.item.id ? -1 : 1),
+    )[0];
 }
 /** Walks one insect (its slot `walker`) from `elapsed - deltaSeconds` to `elapsed`. */
 export function advanceGroundWalker(
@@ -227,7 +234,7 @@ export function advanceGroundWalker(
       const attack = GROUND_ATTACK_DAMAGE[enemy.type] || 0;
       memory.attackId = wall?.item.id || null;
       if (!wall || !attack) break;
-      if (wall.d <= 0.06) {
+      if (wall.distance <= 0.06) {
         world.damageWall(wall.item.id, attack * remaining);
         remaining = 0;
         break;

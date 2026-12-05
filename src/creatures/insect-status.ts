@@ -56,7 +56,7 @@ export class InsectStatus {
       bar = new THREE.Group();
     root.add(bar);
     const make = (color: string, opacity = 1): BasicMesh => {
-      const m: BasicMesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
+      const mesh: BasicMesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
         this.geometry,
         new THREE.MeshBasicMaterial({
           color,
@@ -66,24 +66,24 @@ export class InsectStatus {
           side: THREE.DoubleSide,
         }),
       );
-      m.userData.projectileSolid = false;
-      return m;
+      mesh.userData.projectileSolid = false;
+      return mesh;
     };
     const back = make('#18241b', 0.9),
       fill = make('#9ddd64');
     bar.add(back, fill);
     fill.position.z = 0.001;
     const smoke = Array.from({ length: 3 }, () => {
-      const m = make('#536160', 0.5);
-      m.geometry = this.smokeGeometry;
-      root.add(m);
-      return m;
+      const puff = make('#536160', 0.5);
+      puff.geometry = this.smokeGeometry;
+      root.add(puff);
+      return puff;
     });
-    const flames = Array.from({ length: 2 }, (_, i) => {
-      const m = make(i ? '#fff2a4' : '#ff883e', 0.8);
-      m.geometry = this.flameGeometry;
-      root.add(m);
-      return m;
+    const flames = Array.from({ length: 2 }, (_, flameIndex) => {
+      const flame = make(flameIndex ? '#fff2a4' : '#ff883e', 0.8);
+      flame.geometry = this.flameGeometry;
+      root.add(flame);
+      return flame;
     });
     const item = { root, bar, back, fill, smoke, flames };
     this.items.set(id, item);
@@ -104,38 +104,42 @@ export class InsectStatus {
       this.remove(id);
       return;
     }
-    const e = this.items.get(id) || this.create(id),
+    const item = this.items.get(id) || this.create(id),
       unit = this.scale * size;
-    e.root.position.copy(model.position);
-    e.root.quaternion.copy(camera.quaternion);
+    item.root.position.copy(model.position);
+    item.root.quaternion.copy(camera.quaternion);
     const distance = camera.position.distanceTo(model.position),
       width = Math.max(1.4 * unit, Math.min(5 * unit, distance * 0.018));
-    e.bar.position.set(0, 1.6 * unit, 0);
-    e.back.scale.set(width, width * 0.13, 1);
-    e.fill.scale.set(width * state.fraction, width * 0.09, 1);
-    e.fill.position.x = (-width * (1 - state.fraction)) / 2;
-    e.fill.material.color.set(state.flames ? '#ef6845' : '#c8df62');
-    for (const [i, puff] of e.smoke.entries()) {
-      const age = (time * 0.6 + i / 3) % 1;
-      puff.position.set(Math.sin(i * 2.4 + time) * unit * 0.22, unit * (0.4 + age * 1.1), 0);
+    item.bar.position.set(0, 1.6 * unit, 0);
+    item.back.scale.set(width, width * 0.13, 1);
+    item.fill.scale.set(width * state.fraction, width * 0.09, 1);
+    item.fill.position.x = (-width * (1 - state.fraction)) / 2;
+    item.fill.material.color.set(state.flames ? '#ef6845' : '#c8df62');
+    for (const [puffIndex, puff] of item.smoke.entries()) {
+      const age = (time * 0.6 + puffIndex / 3) % 1;
+      puff.position.set(
+        Math.sin(puffIndex * 2.4 + time) * unit * 0.22,
+        unit * (0.4 + age * 1.1),
+        0,
+      );
       puff.scale.setScalar(unit * (0.3 + age * 0.5));
       puff.material.opacity = (1 - age) * (0.25 + 0.35 * (1 - state.fraction));
     }
-    for (const [i, flame] of e.flames.entries()) {
+    for (const [flameIndex, flame] of item.flames.entries()) {
       flame.visible = state.flames;
-      flame.position.set((i - 0.5) * unit * 0.25, unit * 0.5, unit * 0.05);
-      flame.scale.set(unit * 0.35, unit * (0.6 + 0.15 * Math.sin(time * 20 + i)), 1);
-      flame.rotation.z = Math.sin(time * 13 + i) * 0.15;
+      flame.position.set((flameIndex - 0.5) * unit * 0.25, unit * 0.5, unit * 0.05);
+      flame.scale.set(unit * 0.35, unit * (0.6 + 0.15 * Math.sin(time * 20 + flameIndex)), 1);
+      flame.rotation.z = Math.sin(time * 13 + flameIndex) * 0.15;
     }
   }
   keep(ids: Set<InsectId>): void {
     for (const item of this.items.keys()) if (!ids.has(item)) this.remove(item);
   }
   remove(id: InsectId): void {
-    const e = this.items.get(id);
-    if (!e) return;
-    this.scene.remove(e.root);
-    e.root.traverse((o) => (o as Partial<BasicMesh>).material?.dispose());
+    const item = this.items.get(id);
+    if (!item) return;
+    this.scene.remove(item.root);
+    item.root.traverse((node) => (node as Partial<BasicMesh>).material?.dispose());
     this.items.delete(id);
   }
   clear(): void {

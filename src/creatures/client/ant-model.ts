@@ -49,44 +49,52 @@ export const ANT_BONES = Object.freeze({
   ],
 });
 
-export function antWalkPose(THREE: Three, t: number, h: WalkerHelpers): Pose {
-  const e = h.euler;
-  const step = TAU * 2 * t; // two steps per cycle
-  const cycle = TAU * t;
+export function antWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers): Pose {
+  const euler = helpers.euler;
+  const step = TAU * 2 * phase; // two steps per cycle
+  const cycle = TAU * phase;
   const pose: Pose = {};
   // Body: small bounce on each step, slight roll towards the planted tripod.
   const body = {
-    pivot: h.bind(ANT_BONES.root),
+    pivot: helpers.bind(ANT_BONES.root),
     offset: new THREE.Vector3(0, 0.02 * (0.5 - 0.5 * Math.cos(step)), 0),
-    rotation: e(0.015 * Math.sin(step), 0, 0.03 * Math.sin(cycle)),
+    rotation: euler(0.015 * Math.sin(step), 0, 0.03 * Math.sin(cycle)),
   };
   pose[ANT_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
   walkLegs(
     pose,
-    h,
+    helpers,
     { legs: ANT_BONES.legs, stride: ANT_MODEL.stride, lift: ANT_MODEL.lift },
-    t,
+    phase,
     body,
   );
   // Gaster sways against the roll and bobs; head nods, antennae feel ahead.
-  ANT_BONES.gaster.forEach((name, k) => {
+  ANT_BONES.gaster.forEach((name, segmentIndex) => {
     pose[name] = {
-      rotation: e(0.04 * Math.sin(step - 0.8 - k * 0.5), -0.05 * Math.sin(cycle - k * 0.6), 0),
+      rotation: euler(
+        0.04 * Math.sin(step - 0.8 - segmentIndex * 0.5),
+        -0.05 * Math.sin(cycle - segmentIndex * 0.6),
+        0,
+      ),
     };
   });
-  pose[ANT_BONES.head] = { rotation: e(0.04 * Math.sin(step + 1), 0.03 * Math.sin(cycle), 0) };
+  pose[ANT_BONES.head] = { rotation: euler(0.04 * Math.sin(step + 1), 0.03 * Math.sin(cycle), 0) };
   ANT_BONES.antennae.forEach((chain, side) => {
-    const s = side ? -1 : 1;
-    chain.forEach((name, k) => {
+    const mirror = side ? -1 : 1;
+    chain.forEach((name, segmentIndex) => {
       pose[name] = {
-        rotation: e(0.14 * Math.sin(step + side * 2.1 - k), 0, s * 0.08 * Math.sin(cycle + k)),
+        rotation: euler(
+          0.14 * Math.sin(step + side * 2.1 - segmentIndex),
+          0,
+          mirror * 0.08 * Math.sin(cycle + segmentIndex),
+        ),
       };
     });
   });
   // Mandibles open outwards (about +Y for the +X side) once per cycle.
   const open = 0.08 + 0.08 * Math.sin(cycle + 0.5);
   ANT_BONES.mandibles.forEach((bones, side) => {
-    for (const name of bones) pose[name] = { rotation: e(0, (side ? -1 : 1) * open, 0) };
+    for (const name of bones) pose[name] = { rotation: euler(0, (side ? -1 : 1) * open, 0) };
   });
   return pose;
 }

@@ -69,10 +69,12 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
       (snap.sentAt
         ? snap.sentAt + performance.now() - (snap.receivedAt ?? performance.now())
         : now + ctx.clockOffset);
-    const t = (serverNow - snap.started) / 1000,
+    const waveSeconds = (serverNow - snap.started) / 1000,
       roster = ctx.currentRoster(),
       states =
-        snap.phase === 'combat' ? swarmFrame(roster, t, ctx.groundMotion.sample(serverNow)) : [];
+        snap.phase === 'combat'
+          ? swarmFrame(roster, waveSeconds, ctx.groundMotion.sample(serverNow))
+          : [];
     ctx.swarm.update(
       states,
       roster,
@@ -90,7 +92,7 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
         const enemy = roster[index];
         if (
           enemy &&
-          entryStatus(enemy, t) === 'in-flight' &&
+          entryStatus(enemy, waveSeconds) === 'in-flight' &&
           !enemy.debug &&
           ctx.entryNoticeWave !== snap.wave
         ) {
@@ -106,22 +108,26 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
         : 'Aucun ennemi restant';
   }
   function fallEnemy(enemy: number) {
-    let g = ctx.swarm.remove(enemy);
-    if (!g) return;
+    let model = ctx.swarm.remove(enemy);
+    if (!model) return;
     ctx.insectStatus.remove(enemy);
-    if (g.userData.instancedMidge || g.userData.instancedWalker || g.userData.instancedFlyer) {
+    if (
+      model.userData.instancedMidge ||
+      model.userData.instancedWalker ||
+      model.userData.instancedFlyer
+    ) {
       // Only up to 80 fallen bodies need real meshes; living insects stay batched.
-      const corpse = ctx.insect(g.userData.enemyType);
+      const corpse = ctx.insect(model.userData.enemyType);
       // A walker falls in the stride it was taking.
-      if (g.userData.instancedWalker) corpse.userData.walk.pose(g.userData.walkPhase);
-      corpse.position.copy(g.position);
-      corpse.quaternion.copy(g.quaternion);
-      corpse.scale.copy(g.scale);
-      corpse.userData.velocity = g.userData.velocity;
-      g = corpse;
+      if (model.userData.instancedWalker) corpse.userData.walk.pose(model.userData.walkPhase);
+      corpse.position.copy(model.position);
+      corpse.quaternion.copy(model.quaternion);
+      corpse.scale.copy(model.scale);
+      corpse.userData.velocity = model.userData.velocity;
+      model = corpse;
     }
     const clones = new Map<THREE.Material, THREE.Material>();
-    g.traverse((part) => {
+    model.traverse((part) => {
       const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
       if (!mesh.isMesh) return;
       let faded = clones.get(mesh.material);
@@ -134,16 +140,16 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
       }
       mesh.material = faded;
     });
-    for (const material of g.userData.disposables || []) material.dispose();
+    for (const material of model.userData.disposables || []) material.dispose();
     ctx.fallingEnemies.push({
-      model: g,
+      model,
       ground: !!ctx.currentRoster()[enemy]?.ground,
       soundKey: 'fall:' + ctx.snap?.wave + ':' + enemy,
       sounded: false,
       landed: false,
       materials: [...clones.values()],
       age: 0,
-      v: (g.userData.velocity || new THREE.Vector3())
+      v: (model.userData.velocity || new THREE.Vector3())
         .clone()
         .clampLength(0, MAP.metres(30))
         .multiplyScalar(0.4),

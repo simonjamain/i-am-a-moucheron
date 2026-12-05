@@ -3,8 +3,9 @@ import { DEFAULT_APPEARANCE, appearanceId } from '../character-appearances.ts';
 import type * as THREE from 'three/webgpu';
 import type { AppearanceId } from '../character-appearances.ts';
 import { airPose, riseOf, isFreeFall, FREE_FALL_LEAN } from '../walker-air-pose.ts';
-import type { RiggedMeshData, TypedArrayType } from '../../engine/render/rigged-creature.ts';
+import type { RiggedMeshData } from '../../engine/render/rigged-creature.ts';
 import type { Three } from '../../common/types.ts';
+import { decodeArray, decodeBytes } from '../../engine/render/encoded-arrays.ts';
 
 /** One animation track of an imported clip: base64 times and values. */
 export interface CharacterTrackData {
@@ -112,11 +113,6 @@ export function turnToward(
   return current + delta * (1 - Math.exp(-rate * Math.max(0, deltaSeconds || 0)));
 }
 
-const bytes = (b64: string) => Uint8Array.from(atob(b64), (character) => character.charCodeAt(0));
-const view = <A>(b64: string, Type: TypedArrayType<A>): A => {
-  const raw = bytes(b64);
-  return new Type(raw.buffer, raw.byteOffset, raw.byteLength / Type.BYTES_PER_ELEMENT);
-};
 // Same rule as three.js PropertyBinding.sanitizeNodeName (":" is reserved).
 export const boneName = (name: string): string =>
   name.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
@@ -131,21 +127,21 @@ function shared(THREE: Three, id: AppearanceId): CharacterShared {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     'position',
-    new THREE.BufferAttribute(view(data.positions, Float32Array), 3),
+    new THREE.BufferAttribute(decodeArray(data.positions, Float32Array), 3),
   );
-  geometry.setAttribute('uv', new THREE.BufferAttribute(view(data.uvs, Float32Array), 2));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(decodeArray(data.uvs, Float32Array), 2));
   geometry.setAttribute(
     'skinIndex',
-    new THREE.Uint16BufferAttribute(Array.from(bytes(data.joints)), 4),
+    new THREE.Uint16BufferAttribute(Array.from(decodeBytes(data.joints)), 4),
   );
   geometry.setAttribute(
     'skinWeight',
     new THREE.Float32BufferAttribute(
-      Array.from(bytes(data.weights), (weight) => weight / 255),
+      Array.from(decodeBytes(data.weights), (weight) => weight / 255),
       4,
     ),
   );
-  geometry.setIndex(new THREE.BufferAttribute(view(data.indices, Uint16Array), 1));
+  geometry.setIndex(new THREE.BufferAttribute(decodeArray(data.indices, Uint16Array), 1));
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   const texture =
@@ -159,23 +155,26 @@ function shared(THREE: Three, id: AppearanceId): CharacterShared {
     roughness: 0.8,
     side: THREE.DoubleSide,
   });
-  const inverses = view(data.inverseBindMatrices, Float32Array);
+  const inverses = decodeArray(data.inverseBindMatrices, Float32Array);
   const boneInverses = data.bones.map((bone, boneIndex) =>
     new THREE.Matrix4().fromArray(inverses, boneIndex * 16),
   );
   const clips: Record<string, THREE.AnimationClip> = {};
   for (const [name, clip] of Object.entries(data.clips)) {
     const tracks = clip.tracks.map((track) => {
-      const times = view(track.times, Float32Array);
+      const times = decodeArray(track.times, Float32Array);
       const target = boneName(data.bones[track.bone].name);
       if (track.path === 'rotation') {
-        const values = Float32Array.from(view(track.values, Int16Array), (value) => value / 32767);
+        const values = Float32Array.from(
+          decodeArray(track.values, Int16Array),
+          (value) => value / 32767,
+        );
         return new THREE.QuaternionKeyframeTrack(target + '.quaternion', times, values);
       }
       return new THREE.VectorKeyframeTrack(
         target + '.position',
         times,
-        view(track.values, Float32Array),
+        decodeArray(track.values, Float32Array),
       );
     });
     clips[name] = new THREE.AnimationClip(name, clip.duration, tracks);

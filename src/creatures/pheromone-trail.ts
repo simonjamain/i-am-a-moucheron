@@ -60,18 +60,27 @@ export function polylineLengths(points: TrailPoints): number[] {
 }
 
 // Position and unit heading at distance d along the polyline.
-export function sampleAt(points: TrailPoints, lengths: readonly number[], d: number): TrailSample {
+export function sampleAt(
+  points: TrailPoints,
+  lengths: readonly number[],
+  distance: number,
+): TrailSample {
   const total = lengths.at(-1)!;
-  const t = Math.max(0, Math.min(total, d));
-  let i = 1;
-  while (i < lengths.length - 1 && lengths[i] < t) i++;
-  const a = points[i - 1],
-    b = points[i],
-    span = Math.max(1e-12, lengths[i] - lengths[i - 1]),
-    u = (t - lengths[i - 1]) / span;
-  const dx = (b[0] - a[0]) / span,
-    dz = (b[2] - a[2]) / span;
-  return { x: a[0] + (b[0] - a[0]) * u, z: a[2] + (b[2] - a[2]) * u, dx, dz };
+  const along = Math.max(0, Math.min(total, distance));
+  let segment = 1;
+  while (segment < lengths.length - 1 && lengths[segment] < along) segment++;
+  const start = points[segment - 1],
+    end = points[segment],
+    span = Math.max(1e-12, lengths[segment] - lengths[segment - 1]),
+    fraction = (along - lengths[segment - 1]) / span;
+  const dx = (end[0] - start[0]) / span,
+    dz = (end[2] - start[2]) / span;
+  return {
+    x: start[0] + (end[0] - start[0]) * fraction,
+    z: start[2] + (end[2] - start[2]) * fraction,
+    dx,
+    dz,
+  };
 }
 
 // Flat ribbon of the given width on the floor: two vertices per point, offset
@@ -86,9 +95,9 @@ export function ribbonGeometry(points: TrailPoints, width: number, y: number): R
       next = points[Math.min(points.length - 1, pointIndex + 1)];
     let dx = next[0] - prev[0],
       dz = next[2] - prev[2];
-    const n = Math.hypot(dx, dz) || 1;
-    dx /= n;
-    dz /= n;
+    const length = Math.hypot(dx, dz) || 1;
+    dx /= length;
+    dz /= length;
     const px = -dz * (width / 2),
       pz = dx * (width / 2);
     positions.push(
@@ -101,8 +110,8 @@ export function ribbonGeometry(points: TrailPoints, width: number, y: number): R
     );
     uvs.push(lengths[pointIndex], 0, lengths[pointIndex], 1);
     if (pointIndex) {
-      const k = (pointIndex - 1) * 2;
-      indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      const corner = (pointIndex - 1) * 2;
+      indices.push(corner, corner + 1, corner + 2, corner + 1, corner + 3, corner + 2);
     }
   }
   return { positions, uvs, indices };
@@ -118,7 +127,12 @@ export function chevronStations(
   if (!(total > 0)) return [];
   const phase = (((seconds * speed) % spacing) + spacing) % spacing;
   const out: number[] = [];
-  for (let d = phase; d < total && out.length < TRAIL.maxChevrons; d += spacing) out.push(d);
+  for (
+    let distance = phase;
+    distance < total && out.length < TRAIL.maxChevrons;
+    distance += spacing
+  )
+    out.push(distance);
   return out;
 }
 
@@ -126,12 +140,12 @@ export function chevronStations(
 function softTexture(THREE: Three): THREE.DataTexture {
   const size = 32,
     pixels = new Uint8Array(4 * size);
-  for (let i = 0; i < size; i++) {
-    const v = (i + 0.5) / size,
-      a = Math.max(0, 1 - Math.abs(v - 0.5) * 2) ** 0.6;
+  for (let row = 0; row < size; row++) {
+    const across = (row + 0.5) / size,
+      alpha = Math.max(0, 1 - Math.abs(across - 0.5) * 2) ** 0.6;
     // three.js reads alphaMap from the green channel.
-    const g = Math.round(255 * a);
-    pixels.set([g, g, g, 255], i * 4);
+    const level = Math.round(255 * alpha);
+    pixels.set([level, level, level, 255], row * 4);
   }
   const texture = new THREE.DataTexture(pixels, 1, size);
   texture.magFilter = THREE.LinearFilter;
@@ -152,12 +166,12 @@ export class PheromoneTrails {
     this.soft = softTexture(THREE);
     this.paths = [];
     const shape = new THREE.Shape();
-    const c = TRAIL.chevron;
+    const size = TRAIL.chevron;
     // Arrowhead pointing +X, drawn in the floor plane after rotation.
-    shape.moveTo(c * 0.6, 0);
-    shape.lineTo(-c * 0.5, c * 0.5);
-    shape.lineTo(-c * 0.2, 0);
-    shape.lineTo(-c * 0.5, -c * 0.5);
+    shape.moveTo(size * 0.6, 0);
+    shape.lineTo(-size * 0.5, size * 0.5);
+    shape.lineTo(-size * 0.2, 0);
+    shape.lineTo(-size * 0.5, -size * 0.5);
     shape.closePath();
     this.chevronGeometry = new THREE.ShapeGeometry(shape);
     this.chevronGeometry.rotateX(-Math.PI / 2);
@@ -241,12 +255,12 @@ export class PheromoneTrails {
     for (const { points, lengths, total, chevrons } of this.paths) {
       const stations = chevronStations(total, seconds);
       chevrons.count = Math.min(stations.length, chevrons.instanceMatrix.count);
-      for (let i = 0; i < chevrons.count; i++) {
-        const s = sampleAt(points, lengths, stations[i]);
-        this.dummy.position.set(s.x, TRAIL.height + 0.0004, s.z);
-        this.dummy.rotation.set(0, Math.atan2(-s.dz, s.dx), 0);
+      for (let chevronIndex = 0; chevronIndex < chevrons.count; chevronIndex++) {
+        const sample = sampleAt(points, lengths, stations[chevronIndex]);
+        this.dummy.position.set(sample.x, TRAIL.height + 0.0004, sample.z);
+        this.dummy.rotation.set(0, Math.atan2(-sample.dz, sample.dx), 0);
         this.dummy.updateMatrix();
-        chevrons.setMatrixAt(i, this.dummy.matrix);
+        chevrons.setMatrixAt(chevronIndex, this.dummy.matrix);
       }
       chevrons.instanceMatrix.needsUpdate = true;
     }

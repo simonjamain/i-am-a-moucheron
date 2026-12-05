@@ -52,6 +52,8 @@ export function computeEnemyPower(
 /** Frozen table of powers for a species table (computed, never typed in). */
 export function powerTable(table: PowerTable): Readonly<Record<string, number>> {
   return Object.freeze(
-    Object.fromEntries(Object.entries(table).map(([k, s]) => [k, computeEnemyPower(s, table)])),
+    Object.fromEntries(
+      Object.entries(table).map(([type, profile]) => [type, computeEnemyPower(profile, table)]),
+    ),
   );
 }
