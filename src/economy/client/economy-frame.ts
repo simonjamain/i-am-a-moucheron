@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { CONTRACTS } from './contracts.ts';
 import { ContractBook } from './contracts.ts';
 import { isKeyOf } from '../../engine/net/received.ts';
 import type { Purchase } from './purchase.ts';
@@ -87,9 +88,6 @@ export interface EconomyFrameContext {
   readonly controlFocus: ControlFocus;
   /** The lab's tools (src/app/client/debug-tools.ts): its shop items and placement. */
   readonly debugTools: { cancel(): void; shopSections(): HTMLElement[] };
-  readonly documents: {
-    [key: string]: ContractDoc[][];
-  };
   readonly finishBoardingFeedback: Boarding['finishBoardingFeedback'];
   readonly flightTuningUI: FlightTuningUI;
   readonly groundReport: () => OwnBodyReport | null;
@@ -135,6 +133,11 @@ export interface EconomyFrameContext {
   readonly vipUI: VipPassUI;
 }
 
+const documents: Readonly<Record<string, ContractDoc[][]>> = Object.fromEntries(
+  ['equipment', 'boarding', 'purgatory', 'change', 'exchange-request', 'exchange-accept'].map(
+    (context) => [context, CONTRACTS[contractKey(context)]],
+  ),
+);
 export function createEconomyFrame(ctx: EconomyFrameContext) {
   const contractBook = new ContractBook();
   const deliveryModels = new Map<string, THREE.Object3D>();
@@ -213,7 +216,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       !ctx.upgradeUI.opened &&
       !ctx.boardingSelectionBusy &&
       eligible &&
-      index < ctx.documents[context]?.length;
+      index < documents[context]?.length;
     ctx.$<HTMLButtonElement>('paperClose').disabled = ctx.boardingBusy;
     ctx.paperShown = visible;
     // A stamped or refused sheet stays a moment on screen while the game goes on.
@@ -279,7 +282,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
         index,
         key,
       ),
-      total = ctx.documents[context].length;
+      total = documents[context].length;
     ctx.$('paperTitle').textContent = doc.title;
     ctx.$('paperCode').textContent = doc.code + ' / ' + ctx.room;
     ctx.$('paperIssuer').textContent =

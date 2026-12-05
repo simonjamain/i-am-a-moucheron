@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { MissileExhaust } from '../missile-exhaust.ts';
 import type { RoomApi } from '../../engine/net/room-command.ts';
 import { OnDeck, walkerOfPlayer } from '../../office/walk-arena.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
@@ -11,7 +12,6 @@ import type { ServerClock } from '../../engine/net/server-clock.ts';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
 import type { GameSound } from '../../sound/client/game-sound.ts';
 import type { FleetView } from '../../vehicles/client/fleet-view.ts';
-import type { MissileExhaust } from '../missile-exhaust.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import type { HeavyProjectile, HeavyWorld } from '../heavy-sim.ts';
 import type { Launch, OrdnanceVehicle } from '../ordnance.ts';
@@ -66,7 +66,6 @@ export interface HeavyWeaponsContext {
   readonly localShots: Map<string, HeavyProjectile>;
   readonly makeBomb: () => THREE.Group<THREE.Object3DEventMap>;
   me: THREE.Object3D;
-  readonly missileExhaust: MissileExhaust;
   readonly notify: (message: string, seconds?: number) => void;
   /** The model drawn for each heavy projectile in flight, by shot. */
   readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
@@ -88,6 +87,7 @@ export interface HeavyWeaponsContext {
 }
 
 export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
+  const missileExhaust = new MissileExhaust(THREE, ctx.scene);
   // Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the shell
   // leaves the displayed muzzle at once, flies and collides in this browser, and
   // its impact (damage included, friends too) is reported to the server, which
@@ -329,7 +329,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
         ctx.scene.add(model);
         ordnanceModels.set(shot.shot, model);
         if (shot.weapon === 'rocket' || shot.weapon === 'missile')
-          ctx.missileExhaust.attach(shot.shot, model, shot.weapon);
+          missileExhaust.attach(shot.shot, model, shot.weapon);
       }
       model.position.fromArray(shot.p);
       if (shot.weapon === 'rocket' || shot.weapon === 'missile')
@@ -340,11 +340,11 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
           new THREE.Vector3().fromArray(shot.v).normalize(),
         );
     }
-    ctx.missileExhaust.update(deltaSeconds, exhaustPositions);
+    missileExhaust.update(deltaSeconds, exhaustPositions);
     for (const [id, model] of ordnanceModels)
       if (!active.has(id)) {
-        const hasExhaust = ctx.missileExhaust.emitters.has(id);
-        ctx.missileExhaust.detach(id);
+        const hasExhaust = missileExhaust.emitters.has(id);
+        missileExhaust.detach(id);
         ctx.scene.remove(model);
         model.traverse((part) => {
           if (hasExhaust && part !== model) return;

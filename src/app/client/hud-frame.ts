@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { ReloadHUD } from '../../combat/client/reload-hud.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Boarding } from '../../vehicles/client/boarding.ts';
 import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
@@ -7,7 +8,6 @@ import type { TopCursor } from '../../vehicles/castor-top-view.ts';
 import type { OfficeCollider } from '../../office/office.ts';
 import type { CastorBuilder } from '../../defenses/client/ground-defense-ui.ts';
 import type { AircraftFire } from '../../combat/aircraft-fire.ts';
-import type { ReloadHUD } from '../../combat/client/reload-hud.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
@@ -78,7 +78,6 @@ export interface HudFrameContext {
   placingEquipment: boolean;
   readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
   readonly radar: CanvasRenderingContext2D;
-  readonly reloadHUD: ReloadHUD;
   readonly reloadNow: () => number;
   readonly remainingFuel: Boarding['remainingFuel'];
   reticleKey: string;
@@ -109,6 +108,7 @@ function setGaugeLabel(element: HTMLElement, label: string, value: string) {
   element.replaceChildren(label, strong);
 }
 export function createHudFrame(ctx: HudFrameContext) {
+  const reloadHUD = new ReloadHUD(ctx.$('reloadArcs'));
   function updateAimHUD() {
     const enabled =
       ctx.joined &&
@@ -332,7 +332,7 @@ export function createHudFrame(ctx: HudFrameContext) {
         },
       ];
     }
-    ctx.reloadHUD.update(arcs);
+    reloadHUD.update(arcs);
     const stats =
       !modal && !ctx.localPlayer.respawnAt
         ? cursorStats({
