@@ -16,3 +16,7 @@ export function formatSpeed(metresPerSecond: unknown): string {
   if (speed < 1) return decimal(speed * 100, speed < 0.1 ? 1 : 0) + ' cm/s';
   return decimal(speed, 1) + ' m/s';
 }
+
+/** A stock as shown to the player: whole rounds, never negative. */
+export const wholeCount = (value: number | undefined | null): number =>
+  Math.max(0, Math.floor(value || 0));

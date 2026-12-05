@@ -54,7 +54,10 @@ sans liste de types à recopier ailleurs.
 5. Armes et réserves : `src/combat/armament.ts` (magasins de l'engin : entrée de `MAGAZINES`,
    que le typage rend obligatoire ; nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
    `src/combat/ordnance.ts`.
-6. Rendu et HUD : `src/vehicles/client/vehicle-models.ts` (modèle, une fabrique par type), `src/app/client/hud.ts`, `src/economy/client/shop-thumbs.ts` ;
+6. Rendu et HUD : `src/vehicles/client/vehicle-models.ts` (modèle, une fabrique par type),
+   `src/vehicles/client/equipment-panels.ts` (panneau d'équipement) et
+   `src/vehicles/client/control-hints.ts` (aide des commandes), tous deux obligatoires par le
+   typage, `src/economy/client/shop-thumbs.ts` ;
    postes visables de chaque siège dans `src/vehicles/seat-posts.ts` (un poste par siège).
 7. Autorité : la méthode de domaine du serveur (`src/combat/server/combat-methods.ts`,
    `src/defenses/server/ground-methods.ts`) pour toute arme lourde ou règle simulée au serveur.
