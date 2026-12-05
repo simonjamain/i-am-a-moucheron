@@ -96,10 +96,10 @@ export const economyMethods = {
         [
           ...stationList(room.world),
           ...parcels(room.world),
-          ...[...roomVehicles(room.world)].map((v: RoomVehicle) => ({
-            x: v.state.p[0],
-            y: v.state.p[1],
-            z: v.state.p[2],
+          ...[...roomVehicles(room.world)].map((vehicle: RoomVehicle) => ({
+            x: vehicle.state.p[0],
+            y: vehicle.state.p[1],
+            z: vehicle.state.p[2],
           })),
         ],
       );
@@ -185,42 +185,43 @@ export const economyMethods = {
     }
     room.orders.set(request, body.item);
   },
-  equipment(this: EconomyRules, r: Room, p: Pilot, path: EquipmentPath, request: Received) {
-    requireGame(p.life === 'alive', 'Revenez à la vie avant de servir une défense.');
-    if (p.mode === 'turret') {
-      const s = stationOf(r.world, p.state.turret);
-      requireGame(s, 'Poste invalide.');
-      const exit = stationExit(s);
-      p.state.walkSpawn = {
+  equipment(this: EconomyRules, room: Room, player: Pilot, path: EquipmentPath, request: Received) {
+    requireGame(player.life === 'alive', 'Revenez à la vie avant de servir une défense.');
+    if (player.mode === 'turret') {
+      const station = stationOf(room.world, player.state.turret);
+      requireGame(station, 'Poste invalide.');
+      const exit = stationExit(station);
+      player.state.walkSpawn = {
         x: (exit.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
         z: (OFFICE_LAYOUT.base.originZ - exit.z) / ACTOR_UNIT,
         y: exit.y,
         parachute: false,
       };
-      this.release(r, p);
-      p.mode = 'foot';
-      p.state.turret = null;
-      p.state.fire = false;
+      this.release(room, player);
+      player.mode = 'foot';
+      player.state.turret = null;
+      player.state.fire = false;
       return;
     }
-    const s = stationOf(r.world, request.station),
-      body = this.base(r, p, request.ground);
+    const requestedStation = stationOf(room.world, request.station),
+      body = this.base(room, player, request.ground);
     requireGame(
-      p.mode === 'foot' &&
+      player.mode === 'foot' &&
         isInteger(request.station) &&
-        (isFixedDca(s?.kind) || (isFortification(s?.kind) && (s.hp ?? 0) > 0)) &&
+        (isFixedDca(requestedStation?.kind) ||
+          (isFortification(requestedStation?.kind) && (requestedStation.hp ?? 0) > 0)) &&
         body &&
         !body.parachute &&
-        stationAccess(baseWorld(body), s),
+        stationAccess(baseWorld(body), requestedStation),
       'Approchez de la défense à pied.',
     );
     if (path === 'equipment-select') {
-      if (p.state.equipmentBoarding?.station === request.station) return;
-      p.state.boarding = null;
-      p.state.equipmentBoarding = { station: request.station, paper: 0, token: randomUUID() };
+      if (player.state.equipmentBoarding?.station === request.station) return;
+      player.state.boarding = null;
+      player.state.equipmentBoarding = { station: request.station, paper: 0, token: randomUUID() };
       return;
     }
-    const current = p.state.equipmentBoarding;
+    const current = player.state.equipmentBoarding;
     requireGame(
       path === 'equipment-sign' &&
         isSigned(request.signature) &&
@@ -235,33 +236,33 @@ export const economyMethods = {
       return;
     }
     requireGame(
-      !this.live(r).some(
+      !this.live(room).some(
         (other) => other.mode === 'turret' && other.state.turret === request.station,
       ),
       'Cette défense est déjà occupée.',
     );
-    p.mode = 'turret';
-    Object.assign(p.state, {
+    player.mode = 'turret';
+    Object.assign(player.state, {
       equipmentBoarding: null,
       turret: request.station,
       turretDirection: [0, 0.3, -1],
       fire: false,
     });
   },
-  sign(this: EconomyRules, r: Room, p: Pilot, request: Received) {
-    requireGame(p.life === 'dead' && isSigned(request.signature), 'Signez au purgatoire.');
-    const realm = realmOf(p);
+  sign(this: EconomyRules, room: Room, player: Pilot, request: Received) {
+    requireGame(player.life === 'dead' && isSigned(request.signature), 'Signez au purgatoire.');
+    const realm = realmOf(player);
     // Still watching their death from above: the purgatory has no soul for them yet.
     requireGame(realm === 'purgatory', 'Patientez : votre âme arrive au purgatoire.');
     // The player's soul in the queue: its body.
-    const soul = this.purgatory(r, p, request.ground),
-      a = r.purgatory,
+    const soul = this.purgatory(room, player, request.ground),
+      arena = room.purgatory,
       forms = 3;
-    requireGame(!r.staff.saint.down, 'Saint Pierre est mort : plus personne ne ressuscite.');
+    requireGame(!room.staff.saint.down, 'Saint Pierre est mort : plus personne ne ressuscite.');
     requireGame(
       soul &&
-        (deskOccupant(r.world, a)?.id === soul.id ||
-          (soul.vip && !r.staff.vipGuard.down && inVipDesk(soul))),
+        (deskOccupant(room.world, arena)?.id === soul.id ||
+          (soul.vip && !room.staff.vipGuard.down && inVipDesk(soul))),
       'Placez votre corps dans la zone du guichet.',
     );
     requireGame(
@@ -269,26 +270,26 @@ export const economyMethods = {
       'Signez les documents dans l’ordre.',
     );
     soul.paper = request.form;
-    a.events.push({
-      id: ++a.eventSeq,
+    arena.events.push({
+      id: ++arena.eventSeq,
       at: this.now(),
       kind: 'stamp',
-      origin: p.id,
+      origin: player.id,
       target: soul.id,
       x: 0,
       z: -1,
     });
     if (request.form === forms) {
-      leaveQueue(r.world, p.id);
-      p.health = 100;
-      p.incarnation++;
-      p.mode = 'foot';
-      p.board_paper = 0;
-      p.life = 'alive';
-      p.state = initialState();
-      const bed = bedAt(r.world, p.bedId),
+      leaveQueue(room.world, player.id);
+      player.health = 100;
+      player.incarnation++;
+      player.mode = 'foot';
+      player.board_paper = 0;
+      player.life = 'alive';
+      player.state = initialState();
+      const bed = bedAt(room.world, player.bedId),
         destination = bedSpawn(bed);
-      const start = baseStart({ id: p.id, name: p.name, bay: p.bay });
+      const start = baseStart({ id: player.id, name: player.name, bay: player.bay });
       const spawn = destination || {
         x: start.x,
         z: start.z,
@@ -299,13 +300,13 @@ export const economyMethods = {
         vz: 0,
         parachute: false,
       };
-      p.state.walkSpawn = spawn;
-      const w = baseWorld(spawn);
-      p.state.p = [w.x, w.y, w.z];
-      p.state.v = [0, 0, 0];
-      if (p.bedId !== null && p.bedId !== undefined && !destination)
-        p.state.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
-      leaveDeck(r.world, p.id);
+      player.state.walkSpawn = spawn;
+      const worldPosition = baseWorld(spawn);
+      player.state.p = [worldPosition.x, worldPosition.y, worldPosition.z];
+      player.state.v = [0, 0, 0];
+      if (player.bedId !== null && player.bedId !== undefined && !destination)
+        player.state.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
+      leaveDeck(room.world, player.id);
     }
   },
 };

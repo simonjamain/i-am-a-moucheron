@@ -61,39 +61,43 @@ export interface SaintMotion {
 const motion: SaintMotion = { time: 0, walk: 0, step: 0, look: 0, stamping: 0, stamp: 0 };
 
 export function saintPose(THREE: Three, _t: number): CreaturePose {
-  const B = SAINT_PIERRE_BONES;
-  const e = (x: number, y: number, z: number) =>
+  const bones = SAINT_PIERRE_BONES;
+  const rotation = (x: number, y: number, z: number) =>
     new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
   const breath = Math.sin((TAU * motion.time) / SAINT_PIERRE_MODEL.breath);
   const swing = Math.sin(TAU * motion.step) * motion.walk;
   const lift = Math.max(0, Math.sin(TAU * motion.step)) * motion.walk,
     liftOther = Math.max(0, -Math.sin(TAU * motion.step)) * motion.walk;
   // Stamp: raise the arm forward (0 to 0.6 of the cycle), then bring it down fast.
-  const c = motion.stamp % 1;
+  const stampPhase = motion.stamp % 1;
   const raise =
-    (c < 0.6 ? Math.sin((c / 0.6) * (Math.PI / 2)) : 1 - (c - 0.6) / 0.4) * motion.stamping;
+    (stampPhase < 0.6
+      ? Math.sin((stampPhase / 0.6) * (Math.PI / 2))
+      : 1 - (stampPhase - 0.6) / 0.4) * motion.stamping;
   const pose: CreaturePose = {
-    [B.hips]: { offset: [0, -0.015 * Math.abs(swing), 0] },
-    [B.spine]: { rotation: e(-0.01 * breath, 0, 0.03 * swing) },
-    [B.chest]: { rotation: e(-0.018 * breath + 0.06 * motion.stamping, 0.2 * motion.look, 0) },
-    [B.neck]: { rotation: e(0.008 * breath, 0.3 * motion.look, 0) },
-    [B.head]: { rotation: e(0.15 * motion.stamping, 0.5 * motion.look, 0) },
+    [bones.hips]: { offset: [0, -0.015 * Math.abs(swing), 0] },
+    [bones.spine]: { rotation: rotation(-0.01 * breath, 0, 0.03 * swing) },
+    [bones.chest]: {
+      rotation: rotation(-0.018 * breath + 0.06 * motion.stamping, 0.2 * motion.look, 0),
+    },
+    [bones.neck]: { rotation: rotation(0.008 * breath, 0.3 * motion.look, 0) },
+    [bones.head]: { rotation: rotation(0.15 * motion.stamping, 0.5 * motion.look, 0) },
   };
   // Legs: forward is a negative rotation about X (feet point down, model faces +Z).
-  B.legs.forEach(([hip, knee], i) => {
-    const s = i ? -swing : swing,
-      up = i ? liftOther : lift;
-    pose[hip] = { rotation: e(-0.38 * s - 0.25 * up, 0, 0) };
-    pose[knee] = { rotation: e(0.55 * up, 0, 0) };
+  bones.legs.forEach(([hip, knee], side) => {
+    const legSwing = side ? -swing : swing,
+      up = side ? liftOther : lift;
+    pose[hip] = { rotation: rotation(-0.38 * legSwing - 0.25 * up, 0, 0) };
+    pose[knee] = { rotation: rotation(0.55 * up, 0, 0) };
   });
   // Arms swing against the legs; the right arm stamps.
-  B.arms.forEach(([shoulder, upper, fore], i) => {
-    const s = i ? swing : -swing;
-    if (i === 1 && motion.stamping > 0) {
-      pose[upper] = { rotation: e(-1.25 * raise, 0, -0.15 * raise) };
-      pose[fore] = { rotation: e(-0.5 * raise, 0, 0) };
-    } else pose[upper] = { rotation: e(-0.25 * s, 0, 0) };
-    pose[shoulder] = { rotation: e(0, 0, (i ? 0.012 : -0.012) * breath) };
+  bones.arms.forEach(([shoulder, upper, fore], side) => {
+    const armSwing = side ? swing : -swing;
+    if (side === 1 && motion.stamping > 0) {
+      pose[upper] = { rotation: rotation(-1.25 * raise, 0, -0.15 * raise) };
+      pose[fore] = { rotation: rotation(-0.5 * raise, 0, 0) };
+    } else pose[upper] = { rotation: rotation(-0.25 * armSwing, 0, 0) };
+    pose[shoulder] = { rotation: rotation(0, 0, (side ? 0.012 : -0.012) * breath) };
   });
   return pose;
 }
@@ -136,17 +140,17 @@ export class SaintPierre {
   }
   /** Advance his motion by dt seconds and pose him. */
   update(deltaSeconds: number, time: number, state: SaintState): void {
-    const m = this.motion,
-      k = 1 - Math.exp(-8 * Math.max(0, deltaSeconds));
+    const current = this.motion,
+      easing = 1 - Math.exp(-8 * Math.max(0, deltaSeconds));
     const walking = state.speed > 0.15 ? 1 : 0;
-    m.walk += (walking - m.walk) * k;
+    current.walk += (walking - current.walk) * easing;
     // Steps follow the distance covered (no foot sliding).
-    m.step +=
+    current.step +=
       (state.speed * deltaSeconds) / (SAINT_PIERRE_MODEL.stride * SCALE * this.container.scale.x);
-    m.look += (Math.max(-0.9, Math.min(0.9, state.look)) - m.look) * k;
-    m.stamping += ((state.stamping && !walking ? 1 : 0) - m.stamping) * k;
-    if (m.stamping > 0.01) m.stamp += deltaSeconds * SAINT_PIERRE_MODEL.stamps;
-    Object.assign(motion, m, { time });
+    current.look += (Math.max(-0.9, Math.min(0.9, state.look)) - current.look) * easing;
+    current.stamping += ((state.stamping && !walking ? 1 : 0) - current.stamping) * easing;
+    if (current.stamping > 0.01) current.stamp += deltaSeconds * SAINT_PIERRE_MODEL.stamps;
+    Object.assign(motion, current, { time });
     this.rig.pose(0);
   }
 }

@@ -5,7 +5,8 @@
 import { BedUI, type BedSelf } from '../../economy/client/bed-ui.ts';
 import { vipPrice } from '../purgatory-queue.ts';
 
-const money = (n: number): string => (Math.round(n * 100) / 100).toLocaleString('fr-FR') + ' $';
+const money = (amount: number): string =>
+  (Math.round(amount * 100) / 100).toLocaleString('fr-FR') + ' $';
 
 /** Snapshot fields the slip reads: common fund and current wave. */
 export interface VipSnapshot {

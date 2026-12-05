@@ -14,12 +14,12 @@ export const APPEARANCES = Object.freeze([
 ]);
 export const DEFAULT_APPEARANCE = APPEARANCES[0].id;
 export type AppearanceId = (typeof APPEARANCES)[number]['id'];
-const IDS: ReadonlySet<unknown> = new Set(APPEARANCES.map((a) => a.id));
+const IDS: ReadonlySet<unknown> = new Set(APPEARANCES.map((appearance) => appearance.id));
 export const appearanceId = (value: unknown): AppearanceId =>
   IDS.has(value) ? (value as AppearanceId) : DEFAULT_APPEARANCE;
 // Selector step: wraps around both ends.
 export function nextAppearance(id: unknown, step: number): AppearanceId {
-  const i = APPEARANCES.findIndex((a) => a.id === appearanceId(id));
-  const n = APPEARANCES.length;
-  return APPEARANCES[(((i + step) % n) + n) % n].id;
+  const index = APPEARANCES.findIndex((appearance) => appearance.id === appearanceId(id));
+  const count = APPEARANCES.length;
+  return APPEARANCES[(((index + step) % count) + count) % count].id;
 }

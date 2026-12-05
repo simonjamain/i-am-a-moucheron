@@ -31,10 +31,13 @@ interface LoopEntry extends Tracked {
   params: LoopParams;
 }
 
-const copy = (p: Partial<Vec3Like> | null | undefined, out: Vec3 = { x: 0, y: 0, z: 0 }): Vec3 => {
-  out.x = Number(p?.x) || 0;
-  out.y = Number(p?.y) || 0;
-  out.z = Number(p?.z) || 0;
+const copy = (
+  point: Partial<Vec3Like> | null | undefined,
+  out: Vec3 = { x: 0, y: 0, z: 0 },
+): Vec3 => {
+  out.x = Number(point?.x) || 0;
+  out.y = Number(point?.y) || 0;
+  out.z = Number(point?.z) || 0;
   return out;
 };
 

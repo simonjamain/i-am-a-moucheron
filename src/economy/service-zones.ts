@@ -34,17 +34,17 @@ export function serviceZoneList(
   return [
     ...installations
       .filter((installation) => installation.kind === 'refuel')
-      .map((s) => ({
-        key: 'station:' + (s.slot ?? `${s.x},${s.z}`),
-        p: [s.x, s.y, s.z],
+      .map((installation) => ({
+        key: 'station:' + (installation.slot ?? `${installation.x},${installation.z}`),
+        p: [installation.x, installation.y, installation.z],
         radius: SERVICE_RADIUS,
       })),
     ...fleet
-      .filter((v) => isSupportVehicle(v.type) && v.state.hp > 0)
-      .map((v) => ({
-        key: 'castor:' + v.id,
-        vehicle: v.id,
-        p: v.state.p,
+      .filter((vehicle) => isSupportVehicle(vehicle.type) && vehicle.state.hp > 0)
+      .map((vehicle) => ({
+        key: 'castor:' + vehicle.id,
+        vehicle: vehicle.id,
+        p: vehicle.state.p,
         radius: CASTOR_SERVICE_RADIUS,
       })),
   ];

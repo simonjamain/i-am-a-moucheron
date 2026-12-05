@@ -4,9 +4,9 @@
 /** What a recipe reads at each sample. */
 interface Instant {
   /** Seconds since the start. */
-  t: number;
+  seconds: number;
   /** Fraction of the sound played, 0 to 1. */
-  u: number;
+  progress: number;
   /** White noise in [-1, 1], and the same noise low-passed. */
   noise: number;
   low: number;
@@ -23,22 +23,26 @@ interface Recipe {
 const TAU = 2 * Math.PI;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 /** A short attack, then a quadratic decay (the one-shot sounds). */
-const strike = ({ t, u }: Instant) => Math.min(1, t / 0.004) * (1 - u) ** 2;
+const strike = ({ seconds, progress }: Instant) =>
+  Math.min(1, seconds / 0.004) * (1 - progress) ** 2;
 const flat = () => 1;
-const siren = ({ t }: Instant, duration: number) => Math.min(1, t / 0.15, (duration - t) / 0.4);
+const siren = ({ seconds }: Instant, duration: number) =>
+  Math.min(1, seconds / 0.15, (duration - seconds) / 0.4);
 /** Notes played one after the other over the sound. */
 const melody =
   (notes: readonly number[]) =>
-  ({ t, u }: Instant) =>
-    Math.sin(t * TAU * notes[Math.min(notes.length - 1, Math.floor(u * notes.length))]) * 0.45;
+  ({ seconds, progress }: Instant) =>
+    Math.sin(
+      seconds * TAU * notes[Math.min(notes.length - 1, Math.floor(progress * notes.length))],
+    ) * 0.45;
 const knock =
   (frequency: number) =>
-  ({ t, low }: Instant) =>
-    low * 2.3 + Math.sin(t * frequency * TAU) * Math.exp(-t * 12) * 0.6;
+  ({ seconds, low }: Instant) =>
+    low * 2.3 + Math.sin(seconds * frequency * TAU) * Math.exp(-seconds * 12) * 0.6;
 const chime =
-  (frequency: (t: number) => number) =>
-  ({ t }: Instant) =>
-    Math.sin(t * frequency(t) * TAU) * 0.3 + Math.sin(t * 330 * TAU) * 0.18;
+  (frequency: (seconds: number) => number) =>
+  ({ seconds }: Instant) =>
+    Math.sin(seconds * frequency(seconds) * TAU) * 0.3 + Math.sin(seconds * 330 * TAU) * 0.18;
 
 const recipes = {
   alarm: {
@@ -47,7 +51,8 @@ const recipes = {
     envelope: siren,
     // The siren swells in and out: its envelope is in the sample, and applied again.
     sample: (instant, duration) => {
-      const phase = TAU * 440 * instant.t - (160 / 0.45) * Math.cos(TAU * 0.45 * instant.t);
+      const phase =
+        TAU * 440 * instant.seconds - (160 / 0.45) * Math.cos(TAU * 0.45 * instant.seconds);
       return (Math.sin(phase) * 0.55 + Math.sin(phase * 2) * 0.18) * siren(instant, duration);
     },
   },
@@ -55,8 +60,8 @@ const recipes = {
     duration: 4,
     level: 0.035,
     envelope: flat,
-    sample: ({ t, low }) =>
-      low * 0.2 + Math.sin(t * TAU * 60) * 0.12 + Math.sin(t * TAU * 120) * 0.04,
+    sample: ({ seconds, low }) =>
+      low * 0.2 + Math.sin(seconds * TAU * 60) * 0.12 + Math.sin(seconds * TAU * 120) * 0.04,
   },
   board: { duration: 0.55, level: 0.2, sample: melody([330, 440, 550]) },
   exit: { duration: 0.35, level: 0.17, sample: melody([440, 330]) },
@@ -65,72 +70,76 @@ const recipes = {
   dollar: {
     duration: 0.26,
     level: 0.2,
-    envelope: ({ t, u }) => Math.min(1, t / 0.003) * (1 - u) ** 0.65,
-    sample: ({ t, u }) => {
-      const frequency = [1046.5, 1318.5, 1568, 2093][Math.min(3, Math.floor(u * 4))];
-      return Math.sin(TAU * frequency * t) * 0.55 + Math.sin(2 * TAU * frequency * t) * 0.14;
+    envelope: ({ seconds, progress }) => Math.min(1, seconds / 0.003) * (1 - progress) ** 0.65,
+    sample: ({ seconds, progress }) => {
+      const frequency = [1046.5, 1318.5, 1568, 2093][Math.min(3, Math.floor(progress * 4))];
+      return (
+        Math.sin(TAU * frequency * seconds) * 0.55 + Math.sin(2 * TAU * frequency * seconds) * 0.14
+      );
     },
   },
   confirm: { duration: 0.18, level: 0.16, sample: melody([880]) },
   ricochet: {
     duration: 0.28,
     level: 0.19,
-    sample: ({ t, noise }) => Math.sin(TAU * (1700 * t - 1600 * t * t)) * 0.45 + noise * 0.1,
+    sample: ({ seconds, noise }) =>
+      Math.sin(TAU * (1700 * seconds - 1600 * seconds * seconds)) * 0.45 + noise * 0.1,
   },
   tick: { duration: 0.1, level: 0.14, sample: melody([880]) },
   flak: {
     duration: 0.45,
     level: 0.38,
-    sample: ({ t, low }) =>
-      low * 2 * Math.exp(-t * 9) + Math.sin(TAU * 55 * t) * 0.45 * Math.exp(-t * 8),
+    sample: ({ seconds, low }) =>
+      low * 2 * Math.exp(-seconds * 9) +
+      Math.sin(TAU * 55 * seconds) * 0.45 * Math.exp(-seconds * 8),
   },
   dive: {
     duration: 1,
     level: 0.22,
     envelope: flat,
-    sample: ({ t, low }) =>
-      0.4 * Math.sin(TAU * 420 * t) + 0.2 * Math.sin(TAU * 840 * t) + low * 0.2,
+    sample: ({ seconds, low }) =>
+      0.4 * Math.sin(TAU * 420 * seconds) + 0.2 * Math.sin(TAU * 840 * seconds) + low * 0.2,
   },
   engine: {
     duration: 1,
     level: 0.16,
     envelope: flat,
-    sample: ({ t, low }) =>
-      0.3 * Math.sin(t * 80 * TAU) +
-      0.18 * Math.sin(t * 160 * TAU) +
-      low * 0.7 * (0.7 + 0.3 * Math.sin(t * 24 * TAU)),
+    sample: ({ seconds, low }) =>
+      0.3 * Math.sin(seconds * 80 * TAU) +
+      0.18 * Math.sin(seconds * 160 * TAU) +
+      low * 0.7 * (0.7 + 0.3 * Math.sin(seconds * 24 * TAU)),
   },
   insect: {
     duration: 1,
     level: 0.12,
     envelope: flat,
-    sample: ({ t, low }) =>
-      0.3 * Math.sin(t * 210 * TAU) + 0.12 * Math.sin(t * 420 * TAU) + low * 0.25,
+    sample: ({ seconds, low }) =>
+      0.3 * Math.sin(seconds * 210 * TAU) + 0.12 * Math.sin(seconds * 420 * TAU) + low * 0.25,
   },
   // Air rubbing along stalling wings: hissing noise, fluttering at whole hertz (seamless 1 s loop).
   airflow: {
     duration: 1,
     level: 0.2,
     envelope: flat,
-    sample: ({ t, noise, low }) =>
-      0.55 * (noise - low) * (0.72 + 0.28 * Math.sin(t * 7 * TAU)) +
-      0.3 * low * (0.6 + 0.4 * Math.sin(t * 3 * TAU)),
+    sample: ({ seconds, noise, low }) =>
+      0.55 * (noise - low) * (0.72 + 0.28 * Math.sin(seconds * 7 * TAU)) +
+      0.3 * low * (0.6 + 0.4 * Math.sin(seconds * 3 * TAU)),
   },
   shot: {
     duration: 0.13,
     level: 0.28,
-    sample: ({ t, noise }) =>
-      noise * 0.55 * Math.exp(-t * 35) +
-      Math.sin(t * (180 - 280 * t) * TAU) * 0.4 * Math.exp(-t * 25),
+    sample: ({ seconds, noise }) =>
+      noise * 0.55 * Math.exp(-seconds * 35) +
+      Math.sin(seconds * (180 - 280 * seconds) * TAU) * 0.4 * Math.exp(-seconds * 25),
   },
   // Seamless 1 s loop of twelve rounds (the Gatling's 12 rounds/s): one voice for a whole burst.
   gatling: {
     duration: 1,
     level: 0.24,
     envelope: flat,
-    sample: ({ t, noise, low }) => {
+    sample: ({ seconds, noise, low }) => {
       // Every component repeats at k/12 s, so the loop is seamless at any rate multiple of 12.
-      const round = t % (1 / 12);
+      const round = seconds % (1 / 12);
       const attack = Math.min(1, round / 0.0008);
       return (
         0.6 *
@@ -138,9 +147,9 @@ const recipes = {
           (noise * 0.6 * Math.exp(-round * 110) +
             Math.sin(TAU * 95 * round) * 0.7 * Math.exp(-round * 45) +
             Math.sin(TAU * 1650 * round) * 0.16 * Math.exp(-round * 60)) +
-          Math.sin(t * 48 * TAU) * 0.14 +
-          Math.sin(t * 132 * TAU) * 0.07 +
-          low * 0.25 * (0.6 + 0.4 * Math.sin(t * 12 * TAU)))
+          Math.sin(seconds * 48 * TAU) * 0.14 +
+          Math.sin(seconds * 132 * TAU) * 0.07 +
+          low * 0.25 * (0.6 + 0.4 * Math.sin(seconds * 12 * TAU)))
       );
     },
   },
@@ -149,22 +158,25 @@ const recipes = {
   step: {
     duration: 0.1,
     level: 0.11,
-    sample: ({ t, low }) => low * 1.7 + Math.sin(t * 100 * TAU) * Math.exp(-t * 40) * 0.25,
+    sample: ({ seconds, low }) =>
+      low * 1.7 + Math.sin(seconds * 100 * TAU) * Math.exp(-seconds * 40) * 0.25,
   },
   paper: {
     duration: 0.28,
     level: 0.17,
-    sample: ({ t, noise, low }) => (noise - low) * 0.32 * (0.5 + 0.5 * Math.sin(t * 47)),
+    sample: ({ seconds, noise, low }) =>
+      (noise - low) * 0.32 * (0.5 + 0.5 * Math.sin(seconds * 47)),
   },
   fall: {
     duration: 4,
     level: 0.22,
-    envelope: ({ t }, duration) => Math.min(1, t / 0.06) * Math.min(1, (duration - t) * 3),
-    sample: ({ t, u, low }) => {
-      const frequency = 800 * (1 - u) ** 1.6 + 80;
+    envelope: ({ seconds }, duration) =>
+      Math.min(1, seconds / 0.06) * Math.min(1, (duration - seconds) * 3),
+    sample: ({ seconds, progress, low }) => {
+      const frequency = 800 * (1 - progress) ** 1.6 + 80;
       return (
-        0.4 * Math.sin(TAU * (800 * t - 90 * t * t)) +
-        0.15 * Math.sin(TAU * frequency * t) +
+        0.4 * Math.sin(TAU * (800 * seconds - 90 * seconds * seconds)) +
+        0.15 * Math.sin(TAU * frequency * seconds) +
         low * 0.35
       );
     },
@@ -172,17 +184,17 @@ const recipes = {
   stamp: {
     duration: 0.22,
     level: 0.24,
-    sample: ({ t, noise }) =>
-      Math.sin(t * 340 * TAU) * Math.exp(-t * 35) * 0.35 +
-      noise * 0.35 * Math.exp(-t * 28) +
-      Math.sin(t * 90 * TAU) * 0.4,
+    sample: ({ seconds, noise }) =>
+      Math.sin(seconds * 340 * TAU) * Math.exp(-seconds * 35) * 0.35 +
+      noise * 0.35 * Math.exp(-seconds * 28) +
+      Math.sin(seconds * 90 * TAU) * 0.4,
   },
-  spawn: { duration: 0.7, level: 0.18, sample: chime((t) => 260 + 140 * t) },
+  spawn: { duration: 0.7, level: 0.18, sample: chime((seconds) => 260 + 140 * seconds) },
   wave: { duration: 0.8, level: 0.17, sample: chime(() => 220) },
   dash: {
     duration: 0.18,
     level: 0.13,
-    sample: ({ u, low }) => low * 1.7 * Math.sin(Math.PI * u),
+    sample: ({ progress, low }) => low * 1.7 * Math.sin(Math.PI * progress),
   },
 } satisfies Record<string, Recipe>;
 
@@ -195,10 +207,10 @@ export function synthesize(kind: SoundKind, sampleRate = 24000): Float32Array<Ar
   const envelope = recipe.envelope ?? strike;
   const samples = new Float32Array(Math.round(recipe.duration * sampleRate));
   let seed = 12345;
-  const instant: Instant = { t: 0, u: 0, noise: 0, low: 0 };
+  const instant: Instant = { seconds: 0, progress: 0, noise: 0, low: 0 };
   for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
-    instant.t = sampleIndex / sampleRate;
-    instant.u = sampleIndex / samples.length;
+    instant.seconds = sampleIndex / sampleRate;
+    instant.progress = sampleIndex / samples.length;
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     instant.noise = seed / 2147483648 - 1;
     instant.low += 0.08 * (instant.noise - instant.low);

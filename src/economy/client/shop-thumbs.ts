@@ -76,8 +76,8 @@ export class ShopThumbnails {
   // True once every texture used by the item's model has finished decoding.
   ready(item: string): boolean {
     let ok = true;
-    this.models.get(item)?.traverse((o) => {
-      const map = (o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>).material
+    this.models.get(item)?.traverse((part) => {
+      const map = (part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>).material
         ?.map as { image?: { complete?: boolean } } | null | undefined;
       // A texture has no image until its file is loaded and decoded.
       if (map && (!map.image || map.image.complete === false)) ok = false;

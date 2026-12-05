@@ -25,16 +25,16 @@ export interface DeathSequenceContext {
 
 export function createDeathSequence(ctx: DeathSequenceContext) {
   function updateDeathSequence(deltaSeconds: number) {
-    const d = ctx.deathSequence;
-    if (!d) return;
-    const t = (performance.now() - d.start) / 1000;
+    const sequence = ctx.deathSequence;
+    if (!sequence) return;
+    const elapsedSeconds = (performance.now() - sequence.start) / 1000;
     // Rising faster and faster, fading a little, the camera following it.
-    d.ghost.position.y = d.from.y + MAP.metres(1.2) * t * t;
-    d.ghost.userData.animate?.(deltaSeconds, { speed: 0, falling: true, vy: 2 });
+    sequence.ghost.position.y = sequence.from.y + MAP.metres(1.2) * elapsedSeconds * elapsedSeconds;
+    sequence.ghost.userData.animate?.(deltaSeconds, { speed: 0, falling: true, vy: 2 });
     if (ctx.spectating && ctx.observationCamera) {
       const look = new THREE.Matrix4().lookAt(
         ctx.observationCamera.position,
-        d.ghost.position,
+        sequence.ghost.position,
         THREE.Object3D.DEFAULT_UP,
       );
       ctx.observationCamera.quaternion.slerp(
@@ -43,15 +43,15 @@ export function createDeathSequence(ctx: DeathSequenceContext) {
       );
       ctx.observationCamera.updateMatrixWorld();
     }
-    let black = Math.max(0, Math.min(1, (t - ctx.DEATH_RISE) / ctx.DEATH_FADE));
-    if (black >= 1 && !d.sent) {
-      d.sent = true;
+    let black = Math.max(0, Math.min(1, (elapsedSeconds - ctx.DEATH_RISE) / ctx.DEATH_FADE));
+    if (black >= 1 && !sequence.sent) {
+      sequence.sent = true;
       ctx.enterPurgatory();
     }
     // In the purgatory (the soul is there): the fade opens on it.
     if (!ctx.spectating && ctx.localPlayer.respawnAt && ctx.soulBody) {
-      d.arrived ||= performance.now();
-      black = 1 - (performance.now() - d.arrived) / 1000 / ctx.DEATH_FADE;
+      sequence.arrived ||= performance.now();
+      black = 1 - (performance.now() - sequence.arrived) / 1000 / ctx.DEATH_FADE;
       if (black <= 0) return ctx.endDeathSequence();
     }
     ctx.$('deathFade').style.opacity = String(Math.max(0, Math.min(1, black)));

@@ -6,9 +6,9 @@ export interface MapScale {
   /** Office metres per reference metre. */
   readonly ratio: number;
   /** Reference (real-world) metres → office metres. */
-  metres(v: number): number;
+  metres(referenceMetres: number): number;
   /** Office metres → reference metres. */
-  reference(v: number): number;
+  reference(officeMetres: number): number;
 }
 // The room is modelled in SI metres. Actor reference dimensions/speeds are
 // multiplied by this map ratio, never by a second furniture enlargement.
@@ -26,8 +26,8 @@ export function mapScale(numerator: number, denominator = 1000): MapScale {
     numerator,
     denominator,
     ratio,
-    metres: (v: number) => v * ratio,
-    reference: (v: number) => v / ratio,
+    metres: (referenceMetres: number) => referenceMetres * ratio,
+    reference: (officeMetres: number) => officeMetres / ratio,
   });
 }
 export const MAPS = Object.freeze({ office: mapScale(3, 1000), purgatory: mapScale(1000, 1000) });

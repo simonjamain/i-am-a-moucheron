@@ -50,7 +50,7 @@ export const SIDE_SHADE = Object.freeze({
   alpha: 0xee / 255,
   end: 0.85,
 });
-const rgb = (c: readonly number[]) => c.map((v) => v / 255);
+const rgb = (colour: readonly number[]) => colour.map((channel) => channel / 255);
 const BAND = { top: 22, bottom: 4 }; // px taken by the title row, and the margin below
 export function createAppearancePicker(
   THREE: Three,
@@ -74,14 +74,19 @@ export function createAppearancePicker(
   const panel = uniform(new THREE.Vector4(...rgb(PANEL_TINT.color), PANEL_TINT.alpha)),
     shade_ = uniform(new THREE.Vector4(...rgb(SIDE_SHADE.color), SIDE_SHADE.alpha)),
     viewWidth = uniform(1);
-  const s = shade_.a.mul(
+  const shadeAlpha = shade_.a.mul(
     float(1)
       .sub(screenCoordinate.x.div(viewWidth.mul(SIDE_SHADE.end)))
       .clamp(0, 1),
   );
-  const c = panel.rgb.mul(panel.a).add(float(1).sub(panel.a).mul(s).mul(shade_.rgb));
-  const k = float(1).sub(panel.a).mul(float(1).sub(s));
-  const tintMaterial = fullscreenMaterial(THREE, vec4(sRGBTransferEOTF(c), float(1).sub(k)));
+  const premultipliedColour = panel.rgb
+    .mul(panel.a)
+    .add(float(1).sub(panel.a).mul(shadeAlpha).mul(shade_.rgb));
+  const transmittance = float(1).sub(panel.a).mul(float(1).sub(shadeAlpha));
+  const tintMaterial = fullscreenMaterial(
+    THREE,
+    vec4(sRGBTransferEOTF(premultipliedColour), float(1).sub(transmittance)),
+  );
   tintMaterial.blending = THREE.CustomBlending;
   tintMaterial.blendSrc = THREE.OneFactor;
   tintMaterial.blendDst = THREE.OneMinusSrcAlphaFactor;
@@ -111,7 +116,7 @@ export function createAppearancePicker(
   const { scene: figureScene } = fullscreenScene(THREE, figureMaterial);
   let figureTarget: THREE.RenderTarget | null = null;
   const clearColor = new THREE.Color();
-  const nameOf = (id: AppearanceId) => APPEARANCES.find((a) => a.id === id)!.name;
+  const nameOf = (id: AppearanceId) => APPEARANCES.find((appearance) => appearance.id === id)!.name;
   function show() {
     if (shown === value || !characterLoaded(value)) return;
     if (character) scene.remove(character.container);
@@ -133,7 +138,7 @@ export function createAppearancePicker(
       });
     onChange?.(value);
   }
-  const step = (n: number) => select(nextAppearance(value, n));
+  const step = (offset: number) => select(nextAppearance(value, offset));
   prev.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
   root.addEventListener('keydown', (event) => {
@@ -166,7 +171,9 @@ export function createAppearancePicker(
         height = Math.ceil(view.bottom - box.top) - y;
       if (width < 1 || height < 1) return;
       // The shade's hole is exactly the drawn rectangle (CSS px from the top-left).
-      const rect = [x + view.left, view.bottom - y - height, width, height].map((v) => v + 'px');
+      const rect = [x + view.left, view.bottom - y - height, width, height].map(
+        (size) => size + 'px',
+      );
       if (rect.join() !== hole) {
         hole = rect.join();
         shade?.style.setProperty('--hole-x', rect[0]);

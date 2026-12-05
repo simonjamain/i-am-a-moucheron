@@ -30,29 +30,31 @@ const BOX = pose([1, 0.15, -0.05], [0.45, 0.2, 0.95], [0.45, 0.05, -1], [0.35, 0
 // Under the canopy: arms up, legs together and slightly forward.
 const HANG = pose([0.3, 0.8, 0], [0.12, 1, 0], [0.12, -1, 0.3], [0, -1, 0.1]);
 
-const mix = (a: Dir, b: Dir, t: number): Dir => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
+const mix = (from: Dir, to: Dir, blend: number): Dir => [
+  from[0] + (to[0] - from[0]) * blend,
+  from[1] + (to[1] - from[1]) * blend,
+  from[2] + (to[2] - from[2]) * blend,
 ];
-const between = (a: AirPose, b: AirPose, t: number): AirPose => ({
-  arm: mix(a.arm, b.arm, t),
-  fore: mix(a.fore, b.fore, t),
-  upLeg: mix(a.upLeg, b.upLeg, t),
-  leg: mix(a.leg, b.leg, t),
+const between = (from: AirPose, to: AirPose, blend: number): AirPose => ({
+  arm: mix(from.arm, to.arm, blend),
+  fore: mix(from.fore, to.fore, blend),
+  upLeg: mix(from.upLeg, to.upLeg, blend),
+  leg: mix(from.leg, to.leg, blend),
 });
-const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+const clamp = (value: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, value));
 
 /** The jump's pose from its vertical speed: 1 at take-off, 0 at the apex, -1 coming down. */
 export function jumpPose(rise: number): AirPose {
-  const r = clamp(rise, -1, 1);
-  if (r >= 0.5) return between(RISING, LAUNCH, (r - 0.5) * 2);
-  return r >= 0 ? between(APEX, RISING, r * 2) : between(APEX, REACH, -r);
+  const clampedRise = clamp(rise, -1, 1);
+  if (clampedRise >= 0.5) return between(RISING, LAUNCH, (clampedRise - 0.5) * 2);
+  return clampedRise >= 0
+    ? between(APEX, RISING, clampedRise * 2)
+    : between(APEX, REACH, -clampedRise);
 }
 /** Pose in the air: the jump, blended toward the free fall (`fall`, 0-1) and the canopy (`hang`, 0-1). */
 export function airPose(side: 1 | -1, rise: number, fall: number, hang: number): AirPose {
   const pose = between(between(jumpPose(rise), BOX, clamp(fall, 0, 1)), HANG, clamp(hang, 0, 1));
-  const flip = (d: Dir): Dir => [d[0] * side, d[1], d[2]];
+  const flip = (direction: Dir): Dir => [direction[0] * side, direction[1], direction[2]];
   return {
     arm: flip(pose.arm),
     fore: flip(pose.fore),

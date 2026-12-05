@@ -80,34 +80,34 @@ export class BedUI<Snapshot extends BedSnapshot = BedSnapshot> {
     this.pointer = null;
     this.points = [];
     root.querySelector<HTMLElement>('[data-bed-close]')!.onclick = () => this.close();
-    this.canvas.onpointerdown = (e) => {
-      e.preventDefault();
+    this.canvas.onpointerdown = (event) => {
+      event.preventDefault();
       if (this.busy || this.pointer !== null || this.refusing) return;
       if (!this.canSign()) {
         this.status(this.lockedText());
         return;
       }
-      this.pointer = e.pointerId;
-      this.canvas.setPointerCapture?.(e.pointerId);
-      this.points = [this.point(e)];
+      this.pointer = event.pointerId;
+      this.canvas.setPointerCapture?.(event.pointerId);
+      this.points = [this.point(event)];
     };
-    this.canvas.onpointermove = (e) => {
-      if (e.pointerId !== this.pointer) return;
-      this.points.push(this.point(e));
+    this.canvas.onpointermove = (event) => {
+      if (event.pointerId !== this.pointer) return;
+      this.points.push(this.point(event));
       this.draw();
     };
-    this.canvas.onpointerup = (e) => {
-      if (e.pointerId !== this.pointer) return;
-      this.points.push(this.point(e));
+    this.canvas.onpointerup = (event) => {
+      if (event.pointerId !== this.pointer) return;
+      this.points.push(this.point(event));
       this.pointer = null;
       this.draw();
-      let d = 0;
+      let strokeLength = 0;
       for (let pointIndex = 1; pointIndex < this.points.length; pointIndex++)
-        d += Math.hypot(
+        strokeLength += Math.hypot(
           this.points[pointIndex][0] - this.points[pointIndex - 1][0],
           this.points[pointIndex][1] - this.points[pointIndex - 1][1],
         );
-      if (d > 0.12) this.submit();
+      if (strokeLength > 0.12) this.submit();
       else this.clear();
     };
     this.canvas.onpointercancel = () => this.clear();
@@ -150,19 +150,20 @@ export class BedUI<Snapshot extends BedSnapshot = BedSnapshot> {
       this.canSign() ? 'Signez puis relâchez pour confirmer.' : 'Cochez un motif, puis signez.',
     );
   }
-  point(e: { clientX: number; clientY: number }): InkPoint {
-    const r = this.canvas.getBoundingClientRect();
+  point(event: { clientX: number; clientY: number }): InkPoint {
+    const rect = this.canvas.getBoundingClientRect();
     return [
-      Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
-      Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)),
+      Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
     ];
   }
   // The signature stays on a stamped sheet until it leaves the screen.
   clear() {
-    const p = this.pointer;
+    const pointer = this.pointer;
     this.pointer = null;
     this.points = [];
-    if (p !== null && this.canvas.hasPointerCapture?.(p)) this.canvas.releasePointerCapture(p);
+    if (pointer !== null && this.canvas.hasPointerCapture?.(pointer))
+      this.canvas.releasePointerCapture(pointer);
     if (!this.keepInk) this.ink.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
   draw() {
@@ -170,12 +171,14 @@ export class BedUI<Snapshot extends BedSnapshot = BedSnapshot> {
     this.ink.beginPath();
     this.ink.lineWidth = 3;
     this.ink.strokeStyle = '#183832';
-    this.points.forEach(([x, y], i) =>
-      this.ink[i ? 'lineTo' : 'moveTo'](x * this.canvas.width, y * this.canvas.height),
+    this.points.forEach(([x, y], pointIndex) =>
+      this.ink[pointIndex ? 'lineTo' : 'moveTo'](x * this.canvas.width, y * this.canvas.height),
     );
     this.ink.stroke();
     if (this.points.length > 300)
-      this.points = this.points.filter((point, i, a) => i % 2 === 0 || i === a.length - 1);
+      this.points = this.points.filter(
+        (point, pointIndex, points) => pointIndex % 2 === 0 || pointIndex === points.length - 1,
+      );
   }
   /** Opens the document for this player; not before the first snapshot nor without its record. */
   open(bed: { slot: number }, self: BedSelf | undefined): void {

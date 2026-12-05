@@ -41,8 +41,8 @@ interface Point {
 /** Gain of the inverse distance model used by the game's panners (0 to 1). */
 export function inverseGain(distance: number, ref: number, rolloff: number, max: number): number {
   if (!(ref > 0)) return 1;
-  const d = Math.min(Math.max(distance, ref), Math.max(ref, max));
-  return ref / (ref + rolloff * (d - ref));
+  const clampedDistance = Math.min(Math.max(distance, ref), Math.max(ref, max));
+  return ref / (ref + rolloff * (clampedDistance - ref));
 }
 
 /** Score of a sound heard from `listener`: priority × level × attenuation. */
@@ -54,12 +54,16 @@ export function soundScore(
   level = 1,
   boost = 1,
 ): number {
-  const d = Math.hypot(source.x - listener.x, source.y - listener.y, source.z - listener.z);
-  if (!Number.isFinite(d)) return 0;
+  const straightDistance = Math.hypot(
+    source.x - listener.x,
+    source.y - listener.y,
+    source.z - listener.z,
+  );
+  if (!Number.isFinite(straightDistance)) return 0;
   return (
     SOUND_PRIORITY[kind] *
     Math.max(0, level) *
     boost *
-    inverseGain(d, distance.ref, distance.rolloff, distance.max)
+    inverseGain(straightDistance, distance.ref, distance.rolloff, distance.max)
   );
 }

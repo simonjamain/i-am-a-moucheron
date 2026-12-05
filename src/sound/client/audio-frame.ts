@@ -41,7 +41,7 @@ export interface AudioFrameContext {
   observationRealm: ObservationRealm;
   readonly purgCamera: THREE.PerspectiveCamera;
   readonly purgWorld: (
-    p: {
+    point: {
       x: number;
       z: number;
     },
@@ -115,8 +115,8 @@ export function createAudioFrame(ctx: AudioFrameContext) {
       // Every crewed plane gets a logical engine loop; the voice manager keeps
       // the loudest ones real and the others virtual.
       const planes = [...ctx.fleet.models()].filter(
-        ([key, g]) =>
-          g.visible &&
+        ([key, model]) =>
+          model.visible &&
           key !== ctx.localPlayer.vehicle?.id &&
           (ctx.snap?.vehicles.find((vehicle) => vehicle.id === key)?.seats.length ?? 0) > 0,
       );
@@ -137,24 +137,24 @@ export function createAudioFrame(ctx: AudioFrameContext) {
           ref: 10,
         });
       }
-      for (const v of ctx.snap?.vehicles || []) {
-        const g = ctx.fleet.modelOf(v.id);
-        if (!g?.visible) continue;
+      for (const vehicle of ctx.snap?.vehicles || []) {
+        const model = ctx.fleet.modelOf(vehicle.id);
+        if (!model?.visible) continue;
         const state =
-            ctx.localPlayer.vehicle?.id === v.id && ctx.localPlayer.seat === 'pilot'
+            ctx.localPlayer.vehicle?.id === vehicle.id && ctx.localPlayer.seat === 'pilot'
               ? ctx.localMotion()
-              : v.state,
-          forward = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion),
+              : vehicle.state,
+          forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion),
           speed = new THREE.Vector3().fromArray(state.v).length() / MAP.ratio,
           intensity = diveIntensity(
             speed,
             forward.y,
-            VEHICLES[v.type as keyof typeof VEHICLES].maxSpeed,
+            VEHICLES[vehicle.type as keyof typeof VEHICLES].maxSpeed,
           );
-        if (v.type === 'interceptor' && v.seats.length && intensity > 0.01) {
-          const key = 'dive-' + v.id;
+        if (vehicle.type === 'interceptor' && vehicle.seats.length && intensity > 0.01) {
+          const key = 'dive-' + vehicle.id;
           keep.add(key);
-          ctx.sound.loop(key, 'dive', g.position, {
+          ctx.sound.loop(key, 'dive', model.position, {
             rate: 0.7 + intensity * 0.8,
             level: intensity,
             ref: 22,
@@ -162,14 +162,14 @@ export function createAudioFrame(ctx: AudioFrameContext) {
         }
       }
       // Air rubbing along stalling wings: silent in normal flight, hissing as the stall nears.
-      for (const v of ctx.snap?.vehicles || []) {
-        const flow = ctx.airRibbons.levels.get(v.id),
-          g = ctx.fleet.modelOf(v.id);
-        if (!flow || flow.level < 0.03 || !g?.visible || !v.seats.length) continue;
-        const own = ctx.localPlayer.vehicle?.id === v.id;
-        const key = 'airflow-' + v.id;
+      for (const vehicle of ctx.snap?.vehicles || []) {
+        const flow = ctx.airRibbons.levels.get(vehicle.id),
+          model = ctx.fleet.modelOf(vehicle.id);
+        if (!flow || flow.level < 0.03 || !model?.visible || !vehicle.seats.length) continue;
+        const own = ctx.localPlayer.vehicle?.id === vehicle.id;
+        const key = 'airflow-' + vehicle.id;
         keep.add(key);
-        ctx.sound.loop(key, 'airflow', own ? ctx.me.position : g.position, {
+        ctx.sound.loop(key, 'airflow', own ? ctx.me.position : model.position, {
           rate: 0.8 + 0.5 * flow.level,
           level: flow.level ** 1.4,
           ref: own ? 14 : 10,

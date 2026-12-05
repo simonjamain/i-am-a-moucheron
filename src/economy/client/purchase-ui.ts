@@ -13,7 +13,7 @@ export interface PurchaseUISnapshot extends BedSnapshot, PurchaseSnapshot {
   balance?: PriceBalance | null;
   dollars?: number;
 }
-const money = (n: number) => (Math.round(n * 100) / 100).toLocaleString('fr-FR') + ' $';
+const money = (amount: number) => (Math.round(amount * 100) / 100).toLocaleString('fr-FR') + ' $';
 export class PurchaseUI extends BedUI<PurchaseUISnapshot> {
   item!: ShopKey;
   request!: string;

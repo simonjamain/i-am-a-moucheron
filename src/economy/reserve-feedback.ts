@@ -44,7 +44,9 @@ export function missileStatus(
   now: number,
 ): string {
   if (!vehicle || vehicle.type !== 'helicopter') return '';
-  if (ordnance.some((s) => s.vehicle === vehicle.id && s.weapon === 'missile' && !s.done))
+  if (
+    ordnance.some((shot) => shot.vehicle === vehicle.id && shot.weapon === 'missile' && !shot.done)
+  )
     return 'Missile en vol';
   if (vehicle.supplies.ammo.missile < 1) return 'Missiles épuisés';
   return now < (vehicle.nextMissileAt || 0) ? 'Missile en cours de rechargement' : '';

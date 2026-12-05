@@ -28,21 +28,28 @@ export const VIP_GUARD_BONES = Object.freeze({
 });
 
 /** Idle at loop phase t in [0, 1): breath and a look to each side. */
-export function guardIdlePose(THREE: Three, t: number, h: CreatureHelpers): CreaturePose {
-  const breath = Math.sin(TAU * VIP_GUARD_MODEL.breaths * t);
+export function guardIdlePose(
+  THREE: Three,
+  seconds: number,
+  helpers: CreatureHelpers,
+): CreaturePose {
+  const breath = Math.sin(TAU * VIP_GUARD_MODEL.breaths * seconds);
   // Look: hold straight, turn to one side, hold, back, the other side.
-  const look = Math.sin(TAU * t) * Math.min(1, Math.abs(Math.sin(TAU * t)) * 2.2);
-  const B = VIP_GUARD_BONES;
-  void h;
-  const e = (x: number, y: number, z: number) =>
+  const look = Math.sin(TAU * seconds) * Math.min(1, Math.abs(Math.sin(TAU * seconds)) * 2.2);
+  const bones = VIP_GUARD_BONES;
+  void helpers;
+  const rotation = (x: number, y: number, z: number) =>
     new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
   return {
-    [B.spine]: { rotation: e(-0.012 * breath, 0, 0) },
-    [B.chest]: { rotation: e(-0.022 * breath, 0.04 * look, 0), offset: [0, 0.004 * breath, 0] },
-    [B.neck]: { rotation: e(0.01 * breath, 0.12 * look, 0) },
-    [B.head]: { rotation: e(0, 0.34 * look, 0) },
-    [B.shoulders[0]]: { rotation: e(0, 0, 0.018 * breath) },
-    [B.shoulders[1]]: { rotation: e(0, 0, -0.018 * breath) },
+    [bones.spine]: { rotation: rotation(-0.012 * breath, 0, 0) },
+    [bones.chest]: {
+      rotation: rotation(-0.022 * breath, 0.04 * look, 0),
+      offset: [0, 0.004 * breath, 0],
+    },
+    [bones.neck]: { rotation: rotation(0.01 * breath, 0.12 * look, 0) },
+    [bones.head]: { rotation: rotation(0, 0.34 * look, 0) },
+    [bones.shoulders[0]]: { rotation: rotation(0, 0, 0.018 * breath) },
+    [bones.shoulders[1]]: { rotation: rotation(0, 0, -0.018 * breath) },
   };
 }
 

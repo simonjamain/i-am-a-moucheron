@@ -33,7 +33,7 @@ import { createClipboard } from '../../characters/client/clipboard-model.ts';
  * 1.8 m person is 2.46 units tall), then placed in the world (office metres) by
  * its root group, at PURGATORY_FRAME (src/office/arena-frame.ts).
  */
-const U = HUMANOID_UNITS / PERSON_HEIGHT;
+const HUMANOID_SCALE = HUMANOID_UNITS / PERSON_HEIGHT;
 /** The clipboards lie a little larger than the model's real size, to be seen and clicked. */
 export const CLIPBOARD_SCALE = 1.1;
 /** The flat part of the cloud: the walkable rectangle of src/purgatory/purgatory-queue.ts
@@ -74,55 +74,63 @@ export const PURGATORY_LOOK = Object.freeze({
 
 /** One office pack prop, given in scene units (feet at y, yaw by facing). */
 function put(model: OfficeModel, x: number, z: number, yaw: number, y = 0): Prop {
-  return { model, x: x / U, y: y / U, z: z / U, yaw };
+  return { model, x: x / HUMANOID_SCALE, y: y / HUMANOID_SCALE, z: z / HUMANOID_SCALE, yaw };
 }
-const DESK_TOP = 0.74 * U;
+const DESK_TOP = 0.74 * HUMANOID_SCALE;
 /**
  * Every office pack prop of the purgatory (scene units before the group's
  * metre scale). Pure, tested: nothing stands in the walkable hall except the
  * counter behind its edge.
  */
 export function purgatoryProps(): Prop[] {
-  const P: Prop[] = [];
+  const props: Prop[] = [];
   const { north, south, east, west } = FACE;
   // The counter: desks face Saint Pierre (their front, +X, toward -Z).
   const desks = [...COUNTER.desks, COUNTER.vipDesk];
-  desks.forEach((x, i) => {
-    P.push(put('Desk', x, COUNTER.z, north));
+  desks.forEach((x, deskIndex) => {
+    props.push(put('Desk', x, COUNTER.z, north));
     // Saint Pierre's own desk stays bare: only the clipboard lies on it.
     if (x === 0) return;
     const z = COUNTER.z;
     // His side (-Z): screen and keyboard; the visitors' side (+Z): the papers.
-    P.push(put(i % 2 ? 'CRT_Monitor_Off' : 'CRT_Monitor', x + 0.35, z - 0.2, north, DESK_TOP));
-    P.push(put('Keyboard', x + 0.35, z - 0.5, north, DESK_TOP));
-    P.push(put(i === 3 ? 'Banker_Lamp' : 'Desk_Lamp', x - 0.75, z - 0.25, north, DESK_TOP));
-    P.push(put(i % 2 ? 'Paper_Stack_Tall' : 'Paper_Tray', x - 0.5, z + 0.28, north, DESK_TOP));
-    P.push(put('Stapler', x + 0.1, z + 0.32, north + 0.3, DESK_TOP));
-    P.push(put(i === 2 ? 'Pen_Cup' : 'Mug', x + 0.8, z + 0.1, north, DESK_TOP));
+    props.push(
+      put(deskIndex % 2 ? 'CRT_Monitor_Off' : 'CRT_Monitor', x + 0.35, z - 0.2, north, DESK_TOP),
+    );
+    props.push(put('Keyboard', x + 0.35, z - 0.5, north, DESK_TOP));
+    props.push(
+      put(deskIndex === 3 ? 'Banker_Lamp' : 'Desk_Lamp', x - 0.75, z - 0.25, north, DESK_TOP),
+    );
+    props.push(
+      put(deskIndex % 2 ? 'Paper_Stack_Tall' : 'Paper_Tray', x - 0.5, z + 0.28, north, DESK_TOP),
+    );
+    props.push(put('Stapler', x + 0.1, z + 0.32, north + 0.3, DESK_TOP));
+    props.push(put(deskIndex === 2 ? 'Pen_Cup' : 'Mug', x + 0.8, z + 0.1, north, DESK_TOP));
   });
   // Behind Saint Pierre: office equipment only, kept sober.
-  P.push(put('Whiteboard', 0, -5.4, south));
-  for (const x of [-6.2, -5.2]) P.push(put('Filing_Cabinet', x, -4.6, south));
-  P.push(put('Photocopier', 4.8, -4.4, south));
-  P.push(put('Filing_Cabinet', 8.2, -4.6, south));
+  props.push(put('Whiteboard', 0, -5.4, south));
+  for (const x of [-6.2, -5.2]) props.push(put('Filing_Cabinet', x, -4.6, south));
+  props.push(put('Photocopier', 4.8, -4.4, south));
+  props.push(put('Filing_Cabinet', 8.2, -4.6, south));
   // Along the queue, just beyond the walkable rectangle: only what tells of a
   // waiting room (sofas, low tables, water fountains, visitor chairs). They
   // also show where the invisible wall stands. Left side faces +X, right -X.
   const left = PURGATORY_HALL.minX - 1.5,
     right = PURGATORY_HALL.maxX + 1.5;
   const lounge = (x: number, z: number, facing: number, side: number) => {
-    P.push(put('Sofa_Grey', x - side * 0.6, z, facing));
-    P.push(put('Coffee_Table', x + side * 0.9, z, facing));
-    P.push(put('Paper_Stack_Small', x + side * 0.9, z - 0.2, facing + 0.5, 0.434 * U));
+    props.push(put('Sofa_Grey', x - side * 0.6, z, facing));
+    props.push(put('Coffee_Table', x + side * 0.9, z, facing));
+    props.push(
+      put('Paper_Stack_Small', x + side * 0.9, z - 0.2, facing + 0.5, 0.434 * HUMANOID_SCALE),
+    );
   };
   lounge(left, 20, east, 1);
   // The right one by the souls' entrance (SOUL_ENTRANCE), on the VIP side.
   lounge(right, 14, west, -1);
-  P.push(put('Water_Cooler', left, 15, east));
-  P.push(put('Water_Cooler', right, 40, west));
-  for (const z of [32, 33.2, 34.4]) P.push(put('Visitor_Chair_Grey', right, z, west));
-  for (const z of [46, 47.2, 48.4]) P.push(put('Visitor_Chair_Grey', left, z, east));
-  return P;
+  props.push(put('Water_Cooler', left, 15, east));
+  props.push(put('Water_Cooler', right, 40, west));
+  for (const z of [32, 33.2, 34.4]) props.push(put('Visitor_Chair_Grey', right, z, west));
+  for (const z of [46, 47.2, 48.4]) props.push(put('Visitor_Chair_Grey', left, z, east));
+  return props;
 }
 
 // ------------------------------------------------------------------ signs
@@ -136,7 +144,7 @@ function signBoard(
   lines: readonly string[],
   width: number,
   height: number,
-): { mesh: THREE.Mesh; setLines(l: readonly string[]): void } {
+): { mesh: THREE.Mesh; setLines(nextLines: readonly string[]): void } {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
   const texture = canvas ? new THREE.CanvasTexture(canvas) : new THREE.Texture();
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -155,14 +163,18 @@ function signBoard(
     ctx.textBaseline = 'middle';
     const font = cssToken('--typewriter', "'Courier New', monospace");
     const size = Math.min(canvas.height / (text.length + 0.6), 96);
-    text.forEach((line, i) => {
-      const s = i === 0 ? size : size * 0.62;
-      ctx.font = `bold ${Math.round(s)}px ${font}`;
-      let w = ctx.measureText(line).width;
-      if (w > canvas.width - 60)
-        ctx.font = `bold ${Math.round((s * (canvas.width - 60)) / w)}px ${font}`;
-      w = 0;
-      ctx.fillText(line, canvas.width / 2, ((i + 0.5) / text.length) * canvas.height + w);
+    text.forEach((line, lineIndex) => {
+      const fontSize = lineIndex === 0 ? size : size * 0.62;
+      ctx.font = `bold ${Math.round(fontSize)}px ${font}`;
+      let lineWidth = ctx.measureText(line).width;
+      if (lineWidth > canvas.width - 60)
+        ctx.font = `bold ${Math.round((fontSize * (canvas.width - 60)) / lineWidth)}px ${font}`;
+      lineWidth = 0;
+      ctx.fillText(
+        line,
+        canvas.width / 2,
+        ((lineIndex + 0.5) / text.length) * canvas.height + lineWidth,
+      );
     });
     texture.needsUpdate = true;
   };
@@ -181,9 +193,9 @@ export interface PurgatorySceneOptions {
   /** graphics.pm: a coloured box (parent, w, h, d, colour, x, y, z). */
   box(
     parent: THREE.Object3D,
-    w: number,
-    h: number,
-    d: number,
+    width: number,
+    height: number,
+    depth: number,
     color: string,
     x: number,
     y: number,
@@ -238,15 +250,15 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
   const place = new THREE.Group();
   place.name = 'purgatoire-lieu';
   world.add(place);
-  const F = PURGATORY_FRAME,
-    unit = F.unit;
+  const frame = PURGATORY_FRAME,
+    unit = frame.unit;
   // Everything below is built in local (arena) units inside this group.
   const scene = new THREE.Group();
   scene.name = 'purgatoire-repere';
-  scene.position.set(F.originX, F.originY, F.originZ);
+  scene.position.set(frame.originX, frame.originY, frame.originZ);
   scene.scale.setScalar(unit);
   place.add(scene);
-  const L = PURGATORY_LOOK;
+  const palette = PURGATORY_LOOK;
   // Sky: dome, light from the sun direction, haze far away (world distances).
   // Without shaders (software renderer) the sky is a plain colour.
   const dome: SkyDome | null = options.shaders ? createSkyDome(THREE, 140 * unit) : null;
@@ -269,9 +281,11 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
   world.background = look.background;
   world.fog = look.fog;
   world.fogNode = look.fogNode;
-  scene.add(new THREE.HemisphereLight(L.hemisphereSky, L.hemisphereGround, 1.5));
-  const sun = new THREE.DirectionalLight(L.sun, 1.9);
-  sun.position.set(...(SUN_DIRECTION.map((v) => v * 30) as [number, number, number]));
+  scene.add(new THREE.HemisphereLight(palette.hemisphereSky, palette.hemisphereGround, 1.5));
+  const sun = new THREE.DirectionalLight(palette.sun, 1.9);
+  sun.position.set(
+    ...(SUN_DIRECTION.map((component) => component * 30) as [number, number, number]),
+  );
   scene.add(sun, sun.target);
   // The ground: the cartoon cloud (flat top over the hall, puffs around), on which
   // the souls walk. With shaders, volumetric clouds float in the sky around it.
@@ -280,23 +294,23 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
   if (options.shaders) {
     sky = createSkyClouds(THREE);
     // The clouds' own layer scene: the same placement as the decor.
-    sky.group.position.set(F.originX, F.originY, F.originZ);
+    sky.group.position.set(frame.originX, frame.originY, frame.originZ);
     sky.group.scale.setScalar(unit);
   }
   // Furniture of the office pack, at human scale.
   const furniture = new THREE.Group();
   furniture.name = 'purgatoire-mobilier';
-  furniture.scale.setScalar(U);
+  furniture.scale.setScalar(HUMANOID_SCALE);
   addOfficeProps(THREE, purgatoryProps(), furniture);
   scene.add(furniture);
   // The clipboards that open the papers: at each serving window, turned toward
   // the souls, beside the middle and overhanging the desk's front edge a little.
   const clipboard = (x: number) => {
-    const c = createClipboard(THREE);
-    c.scale.setScalar(U * CLIPBOARD_SCALE);
-    c.position.set(x + COUNTER.clipboardX, DESK_TOP, COUNTER.clipboardZ);
-    c.rotation.y = COUNTER.clipboardYaw;
-    return c;
+    const board = createClipboard(THREE);
+    board.scale.setScalar(HUMANOID_SCALE * CLIPBOARD_SCALE);
+    board.position.set(x + COUNTER.clipboardX, DESK_TOP, COUNTER.clipboardZ);
+    board.rotation.y = COUNTER.clipboardYaw;
+    return board;
   };
   const deskClipboard = clipboard(0);
   scene.add(deskClipboard);
@@ -311,30 +325,34 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
   vipDecor.name = 'purgatoire-vip';
   scene.add(vipDecor);
   let vipGate: THREE.Mesh | null = null;
-  for (const o of VIP_LANE) {
-    const along = o.d > o.w,
-      length = along ? o.d : o.w;
+  for (const lanePoint of VIP_LANE) {
+    const lengthwise = lanePoint.d > lanePoint.w,
+      length = lengthwise ? lanePoint.d : lanePoint.w;
     const rope = options.box(
       vipDecor,
-      along ? 0.06 : length,
+      lengthwise ? 0.06 : length,
       0.06,
-      along ? length : 0.06,
-      o.vip ? L.brass : L.rope,
-      o.x,
+      lengthwise ? length : 0.06,
+      lanePoint.vip ? palette.brass : palette.rope,
+      lanePoint.x,
       0.82,
-      o.z,
+      lanePoint.z,
     );
-    if (o.vip) vipGate = rope;
-    for (let t = -length / 2; t <= length / 2 + 0.01; t += length / Math.ceil(length / 2.4))
+    if (lanePoint.vip) vipGate = rope;
+    for (
+      let along = -length / 2;
+      along <= length / 2 + 0.01;
+      along += length / Math.ceil(length / 2.4)
+    )
       options.box(
         vipDecor,
         0.12,
         0.9,
         0.12,
-        L.brass,
-        o.x + (along ? 0 : t),
+        palette.brass,
+        lanePoint.x + (lengthwise ? 0 : along),
         0.45,
-        o.z + (along ? t : 0),
+        lanePoint.z + (lengthwise ? along : 0),
       );
   }
   const vipClipboard = clipboard(VIP_DESK.x);
@@ -345,8 +363,8 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
   const stand = new THREE.Group();
   stand.name = 'purgatoire-pupitre';
   stand.add(notice.mesh);
-  options.box(stand, 0.07, 1.1, 0.07, L.brass, 0, 0.55, -0.04);
-  options.box(stand, 0.5, 0.04, 0.5, L.brass, 0, 0.02, -0.04);
+  options.box(stand, 0.07, 1.1, 0.07, palette.brass, 0, 0.55, -0.04);
+  options.box(stand, 0.5, 0.04, 0.5, palette.brass, 0, 0.02, -0.04);
   stand.position.set(VIP_GUARD.x + 0.9, 0, VIP_GATE_Z + 1.4);
   stand.rotation.y = -0.35;
   vipDecor.add(stand);
@@ -363,16 +381,16 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
     look,
     root: scene,
     colliders: purgatorySolids().map(
-      (b) =>
+      (bounds) =>
         new THREE.Box3(
-          new THREE.Vector3(b.min.x, b.min.y, b.min.z),
-          new THREE.Vector3(b.max.x, b.max.y, b.max.z),
+          new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.min.z),
+          new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.max.z),
         ),
     ),
     saint,
     guard: guard.container,
     clipboards: { desk: deskClipboard, vip: vipClipboard },
-    hover: F.originY,
+    hover: frame.originY,
     update(deltaSeconds, now, state) {
       const before = saint.position.clone();
       const ease = 1 - Math.exp(-12 * deltaSeconds);

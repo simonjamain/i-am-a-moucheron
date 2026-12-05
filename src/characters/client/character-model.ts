@@ -112,7 +112,7 @@ export function turnToward(
   return current + delta * (1 - Math.exp(-rate * Math.max(0, deltaSeconds || 0)));
 }
 
-const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const bytes = (b64: string) => Uint8Array.from(atob(b64), (character) => character.charCodeAt(0));
 const view = <A>(b64: string, Type: TypedArrayType<A>): A => {
   const raw = bytes(b64);
   return new Type(raw.buffer, raw.byteOffset, raw.byteLength / Type.BYTES_PER_ELEMENT);
@@ -125,30 +125,33 @@ const cache = new WeakMap<Three, Map<AppearanceId, CharacterShared>>();
 function shared(THREE: Three, id: AppearanceId): CharacterShared {
   let byId = cache.get(THREE);
   if (!byId) cache.set(THREE, (byId = new Map()));
-  let s = byId.get(id);
-  if (s) return s;
-  const D = DATA.get(id)!;
+  let cached = byId.get(id);
+  if (cached) return cached;
+  const data = DATA.get(id)!;
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(view(D.positions, Float32Array), 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(view(D.uvs, Float32Array), 2));
+  geometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(view(data.positions, Float32Array), 3),
+  );
+  geometry.setAttribute('uv', new THREE.BufferAttribute(view(data.uvs, Float32Array), 2));
   geometry.setAttribute(
     'skinIndex',
-    new THREE.Uint16BufferAttribute(Array.from(bytes(D.joints)), 4),
+    new THREE.Uint16BufferAttribute(Array.from(bytes(data.joints)), 4),
   );
   geometry.setAttribute(
     'skinWeight',
     new THREE.Float32BufferAttribute(
-      Array.from(bytes(D.weights), (w) => w / 255),
+      Array.from(bytes(data.weights), (weight) => weight / 255),
       4,
     ),
   );
-  geometry.setIndex(new THREE.BufferAttribute(view(D.indices, Uint16Array), 1));
+  geometry.setIndex(new THREE.BufferAttribute(view(data.indices, Uint16Array), 1));
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   const texture =
     typeof document === 'undefined'
       ? new THREE.Texture()
-      : new THREE.TextureLoader().load(D.texture);
+      : new THREE.TextureLoader().load(data.texture);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.flipY = false;
   const material = new THREE.MeshStandardMaterial({
@@ -156,15 +159,17 @@ function shared(THREE: Three, id: AppearanceId): CharacterShared {
     roughness: 0.8,
     side: THREE.DoubleSide,
   });
-  const inverses = view(D.inverseBindMatrices, Float32Array);
-  const boneInverses = D.bones.map((bone, i) => new THREE.Matrix4().fromArray(inverses, i * 16));
+  const inverses = view(data.inverseBindMatrices, Float32Array);
+  const boneInverses = data.bones.map((bone, boneIndex) =>
+    new THREE.Matrix4().fromArray(inverses, boneIndex * 16),
+  );
   const clips: Record<string, THREE.AnimationClip> = {};
-  for (const [name, clip] of Object.entries(D.clips)) {
+  for (const [name, clip] of Object.entries(data.clips)) {
     const tracks = clip.tracks.map((track) => {
       const times = view(track.times, Float32Array);
-      const target = boneName(D.bones[track.bone].name);
+      const target = boneName(data.bones[track.bone].name);
       if (track.path === 'rotation') {
-        const values = Float32Array.from(view(track.values, Int16Array), (v) => v / 32767);
+        const values = Float32Array.from(view(track.values, Int16Array), (value) => value / 32767);
         return new THREE.QuaternionKeyframeTrack(target + '.quaternion', times, values);
       }
       return new THREE.VectorKeyframeTrack(
@@ -188,7 +193,7 @@ function shared(THREE: Three, id: AppearanceId): CharacterShared {
     gaits.idle = new THREE.AnimationClip(
       'rest',
       1,
-      D.bones.map(
+      data.bones.map(
         (bone) =>
           new THREE.QuaternionKeyframeTrack(
             boneName(bone.name) + '.quaternion',
@@ -200,10 +205,19 @@ function shared(THREE: Three, id: AppearanceId): CharacterShared {
   // Bind-pose height (feet at y = 0): every appearance is drawn CHARACTER_HEIGHT tall.
   const pos = geometry.getAttribute('position');
   let top = 0;
-  for (let i = 0; i < pos.count; i++) top = Math.max(top, pos.getY(i));
-  s = { data: D, geometry, material, boneInverses, gaits, restPose, scale: CHARACTER_HEIGHT / top };
-  byId.set(id, s);
-  return s;
+  for (let vertexIndex = 0; vertexIndex < pos.count; vertexIndex++)
+    top = Math.max(top, pos.getY(vertexIndex));
+  cached = {
+    data,
+    geometry,
+    material,
+    boneInverses,
+    gaits,
+    restPose,
+    scale: CHARACTER_HEIGHT / top,
+  };
+  byId.set(id, cached);
+  return cached;
 }
 
 // Rotate `bone` (weighted) so that the segment bone → child points along `direction`
@@ -234,12 +248,12 @@ function pointBone(
 
 export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPEARANCE) {
   const id = DATA.has(appearanceId(appearance)) ? appearanceId(appearance) : DEFAULT_APPEARANCE;
-  const { data: D, geometry, material, boneInverses, gaits, restPose, scale } = shared(THREE, id);
-  const bones = D.bones.map((b) => {
+  const { data, geometry, material, boneInverses, gaits, restPose, scale } = shared(THREE, id);
+  const bones = data.bones.map((boneData) => {
     const bone = new THREE.Bone();
-    bone.name = boneName(b.name);
-    bone.position.fromArray(b.t);
-    bone.quaternion.fromArray(b.r);
+    bone.name = boneName(boneData.name);
+    bone.position.fromArray(boneData.t);
+    bone.quaternion.fromArray(boneData.r);
     return bone;
   });
   const container = new THREE.Group(),
@@ -247,7 +261,9 @@ export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPE
   container.name = 'personnage';
   container.add(root);
   root.scale.setScalar(scale);
-  D.bones.forEach((bone, i) => (bone.parent >= 0 ? bones[bone.parent] : root).add(bones[i]));
+  data.bones.forEach((bone, boneIndex) =>
+    (bone.parent >= 0 ? bones[bone.parent] : root).add(bones[boneIndex]),
+  );
   const mesh = new THREE.SkinnedMesh(geometry, material);
   mesh.name = 'personnage-meshy';
   mesh.castShadow = true;
@@ -264,7 +280,7 @@ export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPE
   mesh.computeBoundingBox();
   mesh.computeBoundingSphere();
   const byName = Object.fromEntries(bones.map((bone) => [bone.name, bone]));
-  const bone = (n: string): THREE.Bone => byName['mixamorig' + n];
+  const bone = (name: string): THREE.Bone => byName['mixamorig' + name];
   const mixer = new THREE.AnimationMixer(container);
   const actions = Object.fromEntries(
     Object.entries(gaits).map(([gait, clip]) => [gait, mixer.clipAction(clip)]),
@@ -277,7 +293,7 @@ export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPE
     airBlend = 0,
     hang = 0,
     fallBlend = 0;
-  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const vector = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const character = {
     appearance: id,
     container,
@@ -331,8 +347,9 @@ export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPE
       if (lean === 0 && Math.abs(root.rotation.x) < 0.001) root.rotation.x = 0;
       root.position.z = -0.85 * Math.sin(root.rotation.x);
       container.updateMatrixWorld(true);
-      const q = container.getWorldQuaternion(new THREE.Quaternion());
-      const local = (x: number, y: number, z: number) => v(x, y, z).applyQuaternion(q);
+      const quaternion = container.getWorldQuaternion(new THREE.Quaternion());
+      const local = (x: number, y: number, z: number) =>
+        vector(x, y, z).applyQuaternion(quaternion);
       if (state.seated) {
         // Thighs forward, shins down, hands forward on the controls.
         for (const side of ['Left', 'Right']) {
@@ -355,26 +372,50 @@ export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPE
         actions.idle.getEffectiveWeight() > 0
       ) {
         // Export without an idle clip: arms down along the body from the bind pose.
-        const w = actions.idle.getEffectiveWeight();
+        const idleWeight = actions.idle.getEffectiveWeight();
         for (const side of ['Left', 'Right']) {
-          const s = side === 'Left' ? 1 : -1;
-          pointBone(THREE, bone(side + 'Arm'), bone(side + 'ForeArm'), local(s * 0.18, -1, 0), w);
+          const sideSign = side === 'Left' ? 1 : -1;
+          pointBone(
+            THREE,
+            bone(side + 'Arm'),
+            bone(side + 'ForeArm'),
+            local(sideSign * 0.18, -1, 0),
+            idleWeight,
+          );
           pointBone(
             THREE,
             bone(side + 'ForeArm'),
             bone(side + 'Hand'),
-            local(s * 0.08, -1, 0.12),
-            w,
+            local(sideSign * 0.08, -1, 0.12),
+            idleWeight,
           );
         }
       } else if (airBlend > 0.001 && (state.parachute || !actions.fall || !freeFall)) {
         // Jump, free fall and canopy: procedural poses (src/characters/walker-air-pose.ts).
         for (const side of ['Left', 'Right']) {
-          const p = airPose(side === 'Left' ? 1 : -1, riseOf(vy), fallBlend, hang);
-          pointBone(THREE, bone(side + 'Arm'), bone(side + 'ForeArm'), local(...p.arm), airBlend);
-          pointBone(THREE, bone(side + 'ForeArm'), bone(side + 'Hand'), local(...p.fore), airBlend);
-          pointBone(THREE, bone(side + 'UpLeg'), bone(side + 'Leg'), local(...p.upLeg), airBlend);
-          pointBone(THREE, bone(side + 'Leg'), bone(side + 'Foot'), local(...p.leg), airBlend);
+          const pose = airPose(side === 'Left' ? 1 : -1, riseOf(vy), fallBlend, hang);
+          pointBone(
+            THREE,
+            bone(side + 'Arm'),
+            bone(side + 'ForeArm'),
+            local(...pose.arm),
+            airBlend,
+          );
+          pointBone(
+            THREE,
+            bone(side + 'ForeArm'),
+            bone(side + 'Hand'),
+            local(...pose.fore),
+            airBlend,
+          );
+          pointBone(
+            THREE,
+            bone(side + 'UpLeg'),
+            bone(side + 'Leg'),
+            local(...pose.upLeg),
+            airBlend,
+          );
+          pointBone(THREE, bone(side + 'Leg'), bone(side + 'Foot'), local(...pose.leg), airBlend);
         }
       }
       if (landingWeight > 0 && !inAir && !state.seated) {

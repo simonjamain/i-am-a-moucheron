@@ -47,11 +47,14 @@ export const EXHAUST_PROFILES: Readonly<Record<'rocket' | 'missile', ExhaustProf
 function haloTexture(THREE: Three): THREE.DataTexture {
   const size = 32,
     pixels = new Uint8Array(size * size * 4);
-  for (let i = 0; i < size * size; i++) {
-    const d =
-      Math.hypot(((i % size) + 0.5) / size - 0.5, (Math.floor(i / size) + 0.5) / size - 0.5) * 2;
-    const a = Math.max(0, 1 - d) ** 2;
-    pixels.set([255, 255, 255, Math.round(255 * a)], i * 4);
+  for (let pixelIndex = 0; pixelIndex < size * size; pixelIndex++) {
+    const distanceFromCentre =
+      Math.hypot(
+        ((pixelIndex % size) + 0.5) / size - 0.5,
+        (Math.floor(pixelIndex / size) + 0.5) / size - 0.5,
+      ) * 2;
+    const alpha = Math.max(0, 1 - distanceFromCentre) ** 2;
+    pixels.set([255, 255, 255, Math.round(255 * alpha)], pixelIndex * 4);
   }
   const texture = new THREE.DataTexture(pixels, size, size);
   texture.magFilter = THREE.LinearFilter;
@@ -64,23 +67,24 @@ function haloTexture(THREE: Three): THREE.DataTexture {
 function smokeTexture(THREE: Three): THREE.DataTexture {
   const size = 64,
     pixels = new Uint8Array(size * size * 4);
-  const hash = (n: number): number => {
-    const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-    return v - Math.floor(v);
+  const hash = (input: number): number => {
+    const wave = Math.sin(input * 127.1 + 311.7) * 43758.5453;
+    return wave - Math.floor(wave);
   };
-  const lobes = Array.from({ length: 7 }, (_, i) => ({
-    x: (hash(i + 1) - 0.5) * 0.5,
-    y: (hash(i + 11) - 0.5) * 0.5,
-    r: 0.3 + hash(i + 21) * 0.2,
+  const lobes = Array.from({ length: 7 }, (_, lobeIndex) => ({
+    x: (hash(lobeIndex + 1) - 0.5) * 0.5,
+    y: (hash(lobeIndex + 11) - 0.5) * 0.5,
+    radius: 0.3 + hash(lobeIndex + 21) * 0.2,
   }));
-  for (let i = 0; i < size * size; i++) {
-    const x = ((i % size) + 0.5) / size - 0.5,
-      y = (Math.floor(i / size) + 0.5) / size - 0.5;
-    let a = 0;
-    for (const lobe of lobes) a = Math.max(a, 1 - Math.hypot(x - lobe.x, y - lobe.y) / lobe.r);
-    a = Math.max(0, Math.min(1, a * 1.2));
-    a = a * a * (3 - 2 * a) * Math.max(0, 1 - Math.hypot(x, y) * 1.9);
-    pixels.set([255, 255, 255, Math.round(255 * a)], i * 4);
+  for (let pixelIndex = 0; pixelIndex < size * size; pixelIndex++) {
+    const x = ((pixelIndex % size) + 0.5) / size - 0.5,
+      y = (Math.floor(pixelIndex / size) + 0.5) / size - 0.5;
+    let alpha = 0;
+    for (const lobe of lobes)
+      alpha = Math.max(alpha, 1 - Math.hypot(x - lobe.x, y - lobe.y) / lobe.radius);
+    alpha = Math.max(0, Math.min(1, alpha * 1.2));
+    alpha = alpha * alpha * (3 - 2 * alpha) * Math.max(0, 1 - Math.hypot(x, y) * 1.9);
+    pixels.set([255, 255, 255, Math.round(255 * alpha)], pixelIndex * 4);
   }
   const texture = new THREE.DataTexture(pixels, size, size);
   texture.magFilter = THREE.LinearFilter;
@@ -194,9 +198,9 @@ export class MissileExhaust {
   ): void {
     if (this.puffs.length >= this.maxPuffs) this.remove(this.puffs.shift()!);
     const THREE = this.THREE;
-    const rand = (k: number): number => {
-      const v = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453;
-      return v - Math.floor(v);
+    const rand = (input: number): number => {
+      const wave = Math.sin((seed + 1) * 12.9898 + input * 78.233) * 43758.5453;
+      return wave - Math.floor(wave);
     };
     const material = new THREE.SpriteMaterial({
       map: this.smokeMap,
@@ -234,21 +238,24 @@ export class MissileExhaust {
   }
   update(deltaSeconds: number, active: ReadonlyMap<string, THREE.Vector3>): void {
     const step = Math.min(0.1, Math.max(0, deltaSeconds));
-    for (let i = this.puffs.length - 1; i >= 0; i--) {
-      const p = this.puffs[i];
-      p.age += step;
-      const t = p.age / p.life;
-      if (t >= 1) {
-        this.remove(p);
-        this.puffs.splice(i, 1);
+    for (let puffIndex = this.puffs.length - 1; puffIndex >= 0; puffIndex--) {
+      const puff = this.puffs[puffIndex];
+      puff.age += step;
+      const ageFraction = puff.age / puff.life;
+      if (ageFraction >= 1) {
+        this.remove(puff);
+        this.puffs.splice(puffIndex, 1);
       } else {
         // Quick fade-in (no popping), slow fade-out; fast swell that settles.
-        p.material.opacity = p.opacity * Math.min(1, t / 0.06) * (1 - t * t);
-        p.material.rotation += p.spin * step;
-        p.mesh.scale.setScalar(MAP.metres(0.42) * p.scale * (0.8 + 4 * (1 - (1 - t) ** 2)));
-        p.mesh.position.x += p.drift[0] * step;
-        p.mesh.position.y += p.drift[1] * step;
-        p.mesh.position.z += p.drift[2] * step;
+        puff.material.opacity =
+          puff.opacity * Math.min(1, ageFraction / 0.06) * (1 - ageFraction * ageFraction);
+        puff.material.rotation += puff.spin * step;
+        puff.mesh.scale.setScalar(
+          MAP.metres(0.42) * puff.scale * (0.8 + 4 * (1 - (1 - ageFraction) ** 2)),
+        );
+        puff.mesh.position.x += puff.drift[0] * step;
+        puff.mesh.position.y += puff.drift[1] * step;
+        puff.mesh.position.z += puff.drift[2] * step;
       }
     }
     for (const [id, emitter] of this.emitters) {
@@ -274,9 +281,16 @@ export class MissileExhaust {
       }
       const spacing = MAP.metres(profile.spacing);
       const count = Math.min(8, Math.floor((distance + emitter.carry) / spacing));
-      for (let i = 1; i <= count; i++) {
-        const t = Math.min(1, (i * spacing - emitter.carry) / Math.max(distance, 1e-9));
-        this.puff(emitter.previous.clone().lerp(position, t), this.puffs.length + i, profile);
+      for (let puffIndex = 1; puffIndex <= count; puffIndex++) {
+        const fraction = Math.min(
+          1,
+          (puffIndex * spacing - emitter.carry) / Math.max(distance, 1e-9),
+        );
+        this.puff(
+          emitter.previous.clone().lerp(position, fraction),
+          this.puffs.length + puffIndex,
+          profile,
+        );
       }
       emitter.carry = (distance + emitter.carry) % spacing;
       emitter.previous.copy(position);
