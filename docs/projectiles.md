@@ -51,7 +51,7 @@ Règles particulières :
   décor ; les explosions blessent aussi alliés et coques.
 - **Bombe** : hérite de la vitesse de l'avion et tombe ; un piqué (avant de l'avion
   plus bas que −0,65) multiplie les dégâts par 1,35 ; le rayon double pour les
-  bombardiers (`radiusFactor`).
+  bombardiers (`blastFactor` de leur magasin, `MAGAZINES`).
 - **Obus perforant** : sans souffle, il traverse les ennemis en appliquant ses dégâts à
   chacun puis en garde 80 % (`AP_PIERCE_KEEP`) ; il s'arrête sur le décor, une coque ou
   un joueur, et seul lui tue net un joueur touché.

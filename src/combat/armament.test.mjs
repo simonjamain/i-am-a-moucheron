@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAGAZINES, canUseWeapon, gunOf, triggerMagazine } from './armament.ts';
+import { MAGAZINES, canUseWeapon, gunOf, pilotGunOf, triggerMagazine } from './armament.ts';
 import { VEHICLES } from '../vehicles/fleet.ts';
 
 test('every magazine is fired from a seat its vehicle has', () => {
@@ -30,4 +30,9 @@ test('a machine gun fires its own projectile, the standard one by default', () =
   assert.equal(gunOf('tank', 'coax')?.projectile, 'coax');
   assert.equal(gunOf('medbomber', 'tail')?.projectile, 'mg');
   assert.equal(gunOf('tank', 'he'), undefined);
+});
+
+test("a bombers' pilot has no machine gun, a fighter's pilot does", () => {
+  assert.equal(pilotGunOf('medbomber'), undefined);
+  assert.equal(pilotGunOf('interceptor')?.projectile, 'mg');
 });

@@ -72,6 +72,9 @@ const seatGun = (type: string, seat: string): SeatGun | undefined => {
 const GUNS_BY_TYPE: Readonly<Record<string, VehicleGunsSpec | undefined>> = VEHICLE_GUNS;
 
 /** How the pilot's gun of a vehicle type points (`nose` when it has none). */
+/** Whether the pilot's guns of this vehicle type fire salvos (`VehicleGunsSpec.salvo`). */
+export const firesSalvos = (type: string | undefined): boolean =>
+  type !== undefined && !!GUNS_BY_TYPE[type]?.salvo;
 export const pilotAim = (type: string | undefined): PilotAim =>
   (type === undefined ? undefined : GUNS_BY_TYPE[type]?.pilotAim) ?? 'nose';
 

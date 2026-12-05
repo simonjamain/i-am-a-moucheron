@@ -99,8 +99,8 @@ verticale).
 Les magasins de chaque engin sont une table, `MAGAZINES` (`src/combat/armament.ts`) : par clé de
 réserve, la place qui tire, le stock plein et, pour une mitrailleuse, sa cadence. Elle répond seule
 à « qui tire quoi » (`canUseWeapon`), au stock (`ammoCapacity`, `fullAmmo`), à la munition de la
-gâchette d'une place (`triggerMagazine`) et à la cadence de sa mitrailleuse. Cadence des nez dans
-`src/vehicles/fleet.ts`, dégâts par type dans [projectiles](projectiles.md).
+gâchette d'une place (`triggerMagazine`), à la mitrailleuse du pilote (`pilotGunOf`) et à sa
+cadence. Dégâts par type dans [projectiles](projectiles.md).
 Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 
 | Engin / poste                 | Arme (type)                          |   Stock | Cadence |
@@ -120,7 +120,7 @@ Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 | H2, D2                        | voir [H2 et D2](support-vehicles.md) |         |         |
 
 - Les pilotes des bombardiers n'ont pas de MG ; Espace largue les bombes. Les bombes des
-  bombardiers ont un rayon double (`radiusFactor`).
+  bombardiers ont un rayon double (`blastFactor` de leur magasin).
 - Char : HE et AP partagent le délai du canon ; une réserve vide bascule sur l'autre si
   elle contient un obus entier (`availableShell`). Les trois réserves de MG sont
   indépendantes. Élévation du canon jusqu'à 30° (`TANK_GUN_MAX_PITCH`).

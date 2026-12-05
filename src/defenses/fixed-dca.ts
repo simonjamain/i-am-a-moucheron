@@ -1,11 +1,11 @@
-import { pilotFireInterval } from '../vehicles/fleet.ts';
+import { NOSE_GUN_INTERVAL_SECONDS } from '../combat/armament.ts';
 import { FIXED_DCA_AMMO } from './ground-ammo.ts';
 import { FLAK, MAP } from '../common/scale.ts';
 import { PROJECTILES } from '../combat/projectiles.ts';
 import type { Vec3, XYZ } from '../common/types.ts';
 
 // The Spitfire fires one round per gun every 60 ms.
-export const RAPID_DCA_GUN_INTERVAL = pilotFireInterval('spitfire');
+export const RAPID_DCA_GUN_INTERVAL = NOSE_GUN_INTERVAL_SECONDS;
 // Damage of one round of the high-rate DCA (the Spitfire's guns do 75).
 export const RAPID_DCA_DAMAGE = PROJECTILES.rapidDca.damage;
 // `rounds`: what it fires, machine-gun bullets in bursts (RapidFire on the server, refilled at
