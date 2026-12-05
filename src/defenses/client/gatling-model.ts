@@ -53,9 +53,9 @@ export function firingBarrel(
   let best = 0;
   let height = -Infinity;
   tips.forEach(([x, y], index) => {
-    const h = Math.hypot(x, y) * Math.sin(Math.atan2(y, x) + angle);
-    if (h > height) {
-      height = h;
+    const tipHeight = Math.hypot(x, y) * Math.sin(Math.atan2(y, x) + angle);
+    if (tipHeight > height) {
+      height = tipHeight;
       best = index;
     }
   });
@@ -94,7 +94,7 @@ export interface GatlingModel {
 
 export function createGatlingModel(THREE: Three): GatlingModel {
   const resources = Object.fromEntries(
-    texturedMeshyParts(THREE, MODEL_DATA).map((r) => [r.part.part, r]),
+    texturedMeshyParts(THREE, MODEL_DATA).map((resolved) => [resolved.part.part, resolved]),
   ) as Record<string, PartResource>;
   const group = new THREE.Group();
   group.name = 'gatling';

@@ -144,37 +144,37 @@ export interface InputContext {
 }
 
 export function createInput(ctx: InputContext) {
-  function onCanvasPointermove(e: PointerEvent) {
-    if (ctx.groundView.pointer !== e.pointerId || !ctx.groundActive()) return;
+  function onCanvasPointermove(event: PointerEvent) {
+    if (ctx.groundView.pointer !== event.pointerId || !ctx.groundActive()) return;
     if (
       (ctx.localPlayer.turret >= 0 ||
         (ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot')) &&
       !ctx.localPlayer.respawnAt
     ) {
       if (crewPostOf(ctx.localPlayer)?.observe && ctx.keys.KeyC) {
-        lookDelta(ctx.freeLook, e.clientX - ctx.groundView.x, e.clientY - ctx.groundView.y);
-        ctx.groundView.x = e.clientX;
-        ctx.groundView.y = e.clientY;
+        lookDelta(ctx.freeLook, event.clientX - ctx.groundView.x, event.clientY - ctx.groundView.y);
+        ctx.groundView.x = event.clientX;
+        ctx.groundView.y = event.clientY;
         return;
       }
-      ctx.turretAim.yaw -= (e.clientX - ctx.groundView.x) * 0.003;
+      ctx.turretAim.yaw -= (event.clientX - ctx.groundView.x) * 0.003;
       ctx.turretAim.pitch = ctx.clampTurretPitch(
-        ctx.turretAim.pitch - (e.clientY - ctx.groundView.y) * 0.003,
+        ctx.turretAim.pitch - (event.clientY - ctx.groundView.y) * 0.003,
         crewPostOf(ctx.localPlayer)?.pitch.min ?? -0.1,
         crewPostOf(ctx.localPlayer)?.pitch.max ?? 1.35,
       );
-      ctx.groundView.x = e.clientX;
-      ctx.groundView.y = e.clientY;
+      ctx.groundView.x = event.clientX;
+      ctx.groundView.y = event.clientY;
       return;
     }
-    ctx.groundView.yaw -= (e.clientX - ctx.groundView.x) * 0.005;
+    ctx.groundView.yaw -= (event.clientX - ctx.groundView.x) * 0.005;
     ctx.groundView.pitch = THREE.MathUtils.clamp(
-      ctx.groundView.pitch + (e.clientY - ctx.groundView.y) * 0.004,
+      ctx.groundView.pitch + (event.clientY - ctx.groundView.y) * 0.004,
       -1.52,
       1.52,
     );
-    ctx.groundView.x = e.clientX;
-    ctx.groundView.y = e.clientY;
+    ctx.groundView.x = event.clientX;
+    ctx.groundView.y = event.clientY;
   }
   function onWindowPointermove(event: PointerEvent) {
     if (ctx.groundDefenseUI.radial) {
@@ -291,15 +291,15 @@ export function createInput(ctx: InputContext) {
     )
       ctx.mouseFire = true;
   }
-  function onCanvasWheel(e: WheelEvent) {
+  function onCanvasWheel(event: WheelEvent) {
     if (ctx.castorTopView() && ctx.controlFocus.active && ctx.canCapture()) {
-      e.preventDefault();
-      ctx.localPlayer.topViewHeight = zoomTopView(ctx.localPlayer.topViewHeight, e.deltaY);
+      event.preventDefault();
+      ctx.localPlayer.topViewHeight = zoomTopView(ctx.localPlayer.topViewHeight, event.deltaY);
       return;
     }
     if (ctx.airView() && ctx.controlFocus.active && ctx.canCapture()) {
-      e.preventDefault();
-      ctx.localPlayer.airViewHeight = zoomAirView(ctx.localPlayer.airViewHeight, e.deltaY);
+      event.preventDefault();
+      ctx.localPlayer.airViewHeight = zoomAirView(ctx.localPlayer.airViewHeight, event.deltaY);
       return;
     }
     if (
@@ -308,16 +308,16 @@ export function createInput(ctx: InputContext) {
       ctx.controlFocus.active &&
       ctx.canCapture()
     ) {
-      e.preventDefault();
+      event.preventDefault();
       ctx.localPlayer.mobileProximity = clampProximity(
-        ctx.localPlayer.mobileProximity - Math.sign(e.deltaY) * MOBILE_FUSE.step,
+        ctx.localPlayer.mobileProximity - Math.sign(event.deltaY) * MOBILE_FUSE.step,
       );
       return;
     }
     if (ctx.stations[ctx.localPlayer.turret]?.kind === 'dca' && ctx.controlFocus.active) {
-      e.preventDefault();
+      event.preventDefault();
       ctx.localPlayer.flakRange = fuseRange(
-        ctx.localPlayer.flakRange - Math.sign(e.deltaY) * FLAK.step,
+        ctx.localPlayer.flakRange - Math.sign(event.deltaY) * FLAK.step,
       );
       return;
     }
@@ -328,15 +328,15 @@ export function createInput(ctx: InputContext) {
       !ctx.controlFocus.active
     )
       return;
-    e.preventDefault();
+    event.preventDefault();
     ctx.localPlayer.gas = THREE.MathUtils.clamp(
-      ctx.localPlayer.gas - Math.sign(e.deltaY) * 0.05,
+      ctx.localPlayer.gas - Math.sign(event.deltaY) * 0.05,
       0,
       1,
     );
   }
-  async function onFormSubmit(e: SubmitEvent) {
-    e.preventDefault();
+  async function onFormSubmit(event: SubmitEvent) {
+    event.preventDefault();
     ctx.$<HTMLButtonElement>('join').disabled = true;
     ctx.$('error').textContent = 'Connexion au salon…';
     try {

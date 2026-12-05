@@ -247,12 +247,12 @@ export const COMMANDS = {
       player.seat === 'pilot' &&
       (body.incarnation === undefined || body.incarnation === player.incarnation)
     ) {
-      const v = vehicleOf(room, player);
-      if (v) {
-        if (body.state && validMotion(body.state)) updateState(v.state, body.state);
-        v.state.hp = 0;
-        v.ready = 0;
-        for (const mate of crewOf(room.world, v.id))
+      const vehicle = vehicleOf(room, player);
+      if (vehicle) {
+        if (body.state && validMotion(body.state)) updateState(vehicle.state, body.state);
+        vehicle.state.hp = 0;
+        vehicle.ready = 0;
+        for (const mate of crewOf(room.world, vehicle.id))
           if (mate !== player) game.kill(room, mate, mate.incarnation);
       }
     }

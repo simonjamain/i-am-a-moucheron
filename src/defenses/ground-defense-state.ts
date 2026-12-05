@@ -133,19 +133,19 @@ export function feedingPoint(bait: { angle?: number; position: GroundPoint }): n
 export function newGroundDefense(): GroundDefenseState {
   return { revision: 0, navigationRevision: 0, nextId: 0, dropSeq: 0 };
 }
-function finitePoint(p: unknown): p is number[] {
+function finitePoint(point: unknown): point is number[] {
   return (
-    Array.isArray(p) &&
-    p.length === 2 &&
-    p.every(Number.isFinite) &&
-    p[0] >= GROUND_BOUNDS[0] &&
-    p[0] <= GROUND_BOUNDS[2] &&
-    p[1] >= GROUND_BOUNDS[1] &&
-    p[1] <= GROUND_BOUNDS[3]
+    Array.isArray(point) &&
+    point.length === 2 &&
+    point.every(Number.isFinite) &&
+    point[0] >= GROUND_BOUNDS[0] &&
+    point[0] <= GROUND_BOUNDS[2] &&
+    point[1] >= GROUND_BOUNDS[1] &&
+    point[1] <= GROUND_BOUNDS[3]
   );
 }
-function length(a: GroundPoint, b: GroundPoint): number {
-  return Math.hypot(b[0] - a[0], b[1] - a[1]);
+function length(from: GroundPoint, to: GroundPoint): number {
+  return Math.hypot(to[0] - from[0], to[1] - from[1]);
 }
 function nearFoot(point: GroundPoint, foot: GroundPoint | null | undefined): boolean {
   return (
@@ -211,8 +211,8 @@ export function groundCommand(
     fail('Commande de défense invalide.');
   const action = command.action;
   if (action === 'build') {
-    const { kind, a } = command as { kind: string; a: number[] };
-    let { b } = command as { b: number[] };
+    const { kind, a: start } = command as { kind: string; a: number[] };
+    let { b: end } = command as { b: number[] };
     const pointItem = kind === 'sugar' || isTurret(kind) || isFortification(kind);
     if (isFortification(kind)) {
       if (!access.castor) fail('Cette défense occupable se construit depuis le Castor.');
@@ -232,19 +232,21 @@ export function groundCommand(
     }
     if (
       !['barricade', 'sticky', 'sugar', 'sentry', 'antitank'].includes(kind) ||
-      !finitePoint(a) ||
-      (!pointItem && !finitePoint(b))
+      !finitePoint(start) ||
+      (!pointItem && !finitePoint(end))
     )
       fail('Emplacement de construction invalide.');
-    if (!nearFoot(a, foot) && (pointItem || !nearFoot(b, foot)))
+    if (!nearFoot(start, foot) && (pointItem || !nearFoot(end, foot)))
       fail('Construisez à proximité de votre personnage.');
     if (kind === 'barricade') {
-      const d = length(a, b),
-        span = wallLength(d);
+      const requested = length(start, end),
+        span = wallLength(requested);
       if (span < HALF_BRICK) fail('Tracez au moins une demi-brique (12 mm).');
-      b = a.map((v, k) => v + ((b[k] - v) * span) / d);
+      end = start.map(
+        (coordinate, axis) => coordinate + ((end[axis] - coordinate) * span) / requested,
+      );
     }
-    const distance = pointItem ? 0 : length(a, b);
+    const distance = pointItem ? 0 : length(start, end);
     if (!pointItem && distance < 0.002) fail('Tracez la construction depuis votre position.');
     const count = kind === 'barricade' ? Math.ceil((distance - 1e-9) / WALL_SEGMENT) : 1;
     if (ledger.structures.length + count > GROUND_LIMIT)
@@ -262,19 +264,19 @@ export function groundCommand(
     const id = String(ledger.nextId + 1);
     const items: GroundStructure[] =
       kind === 'barricade'
-        ? splitBarricade(a, b, id).map((piece) => ({
+        ? splitBarricade(start, end, id).map((piece) => ({
             ...piece,
             kind,
             hp: GROUND_WALL_HP,
             maxHp: GROUND_WALL_HP,
           }))
         : kind === 'sticky'
-          ? [{ id, kind, a: [...a], b: [...b], width: STICKY_WIDTH }]
+          ? [{ id, kind, a: [...start], b: [...end], width: STICKY_WIDTH }]
           : [
               {
                 id,
                 kind,
-                position: [...a],
+                position: [...start],
                 angle: Number.isFinite(command.angle)
                   ? (command.angle as number) % (2 * Math.PI)
                   : 0,
@@ -315,12 +317,14 @@ export function groundCommand(
             );
           if (existing.kind !== 'barricade' || existing.hp! <= 0) return false;
           if (!item.position) {
-            const joins = [item.a!, item.b!].some((p) =>
-              [existing.a!, existing.b!].some((q) => length(p, q) < 1e-7),
+            const joins = [item.a!, item.b!].some((itemEnd) =>
+              [existing.a!, existing.b!].some((existingEnd) => length(itemEnd, existingEnd) < 1e-7),
             );
             if (joins) {
-              const shared = [item.a!, item.b!].find((p) =>
-                [existing.a!, existing.b!].some((q) => length(p, q) < 1e-7),
+              const shared = [item.a!, item.b!].find((itemEnd) =>
+                [existing.a!, existing.b!].some(
+                  (existingEnd) => length(itemEnd, existingEnd) < 1e-7,
+                ),
               )!;
               const own = length(shared, item.a!) > 1e-7 ? item.a! : item.b!;
               const other = length(shared, existing.a!) > 1e-7 ? existing.a! : existing.b!;

@@ -88,24 +88,29 @@ const BOX_TOP = modelTop('File_Box');
 export function onProp(
   base: Prop,
   model: OfficeModel,
-  u: number,
-  v: number,
+  along: number,
+  across: number,
   turn = 0,
   top: number | null = DESK_TOP,
 ): PropSpec {
-  const c = Math.cos(base.yaw),
-    s = Math.sin(base.yaw);
+  const cosine = Math.cos(base.yaw),
+    sine = Math.sin(base.yaw);
   return {
     model,
-    x: base.x + c * u + s * v,
+    x: base.x + cosine * along + sine * across,
     y: base.y + (top ?? 0),
-    z: base.z - s * u + c * v,
+    z: base.z - sine * along + cosine * across,
     yaw: base.yaw + turn,
   };
 }
 /** Same as onProp, on the floor next to the prop (chairs, towers, bins). */
-export const besideProp = (base: Prop, model: OfficeModel, u: number, v: number, turn = 0) =>
-  onProp(base, model, u, v, turn, null);
+export const besideProp = (
+  base: Prop,
+  model: OfficeModel,
+  along: number,
+  across: number,
+  turn = 0,
+) => onProp(base, model, along, across, turn, null);
 /** Wall-mounted model: its back on the inner face of a wall, `y` above the floor. */
 export function onWall(
   model: OfficeModel,
@@ -114,11 +119,11 @@ export function onWall(
   y: number,
   off = 0,
 ): PropSpec {
-  const { x: X, z: Z } = LAYOUT_ROOM;
-  if (wall === 'back') return put(model, at, -Z + off, 'south', { y });
+  const { x: halfWidth, z: halfDepth } = LAYOUT_ROOM;
+  if (wall === 'back') return put(model, at, -halfDepth + off, 'south', { y });
   return wall === 'left'
-    ? put(model, -X + off, at, 'east', { y })
-    : put(model, X - off, at, 'west', { y });
+    ? put(model, -halfWidth + off, at, 'east', { y })
+    : put(model, halfWidth - off, at, 'west', { y });
 }
 /** Height of the hanging point of ceiling fans: blades just below 2 m. */
 export const FAN_TOP = 2.34;
@@ -201,11 +206,11 @@ function lapPoints(
   rz: number,
   from = 0,
   dir = 1,
-  n = 10,
+  segments = 10,
 ): Vec3[] {
-  return Array.from({ length: n + 1 }, (_, i): Vec3 => {
-    const a = from + (dir * 2 * Math.PI * i) / n;
-    return [cx + rx * Math.cos(a), cz + rz * Math.sin(a), 2.0 + 0.15 * Math.sin(2 * a)];
+  return Array.from({ length: segments + 1 }, (_, pointIndex): Vec3 => {
+    const angle = from + (dir * 2 * Math.PI * pointIndex) / segments;
+    return [cx + rx * Math.cos(angle), cz + rz * Math.sin(angle), 2.0 + 0.15 * Math.sin(2 * angle)];
   });
 }
 // Aerial course of a vent: entry, an optional circuit lap (entering it at the
@@ -232,22 +237,26 @@ function airCourse(
   return [
     [entry[0], entry[1], entry[2]],
     ...lap.map(([x, z, y]): Vec3 => [x, y, z]),
-    ...path.map(([x, z, y], i): Vec3 => [x, y ?? (i === 0 ? 2.1 : i % 2 ? 1.7 : 2.0), z]),
+    ...path.map(([x, z, y], pointIndex): Vec3 => [
+      x,
+      y ?? (pointIndex === 0 ? 2.1 : pointIndex % 2 ? 1.7 : 2.0),
+      z,
+    ]),
     [bin.x, rim, bin.z],
   ];
 }
 const propOf = ({ model, x, y, z, yaw }: PropSpec): Prop => ({ model, x, y, z, yaw });
-function asFurniture(p: PropSpec): Furniture {
-  const f = propFootprint(p);
-  const w = f.max.x - f.min.x,
-    d = f.max.z - f.min.z;
+function asFurniture(spec: PropSpec): Furniture {
+  const footprint = propFootprint(spec);
+  const width = footprint.max.x - footprint.min.x,
+    depth = footprint.max.z - footprint.min.z;
   return {
-    kind: p.kind!,
-    x: f.min.x + w / 2,
-    z: f.min.z + d / 2,
-    w,
-    d,
-    label: p.label ?? '',
+    kind: spec.kind!,
+    x: footprint.min.x + width / 2,
+    z: footprint.min.z + depth / 2,
+    w: width,
+    d: depth,
+    label: spec.label ?? '',
     prop: true,
   };
 }
@@ -272,40 +281,40 @@ function roomShell(
   door?: DoorSpec,
   windows?: readonly number[],
 ): { props: Prop[]; solids: Collider[] } {
-  const { x: X, z: Z } = LAYOUT_ROOM;
+  const { x: halfWidth, z: halfDepth } = LAYOUT_ROOM;
   const props: Prop[] = [];
-  const near = (a: number, b: number) => Math.abs(a - b) < MODULE / 2 + 0.3;
+  const near = (first: number, second: number) => Math.abs(first - second) < MODULE / 2 + 0.3;
   const vents = air.map(([x, y, z]) => ({
-    wall: Math.abs(x) > X - 0.2 ? (x < 0 ? 'left' : 'right') : 'back',
+    wall: Math.abs(x) > halfWidth - 0.2 ? (x < 0 ? 'left' : 'right') : 'back',
     x,
     y,
     z,
   }));
   const module = (wall: DoorSpec['wall'], at: number): OfficeModel => {
     if (door && door.wall === wall && Math.abs(door.at - at) < 0.01) return 'Wall_Door';
-    const along = (v: (typeof vents)[number]) => (wall === 'back' ? v.x : v.z);
+    const along = (vent: (typeof vents)[number]) => (wall === 'back' ? vent.x : vent.z);
     if (wall === 'back' && !vents.some((vent) => vent.wall === 'back' && near(along(vent), at))) {
-      const index = Math.round((at + X - MODULE / 2) / MODULE);
+      const index = Math.round((at + halfWidth - MODULE / 2) / MODULE);
       if (!windows || windows.includes(index)) return 'Wall_Window';
     }
     return 'Wall';
   };
-  for (let i = 0; i < 7; i++) {
-    const at = -X + MODULE / 2 + i * MODULE;
+  for (let moduleIndex = 0; moduleIndex < 7; moduleIndex++) {
+    const at = -halfWidth + MODULE / 2 + moduleIndex * MODULE;
     props.push({
       model: module('back', at),
       x: at,
       y: 0,
-      z: -Z - WALL_BODY,
+      z: -halfDepth - WALL_BODY,
       yaw: FACE.south,
       ghost: true,
     });
   }
-  for (let i = 0; i < 6; i++) {
-    const at = -Z + MODULE / 2 + i * MODULE;
+  for (let moduleIndex = 0; moduleIndex < 6; moduleIndex++) {
+    const at = -halfDepth + MODULE / 2 + moduleIndex * MODULE;
     props.push({
       model: module('left', at),
-      x: -X - WALL_BODY,
+      x: -halfWidth - WALL_BODY,
       y: 0,
       z: at,
       yaw: FACE.east,
@@ -313,7 +322,7 @@ function roomShell(
     });
     props.push({
       model: module('right', at),
-      x: X + WALL_BODY,
+      x: halfWidth + WALL_BODY,
       y: 0,
       z: at,
       yaw: FACE.west,
@@ -321,12 +330,12 @@ function roomShell(
     });
   }
   // South wall: plain modules (no window, door or vent), facing the room.
-  for (let i = 0; i < 7; i++)
+  for (let moduleIndex = 0; moduleIndex < 7; moduleIndex++)
     props.push({
       model: 'Wall',
-      x: -X + MODULE / 2 + i * MODULE,
+      x: -halfWidth + MODULE / 2 + moduleIndex * MODULE,
       y: 0,
-      z: Z + WALL_BODY,
+      z: halfDepth + WALL_BODY,
       yaw: FACE.north,
       ghost: true,
     });
@@ -334,40 +343,68 @@ function roomShell(
     for (const sz of [-1, 1])
       props.push({
         model: 'Wall_Corner',
-        x: sx * (X + WALL_BODY),
+        x: sx * (halfWidth + WALL_BODY),
         y: 0,
-        z: sz * (Z + WALL_BODY),
+        z: sz * (halfDepth + WALL_BODY),
         yaw: sz < 0 ? 0 : Math.PI,
         ghost: true,
       });
   if (door) {
     const doorProp: Prop =
       door.wall === 'back'
-        ? { model: 'Office_Door', x: door.at, y: 0, z: -Z - WALL_BODY, yaw: FACE.south }
+        ? { model: 'Office_Door', x: door.at, y: 0, z: -halfDepth - WALL_BODY, yaw: FACE.south }
         : door.wall === 'left'
-          ? { model: 'Office_Door', x: -X - WALL_BODY, y: 0, z: door.at, yaw: FACE.east }
-          : { model: 'Office_Door', x: X + WALL_BODY, y: 0, z: door.at, yaw: FACE.west };
+          ? { model: 'Office_Door', x: -halfWidth - WALL_BODY, y: 0, z: door.at, yaw: FACE.east }
+          : { model: 'Office_Door', x: halfWidth + WALL_BODY, y: 0, z: door.at, yaw: FACE.west };
     props.push(doorProp);
   }
   for (const vent of vents) {
     const y = vent.y - VENT_H / 2;
     if (vent.wall === 'back')
-      props.push({ model: 'Wall_Vent', x: vent.x, y, z: -Z, yaw: FACE.south });
+      props.push({ model: 'Wall_Vent', x: vent.x, y, z: -halfDepth, yaw: FACE.south });
     else if (vent.wall === 'left')
-      props.push({ model: 'Wall_Vent', x: -X, y, z: vent.z, yaw: FACE.east });
-    else props.push({ model: 'Wall_Vent', x: X, y, z: vent.z, yaw: FACE.west });
+      props.push({ model: 'Wall_Vent', x: -halfWidth, y, z: vent.z, yaw: FACE.east });
+    else props.push({ model: 'Wall_Vent', x: halfWidth, y, z: vent.z, yaw: FACE.west });
   }
-  const THREE = 2 * WALL_BODY,
-    H = WALL_HEIGHT;
+  const wallThickness = 2 * WALL_BODY,
+    height = WALL_HEIGHT;
   const solids = [
-    box(-X - THREE, 0, -Z - THREE, X + THREE, H, -Z),
-    box(-X - THREE, 0, -Z, -X, H, Z),
-    box(X, 0, -Z, X + THREE, H, Z),
-    box(-X - THREE, 0, Z, X + THREE, H, Z + THREE),
-    box(-X, 0, -Z, X, SKIRTING_H, -Z + SKIRTING),
-    box(-X, 0, Z - SKIRTING, X, SKIRTING_H, Z),
-    box(-X, 0, -Z + SKIRTING, -X + SKIRTING, SKIRTING_H, Z - SKIRTING),
-    box(X - SKIRTING, 0, -Z + SKIRTING, X, SKIRTING_H, Z - SKIRTING),
+    box(
+      -halfWidth - wallThickness,
+      0,
+      -halfDepth - wallThickness,
+      halfWidth + wallThickness,
+      height,
+      -halfDepth,
+    ),
+    box(-halfWidth - wallThickness, 0, -halfDepth, -halfWidth, height, halfDepth),
+    box(halfWidth, 0, -halfDepth, halfWidth + wallThickness, height, halfDepth),
+    box(
+      -halfWidth - wallThickness,
+      0,
+      halfDepth,
+      halfWidth + wallThickness,
+      height,
+      halfDepth + wallThickness,
+    ),
+    box(-halfWidth, 0, -halfDepth, halfWidth, SKIRTING_H, -halfDepth + SKIRTING),
+    box(-halfWidth, 0, halfDepth - SKIRTING, halfWidth, SKIRTING_H, halfDepth),
+    box(
+      -halfWidth,
+      0,
+      -halfDepth + SKIRTING,
+      -halfWidth + SKIRTING,
+      SKIRTING_H,
+      halfDepth - SKIRTING,
+    ),
+    box(
+      halfWidth - SKIRTING,
+      0,
+      -halfDepth + SKIRTING,
+      halfWidth,
+      SKIRTING_H,
+      halfDepth - SKIRTING,
+    ),
   ];
   return { props, solids };
 }
@@ -377,7 +414,7 @@ const groundAt = (x: number, z: number): Vec3 => [x, LAYOUT_GROUND_Y, z];
 function buildLayout(spec: LayoutSpec): Readonly<OfficeLayout> {
   const bin = { y: 0, ...spec.bin };
   const rim = bin.y + 0.38;
-  const u = ACTOR_UNIT;
+  const unit = ACTOR_UNIT;
   const originX = spec.spawn[0],
     originZ = spec.spawn[1];
   const shell = roomShell(spec.air, spec.door, spec.windows);
@@ -397,20 +434,20 @@ function buildLayout(spec: LayoutSpec): Readonly<OfficeLayout> {
       originX,
       originZ,
       deckY: FLOOR_Y,
-      parkedY: FLOOR_Y + 1.05 * u,
-      departureY: FLOOR_Y + 3 * u,
+      parkedY: FLOOR_Y + 1.05 * unit,
+      departureY: FLOOR_Y + 3 * unit,
       yaw: spec.yaw ?? Math.PI,
       refuelOffsetX: -0.006,
-      refuelOffsetZ: -5 * u - 0.04,
+      refuelOffsetZ: -5 * unit - 0.04,
       speed: MAP.metres(25),
     },
     portals: { ground: spec.ground.map(([x, z]) => groundAt(x, z)), air: spec.air },
-    airRoutes: spec.air.map((entry, i) =>
-      airCourse(entry, spec.airPaths[i], rim, bin, spec.circuit, i),
+    airRoutes: spec.air.map((entry, routeIndex) =>
+      airCourse(entry, spec.airPaths[routeIndex], rim, bin, spec.circuit, routeIndex),
     ),
     furniture: [
       ...(spec.furniture || []),
-      ...(spec.props || []).filter((p) => p.kind).map(asFurniture),
+      ...(spec.props || []).filter((prop) => prop.kind).map(asFurniture),
     ],
     props: [...shell.props, binProp, ...(spec.props || []).map(propOf)],
     shellSolids: shell.solids,
@@ -430,7 +467,7 @@ function station(
   side: number,
   chair: OfficeModel,
   chairTurn = 0,
-  extras: (d: PropSpec) => PropSpec[] = () => [],
+  extras: (placedDesk: PropSpec) => PropSpec[] = () => [],
 ): PropSpec[] {
   return [
     desk,
@@ -441,7 +478,7 @@ function station(
     ...extras(desk),
   ];
 }
-type StationChoice = [OfficeModel, OfficeModel, (d: PropSpec) => PropSpec[]];
+type StationChoice = [OfficeModel, OfficeModel, (desk: PropSpec) => PropSpec[]];
 /** Two desks back to back around (x, z), their length along X. */
 function island(
   x: number,
@@ -450,11 +487,11 @@ function island(
   south: StationChoice,
   north: StationChoice,
 ): PropSpec[] {
-  const a = put('Desk', x, z + 0.379, 'south', { kind: 'desk', label });
-  const b = put('Desk', x, z - 0.379, 'north', { kind: 'desk', label });
+  const southDesk = put('Desk', x, z + 0.379, 'south', { kind: 'desk', label });
+  const northDesk = put('Desk', x, z - 0.379, 'north', { kind: 'desk', label });
   return [
-    ...station(a, south[0], 0.12, south[1], 0, south[2]),
-    ...station(b, north[0], -0.1, north[1], 0.3, north[2]),
+    ...station(southDesk, south[0], 0.12, south[1], 0, south[2]),
+    ...station(northDesk, north[0], -0.1, north[1], 0.3, north[2]),
   ];
 }
 /** A run of pack walls inside the room, along Z at `x`, from z0 (module lengths). */
@@ -473,8 +510,8 @@ function partition(x: number, z0: number, modules: (1.2 | 0.6)[]): PropSpec[] {
 // ---- Diagonale: a complete accounting office, every object placed by hand --
 // Desks face their chair (+X of the model): pairs back to back on each island.
 const DIAGONALE_PROPS: PropSpec[] = (() => {
-  const P: PropSpec[] = [];
-  const add = (...items: PropSpec[]) => (P.push(...items), items[0]);
+  const props: PropSpec[] = [];
+  const add = (...items: PropSpec[]) => (props.push(...items), items[0]);
   // Island A (front left) and island B (front right of the window), back to back.
   const a1 = add(put('Desk', -1.9, 1.679, 'south', { kind: 'desk', label: 'Bureau A' }));
   const a2 = add(put('Desk', -1.9, 0.921, 'north', { kind: 'desk', label: 'Bureau A' }));
@@ -584,7 +621,7 @@ const DIAGONALE_PROPS: PropSpec[] = (() => {
   // Two lit ceiling fans hanging below the clouds, inside the enemies' ring and
   // clear of their dives: obstacles for pilots, light for the islands.
   add(hanging('Ceiling_Fan', -0.7, 1.1), hanging('Ceiling_Fan', -0.85, -0.95));
-  return P;
+  return props;
 })();
 
 export const LAYOUTS = Object.freeze([
@@ -706,27 +743,31 @@ export const LAYOUTS = Object.freeze([
         [
           'CRT_Monitor',
           'Office_Chair_Blue',
-          (d) => [onProp(d, 'Mug', 0.15, 0.55), onProp(d, 'Desk_Lamp', -0.18, -0.5)],
+          (desk) => [onProp(desk, 'Mug', 0.15, 0.55), onProp(desk, 'Desk_Lamp', -0.18, -0.5)],
         ],
-        ['CRT_Monitor_Off', 'Office_Chair_Grey', (d) => [onProp(d, 'Paper_Stack', 0.05, 0.4)]],
+        [
+          'CRT_Monitor_Off',
+          'Office_Chair_Grey',
+          (desk) => [onProp(desk, 'Paper_Stack', 0.05, 0.4)],
+        ],
       ),
       ...island(
         2.3,
         1.7,
         'Îlot 2',
-        ['CRT_Monitor', 'Office_Chair_Grey', (d) => [onProp(d, 'Desk_Phone', -0.12, -0.45)]],
+        ['CRT_Monitor', 'Office_Chair_Grey', (desk) => [onProp(desk, 'Desk_Phone', -0.12, -0.45)]],
         [
           'CRT_Monitor_BSOD',
           'Office_Chair_Blue',
-          (d) => [onProp(d, 'Paper_Stack_Tall', 0.1, 0.5, 0.3)],
+          (desk) => [onProp(desk, 'Paper_Stack_Tall', 0.1, 0.5, 0.3)],
         ],
       ),
       ...island(
         -2.3,
         -1.7,
         'Îlot 3',
-        ['CRT_Monitor', 'Office_Chair_Blue', (d) => [onProp(d, 'Plant_Cactus', -0.2, -0.5)]],
-        ['CRT_Monitor', 'Office_Chair_Grey', (d) => [onProp(d, 'Mug_Red', 0.25, 0.5)]],
+        ['CRT_Monitor', 'Office_Chair_Blue', (desk) => [onProp(desk, 'Plant_Cactus', -0.2, -0.5)]],
+        ['CRT_Monitor', 'Office_Chair_Grey', (desk) => [onProp(desk, 'Mug_Red', 0.25, 0.5)]],
       ),
       ...island(
         2.3,
@@ -735,9 +776,9 @@ export const LAYOUTS = Object.freeze([
         [
           'CRT_Monitor_Off',
           'Office_Chair_Grey',
-          (d) => [onProp(d, 'Paper_Stack_Tall', 0.05, -0.45)],
+          (desk) => [onProp(desk, 'Paper_Stack_Tall', 0.05, -0.45)],
         ],
-        ['CRT_Monitor', 'Office_Chair_Blue', (d) => [onProp(d, 'Desk_Fan', -0.18, 0.5)]],
+        ['CRT_Monitor', 'Office_Chair_Blue', (desk) => [onProp(desk, 'Desk_Fan', -0.18, 0.5)]],
       ),
       put('Cubicle_Panel', 0, -1.2, 'south', { kind: 'cloison' }),
       put('Cubicle_Panel', 0, 1.2, 'north', { kind: 'cloison' }),
@@ -822,7 +863,7 @@ export const LAYOUTS = Object.freeze([
         0.1,
         'Office_Chair_Blue',
         0,
-        (d) => [onProp(d, 'Mug', 0.15, 0.55), onProp(d, 'Paper_Stack', 0.05, -0.45)],
+        (desk) => [onProp(desk, 'Mug', 0.15, 0.55), onProp(desk, 'Paper_Stack', 0.05, -0.45)],
       ),
       ...station(
         put('Desk', -2.4, -1.9, 'north', { kind: 'desk', label: 'Bureau B' }),
@@ -830,7 +871,7 @@ export const LAYOUTS = Object.freeze([
         -0.1,
         'Office_Chair_Grey',
         0.4,
-        (d) => [onProp(d, 'Desk_Lamp', -0.18, 0.5), onProp(d, 'Pen_Cup', -0.2, -0.55)],
+        (desk) => [onProp(desk, 'Desk_Lamp', -0.18, 0.5), onProp(desk, 'Pen_Cup', -0.2, -0.55)],
       ),
       put('Whiteboard', 1.3, 0.2, 'east', { kind: 'paravent' }),
       put('Photocopier', 3.3, 0.9, 'west', { kind: 'copier', label: 'Photoc.' }),
@@ -901,7 +942,10 @@ export const LAYOUTS = Object.freeze([
         0.1,
         'Office_Chair_Blue',
         0,
-        (d) => [onProp(d, 'Desk_Phone', -0.12, -0.45), onProp(d, 'Mug_Yellow', 0.25, 0.55)],
+        (desk) => [
+          onProp(desk, 'Desk_Phone', -0.12, -0.45),
+          onProp(desk, 'Mug_Yellow', 0.25, 0.55),
+        ],
       ),
       ...station(
         put('Desk', 2.6, -1.3, 'south', { kind: 'desk', label: 'Bureau D' }),
@@ -909,7 +953,10 @@ export const LAYOUTS = Object.freeze([
         -0.1,
         'Office_Chair_Grey',
         -0.3,
-        (d) => [onProp(d, 'Folder_Stack', 0.05, 0.45), onProp(d, 'Desk_Lamp_Red', -0.18, -0.5)],
+        (desk) => [
+          onProp(desk, 'Folder_Stack', 0.05, 0.45),
+          onProp(desk, 'Desk_Lamp_Red', -0.18, -0.5),
+        ],
       ),
       put('Cubicle_Panel', -0.3, -1.7, 'south', { kind: 'paravent' }),
       put('Cubicle_Panel_Half', 0.6, -1.7, 'south', { kind: 'paravent' }),
@@ -1103,7 +1150,7 @@ export const LAYOUTS = Object.freeze([
         0.1,
         'Office_Chair_Blue',
         0.2,
-        (d) => [onProp(d, 'Paper_Stack', 0.05, -0.45), onProp(d, 'Mug', 0.15, 0.55)],
+        (desk) => [onProp(desk, 'Paper_Stack', 0.05, -0.45), onProp(desk, 'Mug', 0.15, 0.55)],
       ),
       put('Plant_Tall', 3.9, 0.6, 0.3, { kind: 'plant' }),
       put('Water_Cooler', -3.96, -3.2, 'east', { kind: 'fountain' }),
@@ -1125,7 +1172,7 @@ export const LAYOUTS = Object.freeze([
 ]);
 export const DEFAULT_LAYOUT_ID = LAYOUTS[0].id;
 export const layoutById = (id: unknown): Readonly<OfficeLayout> | null =>
-  LAYOUTS.find((l) => l.id === id) || null;
+  LAYOUTS.find((layout) => layout.id === id) || null;
 export const isLayoutId = (id: unknown): boolean => typeof id === 'string' && !!layoutById(id);
 
 // Active layout: set by the server around each room operation and by the client
@@ -1165,14 +1212,14 @@ export interface LayoutPiece {
   /** Box of an office pack prop, replaced by its triangles where they are used. */
   decor?: true;
 }
-const mkPiece = (
+const makePiece = (
   shape: LayoutPiece['shape'],
   x: number,
   y: number,
   z: number,
-  w: number,
-  h: number,
-  d: number,
+  width: number,
+  height: number,
+  depth: number,
   color: string,
   solid = true,
   extra: Pick<LayoutPiece, 'grid' | 'radiusTop'> = {},
@@ -1181,66 +1228,98 @@ const mkPiece = (
   x,
   y,
   z,
-  w,
-  h,
-  d,
+  w: width,
+  h: height,
+  d: depth,
   color,
   solid,
   ...extra,
 });
-function deskPieces(it: Furniture, top: number): LayoutPiece[] {
+function deskPieces(item: Furniture, top: number): LayoutPiece[] {
   const out: LayoutPiece[] = [];
   // Platform desks (a `wall` skirt around them) are closed boxes under the top.
   out.push(
-    mkPiece('box', it.x, top - 0.025, it.z, it.w, 0.05, it.d, FURNITURE_KINDS.desk.color, true, {
-      grid: [28, 1, 20],
-    }),
+    makePiece(
+      'box',
+      item.x,
+      top - 0.025,
+      item.z,
+      item.w,
+      0.05,
+      item.d,
+      FURNITURE_KINDS.desk.color,
+      true,
+      {
+        grid: [28, 1, 20],
+      },
+    ),
   );
-  for (const dx of [-it.w / 2 + 0.07, it.w / 2 - 0.07])
-    for (const dz of [-it.d / 2 + 0.07, it.d / 2 - 0.07])
+  for (const dx of [-item.w / 2 + 0.07, item.w / 2 - 0.07])
+    for (const dz of [-item.d / 2 + 0.07, item.d / 2 - 0.07])
       out.push(
-        mkPiece('box', it.x + dx, (top - 0.05) / 2, it.z + dz, 0.055, top - 0.05, 0.055, '#425d50'),
+        makePiece(
+          'box',
+          item.x + dx,
+          (top - 0.05) / 2,
+          item.z + dz,
+          0.055,
+          top - 0.05,
+          0.055,
+          '#425d50',
+        ),
       );
   out.push(
-    mkPiece('box', it.x, top - 0.13, it.z - it.d / 2 + 0.04, it.w - 0.12, 0.18, 0.035, '#77917d'),
+    makePiece(
+      'box',
+      item.x,
+      top - 0.13,
+      item.z - item.d / 2 + 0.04,
+      item.w - 0.12,
+      0.18,
+      0.035,
+      '#77917d',
+    ),
   );
   return out;
 }
 const FLOOR_COLOR = '#8d8f7f';
-const colliderPiece = (c: Collider): LayoutPiece =>
-  mkPiece(
+const colliderPiece = (collider: Collider): LayoutPiece =>
+  makePiece(
     'box',
-    (c.min.x + c.max.x) / 2,
-    (c.min.y + c.max.y) / 2,
-    (c.min.z + c.max.z) / 2,
-    c.max.x - c.min.x,
-    c.max.y - c.min.y,
-    c.max.z - c.min.z,
+    (collider.min.x + collider.max.x) / 2,
+    (collider.min.y + collider.max.y) / 2,
+    (collider.min.z + collider.max.z) / 2,
+    collider.max.x - collider.min.x,
+    collider.max.y - collider.min.y,
+    collider.max.z - collider.min.z,
     '',
   );
-const same = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+const same = (first: number, second: number) => Math.abs(first - second) < 1e-4;
 // Merges boxes that share a whole face (same extent on the two other axes).
 function mergeTouching(list: Collider[]): Collider[] {
-  const out = list.map((c) => ({ min: { ...c.min }, max: { ...c.max } }));
+  const out = list.map((collider) => ({ min: { ...collider.min }, max: { ...collider.max } }));
   const axes = ['x', 'y', 'z'] as const;
   for (let merged = true; merged;) {
     merged = false;
-    for (let i = 0; i < out.length && !merged; i++)
-      for (let j = i + 1; j < out.length && !merged; j++) {
-        const a = out[i],
-          b = out[j];
-        for (const ax of axes) {
-          const others = axes.filter((o) => o !== ax);
+    for (let firstIndex = 0; firstIndex < out.length && !merged; firstIndex++)
+      for (let secondIndex = firstIndex + 1; secondIndex < out.length && !merged; secondIndex++) {
+        const first = out[firstIndex],
+          second = out[secondIndex];
+        for (const axis of axes) {
+          const others = axes.filter((other) => other !== axis);
           if (
             !others.every(
-              (other) => same(a.min[other], b.min[other]) && same(a.max[other], b.max[other]),
+              (other) =>
+                same(first.min[other], second.min[other]) &&
+                same(first.max[other], second.max[other]),
             )
           )
             continue;
-          if (!same(a.max[ax], b.min[ax]) && !same(b.max[ax], a.min[ax])) continue;
-          a.min[ax] = Math.min(a.min[ax], b.min[ax]);
-          a.max[ax] = Math.max(a.max[ax], b.max[ax]);
-          out.splice(j, 1);
+          if (!same(first.max[axis], second.min[axis]) && !same(second.max[axis], first.min[axis]))
+            continue;
+          first.min[axis] = Math.min(first.min[axis], second.min[axis]);
+          first.max[axis] = Math.max(first.max[axis], second.max[axis]);
+          out.splice(secondIndex, 1);
           merged = true;
           break;
         }
@@ -1254,71 +1333,98 @@ const piecesCache = new Map<string, LayoutPiece[]>();
 export function layoutPieces(layout: Readonly<OfficeLayout> = activeLayoutValue): LayoutPiece[] {
   const hit = piecesCache.get(layout.id);
   if (hit) return hit;
-  const P: LayoutPiece[] = [];
-  P.push(mkPiece('box', 0, -0.04, 0, 8.4, 0.08, 7.2, FLOOR_COLOR));
-  for (const it of layout.furniture) {
-    if (it.prop) continue;
-    const k = FURNITURE_KINDS[it.kind];
-    const solid = k.solid !== false;
-    if (it.kind === 'desk') P.push(...deskPieces(it, k.h));
-    else if (it.kind === 'plant') {
-      P.push(
-        mkPiece('cyl', it.x, k.h / 2, it.z, it.w / 2, k.h, it.w / 2, '#8a5a3c', true, {
-          radiusTop: (it.w / 2) * 0.8,
-        }),
+  const pieces: LayoutPiece[] = [];
+  pieces.push(makePiece('box', 0, -0.04, 0, 8.4, 0.08, 7.2, FLOOR_COLOR));
+  for (const item of layout.furniture) {
+    if (item.prop) continue;
+    const kind = FURNITURE_KINDS[item.kind];
+    const solid = kind.solid !== false;
+    if (item.kind === 'desk') pieces.push(...deskPieces(item, kind.h));
+    else if (item.kind === 'plant') {
+      pieces.push(
+        makePiece(
+          'cyl',
+          item.x,
+          kind.h / 2,
+          item.z,
+          item.w / 2,
+          kind.h,
+          item.w / 2,
+          '#8a5a3c',
+          true,
+          {
+            radiusTop: (item.w / 2) * 0.8,
+          },
+        ),
       );
-      P.push(
-        mkPiece('cyl', it.x, k.h + 0.05, it.z, it.w * 0.65, 0.3, it.w * 0.65, k.color, false, {
-          radiusTop: it.w * 0.45,
-        }),
+      pieces.push(
+        makePiece(
+          'cyl',
+          item.x,
+          kind.h + 0.05,
+          item.z,
+          item.w * 0.65,
+          0.3,
+          item.w * 0.65,
+          kind.color,
+          false,
+          {
+            radiusTop: item.w * 0.45,
+          },
+        ),
       );
-    } else P.push(mkPiece('box', it.x, k.h / 2, it.z, it.w, k.h, it.d, k.color, solid));
+    } else
+      pieces.push(
+        makePiece('box', item.x, kind.h / 2, item.z, item.w, kind.h, item.d, kind.color, solid),
+      );
   }
   // Colliders of the models (walls, vents, bin, props): drawn by office.ts.
   // Touching boxes of a row (bookshelves, panels) become one: no seam to catch on.
   // Boxes of the pack props are marked `decor`: their triangles stand for them
   // where the decor's collision world is used (office-collision.ts).
-  for (const c of mergeTouching(layout.shellSolids))
-    P.push({ ...colliderPiece(c), visible: false });
-  for (const c of mergeTouching(layout.props.flatMap(propColliders)))
-    P.push({ ...colliderPiece(c), visible: false, decor: true });
-  piecesCache.set(layout.id, P);
-  return P;
+  for (const collider of mergeTouching(layout.shellSolids))
+    pieces.push({ ...colliderPiece(collider), visible: false });
+  for (const collider of mergeTouching(layout.props.flatMap(propColliders)))
+    pieces.push({ ...colliderPiece(collider), visible: false, decor: true });
+  piecesCache.set(layout.id, pieces);
+  return pieces;
 }
-export function pieceBounds(p: LayoutPiece): Collider {
-  if (p.shape === 'cyl') {
-    const r = Math.max(p.w, p.radiusTop ?? p.w);
+export function pieceBounds(piece: LayoutPiece): Collider {
+  if (piece.shape === 'cyl') {
+    const radius = Math.max(piece.w, piece.radiusTop ?? piece.w);
     return {
-      min: { x: p.x - r, y: p.y - p.h / 2, z: p.z - r },
-      max: { x: p.x + r, y: p.y + p.h / 2, z: p.z + r },
+      min: { x: piece.x - radius, y: piece.y - piece.h / 2, z: piece.z - radius },
+      max: { x: piece.x + radius, y: piece.y + piece.h / 2, z: piece.z + radius },
     };
   }
   return {
-    min: { x: p.x - p.w / 2, y: p.y - p.h / 2, z: p.z - p.d / 2 },
-    max: { x: p.x + p.w / 2, y: p.y + p.h / 2, z: p.z + p.d / 2 },
+    min: { x: piece.x - piece.w / 2, y: piece.y - piece.h / 2, z: piece.z - piece.d / 2 },
+    max: { x: piece.x + piece.w / 2, y: piece.y + piece.h / 2, z: piece.z + piece.d / 2 },
   };
 }
 const solidsCache = new Map<string, Collider[]>();
 export function layoutSolids(layout: Readonly<OfficeLayout> = activeLayoutValue): Collider[] {
-  let s = solidsCache.get(layout.id);
-  if (!s)
+  let solids = solidsCache.get(layout.id);
+  if (!solids)
     solidsCache.set(
       layout.id,
-      (s = layoutPieces(layout)
-        .filter((p) => p.solid)
-        .map((p) => (p.decor ? { ...pieceBounds(p), decor: true as const } : pieceBounds(p)))),
+      (solids = layoutPieces(layout)
+        .filter((piece) => piece.solid)
+        .map((piece) =>
+          piece.decor ? { ...pieceBounds(piece), decor: true as const } : pieceBounds(piece),
+        )),
     );
-  return s;
+  return solids;
 }
 
 // Top-down thumbnail of a layout (back wall at the top), as an SVG string.
 export function layoutThumbnail(layout: Readonly<OfficeLayout>): string {
-  const r = (it: Furniture, fill: string, op = 1): string =>
-    `<rect x="${it.x - it.w / 2}" y="${it.z - it.d / 2}" width="${it.w}" height="${it.d}" fill="${fill}" fill-opacity="${op}"/>`;
-  const parts = layout.furniture.map((it) =>
-    it.kind === 'plant'
-      ? `<circle cx="${it.x}" cy="${it.z}" r="${it.w / 2}" fill="${FURNITURE_KINDS.plant.color}"/>`
-      : r(it, FURNITURE_KINDS[it.kind].color),
+  const rect = (item: Furniture, fill: string, opacity = 1): string =>
+    `<rect x="${item.x - item.w / 2}" y="${item.z - item.d / 2}" width="${item.w}" height="${item.d}" fill="${fill}" fill-opacity="${opacity}"/>`;
+  const parts = layout.furniture.map((item) =>
+    item.kind === 'plant'
+      ? `<circle cx="${item.x}" cy="${item.z}" r="${item.w / 2}" fill="${FURNITURE_KINDS.plant.color}"/>`
+      : rect(item, FURNITURE_KINDS[item.kind].color),
   );
   const dots = [
     ...layout.portals.ground.map(

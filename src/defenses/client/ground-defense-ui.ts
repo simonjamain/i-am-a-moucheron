@@ -293,8 +293,8 @@ export class GroundDefenseUI {
     this.wheel = document.createElement('div');
     this.wheel.style.cssText =
       'display:none;position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:340px;height:340px;border-radius:50%;border:2px solid #cbdca3;pointer-events:none;color:white;text-align:center';
-    this.tools.forEach(([, label], i) => {
-      const angle = (i * 2 * Math.PI) / this.tools.length;
+    this.tools.forEach(([, label], toolIndex) => {
+      const angle = (toolIndex * 2 * Math.PI) / this.tools.length;
       const item = document.createElement('strong');
       item.textContent = label;
       item.style.cssText =
@@ -351,28 +351,29 @@ export class GroundDefenseUI {
       this.dx! *= 108 / length;
       this.dy! *= 108 / length;
     }
-    const n = this.tools.length;
+    const toolCount = this.tools.length;
     this.sector =
       length < 18
         ? -1
-        : (Math.round((Math.atan2(this.dx!, -this.dy!) * n) / (2 * Math.PI)) + n) % n;
+        : (Math.round((Math.atan2(this.dx!, -this.dy!) * toolCount) / (2 * Math.PI)) + toolCount) %
+          toolCount;
     this.dot.style.left = 120 + this.dx! + 'px';
     this.dot.style.top = 120 + this.dy! + 'px';
     const sectors = this.tools.map(
-      (tool, i) =>
-        (i === this.sector ? '#53754d' : '#19352fee') +
+      (tool, toolIndex) =>
+        (toolIndex === this.sector ? '#53754d' : '#19352fee') +
         ' ' +
-        (i * 360) / n +
+        (toolIndex * 360) / toolCount +
         'deg ' +
-        (((i + 1) * 360) / n - 1) +
+        (((toolIndex + 1) * 360) / toolCount - 1) +
         'deg, #90a78a ' +
-        (((i + 1) * 360) / n - 1) +
+        (((toolIndex + 1) * 360) / toolCount - 1) +
         'deg ' +
-        ((i + 1) * 360) / n +
+        ((toolIndex + 1) * 360) / toolCount +
         'deg',
     );
     this.wheel.style.background =
-      'conic-gradient(from ' + -180 / n + 'deg,' + sectors.join(',') + ')';
+      'conic-gradient(from ' + -180 / toolCount + 'deg,' + sectors.join(',') + ')';
   }
   finishWheel(source = 'mouse'): boolean {
     if (!this.radial || this.wheelSource !== source) return false;
@@ -476,7 +477,9 @@ export class GroundDefenseUI {
         action: 'build',
         kind: this.mode,
         a: from,
-        b: from.map((v, k) => v + ((castor.rear[k] - v) * distance) / raw),
+        b: from.map(
+          (coordinate, axis) => coordinate + ((castor.rear[axis] - coordinate) * distance) / raw,
+        ),
         request: this.trailRequest(),
       });
     } finally {
@@ -511,7 +514,10 @@ export class GroundDefenseUI {
       this.notify('Trajet de construction interrompu : trop éloigné.', 3);
       return;
     }
-    const to = from.map((n, i) => n + ((castor.rear[i] - n) * Math.min(step, distance)) / distance);
+    const to = from.map(
+      (coordinate, axis) =>
+        coordinate + ((castor.rear[axis] - coordinate) * Math.min(step, distance)) / distance,
+    );
     this.busy = true;
     try {
       const request = this.trailRequest();
@@ -573,10 +579,10 @@ export class GroundDefenseUI {
       return;
     }
     if (builder?.grounded && builder.y < 0.025 && this.mode === 'barricade' && !this.trailAnchor) {
-      const a = builder.rear;
+      const start = builder.rear;
       const heading = builder.direction || [0, 1];
-      const b = a.map((v, k) => v + heading[k] * WALL_SEGMENT);
-      this.candidate = { center: a, startOnly: true };
+      const end = start.map((coordinate, axis) => coordinate + heading[axis] * WALL_SEGMENT);
+      this.candidate = { center: start, startOnly: true };
       this.status.disabled = this.busy;
       this.status.textContent = 'Castor · Clic pour commencer · 0,25 $ / 48 mm · Échap : quitter';
       this.previewModel.show(
@@ -589,16 +595,16 @@ export class GroundDefenseUI {
             b: [WALL_SEGMENT / 2, 0],
           } as GroundModelStructure),
         {
-          x: (a[0] + b[0]) / 2,
+          x: (start[0] + end[0]) / 2,
           y: 0,
-          z: (a[1] + b[1]) / 2,
+          z: (start[1] + end[1]) / 2,
           angle: -Math.atan2(heading[1], heading[0]),
         },
         true,
       );
       return;
     }
-    const c = (this.candidate = groundPlacement({
+    const candidate = (this.candidate = groundPlacement({
       anchor: this.anchor,
       foot: this.foot(),
       aim: this.aim?.(),
@@ -609,32 +615,42 @@ export class GroundDefenseUI {
       castor: !!this.builder(),
     }));
     this.status.textContent =
-      c.error ||
+      candidate.error ||
       (this.busy
         ? 'Envoi…'
-        : `${this.anchor ? 'Clic pour terminer' : ['sticky', 'barricade'].includes(this.mode) ? 'Clic pour commencer' : 'Clic'} · ${this.mode === 'repair' ? 'Réparer' : this.mode === 'remove' ? 'Enlever' : 'Poser'} · ${c.price} $ · Échap : quitter`);
-    this.status.disabled = !!c.error || this.busy;
-    if (!c.center) return;
-    const cmd = c.command as PreviewCommand | undefined;
+        : `${this.anchor ? 'Clic pour terminer' : ['sticky', 'barricade'].includes(this.mode) ? 'Clic pour commencer' : 'Clic'} · ${this.mode === 'repair' ? 'Réparer' : this.mode === 'remove' ? 'Enlever' : 'Poser'} · ${candidate.price} $ · Échap : quitter`);
+    this.status.disabled = !!candidate.error || this.busy;
+    if (!candidate.center) return;
+    const cmd = candidate.command as PreviewCommand | undefined;
     const target = (cmd?.id &&
       snap!.groundDefense.structures.find((structure) => structure.id === cmd.id)) as
       GroundStructure | undefined;
     const kind = target?.kind || this.mode;
     if (['repair', 'remove'].includes(kind)) return;
     const shape = target || cmd;
-    const a = shape?.a || c.center!;
-    const b = shape?.b || (['barricade', 'sticky'].includes(kind) ? [a[0] + 0.024, a[1]] : null);
-    const position = target?.position || (b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : c.center!);
-    const length = b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
-    const angle = b ? -Math.atan2(b[1] - a[1], b[0] - a[0]) : shape?.angle || 0;
+    const shapeStart = shape?.a || candidate.center!;
+    const shapeEnd =
+      shape?.b ||
+      (['barricade', 'sticky'].includes(kind) ? [shapeStart[0] + 0.024, shapeStart[1]] : null);
+    const position =
+      target?.position ||
+      (shapeEnd
+        ? [(shapeStart[0] + shapeEnd[0]) / 2, (shapeStart[1] + shapeEnd[1]) / 2]
+        : candidate.center!);
+    const length = shapeEnd
+      ? Math.hypot(shapeEnd[0] - shapeStart[0], shapeEnd[1] - shapeStart[1])
+      : 0;
+    const angle = shapeEnd
+      ? -Math.atan2(shapeEnd[1] - shapeStart[1], shapeEnd[0] - shapeStart[0])
+      : shape?.angle || 0;
     const previewKey = kind + ':' + length.toFixed(4);
     this.previewModel.show(
       previewKey,
       () => this.modelOf(kind, length, target?.radius),
       { x: position[0], y: 0, z: position[1], angle },
-      !c.error,
+      !candidate.error,
     );
-    if (c.startOnly) {
+    if (candidate.startOnly) {
       this.status.textContent = 'Clic : fixer le début · Échap : quitter';
       this.status.disabled = this.busy;
     }
@@ -660,18 +676,18 @@ export class GroundDefenseUI {
     length: number;
     angle: number;
   } {
-    const { a, b } = command;
-    if (!b) return { position: a, length: 0, angle: command.angle || 0 };
+    const { a: start, b: end } = command;
+    if (!end) return { position: start, length: 0, angle: command.angle || 0 };
     return {
-      position: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
-      length: Math.hypot(b[0] - a[0], b[1] - a[1]),
-      angle: -Math.atan2(b[1] - a[1], b[0] - a[0]),
+      position: [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2],
+      length: Math.hypot(end[0] - start[0], end[1] - start[1]),
+      angle: -Math.atan2(end[1] - start[1], end[0] - start[0]),
     };
   }
   // Castor volant: see-through preview where the construction will land,
   // straight below the helicopter and turned like it, with a vertical guide.
   updateAirdrop(builder: CastorBuilder, snap: UISnapshot): void {
-    const c = (this.candidate = airdropPlacement({
+    const candidate = (this.candidate = airdropPlacement({
       builder,
       mode: this.mode,
       defense: snap.groundDefense,
@@ -680,21 +696,22 @@ export class GroundDefenseUI {
     const verb =
       this.mode === 'repair' ? 'Réparer' : this.mode === 'remove' ? 'Enlever' : 'Larguer';
     this.status.textContent =
-      c.error || (this.busy ? 'Envoi…' : `Clic · ${verb} · ${c.price} $ · Échap : quitter`);
-    this.status.disabled = !!c.error || this.busy;
-    if (!Number.isFinite(c.landingY)) return;
+      candidate.error ||
+      (this.busy ? 'Envoi…' : `Clic · ${verb} · ${candidate.price} $ · Échap : quitter`);
+    this.status.disabled = !!candidate.error || this.busy;
+    if (!Number.isFinite(candidate.landingY)) return;
     const line = this.dropLine;
     line.position.set(builder.x, builder.y, builder.z);
-    line.scale.set(1, Math.max(1e-4, builder.y - c.landingY!), 1);
-    line.visible = builder.y > c.landingY!;
-    const cmd = c.command as PreviewCommand | undefined;
+    line.scale.set(1, Math.max(1e-4, builder.y - candidate.landingY!), 1);
+    line.visible = builder.y > candidate.landingY!;
+    const cmd = candidate.command as PreviewCommand | undefined;
     if (cmd?.action !== 'build') return;
     const shape = GroundDefenseUI.shapeOf(cmd as CommandShape);
     this.previewModel.show(
       'air:' + cmd.kind + ':' + shape.length.toFixed(4),
       () => this.modelOf(cmd.kind!, shape.length),
-      { x: shape.position[0], y: c.landingY!, z: shape.position[1], angle: shape.angle },
-      !c.error,
+      { x: shape.position[0], y: candidate.landingY!, z: shape.position[1], angle: shape.angle },
+      !candidate.error,
     );
   }
   // Constructions dropped by a Castor volant, falling until the server builds them.
@@ -728,9 +745,9 @@ export class GroundDefenseUI {
   // brick count only grows by whole bricks, so bricks appear one at a time and
   // the instanced preview is rebuilt only when a brick is added.
   showTrail(castor: GroundCastor): number {
-    const a = this.trailAnchor!,
-      b = castor.rear;
-    const length = Math.min(TRAIL_MAX, Math.hypot(b[0] - a[0], b[1] - a[1]));
+    const anchor = this.trailAnchor!,
+      rear = castor.rear;
+    const length = Math.min(TRAIL_MAX, Math.hypot(rear[0] - anchor[0], rear[1] - anchor[1]));
     const bricks =
       this.mode === 'barricade' ? Math.floor((length + 1e-9) / HALF_BRICK) : trailBricks(length);
     if (!bricks) {
@@ -738,8 +755,8 @@ export class GroundDefenseUI {
       return 0;
     }
     const shown = bricks * (this.mode === 'barricade' ? HALF_BRICK : BRICK_PITCH);
-    const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const end = [a[0] + Math.cos(angle) * shown, a[1] + Math.sin(angle) * shown];
+    const angle = Math.atan2(rear[1] - anchor[1], rear[0] - anchor[0]);
+    const end = [anchor[0] + Math.cos(angle) * shown, anchor[1] + Math.sin(angle) * shown];
     this.previewModel.show(
       'trail:' + this.mode + ':' + bricks,
       () =>
@@ -751,7 +768,7 @@ export class GroundDefenseUI {
           a: [-shown / 2, 0],
           b: [shown / 2, 0],
         } as unknown as GroundModelStructure),
-      { x: (a[0] + end[0]) / 2, y: 0, z: (a[1] + end[1]) / 2, angle: -angle },
+      { x: (anchor[0] + end[0]) / 2, y: 0, z: (anchor[1] + end[1]) / 2, angle: -angle },
       true,
     );
     return lengthPrice(this.mode, length);
@@ -842,8 +859,12 @@ export class GroundDefenseUI {
     const sounds: GatlingSound[] = [];
     for (const [id, model] of this.sentries) {
       if (!model.spinState || !(now < (model.fireUntil || 0))) continue;
-      const p = model.container.position;
-      const position = { x: p.x, y: p.y + GATLING_MUZZLE_HEIGHT, z: p.z };
+      const containerPosition = model.container.position;
+      const position = {
+        x: containerPosition.x,
+        y: containerPosition.y + GATLING_MUZZLE_HEIGHT,
+        z: containerPosition.z,
+      };
       const spin = Math.min(1, model.spinState.speed / GATLING_MAX_SPIN);
       sounds.push({
         key: 'gatling-' + id,
@@ -855,7 +876,7 @@ export class GroundDefenseUI {
           : 0,
       });
     }
-    return sounds.sort((a, b) => a.distance - b.distance).slice(0, limit);
+    return sounds.sort((first, second) => first.distance - second.distance).slice(0, limit);
   }
   // World position and direction of a turret's real muzzle, and recoil kick.
   sentryShot(
@@ -916,7 +937,9 @@ export class GroundDefenseUI {
       existing.container.rotation.y = structure.angle || 0;
       retained.set(String(structure.id), existing);
     }
-    const keep = new Set<THREE.Object3D>([...retained.values()].map((s) => s.container));
+    const keep = new Set<THREE.Object3D>(
+      [...retained.values()].map((retainedModel) => retainedModel.container),
+    );
     this.sentries = retained;
     for (const child of [...this.models.children]) {
       if (keep.has(child)) continue;
@@ -948,32 +971,42 @@ export class GroundDefenseUI {
     ctx: CanvasRenderingContext2D,
     defense: { structures?: readonly GroundStructure[] } | null | undefined,
   ): void {
-    for (const s of defense?.structures || []) {
-      if (s.kind === 'antitank') {
+    for (const structure of defense?.structures || []) {
+      if (structure.kind === 'antitank') {
         ctx.fillStyle = '#9eb9a0';
-        ctx.fillRect(108 + s.position![0] / 0.04, 108 + (s.position![1] / 0.04) * 0.88, 7, 7);
-      } else if (isTurret(s.kind)) {
-        ctx.fillStyle = s.ammo! > 0 ? '#a0c89b' : '#6e6660';
-        ctx.fillRect(108 + s.position![0] / 0.04, 108 + (s.position![1] / 0.04) * 0.88, 5, 5);
-      } else if (s.kind === 'sugar') {
+        ctx.fillRect(
+          108 + structure.position![0] / 0.04,
+          108 + (structure.position![1] / 0.04) * 0.88,
+          7,
+          7,
+        );
+      } else if (isTurret(structure.kind)) {
+        ctx.fillStyle = structure.ammo! > 0 ? '#a0c89b' : '#6e6660';
+        ctx.fillRect(
+          108 + structure.position![0] / 0.04,
+          108 + (structure.position![1] / 0.04) * 0.88,
+          5,
+          5,
+        );
+      } else if (structure.kind === 'sugar') {
         ctx.strokeStyle = '#e9d487bb';
         ctx.beginPath();
         ctx.ellipse(
-          110 + s.position![0] / 0.04,
-          110 + (s.position![1] / 0.04) * 0.88,
-          s.radius! / 0.04,
-          (s.radius! / 0.04) * 0.88,
+          110 + structure.position![0] / 0.04,
+          110 + (structure.position![1] / 0.04) * 0.88,
+          structure.radius! / 0.04,
+          (structure.radius! / 0.04) * 0.88,
           0,
           0,
           Math.PI * 2,
         );
         ctx.stroke();
       } else {
-        ctx.strokeStyle = s.kind === 'sticky' ? '#dccda8' : '#bca17a';
-        ctx.lineWidth = s.kind === 'sticky' ? 2 : 3;
+        ctx.strokeStyle = structure.kind === 'sticky' ? '#dccda8' : '#bca17a';
+        ctx.lineWidth = structure.kind === 'sticky' ? 2 : 3;
         ctx.beginPath();
-        ctx.moveTo(110 + s.a![0] / 0.04, 110 + (s.a![1] / 0.04) * 0.88);
-        ctx.lineTo(110 + s.b![0] / 0.04, 110 + (s.b![1] / 0.04) * 0.88);
+        ctx.moveTo(110 + structure.a![0] / 0.04, 110 + (structure.a![1] / 0.04) * 0.88);
+        ctx.lineTo(110 + structure.b![0] / 0.04, 110 + (structure.b![1] / 0.04) * 0.88);
         ctx.stroke();
         ctx.lineWidth = 1;
       }

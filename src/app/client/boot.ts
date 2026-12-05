@@ -75,8 +75,8 @@ try {
       renderer.setSize(innerWidth, innerHeight, false);
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
-      const t = ms / 1000,
-        angle = t * 1.1;
+      const seconds = ms / 1000,
+        angle = seconds * 1.1;
       if (exit) {
         const progress = Math.min(1, Math.max(0, (ms - exit.at) / 1400));
         const turn = Math.min(1, progress / 0.3);
@@ -99,9 +99,9 @@ try {
           Math.sin(angle * 2) * 0.5,
         );
         fly.container.rotation.set(
-          0.12 * Math.sin(t),
+          0.12 * Math.sin(seconds),
           -Math.PI / 2 - angle,
-          0.15 * Math.sin(t * 2),
+          0.15 * Math.sin(seconds * 2),
         );
       }
       fly.animate(ms);
@@ -120,7 +120,8 @@ try {
   const module = (await import('./client.ts')) as { homeReady: Promise<unknown> };
   await module.homeReady;
   const deadline = performance.now() + 30000;
-  while (pending > 0 && performance.now() < deadline) await new Promise((r) => setTimeout(r, 30));
+  while (pending > 0 && performance.now() < deadline)
+    await new Promise((resolve) => setTimeout(resolve, 30));
   if (pending || failed.length) throw Error('Certaines ressources n’ont pas pu être chargées.');
   manager.itemStart = start;
   manager.itemEnd = end;

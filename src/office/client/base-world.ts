@@ -71,8 +71,8 @@ export function createBaseWorld(ctx: BaseWorldContext) {
           event.origin !== ctx.id &&
           Date.now() + ctx.clockOffset - event.at < 1000
         ) {
-          const p = baseWorld(event);
-          ctx.sound.play('stamp', { ...p, y: p.y + 1.3 }, { ref: 8 });
+          const position = baseWorld(event);
+          ctx.sound.play('stamp', { ...position, y: position.y + 1.3 }, { ref: 8 });
         }
       }
     const body = ctx.selfBase();
@@ -97,8 +97,8 @@ export function createBaseWorld(ctx: BaseWorldContext) {
       const impact = stepWalker(body, deltaSeconds, ctx.walkers());
       // Off the edge of Saint Pierre's cloud: the fall leads back into the office,
       // above the base (src/office/sky-passage.ts).
-      const w = baseWorld(body),
-        fall = { x: w.x, y: body.y, z: w.z };
+      const worldPosition = baseWorld(body),
+        fall = { x: worldPosition.x, y: body.y, z: worldPosition.z };
       if (
         skyPassage(fromY, fall, null, OFFICE_LAYOUT.bounds, {
           x: OFFICE_LAYOUT.base.originX,
@@ -121,20 +121,23 @@ export function createBaseWorld(ctx: BaseWorldContext) {
     for (const body of walkersOf(ctx.clientWorld, OnDeck)) {
       if (body.gone || (body.entity === ctx.id && ctx.localPlayer.turret >= 0)) continue;
       active.add(body.entity);
-      let g = ctx.basePeople.get(body.entity!);
-      if (!g) {
-        g = ctx.makeWalker(body.entity!, WALK_WORLDS.office);
-        ctx.scene.add(g);
-        ctx.basePeople.set(body.entity!, g);
-        const w = baseWorld(body);
-        g.position.set(w.x, w.y, w.z);
-        g.rotation.y = ctx.walkerYaw(WALK_WORLDS.office, body.face);
+      let model = ctx.basePeople.get(body.entity!);
+      if (!model) {
+        model = ctx.makeWalker(body.entity!, WALK_WORLDS.office);
+        ctx.scene.add(model);
+        ctx.basePeople.set(body.entity!, model);
+        const worldPosition = baseWorld(body);
+        model.position.set(worldPosition.x, worldPosition.y, worldPosition.z);
+        model.rotation.y = ctx.walkerYaw(WALK_WORLDS.office, body.face);
       }
-      const w = baseWorld(body);
-      g.position.lerp(new THREE.Vector3(w.x, w.y, w.z), 1 - Math.exp(-20 * deltaSeconds));
+      const bodyPosition = baseWorld(body);
+      model.position.lerp(
+        new THREE.Vector3(bodyPosition.x, bodyPosition.y, bodyPosition.z),
+        1 - Math.exp(-20 * deltaSeconds),
+      );
       // Our own body is simulated every frame: its height is not eased, so a jump keeps its apex.
-      if (body.entity === ctx.id) g.position.y = w.y;
-      if (!g.userData.chute) {
+      if (body.entity === ctx.id) model.position.y = bodyPosition.y;
+      if (!model.userData.chute) {
         const chute = new THREE.Group();
         const canopy = new THREE.Mesh(
           new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -153,18 +156,18 @@ export function createBaseWorld(ctx: BaseWorldContext) {
             );
             chute.add(rope);
           }
-        g.add(chute);
-        g.userData.chute = chute;
+        model.add(chute);
+        model.userData.chute = chute;
       }
-      g.userData.chute.visible = !!body.parachute;
+      model.userData.chute.visible = !!body.parachute;
       // The facing snaps to the input; the model turns toward it smoothly.
-      const speed = ctx.poseWalker(g, body, deltaSeconds, {
+      const speed = ctx.poseWalker(model, body, deltaSeconds, {
         falling: body.grounded === false,
         parachute: !!body.parachute,
         vy: (body.vy || 0) / MAP.ratio,
       });
       if (!ctx.localPlayer.respawnAt)
-        ctx.walkerSteps(body, speed, w, 'base-step:' + body.entity, 7);
+        ctx.walkerSteps(body, speed, bodyPosition, 'base-step:' + body.entity, 7);
     }
     for (const [id, basePerson] of ctx.basePeople)
       if (!active.has(id)) {
@@ -178,9 +181,9 @@ export function createBaseWorld(ctx: BaseWorldContext) {
       !ctx.localPlayer.vehicle &&
       ctx.localPlayer.turret < 0
     ) {
-      const g = ctx.basePeople.get(ctx.id),
-        w = g?.position || baseWorld(body);
-      ctx.groundCamera(ctx.camera, w, deltaSeconds);
+      const model = ctx.basePeople.get(ctx.id),
+        worldPosition = model?.position || baseWorld(body);
+      ctx.groundCamera(ctx.camera, worldPosition, deltaSeconds);
       ctx.renderPaper();
     }
     ctx.updateAimedPost();

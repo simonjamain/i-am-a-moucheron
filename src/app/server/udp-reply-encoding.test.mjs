@@ -76,7 +76,7 @@ const session = new GameSession(
       executions++;
       return body;
     },
-    player: () => ({ r: {}, p: { life: 'alive', mode: 'foot' } }),
+    player: () => ({ room: {}, player: { life: 'alive', mode: 'foot' } }),
     state: () => ({ ...body.snapshot }),
   },
   { send: (packet) => packets.push(packet), now: () => 100000, close() {} },

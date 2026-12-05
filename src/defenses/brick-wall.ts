@@ -51,13 +51,13 @@ export function brickLayout(length: number): BrickPlacement[] {
   const span = wallLength(length);
   const bricks: BrickPlacement[] = [];
   for (let row = 0; row < WALL_ROWS; row++) {
-    for (let x = 0, i = 0; x < span - 1e-9; i++) {
+    for (let x = 0, brickIndex = 0; x < span - 1e-9; brickIndex++) {
       const width = Math.min(BRICK_PITCH, span - x);
       bricks.push({
         x: x + width / 2 - length / 2 + row * HALF_BRICK,
         y: row * BRICK_ROW,
         width: width - 0.0002,
-        color: (i + row * 2) % 4,
+        color: (brickIndex + row * 2) % 4,
       });
       x += width;
     }
@@ -66,13 +66,13 @@ export function brickLayout(length: number): BrickPlacement[] {
 }
 const brickMaterials = new WeakMap<object, THREE.MeshLambertMaterial>();
 function brickMaterial(THREE: Three): THREE.MeshLambertMaterial {
-  let m = brickMaterials.get(THREE);
-  if (!m) {
-    m = new THREE.MeshLambertMaterial();
-    m.userData.sharedMaterial = true;
-    brickMaterials.set(THREE, m);
+  let materials = brickMaterials.get(THREE);
+  if (!materials) {
+    materials = new THREE.MeshLambertMaterial();
+    materials.userData.sharedMaterial = true;
+    brickMaterials.set(THREE, materials);
   }
-  return m;
+  return materials;
 }
 
 export function createBrickWall(
@@ -84,12 +84,12 @@ export function createBrickWall(
   const mesh = new THREE.InstancedMesh(brickGeometry(THREE), brickMaterial(THREE), bricks.length);
   const transform = new THREE.Object3D();
   const palette = ['#cc4938', '#e5b63e', '#417dab', '#609254'];
-  bricks.forEach((brick, i) => {
+  bricks.forEach((brick, brickIndex) => {
     transform.position.set(brick.x, brick.y, 0);
     transform.scale.set(brick.width, BRICK_HEIGHT, BRICK_DEPTH);
     transform.updateMatrix();
-    mesh.setMatrixAt(i, transform.matrix);
-    mesh.setColorAt(i, new THREE.Color(palette[brick.color]));
+    mesh.setMatrixAt(brickIndex, transform.matrix);
+    mesh.setColorAt(brickIndex, new THREE.Color(palette[brick.color]));
   });
   mesh.position.set(
     (structure.a[0] + structure.b[0]) / 2,

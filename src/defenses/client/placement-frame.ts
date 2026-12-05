@@ -49,11 +49,11 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
     ctx.ghost.visible = false;
   }
   function cameraPlacement(reach: number) {
-    const b = ctx.selfBase();
+    const base = ctx.selfBase();
     return (
-      b &&
+      base &&
       aimPlacement(
-        baseWorld(b),
+        baseWorld(base),
         ctx.camera.position,
         ctx.camera.getWorldDirection(new THREE.Vector3()),
         reach,
@@ -72,20 +72,20 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
       cancelPlacement();
       return;
     }
-    const w = { ...baseWorld(body), face: body.face };
+    const world = { ...baseWorld(body), face: body.face };
     const reach = PLACEMENT_REACH;
-    const p = reachClampedPlacement(
-        w,
+    const placement = reachClampedPlacement(
+        world,
         ctx.camera.position,
         ctx.camera.getWorldDirection(new THREE.Vector3()),
         reach * PLACEMENT_PREVIEW_FRACTION,
-        (origin, direction) => aimPlacement(w, origin, direction, reach),
+        (origin, direction) => aimPlacement(world, origin, direction, reach),
         (x, y, z) => new THREE.Vector3(x, y, z),
       ),
       candidate =
-        body.grounded !== false && p
+        body.grounded !== false && placement
           ? supportedPlacement(
-              { ...p, angle: placementFacing(w, p) },
+              { ...placement, angle: placementFacing(world, placement) },
               ctx.solids(),
               [
                 ...ctx.stations,
@@ -102,13 +102,14 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
             )
           : null;
     ctx.placementCandidate = candidate;
-    ctx.ghost.visible = !!p;
-    if (p) ctx.ghost.rotation.y = candidate?.angle ?? placementFacing(w, p);
-    if (p)
+    ctx.ghost.visible = !!placement;
+    if (placement) ctx.ghost.rotation.y = candidate?.angle ?? placementFacing(world, placement);
+    if (placement)
       ctx.ghost.position.set(
-        p.x,
-        (candidate?.y ?? w.y) + (VEHICLES[ctx.placementKind as keyof typeof VEHICLES]?.gear || 0),
-        p.z,
+        placement.x,
+        (candidate?.y ?? world.y) +
+          (VEHICLES[ctx.placementKind as keyof typeof VEHICLES]?.gear || 0),
+        placement.z,
       );
     ctx.ghost.traverse((part) => {
       const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;

@@ -29,11 +29,11 @@ export const MIN_SPAWN_DISTANCE = 3;
 // Portals describe the decorative vent/hole, not the first living position.
 export const VISIBLE_SPAWN_INSET = 0.04;
 export function portalExit(portal: readonly number[]): RoutePoint {
-  const p = [...portal];
-  if (Math.abs(p[0]) > 4) p[0] -= Math.sign(p[0]) * VISIBLE_SPAWN_INSET;
-  else if (p[2] < -3.4) p[2] += VISIBLE_SPAWN_INSET;
-  else if (p[2] > 3.4) p[2] -= VISIBLE_SPAWN_INSET;
-  return p;
+  const point = [...portal];
+  if (Math.abs(point[0]) > 4) point[0] -= Math.sign(point[0]) * VISIBLE_SPAWN_INSET;
+  else if (point[2] < -3.4) point[2] += VISIBLE_SPAWN_INSET;
+  else if (point[2] > 3.4) point[2] -= VISIBLE_SPAWN_INSET;
+  return point;
 }
 // Vents and floor holes of the active layout (live view, see layouts.js).
 export const PORTALS = {
@@ -49,7 +49,7 @@ const routeCache = new Map<string, EnemyRoute>();
 // Flight path from a vent: the layout's own course. Flight routes stay below the
 // cloud layer (OFFICE_CLOUD_TOP): swarms remain readable, never veiled.
 function airPoints(portal: number): RoutePoint[] {
-  const course: RoutePoint[] = activeLayout().airRoutes[portal].map((p) => [...p]);
+  const course: RoutePoint[] = activeLayout().airRoutes[portal].map((point) => [...point]);
   course[0] = portalExit(course[0]);
   return liftOverFurniture(course);
 }
@@ -70,14 +70,18 @@ function liftOverFurniture(points: RoutePoint[]): RoutePoint[] {
 const SEGMENT_SAMPLES = 48;
 function sampleRoute(points: RoutePoint[], portal: number): EnemyRoute {
   const samples: RouteSample[] = [{ p: points[0], distance: 0 }];
-  for (let i = 0; i < points.length - 1; i++) {
-    const b = points[i],
-      c = points[i + 1];
-    for (let n = 1; n <= SEGMENT_SAMPLES; n++) {
-      const t = n / SEGMENT_SAMPLES;
-      const p = b.map((v, j) => v + (c[j] - v) * t);
+  for (let pointIndex = 0; pointIndex < points.length - 1; pointIndex++) {
+    const from = points[pointIndex],
+      to = points[pointIndex + 1];
+    for (let sampleIndex = 1; sampleIndex <= SEGMENT_SAMPLES; sampleIndex++) {
+      const fraction = sampleIndex / SEGMENT_SAMPLES;
+      const point = from.map((coordinate, axis) => coordinate + (to[axis] - coordinate) * fraction);
       const prev = samples.at(-1)!;
-      samples.push({ p, distance: prev.distance + Math.hypot(...p.map((v, j) => v - prev.p[j])) });
+      samples.push({
+        p: point,
+        distance:
+          prev.distance + Math.hypot(...point.map((coordinate, axis) => coordinate - prev.p[axis])),
+      });
     }
   }
   return { samples, length: samples.at(-1)!.distance, portal, points };
@@ -91,9 +95,11 @@ function joinCorridor(start: readonly number[]): { portal: number; points: Route
     const points = airPoints(portal),
       { samples } = sampleRoute(points, portal);
     for (let sampleIndex = 1; sampleIndex < samples.length; sampleIndex++) {
-      const d = Math.hypot(...samples[sampleIndex].p.map((v, j) => v - start[j]));
-      if (!best || d < best.d)
-        best = { d, portal, points, k: sampleIndex, p: samples[sampleIndex].p };
+      const distanceFromStart = Math.hypot(
+        ...samples[sampleIndex].p.map((coordinate, axis) => coordinate - start[axis]),
+      );
+      if (!best || distanceFromStart < best.d)
+        best = { d: distanceFromStart, portal, points, k: sampleIndex, p: samples[sampleIndex].p };
     }
   }
   const segment = Math.ceil(best!.k / SEGMENT_SAMPLES) - 1;
@@ -140,16 +146,16 @@ export function enemyRoute(enemy: RouteEnemy): EnemyRoute {
       floor ||
       (floorPath(start, [layout.groundGoal[0], 0.0007, layout.groundGoal[1]]) as RoutePoint[]);
     points[0] = start;
-    points.push(...layout.groundFinish.map((p) => [...p]));
+    points.push(...layout.groundFinish.map((point) => [...point]));
   } else points = airPoints(portal);
   const route = sampleRoute(points, portal);
   if (routeCache.size > 256) routeCache.delete(routeCache.keys().next().value!);
   routeCache.set(key, route);
   return route;
 }
-export function enemyRoutePosition(enemy: RouteEnemy, u: number): RoutePoint {
+export function enemyRoutePosition(enemy: RouteEnemy, progress: number): RoutePoint {
   const route = enemyRoute(enemy),
-    distance = Math.max(0, Math.min(1, u)) * route.length;
+    distance = Math.max(0, Math.min(1, progress)) * route.length;
   let lo = 1,
     hi = route.samples.length - 1;
   while (lo < hi) {
@@ -157,10 +163,10 @@ export function enemyRoutePosition(enemy: RouteEnemy, u: number): RoutePoint {
     if (route.samples[mid].distance < distance) lo = mid + 1;
     else hi = mid;
   }
-  const a = route.samples[lo - 1],
-    b = route.samples[lo],
-    t = (distance - a.distance) / Math.max(1e-12, b.distance - a.distance);
-  return a.p.map((v, j) => v + (b.p[j] - v) * t);
+  const before = route.samples[lo - 1],
+    after = route.samples[lo],
+    fraction = (distance - before.distance) / Math.max(1e-12, after.distance - before.distance);
+  return before.p.map((coordinate, axis) => coordinate + (after.p[axis] - coordinate) * fraction);
 }
 export function routeDuration(enemy: RouteEnemy): number {
   const speed = enemy.travelSpeed ?? enemy.speedMps;

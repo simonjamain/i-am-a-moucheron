@@ -60,12 +60,12 @@ const GROUND_MODELS: Readonly<Record<string, ModelMaker>> = {
       if (offset > 0) fold.rotation.x = -0.55;
       group.add(fold);
     }
-    for (let i = 0; i < 6; i++) {
+    for (let index = 0; index < 6; index++) {
       const grain = new THREE.Mesh(
         new THREE.BoxGeometry(0.002, 0.002, 0.002),
         new THREE.MeshBasicMaterial({ color: '#faf9ed' }),
       );
-      grain.position.set(-0.015 + (i % 3) * 0.009, 0.003, 0.02 + Math.floor(i / 3) * 0.006);
+      grain.position.set(-0.015 + (index % 3) * 0.009, 0.003, 0.02 + Math.floor(index / 3) * 0.006);
       group.add(grain);
     }
     const ring = new THREE.Mesh(

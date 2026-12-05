@@ -87,7 +87,7 @@ export class DamageMeter {
     const before = this.hits.length;
     this.hits = this.hits.filter((hit) => now - hit.at <= DAMAGE_WINDOW_S);
     if (this.hits.length !== before) changed = true;
-    this.total = this.hits.reduce((n, h) => n + h.amount, 0);
+    this.total = this.hits.reduce((sum, hit) => sum + hit.amount, 0);
     return changed;
   }
 }
@@ -241,8 +241,8 @@ export class DebugTools {
   async press(): Promise<void> {
     if (!this.kind || !this.type || this.busy) return;
     this.render();
-    const p = this.target;
-    if (!p) return;
+    const target = this.target;
+    if (!target) return;
     const camera = this.options.camera.getWorldPosition(new this.THREE.Vector3());
     this.busy = true;
     try {
@@ -250,9 +250,9 @@ export class DebugTools {
         action: 'place',
         kind: this.kind,
         type: this.type,
-        p: [p.x, p.y, p.z],
+        p: [target.x, target.y, target.z],
         // A dummy faces the player who placed it.
-        dir: [camera.x - p.x, camera.z - p.z],
+        dir: [camera.x - target.x, camera.z - target.z],
       });
     } finally {
       this.busy = false;
@@ -296,19 +296,19 @@ export class DebugTools {
     if (meshes.length) {
       const segments: number[] = [];
       for (const mesh of meshes) {
-        for (let i = 0; i < mesh.length; i += 9)
-          for (const [a, b] of [
+        for (let triangleStart = 0; triangleStart < mesh.length; triangleStart += 9)
+          for (const [fromVertex, toVertex] of [
             [0, 3],
             [3, 6],
             [6, 0],
           ])
             segments.push(
-              mesh[i + a],
-              mesh[i + a + 1],
-              mesh[i + a + 2],
-              mesh[i + b],
-              mesh[i + b + 1],
-              mesh[i + b + 2],
+              mesh[triangleStart + fromVertex],
+              mesh[triangleStart + fromVertex + 1],
+              mesh[triangleStart + fromVertex + 2],
+              mesh[triangleStart + toVertex],
+              mesh[triangleStart + toVertex + 1],
+              mesh[triangleStart + toVertex + 2],
             );
       }
       const geometry = new THREE.BufferGeometry();
@@ -337,18 +337,18 @@ export class DebugTools {
     const size = new THREE.Vector3(),
       centre = new THREE.Vector3(),
       matrix = new THREE.Matrix4();
-    boxes.forEach((box, i) => {
+    boxes.forEach((box, boxIndex) => {
       box.getSize(size).max(new THREE.Vector3(1e-4, 1e-4, 1e-4));
       box.getCenter(centre);
-      faces.setMatrixAt(i, matrix.makeScale(size.x, size.y, size.z).setPosition(centre));
+      faces.setMatrixAt(boxIndex, matrix.makeScale(size.x, size.y, size.z).setPosition(centre));
       const x = [box.min.x, box.max.x],
         y = [box.min.y, box.max.y],
         z = [box.min.z, box.max.z];
-      for (const j of [0, 1])
-        for (const k of [0, 1]) {
-          corners.push(x[0], y[j], z[k], x[1], y[j], z[k]);
-          corners.push(x[j], y[0], z[k], x[j], y[1], z[k]);
-          corners.push(x[j], y[k], z[0], x[j], y[k], z[1]);
+      for (const first of [0, 1])
+        for (const second of [0, 1]) {
+          corners.push(x[0], y[first], z[second], x[1], y[first], z[second]);
+          corners.push(x[first], y[0], z[second], x[first], y[1], z[second]);
+          corners.push(x[first], y[second], z[0], x[first], y[second], z[1]);
         }
     });
     faces.instanceMatrix.needsUpdate = true;
@@ -358,10 +358,10 @@ export class DebugTools {
       geometry,
       new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }),
     );
-    for (const o of [faces, edges]) {
-      o.userData.projectileSolid = false;
-      o.frustumCulled = false;
-      o.renderOrder = 10;
+    for (const object of [faces, edges]) {
+      object.userData.projectileSolid = false;
+      object.frustumCulled = false;
+      object.renderOrder = 10;
     }
     this.colliders.add(faces, edges);
   }
@@ -370,9 +370,19 @@ export class DebugTools {
   showRanges(structures: readonly Structure[] | undefined, enabled: boolean): void {
     const THREE = this.THREE,
       list = enabled
-        ? (structures || []).filter((s) => ['sentry', 'gatling', 'sugar'].includes(s.kind))
+        ? (structures || []).filter((structure) =>
+            ['sentry', 'gatling', 'sugar'].includes(structure.kind),
+          )
         : [];
-    const key = JSON.stringify(list.map((s) => [s.kind, s.id, s.position, s.y, s.radius]));
+    const key = JSON.stringify(
+      list.map((structure) => [
+        structure.kind,
+        structure.id,
+        structure.position,
+        structure.y,
+        structure.radius,
+      ]),
+    );
     if (key === this.rangeKey) return;
     this.rangeKey = key;
     for (const child of [...this.ranges.children]) {
@@ -381,18 +391,18 @@ export class DebugTools {
       mesh.geometry?.dispose();
       (mesh.material as THREE.Material)?.dispose();
     }
-    for (const s of list) {
-      if (!s.position) continue;
-      const sentry = s.kind === 'sentry' || s.kind === 'gatling',
-        radius = sentry ? this.options.sentryRange : s.radius || 0,
+    for (const structure of list) {
+      if (!structure.position) continue;
+      const sentry = structure.kind === 'sentry' || structure.kind === 'gatling',
+        radius = sentry ? this.options.sentryRange : structure.radius || 0,
         color = sentry ? 0xff8a3d : 0xe9d487,
-        y = s.y || 0;
+        y = structure.y || 0;
       if (!(radius > 0)) continue;
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(radius * 0.985, radius, 96).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false }),
       );
-      ring.position.set(s.position[0], y + 0.0015, s.position[1]);
+      ring.position.set(structure.position[0], y + 0.0015, structure.position[1]);
       ring.userData.projectileSolid = false;
       this.ranges.add(ring);
       if (sentry) {
@@ -407,7 +417,7 @@ export class DebugTools {
             side: THREE.DoubleSide,
           }),
         );
-        bubble.position.set(s.position[0], y + 0.025, s.position[1]);
+        bubble.position.set(structure.position[0], y + 0.025, structure.position[1]);
         bubble.userData.projectileSolid = false;
         this.ranges.add(bubble);
       }
@@ -441,10 +451,11 @@ export class DebugTools {
           ? '−' + formatDamage(label.meter.last) + '|'
           : profile.name + '|';
       if (text !== label.text) this.drawLabel(label, text);
-      const u = model.userData,
+      const userData = model.userData,
         top =
-          (u.hitEllipsoid ? u.hitEllipsoid[1] + (u.hitCentre?.[1] || 0) : u.sphereRadius || 1) *
-          Math.abs(model.scale.y);
+          (userData.hitEllipsoid
+            ? userData.hitEllipsoid[1] + (userData.hitCentre?.[1] || 0)
+            : userData.sphereRadius || 1) * Math.abs(model.scale.y);
       label.sprite.position.copy(model.position).y += top * 1.6 + 0.004;
     }
     for (const [index, label] of this.labels)
@@ -473,30 +484,30 @@ export class DebugTools {
   drawLabel(label: Label, text: string): void {
     label.text = text;
     const [main, sub] = text.split('|');
-    const g = label.canvas.getContext('2d');
-    if (!g) return;
-    g.clearRect(0, 0, 256, 128);
-    g.textAlign = 'center';
-    g.lineJoin = 'round';
+    const drawing = label.canvas.getContext('2d');
+    if (!drawing) return;
+    drawing.clearRect(0, 0, 256, 128);
+    drawing.textAlign = 'center';
+    drawing.lineJoin = 'round';
     // Largest size (64 px) that fits the label's width.
     const fit = (weight: number, size: number, text: string): void => {
-      g.font = `${weight} ${size}px system-ui, sans-serif`;
-      const width = g.measureText(text).width;
+      drawing.font = `${weight} ${size}px system-ui, sans-serif`;
+      const width = drawing.measureText(text).width;
       if (width > 236)
-        g.font = `${weight} ${Math.floor((size * 236) / width)}px system-ui, sans-serif`;
+        drawing.font = `${weight} ${Math.floor((size * 236) / width)}px system-ui, sans-serif`;
     };
     fit(800, 64, main);
-    g.lineWidth = 8;
-    g.strokeStyle = '#1a1a1a';
-    g.fillStyle = main.startsWith('−') ? '#ffd23d' : '#f2f2e6';
-    g.strokeText(main, 128, 68);
-    g.fillText(main, 128, 68);
+    drawing.lineWidth = 8;
+    drawing.strokeStyle = '#1a1a1a';
+    drawing.fillStyle = main.startsWith('−') ? '#ffd23d' : '#f2f2e6';
+    drawing.strokeText(main, 128, 68);
+    drawing.fillText(main, 128, 68);
     if (sub) {
       fit(700, 30, sub);
-      g.lineWidth = 6;
-      g.fillStyle = '#f2f2e6';
-      g.strokeText(sub, 128, 112);
-      g.fillText(sub, 128, 112);
+      drawing.lineWidth = 6;
+      drawing.fillStyle = '#f2f2e6';
+      drawing.strokeText(sub, 128, 112);
+      drawing.fillText(sub, 128, 112);
     }
     label.texture.needsUpdate = true;
   }

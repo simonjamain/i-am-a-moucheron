@@ -23,25 +23,31 @@ export type WallRun<S extends WallStructure> = S & { wholeWall: true };
 export function wallVisualRuns<S extends WallStructure>(structures: readonly S[]): WallRun<S>[] {
   const runs = structures
     .filter((structure) => structure.kind === 'barricade' && structure.hp > 0)
-    .map((s): WallRun<S> => ({ ...s, a: [...s.a] as Vec2, b: [...s.b] as Vec2, wholeWall: true }));
-  const near = (a: Vec2, b: Vec2): boolean => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-7;
+    .map((run): WallRun<S> => ({
+      ...run,
+      a: [...run.a] as Vec2,
+      b: [...run.b] as Vec2,
+      wholeWall: true,
+    }));
+  const near = (first: Vec2, second: Vec2): boolean =>
+    Math.hypot(first[0] - second[0], first[1] - second[1]) < 1e-7;
   for (let runIndex = 0; runIndex < runs.length; runIndex++) {
     let changed = true;
     while (changed) {
       changed = false;
-      for (let j = runIndex + 1; j < runs.length; j++) {
-        const a = runs[runIndex],
-          b = runs[j];
-        const av: Vec2 = [a.b[0] - a.a[0], a.b[1] - a.a[1]],
-          bv: Vec2 = [b.b[0] - b.a[0], b.b[1] - b.a[1]];
+      for (let otherIndex = runIndex + 1; otherIndex < runs.length; otherIndex++) {
+        const run = runs[runIndex],
+          other = runs[otherIndex];
+        const av: Vec2 = [run.b[0] - run.a[0], run.b[1] - run.a[1]],
+          bv: Vec2 = [other.b[0] - other.a[0], other.b[1] - other.a[1]];
         if (Math.abs(av[0] * bv[1] - av[1] * bv[0]) > 1e-7 * Math.hypot(...av) * Math.hypot(...bv))
           continue;
-        if (near(a.b, b.a)) a.b = b.b;
-        else if (near(a.b, b.b)) a.b = b.a;
-        else if (near(a.a, b.b)) a.a = b.a;
-        else if (near(a.a, b.a)) a.a = b.b;
+        if (near(run.b, other.a)) run.b = other.b;
+        else if (near(run.b, other.b)) run.b = other.a;
+        else if (near(run.a, other.b)) run.a = other.a;
+        else if (near(run.a, other.a)) run.a = other.b;
         else continue;
-        runs.splice(j, 1);
+        runs.splice(otherIndex, 1);
         changed = true;
         break;
       }

@@ -60,19 +60,20 @@ const absentPlayers: RoomSystem = (_world, _seconds, { game, room, now }) => {
 const staleRequests: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const request of room.requests.values())
     if (isOpenRequest(request)) {
-      const a = playerById(room.world, request.requester),
-        b = request.recipient === null ? undefined : playerById(room.world, request.recipient);
+      const requester = playerById(room.world, request.requester),
+        recipient =
+          request.recipient === null ? undefined : playerById(room.world, request.recipient);
       if (
         now - request.created > 120000 ||
-        !a ||
-        a.life !== 'alive' ||
-        a.vehicle_id !== request.vehicle ||
-        a.seat !== request.from_seat ||
+        !requester ||
+        requester.life !== 'alive' ||
+        requester.vehicle_id !== request.vehicle ||
+        requester.seat !== request.from_seat ||
         (request.recipient &&
-          (!b ||
-            b.life !== 'alive' ||
-            b.vehicle_id !== request.vehicle ||
-            b.seat !== request.to_seat))
+          (!recipient ||
+            recipient.life !== 'alive' ||
+            recipient.vehicle_id !== request.vehicle ||
+            recipient.seat !== request.to_seat))
       )
         request.status = 'cancelled';
     }

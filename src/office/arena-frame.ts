@@ -34,14 +34,20 @@ export const PURGATORY_FRAME: ArenaFrame = Object.freeze({
 });
 
 /** World position of an arena point; `y` is a world height (the floor by default). */
-export function arenaWorld(f: ArenaFrame, p: { x: number; y?: number | null; z: number }): XYZ {
+export function arenaWorld(
+  frame: ArenaFrame,
+  point: { x: number; y?: number | null; z: number },
+): XYZ {
   return {
-    x: f.originX + p.x * f.unit,
-    y: p.y ?? f.originY,
-    z: f.originZ + (f.mirrorZ ? -p.z : p.z) * f.unit,
+    x: frame.originX + point.x * frame.unit,
+    y: point.y ?? frame.originY,
+    z: frame.originZ + (frame.mirrorZ ? -point.z : point.z) * frame.unit,
   };
 }
 /** Arena point under a world position. */
-export function worldArena(f: ArenaFrame, x: number, z: number): { x: number; z: number } {
-  return { x: (x - f.originX) / f.unit, z: (f.mirrorZ ? f.originZ - z : z - f.originZ) / f.unit };
+export function worldArena(frame: ArenaFrame, x: number, z: number): { x: number; z: number } {
+  return {
+    x: (x - frame.originX) / frame.unit,
+    z: (frame.mirrorZ ? frame.originZ - z : z - frame.originZ) / frame.unit,
+  };
 }

@@ -13,11 +13,11 @@ export const OFFICE_FOG_START = 2.2125;
 export const OFFICE_CLOUD_TOP = 2.7;
 export const FOG_START_RATIO = OFFICE_FOG_START / OFFICE_CLOUD_TOP;
 export function officeFogOpacity(height: number, cloudTop: number = OFFICE_CLOUD_TOP): number {
-  const t = Math.max(
+  const fraction = Math.max(
     0,
     Math.min(1, (height / Math.max(cloudTop, 0.001) - FOG_START_RATIO) / (1 - FOG_START_RATIO)),
   );
-  return 0.65 * t * t * (3 - 2 * t);
+  return 0.65 * fraction * fraction * (3 - 2 * fraction);
 }
 export function fogOpticalDepth(
   fromY: number,
@@ -66,15 +66,15 @@ export function applyOfficeFog(THREE: Three, scene: THREE.Scene): void {
   } = tsl(THREE);
   const density = reference('density', 'float', fog),
     color = reference('color', 'color', fog);
-  const a = max(0, cameraPosition.y.sub(layer.start)),
-    b = max(0, positionWorld.y.sub(layer.start)),
+  const cameraDepth = max(0, cameraPosition.y.sub(layer.start)),
+    pointDepth = max(0, positionWorld.y.sub(layer.start)),
     dy = positionWorld.y.sub(cameraPosition.y);
   const average = select(
     abs(dy).lessThan(0.000001),
-    a.div(layer.thickness),
-    b
-      .mul(b)
-      .sub(a.mul(a))
+    cameraDepth.div(layer.thickness),
+    pointDepth
+      .mul(pointDepth)
+      .sub(cameraDepth.mul(cameraDepth))
       .div(dy.mul(2 * layer.thickness)),
   );
   const viewZ = positionView.z.negate();

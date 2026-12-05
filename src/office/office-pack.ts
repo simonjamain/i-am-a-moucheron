@@ -38,17 +38,17 @@ function glowBatch(
   const [u0, v0, u1, v1] = spec.uv;
   const plain: number[] = [],
     lit: number[] = [];
-  for (let t = 0; t < index.length; t += 3) {
-    let u = 0,
-      v = 0;
-    for (let k = 0; k < 3; k++) {
-      u += uv.getX(index[t + k]) / 3;
-      v += uv.getY(index[t + k]) / 3;
+  for (let triangleStart = 0; triangleStart < index.length; triangleStart += 3) {
+    let averageU = 0,
+      averageV = 0;
+    for (let corner = 0; corner < 3; corner++) {
+      averageU += uv.getX(index[triangleStart + corner]) / 3;
+      averageV += uv.getY(index[triangleStart + corner]) / 3;
     }
-    (u >= u0 && u <= u1 && v >= v0 && v <= v1 ? lit : plain).push(
-      index[t],
-      index[t + 1],
-      index[t + 2],
+    (averageU >= u0 && averageU <= u1 && averageV >= v0 && averageV <= v1 ? lit : plain).push(
+      index[triangleStart],
+      index[triangleStart + 1],
+      index[triangleStart + 2],
     );
   }
   const split = geometry.clone();
@@ -71,7 +71,9 @@ export function addOfficeProps(
   props: readonly Prop[],
   parent: THREE.Object3D,
 ): THREE.InstancedMesh[] {
-  const parts = new Map(texturedMeshyParts(THREE, DATA).map((r) => [r.part.part as string, r]));
+  const parts = new Map(
+    texturedMeshyParts(THREE, DATA).map((resolved) => [resolved.part.part as string, resolved]),
+  );
   const byModel = new Map<string, Prop[]>();
   for (const prop of props) {
     let list = byModel.get(prop.model);
@@ -90,9 +92,9 @@ export function addOfficeProps(
     const batch = glowBatch(THREE, model as OfficeModel, part.geometry, part.material);
     const mesh = new THREE.InstancedMesh(batch.geometry, batch.material, list.length);
     mesh.name = 'office-prop-' + model;
-    list.forEach((p, i) => {
-      rotation.setFromAxisAngle(up, p.yaw);
-      mesh.setMatrixAt(i, matrix.compose(at.set(p.x, p.y, p.z), rotation, one));
+    list.forEach((prop, propIndex) => {
+      rotation.setFromAxisAngle(up, prop.yaw);
+      mesh.setMatrixAt(propIndex, matrix.compose(at.set(prop.x, prop.y, prop.z), rotation, one));
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingBox();

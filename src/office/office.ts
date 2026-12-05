@@ -28,11 +28,11 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: Sta
   scene.add(root);
   const colliders: OfficeCollider[] = [],
     solidObjects: THREE.Mesh[] = [];
-  const register = (m: THREE.Mesh) => {
-    m.updateWorldMatrix(true, true);
-    colliders.push(new THREE.Box3().setFromObject(m));
-    solidObjects.push(m);
-    return m;
+  const register = (mesh: THREE.Mesh) => {
+    mesh.updateWorldMatrix(true, true);
+    colliders.push(new THREE.Box3().setFromObject(mesh));
+    solidObjects.push(mesh);
+    return mesh;
   };
   // Sky and sun belong to the scene (set for this plan); lamps belong to the plan.
   const lamps = officeLamps(layout.props);
@@ -42,28 +42,38 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: Sta
     lamps.some((lamp) => lamp.kind === 'fan'),
   );
   addOfficeLights(THREE, lamps, root);
-  for (const p of layoutPieces(layout)) {
-    if (p.visible === false) {
-      const b = pieceBounds(p);
+  for (const piece of layoutPieces(layout)) {
+    if (piece.visible === false) {
+      const bounds = pieceBounds(piece);
       const box: OfficeCollider = new THREE.Box3(
-        new THREE.Vector3(b.min.x, b.min.y, b.min.z),
-        new THREE.Vector3(b.max.x, b.max.y, b.max.z),
+        new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.min.z),
+        new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.max.z),
       );
       // Box of a pack prop: rays use the prop's triangles instead (office.decor).
-      if (p.decor) box.decor = true;
+      if (piece.decor) box.decor = true;
       colliders.push(box);
       continue;
     }
-    let m;
-    if (p.shape === 'cyl') m = cyl(p.x, p.y, p.z, p.radiusTop ?? p.w, p.w, p.h, p.color, root);
-    else m = box(p.x, p.y, p.z, p.w, p.h, p.d, p.color, root);
-    if (p.grid) {
+    let mesh;
+    if (piece.shape === 'cyl')
+      mesh = cyl(
+        piece.x,
+        piece.y,
+        piece.z,
+        piece.radiusTop ?? piece.w,
+        piece.w,
+        piece.h,
+        piece.color,
+        root,
+      );
+    else mesh = box(piece.x, piece.y, piece.z, piece.w, piece.h, piece.d, piece.color, root);
+    if (piece.grid) {
       // Finely divided desk top, so ground shadows and bending stay smooth.
-      m.geometry.dispose();
-      m.geometry = new THREE.BoxGeometry(p.w, p.h, p.d, ...p.grid);
+      mesh.geometry.dispose();
+      mesh.geometry = new THREE.BoxGeometry(piece.w, piece.h, piece.d, ...piece.grid);
     }
-    if (p.solid) register(m);
-    else m.castShadow = false;
+    if (piece.solid) register(mesh);
+    else mesh.castShadow = false;
   }
   // Pack models are instanced per model: their colliders are the layout solids above.
   addOfficeProps(THREE, layout.props, root);
@@ -89,16 +99,16 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: Sta
   arch.closePath();
   const holeGeometry = new THREE.ShapeGeometry(arch, 12);
   const holeMaterial = new THREE.MeshBasicMaterial({ color: '#14231e' });
-  const { x: X, z: Z } = LAYOUT_ROOM;
+  const { x: halfWidth, z: halfDepth } = LAYOUT_ROOM;
   for (const [x, , z] of layout.portals.ground) {
     const hole = new THREE.Mesh(holeGeometry, holeMaterial);
     hole.name = 'mouse-hole';
     hole.userData.projectileSolid = false;
     const face = SKIRTING + 0.001;
-    if (Math.abs(x) > X - 0.2) {
-      hole.position.set(Math.sign(x) * (X - face), 0, z);
+    if (Math.abs(x) > halfWidth - 0.2) {
+      hole.position.set(Math.sign(x) * (halfWidth - face), 0, z);
       hole.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
-    } else hole.position.set(x, 0, -Z + face);
+    } else hole.position.set(x, 0, -halfDepth + face);
     root.add(hole);
   }
   // Triangle colliders of the props, in a Rapier world of the decor
@@ -131,10 +141,11 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: Sta
       decor?.dispose();
       decor = null;
       scene.remove(root);
-      root.traverse((o) => {
-        if ((o as THREE.Light).isLight) (o as THREE.Light).dispose();
-        else if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
-        else (o as THREE.Mesh).geometry?.dispose();
+      root.traverse((part) => {
+        if ((part as THREE.Light).isLight) (part as THREE.Light).dispose();
+        else if ((part as THREE.InstancedMesh).isInstancedMesh)
+          (part as THREE.InstancedMesh).dispose();
+        else (part as THREE.Mesh).geometry?.dispose();
       });
     },
   };

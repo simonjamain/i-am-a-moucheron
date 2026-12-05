@@ -35,15 +35,20 @@ export type StationGraphics = Pick<Graphics, 'box' | 'cyl'>;
 export const BULLET_SPEED = MAP.metres(REFERENCE.bullet),
   FIRE_INTERVAL = 0.06,
   GEAR_HEIGHT = 1.05 * ACTOR_UNIT;
-const b = OFFICE_LAYOUT.base;
+const base = OFFICE_LAYOUT.base;
 export const AA_STATIONS: Station[] = [
   {
-    x: b.originX - 32 * ACTOR_UNIT,
-    y: b.deckY,
-    z: b.originZ + 1 * ACTOR_UNIT,
+    x: base.originX - 32 * ACTOR_UNIT,
+    y: base.deckY,
+    z: base.originZ + 1 * ACTOR_UNIT,
     name: 'Alpha Ouest',
   },
-  { x: b.originX + 32 * ACTOR_UNIT, y: b.deckY, z: b.originZ + 1 * ACTOR_UNIT, name: 'Alpha Est' },
+  {
+    x: base.originX + 32 * ACTOR_UNIT,
+    y: base.deckY,
+    z: base.originZ + 1 * ACTOR_UNIT,
+    name: 'Alpha Est',
+  },
   { x: 1.7, y: 0.90005, z: -1.02, name: 'Bureau Bravo' },
   { x: 0.85, y: 0.206, z: 2.35, name: 'Carton' },
   { x: 0.1, y: 0.00005, z: -0.8, name: 'Sol central' },
@@ -60,7 +65,7 @@ export function stationEntryOffset(station: Station | null | undefined): number 
       : MAP.metres(station?.kind === 'dcaHeavy' ? 4.5 : 3);
 }
 export function stationAccess(
-  p: XYZ | null | undefined,
+  point: XYZ | null | undefined,
   station: Station | null | undefined,
   radius = station?.kind === 'antitank'
     ? MAP.metres(6)
@@ -69,10 +74,10 @@ export function stationAccess(
       : MAP.metres(station?.kind === 'dcaHeavy' ? 5.2 : 3.4),
 ): boolean {
   return (
-    !!p &&
+    !!point &&
     !!station &&
-    Math.abs(p.y - station.y) < MAP.metres(2.5) &&
-    Math.hypot(p.x - station.x, p.z - station.z) < radius
+    Math.abs(point.y - station.y) < MAP.metres(2.5) &&
+    Math.hypot(point.x - station.x, point.z - station.z) < radius
   );
 }
 export function stationExit(station: Station): XYZ {
@@ -225,10 +230,10 @@ export function aimGun(
   worldDirection: THREE.Vector3,
   parentQuaternion: THREE.Quaternion | null = null,
 ): void {
-  const d = worldDirection.clone().normalize();
-  if (parentQuaternion) d.applyQuaternion(parentQuaternion.clone().invert());
-  mount.rotation.set(0, Math.atan2(-d.x, -d.z), 0);
-  mount.userData.pitch.rotation.set(Math.asin(Math.max(-1, Math.min(1, d.y))), 0, 0);
+  const direction = worldDirection.clone().normalize();
+  if (parentQuaternion) direction.applyQuaternion(parentQuaternion.clone().invert());
+  mount.rotation.set(0, Math.atan2(-direction.x, -direction.z), 0);
+  mount.userData.pitch.rotation.set(Math.asin(Math.max(-1, Math.min(1, direction.y))), 0, 0);
   mount.updateWorldMatrix(true, true);
 }
 export function gunnerView(

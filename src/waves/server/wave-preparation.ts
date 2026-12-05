@@ -45,11 +45,11 @@ export function directorBudget(
   players = 1,
   balance: Pick<Balance, 'firstWavePower' | 'waveGrowth' | 'playerExponent'> = DEFAULT_BALANCE,
 ): number {
-  const n = Math.max(1, Math.floor(players) || 1);
+  const playerCount = Math.max(1, Math.floor(players) || 1);
   return (
     balance.firstWavePower *
     balance.waveGrowth ** (Math.max(1, wave) - 1) *
-    n ** balance.playerExponent
+    playerCount ** balance.playerExponent
   );
 }
 
@@ -174,9 +174,14 @@ export function prepareRoster(
     if (spare > 0) {
       // Stronger species are drawn more often as the budget grows.
       const weights = choices.map((choice) => ENEMY_TYPES[choice].power ** 0.5);
-      let roll = (draw(1000) / 1000) * weights.reduce((a, b) => a + b, 0);
-      type = choices.find((choice, i) => (roll -= weights[i]) < 0) || choices.at(-1)!;
-    } else type = eligible.reduce((a, b) => (ENEMY_TYPES[a].power >= ENEMY_TYPES[b].power ? a : b));
+      let roll = (draw(1000) / 1000) * weights.reduce((total, weight) => total + weight, 0);
+      type =
+        choices.find((choice, choiceIndex) => (roll -= weights[choiceIndex]) < 0) ||
+        choices.at(-1)!;
+    } else
+      type = eligible.reduce((strongest, candidate) =>
+        ENEMY_TYPES[strongest].power >= ENEMY_TYPES[candidate].power ? strongest : candidate,
+      );
     const cost = ENEMY_TYPES[type].power;
     const count = Math.min(
       Math.floor(remaining / cost),
@@ -198,7 +203,9 @@ export function prepareRoster(
     spawn += count === 1 ? (draw(3) === 0 ? 1 : 0) : draw(2) === 0 ? 0 : 1 + draw(3);
     pack(type, count, spawn);
   }
-  const top = types.reduce((a, b) => (ENEMY_TYPES[a].power >= ENEMY_TYPES[b].power ? a : b));
+  const top = types.reduce((strongest, candidate) =>
+    ENEMY_TYPES[strongest].power >= ENEMY_TYPES[candidate].power ? strongest : candidate,
+  );
   // Whatever is left but could not be bought (population ceiling, or a swarm at its
   // maximum) boosts the colossus: a pack of the strongest species present.
   const weakest = Math.min(...types.map((type) => ENEMY_TYPES[type].power));
@@ -206,8 +213,8 @@ export function prepareRoster(
     if (!packs.some((pack) => pack.type === top)) pack(top, 1, spawn);
   }
   if (remaining > 0 && (remaining >= weakest || MAX_WAVE_POPULATION - planned <= 0)) {
-    const strongest = packs.reduce((a, b) =>
-      ENEMY_TYPES[a.type].power >= ENEMY_TYPES[b.type].power ? a : b,
+    const strongest = packs.reduce((best, candidate) =>
+      ENEMY_TYPES[best.type].power >= ENEMY_TYPES[candidate.type].power ? best : candidate,
     );
     const colossus = packs.findLast((pack) => pack.type === strongest.type)!;
     colossus.boost = 1 + remaining / (colossus.count * ENEMY_TYPES[colossus.type].power);
@@ -272,5 +279,5 @@ export function forecast(roster: readonly ForecastEnemy[]): PreparedGroup[] {
     group.count++;
     group.spawn = Math.min(group.spawn, spawn);
   }
-  return [...groups.values()].sort((a, b) => a.spawn - b.spawn);
+  return [...groups.values()].sort((first, second) => first.spawn - second.spawn);
 }

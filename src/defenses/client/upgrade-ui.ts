@@ -6,7 +6,8 @@ import { TURRET_NAMES, upgradeCost, upgradesOf, type TurretKind } from '../groun
 // same paper document as the workshop order (BedUI). One box per variant of the
 // turret's upgrade tree, ticked by hand, then the signature. Signing without the
 // funds gets the document stamped REFUSÉ and nothing is sent.
-const money = (n: number): string => (Math.round(n * 100) / 100).toLocaleString('fr-FR') + ' $';
+const money = (amount: number): string =>
+  (Math.round(amount * 100) / 100).toLocaleString('fr-FR') + ' $';
 
 /** The turret being refitted, as the ground defense snapshot lists it. */
 export interface UpgradeTurret {
@@ -27,7 +28,7 @@ export class UpgradeUI extends BedUI<UpgradeSnapshot> {
   /** Variant ticked on the form, or the first one offered while none is. */
   variant(): TurretKind | null {
     const offered = upgradesOf(this.turret?.kind);
-    const ticked = offered.find((v) => this.clauses?.state.checked.has(v));
+    const ticked = offered.find((clause) => this.clauses?.state.checked.has(clause));
     return ticked ?? offered[0] ?? null;
   }
   price(): number {
@@ -41,9 +42,9 @@ export class UpgradeUI extends BedUI<UpgradeSnapshot> {
       exclusive: true,
       min: 1,
       clauses: Object.freeze(
-        offered.map((v) => ({
-          id: v,
-          text: `Refonte en « ${TURRET_NAMES[v]} » : remise à neuf et pleins de munitions, ${money(upgradeCost(v))}`,
+        offered.map((clause) => ({
+          id: clause,
+          text: `Refonte en « ${TURRET_NAMES[clause]} » : remise à neuf et pleins de munitions, ${money(upgradeCost(clause))}`,
         })),
       ),
     });
