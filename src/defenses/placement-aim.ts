@@ -14,7 +14,7 @@ export function placementAim(
 ): XYZ | null {
   if (!ground || !body || !origin || !direction || !Number.isFinite(reach)) return null;
   if (
-    ![body.x, body.y, body.z, ...AXES.flatMap((k) => [origin[k], direction[k]])].every(
+    ![body.x, body.y, body.z, ...AXES.flatMap((axis) => [origin[axis], direction[axis]])].every(
       Number.isFinite,
     )
   )

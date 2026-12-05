@@ -218,14 +218,14 @@ export function debugSwarmRoster(
     const routeSeed = profile.ground ? groundSeed : airSeed;
     const portalIndex = routeSeed % (profile.ground ? 3 : 4);
     const departureWindow = Math.min(2.5, Math.max(0.15, Math.sqrt(count) * 0.08));
-    for (let i = 0; i < count; i++) {
+    for (let enemyIndex = 0; enemyIndex < count; enemyIndex++) {
       const enemy = {
         id: firstId + roster.length,
         type,
         ...profile,
         hp: profile.hp * balance.enemyHP,
-        phase: (i * Math.PI * 2) / count,
-        spawn: elapsed + (i / Math.max(1, count - 1)) * departureWindow,
+        phase: (enemyIndex * Math.PI * 2) / count,
+        spawn: elapsed + (enemyIndex / Math.max(1, count - 1)) * departureWindow,
         entryHold: profile.ground ? 0.4 : 2,
         approach: 'full',
         routeSeed,
@@ -249,9 +249,16 @@ export const MAX_OFFSPRING_ROSTER = 20000;
 // The debug group may mix flying species, whereas director swarms group midges.
 export function assignMidgeSwarmSizes<E extends WaveEnemy>(roster: E[]): E[] {
   const sizes = new Map<string, number>();
-  const eligible = (e: E) => e.type === 'midge' || e.type === 'spiderling' || e.debugFlock;
-  const key = (e: E) =>
-    [e.routeSeed || 1, e.branch || 0, e.portalIndex ?? -1, !!e.ground, !!e.debugFlock].join(':');
+  const eligible = (enemy: E) =>
+    enemy.type === 'midge' || enemy.type === 'spiderling' || enemy.debugFlock;
+  const key = (enemy: E) =>
+    [
+      enemy.routeSeed || 1,
+      enemy.branch || 0,
+      enemy.portalIndex ?? -1,
+      !!enemy.ground,
+      !!enemy.debugFlock,
+    ].join(':');
   for (const enemy of roster)
     if (eligible(enemy)) {
       const group = key(enemy);
@@ -294,13 +301,14 @@ const LEGACY_COST: Readonly<Record<EnemyType, number>> = Object.freeze({
 export const legacyCost = (enemy: { legacyCost?: number; type: EnemyType }): number =>
   enemy.legacyCost ?? LEGACY_COST[enemy.type];
 export function waveBudget(wave: unknown): number {
-  const n = Math.max(1, Math.floor(Number(wave) || 1));
-  return Math.min(2400, 8 + 2 * (n - 1) + Math.floor((n - 1) ** 2 / 2));
+  const waveNumber = Math.max(1, Math.floor(Number(wave) || 1));
+  return Math.min(2400, 8 + 2 * (waveNumber - 1) + Math.floor((waveNumber - 1) ** 2 / 2));
 }
 function hash(text: unknown): number {
-  let h = 2166136261;
-  for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return h >>> 0;
+  let hashValue = 2166136261;
+  for (const character of String(text))
+    hashValue = Math.imul(hashValue ^ character.charCodeAt(0), 16777619);
+  return hashValue >>> 0;
 }
 export interface WavePlan {
   budget: number;
@@ -333,8 +341,8 @@ export function wavePlan(room: string, wave: number, started = 0): WavePlan {
   let eliteSpent = 0;
   while (remaining > 0 && roster.length < 180) {
     const unlocked = (Object.entries(ENEMY_TYPES) as [EnemyType, EnemyProfile][]).filter(
-      ([name, t]) =>
-        !t.offspringOnly &&
+      ([name, species]) =>
+        !species.offspringOnly &&
         LEGACY_COST[name] <= remaining &&
         (name === 'midge' ||
           (wave >= unlock[name]! &&
@@ -400,11 +408,11 @@ export function spawnOffspring(
   const count = Math.min(ability.count, limit);
   const origin = [position[0], 0.0007, position[2]];
   const routeSeed = hash(parent.routeSeed + ':brood:' + parent.id);
-  const children = Array.from({ length: count }, (_, i) => {
+  const children = Array.from({ length: count }, (_, childIndex) => {
     const draft = {
       ...profile,
       type: spawn,
-      id: firstId + i,
+      id: firstId + childIndex,
       sourceId: parent.id,
       offspringOf: parent.id,
       hp: profile.hp * balance.enemyHP,
@@ -413,8 +421,8 @@ export function spawnOffspring(
       branch: parent.branch,
       portalIndex: -1,
       approach: 'brood',
-      phase: (i * Math.PI * 2) / count,
-      spawn: time + i * 0.02,
+      phase: (childIndex * Math.PI * 2) / count,
+      spawn: time + childIndex * 0.02,
       entryHold: 0.15 / balance.enemySpeed,
     };
     // Same key order as a literal followed by two assignments.
@@ -443,12 +451,12 @@ export function entryStatus(
 }
 // Procedural midge offsets are independent of flock membership and frame history.
 function unitHash(id: number, seed: number): number {
-  let h = Math.imul((id + 1) ^ (seed >>> 0), 0x9e3779b1) >>> 0;
-  h ^= h >>> 16;
-  h = Math.imul(h, 0x7feb352d) >>> 0;
-  h ^= h >>> 15;
-  h = Math.imul(h, 0x846ca68b) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  let hashValue = Math.imul((id + 1) ^ (seed >>> 0), 0x9e3779b1) >>> 0;
+  hashValue ^= hashValue >>> 16;
+  hashValue = Math.imul(hashValue, 0x7feb352d) >>> 0;
+  hashValue ^= hashValue >>> 15;
+  hashValue = Math.imul(hashValue, 0x846ca68b) >>> 0;
+  return ((hashValue ^ (hashValue >>> 16)) >>> 0) / 4294967296;
 }
 // Extent depends on population; individual local motion does NOT.
 // At most 20x the base radius for aerial groups, 8x for ground movement.
@@ -497,28 +505,28 @@ export function groundLaneOffset(enemy: LaneEnemy): number {
 // the first metres, so nobody is drawn inside the room before leaving it.
 const portalSides = new Map<string, number>();
 export function groundLaneDisplacement(
-  e: LaneEnemy,
+  enemy: LaneEnemy,
   dir: readonly number[],
-  u: number,
+  progress: number,
 ): [number, number] {
-  const { lanes, spacing, offset } = groundLaneGeometry(e);
+  const { lanes, spacing, offset } = groundLaneGeometry(enemy);
   if (lanes < 2) return [0, 0];
-  const key = [e.routeSeed, e.portalIndex, e.branch, e.approach].join(':');
+  const key = [enemy.routeSeed, enemy.portalIndex, enemy.branch, enemy.approach].join(':');
   let sign = portalSides.get(key);
   if (sign === undefined) {
-    const a = enemyRoutePosition(e, 0),
-      b = enemyRoutePosition(e, 0.002),
-      onZWall = 3.45 - Math.abs(a[2]) < 4 - Math.abs(a[0]),
-      outward = onZWall ? [0, Math.sign(a[2]) || 1] : [Math.sign(a[0]) || 1, 0],
+    const start = enemyRoutePosition(enemy, 0),
+      ahead = enemyRoutePosition(enemy, 0.002),
+      onZWall = 3.45 - Math.abs(start[2]) < 4 - Math.abs(start[0]),
+      outward = onZWall ? [0, Math.sign(start[2]) || 1] : [Math.sign(start[0]) || 1, 0],
       // Perpendicular of the first path segment, turned to face outward.
-      perpendicular = [b[2] - a[2], -(b[0] - a[0])],
+      perpendicular = [ahead[2] - start[2], -(ahead[0] - start[0])],
       alignment = perpendicular[0] * outward[0] + perpendicular[1] * outward[1];
     sign = alignment < 0 ? -1 : 1;
     if (portalSides.size > 512) portalSides.clear();
     portalSides.set(key, sign);
   }
-  const w = Math.max(0, Math.min(1, u * 120)),
-    along = offset + ((lanes - 1) / 2) * spacing * (1 - w);
+  const spread = Math.max(0, Math.min(1, progress * 120)),
+    along = offset + ((lanes - 1) / 2) * spacing * (1 - spread);
   return [dir[1] * sign * along, -dir[0] * sign * along];
 }
 export function midgeDisplacement(
@@ -562,16 +570,16 @@ export function swarmFrame(
     if (groundAgents instanceof Map) return groundAgents.get(id);
     return (groundAgents as Readonly<Record<number, GroundPose | null | undefined>> | null)?.[id];
   };
-  const samples = roster.map((e): SwarmSample | null => {
+  const samples = roster.map((enemy): SwarmSample | null => {
     // Debug-mode dummy (debug-enemies.ts): fixed pose from its placement on.
-    if (e.dummy)
-      return time < e.spawn
+    if (enemy.dummy)
+      return time < enemy.spawn
         ? null
-        : { p: [...e.dummy.p], dir: [...e.dummy.dir], envelope: 1, authoritative: true };
-    const ground = e.ground && groundAt(e.id);
+        : { p: [...enemy.dummy.p], dir: [...enemy.dummy.dir], envelope: 1, authoritative: true };
+    const ground = enemy.ground && groundAt(enemy.id);
     if (ground) {
       if (ground.arrived) return null;
-      const lift = INSECT_SCALE * e.size * enemySizeFactor(e.type) * GROUND_FOOT_DEPTH;
+      const lift = INSECT_SCALE * enemy.size * enemySizeFactor(enemy.type) * GROUND_FOOT_DEPTH;
       return {
         p: [ground.p[0], 0.0007 + lift, ground.p[1]],
         dir: [ground.dir[0], 0, ground.dir[1]],
@@ -579,59 +587,65 @@ export function swarmFrame(
         authoritative: true,
       };
     }
-    const age = time - e.spawn;
-    if (age < 0 || age >= e.duration) return null;
-    const hold = e.entryHold || 0;
-    const u = Math.max(0, age - hold) / Math.max(0.001, e.duration - hold);
-    if (u < 0 || u >= 1) return null;
-    const p = enemyRoutePosition(e, u),
-      next = enemyRoutePosition(e, Math.min(1, u + 0.0001));
+    const age = time - enemy.spawn;
+    if (age < 0 || age >= enemy.duration) return null;
+    const hold = enemy.entryHold || 0;
+    const progress = Math.max(0, age - hold) / Math.max(0.001, enemy.duration - hold);
+    if (progress < 0 || progress >= 1) return null;
+    const position = enemyRoutePosition(enemy, progress),
+      next = enemyRoutePosition(enemy, Math.min(1, progress + 0.0001));
     // Ground meshes extend below their origin: lift both path samples equally
     // so their feet clear the support without corrupting the movement tangent.
-    if (e.ground) {
-      const lift = INSECT_SCALE * e.size * enemySizeFactor(e.type) * GROUND_FOOT_DEPTH;
-      p[1] += lift;
+    if (enemy.ground) {
+      const lift = INSECT_SCALE * enemy.size * enemySizeFactor(enemy.type) * GROUND_FOOT_DEPTH;
+      position[1] += lift;
       next[1] += lift;
     }
-    const tangent = next.map((v, j) => v - p[j]),
+    const tangent = next.map((coordinate, axis) => coordinate - position[axis]),
       length = Math.hypot(...tangent) || 1,
-      envelope = Math.min(1, u * 30, (1 - u) * 30),
+      envelope = Math.min(1, progress * 30, (1 - progress) * 30),
       // A size-scaled fade duration limits expansion/retreat velocity, even
       // at the start and end of a very large flock's journey.
-      fadeSeconds = Math.max(0.6, swarmSpread(e) * 0.6),
+      fadeSeconds = Math.max(0.6, swarmSpread(enemy) * 0.6),
       flockEnvelope = Math.max(
         0,
-        Math.min(1, (age - hold) / fadeSeconds, (e.duration - age) / fadeSeconds),
+        Math.min(1, (age - hold) / fadeSeconds, (enemy.duration - age) / fadeSeconds),
       ),
-      phase = e.phase,
-      amplitude = MAP.metres(e.ground ? 1.5 : 4) * envelope;
-    if (e.ground) {
-      const [dx, dz] = groundLaneDisplacement(e, [tangent[0] / length, tangent[2] / length], u);
-      p[0] += dx;
-      p[2] += dz;
+      phase = enemy.phase,
+      amplitude = MAP.metres(enemy.ground ? 1.5 : 4) * envelope;
+    if (enemy.ground) {
+      const [dx, dz] = groundLaneDisplacement(
+        enemy,
+        [tangent[0] / length, tangent[2] / length],
+        progress,
+      );
+      position[0] += dx;
+      position[2] += dz;
     }
-    for (let j = 0; j < 3; j++)
-      if (!e.ground || j !== 1)
-        p[j] +=
+    for (let axis = 0; axis < 3; axis++)
+      if (!enemy.ground || axis !== 1)
+        position[axis] +=
           amplitude *
-          (Math.sin(time * (0.75 + j * 0.17) + phase + j * 2) * 0.65 +
-            Math.sin(time * 0.23 + phase * 2 + j) * 0.35);
-    if (e.type === 'midge' || e.type === 'spiderling' || e.debugFlock) {
-      const offset = midgeDisplacement(e, time, flockEnvelope);
-      for (let j = 0; j < 3; j++) if (!e.ground || j !== 1) p[j] += offset[j];
+          (Math.sin(time * (0.75 + axis * 0.17) + phase + axis * 2) * 0.65 +
+            Math.sin(time * 0.23 + phase * 2 + axis) * 0.35);
+    if (enemy.type === 'midge' || enemy.type === 'spiderling' || enemy.debugFlock) {
+      const offset = midgeDisplacement(enemy, time, flockEnvelope);
+      for (let axis = 0; axis < 3; axis++)
+        if (!enemy.ground || axis !== 1) position[axis] += offset[axis];
     }
-    if (e.type === 'mosquito') {
+    if (enemy.type === 'mosquito') {
       // Local dodges remain erratic without dominating the travel speed.
-      p[0] += MAP.metres(5) * envelope * Math.sin(time * 2.4 + phase * 3);
-      p[1] += MAP.metres(3) * envelope * Math.sin(time * 1.9 + phase * 2);
-      p[2] += MAP.metres(4) * envelope * Math.cos(time * 2.7 + phase * 5);
+      position[0] += MAP.metres(5) * envelope * Math.sin(time * 2.4 + phase * 3);
+      position[1] += MAP.metres(3) * envelope * Math.sin(time * 1.9 + phase * 2);
+      position[2] += MAP.metres(4) * envelope * Math.cos(time * 2.7 + phase * 5);
     }
-    return { p, dir: tangent.map((v) => v / length), envelope };
+    return { p: position, dir: tangent.map((component) => component / length), envelope };
   });
   // A spatial grid keeps fivefold populations from multiplying global pair scans.
   const radius = MAP.metres(24),
     buckets = new Map<string, number[]>();
-  const cell = (p: readonly number[]) => p.map((v) => Math.floor(v / radius));
+  const cell = (point: readonly number[]) =>
+    point.map((coordinate) => Math.floor(coordinate / radius));
   for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
     if (
       !samples[sampleIndex] ||
@@ -643,9 +657,13 @@ export function swarmFrame(
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key)!.push(sampleIndex);
   }
-  return samples.map((sample, i) => {
+  return samples.map((sample, sampleIndex) => {
     if (!sample) return null;
-    if (sample.authoritative || roster[i].type === 'midge' || roster[i].debugFlock)
+    if (
+      sample.authoritative ||
+      roster[sampleIndex].type === 'midge' ||
+      roster[sampleIndex].debugFlock
+    )
       return { p: sample.p, dir: sample.dir };
     const correction = [0, 0, 0];
     let neighbours = 0;
@@ -656,17 +674,19 @@ export function swarmFrame(
         for (let dz = -1; dz <= 1; dz++)
           candidates.push(...(buckets.get([cx + dx, cy + dy, cz + dz].join(':')) || []));
     // Preserve summation order across clients and relative to the former scan.
-    candidates.sort((a, b) => a - b);
+    candidates.sort((first, second) => first - second);
     for (const candidate of candidates) {
-      const b = samples[candidate];
-      if (!b || candidate === i) continue;
-      const delta = sample.p.map((v, k) => v - b.p[k]),
-        d = Math.hypot(...delta);
-      if (d > MAP.metres(24) || d < 1e-9) continue;
+      const other = samples[candidate];
+      if (!other || candidate === sampleIndex) continue;
+      const delta = sample.p.map((coordinate, axis) => coordinate - other.p[axis]),
+        distance = Math.hypot(...delta);
+      if (distance > MAP.metres(24) || distance < 1e-9) continue;
       neighbours++;
-      for (let k = 0; k < 3; k++) {
-        correction[k] += -delta[k] * 0.035 + (b.dir[k] - sample.dir[k]) * MAP.metres(0.15);
-        if (d < MAP.metres(2.8)) correction[k] += (delta[k] / d) * (MAP.metres(2.8) - d) * 0.7;
+      for (let axis = 0; axis < 3; axis++) {
+        correction[axis] +=
+          -delta[axis] * 0.035 + (other.dir[axis] - sample.dir[axis]) * MAP.metres(0.15);
+        if (distance < MAP.metres(2.8))
+          correction[axis] += (delta[axis] / distance) * (MAP.metres(2.8) - distance) * 0.7;
       }
     }
     const norm = Math.hypot(...correction),
@@ -674,9 +694,9 @@ export function swarmFrame(
       factor = norm > limit ? limit / norm : 1;
     return {
       p: sample.p.map(
-        (v, k) =>
-          v +
-          (roster[i].ground && k === 1 ? 0 : correction[k] * factor) /
+        (coordinate, axis) =>
+          coordinate +
+          (roster[sampleIndex].ground && axis === 1 ? 0 : correction[axis] * factor) /
             Math.max(1, Math.sqrt(neighbours)),
       ),
       dir: sample.dir,

@@ -184,95 +184,98 @@ export class Game {
     return room;
   }
   live(room: Room) {
-    return roomPlayers(room.world).filter((p) => p.seen > this.now() - PRESENCE_MS);
+    return roomPlayers(room.world).filter((player) => player.seen > this.now() - PRESENCE_MS);
   }
   // A number from 1 to 65535 that no present pilot of the room has (src/engine/net/motion-wire.ts).
   motionIndex(room: Room) {
-    const used = new Set(roomPlayers(room.world).map((p) => p.motionIndex));
+    const used = new Set(roomPlayers(room.world).map((player) => player.motionIndex));
     do room.motionSequence = (room.motionSequence % 65535) + 1;
     while (used.has(room.motionSequence));
     return room.motionSequence;
   }
-  join(b: Received): JoinReply {
-    const code = String(b.code || 'BUREAU').toUpperCase();
+  join(body: Received): JoinReply {
+    const code = String(body.code || 'BUREAU').toUpperCase();
     requireGame(/^[A-Z0-9]{3,10}$/.test(code), 'Code : 3 à 10 lettres ou chiffres.', 400);
     this.sweep();
-    let r = this.rooms.get(code);
-    if (!r) {
+    let room = this.rooms.get(code);
+    if (!room) {
       requireGame(this.rooms.size < this.maxRooms, 'Le serveur est complet.', 503);
       // The plan is chosen by whoever opens the room, then fixed for its life.
       this.rooms.set(
         code,
-        (r = newRoom(
+        (room = newRoom(
           code,
           this.now(),
-          typeof b.layout === 'string' && isLayoutId(b.layout) ? b.layout : DEFAULT_LAYOUT_ID,
+          typeof body.layout === 'string' && isLayoutId(body.layout)
+            ? body.layout
+            : DEFAULT_LAYOUT_ID,
         )),
       );
     }
-    this.use(r);
-    this.advance(r);
+    this.use(room);
+    this.advance(room);
     // Reconnection: reattach the same pilot (body, seat, life, papers) while it
     // is still present. Never creates another pilot: the caller reloads instead.
-    if (b.resume !== undefined) {
-      const resumed = typeof b.resume === 'string' ? playerById(r.world, b.resume) : undefined;
+    if (body.resume !== undefined) {
+      const resumed =
+        typeof body.resume === 'string' ? playerById(room.world, body.resume) : undefined;
       requireGame(
         this.resumable &&
-          typeof b.resume === 'string' &&
+          typeof body.resume === 'string' &&
           resumed &&
           resumed.seen > this.now() - RESUME_MS &&
-          typeof b.resumeKey === 'string' &&
-          r.identityTokens.get(resumed.id) === b.resumeKey,
+          typeof body.resumeKey === 'string' &&
+          room.identityTokens.get(resumed.id) === body.resumeKey,
         'Session expirée : rechargez la page.',
         410,
       );
       resumed.seen = this.now();
-      r.touched = this.now();
+      room.touched = this.now();
       return clone({
         id: resumed.id,
-        resumeKey: b.resumeKey,
+        resumeKey: body.resumeKey,
         resumed: true,
         state: resumed.state,
-        snapshot: this.snapshot(r),
+        snapshot: this.snapshot(room),
       });
     }
-    const active = this.live(r),
-      used = new Set(active.map((p) => p.bay));
+    const active = this.live(room),
+      used = new Set(active.map((activePilot) => activePilot.bay));
     requireGame(active.length < 100, 'La partie est complète (100 pilotes).');
     let bay = 0;
     while (used.has(bay)) bay++;
     const resumeKey =
-      typeof b.resumeKey === 'string' && r.bedContracts.has(b.resumeKey)
-        ? b.resumeKey
+      typeof body.resumeKey === 'string' && room.bedContracts.has(body.resumeKey)
+        ? body.resumeKey
         : randomUUID();
-    if (!r.bedContracts.has(resumeKey)) {
-      if (r.bedContracts.size >= 2048) {
-        const activeTokens = new Set(r.identityTokens.values());
-        for (const key of r.bedContracts.keys())
-          if (key !== r.balanceOwnerToken && !activeTokens.has(key)) {
-            r.bedContracts.delete(key);
-            r.playerColors.delete(key);
+    if (!room.bedContracts.has(resumeKey)) {
+      if (room.bedContracts.size >= 2048) {
+        const activeTokens = new Set(room.identityTokens.values());
+        for (const key of room.bedContracts.keys())
+          if (key !== room.balanceOwnerToken && !activeTokens.has(key)) {
+            room.bedContracts.delete(key);
+            room.playerColors.delete(key);
             break;
           }
       }
-      r.bedContracts.set(resumeKey, null);
+      room.bedContracts.set(resumeKey, null);
     }
-    const p = {
+    const pilot = {
       id: randomUUID(),
       // The pilot's number in the room's motion batches (2 bytes instead of its id, 16).
-      motionIndex: this.motionIndex(r),
-      bedId: r.bedContracts.get(resumeKey),
+      motionIndex: this.motionIndex(room),
+      bedId: room.bedContracts.get(resumeKey),
       room: code,
       name:
-        String(b.name || 'Pilote')
+        String(body.name || 'Pilote')
           .trim()
           .slice(0, 20) || 'Pilote',
       // Character picked on the home screen; unknown values fall back to the default.
-      appearance: appearanceId(b.appearance),
+      appearance: appearanceId(body.appearance),
       bay,
       colorSequence:
-        r.playerColors.get(resumeKey) ||
-        (r.playerColors.set(resumeKey, ++r.playerSequence), r.playerSequence),
+        room.playerColors.get(resumeKey) ||
+        (room.playerColors.set(resumeKey, ++room.playerSequence), room.playerSequence),
       seen: this.now(),
       life: 'alive',
       mode: 'foot',
@@ -284,17 +287,17 @@ export class Game {
       occupation: 0,
       state: initialState(),
     };
-    r.balanceOwnerToken ??= resumeKey;
-    const player = addPlayer(r.world, p);
-    r.identityTokens.set(p.id, resumeKey);
-    r.touched = this.now();
-    return clone({ id: player.id, resumeKey, state: player.state, snapshot: this.snapshot(r) });
+    room.balanceOwnerToken ??= resumeKey;
+    const player = addPlayer(room.world, pilot);
+    room.identityTokens.set(pilot.id, resumeKey);
+    room.touched = this.now();
+    return clone({ id: player.id, resumeKey, state: player.state, snapshot: this.snapshot(room) });
   }
   player(code: string, id: string) {
-    const r = this.rooms.get(code),
-      p = r && playerById(r.world, id);
-    requireGame(r && p, 'Connexion expirée. Rechargez la page.', 401);
-    return { r: this.use(r), p };
+    const room = this.rooms.get(code),
+      player = room && playerById(room.world, id);
+    requireGame(room && player, 'Connexion expirée. Rechargez la page.', 401);
+    return { room: this.use(room), player };
   }
   release(room: Room, player: Pilot) {
     player.occupation++;
@@ -302,15 +305,15 @@ export class Game {
     player.seat = null;
   }
   disconnect(code: string, id: string) {
-    const r = this.rooms.get(code),
-      p = r && playerById(r.world, id);
-    if (!r || !p) return;
-    this.use(r);
+    const room = this.rooms.get(code),
+      player = room && playerById(room.world, id);
+    if (!room || !player) return;
+    this.use(room);
     // A resumable pilot stays until its presence expires (advance() then
     // releases its seat and refunds its orders), unless a connection resumes it.
     if (this.resumable) return;
-    this.release(r, p);
-    p.seen = this.now() - (PRESENCE_MS + 1);
+    this.release(room, player);
+    player.seen = this.now() - (PRESENCE_MS + 1);
   }
   sweep() {
     for (const [code, room] of this.rooms)
@@ -581,7 +584,7 @@ export class Game {
       rosterRevision: room.rosterRevision,
       balanceOwner: activePilots
         .filter((activePilot) => room.identityTokens.get(activePilot.id) === room.balanceOwnerToken)
-        .map((p) => p.id),
+        .map((player) => player.id),
       wave: room.wave,
       started: room.started,
       phase: room.phase,
@@ -625,21 +628,21 @@ export class Game {
       damage: [] as Room['damageEvents'],
     });
   }
-  assign(room: Room, player: Pilot, v: RoomVehicle, seat: string, token?: string) {
+  assign(room: Room, player: Pilot, vehicle: RoomVehicle, seat: string, token?: string) {
     this.release(room, player);
     player.occupation++;
-    player.vehicle_id = v.id;
+    player.vehicle_id = vehicle.id;
     player.seat = seat;
     player.mode = seat === 'pilot' ? 'flight' : 'crew';
     player.board_paper = 2;
     player.state = {
       ...player.state,
-      ...stateView(v.state),
-      vehicle: v.id,
+      ...stateView(vehicle.state),
+      vehicle: vehicle.id,
       seat,
       fire: false,
       boarding: null,
-      permits: [...new Set([...(player.state.permits || []), v.id])],
+      permits: [...new Set([...(player.state.permits || []), vehicle.id])],
     };
   }
   kill(room: Room, player: Pilot, incarnation: unknown) {
@@ -675,54 +678,64 @@ export class Game {
     )
       return;
     requireGame(validMotion(body.state), 'État invalide.', 400);
-    const s = body.state as MotionState & Received,
+    const reported = body.state as MotionState & Received,
       old = player.state,
       flying = player.life === 'alive' && player.mode === 'flight' && body.mode === 'flight';
     const safe = {
       ...old,
-      p: flying ? s.p : old.p,
-      q: flying ? s.q : old.q,
-      v: flying ? s.v : old.v,
-      hp: Math.max(0, Math.min(vehicleMaxHP(vehicleOf(room, player)?.type ?? ''), s.hp)),
+      p: flying ? reported.p : old.p,
+      q: flying ? reported.q : old.q,
+      v: flying ? reported.v : old.v,
+      hp: Math.max(0, Math.min(vehicleMaxHP(vehicleOf(room, player)?.type ?? ''), reported.hp)),
       type: vehicleOf(room, player)?.type,
-      rotorPower: isFiniteNumber(s.rotorPower) ? Math.max(0, Math.min(1, s.rotorPower)) : 1,
-      collective: isFiniteNumber(s.collective) ? Math.max(-1, Math.min(1, s.collective)) : 0,
-      wing: s.wing,
-      engine: s.engine,
-      fire: (flying || ['crew', 'turret'].includes(player.mode)) && s.fire,
+      rotorPower: isFiniteNumber(reported.rotorPower)
+        ? Math.max(0, Math.min(1, reported.rotorPower))
+        : 1,
+      collective: isFiniteNumber(reported.collective)
+        ? Math.max(-1, Math.min(1, reported.collective))
+        : 0,
+      wing: reported.wing,
+      engine: reported.engine,
+      fire: (flying || ['crew', 'turret'].includes(player.mode)) && reported.fire,
       // Rounds fired so far and the ricochets off moving surfaces reported lately: the other
       // players replay them (src/combat/remote-rounds.ts). Only their shape is checked.
-      rounds: isInteger(s.rounds) && s.rounds >= 0 ? Math.min(s.rounds, 2 ** 31 - 1) : 0,
-      skids: Array.isArray(s.skids)
-        ? s.skids.filter((skid: unknown) => isVector(skid, 8)).slice(0, 8)
+      rounds:
+        isInteger(reported.rounds) && reported.rounds >= 0
+          ? Math.min(reported.rounds, 2 ** 31 - 1)
+          : 0,
+      skids: Array.isArray(reported.skids)
+        ? reported.skids.filter((skid: unknown) => isVector(skid, 8)).slice(0, 8)
         : undefined,
-      ground: s.ground || null,
-      gas: isFiniteNumber(s.gas) ? Math.max(0, Math.min(1, s.gas)) : (old.gas ?? 0.65),
-      omega: isVector(s.omega) ? s.omega : old.omega || [0, 0, 0],
-      trailerAngle: isFiniteNumber(s.trailerAngle)
-        ? Math.max(-TRAILER_LIMITS.yaw, Math.min(TRAILER_LIMITS.yaw, s.trailerAngle))
+      ground: reported.ground || null,
+      gas: isFiniteNumber(reported.gas)
+        ? Math.max(0, Math.min(1, reported.gas))
+        : (old.gas ?? 0.65),
+      omega: isVector(reported.omega) ? reported.omega : old.omega || [0, 0, 0],
+      trailerAngle: isFiniteNumber(reported.trailerAngle)
+        ? Math.max(-TRAILER_LIMITS.yaw, Math.min(TRAILER_LIMITS.yaw, reported.trailerAngle))
         : 0,
-      trailerPitch: isFiniteNumber(s.trailerPitch)
-        ? Math.max(-TRAILER_LIMITS.pitch, Math.min(TRAILER_LIMITS.pitch, s.trailerPitch))
+      trailerPitch: isFiniteNumber(reported.trailerPitch)
+        ? Math.max(-TRAILER_LIMITS.pitch, Math.min(TRAILER_LIMITS.pitch, reported.trailerPitch))
         : 0,
-      steer: isFiniteNumber(s.steer) ? Math.max(-1, Math.min(1, s.steer)) : 0,
-      landed: flying ? !!s.landed : !!old.landed,
+      steer: isFiniteNumber(reported.steer) ? Math.max(-1, Math.min(1, reported.steer)) : 0,
+      landed: flying ? !!reported.landed : !!old.landed,
       aimPoint:
-        isVector(s.aimPoint) && s.aimPoint.every((component) => Math.abs(component) < 10000)
-          ? [...s.aimPoint]
+        isVector(reported.aimPoint) &&
+        reported.aimPoint.every((component) => Math.abs(component) < 10000)
+          ? [...reported.aimPoint]
           : undefined,
-      turretDirection: isVector(s.turretDirection) ? s.turretDirection : [0, 0.3, -1],
+      turretDirection: isVector(reported.turretDirection) ? reported.turretDirection : [0, 0.3, -1],
     };
     player.state = safe;
-    const v = vehicleOf(room, player);
-    if (v && player.seat === 'pilot' && flying) {
-      replaceState(v.state, {
+    const vehicle = vehicleOf(room, player);
+    if (vehicle && player.seat === 'pilot' && flying) {
+      replaceState(vehicle.state, {
         ...safe,
-        hp: safe.hp === v.reportedHP ? v.state.hp : Math.min(v.state.hp, safe.hp),
-        type: v.type,
+        hp: safe.hp === vehicle.reportedHP ? vehicle.state.hp : Math.min(vehicle.state.hp, safe.hp),
+        type: vehicle.type,
       });
-      v.reportedHP = safe.hp;
-      if (!v.state.landed || v.state.hp <= 0) v.ready = 0;
+      vehicle.reportedHP = safe.hp;
+      if (!vehicle.state.landed || vehicle.state.hp <= 0) vehicle.ready = 0;
     }
     this.groundReport(room, player, body.ground);
   }
@@ -740,13 +753,13 @@ export class Game {
     body: Received = {},
     options: SnapshotOptions = {},
   ) {
-    const { r, p } = this.player(code, id);
-    this.advance(r);
-    requireGame(!!playerById(r.world, id), 'Connexion expirée. Rechargez la page.', 401);
-    p.seen = this.now();
-    r.touched = this.now();
+    const { room, player } = this.player(code, id);
+    this.advance(room);
+    requireGame(!!playerById(room.world, id), 'Connexion expirée. Rechargez la page.', 401);
+    player.seen = this.now();
+    room.touched = this.now();
     requireGame(
-      !p.state.awaitingPurgatory ||
+      !player.state.awaitingPurgatory ||
         [
           'ground-report',
           'enter-purgatory',
@@ -763,19 +776,19 @@ export class Game {
     );
     requireGame(isKeyOf(COMMANDS, path), 'Action inconnue.', 404);
     const handler: CommandHandler = COMMANDS[path];
-    const answer = handler(this, r, p, body, options);
+    const answer = handler(this, room, player, body, options);
     if (answer) return answer.reply;
-    return this.stateOf(r, p, options);
+    return this.stateOf(room, player, options);
   }
   /**
    * The room's state as one player's connection pushes it (GameSession.pushState): players of a
    * room share one snapshot built at most `snapshotShareMs` earlier.
    */
   state(code: string, id: string, options: SnapshotOptions = {}) {
-    const { r, p } = this.player(code, id);
-    this.advance(r);
-    requireGame(!!playerById(r.world, id), 'Connexion expirée. Rechargez la page.', 401);
-    return this.stateOf(r, p, { ...options, share: true });
+    const { room, player } = this.player(code, id);
+    this.advance(room);
+    requireGame(!!playerById(room.world, id), 'Connexion expirée. Rechargez la page.', 401);
+    return this.stateOf(room, player, { ...options, share: true });
   }
   private stateOf(room: Room, player: Pilot, options: SnapshotOptions) {
     const result = this.snapshot(room, options);
@@ -826,9 +839,10 @@ export class Game {
       equipment: stationList(room.world),
       deliveries: parcels(room.world),
       pendingInstallations: Object.fromEntries(
-        Object.keys(SHOP).map((k) => [
-          k,
-          [...room.purchases.values()].filter((o) => o.item === k && !o.placed).length,
+        Object.keys(SHOP).map((item) => [
+          item,
+          [...room.purchases.values()].filter((order) => order.item === item && !order.placed)
+            .length,
         ]),
       ),
     };
@@ -854,8 +868,8 @@ export class Game {
 
   endOrdnance(room: Room, shot: Launch, now: number) {
     if (shot.weapon !== 'missile') return;
-    const v = shot.vehicle === null ? undefined : vehicleById(room.world, shot.vehicle);
-    if (v) v.arm({ nextMissileAt: now + 2000 / room.balance.fireRate });
+    const vehicle = shot.vehicle === null ? undefined : vehicleById(room.world, shot.vehicle);
+    if (vehicle) vehicle.arm({ nextMissileAt: now + 2000 / room.balance.fireRate });
   }
   // A shell that ricocheted: its flight restarts from the shooter's new position and velocity,
   // for the players who fly it from the record. Same trust as the impact.
@@ -885,8 +899,8 @@ export class Game {
 
   playerPosition(room: Room, player: Pilot): number[] | null {
     if (player.mode === 'turret') {
-      const s = stationOf(room.world, player.state.turret);
-      return s ? [s.x, s.y + MAP.metres(1), s.z] : null;
+      const station = stationOf(room.world, player.state.turret);
+      return station ? [station.x, station.y + MAP.metres(1), station.z] : null;
     }
     const body = deckWalker(room.world, player.id),
       position = body && baseWorld(body);
@@ -902,16 +916,16 @@ export class Game {
   defeatEnemy(room: Room, index: number, position: number[] | null | undefined = null) {
     if (room.kills.has(index)) return false;
     const plan = this.plan(room),
-      e = plan.roster[index];
-    if (!e) return false;
+      enemy = plan.roster[index];
+    if (!enemy) return false;
     room.kills.add(index);
-    addSoul(room, 'enemy', room.wave + ':' + index, e.name, e.type);
-    if (e.onDeath?.spawn) {
+    addSoul(room, 'enemy', room.wave + ':' + index, enemy.name, enemy.type);
+    if (enemy.onDeath?.spawn) {
       const at = (this.now() - room.started) / 1000;
       const location = position || swarmFrame(plan.roster, at, groundPoses(room.world))[index]?.p;
       if (location) {
         const children = spawnOffspring(
-          e,
+          enemy,
           location,
           at,
           room.balance,
@@ -956,8 +970,8 @@ export class Game {
     if (player.life !== 'alive' || room.phase !== 'combat' || body.wave !== room.wave) return;
     if (!isInteger(body.enemy)) return;
     const index = body.enemy,
-      e = this.plan(room).roster[index];
-    if (!e) return;
+      enemy = this.plan(room).roster[index];
+    if (!enemy) return;
     if (room.kills.has(index)) return;
     const shot = body.shot,
       rapid = typeof shot === 'string' && shot.startsWith(player.id + ':rapid:');
@@ -978,7 +992,7 @@ export class Game {
       ]),
       () => {
         room.enemyDamage[index] = (room.enemyDamage[index] || 0) + amount;
-        if (room.enemyDamage[index] >= e.hp) this.defeatEnemy(room, index);
+        if (room.enemyDamage[index] >= enemy.hp) this.defeatEnemy(room, index);
       },
       room.enemyHits,
     );
@@ -1002,23 +1016,28 @@ export class Game {
   }
   // A soul climbs into an aircraft standing in Saint Pierre's sky (on the cloud): it
   // leaves the queue and lives again, in that seat (docs/purgatory-sky.md).
-  soulBoard(room: Room, p: Pilot, request: Received) {
+  soulBoard(room: Room, player: Pilot, request: Received) {
     requireGame(
-      p.life === 'dead' && realmOf(p) === 'purgatory',
+      player.life === 'dead' && realmOf(player) === 'purgatory',
       'Seule une âme peut embarquer ici.',
     );
-    const v =
+    const vehicle =
       typeof request.vehicle === 'string' ? vehicleById(room.world, request.vehicle) : undefined;
-    requireGame(v && v.state.hp > 0 && inSky(v.state.p?.[1] ?? 0), 'Appareil hors du ciel.');
-    const seat = VEHICLES[v.type].seats.find((seat) => !occupantOf(room.world, v.id, seat));
+    requireGame(
+      vehicle && vehicle.state.hp > 0 && inSky(vehicle.state.p?.[1] ?? 0),
+      'Appareil hors du ciel.',
+    );
+    const seat = VEHICLES[vehicle.type].seats.find(
+      (seat) => !occupantOf(room.world, vehicle.id, seat),
+    );
     requireGame(seat, 'Aucune place libre.');
-    leaveQueue(room.world, p.id);
-    p.life = 'alive';
-    p.health = 100;
-    p.incarnation++;
-    p.board_paper = 0;
-    p.state = initialState();
-    this.assign(room, p, v, seat);
+    leaveQueue(room.world, player.id);
+    player.life = 'alive';
+    player.health = 100;
+    player.incarnation++;
+    player.board_paper = 0;
+    player.state = initialState();
+    this.assign(room, player, vehicle, seat);
   }
   vipPass(room: Room, player: Pilot, body: Received) {
     requireGame(
@@ -1047,6 +1066,6 @@ Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(economy
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(combatMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(vehicleMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(groundMethods));
-function valuesSet<Value>(s: Set<Value>) {
-  return [...s];
+function valuesSet<Value>(set: Set<Value>) {
+  return [...set];
 }

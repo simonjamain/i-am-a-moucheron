@@ -15,24 +15,27 @@ export const HOWITZER_BORE = Object.freeze({
 
 // World muzzle for a gun standing at `station` and pointing along `direction`.
 export function howitzerMuzzle(station: XYZ, direction: readonly number[]): number[] {
-  const n = Math.hypot(...direction) || 1,
-    d = direction.map((v) => v / n),
-    flat = Math.hypot(d[0], d[2]) || 1,
-    h = [d[0] / flat, 0, d[2] / flat],
+  const length = Math.hypot(...direction) || 1,
+    bore = direction.map((component) => component / length),
+    flat = Math.hypot(bore[0], bore[2]) || 1,
+    heading = [bore[0] / flat, 0, bore[2] / flat],
     // Unit vector perpendicular to the bore, in its vertical plane, upwards.
-    up = [-h[0] * d[1], flat, -h[2] * d[1]],
-    b = HOWITZER_BORE;
+    up = [-heading[0] * bore[1], flat, -heading[2] * bore[1]],
+    dimensions = HOWITZER_BORE;
   return [station.x, station.y, station.z].map(
-    (v, i) =>
-      v +
+    (coordinate, axis) =>
+      coordinate +
       MAP.metres(
-        (i === 1 ? b.trunnionUp : 0) - h[i] * b.trunnionBack + d[i] * b.length + up[i] * b.offset,
+        (axis === 1 ? dimensions.trunnionUp : 0) -
+          heading[axis] * dimensions.trunnionBack +
+          bore[axis] * dimensions.length +
+          up[axis] * dimensions.offset,
       ),
   );
 }
 export function howitzerPitchAllowed(direction: readonly number[], tolerance = 1 * DEG): boolean {
-  const n = Math.hypot(...direction) || 1,
-    pitch = Math.asin(Math.max(-1, Math.min(1, direction[1] / n)));
+  const length = Math.hypot(...direction) || 1,
+    pitch = Math.asin(Math.max(-1, Math.min(1, direction[1] / length)));
   return (
     pitch >= HOWITZER_LIMITS.minPitch - tolerance && pitch <= HOWITZER_LIMITS.maxPitch + tolerance
   );

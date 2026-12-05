@@ -108,7 +108,7 @@ export interface SnapshotAcceptContext {
   paperContext: string;
   paperSuppressed: boolean;
   peerMotion: UdpClient | null;
-  readonly powerText: (v: number) => string;
+  readonly powerText: (value: number) => string;
   readonly purchaseUI: PurchaseUI;
   readonly rapidImpacts: object[];
   readonly reconcileEquipment: EconomyFrame['reconcileEquipment'];
@@ -147,32 +147,33 @@ export interface SnapshotAcceptContext {
 
 export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
   function accept(reply: unknown, force = false) {
-    const s = reply as RoomSnapshot;
+    const snapshot = reply as RoomSnapshot;
     // Every reply is a clock sample, even one too old to apply.
-    if (s.receivedAt !== undefined && Number.isFinite(s.receivedAt))
-      ctx.serverClock.observe(s.sentAt ?? s.now, s.receivedAt);
+    if (snapshot.receivedAt !== undefined && Number.isFinite(snapshot.receivedAt))
+      ctx.serverClock.observe(snapshot.sentAt ?? snapshot.now, snapshot.receivedAt);
     if (ctx.localPlayer.optimisticExitPending && !force) return;
     if (
       ctx.snap &&
-      (s.now < ctx.snap.now ||
-        (s.now === ctx.snap.now && (s.balanceRevision ?? 0) < (ctx.snap.balanceRevision ?? 0)))
+      (snapshot.now < ctx.snap.now ||
+        (snapshot.now === ctx.snap.now &&
+          (snapshot.balanceRevision ?? 0) < (ctx.snap.balanceRevision ?? 0)))
     )
       return;
     // A joined room keeps the plan it was created with.
-    if (s.layout) ctx.applyLayout(s.layout);
+    if (snapshot.layout) ctx.applyLayout(snapshot.layout);
     // GameSession omits unchanged rosters on repeated sync replies.
     // Reuse the previously acknowledged roster before any snapshot consumer runs.
     if (
-      !s.roster &&
+      !snapshot.roster &&
       ctx.snap &&
-      s.wave === ctx.snap.wave &&
-      s.started === ctx.snap.started &&
-      s.rosterRevision === ctx.snap.rosterRevision
+      snapshot.wave === ctx.snap.wave &&
+      snapshot.started === ctx.snap.started &&
+      snapshot.rosterRevision === ctx.snap.rosterRevision
     )
-      s.roster = ctx.snap.roster;
-    ctx.peerMotion?.observe(s, ctx.id);
+      snapshot.roster = ctx.snap.roster;
+    ctx.peerMotion?.observe(snapshot, ctx.id);
     const previous = ctx.snap;
-    if (previous && previous.base?.epoch !== s.base?.epoch) {
+    if (previous && previous.base?.epoch !== snapshot.base?.epoch) {
       ctx.gunSalvos.clear();
       ctx.clearControls();
       for (const trail of ctx.trails) {
@@ -185,13 +186,13 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.entryNoticeWave = -1;
     }
     const wasDead = !!ctx.localPlayer.respawnAt;
-    const self = s.pilots.find((pilot) => pilot.id === ctx.id);
+    const self = snapshot.pilots.find((pilot) => pilot.id === ctx.id);
     const previousSelf = previous?.pilots.find((pilot) => pilot.id === ctx.id);
     const worldChanged = previousSelf?.incarnation !== self?.incarnation;
     if (
       worldChanged ||
-      previous?.wave !== s.wave ||
-      previous?.mission_started !== s.mission_started ||
+      previous?.wave !== snapshot.wave ||
+      previous?.mission_started !== snapshot.mission_started ||
       previousSelf?.life !== self?.life ||
       previousSelf?.vehicle_id !== self?.vehicle_id ||
       previousSelf?.seat !== self?.seat
@@ -227,31 +228,36 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.spawnPos.fromArray(self?.state.p || ctx.spawnPos.toArray());
       ctx.respawn();
     }
-    ctx.rewardQueue.observe(s.rewardCount, !!previous && previous.base?.epoch !== s.base?.epoch);
+    ctx.rewardQueue.observe(
+      snapshot.rewardCount,
+      !!previous && previous.base?.epoch !== snapshot.base?.epoch,
+    );
     if (
       previous?.balance &&
-      previous.balance.enemyHP !== s.balance?.enemyHP &&
-      previous.wave === s.wave
+      previous.balance.enemyHP !== snapshot.balance?.enemyHP &&
+      previous.wave === snapshot.wave
     ) {
-      const ratio = s.balance.enemyHP / previous.balance.enemyHP;
+      const ratio = snapshot.balance.enemyHP / previous.balance.enemyHP;
       for (const [enemy, damage] of ctx.localEnemyDamage)
         ctx.localEnemyDamage.set(enemy, damage * ratio);
     }
-    ctx.groundMotion.observe(s);
-    ctx.snap = s;
+    ctx.groundMotion.observe(snapshot);
+    ctx.snap = snapshot;
     ctx.bedUI.observe(self);
     ctx.purchaseUI.observe(self);
     ctx.upgradeUI.observe(self);
     ctx.vipUI.observe(self);
     ctx.renderCrew();
-    ctx.reconcileEquipment([...(s.equipment || []), s.initialStation].filter(Boolean));
+    ctx.reconcileEquipment(
+      [...(snapshot.equipment || []), snapshot.initialStation].filter(Boolean),
+    );
     ctx.renderShop();
     ctx.bankUI.render();
     ctx.labUI.render();
-    const baseRevision = s.base?.revision;
+    const baseRevision = snapshot.base?.revision;
     if (baseRevision !== undefined && baseRevision > ctx.baseRevision) {
-      if (ctx.baseArena?.epoch !== s.base.epoch) ctx.baseAudioSeq = 0;
-      ctx.baseArena = acceptArena(ctx.clientWorld, OnDeck, ctx.baseArena, s.base, ctx.id);
+      if (ctx.baseArena?.epoch !== snapshot.base.epoch) ctx.baseAudioSeq = 0;
+      ctx.baseArena = acceptArena(ctx.clientWorld, OnDeck, ctx.baseArena, snapshot.base, ctx.id);
       ctx.baseRevision = baseRevision;
     }
     if (self?.life === 'alive') {
@@ -260,7 +266,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         foot = self.mode !== 'flight' && self.mode !== 'turret',
         oldTurret = ctx.localPlayer.turret;
       ctx.localPlayer.vehicle =
-        s.vehicles?.find((vehicle) => vehicle.id === self.vehicle_id) || null;
+        snapshot.vehicles?.find((vehicle) => vehicle.id === self.vehicle_id) || null;
       ctx.localPlayer.seat = self.seat || null;
       ctx.localPlayer.turret = self.mode === 'turret' ? self.state.turret : -1;
       if (ctx.localPlayer.vehicle) {
@@ -351,44 +357,47 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         ctx.localPlayer.selectedSeat = self.state.boarding.seat;
       }
     }
-    for (const e of s.effects || []) {
-      if (ctx.effectSeen.has(e.id) || (e.shot !== undefined && ctx.effectSeen.has(e.shot)))
+    for (const effect of snapshot.effects || []) {
+      if (
+        ctx.effectSeen.has(effect.id) ||
+        (effect.shot !== undefined && ctx.effectSeen.has(effect.shot))
+      )
         continue;
-      ctx.effectSeen.add(e.id);
-      if (e.kind === 'crash')
+      ctx.effectSeen.add(effect.id);
+      if (effect.kind === 'crash')
         ctx.crashEffects.add(
-          e,
-          ctx.fleet.model({ id: e.vehicle, type: e.type, supplies: { sequence: 0 } }),
+          effect,
+          ctx.fleet.model({ id: effect.vehicle, type: effect.type, supplies: { sequence: 0 } }),
           Date.now() + ctx.clockOffset,
           ctx.solids(),
         );
-      if (e.kind === 'piercing')
-        ctx.hitEffects.burst(new THREE.Vector3().fromArray(e.p), ctx.camera);
+      if (effect.kind === 'piercing')
+        ctx.hitEffects.burst(new THREE.Vector3().fromArray(effect.p), ctx.camera);
       // Issue #108: Castor auto-turret shots are visible to everyone, from the
       // model's real muzzle: tracer, flash and recoil.
       if (
-        e.kind === 'sentry-shot' &&
+        effect.kind === 'sentry-shot' &&
         !ctx.localPlayer.respawnAt &&
-        Date.now() + ctx.clockOffset - e.at < 400
+        Date.now() + ctx.clockOffset - effect.at < 400
       ) {
         // Gatling: rounds are released one by one by the frame loop at the
         // weapon's cadence, under one continuous sound loop (no sound per round).
         if (
-          e.turret !== 'gatling' ||
-          !ctx.groundDefenseUI.noteGatlingBurst(e.sentry, e.shots, e.target)
+          effect.turret !== 'gatling' ||
+          !ctx.groundDefenseUI.noteGatlingBurst(effect.sentry, effect.shots, effect.target)
         )
-          ctx.sentryShotVisual(e.sentry, e.target, e.p, e.turret === 'gatling');
+          ctx.sentryShotVisual(effect.sentry, effect.target, effect.p, effect.turret === 'gatling');
       }
-      if (e.kind === 'blast') {
+      if (effect.kind === 'blast') {
         ctx.combatEffects.blast(
-          new THREE.Vector3().fromArray(e.p),
-          e.radius || MAP.metres(FLAK.radius),
+          new THREE.Vector3().fromArray(effect.p),
+          effect.radius || MAP.metres(FLAK.radius),
         );
-        ctx.sound.play('crash', { x: e.p[0], y: e.p[1], z: e.p[2] }, { ref: 20 });
+        ctx.sound.play('crash', { x: effect.p[0], y: effect.p[1], z: effect.p[2] }, { ref: 20 });
       }
     }
     if (ctx.effectSeen.size > 512) ctx.effectSeen.delete(ctx.effectSeen.values().next().value!);
-    for (const event of s.damage || []) {
+    for (const event of snapshot.damage || []) {
       if (event.id <= ctx.damageSeen) continue;
       ctx.damageSeen = event.id;
       if (ctx.localPlayer.respawnAt) continue;
@@ -402,10 +411,13 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
     if (
       !ctx.localPlayer.respawnAt &&
       previous &&
-      s.wave === previous.wave &&
-      s.base?.epoch === previous.base?.epoch
+      snapshot.wave === previous.wave &&
+      snapshot.base?.epoch === previous.base?.epoch
     )
-      for (const [enemy, damage] of Object.entries(s.enemyDamage || {}) as [string, number][]) {
+      for (const [enemy, damage] of Object.entries(snapshot.enemyDamage || {}) as [
+        string,
+        number,
+      ][]) {
         const index = Number(enemy);
         if (
           damage <= (previous.enemyDamage[index] || 0) ||
@@ -413,7 +425,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         )
           continue;
         const model = ctx.insects.get(index);
-        const profile = s.roster?.[index];
+        const profile = snapshot.roster?.[index];
         if (model && profile) {
           ctx.bloodEffects.burst(model.position, {
             size: insectScale(profile.type, INSECT_SCALE, profile.size),
@@ -421,13 +433,13 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
           replicatedBlood.add(index);
         }
       }
-    if (!ctx.localPlayer.respawnAt && previous && s.wave === previous.wave)
-      for (const killed of s.kills)
+    if (!ctx.localPlayer.respawnAt && previous && snapshot.wave === previous.wave)
+      for (const killed of snapshot.kills)
         if (!previous.kills.includes(killed)) {
           const pos = ctx.insects.get(killed)?.position;
           if (pos) {
             if (!replicatedBlood.has(killed)) {
-              const profile = s.roster?.[killed];
+              const profile = snapshot.roster?.[killed];
               if (profile)
                 ctx.bloodEffects.burst(pos, {
                   size: insectScale(profile.type, INSECT_SCALE, profile.size),
@@ -435,13 +447,13 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
             }
             ctx.fallEnemy(killed);
             ctx.sound.play('impact', pos, {
-              key: 'kill:' + s.wave + ':' + killed,
+              key: 'kill:' + snapshot.wave + ':' + killed,
               cooldown: 2,
               ref: 9,
             });
           }
         }
-    if (!ctx.localPlayer.respawnAt && previous && s.wave > previous.wave)
+    if (!ctx.localPlayer.respawnAt && previous && snapshot.wave > previous.wave)
       ctx.sound.play(
         'alarm',
         {
@@ -451,40 +463,50 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         },
         { ref: 500 },
       );
-    if (!ctx.localPlayer.respawnAt && previous && previous.phase === 'combat' && s.phase === 'prep')
+    if (
+      !ctx.localPlayer.respawnAt &&
+      previous &&
+      previous.phase === 'combat' &&
+      snapshot.phase === 'prep'
+    )
       ctx.sound.play('clear', ctx.camera.position, { ref: 8 });
-    if (!ctx.localPlayer.respawnAt && previous && previous.phase !== 'lost' && s.phase === 'lost')
+    if (
+      !ctx.localPlayer.respawnAt &&
+      previous &&
+      previous.phase !== 'lost' &&
+      snapshot.phase === 'lost'
+    )
       ctx.sound.play('defeat', ctx.camera.position, { ref: 10 });
-    const soulRevision = s.arena?.revision;
-    if (s.arena && soulRevision !== undefined && soulRevision > ctx.soulArenaRevision) {
-      if (ctx.soulArena?.epoch !== s.arena.epoch) ctx.soulEventSeen = 0;
-      ctx.soulArena = acceptPurgatory(ctx.clientWorld, ctx.soulArena, s.arena, ctx.id);
+    const soulRevision = snapshot.arena?.revision;
+    if (snapshot.arena && soulRevision !== undefined && soulRevision > ctx.soulArenaRevision) {
+      if (ctx.soulArena?.epoch !== snapshot.arena.epoch) ctx.soulEventSeen = 0;
+      ctx.soulArena = acceptPurgatory(ctx.clientWorld, ctx.soulArena, snapshot.arena, ctx.id);
       ctx.soulArenaRevision = soulRevision;
     }
     // The connection takes the motion indexes: its batches name pilots by them
     // (src/engine/net/motion-wire.ts).
-    ctx.peerMotion?.reconcile(s.pilots);
-    const active = new Set(s.pilots.map((pilot) => pilot.id));
+    ctx.peerMotion?.reconcile(snapshot.pilots);
+    const active = new Set(snapshot.pilots.map((pilot) => pilot.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);
-    for (const pilot of s.pilots)
+    for (const pilot of snapshot.pilots)
       if (pilot.id !== ctx.id && !ctx.peerMotion?.fresh(pilot.id))
         ctx
           .track(pilot.id)
           .push(
             pilot.state,
-            performance.now() - Math.max(0, s.now - pilot.seen),
+            performance.now() - Math.max(0, snapshot.now - pilot.seen),
             pilot.seen,
             'snapshot',
           );
     ctx.renderPurgatory();
     ctx.lastSnap = Date.now();
     if (
-      s.phase === 'combat' &&
+      snapshot.phase === 'combat' &&
       (!previous || previous.phase !== 'combat') &&
-      (s.sentAt || s.now) - s.started > 3000
+      (snapshot.sentAt || snapshot.now) - snapshot.started > 3000
     )
       ctx.notify('Vague en cours · ces ennemis sont déjà en route', 4);
-    if (s.wave !== ctx.lastWave) {
+    if (snapshot.wave !== ctx.lastWave) {
       ctx.hitEffects.clear();
       ctx.bloodEffects.clear();
       ctx.insectStatus.clear();
@@ -492,64 +514,65 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.fallingEnemies.length = 0;
       ctx.localKills.clear();
       ctx.localEnemyDamage.clear();
-      ctx.lastWave = s.wave;
+      ctx.lastWave = snapshot.wave;
     }
-    s.kills.forEach((kill) => ctx.localKills.add(kill));
-    for (const [enemy, damage] of Object.entries(s.enemyDamage || {}) as [string, number][])
+    snapshot.kills.forEach((kill) => ctx.localKills.add(kill));
+    for (const [enemy, damage] of Object.entries(snapshot.enemyDamage || {}) as [string, number][])
       ctx.localEnemyDamage.set(
         Number(enemy),
         Math.max(ctx.localEnemyDamage.get(Number(enemy)) || 0, damage),
       );
     ctx.networkStatus();
-    ctx.$('threat').textContent = 'MENACE ' + ctx.powerText(s.difficulty);
-    ctx.$('wave').textContent = String(s.wave).padStart(2, '0');
+    ctx.$('threat').textContent = 'MENACE ' + ctx.powerText(snapshot.difficulty);
+    ctx.$('wave').textContent = String(snapshot.wave).padStart(2, '0');
     // Debug mode cannot be lost: show the bin's remaining HP, even negative.
-    ctx.$('infest').textContent = s.lab?.enabled
-      ? ctx.powerText(20 - (s.infestation + s.leakedPower)) + ' / 20 PV'
-      : ctx.powerText(s.infestation + s.leakedPower) + ' / 20';
-    ctx.$('infest').previousElementSibling!.textContent = s.lab?.enabled
+    ctx.$('infest').textContent = snapshot.lab?.enabled
+      ? ctx.powerText(20 - (snapshot.infestation + snapshot.leakedPower)) + ' / 20 PV'
+      : ctx.powerText(snapshot.infestation + snapshot.leakedPower) + ' / 20';
+    ctx.$('infest').previousElementSibling!.textContent = snapshot.lab?.enabled
       ? 'Poubelle'
       : 'Infestation';
     for (const arrived of ctx.arrivalSignals.update(
-      s.code + ':' + s.base?.epoch + ':' + s.wave,
-      s.arrived || [],
+      snapshot.code + ':' + snapshot.base?.epoch + ':' + snapshot.wave,
+      snapshot.arrived || [],
     ))
       ctx.sound.play('tick', ctx.camera.position, {
         ref: 1000,
-        key: 'arrival:' + s.wave + ':' + arrived,
+        key: 'arrival:' + snapshot.wave + ':' + arrived,
       });
     ctx.$('players').replaceChildren(
-      ...s.pilots.map((pilot) => {
-        const e = document.createElement('div');
-        e.textContent = (pilot.id === ctx.id ? '● Vous · ' : '○ ') + pilot.name;
-        return e;
+      ...snapshot.pilots.map((pilot) => {
+        const element = document.createElement('div');
+        element.textContent = (pilot.id === ctx.id ? '● Vous · ' : '○ ') + pilot.name;
+        return element;
       }),
     );
     ctx.$('phaseTitle').textContent =
-      s.phase === 'combat'
+      snapshot.phase === 'combat'
         ? 'Interception'
-        : s.phase === 'lost'
+        : snapshot.phase === 'lost'
           ? 'Infestation critique'
           : 'Préparation';
     ctx.$('phaseText').textContent =
-      s.phase === 'combat'
+      snapshot.phase === 'combat'
         ? 'Protégez la poubelle.'
-        : s.phase === 'lost'
+        : snapshot.phase === 'lost'
           ? 'Le bureau est envahi.'
           : 'Prêts ? Lancez la prochaine vague.';
-    ctx.$('phaseBox').classList.toggle('in-combat', s.phase === 'combat');
-    if (previous && (previous.phase !== s.phase || previous.wave !== s.wave))
+    ctx.$('phaseBox').classList.toggle('in-combat', snapshot.phase === 'combat');
+    if (previous && (previous.phase !== snapshot.phase || previous.wave !== snapshot.wave))
       ctx.notify(
-        s.phase === 'combat'
-          ? `Vague ${s.wave} · Interception`
-          : s.phase === 'lost'
+        snapshot.phase === 'combat'
+          ? `Vague ${snapshot.wave} · Interception`
+          : snapshot.phase === 'lost'
             ? 'Infestation critique'
-            : `Vague ${s.wave} terminée · Préparation`,
+            : `Vague ${snapshot.wave} terminée · Préparation`,
         3,
       );
-    ctx.$('start').classList.toggle('hidden', s.phase === 'combat');
-    ctx.$('start').textContent = s.phase === 'lost' ? 'Nouvelle partie →' : 'Lancer la vague →';
-    ctx.waveCouncil.accept(s, ctx.id);
+    ctx.$('start').classList.toggle('hidden', snapshot.phase === 'combat');
+    ctx.$('start').textContent =
+      snapshot.phase === 'lost' ? 'Nouvelle partie →' : 'Lancer la vague →';
+    ctx.waveCouncil.accept(snapshot, ctx.id);
     ctx.updateCountdown();
   }
   return { accept };

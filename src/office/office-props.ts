@@ -92,38 +92,38 @@ export function modelBoxes(model: OfficeModel): readonly LocalBox[] {
 }
 
 // World axis-aligned bounds of a local box turned by `yaw` and moved to the prop.
-function worldBox(p: Prop, b: LocalBox): Collider {
-  const c = Math.cos(p.yaw),
-    s = Math.sin(p.yaw);
+function worldBox(prop: Prop, box: LocalBox): Collider {
+  const cosine = Math.cos(prop.yaw),
+    sine = Math.sin(prop.yaw);
   let x0 = Infinity,
     x1 = -Infinity,
     z0 = Infinity,
     z1 = -Infinity;
-  for (const lx of [b[0], b[3]])
-    for (const lz of [b[2], b[5]]) {
+  for (const lx of [box[0], box[3]])
+    for (const lz of [box[2], box[5]]) {
       // Three.js yaw: local +X goes to (cos, 0, -sin), local +Z to (sin, 0, cos).
-      const x = p.x + c * lx + s * lz,
-        z = p.z - s * lx + c * lz;
+      const x = prop.x + cosine * lx + sine * lz,
+        z = prop.z - sine * lx + cosine * lz;
       x0 = Math.min(x0, x);
       x1 = Math.max(x1, x);
       z0 = Math.min(z0, z);
       z1 = Math.max(z1, z);
     }
-  const r = (v: number) => Math.round(v * 1e5) / 1e5;
+  const round = (value: number) => Math.round(value * 1e5) / 1e5;
   return {
-    min: { x: r(x0), y: r(p.y + b[1]), z: r(z0) },
-    max: { x: r(x1), y: r(p.y + b[4]), z: r(z1) },
+    min: { x: round(x0), y: round(prop.y + box[1]), z: round(z0) },
+    max: { x: round(x1), y: round(prop.y + box[4]), z: round(z1) },
   };
 }
 /** World colliders of a prop. */
-export function propColliders(p: Prop): Collider[] {
-  if (p.ghost) return [];
-  return modelBoxes(p.model).map((b) => worldBox(p, b));
+export function propColliders(prop: Prop): Collider[] {
+  if (prop.ghost) return [];
+  return modelBoxes(prop.model).map((box) => worldBox(prop, box));
 }
 /** World footprint (x/z bounds) of a prop's whole model. */
-export function propFootprint(p: Prop): Collider {
-  const { min, max } = OFFICE_MODELS[p.model];
-  return worldBox(p, [min[0], min[1], min[2], max[0], max[1], max[2]]);
+export function propFootprint(prop: Prop): Collider {
+  const { min, max } = OFFICE_MODELS[prop.model];
+  return worldBox(prop, [min[0], min[1], min[2], max[0], max[1], max[2]]);
 }
 /** Top of a model (its height above its origin). */
 export const modelTop = (model: OfficeModel): number => OFFICE_MODELS[model].max[1];

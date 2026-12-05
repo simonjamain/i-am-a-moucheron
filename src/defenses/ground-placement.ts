@@ -30,14 +30,14 @@ function nearestStructure(
   range: number,
 ): GroundStructure | undefined {
   return (defense?.structures || [])
-    .map((s) => ({
-      s,
-      d: s.position
-        ? Math.hypot(center[0] - s.position[0], center[1] - s.position[1])
-        : distanceToSegment(center, s.a!, s.b!),
+    .map((structure) => ({
+      s: structure,
+      d: structure.position
+        ? Math.hypot(center[0] - structure.position[0], center[1] - structure.position[1])
+        : distanceToSegment(center, structure.a!, structure.b!),
     }))
-    .filter(({ d }) => d < range)
-    .sort((a, b) => a.d - b.d)[0]?.s;
+    .filter(({ d: distance }) => distance < range)
+    .sort((first, second) => first.d - second.d)[0]?.s;
 }
 
 // Castor volant: every drop is centred straight below the helicopter and turned

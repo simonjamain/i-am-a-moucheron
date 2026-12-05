@@ -132,7 +132,7 @@ function equipmentModel({
       right: ['SOUTIEN', 'Ravitaillement 50 cm', 'G : larguer', 'V : vue verticale'],
     };
   if (vehicle.type === 'helicopter' || vehicle.type === 'flaktruck') {
-    const a = vehicle.supplies?.ammo || {};
+    const ammoLoad = vehicle.supplies?.ammo || {};
     return {
       scope: vehicle.id + ':' + seat,
       left: [
@@ -145,20 +145,20 @@ function equipmentModel({
         vehicle.type === 'flaktruck'
           ? [
               'PROXIMITÉ',
-              `${count(a.proximity)} obus`,
+              `${count(ammoLoad.proximity)} obus`,
               'Fusée armée à 0,3 s',
               `Molette : ${formatDistance(MAP.metres(MOBILE_FUSE.min))}–${formatDistance(MAP.metres(MOBILE_FUSE.max))}`,
             ]
           : seat === 'pilot'
             ? [
                 'ROQUETTES',
-                `${count(a.rocket)}`,
+                `${count(ammoLoad.rocket)}`,
                 'Clic : tirer · C : observer',
                 'Stationnaire assisté',
               ]
             : [
                 'COPILOTE',
-                `${count(a.copilot)} balles · ${count(a.missile)} missiles`,
+                `${count(ammoLoad.copilot)} balles · ${count(ammoLoad.missile)} missiles`,
                 'Maj MG / Ctrl missile',
                 'Clic : tir / détonation',
               ],

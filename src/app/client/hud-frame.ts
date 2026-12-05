@@ -188,18 +188,18 @@ export function createHudFrame(ctx: HudFrameContext) {
     ctx.groundDefenseUI.drawRadar(ctx.radar, ctx.snap?.groundDefense);
     ctx.radar.strokeStyle = '#77988740';
     ctx.radar.lineWidth = 1;
-    for (let i = 22; i < 220; i += 44) {
+    for (let offset = 22; offset < 220; offset += 44) {
       ctx.radar.beginPath();
-      ctx.radar.moveTo(i, 0);
-      ctx.radar.lineTo(i, 220);
-      ctx.radar.moveTo(0, i);
-      ctx.radar.lineTo(220, i);
+      ctx.radar.moveTo(offset, 0);
+      ctx.radar.lineTo(offset, 220);
+      ctx.radar.moveTo(0, offset);
+      ctx.radar.lineTo(220, offset);
       ctx.radar.stroke();
     }
-    function dot(p: { x: number; z: number }, c: string, r: number) {
-      ctx.radar.fillStyle = c;
+    function dot(point: { x: number; z: number }, colour: string, radius: number) {
+      ctx.radar.fillStyle = colour;
       ctx.radar.beginPath();
-      ctx.radar.arc(110 + p.x / 0.04, 110 + (p.z / 0.04) * 0.88, r, 0, Math.PI * 2);
+      ctx.radar.arc(110 + point.x / 0.04, 110 + (point.z / 0.04) * 0.88, radius, 0, Math.PI * 2);
       ctx.radar.fill();
     }
     for (const station of ctx.stations.filter((station) => station.kind === 'radar')) {

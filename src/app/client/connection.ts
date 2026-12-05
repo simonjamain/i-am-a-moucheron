@@ -59,11 +59,11 @@ export function createConnection(ctx: ConnectionContext) {
   }
   function networkStatus() {
     if (!ctx.snap) return;
-    const s = ctx.peerMotion?.stats();
+    const stats = ctx.peerMotion?.stats();
     ctx.$('net').textContent =
-      (s?.udp
+      (stats?.udp
         ? '● UDP'
-        : s?.tcp
+        : stats?.tcp
           ? '● TCP (SECOURS)'
           : ctx.reconnecting
             ? '● RECONNEXION…'
@@ -73,10 +73,10 @@ export function createConnection(ctx: ConnectionContext) {
       ' PILOTE' +
       (ctx.snap.pilots.length > 1 ? 'S' : '');
     ctx.$('net').title =
-      (s?.tcp
+      (stats?.tcp
         ? 'Réseau sans UDP : partie en TCP (WebSocket), moins fluide si le réseau perd des paquets'
         : 'Serveur en mémoire · mouvements à 20 Hz · commandes fiables sur UDP') +
-      (s?.error ? ' · ' + s.error : '');
+      (stats?.error ? ' · ' + stats.error : '');
   }
   async function openConnection() {
     const open = async (Client: typeof UdpClient, extra: UdpClientOptions = {}) => {
@@ -132,15 +132,15 @@ export function createConnection(ctx: ConnectionContext) {
     }
     const client = ctx.peerMotion;
     if (!client) throw Error('Connexion au serveur absente.');
-    const v = (await client.request(path, body)) as StampedReply;
-    if (v.now) v.receivedAt = performance.now();
-    if (v.snapshot?.now) v.snapshot.receivedAt = performance.now();
-    const stamp = v.now || v.snapshot?.now;
+    const reply = (await client.request(path, body)) as StampedReply;
+    if (reply.now) reply.receivedAt = performance.now();
+    if (reply.snapshot?.now) reply.snapshot.receivedAt = performance.now();
+    const stamp = reply.now || reply.snapshot?.now;
     if (stamp) {
       const estimate = stamp - (sent + Date.now()) / 2;
       ctx.clockOffset = ctx.lastSnap ? ctx.clockOffset * 0.85 + estimate * 0.15 : estimate;
     }
-    return v;
+    return reply;
   }
   // Lost connection: open a new one and resume the same pilot (same body, seat,
   // life and papers) while the server still holds it. Local physics keeps running
@@ -154,15 +154,16 @@ export function createConnection(ctx: ConnectionContext) {
       while (ctx.joined && performance.now() < deadline) {
         ctx.$('net').textContent = '● RECONNEXION…';
         try {
-          const r = (await api('join', {
+          const reply = (await api('join', {
             name: ctx.$<HTMLInputElement>('name').value,
             appearance: ctx.appearancePicker.value,
             code: ctx.room,
             resumeKey: ctx.identityKey,
             resume: ctx.id,
           })) as JoinReply;
-          if (r.id !== ctx.id) throw Object.assign(Error('Session différente.'), { status: 410 });
-          ctx.accept(r.snapshot, true);
+          if (reply.id !== ctx.id)
+            throw Object.assign(Error('Session différente.'), { status: 410 });
+          ctx.accept(reply.snapshot, true);
           ctx.notify('Connexion rétablie', 2);
           return;
         } catch (error) {

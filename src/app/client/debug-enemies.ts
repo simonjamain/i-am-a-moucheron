@@ -52,30 +52,39 @@ interface Balance {
 const fail = (message: string): never => {
   throw new Error(message);
 };
-const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 
 // Network input → placement, or a French error for the player.
 export function debugPlacement(body: unknown): DebugPlacement {
-  const b = (body || {}) as Record<string, unknown>;
-  if (!DEBUG_ENEMY_KINDS.includes(b.kind as DebugEnemyKind)) fail('Type de pose invalide.');
-  if (!DEBUG_ENEMY_TYPES.includes(b.type as EnemyType)) fail('Espèce invalide.');
-  const p = b.p as unknown[],
-    dir = (b.dir ?? [0, 1]) as unknown[];
-  if (!Array.isArray(p) || p.length !== 3 || !p.every(finite)) fail('Position invalide.');
+  const fields = (body || {}) as Record<string, unknown>;
+  if (!DEBUG_ENEMY_KINDS.includes(fields.kind as DebugEnemyKind)) fail('Type de pose invalide.');
+  if (!DEBUG_ENEMY_TYPES.includes(fields.type as EnemyType)) fail('Espèce invalide.');
+  const position = fields.p as unknown[],
+    dir = (fields.dir ?? [0, 1]) as unknown[];
+  if (!Array.isArray(position) || position.length !== 3 || !position.every(finite))
+    fail('Position invalide.');
   if (!Array.isArray(dir) || dir.length !== 2 || !dir.every(finite)) fail('Direction invalide.');
-  const [x, y, z] = p as Vec3;
+  const [x, y, z] = position as Vec3;
   const [minX, minZ, maxX, maxZ] = GROUND_BOUNDS;
-  const e = DEBUG_SLACK;
-  if (x < minX - e || x > maxX + e || z < minZ - e || z > maxZ + e || y < -e || y > DEBUG_CEILING)
+  const slack = DEBUG_SLACK;
+  if (
+    x < minX - slack ||
+    x > maxX + slack ||
+    z < minZ - slack ||
+    z > maxZ + slack ||
+    y < -slack ||
+    y > DEBUG_CEILING
+  )
     fail('Visez un point dans la pièce.');
-  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value));
   const [dx, dz] = dir as [number, number];
-  const n = Math.hypot(dx, dz);
+  const length = Math.hypot(dx, dz);
   return {
-    kind: b.kind as DebugEnemyKind,
-    type: b.type as EnemyType,
+    kind: fields.kind as DebugEnemyKind,
+    type: fields.type as EnemyType,
     p: [clamp(x, minX, maxX), Math.max(0, y), clamp(z, minZ, maxZ)],
-    dir: n > 1e-6 ? [dx / n, dz / n] : [0, 1],
+    dir: length > 1e-6 ? [dx / length, dz / length] : [0, 1],
   };
 }
 
@@ -89,7 +98,7 @@ export function debugEnemy(
   placement: DebugPlacement,
   { id, time, balance, seq }: { id: number; time: number; balance: Balance; seq: number },
 ): WaveEnemy {
-  const { kind, type, p, dir } = placement;
+  const { kind, type, p: position, dir } = placement;
   const profile = ENEMY_TYPES[type];
   // Own route seed: a placed midge is its own swarm of one.
   const routeSeed = (Math.imul(seq + 1, 0x9e3779b1) ^ 0x5bd1e995) >>> 0 || 1;
@@ -106,10 +115,10 @@ export function debugEnemy(
     spawn: time,
   } as WaveEnemy;
   if (kind === 'dummy') {
-    const y = profile.ground ? standingHeight(type, profile.size, p[1]) : p[1];
+    const y = profile.ground ? standingHeight(type, profile.size, position[1]) : position[1];
     Object.assign(enemy, {
       hp: DUMMY_HP,
-      dummy: { p: [p[0], y, p[2]], dir: [dir[0], 0, dir[1]] },
+      dummy: { p: [position[0], y, position[2]], dir: [dir[0], 0, dir[1]] },
       entryHold: 0,
       duration: DUMMY_DURATION,
       travelSpeed: profile.speedMps,
@@ -119,7 +128,9 @@ export function debugEnemy(
   Object.assign(enemy, {
     hp: profile.hp * balance.enemyHP,
     entryHold: (profile.ground ? 0.15 : 0.3) / balance.enemySpeed,
-    ...(profile.ground ? { spawnPoint: [p[0], 0.0007, p[2]] } : { airStart: [...p] }),
+    ...(profile.ground
+      ? { spawnPoint: [position[0], 0.0007, position[2]] }
+      : { airStart: [...position] }),
   });
   enemy.travelSpeed = enemyTravelSpeed(enemy, balance.enemySpeed);
   enemy.duration = enemy.entryHold + routeDuration(enemy);
@@ -144,8 +155,8 @@ export function standingDummies(
   kills: ReadonlySet<number>,
 ): number[] {
   const out: number[] = [];
-  roster.forEach((e, i) => {
-    if (e.dummy && !kills.has(i)) out.push(i);
+  roster.forEach((enemy, enemyIndex) => {
+    if (enemy.dummy && !kills.has(enemyIndex)) out.push(enemyIndex);
   });
   return out;
 }

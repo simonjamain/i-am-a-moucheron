@@ -581,8 +581,8 @@ const bloodEffects = new BloodEffects(THREE, scene);
 const insectStatus = new InsectStatus(THREE, scene, { scale: INSECT_SCALE });
 const combatEffects = new CombatEffects(THREE, scene);
 const crashEffects = new CrashEffects(THREE, scene, {
-  sound: (kind, p) => sound.play(kind, p, { ref: 30 }),
-  blast: (p) => combatEffects.blast(p),
+  sound: (kind, position) => sound.play(kind, position, { ref: 30 }),
+  blast: (position) => combatEffects.blast(position),
 });
 const {
   mat,
@@ -675,9 +675,12 @@ function solidRayDistance(ray: THREE.Ray, far: number) {
 // Camera clearance (camera-clearance.ts): the nearest solid between a followed point and
 // the wanted eye, in the office or in the purgatory.
 function castCamera() {
-  return (o: THREE.Vector3Like, d: THREE.Vector3Like, far: number) =>
+  return (origin: THREE.Vector3Like, direction: THREE.Vector3Like, far: number) =>
     solidRayDistance(
-      new THREE.Ray(new THREE.Vector3(o.x, o.y, o.z), new THREE.Vector3(d.x, d.y, d.z)),
+      new THREE.Ray(
+        new THREE.Vector3(origin.x, origin.y, origin.z),
+        new THREE.Vector3(direction.x, direction.y, direction.z),
+      ),
       far,
     );
 }
@@ -827,8 +830,8 @@ function wearAppearance(model: THREE.Object3D | null | undefined, pilotId: strin
   model?.userData.setAppearance?.(appearanceOf(pilotId));
 }
 function baseIntent() {
-  const i = soulIntent();
-  return { x: i.x, z: -i.z };
+  const intent = soulIntent();
+  return { x: intent.x, z: -intent.z };
 }
 /** This player's body on the office deck. */
 function selfBase() {
@@ -959,22 +962,27 @@ canvas.addEventListener(
 // One person on foot, whatever the world (office or purgatories): same model,
 // size, facing, gait, footsteps and camera, from scale.ts WALK_WORLDS.
 function makeWalker(entity: string, world: WalkWorld) {
-  const g = humanoid(entity === game.id ? '#d5ef73' : '#8bc9d6', false, appearanceOf(entity));
-  g.scale.setScalar(humanoidScale(world));
-  g.userData.walkWorld = world;
-  return g;
+  const model = humanoid(entity === game.id ? '#d5ef73' : '#8bc9d6', false, appearanceOf(entity));
+  model.scale.setScalar(humanoidScale(world));
+  model.userData.walkWorld = world;
+  return model;
 }
 function walkerYaw(world: WalkWorld, face: number) {
   return world.mirrorZ ? Math.PI - face : face;
 }
 // Turns the model toward the body's facing and plays its animation; returns the
 // ground speed in m/s. `state`: { falling, parachute } (character-model.ts).
-function poseWalker(g: THREE.Object3D, body: WalkBody, deltaSeconds: number, state: object = {}) {
-  const world = g.userData.walkWorld;
-  wearAppearance(g, body.entity);
-  g.rotation.y = turnToward(g.rotation.y, walkerYaw(world, body.face || 0), deltaSeconds);
+function poseWalker(
+  model: THREE.Object3D,
+  body: WalkBody,
+  deltaSeconds: number,
+  state: object = {},
+) {
+  const world = model.userData.walkWorld;
+  wearAppearance(model, body.entity);
+  model.rotation.y = turnToward(model.rotation.y, walkerYaw(world, body.face || 0), deltaSeconds);
   const speed = walkSpeed(world, body);
-  g.userData.animate?.(deltaSeconds, { speed, ...state });
+  model.userData.animate?.(deltaSeconds, { speed, ...state });
   return speed;
 }
 const STEP_MIN_SPEED = 1.1, // m/s
@@ -985,21 +993,21 @@ function walkerSteps(body: WalkBody, speed: number, at: XYZ, key: string, ref?: 
 }
 
 function groundReport(): OwnBodyReport | null {
-  const [a, realm] = localPlayer.respawnAt
+  const [arena, realm] = localPlayer.respawnAt
     ? [game.soulArena, InPurgatory]
     : localPlayer.onFoot
       ? [game.baseArena, OnDeck]
       : [null, OnDeck];
-  if (!a) return null;
+  if (!arena) return null;
   const self = walkerOfPlayer(clientWorld, realm, game.id);
   if (!self) return null;
   return {
-    epoch: a.epoch,
+    epoch: arena.epoch,
     body: bodyMotion(self),
     // The queue's places are a formula everyone computes: only the souls being served or
     // gone are news.
     npcs:
-      a.host === game.id
+      arena.host === game.id
         ? walkersOf(clientWorld, realm)
             .filter((body) => body.kind === 'enemy' && (body.served > 0 || body.gone))
             .map((body) => bodyMotion(body))
@@ -1007,13 +1015,13 @@ function groundReport(): OwnBodyReport | null {
   };
 }
 /** Other players' bodies take the motion their players last sent (peer motion). */
-function remoteBodies(a: Arena, scene: 'base' | 'soul') {
+function remoteBodies(arena: Arena, scene: 'base' | 'soul') {
   const realm: Realm = scene === 'soul' ? InPurgatory : OnDeck;
   for (const body of walkersOf(clientWorld, realm)) {
     if (body.kind !== 'player' || body.entity === game.id) continue;
     const state = remoteMotion({ id: body.entity, state: null }),
       ground = state?.ground;
-    if (ground?.scene === scene && ground.epoch === a.epoch && ground.body?.id === body.id) {
+    if (ground?.scene === scene && ground.epoch === arena.epoch && ground.body?.id === body.id) {
       const motion = ground.body;
       for (const key of ['x', 'z', 'vx', 'vz', 'face', 'y', 'vy'] as const)
         if (Number.isFinite(motion[key])) body[key] = motion[key];
@@ -1051,8 +1059,8 @@ const {
   blastPilotPositions,
 } = createCombatFrame(game);
 
-function remoteMotion(p: Untyped) {
-  return motionTracks.get(p.id)?.sample(performance.now()) || p.state;
+function remoteMotion(motion: Untyped) {
+  return motionTracks.get(motion.id)?.sample(performance.now()) || motion.state;
 }
 const vel = new THREE.Vector3(0, 0, 0),
   omega = new THREE.Vector3(),
@@ -1215,8 +1223,8 @@ const groundDefenseUI = new GroundDefenseUI({
   foot: () => {
     const builder = castorBuilder();
     if (builder) return builder;
-    const b = selfBase();
-    return b && { ...b, ...baseWorld(b) };
+    const base = selfBase();
+    return base && { ...base, ...baseWorld(base) };
   },
   builder: castorBuilder,
   fortificationModel: (st) => makeFortificationStation(THREE, st),
@@ -1289,14 +1297,14 @@ addEventListener('keyup', (event) => {
   keyBindings.delete(event.code);
 });
 addEventListener('blur', clearControls);
-for (const b of document.querySelectorAll<HTMLElement>('[data-key]')) {
-  b.onpointerdown = (e) => {
-    e.preventDefault();
-    b.setPointerCapture(e.pointerId);
+for (const button of document.querySelectorAll<HTMLElement>('[data-key]')) {
+  button.onpointerdown = (event) => {
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
     if (!canCapture()) return;
-    keys[b.dataset.key!] = true;
+    keys[button.dataset.key!] = true;
   };
-  b.onpointerup = b.onpointercancel = () => (keys[b.dataset.key!] = false);
+  button.onpointerup = button.onpointercancel = () => (keys[button.dataset.key!] = false);
 }
 
 // The room's state arrives pushed by the server (src/app/client/connection.ts). Besides its
@@ -1324,13 +1332,13 @@ setInterval(() => {
 addEventListener('pagehide', () => game.peerMotion?.leave());
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden)
-    for (const a of [game.baseArena, game.soulArena])
-      if (a) a.time = Math.max(a.time, Date.now() + game.clockOffset);
+    for (const arena of [game.baseArena, game.soulArena])
+      if (arena) arena.time = Math.max(arena.time, Date.now() + game.clockOffset);
 });
 
-function notify(m: string, t = 2) {
-  $('notice').textContent = m;
-  game.msgUntil = performance.now() + t * 1000;
+function notify(message: string, seconds = 2) {
+  $('notice').textContent = message;
+  game.msgUntil = performance.now() + seconds * 1000;
 }
 const { endDeathSequence, submitDeath, respawn, disposeCorpse, freezeObservation } =
   createLife(game);
@@ -1342,35 +1350,36 @@ setInterval(() => {
 
 const sig = $<HTMLCanvasElement>('signature'),
   ink = sig.getContext('2d')!;
-sig.onpointerdown = (e) => {
-  e.preventDefault();
+sig.onpointerdown = (event) => {
+  event.preventDefault();
   if (game.boardingBusy || game.boardingSelectionBusy || game.signaturePointer !== null) return;
-  game.signaturePointer = e.pointerId;
+  game.signaturePointer = event.pointerId;
   try {
-    sig.setPointerCapture(e.pointerId);
+    sig.setPointerCapture(event.pointerId);
   } catch {}
-  const p = signaturePoint(e);
-  game.signaturePoints.push([...p, 0]);
+  const point = signaturePoint(event);
+  game.signaturePoints.push([...point, 0]);
 };
-sig.onpointermove = (e) => {
-  if (game.signaturePointer !== e.pointerId) return;
-  const p = signaturePoint(e),
+sig.onpointermove = (event) => {
+  if (game.signaturePointer !== event.pointerId) return;
+  const point = signaturePoint(event),
     previous = game.signaturePoints.at(-1);
-  if (previous && Math.hypot(p[0] - previous[0], p[1] - previous[1]) < 0.003) return;
-  game.signaturePoints.push([...p, 1]);
+  if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 0.003) return;
+  game.signaturePoints.push([...point, 1]);
   if (game.signaturePoints.length > 180)
     game.signaturePoints = game.signaturePoints.filter(
-      (signaturePoint, i, a) => !signaturePoint[2] || i % 2 === 0 || i === a.length - 1,
+      (signaturePoint, pointIndex, points) =>
+        !signaturePoint[2] || pointIndex % 2 === 0 || pointIndex === points.length - 1,
     );
   sound.play('paper', paperSource(), { key: 'pen', cooldown: 0.09, level: 0.45, ref: 6 });
   redrawInk();
 };
-sig.onpointerup = (e) => {
-  if (game.signaturePointer !== e.pointerId) return;
-  const p = signaturePoint(e),
+sig.onpointerup = (event) => {
+  if (game.signaturePointer !== event.pointerId) return;
+  const point = signaturePoint(event),
     previous = game.signaturePoints.at(-1);
-  if (previous && Math.hypot(p[0] - previous[0], p[1] - previous[1]) >= 0.003) {
-    game.signaturePoints.push([...p, 1]);
+  if (previous && Math.hypot(point[0] - previous[0], point[1] - previous[1]) >= 0.003) {
+    game.signaturePoints.push([...point, 1]);
     redrawInk();
   }
   game.signaturePointer = null;
@@ -1466,10 +1475,10 @@ const souls = new SoulView(
 );
 const soulStatus = new InsectStatus(THREE, purgScene, { scale: PURGATORY_FRAME.unit });
 /** World position of a point of the purgatory arena, `up` local units above its floor. */
-const purgWorld = (p: { x: number; z: number }, up = 0) =>
+const purgWorld = (point: { x: number; z: number }, up = 0) =>
   arenaWorld(PURGATORY_FRAME, {
-    x: p.x,
-    z: p.z,
+    x: point.x,
+    z: point.z,
     y: PURGATORY_FRAME.originY + up * PURGATORY_FRAME.unit,
   });
 // The purgatory's posts are used like the office's (docs/purgatory-scene.md): the
@@ -1504,9 +1513,9 @@ $('vehicleInteract').onclick = interactVehicle;
 $('parachuteToggle').onclick = () => {
   if (toggleParachute(selfBase())) renderShop();
 };
-$('turretFire').onpointerdown = (e) => {
-  e.preventDefault();
-  $('turretFire').setPointerCapture(e.pointerId);
+$('turretFire').onpointerdown = (event) => {
+  event.preventDefault();
+  $('turretFire').setPointerCapture(event.pointerId);
   game.uiWeaponFire = true;
 };
 $('turretFire').onpointerup = $('turretFire').onpointercancel = () => (game.uiWeaponFire = false);
@@ -1646,7 +1655,7 @@ const radar = $<HTMLCanvasElement>('radar').getContext('2d')!;
 const { updateAudio } = createAudioFrame(game);
 
 game.prev = performance.now();
-const powerText = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
+const powerText = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');
 function updateCountdown() {
   const seconds = Math.max(
     0,
@@ -1668,9 +1677,9 @@ function updateCountdown() {
 const meView = new RenderInterpolation();
 const meTarget = {
   read: () => [...game.me.position.toArray(), ...game.me.quaternion.toArray()],
-  write: (p: number[]) => {
-    game.me.position.set(p[0], p[1], p[2]);
-    game.me.quaternion.set(p[3], p[4], p[5], p[6]);
+  write: (pose: number[]) => {
+    game.me.position.set(pose[0], pose[1], pose[2]);
+    game.me.quaternion.set(pose[3], pose[4], pose[5], pose[6]);
   },
 };
 const { frame } = createFrame(game);
@@ -1705,13 +1714,13 @@ for (const [kind, model] of Object.entries(ghosts)) {
   if (kind in VEHICLES) model.scale.setScalar(vehicleUnit(kind));
   if (isFixedDca(kind)) scene.add(model);
   model.visible = false;
-  model.traverse((o) => {
-    if (o instanceof THREE.Mesh) {
-      o.material = o.material.clone();
-      o.material.transparent = true;
-      o.material.opacity = 0.45;
-      o.material.depthWrite = false;
-      o.userData.projectileSolid = false;
+  model.traverse((part) => {
+    if (part instanceof THREE.Mesh) {
+      part.material = part.material.clone();
+      part.material.transparent = true;
+      part.material.opacity = 0.45;
+      part.material.depthWrite = false;
+      part.userData.projectileSolid = false;
     }
   });
 }
@@ -1760,7 +1769,9 @@ const gunKicks = new Map<string, number>(),
   kickSeen = new Set();
 // Neutral shell colours by weapon, identical for every player (issue #106).
 const SHELL_COLORS = Object.fromEntries(
-  Object.entries(PROJECTILES).flatMap(([name, p]) => (p.color ? [[name, p.color]] : [])),
+  Object.entries(PROJECTILES).flatMap(([name, projectile]) =>
+    projectile.color ? [[name, projectile.color]] : [],
+  ),
 );
 // Other players' shells: flown here from their recorded launch, for display.
 const remoteFlights = new Map<string, Launch>();
@@ -1893,7 +1904,7 @@ function updateDebugTools() {
     debugTools.showDummyDamage(
       lab ? swarm.models : new Map(),
       currentRoster(),
-      (i) => game.localEnemyDamage.get(i) || 0,
+      (enemyIndex) => game.localEnemyDamage.get(enemyIndex) || 0,
       game.snap.wave,
       performance.now() / 1000,
     );

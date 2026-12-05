@@ -60,33 +60,40 @@ export const MAX_BARRICADE_SEGMENT = WALL_SEGMENT;
 export const STICKY_WIDTH = 0.03;
 
 export function splitBarricade(
-  a: GroundPoint,
-  b: GroundPoint,
+  start: GroundPoint,
+  end: GroundPoint,
   id: string | number,
 ): { id: string; a: number[]; b: number[] }[] {
-  if (![...a, ...b].every(Number.isFinite)) throw Error('Invalid barricade endpoints');
-  const distance = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (![...start, ...end].every(Number.isFinite)) throw Error('Invalid barricade endpoints');
+  const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
   if (distance <= 0) throw Error('Empty barricade');
   const span = wallLength(distance);
   const count = Math.ceil((span - 1e-9) / MAX_BARRICADE_SEGMENT);
-  return Array.from({ length: count }, (_, i) => {
-    const from = i * MAX_BARRICADE_SEGMENT;
+  return Array.from({ length: count }, (_, segmentIndex) => {
+    const from = segmentIndex * MAX_BARRICADE_SEGMENT;
     const to = Math.min(span, from + MAX_BARRICADE_SEGMENT);
     return {
-      id: id + ':' + i,
-      a: a.map((v, k) => v + ((b[k] - v) * from) / distance),
-      b: a.map((v, k) => v + ((b[k] - v) * to) / distance),
+      id: id + ':' + segmentIndex,
+      a: start.map((coordinate, axis) => coordinate + ((end[axis] - coordinate) * from) / distance),
+      b: start.map((coordinate, axis) => coordinate + ((end[axis] - coordinate) * to) / distance),
     };
   });
 }
-export function distanceToSegment(p: GroundPoint, a: GroundPoint, b: GroundPoint): number {
-  const dx = b[0] - a[0],
-    dz = b[1] - a[1];
+export function distanceToSegment(
+  point: GroundPoint,
+  start: GroundPoint,
+  end: GroundPoint,
+): number {
+  const dx = end[0] - start[0],
+    dz = end[1] - start[1];
   const lengthSquared = dx * dx + dz * dz;
-  const t = lengthSquared
-    ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / lengthSquared))
+  const fraction = lengthSquared
+    ? Math.max(
+        0,
+        Math.min(1, ((point[0] - start[0]) * dx + (point[1] - start[1]) * dz) / lengthSquared),
+      )
     : 0;
-  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dz));
+  return Math.hypot(point[0] - (start[0] + fraction * dx), point[1] - (start[1] + fraction * dz));
 }
 const NEIGHBOURS = [
   [0, -1],
@@ -115,9 +122,9 @@ export function buildGroundFlow({
   if (width * height > 100000) throw Error('Ground grid budget exceeded');
   const index = (x: number, z: number): number => z * width + x;
   const inside = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < width && z < height;
-  const cell = (p: GroundPoint): [number, number] => [
-    Math.floor((p[0] - minX) / cellSize),
-    Math.floor((p[1] - minZ) / cellSize),
+  const cell = (point: GroundPoint): [number, number] => [
+    Math.floor((point[0] - minX) / cellSize),
+    Math.floor((point[1] - minZ) / cellSize),
   ];
   const center = (x: number, z: number): GroundPoint => [
     minX + (x + 0.5) * cellSize,
@@ -126,17 +133,17 @@ export function buildGroundFlow({
   const blocked = new Uint8Array(width * height);
   for (let z = 0; z < height; z++)
     for (let x = 0; x < width; x++) {
-      const p = center(x, z);
+      const point = center(x, z);
       if (
         barricades.some(
-          (wall) => distanceToSegment(p, wall.a, wall.b) <= (wall.thickness ?? cellSize) / 2,
+          (wall) => distanceToSegment(point, wall.a, wall.b) <= (wall.thickness ?? cellSize) / 2,
         ) ||
         staticObstacles.some(
           (box) =>
-            p[0] >= box.min.x - 0.02 &&
-            p[0] <= box.max.x + 0.02 &&
-            p[1] >= box.min.z - 0.02 &&
-            p[1] <= box.max.z + 0.02,
+            point[0] >= box.min.x - 0.02 &&
+            point[0] <= box.max.x + 0.02 &&
+            point[1] >= box.min.z - 0.02 &&
+            point[1] <= box.max.z + 0.02,
         )
       )
         blocked[index(x, z)] = 1;
@@ -148,11 +155,11 @@ export function buildGroundFlow({
   const heap: [cost: number, node: number][] = [];
   const push = (node: number, cost: number): void => {
     heap.push([cost, node]);
-    for (let i = heap.length - 1; i > 0;) {
-      const parent = (i - 1) >> 1;
-      if (heap[parent][0] <= heap[i][0]) break;
-      [heap[parent], heap[i]] = [heap[i], heap[parent]];
-      i = parent;
+    for (let child = heap.length - 1; child > 0;) {
+      const parent = (child - 1) >> 1;
+      if (heap[parent][0] <= heap[child][0]) break;
+      [heap[parent], heap[child]] = [heap[child], heap[parent]];
+      child = parent;
     }
   };
   const pop = () => {
@@ -160,15 +167,15 @@ export function buildGroundFlow({
       tail = heap.pop();
     if (heap.length) {
       heap[0] = tail!;
-      for (let i = 0; ;) {
-        const l = i * 2 + 1,
-          r = l + 1;
-        let smallest = i;
-        if (l < heap.length && heap[l][0] < heap[smallest][0]) smallest = l;
-        if (r < heap.length && heap[r][0] < heap[smallest][0]) smallest = r;
-        if (smallest === i) break;
-        [heap[i], heap[smallest]] = [heap[smallest], heap[i]];
-        i = smallest;
+      for (let parent = 0; ;) {
+        const left = parent * 2 + 1,
+          right = left + 1;
+        let smallest = parent;
+        if (left < heap.length && heap[left][0] < heap[smallest][0]) smallest = left;
+        if (right < heap.length && heap[right][0] < heap[smallest][0]) smallest = right;
+        if (smallest === parent) break;
+        [heap[parent], heap[smallest]] = [heap[smallest], heap[parent]];
+        parent = smallest;
       }
     }
     return first;
@@ -201,15 +208,15 @@ export function buildGroundFlow({
   function route(from: GroundPoint): GroundPoint[] | null {
     const [x, z] = cell(from);
     if (!inside(x, z)) return null;
-    let n = index(x, z);
-    if (!Number.isFinite(costs[n])) return null;
+    let node = index(x, z);
+    if (!Number.isFinite(costs[node])) return null;
     const points = [from];
-    for (let steps = 0; n !== target && steps < costs.length; steps++) {
-      n = next[n];
-      if (n < 0) return null;
-      points.push(center(n % width, Math.floor(n / width)));
+    for (let steps = 0; node !== target && steps < costs.length; steps++) {
+      node = next[node];
+      if (node < 0) return null;
+      points.push(center(node % width, Math.floor(node / width)));
     }
-    if (n !== target) return null;
+    if (node !== target) return null;
     points.push(goal);
     return points;
   }
@@ -218,15 +225,15 @@ export function buildGroundFlow({
   // The preview and the server both chain these waypoints, so the drawn path is
   // exactly the one walked while the map does not change.
   const sample = cellSize / 4;
-  function clear(a: GroundPoint, b: GroundPoint): boolean {
-    const distance = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  function clear(from: GroundPoint, to: GroundPoint): boolean {
+    const distance = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const steps = Math.max(1, Math.ceil(distance / sample));
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
+    for (let stepIndex = 0; stepIndex <= steps; stepIndex++) {
+      const fraction = stepIndex / steps;
       // Conservative corridor: the 2×2 cells nearest to the sample must be free,
       // keeping roughly half a cell of extra margin from furniture and walls.
-      const fx = (a[0] + (b[0] - a[0]) * t - minX) / cellSize - 0.5,
-        fz = (a[1] + (b[1] - a[1]) * t - minZ) / cellSize - 0.5;
+      const fx = (from[0] + (to[0] - from[0]) * fraction - minX) / cellSize - 0.5,
+        fz = (from[1] + (to[1] - from[1]) * fraction - minZ) / cellSize - 0.5;
       for (const x of [Math.floor(fx), Math.ceil(fx)])
         for (const z of [Math.floor(fz), Math.ceil(fz)])
           if (!inside(x, z) || blocked[index(x, z)]) return false;
@@ -236,27 +243,31 @@ export function buildGroundFlow({
   function waypoint(from: GroundPoint): GroundPoint | null {
     const [x, z] = cell(from);
     if (!inside(x, z)) return null;
-    let n = index(x, z);
-    if (!Number.isFinite(costs[n])) return null;
-    if (n === target) return goal;
+    let node = index(x, z);
+    if (!Number.isFinite(costs[node])) return null;
+    if (node === target) return goal;
     let best: GroundPoint | null = null;
     for (let steps = 0; steps < 512; steps++) {
-      n = next[n];
-      if (n < 0) return best;
-      const point = n === target ? goal : center(n % width, Math.floor(n / width));
+      node = next[node];
+      if (node < 0) return best;
+      const point = node === target ? goal : center(node % width, Math.floor(node / width));
       if (best && !clear(from, point)) return best;
       best = point;
-      if (n === target) return goal;
+      if (node === target) return goal;
     }
     return best;
   }
   function smoothRoute(from: GroundPoint): GroundPoint[] | null {
     if (!route(from)) return null;
     const points = [from];
-    for (let p: GroundPoint | null = from, guard = 0; p !== goal && guard < costs.length; guard++) {
-      p = waypoint(p);
-      if (!p) return null;
-      points.push(p);
+    for (
+      let point: GroundPoint | null = from, guard = 0;
+      point !== goal && guard < costs.length;
+      guard++
+    ) {
+      point = waypoint(point);
+      if (!point) return null;
+      points.push(point);
     }
     return points;
   }
@@ -278,7 +289,7 @@ export function buildGroundFlow({
     waypoint,
     clear,
     nextStep,
-    reachable: (p: GroundPoint): boolean => route(p) !== null,
+    reachable: (point: GroundPoint): boolean => route(point) !== null,
   };
 }
 // Attraction is deterministic; an insect cannot switch targets mid-meal.
@@ -300,8 +311,9 @@ export function chooseBait<B extends GroundBait>(
         distance: Math.hypot(position[0] - bait.position[0], position[1] - bait.position[1]),
       }))
       .sort(
-        (a, b) =>
-          a.distance - b.distance || String(a.bait.id).localeCompare(String(b.bait.id), 'en'),
+        (first, second) =>
+          first.distance - second.distance ||
+          String(first.bait.id).localeCompare(String(second.bait.id), 'en'),
       )[0]?.bait ?? null
   );
 }

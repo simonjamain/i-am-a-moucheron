@@ -57,14 +57,14 @@ export const OFFICE_FRAME: ArenaFrame = Object.freeze({
   unit: ACTOR_UNIT,
   mirrorZ: true,
 });
-export function baseWorld(p: { x: number; y?: number | null; z: number }): XYZ {
-  return arenaWorld(OFFICE_FRAME, p);
+export function baseWorld(point: { x: number; y?: number | null; z: number }): XYZ {
+  return arenaWorld(OFFICE_FRAME, point);
 }
 // Walking collision radius in actor units, for players and furniture alike: the
 // same person as in the purgatory (scale.ts WALKER_RADIUS); shot hit volumes are separate.
 export const BASE_WALK_RADIUS = MAP.metres(WALKER_RADIUS) / ACTOR_UNIT;
 /** Where and how a pilot starts walking on the deck: where it left its aircraft, else by its bay. */
-export function baseStart(p: BasePilot): {
+export function baseStart(pilot: BasePilot): {
   x: number;
   y: number;
   z: number;
@@ -74,25 +74,25 @@ export function baseStart(p: BasePilot): {
   grounded: boolean;
   parachute: boolean;
 } {
-  const bay = aircraftBay(p.bay);
+  const bay = aircraftBay(pilot.bay);
   return {
-    x: p.walkSpawn?.x ?? bay.entryX,
-    z: p.walkSpawn?.z ?? Math.max(0.5, bay.z - 2.4),
-    y: p.walkSpawn?.y ?? OFFICE_LAYOUT.base.deckY,
-    vy: p.walkSpawn?.vy ?? 0,
-    grounded: !p.walkSpawn?.airborne,
-    vx: (p.walkSpawn?.vx ?? 0) / ACTOR_UNIT,
-    vz: -(p.walkSpawn?.vz ?? 0) / ACTOR_UNIT,
-    parachute: !!p.walkSpawn?.parachute,
+    x: pilot.walkSpawn?.x ?? bay.entryX,
+    z: pilot.walkSpawn?.z ?? Math.max(0.5, bay.z - 2.4),
+    y: pilot.walkSpawn?.y ?? OFFICE_LAYOUT.base.deckY,
+    vy: pilot.walkSpawn?.vy ?? 0,
+    grounded: !pilot.walkSpawn?.airborne,
+    vx: (pilot.walkSpawn?.vx ?? 0) / ACTOR_UNIT,
+    vz: -(pilot.walkSpawn?.vz ?? 0) / ACTOR_UNIT,
+    parachute: !!pilot.walkSpawn?.parachute,
   };
 }
 /** The pilot steps onto the deck (src/office/walk-arena.ts). */
-export function spawnBaseWalker(world: GameWorld, p: BasePilot, now: number): WalkBody {
-  const start = baseStart(p);
+export function spawnBaseWalker(world: GameWorld, pilot: BasePilot, now: number): WalkBody {
+  const start = baseStart(pilot);
   const body = spawnWalker(
     world,
     OnDeck,
-    { id: p.bay + 1, entity: p.id, kind: 'player', name: p.name },
+    { id: pilot.bay + 1, entity: pilot.id, kind: 'player', name: pilot.name },
     start,
     now,
     { radius: BASE_WALK_RADIUS },
@@ -102,7 +102,7 @@ export function spawnBaseWalker(world: GameWorld, p: BasePilot, now: number): Wa
   body.vz = start.vz;
   body.grounded = start.grounded;
   body.parachute = start.parachute;
-  body.paper = Number(p.board_paper) || 0;
+  body.paper = Number(pilot.board_paper) || 0;
   return body;
 }
 // Footsteps only while walking on a support: never in free fall or under the
@@ -135,11 +135,11 @@ export function leaveDeck(world: GameWorld, playerId: string): void {
 /** The deck's walkers are the pilots alive on foot: new ones step on, the others leave. */
 export function reconcileBase(
   world: GameWorld,
-  a: Arena,
+  arena: Arena,
   pilots: readonly BasePilot[],
   now: number,
 ): void {
-  a.bounds = {
+  arena.bounds = {
     minX: (-OFFICE_LAYOUT.bounds.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT + 1,
     maxX: (OFFICE_LAYOUT.bounds.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT - 1,
     minZ: (OFFICE_LAYOUT.base.originZ - OFFICE_LAYOUT.bounds.z) / ACTOR_UNIT + 1,
@@ -178,11 +178,11 @@ export const OFFICE_RULES: WalkRules = Object.freeze({
 });
 export function advanceBase(
   world: GameWorld,
-  a: Arena,
+  arena: Arena,
   now: number,
   owner: WalkEntity = null,
 ): Arena {
-  return advanceArena(world, a, now, OFFICE_RULES, owner);
+  return advanceArena(world, arena, now, OFFICE_RULES, owner);
 }
 
 export function aircraftPose(
@@ -190,10 +190,12 @@ export function aircraftPose(
   airborne: boolean = false,
 ): { p: Vec3; q: [number, number, number, number]; v: Vec3 } {
   const bay = baseWorld(aircraftBay(index)),
-    b = OFFICE_LAYOUT.base;
+    base = OFFICE_LAYOUT.base;
   return {
-    p: [bay.x, airborne ? b.departureY : b.parkedY, bay.z],
-    q: [0, Math.sin(b.yaw / 2), 0, Math.cos(b.yaw / 2)],
-    v: airborne ? [-Math.sin(b.yaw) * b.speed, 0, -Math.cos(b.yaw) * b.speed] : [0, 0, 0],
+    p: [bay.x, airborne ? base.departureY : base.parkedY, bay.z],
+    q: [0, Math.sin(base.yaw / 2), 0, Math.cos(base.yaw / 2)],
+    v: airborne
+      ? [-Math.sin(base.yaw) * base.speed, 0, -Math.cos(base.yaw) * base.speed]
+      : [0, 0, 0],
   };
 }

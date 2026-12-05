@@ -36,15 +36,15 @@ interface HowitzerShared {
   geometries: Record<string, THREE.BufferGeometry>;
 }
 
-const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const bytes = (b64: string) => Uint8Array.from(atob(b64), (character) => character.charCodeAt(0));
 const view = <A>(b64: string, Type: TypedArrayType<A>): A => {
   const raw = bytes(b64);
   return new Type(raw.buffer, raw.byteOffset, raw.byteLength / Type.BYTES_PER_ELEMENT);
 };
 const cache = new WeakMap<Three, HowitzerShared>();
 function shared(THREE: Three): HowitzerShared {
-  let s = cache.get(THREE);
-  if (s) return s;
+  let cached = cache.get(THREE);
+  if (cached) return cached;
   const texture =
     typeof document === 'undefined'
       ? new THREE.Texture()
@@ -66,17 +66,19 @@ function shared(THREE: Three): HowitzerShared {
     geometry.computeBoundingSphere();
     geometries[name] = geometry;
   }
-  s = { material, geometries };
-  cache.set(THREE, s);
-  return s;
+  cached = { material, geometries };
+  cache.set(THREE, cached);
+  return cached;
 }
 
 // Model coordinates (barrel -X, axle Z) to yaw space (barrel -Z, axle X).
 const { axle, ground } = D.pivots;
-export function howitzerPoint(THREE: Three, p: Vec3Like): THREE.Vector3 {
-  return new THREE.Vector3(-p[2], p[1] - ground, p[0] - axle[0]).multiplyScalar(HOWITZER_SCALE);
+export function howitzerPoint(THREE: Three, point: Vec3Like): THREE.Vector3 {
+  return new THREE.Vector3(-point[2], point[1] - ground, point[0] - axle[0]).multiplyScalar(
+    HOWITZER_SCALE,
+  );
 }
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const toward = (from: number, to: number, step: number) =>
   from + Math.max(-step, Math.min(step, to - from));
 
@@ -181,12 +183,12 @@ export function createHowitzer(THREE: Three) {
       return howitzer.direction(parentQuaternion);
     },
     direction(parentQuaternion: THREE.Quaternion | null = null): THREE.Vector3 {
-      const d = new THREE.Vector3(
+      const boreDirection = new THREE.Vector3(
         -Math.sin(state.yaw) * Math.cos(state.pitch),
         Math.sin(state.pitch),
         -Math.cos(state.yaw) * Math.cos(state.pitch),
       );
-      return parentQuaternion ? d.applyQuaternion(parentQuaternion) : d;
+      return parentQuaternion ? boreDirection.applyQuaternion(parentQuaternion) : boreDirection;
     },
     fire(): void {
       firedAt = clock;
@@ -194,16 +196,18 @@ export function createHowitzer(THREE: Three) {
     // Recoil: tube back along the bore, then return to battery; carriage jolt.
     tick(deltaSeconds: number): number {
       clock += Math.max(0, deltaSeconds || 0);
-      const t = clock - firedAt;
+      const sinceFired = clock - firedAt;
       let back = 0;
-      if (t >= 0 && t < HOWITZER.recoilBack) back = t / HOWITZER.recoilBack;
-      else if (t >= HOWITZER.recoilBack) {
-        const u = Math.min(1, (t - HOWITZER.recoilBack) / HOWITZER.recoilReturn);
-        back = 1 - (1 - (1 - u) ** 3);
+      if (sinceFired >= 0 && sinceFired < HOWITZER.recoilBack)
+        back = sinceFired / HOWITZER.recoilBack;
+      else if (sinceFired >= HOWITZER.recoilBack) {
+        const returned = Math.min(1, (sinceFired - HOWITZER.recoilBack) / HOWITZER.recoilReturn);
+        back = 1 - (1 - (1 - returned) ** 3);
       }
       slide.position.z = back * recoilLength;
       // `body` turns with the gun: its +Z is the carriage's backward direction.
-      const jolt = t >= 0 && t < HOWITZER.joltTime ? 1 - t / HOWITZER.joltTime : 0;
+      const jolt =
+        sinceFired >= 0 && sinceFired < HOWITZER.joltTime ? 1 - sinceFired / HOWITZER.joltTime : 0;
       body.position.z = HOWITZER.jolt * jolt;
       return back;
     },

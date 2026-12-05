@@ -71,15 +71,15 @@ export interface SessionGame {
     body: object,
     options: { rosterKey: string | null; rosterMeta: SessionRosterMeta | null },
   ): SessionCommandReply | null | undefined;
-  player(code: string, id: string): { r: SessionRoom; p: SessionPilot };
+  player(code: string, id: string): { room: SessionRoom; player: SessionPilot };
   state(
     code: string,
     id: string,
     options: { rosterKey: string | null; rosterMeta: SessionRosterMeta | null },
   ): WireSnapshot;
   sync(
-    r: SessionRoom,
-    p: SessionPilot,
+    room: SessionRoom,
+    player: SessionPilot,
     body: { mode: unknown; state: unknown; ground: unknown },
   ): unknown;
   disconnect(code: string, id: string): unknown;
@@ -180,57 +180,57 @@ export class GameSession {
     // A burst above the command rate is refused, not fatal: the command is not
     // executed (its ID stays usable) and the client receives a 429 reply.
     const allowed = this.rate();
-    let m;
+    let message;
     try {
-      m = JSON.parse(raw);
+      message = JSON.parse(raw);
     } catch {
       this.stop();
       return;
     }
     if (
-      m.v !== PROTOCOL ||
-      !Number.isSafeInteger(m.id) ||
-      m.id < 1 ||
-      typeof m.path !== 'string' ||
-      !m.body ||
-      typeof m.body !== 'object'
+      message.v !== PROTOCOL ||
+      !Number.isSafeInteger(message.id) ||
+      message.id < 1 ||
+      typeof message.path !== 'string' ||
+      !message.body ||
+      typeof message.body !== 'object'
     ) {
       this.stop();
       return;
     }
     this.lastAt = this.now();
     if (!allowed) {
-      this.output({ status: 429, body: { error: 'Trop de commandes ; réessayez.' } }, m.id);
+      this.output({ status: 429, body: { error: 'Trop de commandes ; réessayez.' } }, message.id);
       return;
     }
-    const kept = this.replies.get(m.id);
+    const kept = this.replies.get(message.id);
     if (kept) {
-      this.output(kept.text, m.id);
+      this.output(kept.text, message.id);
       // A repeated command gets the room's state as it is now.
       if (kept.state) this.sendState();
       return;
     }
-    if (m.id <= this.highWater) {
+    if (message.id <= this.highWater) {
       this.output(
         { status: 409, body: { error: 'Commande déjà traitée ; résultat expiré.' } },
-        m.id,
+        message.id,
       );
       return;
     }
-    this.highWater = m.id;
+    this.highWater = message.id;
     let reply: SessionReply;
     let state: WireSnapshot | undefined;
     try {
       let body: SessionJoinReply | SessionCommandReply | null | undefined;
-      if (m.path === 'join') {
+      if (message.path === 'join') {
         if (this.player) throw Object.assign(Error('Session déjà ouverte.'), { status: 409 });
-        body = this.game.join(m.body);
+        body = this.game.join(message.body);
         this.player = { code: body.snapshot.code, id: body.id };
         // A resumed pilot must not keep an older connection alive.
         if (body.resumed) this.onJoin?.(this.player);
       } else {
         if (!this.player) throw Object.assign(Error('Rejoignez une salle.'), { status: 401 });
-        body = this.game.command(this.player.code, this.player.id, m.path, m.body, {
+        body = this.game.command(this.player.code, this.player.id, message.path, message.body, {
           rosterKey: this.lastRosterKey,
           rosterMeta: this.lastRosterMeta,
         });
@@ -240,7 +240,7 @@ export class GameSession {
       // a snapshot patch broke the browser's next decode and closed the link.
       // A room snapshot never travels in a reply: it follows it as the room's state. Other
       // replies (aircraft-fire returns its fire report) go as they are.
-      if (m.path === 'join') {
+      if (message.path === 'join') {
         const { snapshot, ...joined } = body as SessionJoinReply;
         state = snapshot;
         reply = { status: 200, body: joined, state: true };
@@ -261,14 +261,14 @@ export class GameSession {
     }
     // Cache JSON strings, not references to mutable domain state.
     const encoded = JSON.stringify(reply);
-    this.replies.set(m.id, { text: encoded, state: !!reply.state });
+    this.replies.set(message.id, { text: encoded, state: !!reply.state });
     this.replyBytes += encoded.length;
     while (this.replies.size > 32 || this.replyBytes > 1024 * 1024) {
       const oldest = this.replies.keys().next().value;
       this.replyBytes -= this.replies.get(oldest!)!.text.length;
       this.replies.delete(oldest!);
     }
-    this.output(encoded, m.id);
+    this.output(encoded, message.id);
     if (reply.state) this.sendState(state);
   }
   /**
@@ -312,10 +312,12 @@ export class GameSession {
   sendState(snapshot?: WireSnapshot): void {
     if (this.closed || !this.player) return;
     try {
-      const { p } = this.game.player(this.player.code, this.player.id);
+      const { player } = this.game.player(this.player.code, this.player.id);
       this.stateDueAt =
         this.now() +
-        (p.life !== 'alive' || p.mode === 'foot' ? STATE_INTERVAL_WALKING_MS : STATE_INTERVAL_MS);
+        (player.life !== 'alive' || player.mode === 'foot'
+          ? STATE_INTERVAL_WALKING_MS
+          : STATE_INTERVAL_MS);
       const state =
         snapshot ??
         this.game.state(this.player.code, this.player.id, {
@@ -348,36 +350,40 @@ export class GameSession {
     )
       return;
     try {
-      const m = JSON.parse(raw);
+      const message = JSON.parse(raw);
       if (
-        m.v !== PROTOCOL ||
-        !Number.isSafeInteger(m.seq) ||
-        m.seq <= this.lastSeq ||
-        !validMotion(m.state)
+        message.v !== PROTOCOL ||
+        !Number.isSafeInteger(message.seq) ||
+        message.seq <= this.lastSeq ||
+        !validMotion(message.state)
       )
         return;
-      const { r, p } = this.game.player(this.player.code, this.player.id);
+      const { room, player } = this.game.player(this.player.code, this.player.id);
       if (
-        m.incarnation !== p.incarnation ||
-        m.occupation !== p.occupation ||
-        m.mode !== p.mode ||
-        (m.state.vehicle || null) !== p.vehicle_id ||
-        (m.state.seat || null) !== p.seat
+        message.incarnation !== player.incarnation ||
+        message.occupation !== player.occupation ||
+        message.mode !== player.mode ||
+        (message.state.vehicle || null) !== player.vehicle_id ||
+        (message.state.seat || null) !== player.seat
       )
         return;
-      this.lastSeq = m.seq;
+      this.lastSeq = message.seq;
       this.lastAt = this.now();
-      p.seen = this.now();
-      r.touched = this.now();
-      this.game.sync(r, p, { mode: p.mode, state: m.state, ground: m.state.ground });
+      player.seen = this.now();
+      room.touched = this.now();
+      this.game.sync(room, player, {
+        mode: player.mode,
+        state: message.state,
+        ground: message.state.ground,
+      });
       // Large rooms cannot afford 20 broadcasts/s × every sender × every peer.
       // Process every accepted state but halve only the lossy relay rate at 40+ pilots.
-      if (roomPlayers(r.world).length < 40 || m.seq % 2 === 0)
+      if (roomPlayers(room.world).length < 40 || message.seq % 2 === 0)
         this.relay(this.player, {
-          peer: p.motionIndex,
-          seq: m.seq,
-          captured: Number.isFinite(m.at) ? m.at : undefined,
-          state: { ...m.state, fire: p.state.fire },
+          peer: player.motionIndex,
+          seq: message.seq,
+          captured: Number.isFinite(message.at) ? message.at : undefined,
+          state: { ...message.state, fire: player.state.fire },
         });
     } catch (error) {
       if ((error as StatusError).status === 401) this.stop();

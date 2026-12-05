@@ -14,9 +14,9 @@ function navigation(): Navigation {
   const layout = activeLayout();
   let nav = navCache.get(layout.id);
   if (!nav) {
-    const boxes = layoutSolids(layout).filter((b) => {
-      const size = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z];
-      return !(Math.min(...size) < 0.025 && (Math.abs(b.min.x) > 4.09 || b.min.z < -3.49));
+    const boxes = layoutSolids(layout).filter((box) => {
+      const size = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z];
+      return !(Math.min(...size) < 0.025 && (Math.abs(box.min.x) > 4.09 || box.min.z < -3.49));
     });
     nav = { boxes, groundBoxes: boxes.filter((box) => box.min.y <= 0.0007 && box.max.y > 0.0001) };
     navCache.set(layout.id, nav);
@@ -24,23 +24,23 @@ function navigation(): Navigation {
   return nav;
 }
 const floorCache = new Map<string, Vec3Like[]>();
-export function blockedSegment(a: Vec3Like, b: Vec3Like, ground: boolean = false): boolean {
-  const nav = navigation();
-  return (ground ? nav.groundBoxes : nav.boxes).some((box) => {
+export function blockedSegment(from: Vec3Like, to: Vec3Like, ground: boolean = false): boolean {
+  const grid = navigation();
+  return (ground ? grid.groundBoxes : grid.boxes).some((box) => {
     if (box.max.y < 0.0001 || (ground && box.min.y > 0.01)) return false;
     let lo = 0,
       hi = 1;
-    for (let k = 0; k < 3; k++) {
-      const key = (['x', 'y', 'z'] as const)[k],
-        pad = k === 1 ? 0 : ground ? groundClearance : clearance;
+    for (let axis = 0; axis < 3; axis++) {
+      const key = (['x', 'y', 'z'] as const)[axis],
+        pad = axis === 1 ? 0 : ground ? groundClearance : clearance;
       const min = box.min[key] - pad,
         max = box.max[key] + pad,
-        d = b[k] - a[k];
-      if (Math.abs(d) < 1e-12) {
-        if (a[k] < min || a[k] > max) return false;
+        delta = to[axis] - from[axis];
+      if (Math.abs(delta) < 1e-12) {
+        if (from[axis] < min || from[axis] > max) return false;
       } else {
-        let x = (min - a[k]) / d,
-          y = (max - a[k]) / d;
+        let x = (min - from[axis]) / delta,
+          y = (max - from[axis]) / delta;
         if (x > y) [x, y] = [y, x];
         lo = Math.max(lo, x);
         hi = Math.min(hi, y);
@@ -61,33 +61,40 @@ export function floorPath(start: Vec3Like, end: Vec3Like): Vec3Like[] {
     nx = 51,
     nz = 43,
     y = 0.0007;
-  const pos = (id: number): Vec3 => [minX + (id % nx) * step, y, minZ + Math.floor(id / nx) * step];
-  const cell = (p: Vec3Like): number =>
-    Math.max(0, Math.min(nz - 1, Math.round((p[2] - minZ) / step))) * nx +
-    Math.max(0, Math.min(nx - 1, Math.round((p[0] - minX) / step)));
-  const free = (id: number): boolean => !blockedSegment(pos(id), pos(id), true);
-  const nearest = (p: Vec3Like): number =>
-    Array.from({ length: nx * nz }, (_, i) => i)
+  const cellPosition = (id: number): Vec3 => [
+    minX + (id % nx) * step,
+    y,
+    minZ + Math.floor(id / nx) * step,
+  ];
+  const cell = (point: Vec3Like): number =>
+    Math.max(0, Math.min(nz - 1, Math.round((point[2] - minZ) / step))) * nx +
+    Math.max(0, Math.min(nx - 1, Math.round((point[0] - minX) / step)));
+  const free = (id: number): boolean => !blockedSegment(cellPosition(id), cellPosition(id), true);
+  const nearest = (point: Vec3Like): number =>
+    Array.from({ length: nx * nz }, (_, cellId) => cellId)
       .filter(free)
       .sort(
-        (a, b) =>
-          Math.hypot(pos(a)[0] - p[0], pos(a)[2] - p[2]) -
-          Math.hypot(pos(b)[0] - p[0], pos(b)[2] - p[2]),
+        (firstCell, secondCell) =>
+          Math.hypot(cellPosition(firstCell)[0] - point[0], cellPosition(firstCell)[2] - point[2]) -
+          Math.hypot(
+            cellPosition(secondCell)[0] - point[0],
+            cellPosition(secondCell)[2] - point[2],
+          ),
       )[0];
-  let a = cell(start),
+  let startCell = cell(start),
     goal = cell(end);
-  if (!free(a)) a = nearest(start);
+  if (!free(startCell)) startCell = nearest(start);
   if (!free(goal)) goal = nearest(end);
-  const open = new Set([a]),
-    cost = new Map([[a, 0]]),
+  const open = new Set([startCell]),
+    cost = new Map([[startCell, 0]]),
     parent = new Map<number, number>();
-  const h = (id: number): number =>
+  const heuristic = (id: number): number =>
     Math.abs((id % nx) - (goal % nx)) + Math.abs(Math.floor(id / nx) - Math.floor(goal / nx));
   while (open.size) {
     let current: number | null = null,
       best = Infinity;
     for (const id of open) {
-      const score = cost.get(id)! + h(id);
+      const score = cost.get(id)! + heuristic(id);
       if (score < best) {
         best = score;
         current = id;
@@ -96,17 +103,18 @@ export function floorPath(start: Vec3Like, end: Vec3Like): Vec3Like[] {
     if (current === goal) {
       const path: Vec3Like[] = [];
       for (let id: number | undefined = current; id !== undefined; id = parent.get(id))
-        path.push(pos(id));
+        path.push(cellPosition(id));
       path.reverse();
       if (!blockedSegment(start, path[0], true)) path.unshift(start);
       if (!blockedSegment(path.at(-1)!, end, true)) path.push(end);
       const simple = [path[0]];
-      let i = 0;
-      while (i < path.length - 1) {
-        let next = i + 1;
-        while (next + 1 < path.length && !blockedSegment(path[i], path[next + 1], true)) next++;
+      let pathIndex = 0;
+      while (pathIndex < path.length - 1) {
+        let next = pathIndex + 1;
+        while (next + 1 < path.length && !blockedSegment(path[pathIndex], path[next + 1], true))
+          next++;
         simple.push(path[next]);
-        i = next;
+        pathIndex = next;
       }
       floorCache.set(key, simple);
       return simple;
@@ -122,7 +130,7 @@ export function floorPath(start: Vec3Like, end: Vec3Like): Vec3Like[] {
           1
       )
         continue;
-      if (!free(id) || blockedSegment(pos(current!), pos(id), true)) continue;
+      if (!free(id) || blockedSegment(cellPosition(current!), cellPosition(id), true)) continue;
       const next = cost.get(current!)! + 1;
       if (next >= (cost.get(id) ?? Infinity)) continue;
       cost.set(id, next);

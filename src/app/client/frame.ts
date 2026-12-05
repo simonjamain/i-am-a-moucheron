@@ -107,7 +107,7 @@ export interface FrameContext {
   me: THREE.Object3D;
   readonly meTarget: {
     read: () => number[];
-    write: (p: number[]) => void;
+    write: (pose: number[]) => void;
   };
   readonly meView: RenderInterpolation;
   readonly midgeBatch: MidgeBatch;

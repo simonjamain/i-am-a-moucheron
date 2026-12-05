@@ -51,14 +51,14 @@ export function officeLamps(props: readonly Prop[]): Lamp[] {
     if (prop.model === 'Ceiling_Fan')
       lamps.push({ kind: 'fan', x: prop.x, y: prop.y - LAMP_LOOK.fan.globe, z: prop.z });
     else if (prop.model === 'Desk_Lamp') {
-      const [u, h, v] = LAMP_LOOK.desk.head;
-      const c = Math.cos(prop.yaw),
-        s = Math.sin(prop.yaw);
+      const [along, height, across] = LAMP_LOOK.desk.head;
+      const cosine = Math.cos(prop.yaw),
+        sine = Math.sin(prop.yaw);
       lamps.push({
         kind: 'desk',
-        x: prop.x + c * u + s * v,
-        y: prop.y + h,
-        z: prop.z - s * u + c * v,
+        x: prop.x + cosine * along + sine * across,
+        y: prop.y + height,
+        z: prop.z - sine * along + cosine * across,
       });
     }
   }
@@ -153,8 +153,9 @@ export function bakeOfficeShadows(
   root: THREE.Object3D,
 ): boolean {
   const cones: THREE.SpotLight[] = [];
-  root.traverse((o) => {
-    if ((o as THREE.SpotLight).isSpotLight && o.castShadow) cones.push(o as THREE.SpotLight);
+  root.traverse((part) => {
+    if ((part as THREE.SpotLight).isSpotLight && part.castShadow)
+      cones.push(part as THREE.SpotLight);
   });
   if (!cones.length || !(renderer as { isWebGPURenderer?: boolean } | null)?.isWebGPURenderer)
     return false;
@@ -174,8 +175,8 @@ export function bakeOfficeShadows(
   renderer.setRenderTarget(previous);
   target.dispose();
   if (parent) parent.add(root);
-  root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) o.castShadow = false;
+  root.traverse((part) => {
+    if ((part as THREE.Mesh).isMesh) part.castShadow = false;
   });
   return true;
 }

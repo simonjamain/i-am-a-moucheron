@@ -342,7 +342,7 @@ export interface WalkRules {
   passes?(body: WalkBody, obstacle: ArenaObstacle): boolean;
   /** Called after each step with its duration (e.g. desk service). */
   afterStep?(
-    a: Arena,
+    arena: Arena,
     bodies: readonly WalkBody[],
     now: number,
     ms: number,
@@ -461,9 +461,9 @@ export function bodyView(body: WalkBody): WalkBodyView {
 export const arenaView = <Shape extends Arena>(
   world: GameWorld,
   realm: Realm,
-  a: Shape,
+  shape: Shape,
 ): Shape & { bodies: WalkBodyView[] } => ({
-  ...a,
+  ...shape,
   bodies: walkersOf(world, realm).map(bodyView),
 });
 
@@ -645,22 +645,22 @@ const DEFAULT_BOUNDS: ArenaBounds = Object.freeze({ minX: -10, maxX: 10, minZ: 0
  */
 export function advanceArena(
   world: GameWorld,
-  a: Arena,
+  arena: Arena,
   to: number,
   rules: WalkRules,
   owner: WalkEntity = null,
 ): Arena {
   const owned = (body: WalkBody): boolean =>
-    !owner || body.entity === owner || (body.kind === 'enemy' && a.host === owner);
+    !owner || body.entity === owner || (body.kind === 'enemy' && arena.host === owner);
   const vertical = rules.verticalUnit;
-  if (!Number.isFinite(a.time)) a.time = to;
-  const elapsed = Math.min(500, Math.max(0, to - a.time));
-  const end = a.time + elapsed;
+  if (!Number.isFinite(arena.time)) arena.time = to;
+  const elapsed = Math.min(500, Math.max(0, to - arena.time));
+  const end = arena.time + elapsed;
   const bodies = walkersOf(world, rules.realm);
-  while (a.time < end - 0.001) {
-    const ms = Math.min(STEP * 1000, end - a.time),
+  while (arena.time < end - 0.001) {
+    const ms = Math.min(STEP * 1000, end - arena.time),
       deltaSeconds = ms / 1000,
-      now = a.time + ms;
+      now = arena.time + ms;
     const intents = rules.steer?.(bodies);
     for (const body of bodies) {
       if (body.gone || body.fixed || !owned(body)) continue;
@@ -693,7 +693,7 @@ export function advanceArena(
       body.x += body.vx * deltaSeconds;
       body.z += body.vz * deltaSeconds;
     }
-    const bounds = a.bounds || rules.bounds?.(bodies) || DEFAULT_BOUNDS;
+    const bounds = arena.bounds || rules.bounds?.(bodies) || DEFAULT_BOUNDS;
     for (let pass = 0; pass < 3; pass++) {
       // Broad phase: most pairs are far apart, so the cheap planar test comes before the call.
       // Fixed bodies (queue places) meet only the bodies that move: the pairs among them are not tried.
@@ -713,19 +713,19 @@ export function advanceArena(
         if (body.fixed || !owned(body)) continue;
         rules.constrain?.(bodies, body);
         keepInside(body, bounds);
-        for (const obstacle of a.obstacles || []) {
+        for (const obstacle of arena.obstacles || []) {
           if (Number.isFinite(obstacle.y) && Math.abs(body.y - obstacle.y!) > 1.7 * (vertical || 1))
             continue;
           if (!rules.passes?.(body, obstacle)) pushOutOf(body, obstacle);
         }
       }
     }
-    rules.afterStep?.(a, bodies, now, ms, owned);
-    a.time = now;
+    rules.afterStep?.(arena, bodies, now, ms, owned);
+    arena.time = now;
   }
   // Do not fast-forward through long unattended periods or apply ancient movement inputs.
-  if (to - a.time > 500) a.time = to;
-  return a;
+  if (to - arena.time > 500) arena.time = to;
+  return arena;
 }
 
 // ---------------------------------------------------------------- network relay
@@ -805,22 +805,29 @@ export function acceptBodyMotion(body: WalkBody, motion: BodyMotion | null | und
 export function relayBodyReport(
   world: GameWorld,
   realm: Realm,
-  a: Arena,
+  arena: Arena,
   actor: WalkBody,
   report: BodyReport | null | undefined,
   now: number,
 ): void {
-  if (!report || report.epoch !== a.epoch || report.body?.id !== actor.id) return;
+  if (!report || report.epoch !== arena.epoch || report.body?.id !== actor.id) return;
   if (!acceptBodyMotion(actor, report.body)) return;
   actor.inputAt = now;
-  if (a.host === actor.entity)
+  if (arena.host === actor.entity)
     for (const motion of (report.npcs || []).slice(0, 100)) {
       const npc = walkerById(world, realm, motion?.id);
       if (npc?.kind === 'enemy' && acceptBodyMotion(npc, motion)) {
         if (!npc.gone && motion.gone)
-          a.events.push({ id: ++a.eventSeq, at: now, kind: 'stamp', target: npc.id, x: 0, z: -1 });
+          arena.events.push({
+            id: ++arena.eventSeq,
+            at: now,
+            kind: 'stamp',
+            target: npc.id,
+            x: 0,
+            z: -1,
+          });
         npc.gone = !!motion.gone;
       }
     }
-  a.events = a.events.slice(-128);
+  arena.events = arena.events.slice(-128);
 }

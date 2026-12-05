@@ -46,7 +46,7 @@ export function timelineColumns<G extends { spawn: number }>(
     if (!columns.has(group.spawn)) columns.set(group.spawn, []);
     columns.get(group.spawn)!.push(group);
   }
-  return [...columns].sort(([a], [b]) => a - b);
+  return [...columns].sort(([first], [second]) => first - second);
 }
 
 // Announcement of the next wave: its groups, entrances and timing, with an

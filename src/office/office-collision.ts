@@ -51,14 +51,15 @@ const POSITION_STEP = 5e-4;
 const bytes = (base64: string): Uint8Array => {
   const text = atob(base64),
     out = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
+  for (let charIndex = 0; charIndex < text.length; charIndex++)
+    out[charIndex] = text.charCodeAt(charIndex);
   return out;
 };
 
 /** Twelve triangles of an axis-aligned box [minX, minY, minZ, maxX, maxY, maxZ]. */
-export function boxTriangles(b: readonly number[]): number[] {
-  const [x0, y0, z0, x1, y1, z1] = b;
-  const v = [
+export function boxTriangles(bounds: readonly number[]): number[] {
+  const [x0, y0, z0, x1, y1, z1] = bounds;
+  const corners = [
     [x0, y0, z0],
     [x1, y0, z0],
     [x1, y1, z0],
@@ -78,8 +79,15 @@ export function boxTriangles(b: readonly number[]): number[] {
     [3, 7, 6, 2],
   ];
   const out: number[] = [];
-  for (const [a, b2, c, d] of faces)
-    out.push(...v[a], ...v[b2], ...v[c], ...v[a], ...v[c], ...v[d]);
+  for (const [first, second, third, fourth] of faces)
+    out.push(
+      ...corners[first],
+      ...corners[second],
+      ...corners[third],
+      ...corners[first],
+      ...corners[third],
+      ...corners[fourth],
+    );
   return out;
 }
 
@@ -92,16 +100,24 @@ export function modelTriangles(data: PackData, model: OfficeModel): Float32Array
   if (known) return known;
   const out: number[] = [];
   const shape = collisionShape(model);
-  if (shape === 'proxy') for (const b of modelBoxes(model)) out.push(...boxTriangles(b));
+  if (shape === 'proxy') for (const box of modelBoxes(model)) out.push(...boxTriangles(box));
   else if (shape === 'mesh') {
     const part = data.parts.find((part) => part.part === model);
     if (!part) throw Error('office pack model missing: ' + model);
-    const p = bytes(part.positions),
-      positions = new Int16Array(p.buffer, p.byteOffset, p.byteLength / 2);
-    const i = bytes(part.indices),
-      indices = new Uint16Array(i.buffer, i.byteOffset, i.byteLength / 2);
+    const positionBytes = bytes(part.positions),
+      positions = new Int16Array(
+        positionBytes.buffer,
+        positionBytes.byteOffset,
+        positionBytes.byteLength / 2,
+      );
+    const indexBytes = bytes(part.indices),
+      indices = new Uint16Array(
+        indexBytes.buffer,
+        indexBytes.byteOffset,
+        indexBytes.byteLength / 2,
+      );
     for (const index of indices)
-      for (let k = 0; k < 3; k++) out.push(positions[index * 3 + k] * POSITION_STEP);
+      for (let axis = 0; axis < 3; axis++) out.push(positions[index * 3 + axis] * POSITION_STEP);
     // Hanging models: the rod above the hanging point, up into the clouds.
     if (model === 'Ceiling_Fan') out.push(...boxTriangles([-0.008, 0, -0.008, 0.008, ROD, 0.008]));
   }
@@ -153,10 +169,11 @@ export class DecorCollision {
       if (prop.ghost || collisionShape(prop.model) === 'none') continue;
       let shape = shapes.get(prop.model);
       if (!shape) {
-        const t = modelTriangles(data, prop.model);
-        const vertices = new Float32Array(t.length);
-        for (let i = 0; i < t.length; i++) vertices[i] = toPhysics(t[i]);
-        const indices = new Uint32Array(t.length / 3);
+        const coordinates = modelTriangles(data, prop.model);
+        const vertices = new Float32Array(coordinates.length);
+        for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex++)
+          vertices[coordinateIndex] = toPhysics(coordinates[coordinateIndex]);
+        const indices = new Uint32Array(coordinates.length / 3);
         for (let indexIndex = 0; indexIndex < indices.length; indexIndex++)
           indices[indexIndex] = indexIndex;
         shapes.set(prop.model, (shape = { vertices, indices }));
@@ -169,7 +186,7 @@ export class DecorCollision {
         c: Math.cos(prop.yaw),
         s: Math.sin(prop.yaw),
       };
-      const collider = this.world.createCollider(this.desc(prop.model, frame));
+      const collider = this.world.createCollider(this.colliderDesc(prop.model, frame));
       const solid: DecorSolid = { model: prop.model, frame, collider };
       this.solids.push(solid);
       this.byHandle.set(collider.handle, solid);
@@ -180,18 +197,20 @@ export class DecorCollision {
   }
 
   // Fixed trimesh collider of a model at a frame (yaw only), physics units.
-  private desc(model: OfficeModel, f: DecorSolid['frame']) {
+  private colliderDesc(model: OfficeModel, frame: DecorSolid['frame']) {
     const shape = this.shapes.get(model)!;
-    const yaw = Math.atan2(f.s, f.c);
+    const yaw = Math.atan2(frame.s, frame.c);
     return this.R.ColliderDesc.trimesh(shape.vertices, shape.indices)
-      .setTranslation(toPhysics(f.x), toPhysics(f.y), toPhysics(f.z))
+      .setTranslation(toPhysics(frame.x), toPhysics(frame.y), toPhysics(frame.z))
       .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
       .setFriction(0.4);
   }
 
   /** Copies the decor's colliders into another Rapier world (a vehicle's). */
   addTo(world: World): RapierCollider[] {
-    return this.solids.map((solid) => world.createCollider(this.desc(solid.model, solid.frame)));
+    return this.solids.map((solid) =>
+      world.createCollider(this.colliderDesc(solid.model, solid.frame)),
+    );
   }
 
   /**
@@ -222,7 +241,11 @@ export class DecorCollision {
       normal = [-normal[0], -normal[1], -normal[2]];
     return {
       distance,
-      point: [0, 1, 2].map((k) => origin[k] + direction[k] * distance) as [number, number, number],
+      point: [0, 1, 2].map((axis) => origin[axis] + direction[axis] * distance) as [
+        number,
+        number,
+        number,
+      ],
       normal,
       solid,
     };
@@ -237,13 +260,17 @@ export class DecorCollision {
     if (!projection) return null;
     const solid = this.byHandle.get(projection.collider.handle);
     if (!solid) return null;
-    const p: [number, number, number] = [
+    const nearest: [number, number, number] = [
       toWorld(projection.point.x),
       toWorld(projection.point.y),
       toWorld(projection.point.z),
     ];
-    const distance = Math.hypot(p[0] - point[0], p[1] - point[1], p[2] - point[2]);
-    return distance <= radius ? { distance, point: p, solid } : null;
+    const distance = Math.hypot(
+      nearest[0] - point[0],
+      nearest[1] - point[1],
+      nearest[2] - point[2],
+    );
+    return distance <= radius ? { distance, point: nearest, solid } : null;
   }
 
   /**
@@ -251,22 +278,30 @@ export class DecorCollision {
    * surface under the centre and the four corners of the footprint, just below
    * q.y (within SUPPORT_DROP); null when the footprint overhangs or tilts.
    */
-  surface(q: FootprintQuery): number | null {
-    const c = Math.cos(q.angle),
-      s = Math.sin(q.angle);
-    const from = q.y + SUPPORT_RISE;
-    if (q.rugged) {
-      const centre = this.raycast([q.x, from, q.z], [0, -1, 0], SUPPORT_RISE + SUPPORT_DROP);
+  surface(query: FootprintQuery): number | null {
+    const cosine = Math.cos(query.angle),
+      sine = Math.sin(query.angle);
+    const from = query.y + SUPPORT_RISE;
+    if (query.rugged) {
+      const centre = this.raycast(
+        [query.x, from, query.z],
+        [0, -1, 0],
+        SUPPORT_RISE + SUPPORT_DROP,
+      );
       if (!centre || centre.normal[1] < RUGGED_FLAT) return null;
       let top = centre.point[1];
-      for (const [u, v] of [
-        [-q.rx, -q.rz],
-        [-q.rx, q.rz],
-        [q.rx, q.rz],
-        [q.rx, -q.rz],
+      for (const [along, across] of [
+        [-query.rx, -query.rz],
+        [-query.rx, query.rz],
+        [query.rx, query.rz],
+        [query.rx, -query.rz],
       ]) {
         const hit = this.raycast(
-          [q.x + c * u + s * v, from, q.z - s * u + c * v],
+          [
+            query.x + cosine * along + sine * across,
+            from,
+            query.z - sine * along + cosine * across,
+          ],
           [0, -1, 0],
           SUPPORT_RISE + SUPPORT_DROP,
         );
@@ -275,15 +310,15 @@ export class DecorCollision {
       return top;
     }
     const ys: number[] = [];
-    for (const [u, v] of [
+    for (const [along, across] of [
       [0, 0],
-      [-q.rx, -q.rz],
-      [-q.rx, q.rz],
-      [q.rx, q.rz],
-      [q.rx, -q.rz],
+      [-query.rx, -query.rz],
+      [-query.rx, query.rz],
+      [query.rx, query.rz],
+      [query.rx, -query.rz],
     ]) {
-      const x = q.x + c * u + s * v,
-        z = q.z - s * u + c * v;
+      const x = query.x + cosine * along + sine * across,
+        z = query.z - sine * along + cosine * across;
       const hit = this.raycast([x, from, z], [0, -1, 0], SUPPORT_RISE + SUPPORT_DROP);
       if (!hit || hit.normal[1] < SUPPORT_FLAT) return null;
       ys.push(hit.point[1]);
@@ -292,19 +327,19 @@ export class DecorCollision {
   }
 
   /** True when no decor triangle lies in the footprint's headroom above `y`. */
-  clear(q: FootprintQuery, y: number): boolean {
+  clear(query: FootprintQuery, y: number): boolean {
     const R = this.R;
-    const gap = q.rugged ? RUGGED_GAP : HEADROOM_GAP;
-    const half = (q.height - (gap - HEADROOM_GAP)) / 2;
+    const gap = query.rugged ? RUGGED_GAP : HEADROOM_GAP;
+    const half = (query.height - (gap - HEADROOM_GAP)) / 2;
     const shape = new R.Cuboid(
-      toPhysics(q.rx),
+      toPhysics(query.rx),
       toPhysics(half - HEADROOM_GAP / 2),
-      toPhysics(q.rz),
+      toPhysics(query.rz),
     );
     let blocked = false;
     this.world.intersectionsWithShape(
-      { x: toPhysics(q.x), y: toPhysics(y + gap + half), z: toPhysics(q.z) },
-      { x: 0, y: Math.sin(q.angle / 2), z: 0, w: Math.cos(q.angle / 2) },
+      { x: toPhysics(query.x), y: toPhysics(y + gap + half), z: toPhysics(query.z) },
+      { x: 0, y: Math.sin(query.angle / 2), z: 0, w: Math.cos(query.angle / 2) },
       shape,
       () => {
         blocked = true;
@@ -349,13 +384,15 @@ export class DecorCollision {
 
 /** World positions of every collision triangle of a solid (9 floats each), for drawing. */
 export function solidTriangles(data: PackData, solid: DecorSolid): Float32Array {
-  const f = solid.frame,
-    t = modelTriangles(data, solid.model),
-    out = new Float32Array(t.length);
-  for (let i = 0; i < t.length; i += 3) {
-    out[i] = f.x + f.c * t[i] + f.s * t[i + 2];
-    out[i + 1] = f.y + t[i + 1];
-    out[i + 2] = f.z - f.s * t[i] + f.c * t[i + 2];
+  const frame = solid.frame,
+    coordinates = modelTriangles(data, solid.model),
+    out = new Float32Array(coordinates.length);
+  for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 3) {
+    out[coordinateIndex] =
+      frame.x + frame.c * coordinates[coordinateIndex] + frame.s * coordinates[coordinateIndex + 2];
+    out[coordinateIndex + 1] = frame.y + coordinates[coordinateIndex + 1];
+    out[coordinateIndex + 2] =
+      frame.z - frame.s * coordinates[coordinateIndex] + frame.c * coordinates[coordinateIndex + 2];
   }
   return out;
 }
@@ -372,13 +409,13 @@ export function sweptHitsDecor(
   pad: number,
 ): boolean {
   if (decor.touches(position, pad)) return true;
-  const d = [0, 1, 2].map((k) => position[k] - previous[k]);
-  const length = Math.hypot(d[0], d[1], d[2]);
+  const delta = [0, 1, 2].map((axis) => position[axis] - previous[axis]);
+  const length = Math.hypot(delta[0], delta[1], delta[2]);
   return (
     length > 1e-9 &&
     !!decor.raycast(
       previous,
-      d.map((v) => v / length),
+      delta.map((component) => component / length),
       length,
     )
   );

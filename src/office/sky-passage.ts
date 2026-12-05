@@ -38,14 +38,14 @@ export function inSky(y: number): boolean {
  * Out of the flight space: under the sky, beyond the room's bounds. The sky has
  * no limit, neither upward nor sideways (the former ceiling no longer destroys).
  */
-export function outOfFlight(p: WorldPoint, bounds: FlightBounds): boolean {
-  return !inSky(p.y) && (Math.abs(p.x) > bounds.x || Math.abs(p.z) > bounds.z);
+export function outOfFlight(point: WorldPoint, bounds: FlightBounds): boolean {
+  return !inSky(point.y) && (Math.abs(point.x) > bounds.x || Math.abs(point.z) > bounds.z);
 }
 /** The point of the room under a position, kept inside the walls. */
-export function roomEntry(p: PlanarPoint, bounds: FlightBounds): PlanarPoint {
-  const clamp = (v: number, limit: number) =>
-    Math.max(-limit + ENTRY_MARGIN, Math.min(limit - ENTRY_MARGIN, v));
-  return { x: clamp(p.x, bounds.x), z: clamp(p.z, bounds.z) };
+export function roomEntry(point: PlanarPoint, bounds: FlightBounds): PlanarPoint {
+  const clamp = (value: number, limit: number) =>
+    Math.max(-limit + ENTRY_MARGIN, Math.min(limit - ENTRY_MARGIN, value));
+  return { x: clamp(point.x, bounds.x), z: clamp(point.z, bounds.z) };
 }
 
 export interface Passage {
@@ -64,18 +64,18 @@ export interface Passage {
  */
 export function skyPassage(
   previousY: number,
-  p: WorldPoint,
+  point: WorldPoint,
   entry: PlanarPoint | null,
   bounds: FlightBounds,
   fallback: PlanarPoint,
 ): Passage {
-  if (!inSky(previousY) && inSky(p.y))
-    return { entry: roomEntry(p, bounds), moved: false, crossed: 'up' };
-  if (inSky(previousY) && !inSky(p.y)) {
+  if (!inSky(previousY) && inSky(point.y))
+    return { entry: roomEntry(point, bounds), moved: false, crossed: 'up' };
+  if (inSky(previousY) && !inSky(point.y)) {
     const back = roomEntry(entry ?? fallback, bounds);
-    p.x = back.x;
-    p.z = back.z;
-    p.y = Math.min(p.y, SKY_FLOOR - 1e-4);
+    point.x = back.x;
+    point.z = back.z;
+    point.y = Math.min(point.y, SKY_FLOOR - 1e-4);
     return { entry: null, moved: true, crossed: 'down' };
   }
   return { entry, moved: false, crossed: null };
@@ -86,9 +86,9 @@ export function skyPassage(
  * thickening to full white at the sky floor, then clearing above it into the blue.
  */
 export function passageWhiteness(y: number): number {
-  const smooth = (t: number) => {
-    const c = Math.max(0, Math.min(1, t));
-    return c * c * (3 - 2 * c);
+  const smooth = (fraction: number) => {
+    const clamped = Math.max(0, Math.min(1, fraction));
+    return clamped * clamped * (3 - 2 * clamped);
   };
   if (inSky(y)) return 1 - smooth((y - SKY_FLOOR) / SKY_PASSAGE);
   const haze = officeFogOpacity(y);
@@ -123,20 +123,23 @@ export const PURGATORY_COUNTER = Object.freeze({
  * camera) and the server (vacant aircraft, src/vehicles/server/ecs-host.ts).
  */
 export function purgatorySolids(): Collider[] {
-  const F = PURGATORY_FRAME,
-    u = F.unit,
-    C = PURGATORY_CLOUD,
-    K = PURGATORY_COUNTER;
+  const frame = PURGATORY_FRAME,
+    unit = frame.unit,
+    cloud = PURGATORY_CLOUD,
+    counter = PURGATORY_COUNTER;
   const at = (x: number, y: number, z: number) => ({
-    x: F.originX + x * u,
-    y: F.originY + y * u,
-    z: F.originZ + z * u,
+    x: frame.originX + x * unit,
+    y: frame.originY + y * unit,
+    z: frame.originZ + z * unit,
   });
   return [
-    { min: at(K.min[0], K.min[1], K.min[2]), max: at(K.max[0], K.max[1], K.max[2]) },
     {
-      min: at(C.minX, C.bottom, C.minZ),
-      max: { ...at(C.maxX, 0, C.maxZ), y: F.originY - 0.05 * ACTOR_UNIT },
+      min: at(counter.min[0], counter.min[1], counter.min[2]),
+      max: at(counter.max[0], counter.max[1], counter.max[2]),
+    },
+    {
+      min: at(cloud.minX, cloud.bottom, cloud.minZ),
+      max: { ...at(cloud.maxX, 0, cloud.maxZ), y: frame.originY - 0.05 * ACTOR_UNIT },
     },
   ];
 }
