@@ -246,16 +246,18 @@ répliquée, l'interpolation des engins distants n'est pas reprise, un engin dis
 
 ## Ajouter un type d'entité
 
-1. **Où** : `src/<domaine>/<sujet>.ts` pour les composants et systèmes partagés,
-   `src/<domaine>/client/` pour le rendu ([architecture](code-structure.md)).
+1. **Où** : composants et systèmes dans leur mécanique (`src/mechanics/<mécanique>/`), la
+   recette de l'objet dans son élément (`src/elements/<catégorie>/<élément>/`), le rendu dans
+   leur `client/` ; suffixes de rôle dans
+   [architecture](code-structure.md#mécaniques-et-éléments).
 2. **Composants** : réutiliser `Transform`, `Motion` et `Authority` de
    `src/engine/ecs/components.ts` ; déclarer les composants propres au domaine avec
    `defineComponent` (données numériques seules) ou `Refs` (objet hors tableaux : rig, maillage).
 3. **Créer** : `spawn`, puis `attach` pour chaque composant (valeurs effacées puis posées).
 4. **Systèmes** : une fonction `(monde, dt, contexte)` rangée dans une phase de `Schedule`.
    Réutiliser ceux qui existent ; un nouveau système ne porte qu'un comportement nouveau. Un
-   type ne se distingue jamais par `if (type === …)` dans un système : par ses composants,
-   ou par une table de données indexée par type (comme `RIGS`).
+   type ne se distingue jamais par `if (type === …)` dans un système : par ses composants et
+   leurs réglages, posés par sa recette.
 5. **Réseau** : déclarer les champs répliqués (`Replicated[]`, comme `POSE`) ; l'entité ne
    bouge que chez son propriétaire (`Authority.owner`).
 6. **Test** : `<sujet>.test.mjs` à côté du module, qui crée l'entité, fait tourner les systèmes

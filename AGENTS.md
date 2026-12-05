@@ -20,8 +20,10 @@ instructions ou dans la page de `docs/` qui en traite, dans la PR qui l'applique
 
 - **ECS** : tout le jeu passe dans un seul modèle entités-composants-systèmes ([ECS](docs/ecs.md)).
   Un comportement varie par composition de composants, jamais par `if (kind === …)`.
-- **Domaine d'abord** : le code d'une fonctionnalité vit dans son dossier de domaine, avec ses
-  parties partagées, client et serveur ; règles dans [architecture](docs/code-structure.md).
+- **Mécaniques et éléments** : un comportement vit dans sa mécanique
+  (`src/mechanics/<mécanique>/`), un objet du jeu dans son élément mince (`src/elements/`), qui assemble des mécaniques par sa
+  recette ; le suffixe d'un fichier dit son rôle ECS (`.components.ts`, `.system.ts`…).
+  Règles dans [architecture](docs/code-structure.md).
 - **Confiance envers les joueurs** : aucun code anti-triche ([confiance](docs/trust-model.md)).
   Le serveur garde les règles partagées et la robustesse des entrées, rien de plus.
 

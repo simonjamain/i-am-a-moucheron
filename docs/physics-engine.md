@@ -41,8 +41,8 @@ MODEL_UNIT      = 1,8 / 5,6                 mètres physiques par unité de mod�
 WORLD_PER_METRE = ACTOR_UNIT / MODEL_UNIT   mètres du monde par mètre physique (≈ 0,0173)
 ```
 
-Rendre les joueurs plus petits ne change que `ACTOR_UNIT`. Les profils de
-`fleet.ts` sont en « mètres de référence » (`maxSpeed` du Castor : 52, soit
+Rendre les joueurs plus petits ne change que `ACTOR_UNIT`. Les recettes des engins
+(`src/elements/vehicles/`) sont en « mètres de référence » (`maxSpeed` du Castor : 52, soit
 9 m/s physiques). Une chute est mortelle au-delà d'une **hauteur** (environ 6 cm
 de la pièce, `FALL_KILL_SPEED`), indépendante de la gravité.
 
@@ -89,8 +89,8 @@ souris, pas le châssis.
 
 ## Char moyen
 
-- **Échelle** : char moyen réduit, dessiné à `VEHICLE_SCALE.tank` = 1,2
-  (`fleet.ts`, `vehicleUnit(type)`). Par similitude de Froude, masses en taille³,
+- **Échelle** : char moyen réduit, dessiné à l'échelle 1,2 (`scale` de
+  `src/elements/vehicles/tank/tank.recipe.ts`, `vehicleUnit(type)`). Par similitude de Froude, masses en taille³,
   vitesses en √taille et taux de rotation en 1/√taille : profil `maxSpeed` 32,
   `turn` 1,2. Les longueurs du rig suivent `TANK_SCALE`.
 - **Suspension** : douze ressorts à rayon ; affaissement d'environ 5 cm au repos

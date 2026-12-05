@@ -28,7 +28,7 @@ numéro de version, en haut à gauche, ouvre les [Nouveautés](changelog.md). Le
 lien d’invitation est l’adresse avec `?room=`. Le [plan du bureau](office-layouts.md)
 est choisi à la création de la room. Le son démarre à la première interaction.
 
-Noms affichés en jeu (`src/vehicles/fleet.ts`, `src/economy/equipment.ts`, `src/defenses/ground-fortifications.ts`) :
+Noms affichés en jeu (recettes de `src/elements/vehicles/`, `src/economy/equipment.ts`, `src/defenses/ground-fortifications.ts`) :
 **Chasseur biplan**, **Bombardier biplan**, **Chasseur léger**, **Bombardier moyen**,
 **Stuka d’attaque au sol**, **Spitfire**, **Hélicoptère d’attaque au sol**, **Castor
 volant**, **Char moyen**, **Castor**, **Anti-air mobile**, **Flak léger**, **DCA haute

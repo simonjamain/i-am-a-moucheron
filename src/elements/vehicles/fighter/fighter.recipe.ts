@@ -1,0 +1,18 @@
+import { REFERENCE_AIRFRAME } from '../../../vehicles/reference-airframe.ts';
+import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+
+// Biplane fighter: 25 % slower than the light fighter it replaced, but it keeps
+// control and lift at lower speed (later stall). One central machine gun that
+// fires like one gun of the light fighter: half its rate of fire.
+export const FIGHTER = {
+  ...REFERENCE_AIRFRAME,
+  name: 'Chasseur biplan',
+  leftDoor: true,
+  length: 8.2,
+  maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.75,
+  thrust: 7.4,
+  liftBase: 0.0056,
+  authoritySpeed: 8,
+  stallAngle: 0.45,
+  hullHalfWidth: 0.9,
+} satisfies VehicleProfile;
