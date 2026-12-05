@@ -90,11 +90,7 @@ export interface EconomyFrameContext {
   readonly flightTuningUI: FlightTuningUI;
   readonly groundReport: () => OwnBodyReport | null;
   readonly heavenRefuses: () => boolean;
-  readonly humanoid: (
-    color?: THREE.ColorRepresentation,
-    _unused?: boolean,
-    appearance?: unknown,
-  ) => THREE.Group;
+  readonly humanoid: (appearance?: unknown) => THREE.Group;
   id: string;
   readonly inkReady: () => boolean;
   readonly installationModel: Boarding['installationModel'];
@@ -420,7 +416,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
             );
       ctx.colliders.push(collider);
       gun.userData.collider = collider;
-      const person = ctx.humanoid('#91b4a0');
+      const person = ctx.humanoid();
       person.scale.setScalar(1.8 / 2.46);
       person.position.fromArray(gun.userData.seat || [0, -0.75, 1]);
       person.rotation.y = Math.PI;

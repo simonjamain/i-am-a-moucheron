@@ -1,5 +1,5 @@
 import { splitBarricade } from '../ground-defense.ts';
-import { createBrickWall } from '../brick-wall.ts';
+import { createBrickWall } from './brick-wall.ts';
 import { createSentryModel } from './sentry-model.ts';
 import { createGatlingModel } from './gatling-model.ts';
 import type { TurretKind } from '../ground-sentry.ts';

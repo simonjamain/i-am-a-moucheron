@@ -30,8 +30,8 @@ import { createExplosion } from '../../combat/client/explosion.ts';
 import { createProjectileStep } from '../../combat/client/projectile-step.ts';
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
 import { MIDGE } from '../../creatures/client/midge-model.ts';
-import { WALKERS } from '../../creatures/walker-batch.ts';
-import { FLYERS, FlyerBatch } from '../../creatures/flyer-batch.ts';
+import { WALKERS } from '../../creatures/client/walker-batch.ts';
+import { FLYERS, FlyerBatch } from '../../creatures/client/flyer-batch.ts';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { WalkerWorld } from '../../engine/physics/walker-world.ts';
 import { heavyLane } from '../../combat/client/reload-hud.ts';
@@ -72,12 +72,16 @@ import { ControlFocus } from '../../common/control-focus.ts';
 import { createRenderer } from '../../engine/render/renderer.ts';
 import { SelectionOutline } from '../../vehicles/post-highlight.ts';
 import { renderInfo } from '../../engine/render/render-info.ts';
-import { createGraphics } from '../../engine/render/graphics.ts';
+import { createPrimitives } from '../../engine/render/primitives.ts';
+import { createVehicleModels } from '../../vehicles/client/vehicle-models.ts';
+import { createInsectModels } from '../../creatures/client/insect-model.ts';
+import { makeHumanoid } from '../../characters/client/humanoid.ts';
+import { makeBomb as makeBombModel } from '../../combat/client/bomb-model.ts';
 import { loadCharacter } from '../../characters/client/character-model.ts';
 import { createAppearancePicker } from '../../characters/client/appearance-picker.ts';
 import { createWalkers } from '../../characters/client/walkers.ts';
-import { MidgeBatch } from '../../creatures/midge-batch.ts';
-import { WalkerBatch } from '../../creatures/walker-batch.ts';
+import { MidgeBatch } from '../../creatures/client/midge-batch.ts';
+import { WalkerBatch } from '../../creatures/client/walker-batch.ts';
 import { createOffice } from '../../office/office.ts';
 import { createWalkNetwork } from '../../office/client/walk-network.ts';
 import { baseWorld, aircraftPose } from '../../office/base.ts';
@@ -262,7 +266,7 @@ const game = withAccessors(state as ClientState, {
   get stationSphere() { return stationSphere; },
   get usableStation() { return usableStation; },
   get baseIntent() { return baseIntent; },
-  get mat() { return mat; },
+  get material() { return material; },
   get updateAimedPost() { return updateAimedPost; },
   get walkerYaw() { return walkerYaw; },
   get clientWorld() { return clientWorld; },
@@ -488,27 +492,14 @@ const crashEffects = new CrashEffects(THREE, scene, {
   sound: (kind, position) => sound.play(kind, position, { ref: 30 }),
   blast: (position) => combatEffects.blast(position),
 });
-const {
-  mat,
-  box,
-  cyl,
-  textLabel,
-  makePlane,
-  makeSpitfire,
-  makeBomber,
-  makeLightFighter,
-  makeMediumBomber,
-  makeStuka,
-  makeBomb,
-  makeTank,
-  makeFlakTruck,
-  makeCastor,
-  makeFlyingCastor,
-  makeHelicopter,
-  insect,
-  humanoid,
-  pm,
-} = createGraphics(THREE, scene);
+const { material, box, cylinder, ball, textLabel, boxWithOwnMaterial } = createPrimitives(
+  THREE,
+  scene,
+);
+const vehicleModels = createVehicleModels(THREE, scene);
+const { insect } = createInsectModels(THREE, scene);
+const humanoid = (appearance?: unknown) => makeHumanoid(THREE, appearance);
+const makeBomb = () => makeBombModel(THREE, { ball, box });
 // The room's plan is fixed once it is created: `?plan=` or the last choice picks
 // the one to open; joining an existing room switches to that room's plan.
 const planParam = new URLSearchParams(location.search).get('plan');
@@ -523,7 +514,7 @@ setActiveLayout(
       ? game.storedPlan
       : DEFAULT_LAYOUT_ID,
 );
-game.office = createOffice(THREE, scene, { box, cyl });
+game.office = createOffice(THREE, scene, { box, cylinder });
 game.office.bakeShadows(renderer);
 const colliders = game.office.colliders;
 // Swaps the drawn room and its colliders in place (shared arrays keep working).
@@ -531,7 +522,7 @@ function applyLayout(planId: string) {
   if (!isLayoutId(planId) || planId === game.office.layout.id) return;
   setActiveLayout(planId);
   game.office.dispose();
-  game.office = createOffice(THREE, scene, { box, cyl });
+  game.office = createOffice(THREE, scene, { box, cylinder });
   game.office.bakeShadows(renderer);
   game.office.buildDecor(game.rapier);
   colliders.splice(0, colliders.length, ...game.office.colliders, ...purgatory.colliders);
@@ -604,7 +595,7 @@ function followClear(
 const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPlacement } =
   createPlacementFrame(game);
 
-game.me = makePlane('#e3ebc0');
+game.me = vehicleModels.fighter();
 game.me.scale.setScalar(ACTOR_UNIT);
 game.me.visible = false;
 const trails: FlyingRound[] = [];
@@ -1000,7 +991,7 @@ const { inkReady, clearSignature, redrawInk } = createSignaturePad(game);
 
 // The purgatory's decor: an administration on a cloud (docs/purgatory-scene.md).
 const purgatory = createPurgatoryScene(THREE, {
-  box: pm,
+  box: boxWithOwnMaterial,
   shaders: !!renderer.isWebGPURenderer,
 });
 // One world (src/office/arena-frame.ts): the purgatory's place is part of the office's scene,
@@ -1095,23 +1086,10 @@ const { updateBaseWorld } = createBaseWorld(game);
 
 const postHighlights = new Map<string, PostHighlight>();
 // The room's vehicles as entities of a client ECS world (src/vehicles/client/fleet-view.ts).
-const VEHICLE_MODEL_MAKERS = {
-  fighter: makePlane,
-  bomber: makeBomber,
-  lightfighter: makeLightFighter,
-  medbomber: makeMediumBomber,
-  interceptor: makeStuka,
-  helicopter: makeHelicopter,
-  flaktruck: makeFlakTruck,
-  castor: makeCastor,
-  flyingcastor: makeFlyingCastor,
-  tank: makeTank,
-  spitfire: makeSpitfire,
-};
 const fleet = new FleetView(
   clientWorld,
   THREE,
-  (type, colour) => (VEHICLE_MODEL_MAKERS[type] ?? makePlane)(colour),
+  (type) => (vehicleModels[type] ?? vehicleModels.fighter)(),
   (id, model) => {
     scene.remove(model);
     model.traverse((part) => {
@@ -1190,7 +1168,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const ghosts = makePlacementGhosts(scene, installationModel, VEHICLE_MODEL_MAKERS);
+const ghosts = makePlacementGhosts(scene, installationModel, vehicleModels);
 game.ghost = ghosts.dca;
 // In Saint Pierre's sky (dead or alive): no bank, no workshop, no construction
 // (docs/purgatory-sky.md); they come back in the office.

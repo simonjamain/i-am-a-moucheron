@@ -22,7 +22,7 @@ export type OfficeCollider = THREE.Box3 & { decor?: boolean };
 // (`dispose`) without touching the rest of the scene. Colliders are exactly the
 // layout solids: drawn primitives, or the hitboxes of the models.
 const SKIRTING = 0.017;
-export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: StationGraphics) {
+export function createOffice(THREE: Three, scene: THREE.Scene, { box, cylinder }: StationGraphics) {
   const layout = activeLayout();
   const root = new THREE.Group();
   scene.add(root);
@@ -56,7 +56,7 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: Sta
     }
     let mesh;
     if (piece.shape === 'cyl')
-      mesh = cyl(
+      mesh = cylinder(
         piece.x,
         piece.y,
         piece.z,
@@ -90,7 +90,7 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cyl }: Sta
   // Hanging models: a thin rod from their hanging point up into the clouds.
   for (const prop of layout.props)
     if (prop.model === 'Ceiling_Fan')
-      cyl(
+      cylinder(
         prop.x,
         prop.y + ROD / 2,
         prop.z,

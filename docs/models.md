@@ -250,10 +250,10 @@ les noms ne sont lus que par les lecteurs d'écran.
 Modèles Meshy fournis par l'utilisateur, déjà riggés (SmartRig), **sans clip** sauf le
 rat. Chaîne commune : `src/engine/render/rigged-creature.ts` (décodage, rig, cuisson, `defineCreature`),
 `src/creatures/creature-batch.ts` (texture d'animation de sommets, un `InstancedMesh` par espèce,
-matériau de profondeur pour les ombres), puis `src/creatures/midge-batch.ts`,
-`src/creatures/walker-batch.ts` (`WALKERS`) ou `src/creatures/flyer-batch.ts` (`FLYERS`). Les cadavres, les
+matériau de profondeur pour les ombres), puis `src/creatures/client/midge-batch.ts`,
+`src/creatures/client/walker-batch.ts` (`WALKERS`) ou `src/creatures/client/flyer-batch.ts` (`FLYERS`). Les cadavres, les
 âmes du purgatoire et le rendu sans WebGL utilisent un `SkinnedMesh` réel du même rig
-(`graphics.insect`). Aucun niveau de détail : toutes les créatures vivantes utilisent leur
+(`insect`, `src/creatures/client/insect-model.ts`). Aucun niveau de détail : toutes les créatures vivantes utilisent leur
 modèle Meshy. Les textures 2K deviennent des JPEG de 512 px. Tête vers +Z, Y vers le haut,
 pieds à y = 0 dans la source.
 

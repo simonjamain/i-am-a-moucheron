@@ -6,15 +6,14 @@ import type { FixedDcaKind } from '../fixed-dca.ts';
 import { makeFixedDca } from './fixed-dca-model.ts';
 import { VEHICLES, vehicleUnit } from '../../vehicles/fleet.ts';
 import type { Boarding } from '../../vehicles/client/boarding.ts';
+import type { VehicleModelMaker } from '../../vehicles/client/vehicle-models.ts';
 
-/** Ghost colour of the vehicles. */
-const GHOST_VEHICLE_COLOUR = '#badb84';
 const GHOST_OPACITY = 0.45;
 
 export function makePlacementGhosts(
   scene: THREE.Scene,
   installationModel: Boarding['installationModel'],
-  vehicleModels: Readonly<Record<string, (colour: string) => THREE.Object3D>>,
+  vehicleModels: Readonly<Record<string, VehicleModelMaker>>,
 ): Record<string, THREE.Object3D> {
   const ghosts: Record<string, THREE.Object3D> = {
     ...Object.fromEntries(
@@ -26,9 +25,7 @@ export function makePlacementGhosts(
     refuel: installationModel({ kind: 'refuel', x: 0, y: 0, z: 0 }),
     radar: installationModel({ kind: 'radar', x: 0, y: 0, z: 0 }),
     bed: installationModel({ kind: 'bed', x: 0, y: 0, z: 0 }),
-    ...Object.fromEntries(
-      Object.entries(vehicleModels).map(([type, make]) => [type, make(GHOST_VEHICLE_COLOUR)]),
-    ),
+    ...Object.fromEntries(Object.entries(vehicleModels).map(([type, make]) => [type, make()])),
   };
   for (const [kind, model] of Object.entries(ghosts)) {
     if (kind in VEHICLES) model.scale.setScalar(vehicleUnit(kind));

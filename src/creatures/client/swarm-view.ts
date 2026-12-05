@@ -21,11 +21,12 @@ import {
   type GameWorld,
 } from '../../engine/ecs/ecs.ts';
 import type { Three } from '../../common/types.ts';
-import type { MidgeBatch } from '../midge-batch.ts';
-import type { WalkerBatch } from '../walker-batch.ts';
-import type { FlyerBatch } from '../flyer-batch.ts';
+import type { MidgeBatch } from './midge-batch.ts';
+import type { WalkerBatch } from './walker-batch.ts';
+import type { FlyerBatch } from './flyer-batch.ts';
 import { insectScale } from '../insect-status.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
+import type { InsectModels } from './insect-model.ts';
 
 /** An insect of the roster, as the wave describes it. */
 export interface InsectProfile {
@@ -374,7 +375,7 @@ export interface SwarmModels {
   readonly walkerBatch: WalkerBatch;
   readonly flyerBatch: FlyerBatch;
   /** A standalone model, for a species no batch draws. */
-  readonly insect: (type?: string) => THREE.Object3D;
+  readonly insect: InsectModels['insect'];
 }
 
 /** The client's swarm, its models taken from the batches and given back to them. */

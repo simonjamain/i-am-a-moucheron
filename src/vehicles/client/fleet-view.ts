@@ -127,8 +127,7 @@ export interface FleetFrame {
   };
 }
 
-/** Body colour of a new model, and the colour of its livery (`paintVehicle`). */
-const BODY_COLOUR: Partial<Record<VehicleType, string>> = { bomber: '#c5ba92' };
+/** The colour of a vehicle's livery (`paintVehicle`). */
 const LIVERY_COLOUR: Partial<Record<VehicleType, string>> = {
   bomber: '#c5ba92',
   medbomber: '#c5ba92',
@@ -165,18 +164,18 @@ export class FleetView {
     .add('physics', stepWorld);
   private driven: Entity | null = null;
   private readonly THREE: Three;
-  private readonly makeModel: (type: VehicleType, colour: string) => THREE.Object3D;
+  private readonly makeModel: (type: VehicleType) => THREE.Object3D;
   private readonly onRemove: (id: string, model: THREE.Object3D) => void;
   private readonly equip: Equip;
 
   /**
-   * `makeModel` builds and adds to the scene the model of a vehicle type, in a body colour;
+   * `makeModel` builds and adds to the scene the model of a vehicle type;
    * `onRemove` is called with a model that leaves the scene (effects keyed by the vehicle forget it).
    */
   constructor(
     world: GameWorld,
     THREE: Three,
-    makeModel: (type: VehicleType, colour: string) => THREE.Object3D,
+    makeModel: (type: VehicleType) => THREE.Object3D,
     onRemove: (id: string, model: THREE.Object3D) => void,
     equip: Equip = () => {},
   ) {
@@ -395,7 +394,7 @@ export class FleetView {
       // A crash replays with the model of a vehicle the snapshot no longer has.
       bodiless: !vehicle.state,
     });
-    const model = this.makeModel(vehicle.type, BODY_COLOUR[vehicle.type] ?? '#7b8155');
+    const model = this.makeModel(vehicle.type);
     paintVehicle(
       THREE,
       model,

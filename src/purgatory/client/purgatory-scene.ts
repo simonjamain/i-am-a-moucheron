@@ -190,7 +190,7 @@ function signBoard(
   return { mesh, setLines: draw };
 }
 export interface PurgatorySceneOptions {
-  /** graphics.pm: a coloured box (parent, w, h, d, colour, x, y, z). */
+  /** A coloured box with its own material (`boxWithOwnMaterial`, primitives.ts). */
   box(
     parent: THREE.Object3D,
     width: number,

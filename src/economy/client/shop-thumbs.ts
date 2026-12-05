@@ -1,29 +1,14 @@
 // Small 3D pictures of every shop item, drawn once by a private renderer from
 // the real in-game vehicle and service-station models.
-import { createGraphics } from '../../engine/render/graphics.ts';
+import { createVehicleModels } from '../../vehicles/client/vehicle-models.ts';
 import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
 import { makeBed } from './bed-model.ts';
 import { makeServiceStation } from './station-model.ts';
 import type * as THREE from 'three/webgpu';
-import type { Graphics } from '../../engine/render/graphics.ts';
 import type { FixedDcaModelKind } from '../../defenses/client/fixed-dca-model.ts';
 import type { Three } from '../../common/types.ts';
 
 type InstallationKind = 'bed' | 'refuel' | 'radar' | FixedDcaModelKind;
-
-const VEHICLE_MODELS: Readonly<Record<string, keyof Graphics>> = {
-  fighter: 'makePlane',
-  bomber: 'makeBomber',
-  lightfighter: 'makeLightFighter',
-  medbomber: 'makeMediumBomber',
-  interceptor: 'makeStuka',
-  spitfire: 'makeSpitfire',
-  helicopter: 'makeHelicopter',
-  flaktruck: 'makeFlakTruck',
-  tank: 'makeTank',
-  castor: 'makeCastor',
-  flyingcastor: 'makeFlyingCastor',
-};
 
 function installation(THREE: Three, kind: InstallationKind): THREE.Group {
   if (kind === 'radar' || kind === 'refuel') return makeServiceStation(THREE, kind);
@@ -54,10 +39,9 @@ export class ShopThumbnails {
     const sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
     sun.position.set(3, 6, -2);
     this.scene.add(sun);
-    const graphics = createGraphics(THREE, this.scene);
     this.models = new Map();
-    for (const [item, make] of Object.entries(VEHICLE_MODELS))
-      this.models.set(item, (graphics[make] as () => THREE.Object3D)());
+    for (const [item, make] of Object.entries(createVehicleModels(THREE, this.scene)))
+      this.models.set(item, make());
     for (const kind of ['bed', 'refuel', 'radar', 'dca', 'dcaRapid', 'dcaHeavy'] as const) {
       const model = installation(THREE, kind);
       this.scene.add(model);
