@@ -1,5 +1,6 @@
 import type { WalkerShape, WalkerWorld } from '../engine/physics/walker-world.ts';
-import { isFortification } from '../defenses/ground-fortifications.ts';
+import { FORTIFICATIONS, isFortification } from '../defenses/ground-fortifications.ts';
+import { FIXED_DCA, isFixedDca } from '../defenses/fixed-dca.ts';
 import { stepWalkerFall, impactDamage } from '../characters/walker-fall.ts';
 import { MAP, ACTOR_UNIT, REFERENCE } from '../common/scale.ts';
 // Small vehicles keep their original dimensions; furniture uses the enlarged room.
@@ -54,24 +55,26 @@ export const AA_STATIONS: Station[] = [
   { x: 0.1, y: 0.00005, z: -0.8, name: 'Sol central' },
   { x: 2.2, y: 0.00005, z: -2.65, name: 'Poubelle' },
 ];
-// Where the entry circle sits, beside the station (+X), inside its access
-// radius. The player-scale howitzer (#113) sweeps 3.4 m around its axle: its
-// circle stands just outside that sweep.
+/** Where a station's entry circle sits beside it (+X) and how near a body must stand to use it. */
+interface StationReach {
+  /** Distance of the entry circle from the station, reference metres. */
+  entryMetres: number;
+  /** Radius within which a body uses the station, reference metres. */
+  accessMetres: number;
+}
+const DEFAULT_REACH: StationReach = { entryMetres: 3, accessMetres: 3.4 };
+// The large guns sweep their barrel around them: their tables give a wider reach.
+const stationReach = (kind: string | undefined): StationReach =>
+  (isFixedDca(kind) && FIXED_DCA[kind].reach) ||
+  (isFortification(kind) && FORTIFICATIONS[kind].reach) ||
+  DEFAULT_REACH;
 export function stationEntryOffset(station: Station | null | undefined): number {
-  return station?.kind === 'antitank'
-    ? MAP.metres(4.5)
-    : isFortification(station?.kind)
-      ? 0.08
-      : MAP.metres(station?.kind === 'dcaHeavy' ? 4.5 : 3);
+  return MAP.metres(stationReach(station?.kind).entryMetres);
 }
 export function stationAccess(
   point: XYZ | null | undefined,
   station: Station | null | undefined,
-  radius = station?.kind === 'antitank'
-    ? MAP.metres(6)
-    : isFortification(station?.kind)
-      ? 0.09
-      : MAP.metres(station?.kind === 'dcaHeavy' ? 5.2 : 3.4),
+  radius = MAP.metres(stationReach(station?.kind).accessMetres),
 ): boolean {
   return (
     !!point &&
@@ -82,13 +85,7 @@ export function stationAccess(
 }
 export function stationExit(station: Station): XYZ {
   return {
-    x:
-      station.x +
-      (station.kind === 'antitank'
-        ? stationEntryOffset(station)
-        : isFortification(station.kind)
-          ? 0.09
-          : stationEntryOffset(station)),
+    x: station.x + stationEntryOffset(station),
     y: station.y + 0.05 * ACTOR_UNIT,
     z: station.z,
   };

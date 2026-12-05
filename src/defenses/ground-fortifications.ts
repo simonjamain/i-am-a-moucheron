@@ -2,6 +2,8 @@
 export const FORTIFICATIONS = Object.freeze({
   antitank: Object.freeze({
     name: 'Canon anti-matériel',
+    // Its name once built, as a post a player takes.
+    postName: 'Canon lourd anti-matériel',
     cost: 14,
     hp: 180,
     ammo: 50,
@@ -15,6 +17,8 @@ export const FORTIFICATIONS = Object.freeze({
     footprint: 0.0105,
     // Height of the box players bump into (metres).
     colliderHeight: 2.2,
+    // Its crew circle stands just outside the 3.4 m swept around the axle (office/sortie.ts).
+    reach: { entryMetres: 4.5, accessMetres: 6 },
   }),
 });
 export type FortificationKind = keyof typeof FORTIFICATIONS;

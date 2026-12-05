@@ -10,7 +10,7 @@ import {
   isFiniteNumber,
 } from '../../engine/net/received.ts';
 import { crewOf, occupantOf, playerById } from '../../player/server/room-players.ts';
-import type { Entity } from '../../engine/ecs/ecs.ts';
+import { has, type Entity } from '../../engine/ecs/ecs.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
 import { HEAVY, TANK_MG, availableShell, canUseWeapon } from '../armament.ts';
@@ -25,7 +25,7 @@ import { realmOf } from '../../player/pilot.ts';
 import { vehicleById, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
 import type { Launch } from '../ordnance.ts';
 import type { WavePlan } from '../../waves/waves.ts';
-import { stationOf, stationAt } from '../../economy/server/stations.ts';
+import { RapidFire, stationOf, stationAt } from '../../economy/server/stations.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
 import { Magazine } from '../../common/server/components.ts';
 import { addSoul } from '../../purgatory/server/souls.ts';
@@ -322,8 +322,10 @@ export const combatMethods = {
     );
     // The heavy gun fires server shells only (antitank-fire), never client rounds.
     requireGame(!['antitank', 'dcaHeavy'].includes(gun.kind), 'Le canon lourd tire des obus.');
-    if (gun.kind === 'dcaRapid')
-      return this.rapidDcaFire(room, player, stationAt(room.world, body.station)!, body.shots);
+    // A gun that fires in bursts (RapidFire) reports them in batches.
+    const gunEntity = stationAt(room.world, body.station)!;
+    if (has(room.world, gunEntity, RapidFire))
+      return this.rapidDcaFire(room, player, gunEntity, body.shots);
     requireGame(
       typeof body.shot === 'string' && body.shot.length > 0 && body.shot.length <= 120,
       'Identifiant de tir invalide.',
@@ -334,7 +336,7 @@ export const combatMethods = {
     const ammo = gun.ammo ?? 0;
     requireGame(ammo >= 1, 'Cette arme est à court de munitions.');
     requireGame(room.fixedDcaShots.size < 128000, 'Trop de tirs enregistrés.', 429);
-    Magazine.ammo.set(stationAt(room.world, body.station)!, ammo - 1);
+    Magazine.ammo.set(gunEntity, ammo - 1);
     room.fixedDcaShots.add(key);
   },
   endOrdnance(this: CombatRules, room: Room, shot: Launch, now: number) {

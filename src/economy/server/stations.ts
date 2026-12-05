@@ -92,7 +92,7 @@ export function installStation(
     slot: stationCount(world),
   });
   if (isFixedDca(kind)) attach(world, entity, Magazine, { ammo: FIXED_DCA[kind].ammo });
-  if (kind === 'dcaRapid')
+  if (isFixedDca(kind) && FIXED_DCA[kind].rounds === 'bullets')
     attach(world, entity, RapidFire, { credit: RAPID_CREDIT, lastShotAt: -Infinity });
 }
 

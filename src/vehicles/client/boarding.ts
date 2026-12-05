@@ -383,13 +383,9 @@ export function createBoarding(ctx: BoardingContext) {
   // Player-facing names: only real DCA posts are called DCA.
   function stationLabel(station: EquipmentStation | null | undefined) {
     if (!station) return 'Poste';
-    return isFixedDca(station.kind)
-      ? SHOP[station.kind as keyof typeof SHOP].name
-      : station.kind === 'antitank'
-        ? 'Canon lourd anti-matériel'
-        : station.name ||
-          FORTIFICATIONS[station.kind as keyof typeof FORTIFICATIONS]?.name ||
-          'Poste';
+    if (isFixedDca(station.kind)) return SHOP[station.kind].name;
+    if (isFortification(station.kind)) return FORTIFICATIONS[station.kind].postName;
+    return station.name || 'Poste';
   }
   async function vehicleAction(path: string, extra: object = {}) {
     if (ctx.vehicleBusy || ctx.localPlayer.respawnAt) return;
