@@ -5,9 +5,8 @@
 import type * as THREE from 'three/webgpu';
 import { Refs, defineTag, slots, tag, type Entity, type GameWorld } from '../../engine/ecs/ecs.ts';
 import type { Three } from '../../common/types.ts';
-import { pilotFireInterval, type VehicleType } from '../../vehicles/fleet.ts';
-import { HELI } from '../../vehicles/helicopter.ts';
-import { MAGAZINES } from '../armament.ts';
+import type { SeatName, VehicleType } from '../../vehicles/fleet.ts';
+import { gunOf, triggerMagazine } from '../armament.ts';
 import { aimGun } from '../../office/sortie.ts';
 import { applyGunRecoil } from '../../vehicles/tank-recoil.ts';
 import { hullGunDirection } from '../../vehicles/hull-gun.ts';
@@ -17,77 +16,64 @@ import { Model } from '../../engine/render/model-component.ts';
 import { Snapshot, type Received, type VehicleMotion } from '../../vehicles/client/fleet-view.ts';
 
 /** A turret crewed from a seat; its index is the model's turret of the same rank. */
-interface TurretGun {
-  seat: string;
-  /** Supply key of its rounds. */
-  ammo: string;
-  intervalSeconds: number;
+interface CrewTurret {
+  seat: SeatName;
   /** Fires from the coaxial muzzle of its mount (the tank's cannon seat). */
   coaxial?: boolean;
 }
 /** How the pilot's gun points: the pilot's turret, the tank's hull gun, or the nose. */
 export type PilotAim = 'turret' | 'hullTurret' | 'nose';
-interface PilotGun {
-  intervalSeconds: number;
-  aim: PilotAim;
-  /** Six-gun salvos on a cadence of their own (the Spitfire). */
-  salvo?: boolean;
-}
+/**
+ * What a vehicle's model carries beyond its magazines: the turrets its crew aims, how the
+ * pilot's gun points, and how they fire. The guns themselves (supply key, rate) are the seats'
+ * machine guns in the vehicle's magazines (`MAGAZINES`, src/combat/armament.ts).
+ */
 interface VehicleGunsSpec {
-  turrets?: readonly TurretGun[];
-  /** None for the bombers: their pilot drops bombs. */
-  pilot: PilotGun | null;
+  turrets?: readonly CrewTurret[];
+  /** How the pilot's gun points (`nose` by default). */
+  pilotAim?: PilotAim;
+  /** The pilot's guns fire six-gun salvos on a cadence of their own (the Spitfire). */
+  salvo?: boolean;
   /** The pilot aims the first turret (the Castor). */
   pilotTurret?: boolean;
   /** The first turret's barrel recoils on its shots (the tank). */
   recoil?: boolean;
 }
 
-const GUNNER_INTERVAL_SECONDS = 0.09;
-const gunner = (seat: string, intervalSeconds = GUNNER_INTERVAL_SECONDS): TurretGun => ({
-  seat,
-  ammo: seat,
-  intervalSeconds,
-});
-const nose = (type: VehicleType): PilotGun => ({
-  intervalSeconds: pilotFireInterval(type),
-  aim: 'nose',
-});
-
 export const VEHICLE_GUNS: Readonly<Record<VehicleType, VehicleGunsSpec>> = {
-  fighter: { pilot: nose('fighter') },
-  lightfighter: { pilot: nose('lightfighter') },
-  interceptor: { pilot: nose('interceptor') },
-  spitfire: { pilot: { ...nose('spitfire'), salvo: true } },
-  bomber: { turrets: [gunner('dorsal')], pilot: null },
-  medbomber: { turrets: [gunner('dorsal'), gunner('tail'), gunner('ventral')], pilot: null },
-  helicopter: { turrets: [gunner('copilot', HELI.gunInterval)], pilot: nose('helicopter') },
-  flaktruck: { turrets: [gunner('cannon')], pilot: nose('flaktruck') },
+  fighter: {},
+  lightfighter: {},
+  interceptor: {},
+  spitfire: { salvo: true },
+  bomber: { turrets: [{ seat: 'dorsal' }] },
+  medbomber: { turrets: [{ seat: 'dorsal' }, { seat: 'tail' }, { seat: 'ventral' }] },
+  helicopter: { turrets: [{ seat: 'copilot' }] },
+  flaktruck: { turrets: [{ seat: 'cannon' }] },
   tank: {
-    turrets: [
-      {
-        seat: 'cannon',
-        ammo: 'coax',
-        intervalSeconds: MAGAZINES.tank.coax.gun!.intervalSeconds,
-        coaxial: true,
-      },
-      gunner('top', MAGAZINES.tank.top.gun!.intervalSeconds),
-    ],
-    pilot: { intervalSeconds: pilotFireInterval('tank'), aim: 'hullTurret' },
+    turrets: [{ seat: 'cannon', coaxial: true }, { seat: 'top' }],
+    pilotAim: 'hullTurret',
     recoil: true,
   },
-  castor: {
-    pilot: { intervalSeconds: MAGAZINES.castor.pilot.gun!.intervalSeconds, aim: 'turret' },
-    pilotTurret: true,
-  },
-  flyingcastor: { pilot: nose('flyingcastor') },
+  castor: { pilotAim: 'turret', pilotTurret: true },
+  flyingcastor: {},
+};
+
+/** The machine gun a seat fires: its supply key and rate (none for a seat without one). */
+interface SeatGun {
+  ammo: string;
+  intervalSeconds: number;
+}
+const seatGun = (type: string, seat: string): SeatGun | undefined => {
+  const ammo = triggerMagazine(type, seat),
+    gun = gunOf(type, ammo);
+  return gun && { ammo, intervalSeconds: gun.intervalSeconds };
 };
 
 const GUNS_BY_TYPE: Readonly<Record<string, VehicleGunsSpec | undefined>> = VEHICLE_GUNS;
 
 /** How the pilot's gun of a vehicle type points (`nose` when it has none). */
 export const pilotAim = (type: string | undefined): PilotAim =>
-  (type === undefined ? undefined : GUNS_BY_TYPE[type]?.pilot?.aim) ?? 'nose';
+  (type === undefined ? undefined : GUNS_BY_TYPE[type]?.pilotAim) ?? 'nose';
 
 /** Where a pilot's gun points: along `direction` (a turret), within the hull gun's arc, or the nose. */
 export const aimPilotGun = (
@@ -102,14 +88,18 @@ export const aimPilotGun = (
       ? hullGunDirection(THREE, hull, direction)
       : new THREE.Vector3(0, 0, -1).applyQuaternion(hull);
 
-interface MountedTurret extends TurretGun {
+interface MountedTurret extends CrewTurret {
+  /** Its machine gun; a turret without one is only aimed (the flak gun). */
+  gun?: SeatGun;
   mount: THREE.Object3D;
   /** Where its rounds leave, and the node its tracer starts from. */
   origin: THREE.Object3D;
   tracer: THREE.Object3D;
 }
 export const Turrets = new Refs<MountedTurret[]>();
-export const PilotGuns = new Refs<PilotGun & { salvos?: GunSalvos }>();
+export const PilotGuns = new Refs<
+  SeatGun & { aim: PilotAim; salvo?: boolean; salvos?: GunSalvos }
+>();
 /** The pilot aims the first turret. */
 export const PilotTurret = new Refs<THREE.Object3D>();
 export const GunRecoil = new Refs<THREE.Object3D>();
@@ -128,11 +118,12 @@ export function equipGuns(
   if (spec.turrets?.length) {
     Turrets.set(
       entity,
-      spec.turrets.map((gun, turretIndex) => {
+      spec.turrets.map((turret, turretIndex) => {
         const mount = mounts[turretIndex];
-        const coaxial = gun.coaxial ? mount.userData.coaxMuzzle : null;
+        const coaxial = turret.coaxial ? mount.userData.coaxMuzzle : null;
         return {
-          ...gun,
+          ...turret,
+          gun: seatGun(type, turret.seat),
           mount,
           origin: coaxial ?? mount.userData.muzzle,
           tracer: coaxial ?? mount.userData.muzzles?.[0] ?? mount.userData.muzzle,
@@ -141,8 +132,9 @@ export function equipGuns(
     );
     tag(world, entity, Turrets);
   }
-  if (spec.pilot) {
-    PilotGuns.set(entity, { ...spec.pilot });
+  const pilotGun = seatGun(type, 'pilot');
+  if (pilotGun) {
+    PilotGuns.set(entity, { ...pilotGun, aim: spec.pilotAim ?? 'nose', salvo: spec.salvo });
     tag(world, entity, PilotGuns);
   }
   if (spec.pilotTurret) {
@@ -239,15 +231,15 @@ export function createVehicleGuns(THREE: Three) {
         const local = player.id === frame.localId;
         const motion = local ? frame.localMotion() : frame.remoteMotion(player);
         aimGun(THREE, turret.mount, directionOf(motion), parentRotation(turret.mount));
-        if (local) continue;
+        if (local || !turret.gun) continue;
         const rounds = frame.remoteFired(
           model,
           turret.seat + ':' + player.id,
           player.id,
           motion,
           deltaSeconds,
-          turret.intervalSeconds / frame.fireRate,
-          !!motion.fire && ammoOf(received, turret.ammo) >= 1,
+          turret.gun.intervalSeconds / frame.fireRate,
+          !!motion.fire && ammoOf(received, turret.gun.ammo) >= 1,
         );
         for (const round of rounds)
           frame.bullet(
@@ -288,7 +280,7 @@ export function createVehicleGuns(THREE: Three) {
             motion,
             deltaSeconds,
             gun.intervalSeconds / frame.fireRate,
-            !!motion.fire && ammoOf(received, 'pilot') >= 1,
+            !!motion.fire && ammoOf(received, gun.ammo) >= 1,
           )
         : [];
       for (const round of rounds) {
