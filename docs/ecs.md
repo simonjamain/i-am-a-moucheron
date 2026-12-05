@@ -94,7 +94,8 @@ l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
 armes viennent d'une table par type (`VEHICLE_GUNS`, `src/combat/client/vehicle-guns.ts`),
 donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `GunRecoil`,
 `AnimatedGun`) : les systèmes visent et rejouent les tirs des autres joueurs sans demander son
-type à l'engin. L'essaim aussi (`src/creatures/client/swarm-view.ts`) : une entité par
+type à l'engin ; la visée de l'arme du pilote, locale ou rejouée, en vient aussi (`pilotAim`,
+`aimPilotGun`). L'essaim aussi (`src/creatures/client/swarm-view.ts`) : une entité par
 insecte vivant (`Swarming`), placée à l'heure partagée de l'essaim (`SwarmPose`), avec le pas
 parcouru depuis l'image précédente (`SwarmStep`) ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
 ailes, cycle de vol) choisit ses systèmes. Les corps qui marchent aussi : le client les

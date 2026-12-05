@@ -109,6 +109,7 @@ import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
 import type { ClientState } from './client-state.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { pilotOf } from '../../player/pilot.ts';
+import { buildsFrom } from '../../vehicles/fleet.ts';
 // The game's state on this client: data for what changes (`ClientState`), accessors for the
 // rest. The modules moved out of this file receive it as their context (docs/code-structure.md).
 let flightStorage: Storage | undefined;
@@ -683,7 +684,7 @@ const topCursor = resetTopCursor({});
 // The V top view belongs to the Castor driver only.
 const castorTopView = () =>
   localPlayer.castorTacticalView &&
-  localPlayer.vehicle?.type === 'castor' &&
+  buildsFrom(localPlayer.vehicle?.type) === 'rear' &&
   localPlayer.seat === 'pilot' &&
   !localPlayer.respawnAt;
 // Castor volant vertical view (V, pilot and passengers): the camera looks
@@ -691,7 +692,9 @@ const castorTopView = () =>
 // pilot flies with the keyboard only (A/E turn the helicopter).
 
 const airView = () =>
-  localPlayer.airViewOn && localPlayer.vehicle?.type === 'flyingcastor' && !localPlayer.respawnAt;
+  localPlayer.airViewOn &&
+  buildsFrom(localPlayer.vehicle?.type) === 'airdrop' &&
+  !localPlayer.respawnAt;
 
 const basePeople = new Map<string, THREE.Object3D>();
 const { wearAppearance, makeWalker, walkerYaw, poseWalker, walkerSteps } = createWalkers(game);

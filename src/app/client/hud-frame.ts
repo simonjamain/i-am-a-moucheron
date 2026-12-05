@@ -27,7 +27,6 @@ import { cursorStats } from './live-hud.ts';
 import { equipmentHUD } from './hud.ts';
 import { formatDistance } from '../../common/units.ts';
 import { formatSpeed } from '../../common/units.ts';
-import { hullGunDirection } from '../../vehicles/hull-gun.ts';
 import { inRadarCoverage } from '../../economy/logistics.ts';
 import { isPassengerSeat } from '../../vehicles/fleet.ts';
 import { missileStatus } from '../../economy/reserve-feedback.ts';
@@ -36,6 +35,7 @@ import { reserveAlerts } from '../../economy/reserve-feedback.ts';
 import { seatReloads } from '../../combat/client/reload-hud.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 import { mannedGun } from '../../defenses/manned-gun.ts';
+import { aimPilotGun, pilotAim } from '../../combat/client/vehicle-guns.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface HudFrameContext {
@@ -176,11 +176,12 @@ export function createHudFrame(ctx: HudFrameContext) {
     place(aim, ctx.mouseDirection);
     place(
       gun,
-      ctx.localPlayer.vehicle?.type === 'castor'
-        ? ctx.mouseDirection
-        : ctx.localPlayer.vehicle?.type === 'tank'
-          ? hullGunDirection(THREE, ctx.me.quaternion, ctx.mouseDirection)
-          : new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion),
+      aimPilotGun(
+        THREE,
+        pilotAim(ctx.localPlayer.vehicle?.type),
+        ctx.me.quaternion,
+        ctx.mouseDirection,
+      ),
     );
   }
   function drawRadar() {

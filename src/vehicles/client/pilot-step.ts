@@ -20,12 +20,12 @@ import { gunOf, triggerMagazine } from '../../combat/armament.ts';
 import { advanceAutomaticFire } from '../../combat/salvos.ts';
 import { airplaneSteering } from '../../common/control-focus.ts';
 import { flightInput } from '../../common/control-focus.ts';
-import { hullGunDirection } from '../hull-gun.ts';
 import { isBomber } from '../fleet.ts';
 import { isRotorcraft } from '../fleet.ts';
 import { mouseFlightControls } from '../mouse-flight.ts';
 import { pilotFireInterval } from '../fleet.ts';
 import { poseWheels } from '../aircraft-wheels.ts';
+import { aimPilotGun, pilotAim } from '../../combat/client/vehicle-guns.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface PilotStepContext {
@@ -175,13 +175,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       );
       ctx.localPlayer.cooldown = burst.cooldown;
       for (let shot = 0; shot < burst.shots; shot++)
-        ctx.shoot(
-          ctx.localPlayer.vehicle.type === 'castor'
-            ? ctx.mouseDirection.clone()
-            : ctx.localPlayer.vehicle.type === 'tank'
-              ? hullGunDirection(THREE, ctx.me.quaternion, ctx.mouseDirection)
-              : new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion),
-        );
+        ctx.shoot(aimPilotGun(THREE, pilotAim(type), ctx.me.quaternion, ctx.mouseDirection));
       return;
     }
     const active = ctx.controlFocus.active && ctx.canCapture();

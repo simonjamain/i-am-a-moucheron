@@ -26,7 +26,7 @@ import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
 import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
 import * as THREE from 'three/webgpu';
-import { VEHICLES } from '../../vehicles/fleet.ts';
+import { VEHICLES, buildsFrom } from '../../vehicles/fleet.ts';
 import { activeLayout } from '../../office/layouts.ts';
 import { availableShell } from '../../combat/armament.ts';
 import { clampProximity } from '../../vehicles/mobile-flak.ts';
@@ -440,13 +440,13 @@ export function createInput(ctx: InputContext) {
     // the Castor volant, whose drops follow the helicopter's heading.
     if (ctx.groundDefenseUI.active && ctx.canCapture() && interactionKey === 'KeyR') {
       event.preventDefault();
-      if (!event.repeat && ctx.localPlayer.vehicle?.type !== 'flyingcastor')
+      if (!event.repeat && buildsFrom(ctx.localPlayer.vehicle?.type) !== 'airdrop')
         ctx.groundDefenseUI.rotation += Math.PI / 4;
       return;
     }
     if (
       interactionKey === 'KeyV' &&
-      ctx.localPlayer.vehicle?.type === 'flyingcastor' &&
+      buildsFrom(ctx.localPlayer.vehicle?.type) === 'airdrop' &&
       !event.repeat
     ) {
       event.preventDefault();
@@ -463,7 +463,11 @@ export function createInput(ctx: InputContext) {
       );
       return;
     }
-    if (interactionKey === 'KeyV' && ctx.localPlayer.vehicle?.type === 'castor' && !event.repeat) {
+    if (
+      interactionKey === 'KeyV' &&
+      buildsFrom(ctx.localPlayer.vehicle?.type) === 'rear' &&
+      !event.repeat
+    ) {
       event.preventDefault();
       ctx.localPlayer.castorTacticalView = !ctx.localPlayer.castorTacticalView;
       resetTopCursor(ctx.topCursor);
