@@ -114,14 +114,11 @@ monte sans changer de repère ([ciel du purgatoire](purgatory-sky.md)).
 
 ## Vérifier
 
-- `scripts/test-client-authority.mjs` : un snapshot ancien (retards de 40 à
-  1 500 ms) n'écrase pas la position du propriétaire ; métadonnées et reset.
-- `scripts/test-client-physics.mjs` : le pas local ne déplace jamais un proxy.
-- `scripts/test-walk-collisions.mjs`, `scripts/test-walk-worlds.mjs`,
-  `scripts/test-walker-jump.mjs` : rayon, solidité, mobilier, pas, cadrage et
-  vitesse identiques.
-- `scripts/test-arena-frame.mjs` : altitude, repères, décor, marche d'une âme
-  contre le guichet ; scénario navigateur `scripts/e2e-purgatory-walk.mjs`.
+- `src/engine/physics/walker-world.test.mjs` : marches gravies, murs longés, rebords,
+  contrôleur de personnage de Rapier.
+- `src/engine/net/network.test.mjs` : validation d'un corps rapporté, interpolation et
+  extrapolation bornée du relais.
+- `npm run e2e` : deux navigateurs dans une salle, mouvements reçus et décodés.
 
 Le ressenti multijoueur à haute fréquence d'images reste à vérifier en partie
 réelle.

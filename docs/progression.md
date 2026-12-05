@@ -115,12 +115,9 @@ pas d’amélioration achetable. Les constructions du Castor ont leur propre tar
 
 ## Vérifier
 
-- `scripts/test-enemy-power.mjs` : formule, étalon, descendance, budget, récompenses,
-  dégâts à la poubelle.
 - `src/waves/server/wave-preparation.test.mjs` : prévision, budget, paquets, lancement anticipé
   par tout joueur ou à l’échéance, remise à zéro.
-- `scripts/test-progression.mjs` : ancien tirage `wavePlan` (`src/waves/waves.ts`), encore
-  utilisé par `Game.plan` comme repli quand aucune vague n’a été préparée.
-- `scripts/test-shop-catalog.mjs` : catalogue du magasin.
+- `src/app/server/roster-sync.test.mjs` : roster partagé, dégâts, révisions de vague et
+  ajouts au roster.
 
 Le ressenti des vagues reste à confirmer en partie réelle.

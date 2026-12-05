@@ -18,9 +18,6 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
   ne contrôle que les `.ts` ; les `.js` restants sont lus pour l'inférence
   (`allowJs`) sans être vérifiés (`checkJs: false`). Mode `strict`, et
   `noUnusedLocals` : une importation ou une variable qui ne sert plus se supprime.
-- `scripts/test-typescript.mjs` (dans `npm test`) exécute `tsc`, interdit un même
-  module en `.js` et `.ts` et vérifie que chaque asset servi depuis un `.ts` est du
-  JavaScript valide.
 
 ## Règles d'écriture
 
@@ -72,8 +69,7 @@ ajouter les types jusqu'à ce que `npm run typecheck` passe. Reste en `.js` :
 ## Pièges connus
 
 - Un test qui lit le texte d'un module et l'exécute (`new AsyncFunction(source)`)
-  doit d'abord effacer les types avec `stripTypeScriptTypes` (exemples :
-  `scripts/test-loading-exit.mjs`, `scripts/test-dense-swarms.mjs` pour `swarmFrame`).
+  doit d'abord effacer les types avec `stripTypeScriptTypes`.
 - Pour un gros lot, répartir les fichiers entre agents, chacun limité à ses
   fichiers, sans modifier `src/common/types.ts` en parallèle. Contrôle de
   non-régression : effacer les types, passer Prettier et comparer à l'ancien `.js`

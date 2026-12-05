@@ -39,5 +39,5 @@ tireur ([confiance](trust-model.md)).
 
 ## Vérifier
 
-`scripts/test-insect-hitboxes.mjs` (volumes et rayons) et
-`scripts/test-purgatory-sky.mjs` (cibles du ciel).
+Aucun test automatique : volumes de tir et cibles du ciel se jugent avec la vue de debug
+des volumes ([debug physique](physics-debug.md)).

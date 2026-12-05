@@ -64,9 +64,7 @@ Règles particulières :
 Balles et obus suivent `stepBallisticVelocity` (`src/combat/ballistics.ts`) : gravité et traînée
 quadratique `dv/dt = g − k|v|v`, intégrées en demi-pas, avec `BALLISTICS.bullet` 0,0007 et
 `BALLISTICS.shell` 0,00015 (mètres de référence, divisés par `MAP.ratio`). La chute des
-personnages est décrite dans [corps partagés](walking-network.md#saut-chute-et-parachute) ;
-`stepFall`, du même module, n'est appelé que par son test. Test :
-`scripts/test-economy-ballistics.mjs`.
+personnages est décrite dans [corps partagés](walking-network.md#saut-chute-et-parachute).
 
 ## Ricochet
 
@@ -153,11 +151,9 @@ réseau.
 
 ## Vérifier
 
-- `npm test -- projectiles` : valeurs du catalogue.
-- `npm test -- ricochet`, `npm test -- heavy-ricochet` : règle et obus lourds.
-- `npm test -- remote-rounds` : compteur, traceurs et `skids` distants.
-- `npm test -- aircraft-fire` : lots de balles et reprises.
-- `npm test -- heavy-impact`, `npm test -- client-heavy`, `npm test -- ap-pierce` :
-  armes lourdes simulées par le tireur.
-- `npm test -- shot-effects`, `npm test -- instanced-tracers` : effets et traceurs.
-- `node scripts/benchmark-motion-rounds.mjs` : coût du compteur dans le relais de mouvement.
+- `src/combat/ricochet.test.mjs` : règle du ricochet.
+- `src/app/server/heavy-impact.test.mjs` : armes lourdes simulées par le tireur, impacts
+  rapportés au serveur.
+- `src/app/server/fire-reply.test.mjs` : réponses aux lots de tirs.
+
+Traceurs, effets et tirs distants se jugent en partie réelle.

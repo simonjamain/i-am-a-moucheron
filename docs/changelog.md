@@ -37,8 +37,6 @@ fragments d'un même commit se regroupent sous un seul numéro. `src/app/client/
 (généré, ignoré par Git) les expose à `src/app/client/changelog.ts`, qui les place avant
 l'historique figé de `src/app/client/changelog-history.ts` (versions jusqu’à 437, à ne plus modifier).
 Le bouton **Nouveautés** et le [site de documentation](site.md) affichent le même résultat.
-`npm test` (`test-changelog`, `test-build-info`) vérifie le format des fragments, le calcul
-des versions et le rendu.
 
 ## Conflits quand plusieurs agents travaillent
 

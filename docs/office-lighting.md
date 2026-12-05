@@ -80,13 +80,8 @@ Le comparateur ne prouve ni performance maximale ni confort en partie.
 
 ## Vérifier
 
-- `scripts/test-office-lights.mjs` : lampes du plan, ventilateurs, collisions et
-  distance aux trajectoires, cuisson unique des ombres.
-- `scripts/test-shadow-settings.mjs` : préréglages et inventaire de la scène (mêmes
-  maillages, projecteurs, receveurs et carte 2048² pour les deux préréglages).
-- `scripts/test-shadow-review.mjs` : instrumentation du comparateur.
-- Rendu et coût réels à juger sur un GPU : SwiftShader exagère la lecture des cartes
-  d'ombre des cônes.
+Aucun test automatique : rendu et coût réels se jugent sur un GPU : SwiftShader exagère la lecture des cartes
+d'ombre des cônes.
 
 ## Limites
 

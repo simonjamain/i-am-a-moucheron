@@ -104,7 +104,7 @@ ou au choix dans l'accueil (`applyLayout`). Le snapshot porte `layout` (id).
    objet peut prendre n'importe quel angle.
 2. Garder les entrées sur les murs, loin de la corbeille, jamais dans un meuble ;
    laisser le pied de la corbeille, l'apparition et la sortie des couloirs libres (un
-   goulet trop serré empile les fourmis : `test-ground-spread`).
+   goulet trop serré empile les fourmis).
 3. Pour un modèle du pack pas encore importé, l'ajouter à `MODELS` dans
    `scripts/import-office-pack.py` et relancer l'import (source hors Git).
 4. Vérifier en jeu routes, colliders et arrivée des fourmis depuis chaque trou.

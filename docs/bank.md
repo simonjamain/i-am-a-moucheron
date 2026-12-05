@@ -51,7 +51,5 @@ dans le même emplacement. Une remise à zéro efface prêts, offres et monnaie.
 
 ## Vérifier
 
-- `npm test -- next-backlog` : amortissement, trois emplacements, prélèvements de fin de
-  vague, solde négatif.
-- `npm test -- hud-bank-ui` : signature, annulation, répétition, attente serveur, erreurs,
-  documents périmés ou remis à zéro, soldes négatifs.
+Aucun test automatique : prêt, échéances de fin de vague, solde négatif et signature au
+guichet se vérifient en partie.

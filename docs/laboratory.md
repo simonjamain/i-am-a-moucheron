@@ -65,6 +65,5 @@ d’une room n’est pas réglable ([progression](progression.md#budget-de-vague
 
 ## Vérifier
 
-`scripts/test-laboratory.mjs`, `scripts/test-debug-mode.mjs`,
-`scripts/test-debug-enemies.mjs`. À la main : deux navigateurs dans une room et un
+Aucun test automatique. À la main : deux navigateurs dans une room et un
 troisième dans une autre room (activation, effets, désactivation et réinitialisation).

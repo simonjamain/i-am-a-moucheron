@@ -106,14 +106,8 @@ Le Flak lourd fixe utilise la même fusée de proximité
 
 ## Vérifier
 
-- `npm test -- support-vehicles` : caractéristiques, contrats, réserves et recharge,
-  stationnaire, freinage, panne, guidage, roquettes alternées, exclusivité, cadences,
-  armement à 0,299/0,300/0,301 s, mur fin, rayon, camion tireur, explosion unique,
-  expiration, perte de coque et remise à zéro.
-- `npm test -- heli-controls` : vraie branche `physics()` du client, collectif, menus et
-  focus, direction des roquettes sous plusieurs attitudes.
-- `npm test -- heli-handling` : inclinaison, descente, freinage, tourelle 360° et
-  vitesse bornée à 30/60/144 Hz, arrêt et inversion après grande impulsion.
-- `npm test -- heli-physics`, `npm test -- truck-physics` : corps Rapier.
+- `src/vehicles/heli-physics.test.mjs`, `src/vehicles/truck-physics.test.mjs` : corps
+  Rapier de l'hélicoptère et du camion (échelle, essieux, attelage, murs, chutes).
+- `src/economy/paid-service.test.mjs` : réserves et recharge payées.
 
 Le ressenti du pilotage à deux et le rendu WebGL restent à juger en partie réelle.
