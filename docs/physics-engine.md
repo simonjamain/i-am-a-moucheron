@@ -106,7 +106,7 @@ souris, pas le châssis.
   40 cm (nez et arrière chanfreinés).
 - **Frein de parking** : sans touche, au sol et sous 0,12 m/s, le char est
   immobilisé et publie une vitesse nulle.
-- **Recul** : chaque obus déclenche `src/vehicles/tank-recoil.ts` (le tube `cannonBarrel`
+- **Recul** : chaque obus (arme lourde marquée `kicksHull` dans `HEAVY`, `src/combat/armament.ts`) déclenche `src/vehicles/tank-recoil.ts` (le tube `cannonBarrel`
   recule de 0,32 unité en 0,05 s et revient en 0,55 s) et, sur la machine qui
   simule la caisse (conducteur, ou serveur si le char est vide), `TankRig.kick` :
   une impulsion de 0,35 m/s au pivot du canon.

@@ -22,7 +22,9 @@ import { HEAVY } from '../armament.ts';
 import { isKeyOf } from '../../engine/net/received.ts';
 import { MAP } from '../../common/scale.ts';
 import * as THREE from 'three/webgpu';
-import { availableShell } from '../armament.ts';
+import { availableShell, triggerMagazine } from '../armament.ts';
+import { crewPostOf } from './crew-posts.ts';
+import { isRotorcraft } from '../../vehicles/fleet.ts';
 import { baseWorld } from '../../office/base.ts';
 import { createOrdnance } from '../ordnance.ts';
 import { heavyInterval } from '../armament.ts';
@@ -164,7 +166,9 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
   }
   async function fireHeavy(weapon: string | null = null) {
     const snap = ctx.snap;
-    const aircraft = ctx.localPlayer.vehicle;
+    const aircraft = ctx.localPlayer.vehicle,
+      seat = ctx.localPlayer.seat ?? '',
+      post = crewPostOf(ctx.localPlayer);
     if (
       !ctx.joined ||
       !snap ||
@@ -172,18 +176,18 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       !aircraft ||
       !ctx.controlFocus.active ||
       !ctx.canCapture() ||
-      (aircraft.type === 'helicopter' && ctx.localPlayer.seat === 'pilot' && ctx.keys.KeyC) ||
-      (aircraft.type === 'tank' && ctx.localPlayer.seat === 'cannon' && ctx.keys.KeyC)
+      // C holds the scope's observation, or the rotorcraft pilot's free look.
+      (ctx.keys.KeyC && (post?.observe || (seat === 'pilot' && isRotorcraft(aircraft.type))))
     )
       return;
-    weapon ??=
-      aircraft.type === 'flaktruck' && ctx.localPlayer.seat === 'cannon'
-        ? 'proximity'
-        : aircraft.type === 'tank' && ctx.localPlayer.seat === 'cannon'
-          ? availableShell(aircraft.supplies.ammo, ctx.localPlayer.selectedShell)
-          : ctx.localPlayer.seat === 'pilot'
-            ? 'bomb'
-            : null;
+    // Unnamed, the weapon is the heavy gun's shell, or the pilot's bombs.
+    weapon ??= post?.shells
+      ? availableShell(aircraft.supplies.ammo, ctx.localPlayer.selectedShell)
+      : post?.heavyGun
+        ? triggerMagazine(aircraft.type, seat) || null
+        : seat === 'pilot'
+          ? 'bomb'
+          : null;
     if (!weapon || !isKeyOf(HEAVY, weapon) || (aircraft.supplies.ammo[weapon] || 0) < 1) return;
     if (ctx.reloadNow() < nextHeavyTime(aircraft, weapon)) return;
     if (weapon === 'missile' && activeMissile()) return;
@@ -198,8 +202,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     );
     const vehicle = launchVehicle(aircraft);
     if (weapon === 'rocket') rocketSides.set(aircraft.id, vehicle.rocketSide);
-    if (aircraft.type === 'tank' && ctx.localPlayer.seat === 'cannon')
-      noteTankShot(aircraft.id, shot, direction, performance.now());
+    if (post?.shells) noteTankShot(aircraft.id, shot, direction, performance.now());
     const projectile = launchLocal(
       createOrdnance({
         shot,

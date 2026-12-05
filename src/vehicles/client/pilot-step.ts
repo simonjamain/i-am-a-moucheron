@@ -130,13 +130,16 @@ export function createPilotStep(ctx: PilotStepContext) {
       ctx.localPlayer.landed = state.landed;
       ctx.localPlayer.gas = state.gas;
       ctx.localPlayer.shooting = false;
+      // The pilot's trigger fires a heavy weapon (the helicopter's rockets), if it has one.
+      const trigger = triggerMagazine(ctx.localPlayer.vehicle.type, 'pilot');
       if (
-        ctx.localPlayer.vehicle.type === 'helicopter' &&
+        trigger &&
+        !gunOf(ctx.localPlayer.vehicle.type, trigger) &&
         active &&
         !ctx.keys.KeyC &&
         ctx.mouseFire
       )
-        ctx.fireHeavy('rocket');
+        ctx.fireHeavy(trigger);
       return;
     }
     if (VEHICLE_PROFILES[ctx.localPlayer.vehicle.type].ground) {

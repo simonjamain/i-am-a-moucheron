@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { isKeyOf } from '../../engine/net/received.ts';
 import type { PurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
 import type { EmitBullet } from './gunfire.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
@@ -319,12 +320,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     for (const record of snap.ordnance) {
       if (ctx.kickSeen.has(record.shot)) continue;
       const owner = snap.vehicles.find((vehicle) => vehicle.id === record.vehicle);
-      if (
-        owner?.type !== 'tank' ||
-        !HEAVY[record.weapon as keyof typeof HEAVY] ||
-        record.weapon === 'bomb'
-      )
-        continue;
+      if (!owner || !isKeyOf(HEAVY, record.weapon) || !HEAVY[record.weapon].kicksHull) continue;
       const age = now - record.at;
       if (age > 600) ctx.kickSeen.add(record.shot);
       else {
