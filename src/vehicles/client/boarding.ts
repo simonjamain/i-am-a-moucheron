@@ -32,7 +32,7 @@ import { FORTIFICATIONS } from '../../defenses/ground-fortifications.ts';
 import { GROUND_VIEW_PITCH } from '../../player/personal-aim.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import { SEAT_NAMES } from '../fleet.ts';
+import { seatName } from '../fleet.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
 import { SHOP } from '../../economy/equipment.ts';
 import * as THREE from 'three/webgpu';
@@ -670,8 +670,7 @@ export function createBoarding(ctx: BoardingContext) {
   }
   function beginBoardingFeedback(kind: string, seat: string) {
     const timing = ctx.interactionTiming.begin(kind);
-    ctx.$('boardingPending').textContent =
-      'Préparation du dossier · ' + (SEAT_NAMES[seat as keyof typeof SEAT_NAMES] || seat) + '…';
+    ctx.$('boardingPending').textContent = 'Préparation du dossier · ' + seatName(seat) + '…';
     ctx.$('boardingPending').classList.remove('hidden');
     timing.mark('feedback');
     return timing;

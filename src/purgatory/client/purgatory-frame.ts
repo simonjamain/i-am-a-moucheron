@@ -223,8 +223,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       const model = ctx.fleet.modelOf(vehicle.id);
       if (!model?.visible || !(vehicle.state.hp > 0) || !inSky(vehicle.state.p?.[1] ?? 0)) continue;
       const taken = new Set(vehicle.seats.map((seat) => seat.seat));
-      if (!VEHICLES[vehicle.type as keyof typeof VEHICLES]?.seats.some((seat) => !taken.has(seat)))
-        continue;
+      if (!VEHICLES[vehicle.type]?.seats.some((seat) => !taken.has(seat))) continue;
       if (at.distanceTo(new THREE.Vector3().fromArray(vehicle.state.p)) > MAP.metres(8)) continue;
       let post = boardingPosts.get(vehicle.id);
       if (!post || post.object !== model) {
