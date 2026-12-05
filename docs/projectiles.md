@@ -71,7 +71,7 @@ personnages est décrite dans [corps partagés](walking-network.md#saut-chute-et
 
 `bounce()` (`src/combat/ricochet.ts`) mesure l'angle entre la trajectoire et la surface (0°
 rasant, 90° de plein fouet). Le seuil est le **minimum** de `ricochetMaxAngle` du type
-et du matériau touché (`MATERIALS`, `src/engine/render/materials.ts`). Sous le seuil (seuil > 0), le
+et du matériau touché (`MATERIALS`, `src/combat/materials.ts`, qui donne aussi le matériau de chaque engin et insecte). Sous le seuil (seuil > 0), le
 projectile ricoche ; au-dessus, il touche normalement.
 
 - Réflexion parfaite, sans aléatoire ; la vitesse est multipliée par

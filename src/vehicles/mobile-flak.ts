@@ -2,7 +2,7 @@ import { VEHICLES } from './fleet.ts';
 import { add, addScaled, conjugate, lerp, rotate, scale, subtract } from '../engine/vector.ts';
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { VEHICLE_ANCHORS } from './vehicle-anchors.ts';
-import type { VehicleType } from './fleet.ts';
+import type { VehicleProfile, VehicleType } from './fleet.ts';
 import type { Vec3 } from '../common/types.ts';
 
 /** Vehicle fields the flak geometry reads (a room vehicle or snapshot entry). */
@@ -78,8 +78,9 @@ export function sweptVehicle(
   const local = (point: readonly number[]) => rotate(inverse, subtract(point, vehicle.state.p));
   const localStart = local(stepStart),
     localEnd = local(stepEnd),
-    profile = VEHICLES[vehicle.type];
-  if (vehicle.type !== 'flaktruck')
+    profile: VehicleProfile = VEHICLES[vehicle.type];
+  // A rigid hull is one box; a tractor and its trailer are two (the D2's hitch).
+  if (!profile.articulated)
     return sweptBoxProximity(
       localStart,
       localEnd,

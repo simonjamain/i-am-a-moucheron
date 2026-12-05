@@ -1,4 +1,4 @@
-import { MATERIALS, type MaterialId } from '../engine/render/materials.ts';
+import { MATERIALS, type MaterialId } from './materials.ts';
 import { PROJECTILES, type ProjectileId } from './projectiles.ts';
 import { addScaled, dot, normalize } from '../engine/vector.ts';
 

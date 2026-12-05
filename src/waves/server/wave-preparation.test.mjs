@@ -178,7 +178,7 @@ const boxHitter = (colliders) => (ray, far) => {
 const { insectBoxesFor } = await import('../../../scripts/insect-harness.mjs');
 const { nearestSolidHit } = await import('../../creatures/insect-hits.ts');
 const { bounce } = await import('../../combat/ricochet.ts');
-const { vehicleMaterial, insectMaterial } = await import('../../engine/render/materials.ts');
+const { vehicleMaterial, insectMaterial } = await import('../../combat/materials.ts');
 const { MAP } = await import('../../common/scale.ts');
 const { createProjectileStep } = await import('../../combat/client/projectile-step.ts');
 for (const wall of [false, true]) {

@@ -7,7 +7,7 @@ import { insectBoxesFor } from '../../scripts/insect-harness.mjs';
 import { colliderNormal } from '../engine/physics/oriented-collider.ts';
 import { MAP } from '../common/scale.ts';
 import { bounce, grazingAngle, ricochetLimit, MAX_BOUNCES, SPEED_LOSS } from './ricochet.ts';
-import { MATERIALS, vehicleMaterial, insectMaterial } from '../engine/render/materials.ts';
+import { MATERIALS, vehicleMaterial, insectMaterial } from './materials.ts';
 import { PROJECTILES } from './projectiles.ts';
 import { createProjectileStep } from './client/projectile-step.ts';
 import { createRemoteShots } from './client/remote-shots.ts';

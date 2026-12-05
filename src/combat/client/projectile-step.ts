@@ -4,7 +4,7 @@
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import { FLAK, MAP } from '../../common/scale.ts';
-import { insectMaterial, vehicleMaterial } from '../../engine/render/materials.ts';
+import { insectMaterial, vehicleMaterial } from '../materials.ts';
 import { nearestSolidHit } from '../../creatures/insect-hits.ts';
 import { bounce } from '../ricochet.ts';
 import { shellImpact } from '../combat.ts';
