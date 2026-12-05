@@ -329,7 +329,6 @@ const game = withAccessors(state as ClientState, {
   get heavenRefuses() { return heavenRefuses; },
   get humanoid() { return humanoid; },
   get inkReady() { return inkReady; },
-  get installationModel() { return installationModel; },
   get purchaseUI() { return purchaseUI; },
   get redrawInk() { return redrawInk; },
   get releaseMouse() { return releaseMouse; },
@@ -734,7 +733,6 @@ const {
   stationSphere,
   usableStation,
   postHighlight,
-  installationModel,
 } = createBoarding(game);
 
 // Shared ground camera: yaw is world-space in both scenes; baseIntent maps back to deck coordinates.
@@ -1170,7 +1168,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const ghosts = makePlacementGhosts(scene, installationModel, vehicleModels);
+const ghosts = makePlacementGhosts(scene, vehicleModels);
 game.ghost = ghosts.dca;
 // In Saint Pierre's sky (dead or alive): no bank, no workshop, no construction
 // (docs/purgatory-sky.md); they come back in the office.

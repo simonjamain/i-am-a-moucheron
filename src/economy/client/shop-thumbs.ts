@@ -1,20 +1,10 @@
 // Small 3D pictures of every shop item, drawn once by a private renderer from
 // the real in-game vehicle and service-station models.
 import { createVehicleModels } from '../../vehicles/client/vehicle-models.ts';
-import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
-import { makeBed } from './bed-model.ts';
-import { makeServiceStation } from './station-model.ts';
+import { frontOnPlusZ, stationModel } from './station-models.ts';
+import { SHOP } from '../equipment.ts';
 import type * as THREE from 'three/webgpu';
-import type { FixedDcaModelKind } from '../../defenses/client/fixed-dca-model.ts';
 import type { Three } from '../../common/types.ts';
-
-type InstallationKind = 'bed' | 'refuel' | 'radar' | FixedDcaModelKind;
-
-function installation(THREE: Three, kind: InstallationKind): THREE.Group {
-  if (kind === 'radar' || kind === 'refuel') return makeServiceStation(THREE, kind);
-  if (kind === 'bed') return makeBed(THREE);
-  return makeFixedDca(THREE, { kind });
-}
 
 export class ShopThumbnails {
   THREE: Three;
@@ -42,8 +32,9 @@ export class ShopThumbnails {
     this.models = new Map();
     for (const [item, make] of Object.entries(createVehicleModels(THREE, this.scene)))
       this.models.set(item, make());
-    for (const kind of ['bed', 'refuel', 'radar', 'dca', 'dcaRapid', 'dcaHeavy'] as const) {
-      const model = installation(THREE, kind);
+    for (const [kind, item] of Object.entries(SHOP)) {
+      if (item.kind !== 'placement') continue;
+      const model = stationModel(THREE, { kind, x: 0, y: 0, z: 0 });
       this.scene.add(model);
       this.models.set(kind, model);
     }
@@ -78,12 +69,11 @@ export class ShopThumbnails {
       center = box.getCenter(new THREE.Vector3()),
       radius = box.getSize(new THREE.Vector3()).length() / 2;
     const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 0.72;
-    // Front three-quarter view, slightly from above. Vehicles face -Z;
-    // the supplied service stations have their front on +Z.
+    // Front three-quarter view, slightly from above. Vehicles face -Z; some stations face +Z.
     this.camera.position
       .copy(center)
       .addScaledVector(
-        new THREE.Vector3(0.85, 0.55, item === 'radar' || item === 'refuel' ? 1 : -1).normalize(),
+        new THREE.Vector3(0.85, 0.55, frontOnPlusZ(item) ? 1 : -1).normalize(),
         distance,
       );
     this.camera.near = distance / 50;
