@@ -71,7 +71,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const tris = (data) =>
     data.parts.reduce((sum, part) => sum + decode(part.indices, Uint16Array).length / 3, 0);
   for (const [type, [file, name]] of Object.entries(MODELS)) {
-    const path = 'src/vehicles/client/' + file;
+    const path = file;
     const module = await import(pathToFileURL(path).href);
     const result = splitWheels(module[name]);
     if (!result) {

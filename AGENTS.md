@@ -39,7 +39,7 @@ instructions ou dans la page de `docs/` qui en traite, dans la PR qui l'applique
   unité qui compte va dans le nom (`delaySeconds`, `distanceMetres`). Un format réseau
   compact se gère dans son codec, pas en raccourcissant les noms du code.
 - Fichiers générés, jamais édités à la main : `VERSION`, `dist/`,
-  `src/app/client/changelog-recent.ts`, `src/*-data.ts`, `src/vehicles/vehicle-anchors.ts`.
+  `src/app/client/changelog-recent.ts`, `src/**/*-data.ts`, `src/**/*.data.ts`, `src/vehicles/vehicle-anchors.ts`.
 
 ## Tests
 

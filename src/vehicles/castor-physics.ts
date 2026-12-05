@@ -5,7 +5,7 @@ import {
   type DebugRig,
   type DebugSink,
 } from '../engine/physics/physics-debug.ts';
-import { MODEL_DATA } from './meshy-castor-data.ts';
+import { MODEL_DATA } from '../elements/vehicles/castor/castor.data.ts';
 import { MAP } from '../common/scale.ts';
 import { ackermannAngle } from './castor-wheels.ts';
 import type { VehicleProfile } from './fleet.ts';

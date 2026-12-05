@@ -1,7 +1,7 @@
-import { MODEL_DATA } from './meshy-flying-castor-data.ts';
-import { texturedMeshyParts } from '../../engine/render/meshy-texture.ts';
+import { MODEL_DATA } from './flying-castor.data.ts';
+import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // Castor volant: one Meshy mesh whose two tandem rotors (hub and three blades
 // each) are separate islands; scripts/import-meshy-flying-castor.py stores each
@@ -12,7 +12,7 @@ export const FLYING_CASTOR_ROTORS = Object.freeze(['rotorFront', 'rotorRear'] as
 // profile (span, length, gear in fleet.ts) follows the same factor.
 export const FLYING_CASTOR_SCALE = 0.7;
 
-export function makeFlyingCastorMeshy(THREE: Three, scene: THREE.Object3D): THREE.Group {
+export function makeFlyingCastorModel(THREE: Three, scene: THREE.Object3D): THREE.Group {
   const model = new THREE.Group();
   const rig = new THREE.Group();
   rig.name = 'flying-castor-rig';

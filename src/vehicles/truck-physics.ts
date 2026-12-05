@@ -8,7 +8,7 @@ import {
 } from '../engine/physics/physics-debug.ts';
 import { MAP } from '../common/scale.ts';
 import { TRAILER_LIMITS, type VehicleProfile } from './fleet.ts';
-import { MODEL_DATA } from './meshy-flaktruck-data.ts';
+import { MODEL_DATA } from '../elements/vehicles/flak-truck/flak-truck.data.ts';
 import { wheelSteering, type Wheel } from './castor-physics.ts';
 import {
   FALL_KILL_SPEED,

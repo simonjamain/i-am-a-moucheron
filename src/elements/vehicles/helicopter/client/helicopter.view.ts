@@ -1,11 +1,11 @@
-import { H2_DATA } from './meshy-h2-data.ts';
-import { buildMeshyRig, gunMount } from '../../engine/render/meshy-rig.ts';
+import { H2_DATA } from './helicopter.data.ts';
+import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // Remodelled H2: five-blade main rotor (Y axis), tail rotor (X axis) and the
 // copilot's nose gun (housing yaws, twin barrels elevate).
-export function makeH2(THREE: Three, scene: THREE.Object3D): THREE.Group {
+export function makeHelicopterModel(THREE: Three, scene: THREE.Object3D): THREE.Group {
   const { root: model, nodes, anchors } = buildMeshyRig(THREE, H2_DATA, 'h2');
   // Keep elevation on the original node; spin only the sculpted tubes around
   // their common longitudinal axis. No geometry or UV is modified.
