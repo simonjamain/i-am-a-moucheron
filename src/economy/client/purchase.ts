@@ -14,6 +14,7 @@ import { nearVipGuard } from '../../purgatory/purgatory-queue.ts';
 import { purchaseCount } from '../equipment.ts';
 import { shopPrice } from '../equipment.ts';
 import { pilotOf } from '../../player/pilot.ts';
+import type { WalkBody } from '../../office/walk-arena.ts';
 
 /** A point of the signature, in the pad's unit square; `joined` (1) links it to the previous one. */
 export type SignaturePoint = [x: number, y: number, joined: number];
@@ -43,7 +44,7 @@ export interface PurchaseContext {
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
   readonly updatePlacement: () => void;
-  readonly vipSelf: () => any;
+  readonly vipSelf: () => WalkBody | null;
   readonly vipUI: VipPassUI;
 }
 

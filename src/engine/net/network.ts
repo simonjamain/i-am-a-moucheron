@@ -45,41 +45,51 @@ interface MotionSample {
   time: number;
   captured: boolean;
 }
-const finiteArray = (value: unknown, length: number): boolean =>
+/** Parsed JSON object whose fields are not checked yet. */
+type UncheckedFields = { readonly [field: string]: unknown };
+const isFields = (value: unknown): value is UncheckedFields =>
+  value !== null && typeof value === 'object';
+const finite = (value: unknown, limit = Infinity): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < limit;
+const finiteArray = (value: unknown, length: number): value is number[] =>
   Array.isArray(value) &&
   value.length === length &&
-  value.every((x) => Number.isFinite(x) && Math.abs(x) < 10000);
+  value.every((coordinate) => finite(coordinate, 10000));
+const finiteFields = <Field extends string>(
+  value: unknown,
+  fields: readonly Field[],
+  limit = Infinity,
+): value is Record<Field, number> =>
+  isFields(value) && fields.every((field) => finite(value[field], limit));
+const BODY_FIELDS = ['x', 'z', 'vx', 'vz', 'face'] as const;
 // `state` is untrusted JSON from a peer or the server: every field is checked here.
-export function validMotion(state: any): state is MotionState {
+export function validMotion(state: unknown): state is MotionState {
+  if (!isFields(state)) return false;
+  const { p, q, v, hp, type, wing, engine, fire, ground, soul } = state;
   return (
-    !!state &&
-    finiteArray(state.p, 3) &&
-    finiteArray(state.q, 4) &&
-    Math.hypot(...state.q) > 0.5 &&
-    Math.hypot(...state.q) < 1.5 &&
-    finiteArray(state.v, 3) &&
-    Number.isFinite(state.hp) &&
-    state.hp >= 0 &&
-    state.hp <= vehicleMaxHP(state.type) &&
-    [0, 1].includes(state.wing) &&
-    [0, 1].includes(state.engine) &&
-    typeof state.fire === 'boolean' &&
-    (!state.ground ||
-      (['base', 'soul'].includes(state.ground.scene) &&
-        typeof state.ground.epoch === 'string' &&
-        state.ground.body &&
-        ['x', 'z', 'vx', 'vz', 'face'].every(
-          (field) =>
-            Number.isFinite(state.ground.body[field]) &&
-            Math.abs(state.ground.body[field]) < 1000000,
-        ))) &&
-    (!state.soul ||
-      (['x', 'z', 'vx', 'vz', 'face'].every((field) => Number.isFinite(state.soul[field])) &&
-        Math.abs(state.soul.x) <= 10.1 &&
-        state.soul.z >= 0 &&
-        state.soul.z <= 200.1 &&
-        Math.abs(state.soul.vx) < 40 &&
-        Math.abs(state.soul.vz) < 40))
+    finiteArray(p, 3) &&
+    finiteArray(q, 4) &&
+    Math.hypot(...q) > 0.5 &&
+    Math.hypot(...q) < 1.5 &&
+    finiteArray(v, 3) &&
+    finite(hp) &&
+    hp >= 0 &&
+    hp <= vehicleMaxHP(typeof type === 'string' ? type : undefined) &&
+    (wing === 0 || wing === 1) &&
+    (engine === 0 || engine === 1) &&
+    typeof fire === 'boolean' &&
+    (!ground ||
+      (isFields(ground) &&
+        (ground.scene === 'base' || ground.scene === 'soul') &&
+        typeof ground.epoch === 'string' &&
+        finiteFields(ground.body, BODY_FIELDS, 1000000))) &&
+    (!soul ||
+      (finiteFields(soul, BODY_FIELDS) &&
+        Math.abs(soul.x) <= 10.1 &&
+        soul.z >= 0 &&
+        soul.z <= 200.1 &&
+        Math.abs(soul.vx) < 40 &&
+        Math.abs(soul.vz) < 40))
   );
 }
 const mix = (from: number, to: number, fraction: number): number => from + (to - from) * fraction;
