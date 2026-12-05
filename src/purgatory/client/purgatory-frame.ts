@@ -19,7 +19,7 @@ import { MAP } from '../../common/scale.ts';
 import { isKeyOf } from '../../engine/net/received.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
 import { PostHighlight } from '../../vehicles/post-highlight.ts';
-import { QUEUE_SPACING, STAFF_ROLES, type StaffRole } from '../purgatory-queue.ts';
+import { QUEUE_SPACING, STAFF_HP, STAFF_ROLES, type StaffRole } from '../purgatory-queue.ts';
 import { SkyTargets, type SkyTarget } from '../../combat/sky-targets.ts';
 import type { InsectId } from '../../creatures/insect-hitboxes.ts';
 import * as THREE from 'three/webgpu';
@@ -119,13 +119,29 @@ export interface PurgatoryFrameContext {
   readonly souls: SoulView;
   readonly sound: GameSound;
   spectating: boolean;
-  readonly staffStatus: (view: THREE.Camera, now: number, keep: Set<InsectId>) => void;
   readonly vipSelf: () => WalkBody | null;
   readonly walkerSteps: (body: WalkBody, speed: number, at: XYZ, key: string, ref?: number) => void;
   readonly walkers: () => WalkerWorld;
 }
 
 export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
+  // Saint Pierre's and the guard's health bars, while hurt or fighting.
+  function staffStatus(view: THREE.Camera, now: number, keep: Set<InsectId>) {
+    for (const role of STAFF_ROLES) {
+      const anchor = role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard;
+      const soul = walkersOf(ctx.clientWorld, InPurgatory).find(
+        (body) => !body.gone && body.enemyType === role,
+      );
+      const staff = ctx.snap?.staff?.[role];
+      if (soul) {
+        ctx.soulStatus.update(soul.id, anchor, soul.health, STAFF_HP, view, now / 1000);
+        keep.add(soul.id);
+      } else if (staff && !staff.down && staff.hp < STAFF_HP) {
+        ctx.soulStatus.update('staff:' + role, anchor, staff.hp, STAFF_HP, view, now / 1000);
+        keep.add('staff:' + role);
+      }
+    }
+  }
   const purgatoryRay = new THREE.Raycaster();
   // An aircraft standing in Saint Pierre's sky (on the cloud), with a free seat and
   // within reach: a soul climbs aboard and lives again (docs/purgatory-sky.md).
@@ -333,7 +349,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
         .filter((body) => body.kind === 'enemy' && !body.gone)
         .map((body) => body.id),
     );
-    ctx.staffStatus(ctx.purgCamera, now, statusKeep);
+    staffStatus(ctx.purgCamera, now, statusKeep);
     ctx.soulStatus.keep(statusKeep);
     const rendered =
       ctx.souls.models.get(self.id)?.position || new THREE.Vector3().copy(ctx.purgWorld(self));
@@ -465,7 +481,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
         .filter((body) => body.kind === 'enemy' && !body.gone)
         .map((body) => body.id),
     );
-    ctx.staffStatus(view, performance.now(), keep);
+    staffStatus(view, performance.now(), keep);
     ctx.soulStatus.keep(keep);
   }
   return {

@@ -1,9 +1,8 @@
-import { SoulView } from '../../purgatory/client/soul-view.ts';
+import { makeSoulView } from '../../purgatory/client/soul-view.ts';
 import type { Untyped } from '../../common/types.ts';
-import type { InsectId } from '../../creatures/insect-hitboxes.ts';
 import type { FallingCorpse } from '../../creatures/client/enemy-frame.ts';
 import { createGameWorld } from '../../engine/ecs/ecs.ts';
-import { SwarmView } from '../../creatures/client/swarm-view.ts';
+import { makeSwarmView } from '../../creatures/client/swarm-view.ts';
 import { equipGuns } from '../../combat/client/vehicle-guns.ts';
 import { FleetView } from '../../vehicles/client/fleet-view.ts';
 import { createInput } from './input.ts';
@@ -37,19 +36,15 @@ import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { WalkerWorld } from '../../engine/physics/walker-world.ts';
 import { heavyLane } from '../../combat/client/reload-hud.ts';
 import { installOfficeFog, applyOfficeFog, OFFICE_HAZE } from '../../office/office-fog.ts';
-import { WaveCouncilUI } from '../../waves/client/wave-council-ui.ts';
-import { WaveForecastScene, speciesSymbols } from '../../waves/wave-forecast-scene.ts';
+import { createWaveLaunch } from '../../waves/client/wave-launch.ts';
+import { WaveForecastScene } from '../../waves/wave-forecast-scene.ts';
 import { createGroundDefenseControls } from '../../defenses/client/ground-defense-controls.ts';
 import { GroundMotionTrack } from '../../creatures/ground-motion.ts';
 import { LabUI } from './lab-ui.ts';
-import { DebugTools } from './debug-tools.ts';
 import { createDebugViews } from './debug-views.ts';
-import { SENTRY } from '../../defenses/ground-sentry.ts';
 import { mountChangelog } from './changelog.ts';
 import { GunSalvos } from '../../combat/salvos.ts';
-import { FIXED_DCA, isFixedDca } from '../../defenses/fixed-dca.ts';
-import type { FixedDcaKind } from '../../defenses/fixed-dca.ts';
-import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
+import { makePlacementGhosts } from '../../defenses/client/placement-ghosts.ts';
 import { TracerPool } from '../../combat/tracers.ts';
 import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
 import { InteractionTiming } from '../../common/interaction-timing.ts';
@@ -59,17 +54,15 @@ import { GROUND_VIEW_DISTANCE, GROUND_VIEW_PITCH } from '../../player/personal-a
 import { createPaperForms } from '../../economy/client/paper-forms.ts';
 import { createSignaturePad } from '../../economy/client/signature-pad.ts';
 import { ContextHUD } from './hud.ts';
-import { AircraftFire, type FireReply } from '../../combat/aircraft-fire.ts';
-import { InsectStatus, insectScale } from '../../creatures/insect-status.ts';
+import { createAircraftFireLink } from '../../combat/client/aircraft-fire-link.ts';
+import { InsectStatus } from '../../creatures/insect-status.ts';
 import { BloodEffects } from '../../creatures/blood-effects.ts';
 import { RewardQueue } from '../../economy/rewards.ts';
 import { stepBallisticVelocity, toggleParachute } from '../../combat/ballistics.ts';
 import { PURGATORY_FRAME, arenaWorld } from '../../office/arena-frame.ts';
 import { updateTracer } from '../../combat/tracers.ts';
-import { wavePlan, ENEMY_TYPES } from '../../waves/waves.ts';
-import type { EnemyType } from '../../waves/waves.ts';
-import { MAP, ACTOR_UNIT, INSECT_SCALE, FLAK, WALK_WORLDS } from '../../common/scale.ts';
-import { VEHICLES, vehicleUnit } from '../../vehicles/fleet.ts';
+import { wavePlan } from '../../waves/waves.ts';
+import { ACTOR_UNIT, INSECT_SCALE, FLAK, WALK_WORLDS } from '../../common/scale.ts';
 import { AIR_VIEW_HEIGHT } from '../../economy/airdrop.ts';
 import { fuseRange, CombatEffects } from '../../combat/combat.ts';
 import { DEFAULT_LAYOUT_ID, setActiveLayout, isLayoutId } from '../../office/layouts.ts';
@@ -89,19 +82,8 @@ import { createOffice } from '../../office/office.ts';
 import { createWalkNetwork } from '../../office/client/walk-network.ts';
 import { baseWorld, aircraftPose } from '../../office/base.ts';
 import { GameSound } from '../../sound/client/game-sound.ts';
-import {
-  InPurgatory,
-  OnDeck,
-  walkerOfPlayer,
-  walkersOf,
-  type WalkBody,
-} from '../../office/walk-arena.ts';
-import {
-  clipboardWindow,
-  STAFF_HP,
-  STAFF_ROLES,
-  nearVipGuard,
-} from '../../purgatory/purgatory-queue.ts';
+import { InPurgatory, OnDeck, walkerOfPlayer, type WalkBody } from '../../office/walk-arena.ts';
+import { clipboardWindow, nearVipGuard } from '../../purgatory/purgatory-queue.ts';
 import { createPurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
 import { ServerClock } from '../../engine/net/server-clock.ts';
 import { createRemoteShots } from '../../combat/client/remote-shots.ts';
@@ -114,7 +96,7 @@ import { resetTopCursor, TOP_VIEW_HEIGHT } from '../../vehicles/castor-top-view.
 import { CrashEffects } from '../../vehicles/crash-effects.ts';
 import * as THREE from 'three/webgpu';
 import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
-import { FlightTuningUI } from '../../vehicles/client/flight-tuning-ui.ts';
+import { createFlightTuningPanel } from '../../vehicles/client/flight-tuning-panel.ts';
 import { withAccessors } from './with-accessors.ts';
 import type { FlyingRound } from '../../combat/client/gunfire.ts';
 import type { MotionTrack } from '../../engine/net/network.ts';
@@ -362,7 +344,6 @@ const game = withAccessors(state as ClientState, {
   get renderPaper() { return renderPaper; },
   get souls() { return souls; },
   get soulStatus() { return soulStatus; },
-  get staffStatus() { return staffStatus; },
   get vipSelf() { return vipSelf; },
   get openPaperForm() { return openPaperForm; },
   get paperSource() { return paperSource; },
@@ -663,28 +644,13 @@ const flyerBatch = new FlyerBatch(THREE, scene, {
 // purgatory's queue are its entities, each with the systems of its view.
 const clientWorld = createGameWorld();
 // The swarm as entities of the client's world (src/creatures/client/swarm-view.ts).
-const swarm = new SwarmView(
-  clientWorld,
-  THREE,
-  (profile) => {
-    const model =
-      profile.type === 'midge' && midgeBatch.enabled
-        ? midgeBatch.create(profile.phase)
-        : walkerBatch.enabled && walkerBatch.handles(profile.type)
-          ? walkerBatch.create(profile.type, profile.phase)
-          : flyerBatch.handles(profile.type)
-            ? flyerBatch.create(profile.type, profile.phase)
-            : insect(profile.type);
-    model.userData.enemyType = profile.type;
-    model.scale.setScalar(insectScale(profile.type, INSECT_SCALE, profile.size));
-    return model;
-  },
-  (model) => {
-    scene.remove(model);
-    model.traverse((part) => (part as THREE.Mesh).geometry?.dispose());
-    for (const material of model.userData.disposables || []) material.dispose();
-  },
-);
+const swarm = makeSwarmView(clientWorld, THREE, {
+  scene,
+  midgeBatch,
+  walkerBatch,
+  flyerBatch,
+  insect,
+});
 game.me.position.fromArray(aircraftPose(0).p);
 const localPlayer: LocalPlayer = {
   selectedVehicle: null,
@@ -967,7 +933,7 @@ const appearancePicker = createAppearancePicker(THREE, {
 const { accept } = createSnapshotAccept(game);
 
 renderPlanPicker();
-const waveCouncil = new WaveCouncilUI({ document, command: action, releaseMouse });
+const { waveCouncil, updateCountdown } = createWaveLaunch(game);
 const forecastScene = new WaveForecastScene(THREE, scene, textLabel);
 const { groundDefenseUI } = createGroundDefenseControls(game);
 mountChangelog({
@@ -998,12 +964,6 @@ mountChangelog({
       12,
     );
 }
-function launchWave() {
-  if (game.snap?.phase === 'lost') return action('reset', { epoch: game.snap?.base.epoch });
-  if (!game.snap?.mission_started) return action('start');
-  if (game.snap.preparation) return action('start', { preparation: game.snap.preparation.id });
-}
-$('start').onclick = launchWave;
 
 function notify(message: string, seconds = 2) {
   $('notice').textContent = message;
@@ -1071,27 +1031,11 @@ function setSkyView(on: boolean) {
 // Saint Pierre's cloud lies in the office's world (src/office/arena-frame.ts): same camera range.
 const purgCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
 // The queue's souls as entities of a client ECS world (src/purgatory/client/soul-view.ts).
-const souls = new SoulView(
-  clientWorld,
-  (body) => {
-    const model =
-      body.kind === 'player'
-        ? makeWalker(body.entity!, WALK_WORLDS.purgatory)
-        : soulInsect(body.enemyType);
-    purgScene.add(model);
-    return model;
-  },
-  (model) => {
-    purgScene.remove(model);
-    model.traverse((part) => {
-      // The player character's geometry and texture are shared by everyone.
-      if (part.userData.meshyShared) return;
-      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-      mesh.geometry?.dispose();
-      mesh.material?.map?.dispose();
-    });
-  },
-);
+const souls = makeSoulView(clientWorld, {
+  place: purgScene,
+  person: (entity) => makeWalker(entity, WALK_WORLDS.purgatory),
+  insect: soulInsect,
+});
 const soulStatus = new InsectStatus(THREE, purgScene, { scale: PURGATORY_FRAME.unit });
 /** World position of a point of the purgatory arena, `up` local units above its floor. */
 const purgWorld = (point: { x: number; z: number }, up = 0) =>
@@ -1206,36 +1150,7 @@ const tracerPool = new TracerPool(THREE, scene, 256, {
   instanced: renderer.isWebGPURenderer === true,
 });
 const gunSalvos = new GunSalvos();
-const aircraftFire = new AircraftFire(
-  (request) => api('aircraft-fire', { id: game.id, ...request }) as Promise<FireReply>,
-  () => {
-    if (
-      !game.joined ||
-      localPlayer.respawnAt ||
-      game.deathPending ||
-      !localPlayer.vehicle ||
-      localPlayer.vehicle.state.hp <= 0
-    )
-      return null;
-    const snap = game.snap;
-    const self = snap?.pilots.find((pilot) => pilot.id === game.id);
-    if (!snap || self?.life !== 'alive') return null;
-    return JSON.stringify([
-      game.room,
-      game.id,
-      self.incarnation,
-      snap.mission_started,
-      snap.wave,
-      localPlayer.vehicle.id,
-      localPlayer.seat,
-    ]);
-  },
-  {
-    session:
-      globalThis.crypto?.randomUUID?.() ||
-      Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
-  },
-);
+const aircraftFire = createAircraftFireLink(game);
 // The sky's targets as volumes in Rapier (sky-targets.ts), brought up to date once a frame.
 
 // A shell's blast (src/combat/client/explosion.ts).
@@ -1262,24 +1177,6 @@ const radar = $<HTMLCanvasElement>('radar').getContext('2d')!;
 const { updateAudio } = createAudioFrame(game);
 
 game.prev = performance.now();
-function updateCountdown() {
-  const seconds = Math.max(
-    0,
-    Math.ceil(((game.snap?.next_wave_at || 0) - Date.now() - game.clockOffset) / 1000),
-  );
-  waveCouncil.countdown(seconds);
-  if (game.snap?.phase !== 'prep') {
-    $<HTMLButtonElement>('start').disabled = false;
-    return;
-  }
-  $('phaseText').textContent = game.snap.mission_started
-    ? 'Prochaine vague dans ' + seconds + ' s'
-    : 'Lancez la préparation de la première vague.';
-  $('start').textContent = !game.snap.mission_started
-    ? 'Lancer la partie →'
-    : 'Lancer la vague maintenant →';
-  $<HTMLButtonElement>('start').disabled = !!game.snap.mission_started && !game.snap.preparation;
-}
 const { frame } = createFrame(game);
 
 requestAnimationFrame(frame);
@@ -1293,35 +1190,8 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const ghosts: Record<string, THREE.Object3D> = {
-  ...Object.fromEntries(
-    Object.keys(FIXED_DCA).map((kind) => [
-      kind,
-      makeFixedDca(THREE, { kind: kind as FixedDcaKind }),
-    ]),
-  ),
-  refuel: installationModel({ kind: 'refuel', x: 0, y: 0, z: 0 }),
-  radar: installationModel({ kind: 'radar', x: 0, y: 0, z: 0 }),
-  bed: installationModel({ kind: 'bed', x: 0, y: 0, z: 0 }),
-  ...Object.fromEntries(
-    Object.entries(VEHICLE_MODEL_MAKERS).map(([type, make]) => [type, make('#badb84')]),
-  ),
-};
+const ghosts = makePlacementGhosts(scene, installationModel, VEHICLE_MODEL_MAKERS);
 game.ghost = ghosts.dca;
-for (const [kind, model] of Object.entries(ghosts)) {
-  if (kind in VEHICLES) model.scale.setScalar(vehicleUnit(kind));
-  if (isFixedDca(kind)) scene.add(model);
-  model.visible = false;
-  model.traverse((part) => {
-    if (part instanceof THREE.Mesh) {
-      part.material = part.material.clone();
-      part.material.transparent = true;
-      part.material.opacity = 0.45;
-      part.material.depthWrite = false;
-      part.userData.projectileSolid = false;
-    }
-  });
-}
 // In Saint Pierre's sky (dead or alive): no bank, no workshop, no construction
 // (docs/purgatory-sky.md); they come back in the office.
 function inHeaven() {
@@ -1360,61 +1230,8 @@ const gunKicks = new Map<string, number>(),
   kickSeen = new Set();
 
 const contextHUD = new ContextHUD($('contextHUD'));
-const flightTuningUI = new FlightTuningUI({
-  root: $('flightSettingsPanel'),
-  document,
-  storage: game.flightStorage,
-  initial: game.flightTuning,
-  onChange: (settings) => {
-    game.flightTuning = settings;
-  },
-  onOpen: () => {
-    releaseMouse();
-    clearControls();
-    cancelPlacement();
-    $('shop').classList.add('hidden');
-    renderPaper();
-  },
-  onClose: (resume) => {
-    renderPaper();
-    if (resume) captureMouse();
-  },
-});
-$('flightSettingsOpen').onclick = () => {
-  if (!game.joined || openPaperForm() || game.boardingBusy || game.boardingSelectionBusy) return;
-  flightTuningUI.open();
-};
-const debugTools = new DebugTools({
-  THREE,
-  scene,
-  document,
-  camera,
-  command: (body) => action('lab', { epoch: game.snap?.base.epoch, ...body }),
-  notify,
-  aimSurface: () => {
-    const origin = camera.getWorldPosition(new THREE.Vector3());
-    const point = aimPlacement(
-      origin,
-      origin,
-      camera.getWorldDirection(new THREE.Vector3()),
-      MAP.metres(1000),
-    );
-    return point && new THREE.Vector3(point.x, point.y, point.z);
-  },
-  closeShop: () => {
-    $('shop').classList.add('hidden');
-    captureMouse();
-  },
-  names: Object.fromEntries(
-    Object.entries(ENEMY_TYPES).map(([type, enemy]) => [type, enemy.name]),
-  ) as Record<EnemyType, string>,
-  grounded: Object.fromEntries(
-    Object.entries(ENEMY_TYPES).map(([type, enemy]) => [type, !!enemy.ground]),
-  ) as Record<EnemyType, boolean>,
-  symbols: speciesSymbols,
-  sentryRange: SENTRY.range,
-});
-const { updateDebugViews } = createDebugViews(game);
+const { flightTuningUI } = createFlightTuningPanel(game);
+const { debugTools, updateDebugViews } = createDebugViews(game);
 const labUI = new LabUI({
   button: $('labOpen'),
   snapshot: () => (game.joined ? game.snap : null),
@@ -1455,22 +1272,6 @@ function trackSelfPosition() {
 const { updateDeathSequence } = createDeathSequence(game);
 
 // Life bars of Saint Pierre and the guard: hurt at their posts, or as souls in the queue.
-function staffStatus(view: THREE.Camera, now: number, keep: Set<InsectId>) {
-  for (const role of STAFF_ROLES) {
-    const anchor = role === 'saint' ? purgatory.saint : purgatory.guard;
-    const soul = walkersOf(clientWorld, InPurgatory).find(
-      (body) => !body.gone && body.enemyType === role,
-    );
-    const staff = game.snap?.staff?.[role];
-    if (soul) {
-      soulStatus.update(soul.id, anchor, soul.health, STAFF_HP, view, now / 1000);
-      keep.add(soul.id);
-    } else if (staff && !staff.down && staff.hp < STAFF_HP) {
-      soulStatus.update('staff:' + role, anchor, staff.hp, STAFF_HP, view, now / 1000);
-      keep.add('staff:' + role);
-    }
-  }
-}
 
 // Shader programs are compiled the first time a material is drawn, which froze
 // the game for about 150 ms when the first shot appeared. Draw one of each fire

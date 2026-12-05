@@ -85,7 +85,7 @@ export class SoulView {
     this.dispose = dispose;
     const healthBars =
       (seconds: (frame: SoulFrame) => number) =>
-      (world: GameWorld, _dt: number, frame: SoulFrame) => {
+      (world: GameWorld, _deltaSeconds: number, frame: SoulFrame) => {
         for (const slot of slots(world, [QueuedInsect, Walker, Model])) {
           const body = Walker.get(slot)!;
           frame.soulStatus.update(
@@ -218,4 +218,35 @@ export class SoulView {
     this.entities.delete(id);
     this.models.delete(id);
   }
+}
+
+/** Where the souls' models come from: a person on foot for a player, an insect otherwise. */
+export interface SoulModels {
+  /** The purgatory's scene, where the models are shown. */
+  readonly place: THREE.Object3D;
+  readonly person: (entity: string) => THREE.Object3D;
+  readonly insect: (enemyType: string | undefined) => THREE.Object3D;
+}
+
+/** The purgatory's souls, their models added to its scene and disposed when gone. */
+export function makeSoulView(world: GameWorld, models: SoulModels) {
+  return new SoulView(
+    world,
+    (body) => {
+      const model =
+        body.kind === 'player' ? models.person(body.entity!) : models.insect(body.enemyType);
+      models.place.add(model);
+      return model;
+    },
+    (model) => {
+      models.place.remove(model);
+      model.traverse((part) => {
+        // The player character's geometry and texture are shared by everyone.
+        if (part.userData.meshyShared) return;
+        const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+        mesh.geometry?.dispose();
+        mesh.material?.map?.dispose();
+      });
+    },
+  );
 }
