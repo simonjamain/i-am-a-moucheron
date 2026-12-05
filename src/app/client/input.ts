@@ -1,5 +1,4 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { MotionTrack } from '../../engine/net/network.ts';
 import type { PurgatoryPost } from '../../purgatory/client/purgatory-frame.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
 import type { Purchase } from '../../economy/client/purchase.ts';
@@ -129,7 +128,6 @@ export interface InputContext {
   readonly toggleBank: () => void;
   readonly toggleShop: () => void;
   readonly topCursor: TopCursor;
-  readonly track: (peer: string) => MotionTrack;
   readonly turretAim: {
     yaw: number;
     pitch: number;

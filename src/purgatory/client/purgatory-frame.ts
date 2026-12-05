@@ -19,7 +19,7 @@ import { MAP } from '../../common/scale.ts';
 import { isKeyOf } from '../../engine/net/received.ts';
 import { PURGATORY_FRAME } from '../../office/arena-frame.ts';
 import { PostHighlight } from '../../vehicles/post-highlight.ts';
-import { STAFF_ROLES, type StaffRole } from '../purgatory-queue.ts';
+import { QUEUE_SPACING, STAFF_ROLES, type StaffRole } from '../purgatory-queue.ts';
 import { SkyTargets, type SkyTarget } from '../../combat/sky-targets.ts';
 import type { InsectId } from '../../creatures/insect-hitboxes.ts';
 import * as THREE from 'three/webgpu';
@@ -35,6 +35,9 @@ import { stepWalker } from '../../office/sortie.ts';
 import { walkSpeed } from '../../common/scale.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
+// The queue's places that are animated (arena units from the desk): the rest stand still.
+const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
+
 /** Something a soul can use in the purgatory: the guard, a clipboard, an aircraft in the sky. */
 export interface PurgatoryPost {
   object: THREE.Object3D;
@@ -48,7 +51,6 @@ export interface PurgatoryFrameContext {
   readonly clientWorld: GameWorld;
   readonly selfSoul: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly ANIMATED_QUEUE: number;
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly action: RoomAction;
   aimMouse: [number, number] | null;
@@ -274,7 +276,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       floorY: PURGATORY_FRAME.originY,
       hoverY: ctx.purgatory.hover,
       unit: PURGATORY_FRAME.unit,
-      animatedDepth: ctx.ANIMATED_QUEUE,
+      animatedDepth: ANIMATED_QUEUE,
       poseWalker: ctx.poseWalker,
       walkerSteps: (body, speed, at, key) => ctx.walkerSteps(body, speed, at, key, 6),
       insectSpeed: (body) => walkSpeed(WALK_WORLDS.purgatory, body),

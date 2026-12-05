@@ -124,11 +124,9 @@ import {
   STAFF_HP,
   STAFF_ROLES,
   nearVipGuard,
-  QUEUE_SPACING,
 } from '../../purgatory/purgatory-queue.ts';
 import { createPurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
 import { ServerClock } from '../../engine/net/server-clock.ts';
-import { PROJECTILES } from '../../combat/projectiles.ts';
 import { createRemoteShots } from '../../combat/client/remote-shots.ts';
 import { HoldZoom } from '../../combat/equipment-controls.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
@@ -293,7 +291,6 @@ const game = withAccessors(state as ClientState, {
   get updateTankReticle() { return updateTankReticle; },
   get updateVehicles() { return updateVehicles; },
   get zoomScope() { return zoomScope; },
-  get UDP_OPEN_MS() { return UDP_OPEN_MS; },
   get appearancePicker() { return appearancePicker; },
   get ink() { return ink; },
   get paperInkHint() { return paperInkHint; },
@@ -306,17 +303,13 @@ const game = withAccessors(state as ClientState, {
   get ownMissileMotion() { return ownMissileMotion; },
   get skidReport() { return skidReport; },
   get submitDeath() { return submitDeath; },
-  get SKID_REPORT_MS() { return SKID_REPORT_MS; },
   get emitBullet() { return emitBullet; },
   get heavyWorld() { return heavyWorld; },
   get noteTankShot() { return noteTankShot; },
   get remoteFlights() { return remoteFlights; },
   get stepProjectileSlice() { return stepProjectileSlice; },
-  get DEATH_FADE() { return DEATH_FADE; },
-  get DEATH_RISE() { return DEATH_RISE; },
   get endDeathSequence() { return endDeathSequence; },
   get enterPurgatory() { return enterPurgatory; },
-  get TURRET_AIM_RADIUS() { return TURRET_AIM_RADIUS; },
   get postHighlight() { return postHighlight; },
   get postRay() { return postRay; },
   get postSelection() { return postSelection; },
@@ -364,17 +357,6 @@ const game = withAccessors(state as ClientState, {
   get heliGunnerView() { return heliGunnerView; },
   get heliTurretAim() { return heliTurretAim; },
   get launchLocal() { return launchLocal; },
-  get makeBomber() { return makeBomber; },
-  get makeCastor() { return makeCastor; },
-  get makeFlakTruck() { return makeFlakTruck; },
-  get makeFlyingCastor() { return makeFlyingCastor; },
-  get makeHelicopter() { return makeHelicopter; },
-  get makeLightFighter() { return makeLightFighter; },
-  get makeMediumBomber() { return makeMediumBomber; },
-  get makePlane() { return makePlane; },
-  get makeSpitfire() { return makeSpitfire; },
-  get makeStuka() { return makeStuka; },
-  get makeTank() { return makeTank; },
   get postHighlights() { return postHighlights; },
   get remoteFired() { return remoteFired; },
   get serviceZones() { return serviceZones; },
@@ -409,14 +391,12 @@ const game = withAccessors(state as ClientState, {
   get stationLabel() { return stationLabel; },
   get upgradeUI() { return upgradeUI; },
   get vipUI() { return vipUI; },
-  get ANIMATED_QUEUE() { return ANIMATED_QUEUE; },
   get boardingPosts() { return boardingPosts; },
   get groundActive() { return groundActive; },
   get groundCamera() { return groundCamera; },
   get makeWalker() { return makeWalker; },
   get poseWalker() { return poseWalker; },
   get purgCamera() { return purgCamera; },
-  get purgScene() { return purgScene; },
   get purgWorld() { return purgWorld; },
   get purgatory() { return purgatory; },
   get purgatoryPosts() { return purgatoryPosts; },
@@ -455,7 +435,6 @@ const game = withAccessors(state as ClientState, {
   get turretAim() { return turretAim; },
   get turrets() { return turrets; },
   get $() { return $; },
-  get SHELL_COLORS() { return SHELL_COLORS; },
   get THREE() { return THREE; },
   get accept() { return accept; },
   get action() { return action; },
@@ -1196,10 +1175,6 @@ const appearancePicker = createAppearancePicker(THREE, {
     } catch {}
   },
 });
-// Game transport: UDP (WebRTC) first. Networks that block UDP (many company
-// networks only let HTTPS out) fall back to TCP over a WebSocket, with the same
-// protocol. Once UDP has failed in this page, reconnections go straight to TCP.
-const UDP_OPEN_MS = 5000;
 
 const { accept } = createSnapshotAccept(game);
 
@@ -1505,8 +1480,6 @@ const purgatoryRay = new THREE.Raycaster();
 // An aircraft standing in Saint Pierre's sky (on the cloud), with a free seat and
 // within reach: a soul climbs aboard and lives again (docs/purgatory-sky.md).
 const boardingPosts = new Map();
-// The queue's places that are animated (arena units from the desk): the rest stand still.
-const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
 const turrets: (THREE.Object3D | null)[] = [];
 
 $('vehicleInteract').onclick = interactVehicle;
@@ -1572,8 +1545,6 @@ const fleet = new FleetView(
   equipGuns,
 );
 const postRay = new THREE.Raycaster();
-/** Smallest aiming sphere of a turret, in world units (its model is tiny). */
-const TURRET_AIM_RADIUS = 0.012;
 const { updateAimedPost } = createPostAim(game);
 
 function currentRoster() {
@@ -1594,7 +1565,6 @@ const { bullet, emitBullet, shoot } = createGunfire(game);
 
 // Ricochets off moving surfaces (tank, beetle), reported for the other players for a short while.
 const recentSkids: { at: number; entry: number[] }[] = [];
-const SKID_REPORT_MS = 600;
 const tracerPool = new TracerPool(THREE, scene, 256, {
   instanced: renderer.isWebGPURenderer === true,
 });
@@ -1767,12 +1737,6 @@ const rocketSides = new Map();
 // that simulates the hull (its driver, or the room host when nobody drives).
 const gunKicks = new Map<string, number>(),
   kickSeen = new Set();
-// Neutral shell colours by weapon, identical for every player (issue #106).
-const SHELL_COLORS = Object.fromEntries(
-  Object.entries(PROJECTILES).flatMap(([name, projectile]) =>
-    projectile.color ? [[name, projectile.color]] : [],
-  ),
-);
 // Other players' shells: flown here from their recorded launch, for display.
 const remoteFlights = new Map<string, Launch>();
 const ordnanceModels = new Map();
@@ -2052,8 +2016,6 @@ function setGaugeLabel(element: HTMLElement, label: string, value: string) {
 // Death is a passage, not an end (docs/purgatory-sky.md): the camera stays on the
 // scene while the character, a translucent ghost, rises toward the sky; then a fade
 // to black, and the purgatory opens on the soul, by the sofa on the VIP side.
-const DEATH_RISE = 2.6, // seconds of rising
-  DEATH_FADE = 0.7; // seconds of each fade
 
 // Where this player was at the last frame (bodies are gone once the death is known).
 const lastSelfPosition = new THREE.Vector3();

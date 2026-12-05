@@ -38,6 +38,9 @@ import { stepHeavy } from '../heavy-sim.ts';
 import { pilotOf } from '../../player/pilot.ts';
 import { normalize } from '../../engine/vector.ts';
 
+// Ricochets off moving surfaces are reported for the other players for this long.
+const SKID_REPORT_MS = 600;
+
 /** What a defence's rapid fire report gets back: the rounds the server accepted, its ammunition. */
 interface RapidFireReply {
   accepted: string[];
@@ -47,7 +50,6 @@ interface RapidFireReply {
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface CombatFrameContext {
   readonly clientWorld: GameWorld;
-  readonly SKID_REPORT_MS: number;
   readonly action: RoomAction;
   readonly api: RoomApi;
   /** The office deck's arena, once received. */
@@ -228,7 +230,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     return result.shots;
   }
   function skidReport(now: number) {
-    while (ctx.recentSkids.length && now - ctx.recentSkids[0].at > ctx.SKID_REPORT_MS)
+    while (ctx.recentSkids.length && now - ctx.recentSkids[0].at > SKID_REPORT_MS)
       ctx.recentSkids.shift();
     return ctx.recentSkids.length ? ctx.recentSkids.slice(-8).map((skid) => skid.entry) : undefined;
   }

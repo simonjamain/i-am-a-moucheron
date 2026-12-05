@@ -27,6 +27,9 @@ import { isTurret, upgradeInReach } from '../../defenses/ground-sentry.ts';
 import { vehicleAccess } from '../fleet.ts';
 import { pilotOf } from '../../player/pilot.ts';
 
+/** Smallest aiming sphere of a turret, in world units (its model is tiny). */
+const TURRET_AIM_RADIUS = 0.012;
+
 /** The post a player on foot aims at: a vehicle's seat, a station of the base or a sentry. */
 export type AimedPost = { seat: string; distance: number } & (
   | { vehicle: VehicleRecord; station?: never; turret?: never }
@@ -37,7 +40,6 @@ export type AimedPost = { seat: string; distance: number } & (
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface PostAimContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly TURRET_AIM_RADIUS: number;
   aimMouse: [number, number] | null;
   aimedPost: AimedPost | null;
   readonly bankUI: BankUI;
@@ -134,7 +136,7 @@ export function createPostAim(ctx: PostAimContext) {
           {
             seat: 'turret',
             centre: sphere.center.toArray(),
-            radius: Math.max(sphere.radius, ctx.TURRET_AIM_RADIUS),
+            radius: Math.max(sphere.radius, TURRET_AIM_RADIUS),
           },
         ]);
         if (hit && (!next || hit.distance < next.distance))

@@ -10,6 +10,11 @@ import { RECONNECT_WINDOW_MS } from '../../engine/net/udp-protocol.ts';
 import { UdpClient } from '../../engine/net/udp-client.ts';
 import { WsClient } from '../../engine/net/ws-client.ts';
 
+// Game transport: UDP (WebRTC) first. Networks that block UDP (many company
+// networks only let HTTPS out) fall back to TCP over a WebSocket, with the same
+// protocol. Once UDP has failed in this page, reconnections go straight to TCP.
+const UDP_OPEN_MS = 5000;
+
 /** A command's reply, as far as its time stamps go: they keep the clock in step. */
 interface StampedReply {
   now?: number;
@@ -20,7 +25,6 @@ interface StampedReply {
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface ConnectionContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly UDP_OPEN_MS: number;
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly appearancePicker: {
     readonly value:
@@ -111,7 +115,7 @@ export function createConnection(ctx: ConnectionContext) {
     let udpError = '';
     if (ctx.transport === 'udp')
       try {
-        return await open(UdpClient, { openTimeout: ctx.UDP_OPEN_MS });
+        return await open(UdpClient, { openTimeout: UDP_OPEN_MS });
       } catch (error) {
         udpError = (error as Error).message;
       }
