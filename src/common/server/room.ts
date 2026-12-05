@@ -91,8 +91,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     // Last motion index given (see Game.motionIndex).
     motionSequence: 0,
     requests: new Map<string, SeatRequest>(),
-    /** The item of each purchase request already handled, by request token. */
-    orders: new Map<string, string>(),
     playerColors: new Map<string, number>(),
     playerSequence: 0,
     purchases: new Map<string, Purchase>(),

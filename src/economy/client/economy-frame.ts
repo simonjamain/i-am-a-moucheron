@@ -104,7 +104,6 @@ export interface EconomyFrameContext {
   paperSubmission: PaperSubmission | null;
   paperSuppressed: boolean;
   placingEquipment: boolean;
-  readonly purchase: Purchase['purchase'];
   purchaseBusy: boolean;
   readonly purchaseUI: PurchaseUI;
   readonly redrawInk: () => void;
@@ -533,14 +532,11 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     card.disabled =
       ctx.purchaseBusy ||
       (!owned && snap.dollars < price) ||
-      (['placement', 'vehicle'].includes(profile.kind) &&
-        !ctx.localPlayer.vehicle &&
+      (!ctx.localPlayer.vehicle &&
         (ctx.localPlayer.turret >= 0 || ctx.selfBase()?.grounded === false));
     card.onclick = () => {
-      if (['placement', 'vehicle'].includes(profile.kind)) {
-        if (owned) ctx.beginPlacement(owned);
-        else ctx.purchaseUI.open(item, pilotOf(ctx.snap, ctx.id));
-      } else ctx.purchase(item);
+      if (owned) ctx.beginPlacement(owned);
+      else ctx.purchaseUI.open(item, pilotOf(ctx.snap, ctx.id));
     };
     card.append(picture, title, cost);
     return card;

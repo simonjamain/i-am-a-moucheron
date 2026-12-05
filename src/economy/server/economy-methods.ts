@@ -30,7 +30,7 @@ import { randomUUID } from 'node:crypto';
 import { roomVehicles, vehicleOf, type RoomVehicle } from '../../vehicles/server/room-vehicles.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
-import type { Purchase, PurchaseSnapshot } from '../equipment.ts';
+import type { PurchaseSnapshot } from '../equipment.ts';
 import { inSky } from '../../office/sky-passage.ts';
 
 /** The commands that take or leave a defence's post. */
@@ -48,7 +48,6 @@ interface EconomyRules {
   release(room: Room, player: Pilot): void;
   purchaseSnapshot(room: Room): PurchaseSnapshot;
   playerPosition(room: Room, player: Pilot): number[] | null;
-  buy(room: Room, player: Pilot, body: Received, prepaid?: Purchase | null): unknown;
   createVehicle(room: Room, type: string, origin?: string, placement?: Placement): RoomVehicle;
 }
 
@@ -61,12 +60,7 @@ export const economyMethods = {
         body.incarnation === player.incarnation,
       'Approchez à pied avec votre corps actuel.',
     );
-    requireGame(
-      isKeyOf(SHOP, body.item) &&
-        ['placement', 'vehicle'].includes(SHOP[body.item].kind) &&
-        isSigned(body.signature),
-      'Signez le bon de commande.',
-    );
+    requireGame(isKeyOf(SHOP, body.item) && isSigned(body.signature), 'Signez le bon de commande.');
     requireGame(isRequestToken(body.request), 'Référence invalide.');
     const existing = room.purchases.get(body.request);
     if (existing) {
@@ -124,63 +118,6 @@ export const economyMethods = {
         token: body.request,
         at: this.now(),
       });
-  },
-  buy(
-    this: EconomyRules,
-    room: Room,
-    player: Pilot,
-    body: Received,
-    prepaid: Purchase | null = null,
-  ) {
-    const request = body.request;
-    requireGame(
-      isKeyOf(SHOP, body.item) && isRequestToken(request) && player.life === 'alive',
-      'Achat invalide.',
-    );
-    const item = SHOP[body.item];
-    if (room.orders.has(request)) {
-      requireGame(room.orders.get(request) === body.item, 'Référence d’achat déjà utilisée.');
-      return;
-    }
-    const price = shopPrice(
-      body.item,
-      purchaseCount(this.purchaseSnapshot(room), body.item),
-      room.balance,
-    );
-    requireGame(
-      prepaid || body.expectedPrice === undefined || body.expectedPrice === price,
-      'Le tarif a changé.',
-    );
-    requireGame(
-      prepaid || room.dollars >= price,
-      'La caisse commune ne contient pas assez de dollars.',
-    );
-    if (item.kind === 'placement' || (item.kind === 'vehicle' && prepaid)) {
-      requireGame(
-        player.mode === 'foot' && isPlacement(body.position),
-        'Posez cet équipement à pied.',
-      );
-      // The player puts it where they want: where it stands is the client's business (trust).
-      requireGame(
-        stationCount(room.world) +
-          [...room.purchases.values()].filter((order) => !order.placed && order !== prepaid)
-            .length <
-          24,
-        'Limite de 24 équipements atteinte.',
-      );
-      const placement = {
-        x: body.position.x,
-        y: body.position.y,
-        z: body.position.z,
-        ...(body.position.angle === undefined ? {} : { angle: body.position.angle }),
-      };
-      if (item.kind === 'vehicle') this.createVehicle(room, body.item, 'purchase', placement);
-      else installStation(room.world, body.item, placement);
-    } else if (item.kind === 'vehicle') this.createVehicle(room, body.item);
-    if (!prepaid) {
-      room.dollars = money(room.dollars - price);
-    }
-    room.orders.set(request, body.item);
   },
   equipment(this: EconomyRules, room: Room, player: Pilot, path: EquipmentPath, request: Received) {
     requireGame(player.life === 'alive', 'Revenez à la vie avant de servir une défense.');
@@ -338,9 +275,25 @@ export const economyMethods = {
       !inSky(this.playerPosition(room, player)?.[1] ?? 0),
       'On ne pose rien dans le ciel de Saint Pierre.',
     );
-    // Use exactly the same placement rules as ordinary purchases, with a private
-    // prepaid flag rather than crediting the wallet or temporarily removing an order.
-    this.buy(room, player, { ...body, item: order.item, request: 'place:' + body.token }, order);
+    requireGame(player.life === 'alive', 'Achat invalide.');
+    const position = body.position;
+    requireGame(player.mode === 'foot' && isPlacement(position), 'Posez cet équipement à pied.');
+    // The player puts it where they want: where it stands is the client's business (trust).
+    requireGame(
+      stationCount(room.world) +
+        [...room.purchases.values()].filter((other) => !other.placed && other !== order).length <
+        24,
+      'Limite de 24 équipements atteinte.',
+    );
+    const placement = {
+      x: position.x,
+      y: position.y,
+      z: position.z,
+      ...(position.angle === undefined ? {} : { angle: position.angle }),
+    };
+    if (SHOP[order.item].kind === 'vehicle')
+      this.createVehicle(room, order.item, 'purchase', placement);
+    else installStation(room.world, order.item, placement);
     order.placed = true;
   },
 };

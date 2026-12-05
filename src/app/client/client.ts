@@ -330,7 +330,6 @@ const game = withAccessors(state as ClientState, {
   get humanoid() { return humanoid; },
   get inkReady() { return inkReady; },
   get installationModel() { return installationModel; },
-  get purchase() { return purchase; },
   get purchaseUI() { return purchaseUI; },
   get redrawInk() { return redrawInk; },
   get releaseMouse() { return releaseMouse; },
@@ -869,7 +868,7 @@ const controlFocus = new ControlFocus({
 function releaseMouse() {
   controlFocus.release();
 }
-const { purchase, placePurchased, sheetOpen, renderPlanPicker, openVipPass } = createPurchase(game);
+const { placePurchased, sheetOpen, renderPlanPicker, openVipPass } = createPurchase(game);
 
 function canCapture() {
   return (

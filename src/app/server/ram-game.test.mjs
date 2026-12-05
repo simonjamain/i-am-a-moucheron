@@ -102,8 +102,16 @@ assert.equal(started.enemyDamage[0], 150);
 room.dollars = 30;
 for (const gone of ['engine', 'weapons'])
   assert.throws(
-    () => call(alpha.id, 'buy', { item: gone, request: 'purchase-' + gone, expectedPrice: 4 }),
-    /Achat invalide/,
+    () =>
+      call(alpha.id, 'purchase-sign', {
+        item: gone,
+        request: 'purchase-' + gone,
+        expectedPrice: 4,
+        signature: true,
+        epoch: room.base.epoch,
+        incarnation: playerById(room.world, alpha.id).incarnation,
+      }),
+    /Signez le bon de commande/,
     'upgrades no longer exist',
   );
 assert.equal(room.dollars, 30);

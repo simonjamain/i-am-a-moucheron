@@ -14,7 +14,6 @@ import type { Pilot } from '../../player/pilot.ts';
 import { addSoul } from '../../purgatory/server/souls.ts';
 import { FLAK } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
-import { SHOP } from '../../economy/equipment.ts';
 import { baseWorld } from '../../office/base.ts';
 import { bedAccess } from '../../economy/beds.ts';
 import { bedSpawn } from '../../economy/beds.ts';
@@ -152,13 +151,6 @@ export const COMMANDS = {
       if (!room.lab.enabled) player.health = Math.max(0, player.health - impactDamage(body.speed));
       if (!player.health) game.kill(room, player, player.incarnation);
     }
-  },
-  buy(game, room, player, body) {
-    requireGame(
-      SHOP[body.item as keyof typeof SHOP]?.kind !== 'vehicle',
-      'Signez le bon puis posez le véhicule.',
-    );
-    game.buy(room, player, body);
   },
   'vehicle-select'(game, room, player, body) {
     game.vehicle(room, player, 'vehicle-select', body);

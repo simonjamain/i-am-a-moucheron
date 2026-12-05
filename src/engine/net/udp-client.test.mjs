@@ -94,9 +94,9 @@ try {
 assert.equal(client.protocol, 'udp');
 assert.deepEqual(client.peerConnection.channels[0].options, { ordered: true });
 assert.deepEqual(client.peerConnection.channels[1].options, { ordered: false, maxRetransmits: 0 });
-const request = client.request('buy', { item: 'radar', request: 'id-000001' });
+const request = client.request('purchase-sign', { item: 'radar', request: 'id-000001' });
 const message = JSON.parse(client.commands.sent.at(-1));
-assert.equal(message.path, 'buy');
+assert.equal(message.path, 'purchase-sign');
 for (const chunk of encodeReply(
   { status: 200, body: { text: 'x'.repeat(CHUNK_BYTES * 3) } },
   message.id,
