@@ -8,7 +8,8 @@ espèce : [ajouter du contenu](adding-content.md).
 
 ## Espèces
 
-Les statistiques sont saisies dans `SPECIES` (`src/waves/waves.ts`) ; `ENEMY_TYPES` y ajoute
+Les statistiques sont saisies dans la recette de chaque espèce
+(`src/elements/creatures/<espèce>/<espèce>.recipe.ts`, partie `species`) ; `ENEMY_TYPES` (`src/waves/waves.ts`) y ajoute
 la puissance calculée (`src/creatures/enemy-power.ts`). La puissance est la seule mesure d'un
 ennemi : coût dans le budget de vague, dollars rapportés par son âme au purgatoire,
 dégâts infligés à la poubelle s'il l'atteint.
@@ -35,7 +36,7 @@ dégâts infligés à la poubelle s'il l'atteint.
   seulement la liste et l'ordre de tirage, et les déblocages du générateur de repli
   `wavePlan()`.
 - **Attaques au sol.** Cafard, pondeuse et rat endommagent la barricade la plus proche
-  quand elle bloque leur route (`GROUND_ATTACK_DAMAGE`, `src/creatures/ground-creatures.ts`) ; les
+  quand elle bloque leur route (`walker.attackDamage` de leur recette) ; les
   défenses au sol sont décrites dans [le gameplay](gameplay.md).
 - **Réglages de salle.** PV et vitesse sont multipliés par `balance.enemyHP` et
   `balance.enemySpeed` (`src/common/balance.ts`).

@@ -5,10 +5,10 @@ import {
   stickyTraversal,
 } from '../defenses/ground-defense.ts';
 import { enemyRoutePosition } from '../waves/routes.ts';
+import { WALKER_TRAITS } from './species.ts';
 import { feedingPoint, GROUND_BAIT_TYPES, groundGoal } from '../defenses/ground-defense-state.ts';
 import type { GroundStructure } from '../defenses/ground-defense-state.ts';
 import type { GroundFlow, GroundPoint } from '../defenses/ground-defense.ts';
-import type { EnemyType } from '../common/types.ts';
 import type { WaveEnemy } from '../waves/waves.ts';
 import {
   Refs,
@@ -65,19 +65,6 @@ export interface GroundWorld {
 type Segment = GroundStructure & { a: number[]; b: number[] };
 type Tape = Segment & { width: number };
 type Bait = GroundStructure & { type: string; position: number[]; radius: number };
-
-export const GROUND_BODY_SIZES: Readonly<Partial<Record<EnemyType, string>>> = Object.freeze({
-  ant: 'small',
-  spiderling: 'small',
-  roach: 'medium',
-  spider: 'medium',
-  rat: 'large',
-});
-export const GROUND_ATTACK_DAMAGE: Readonly<Partial<Record<EnemyType, number>>> = Object.freeze({
-  roach: 6,
-  spider: 10,
-  rat: 30,
-});
 
 const dist = (from: GroundPoint, to: GroundPoint): number =>
   Math.hypot(from[0] - to[0], from[1] - to[1]);
@@ -162,7 +149,7 @@ export function advanceGroundWalker(
   const structures = world.structures;
   const baits = structures.filter((structure) => structure.kind === 'sugar') as Bait[];
   const tapes = structures.filter((structure) => structure.kind === 'sticky') as Tape[];
-  const size = GROUND_BODY_SIZES[enemy.type];
+  const size = WALKER_TRAITS[enemy.type]?.body;
   if (!size) throw Error('Unsupported ground species');
   let remaining = deltaSeconds;
   let hops = 0;
@@ -231,7 +218,7 @@ export function advanceGroundWalker(
         continue;
       }
       const wall = closestWall(position, structures);
-      const attack = GROUND_ATTACK_DAMAGE[enemy.type] || 0;
+      const attack = WALKER_TRAITS[enemy.type]?.attackDamage || 0;
       memory.attackId = wall?.item.id || null;
       if (!wall || !attack) break;
       if (wall.distance <= 0.06) {

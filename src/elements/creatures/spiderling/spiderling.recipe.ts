@@ -1,0 +1,14 @@
+import type { SpeciesRecipe } from '../../../creatures/species.ts';
+
+export const SPIDERLING = Object.freeze({
+  species: {
+    name: 'Bébé araignée',
+    hp: 10,
+    size: 0.3,
+    speedMps: 0.075,
+    color: '#51463d',
+    ground: true,
+    offspringOnly: true,
+  },
+  walker: { body: 'small', lanes: 8 },
+} satisfies SpeciesRecipe);

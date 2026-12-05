@@ -40,7 +40,7 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
    est lui-même en TypeScript, dériver le type de ses clés
    (`export type VehicleType = keyof typeof VEHICLES`, objet vérifié par
    `satisfies Record<string, VehicleProfile>`) plutôt que de recopier une union
-   dans `src/common/types.ts` (fait pour `EnemyType`, dérivé de `SPECIES` dans `waves.ts`
+   dans `src/common/types.ts` (fait pour `EnemyType`, dérivé de `SPECIES_RECIPES` dans `src/creatures/species.ts`
    et seulement réexporté par `src/common/types.ts`). Voir
    [ajouter du contenu](adding-content.md).
 6. **Type d'une fabrique** : exporter `ReturnType<typeof fabrique>` depuis son module
