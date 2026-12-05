@@ -46,9 +46,6 @@ export const HEAVY = Object.freeze({
 } satisfies Record<string, HeavyWeapon>);
 export type HeavyKind = keyof typeof HEAVY;
 const HEAVY_BY_NAME: Readonly<Record<string, HeavyWeapon | undefined>> = HEAVY;
-/** Highest elevation of the medium tank's main gun, in the hull's frame (30°). */
-export const TANK_GUN_MAX_PITCH = (30 * Math.PI) / 180;
-
 /** Share of its damage the armour-piercing shell keeps after each enemy it crosses. */
 export const AP_PIERCE_KEEP = 0.8;
 

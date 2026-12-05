@@ -44,7 +44,8 @@ TypeScript `Record<VehicleType, …>` signale donc à `tsc` chaque entrée manqu
 sans liste de types à recopier ailleurs.
 
 1. Sa recette, `src/elements/vehicles/<engin>/<engin>.recipe.ts` (`name`, `seats`,
-   dimensions, vol ou roulage, échelle, place de stationnement ; champs décrits par
+   dimensions, vol ou roulage, échelle, place de stationnement, magasins, postes d'équipage,
+   caméra de poursuite ; champs décrits par
    `VehicleProfile`, vérifiés par `satisfies`), inscrite dans `VEHICLES`
    (`src/vehicles/fleet.ts`). Un nouveau poste s'ajoute à `SeatName` et `SEAT_NAMES`.
 2. `src/economy/equipment.ts` — article `SHOP` de `kind: 'vehicle'` (prix, description ; forme

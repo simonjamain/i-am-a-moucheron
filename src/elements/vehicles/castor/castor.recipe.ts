@@ -20,4 +20,5 @@ export const CASTOR = {
   support: true,
   builds: 'rear',
   magazines: { pilot: { ...machineGun('pilot', 0.16, { projectile: 'castorGun' }), rounds: 500 } },
+  chaseCamera: { height: 6, distance: 11 },
 } satisfies VehicleProfile;

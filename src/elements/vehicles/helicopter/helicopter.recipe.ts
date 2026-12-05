@@ -20,4 +20,7 @@ export const HELICOPTER = {
     missile: { seat: 'copilot', rounds: 10 },
     copilot: { ...machineGun('copilot', HELI.gunInterval), rounds: 1000 },
   },
+  crewPosts: {
+    copilot: { pitch: { min: HELI.minPitch, max: HELI.maxPitch }, sight: 'chin', missile: true },
+  },
 } satisfies VehicleProfile;

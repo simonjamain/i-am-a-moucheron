@@ -113,7 +113,7 @@ souris, pas le châssis.
 - **Canon** : l'axe d'élévation est à la base du tube, à l'avant de la tourelle
   (`cannonGun` porte masque et mitrailleuse coaxiale, `cannonBarrel` le tube) ;
   `tankBarrelOrigin` en tient compte. Élévation de 30° au plus
-  (`TANK_GUN_MAX_PITCH`, `src/combat/armament.ts`), butée côté client seulement.
+  (poste `cannon` de sa recette, `crewPosts`), butée côté client seulement.
 - **Vue du tireur** (`tankSight`, `SIGHT` dans `tank-view.ts`) : l'œil est derrière
   (0,4) et au-dessus (0,75) du pivot, dans le repère du canon : il monte avec le
   tube et reste au-dessus du toit à toute élévation, sans suivre le recul.

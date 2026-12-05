@@ -1,35 +1,9 @@
-// What a crew seat (any seat but the pilot's and the Castor volant's passengers) gives the
-// player who takes it: which gun it aims, how far, through which sight, and what else it
-// fires. One table per vehicle type and seat, read instead of asking the vehicle its type.
-import { HELI } from '../../vehicles/helicopter.ts';
-import { isPassengerSeat } from '../../vehicles/fleet.ts';
-import { TANK_GUN_MAX_PITCH } from '../armament.ts';
-
-export interface CrewPost {
-  /** Index of the gun mount the seat aims (`userData.turrets` of the model). */
-  mount: number;
-  /** Elevation limits of the aim (rad). */
-  pitch: { min: number; max: number };
-  /**
-   * The view: over the gun (`gunner`), from under the belly (`belly`), through the heavy
-   * gun's scope with the hull in view (`scope`), or the helicopter's chin turret (`chin`).
-   */
-  sight: 'gunner' | 'belly' | 'scope' | 'chin';
-  /** The click fires the heavy gun; the machine gun is then on Space. */
-  heavyGun?: boolean;
-  /** C: look around through the scope without firing. */
-  observe?: boolean;
-  /** The barrel recoils after a heavy round. */
-  recoil?: boolean;
-  /** The camera takes the barrel's elevation (the flak gun's sight). */
-  sightOnBarrel?: boolean;
-  /** Space: the guided missile, a second press detonates it. */
-  missile?: boolean;
-  /** R: switches the heavy gun's shell (HE ↔ AP). */
-  shells?: boolean;
-  /** An anti-aircraft gun: flak elevation limits and a time fuse set with the wheel. */
-  antiAir?: boolean;
-}
+// The post a crew seat gives the player who takes it (src/combat/crew-post.ts): which gun it
+// aims, how far, through which sight, and what else it fires. Defaults by seat, then what the
+// vehicle's recipe says of that seat (`crewPosts`), read instead of asking the vehicle its type.
+import { isPassengerSeat, VEHICLE_PROFILES } from '../../vehicles/fleet.ts';
+import type { CrewPost } from '../crew-post.ts';
+export type { CrewPost } from '../crew-post.ts';
 
 const GUNNER: CrewPost = {
   mount: 0,
@@ -41,40 +15,14 @@ const SEATS: Readonly<Record<string, Partial<CrewPost>>> = {
   tail: { mount: 1 },
   top: { mount: 1 },
 };
-const VEHICLES: Readonly<Record<string, Readonly<Record<string, Partial<CrewPost>>>>> = {
-  tank: {
-    cannon: {
-      pitch: { min: -0.65, max: TANK_GUN_MAX_PITCH },
-      sight: 'scope',
-      heavyGun: true,
-      observe: true,
-      recoil: true,
-      shells: true,
-    },
-    top: { pitch: { min: -0.65, max: 1.2 } },
-  },
-  flaktruck: {
-    cannon: {
-      sight: 'scope',
-      heavyGun: true,
-      sightOnBarrel: true,
-      antiAir: true,
-    },
-  },
-  helicopter: {
-    copilot: {
-      pitch: { min: HELI.minPitch, max: HELI.maxPitch },
-      sight: 'chin',
-      missile: true,
-    },
-  },
-};
 
 /** The post of `seat` aboard a vehicle of `type`. */
 export const crewPost = (type: string, seat: string): CrewPost => ({
   ...GUNNER,
   ...SEATS[seat],
-  ...VEHICLES[type]?.[seat],
+  ...(
+    VEHICLE_PROFILES[type]?.crewPosts as Readonly<Record<string, Partial<CrewPost>>> | undefined
+  )?.[seat],
 });
 
 /** The post the player holds aboard a vehicle, if any (not the pilot's, nor a passenger's). */

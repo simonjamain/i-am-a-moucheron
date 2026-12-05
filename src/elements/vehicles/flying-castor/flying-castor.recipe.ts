@@ -20,4 +20,5 @@ export const FLYING_CASTOR = {
   maxHP: 200,
   // An unarmed transport.
   magazines: {},
+  chaseCamera: { height: 7, distance: 21 },
 } satisfies VehicleProfile;
