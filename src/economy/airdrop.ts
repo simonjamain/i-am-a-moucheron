@@ -19,8 +19,8 @@ export const onFloor = (structure: Levelled | null | undefined): boolean =>
 export const levelOf = (structure: Levelled | null | undefined): number => structure?.y || 0;
 
 // Heading (rotation about +Y) of a vehicle quaternion whose nose points -Z.
-export function headingOf(q: readonly number[]): number {
-  const [x, y, z, w] = q;
+export function headingOf(quaternion: readonly number[]): number {
+  const [x, y, z, w] = quaternion;
   const fx = -2 * (x * z + w * y),
     fz = -(1 - 2 * (x * x + y * y));
   return Math.atan2(-fx, -fz);

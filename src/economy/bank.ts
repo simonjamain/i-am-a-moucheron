@@ -54,14 +54,20 @@ export function amortization(principal: number, rate: number, waves: number): Am
   );
   let remaining = principal;
   const schedule: AmortizationRow[] = [];
-  for (let i = 0; i < waves; i++) {
+  for (let waveIndex = 0; waveIndex < waves; waveIndex++) {
     const interest = Math.round(remaining * rate);
     const capital =
-      i === waves - 1 ? remaining : Math.min(remaining, Math.max(0, payment - interest));
+      waveIndex === waves - 1 ? remaining : Math.min(remaining, Math.max(0, payment - interest));
     remaining -= capital;
-    schedule.push({ wave: i + 1, interest, capital, payment: capital + interest, remaining });
+    schedule.push({
+      wave: waveIndex + 1,
+      interest,
+      capital,
+      payment: capital + interest,
+      remaining,
+    });
   }
-  return { payment, total: schedule.reduce((n, row) => n + row.payment, 0), schedule };
+  return { payment, total: schedule.reduce((sum, row) => sum + row.payment, 0), schedule };
 }
 export function loanOffer(slot: number, serial: number, random: Random = Math.random): Loan {
   const terms =

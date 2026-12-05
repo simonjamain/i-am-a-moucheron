@@ -38,12 +38,12 @@ export const SHOP_CATEGORIES: readonly ShopCategory[] = Object.freeze([
 export function shopColumns(
   shop: Readonly<Record<string, ShopItem | undefined>> = SHOP,
 ): ShopCategory[] {
-  const listed = new Set(SHOP_CATEGORIES.flatMap((c) => c.items));
-  const columns: ShopCategory[] = SHOP_CATEGORIES.map((c) => ({
-    ...c,
-    items: c.items.filter((item) => shop[item]),
+  const listed = new Set(SHOP_CATEGORIES.flatMap((category) => category.items));
+  const columns: ShopCategory[] = SHOP_CATEGORIES.map((category) => ({
+    ...category,
+    items: category.items.filter((item) => shop[item]),
   }));
-  const others = Object.keys(shop).filter((k) => !listed.has(k));
+  const others = Object.keys(shop).filter((key) => !listed.has(key));
   if (others.length) columns.push({ id: 'other', title: 'Autres', items: others });
   return columns
     .map((column) => ({
@@ -51,8 +51,11 @@ export function shopColumns(
       // Stable sort: equal prices keep the order written above.
       items: column.items
         .map((key, order) => ({ key, order }))
-        .sort((a, b) => shop[a.key]!.cost - shop[b.key]!.cost || a.order - b.order)
-        .map((e) => e.key),
+        .sort(
+          (first, second) =>
+            shop[first.key]!.cost - shop[second.key]!.cost || first.order - second.order,
+        )
+        .map((entry) => entry.key),
     }))
-    .filter((c) => c.items.length);
+    .filter((category) => category.items.length);
 }

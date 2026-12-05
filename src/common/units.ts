@@ -5,14 +5,14 @@
 const decimal = (value: number, digits: number): string => value.toFixed(digits).replace('.', ',');
 
 export function formatDistance(metres: unknown): string {
-  const m = Math.max(0, Number(metres) || 0);
-  if (m < 0.01) return decimal(m * 1000, 1) + ' mm';
-  if (m < 1) return decimal(m * 100, m < 0.1 ? 1 : 0) + ' cm';
-  return decimal(m, 2) + ' m';
+  const distance = Math.max(0, Number(metres) || 0);
+  if (distance < 0.01) return decimal(distance * 1000, 1) + ' mm';
+  if (distance < 1) return decimal(distance * 100, distance < 0.1 ? 1 : 0) + ' cm';
+  return decimal(distance, 2) + ' m';
 }
 
 export function formatSpeed(metresPerSecond: unknown): string {
-  const v = Math.max(0, Number(metresPerSecond) || 0);
-  if (v < 1) return decimal(v * 100, v < 0.1 ? 1 : 0) + ' cm/s';
-  return decimal(v, 1) + ' m/s';
+  const speed = Math.max(0, Number(metresPerSecond) || 0);
+  if (speed < 1) return decimal(speed * 100, speed < 0.1 ? 1 : 0) + ' cm/s';
+  return decimal(speed, 1) + ' m/s';
 }

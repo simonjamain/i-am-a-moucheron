@@ -118,8 +118,8 @@ export function createSkyFog(
 // ------------------------------------------------------------ ground cloud
 /** Deterministic pseudo-random in [0, 1) (same decor for every player). */
 export function seeded(seed: number): number {
-  const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
+  const wave = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return wave - Math.floor(wave);
 }
 export interface Puff {
   x: number;
@@ -143,28 +143,28 @@ export interface CloudFloorSpec {
  */
 export function cloudPuffs(spec: CloudFloorSpec): Puff[] {
   const out: Puff[] = [];
-  const w = spec.maxX - spec.minX,
-    d = spec.maxZ - spec.minZ;
-  const perimeter = 2 * (w + d);
+  const width = spec.maxX - spec.minX,
+    depth = spec.maxZ - spec.minZ;
+  const perimeter = 2 * (width + depth);
   let seed = 1;
   const rnd = () => seeded(seed++);
   // Point along the rectangle's edge at arc length s.
-  const edge = (s: number): [number, number, number, number] => {
-    s = ((s % perimeter) + perimeter) % perimeter;
-    if (s < w) return [spec.minX + s, spec.minZ, 0, -1];
-    s -= w;
-    if (s < d) return [spec.maxX, spec.minZ + s, 1, 0];
-    s -= d;
-    if (s < w) return [spec.maxX - s, spec.maxZ, 0, 1];
-    s -= w;
-    return [spec.minX, spec.maxZ - s, -1, 0];
+  const edge = (arcLength: number): [number, number, number, number] => {
+    arcLength = ((arcLength % perimeter) + perimeter) % perimeter;
+    if (arcLength < width) return [spec.minX + arcLength, spec.minZ, 0, -1];
+    arcLength -= width;
+    if (arcLength < depth) return [spec.maxX, spec.minZ + arcLength, 1, 0];
+    arcLength -= depth;
+    if (arcLength < width) return [spec.maxX - arcLength, spec.maxZ, 0, 1];
+    arcLength -= width;
+    return [spec.minX, spec.maxZ - arcLength, -1, 0];
   };
   for (const [step, out_, y, r0, r1, squash] of [
     [2.6, 0.4, -0.55, 1.6, 2.8, 0.62], // rim, tops just above the floor
     [3.4, 1.8, -1.6, 2.2, 3.4, 0.7], // lower ring
   ] as const)
-    for (let s = 0; s < perimeter; s += step * (0.75 + 0.5 * rnd())) {
-      const [x, z, nx, nz] = edge(s);
+    for (let arcLength = 0; arcLength < perimeter; arcLength += step * (0.75 + 0.5 * rnd())) {
+      const [x, z, nx, nz] = edge(arcLength);
       const push = out_ * (0.6 + 0.8 * rnd());
       out.push({
         x: x + nx * push,
@@ -209,9 +209,9 @@ export function noise2(x: number, z: number): number {
     fz = z - iz;
   const ux = fx * fx * (3 - 2 * fx),
     uz = fz * fz * (3 - 2 * fz);
-  const h = (a: number, b: number) => seeded(a * 57.3 + b * 113.9);
-  const top = h(ix, iz) + (h(ix + 1, iz) - h(ix, iz)) * ux;
-  const bottom = h(ix, iz + 1) + (h(ix + 1, iz + 1) - h(ix, iz + 1)) * ux;
+  const cellNoise = (cellX: number, cellZ: number) => seeded(cellX * 57.3 + cellZ * 113.9);
+  const top = cellNoise(ix, iz) + (cellNoise(ix + 1, iz) - cellNoise(ix, iz)) * ux;
+  const bottom = cellNoise(ix, iz + 1) + (cellNoise(ix + 1, iz + 1) - cellNoise(ix, iz + 1)) * ux;
   return top + (bottom - top) * uz;
 }
 /**
@@ -238,24 +238,24 @@ export function createCloudFloor(
   const group = new THREE.Group();
   group.name = 'purgatoire-nuage';
   const material = new THREE.MeshStandardMaterial({ color: SKY_LOOK.cloud, roughness: 1 });
-  const w = spec.maxX - spec.minX,
-    d = spec.maxZ - spec.minZ;
-  const grid = new THREE.PlaneGeometry(w, d, Math.ceil(w), Math.ceil(d));
+  const width = spec.maxX - spec.minX,
+    depth = spec.maxZ - spec.minZ;
+  const grid = new THREE.PlaneGeometry(width, depth, Math.ceil(width), Math.ceil(depth));
   grid.rotateX(-Math.PI / 2);
   grid.translate((spec.minX + spec.maxX) / 2, 0, (spec.minZ + spec.maxZ) / 2);
   const position = grid.getAttribute('position');
   const colors = new Float32Array(position.count * 3);
   const white = new THREE.Color(SKY_LOOK.cloud),
     blue = new THREE.Color(SKY_LOOK.shade),
-    c = new THREE.Color();
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i),
-      z = position.getZ(i);
-    position.setY(i, cloudHeight(x, z, hall) - 0.02);
+    colour = new THREE.Color();
+  for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++) {
+    const x = position.getX(vertexIndex),
+      z = position.getZ(vertexIndex);
+    position.setY(vertexIndex, cloudHeight(x, z, hall) - 0.02);
     const mottle = noise2(x * 0.18 + 40, z * 0.18) * 0.6 + noise2(x * 0.6, z * 0.6 + 9) * 0.4;
-    const k = Math.min(1, Math.max(0, (mottle - 0.3) / 0.5));
-    c.copy(white).lerp(blue, k * k * (3 - 2 * k) * 0.7);
-    c.toArray(colors, i * 3);
+    const blend = Math.min(1, Math.max(0, (mottle - 0.3) / 0.5));
+    colour.copy(white).lerp(blue, blend * blend * (3 - 2 * blend) * 0.7);
+    colour.toArray(colors, vertexIndex * 3);
   }
   grid.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   grid.computeVertexNormals();
@@ -270,22 +270,26 @@ export function createCloudFloor(
   const ball = new THREE.IcosahedronGeometry(1, 1);
   const mesh = new THREE.InstancedMesh(ball, material, puffs.length);
   mesh.name = 'purgatoire-nuage-boules';
-  const m = new THREE.Matrix4(),
-    q = new THREE.Quaternion(),
-    p = new THREE.Vector3(),
-    s = new THREE.Vector3();
-  puffs.forEach((puff, i) => {
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), seeded(i + 50) * Math.PI);
+  const matrix = new THREE.Matrix4(),
+    rotation = new THREE.Quaternion(),
+    puffPosition = new THREE.Vector3(),
+    scale = new THREE.Vector3();
+  puffs.forEach((puff, puffIndex) => {
+    rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), seeded(puffIndex + 50) * Math.PI);
     mesh.setMatrixAt(
-      i,
-      m.compose(p.set(puff.x, puff.y, puff.z), q, s.set(puff.r, puff.r * puff.squash, puff.r)),
+      puffIndex,
+      matrix.compose(
+        puffPosition.set(puff.x, puff.y, puff.z),
+        rotation,
+        scale.set(puff.r, puff.r * puff.squash, puff.r),
+      ),
     );
   });
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();
   mesh.receiveShadow = true;
   group.add(mesh);
-  group.userData.size = { w, d };
+  group.userData.size = { w: width, d: depth };
   return group;
 }
 
@@ -360,15 +364,15 @@ function cloudMaterial(
   const density = uniform(1.6);
   const fade = uniform(1);
   // Cumulus: a dome with a flatter base, eroded by noise.
-  const cloud = (p: Node, octaves: number): Node => {
-    const body = float(1).sub(p.mul(vec3(2, 2.4, 2)).length());
-    const base = smoothstep(-0.42, -0.22, p.y);
-    const n = p
+  const cloud = (point: Node, octaves: number): Node => {
+    const body = float(1).sub(point.mul(vec3(2, 2.4, 2)).length());
+    const base = smoothstep(-0.42, -0.22, point.y);
+    const noisePoint = point
       .mul(3.2)
       .add(vec3(seed * 7, 0, seed * 3))
       .add(vec3(shared.time.mul(0.02), 0, shared.time.mul(0.012)));
-    const d = body.add(fbm(n, octaves).sub(0.5).mul(0.9));
-    return d.mul(base).mul(density).clamp(0, 1);
+    const cloudDensity = body.add(fbm(noisePoint, octaves).sub(0.5).mul(0.9));
+    return cloudDensity.mul(base).mul(density).clamp(0, 1);
   };
   const STEPS = 22;
   const march = Fn(() => {
@@ -376,46 +380,46 @@ function cloudMaterial(
     const origin = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
     const rd = positionLocal.sub(origin).normalize();
     const inv = vec3(1).div(rd);
-    const a = vec3(-0.5).sub(origin).mul(inv),
-      b = vec3(0.5).sub(origin).mul(inv);
-    const lo = min(a, b),
-      hi = max(a, b);
+    const toMinimum = vec3(-0.5).sub(origin).mul(inv),
+      toMaximum = vec3(0.5).sub(origin).mul(inv);
+    const lo = min(toMinimum, toMaximum),
+      hi = max(toMinimum, toMaximum);
     const near = max(max(max(lo.x, lo.y), lo.z), 0).toVar();
     const far = min(min(hi.x, hi.y), hi.z);
     const dt = far.sub(near).div(STEPS);
-    const s = near.add(dt.mul(hash3(vec3(screenCoordinate.xy, shared.time)))).toVar();
-    const L = sunDir.normalize();
-    const mu = rd.dot(L);
+    const distance = near.add(dt.mul(hash3(vec3(screenCoordinate.xy, shared.time)))).toVar();
+    const toSun = sunDir.normalize();
+    const mu = rd.dot(toSun);
     const phase = hg(mu, 0.55).mul(0.7).add(hg(mu, -0.3).mul(0.3));
     const color = vec3(0).toVar();
     const alpha = float(0).toVar();
     Loop(STEPS, () => {
-      If(alpha.greaterThan(0.97).or(s.greaterThan(far)), () => {
+      If(alpha.greaterThan(0.97).or(distance.greaterThan(far)), () => {
         Break();
       });
-      const p = origin.add(rd.mul(s));
-      const d = cloud(p, 3);
-      If(d.greaterThan(0.01), () => {
-        const toward = cloud(p.add(L.mul(0.12)), 2)
-          .add(cloud(p.add(L.mul(0.24)), 2))
+      const samplePoint = origin.add(rd.mul(distance));
+      const sampleDensity = cloud(samplePoint, 3);
+      If(sampleDensity.greaterThan(0.01), () => {
+        const toward = cloud(samplePoint.add(toSun.mul(0.12)), 2)
+          .add(cloud(samplePoint.add(toSun.mul(0.24)), 2))
           .mul(1.5);
         const beer = exp(toward.mul(-2.4));
-        const powder = float(1).sub(exp(d.mul(-6)));
+        const powder = float(1).sub(exp(sampleDensity.mul(-6)));
         const light = beer.mul(mix(1, powder, 0.5));
-        const c = mix(shared.shade, shared.tint, light)
+        const sampleColour = mix(shared.shade, shared.tint, light)
           .add(shared.sunColor.mul(phase).mul(light).mul(1.3))
           // Silver lining on thin edges facing the sun.
           .add(
             shared.sunColor
               .mul(pow(max(mu, 0), 6))
-              .mul(float(1).sub(d))
+              .mul(float(1).sub(sampleDensity))
               .mul(0.6),
           );
-        const a2 = float(1).sub(exp(d.mul(dt).mul(-22)));
-        color.addAssign(c.mul(a2).mul(float(1).sub(alpha)));
+        const a2 = float(1).sub(exp(sampleDensity.mul(dt).mul(-22)));
+        color.addAssign(sampleColour.mul(a2).mul(float(1).sub(alpha)));
         alpha.addAssign(a2.mul(float(1).sub(alpha)));
       });
-      s.addAssign(dt);
+      distance.addAssign(dt);
     });
     If(alpha.lessThan(0.004), () => {
       Discard();
@@ -452,16 +456,16 @@ export function createSkyClouds(
     shade: uniform(new THREE.Color(SKY_LOOK.shade)),
     tint: uniform(new THREE.Color(SKY_LOOK.cloud)),
   };
-  specs.forEach((spec, i) => {
+  specs.forEach((spec, specIndex) => {
     // The box is only scaled: the sun direction in its frame.
     const material = cloudMaterial(
       THREE,
       shared,
-      i * 1.37 + 0.5,
+      specIndex * 1.37 + 0.5,
       new THREE.Vector3(sun.x * spec.w, sun.y * spec.h, sun.z * spec.d).normalize(),
     );
     const mesh = new THREE.Mesh(box, material);
-    mesh.name = 'purgatoire-nuage-ciel-' + i;
+    mesh.name = 'purgatoire-nuage-ciel-' + specIndex;
     mesh.position.set(spec.x, spec.y, spec.z);
     mesh.scale.set(spec.w, spec.h, spec.d);
     mesh.userData.base = mesh.position.clone();
@@ -472,17 +476,17 @@ export function createSkyClouds(
     group,
     update(time) {
       shared.time.value = time;
-      group.children.forEach((mesh, i) => {
+      group.children.forEach((mesh, layerIndex) => {
         const base = mesh.userData.base as THREE.Vector3;
-        mesh.position.x = base.x + Math.sin(time * 0.02 + i) * 4;
+        mesh.position.x = base.x + Math.sin(time * 0.02 + layerIndex) * 4;
       });
     },
     render(renderer, camera) {
       renderer.getDrawingBufferSize(size);
-      const w = Math.max(1, Math.round(size.x * CLOUD_LAYER_SCALE)),
-        h = Math.max(1, Math.round(size.y * CLOUD_LAYER_SCALE));
-      if (!target) target = new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType });
-      else if (target.width !== w || target.height !== h) target.setSize(w, h);
+      const width = Math.max(1, Math.round(size.x * CLOUD_LAYER_SCALE)),
+        height = Math.max(1, Math.round(size.y * CLOUD_LAYER_SCALE));
+      if (!target) target = new THREE.RenderTarget(width, height, { type: THREE.HalfFloatType });
+      else if (target.width !== width || target.height !== height) target.setSize(width, height);
       const previous = renderer.getRenderTarget(),
         alpha = renderer.getClearAlpha();
       renderer.getClearColor(clear);

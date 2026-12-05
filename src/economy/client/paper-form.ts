@@ -101,12 +101,12 @@ export class ClauseState {
 
 /** A hand-drawn SVG path: `box` (a slightly crooked square) or `tick` (a pencil check). */
 export function handPath(kind: 'box' | 'tick', random: () => number = Math.random): string {
-  const j = (amount: number): number => (random() * 2 - 1) * amount;
-  const p = (x: number, y: number, amount = 0.9): string =>
-    `${(x + j(amount)).toFixed(1)} ${(y + j(amount)).toFixed(1)}`;
+  const jitter = (amount: number): number => (random() * 2 - 1) * amount;
+  const point = (x: number, y: number, amount = 0.9): string =>
+    `${(x + jitter(amount)).toFixed(1)} ${(y + jitter(amount)).toFixed(1)}`;
   // Boxes are printed with the typed form: perfect squares. Only the tick is by hand.
   if (kind === 'box') return 'M4 4 H20 V20 H4 Z';
-  return `M${p(4, 12, 1.2)} Q${p(7, 15)} ${p(10, 19, 1)} Q${p(14, 9, 1.5)} ${p(22, 2, 1.5)}`;
+  return `M${point(4, 12, 1.2)} Q${point(7, 15)} ${point(10, 19, 1)} Q${point(14, 9, 1.5)} ${point(22, 2, 1.5)}`;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -149,9 +149,9 @@ export class ClauseSheet {
       text.textContent = clause.text;
       row.append(svg, text);
       row.onclick = () => this.toggle(clause.id);
-      row.onkeydown = (e: KeyboardEvent) => {
-        if (e.key !== ' ' && e.key !== 'Enter') return;
-        e.preventDefault();
+      row.onkeydown = (event: KeyboardEvent) => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
         this.toggle(clause.id);
       };
       container.append(row);

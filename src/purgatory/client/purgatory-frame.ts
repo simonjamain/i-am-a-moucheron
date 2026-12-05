@@ -95,7 +95,7 @@ export interface PurgatoryFrameContext {
   ) => number;
   readonly purgCamera: THREE.PerspectiveCamera;
   readonly purgWorld: (
-    p: {
+    point: {
       x: number;
       z: number;
     },
@@ -134,12 +134,12 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       z =
         Number(!!(ctx.keys.ArrowDown || ctx.keys.KeyS)) -
         Number(!!(ctx.keys.ArrowUp || ctx.keys.KeyW || ctx.keys.KeyZ));
-    const n = Math.max(1, Math.hypot(x, z)),
-      c = Math.cos(ctx.groundView.yaw),
-      sn = Math.sin(ctx.groundView.yaw);
+    const length = Math.max(1, Math.hypot(x, z)),
+      cosine = Math.cos(ctx.groundView.yaw),
+      sine = Math.sin(ctx.groundView.yaw);
     return {
-      x: (x * c + z * sn) / n,
-      z: (z * c - x * sn) / n,
+      x: (x * cosine + z * sine) / length,
+      z: (z * cosine - x * sine) / length,
     };
   }
   function renderPurgatory() {
@@ -175,12 +175,18 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       ctx.renderPaper();
       return;
     }
-    const q = ctx.snap?.souls || [],
-      place = q.findIndex((soul) => soul.entity === ctx.id && soul.kind === 'player'),
-      self = q[place];
+    const queue = ctx.snap?.souls || [],
+      place = queue.findIndex((soul) => soul.entity === ctx.id && soul.kind === 'player'),
+      self = queue[place];
     if (self && !ctx.soulBody) {
-      const p = self.body || soulSlot(place);
-      ctx.soulBody = { x: p.x, z: p.z, vx: p.vx || 0, vz: p.vz || 0, face: p.face ?? Math.PI };
+      const position = self.body || soulSlot(place);
+      ctx.soulBody = {
+        x: position.x,
+        z: position.z,
+        vx: position.vx || 0,
+        vz: position.vz || 0,
+        face: position.face ?? Math.PI,
+      };
     }
     ctx.renderPaper();
   }
@@ -192,24 +198,24 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   function soulBoardingPosts(body: WalkBody) {
     const at = new THREE.Vector3().copy(ctx.purgWorld(body));
     const posts: PurgatoryPost[] = [];
-    for (const v of ctx.snap?.vehicles || []) {
-      const model = ctx.fleet.modelOf(v.id);
-      if (!model?.visible || !(v.state.hp > 0) || !inSky(v.state.p?.[1] ?? 0)) continue;
-      const taken = new Set(v.seats.map((seat) => seat.seat));
-      if (!VEHICLES[v.type as keyof typeof VEHICLES]?.seats.some((seat) => !taken.has(seat)))
+    for (const vehicle of ctx.snap?.vehicles || []) {
+      const model = ctx.fleet.modelOf(vehicle.id);
+      if (!model?.visible || !(vehicle.state.hp > 0) || !inSky(vehicle.state.p?.[1] ?? 0)) continue;
+      const taken = new Set(vehicle.seats.map((seat) => seat.seat));
+      if (!VEHICLES[vehicle.type as keyof typeof VEHICLES]?.seats.some((seat) => !taken.has(seat)))
         continue;
-      if (at.distanceTo(new THREE.Vector3().fromArray(v.state.p)) > MAP.metres(8)) continue;
-      let post = ctx.boardingPosts.get(v.id);
+      if (at.distanceTo(new THREE.Vector3().fromArray(vehicle.state.p)) > MAP.metres(8)) continue;
+      let post = ctx.boardingPosts.get(vehicle.id);
       if (!post || post.object !== model) {
         post = {
           object: model,
           usable: () => true,
           use: () => {
-            ctx.action('soul-board', { vehicle: v.id });
+            ctx.action('soul-board', { vehicle: vehicle.id });
             return true;
           },
         };
-        ctx.boardingPosts.set(v.id, post);
+        ctx.boardingPosts.set(vehicle.id, post);
       }
       posts.push(post);
     }
@@ -333,27 +339,39 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   // Targets of shots in Saint Pierre's sky (docs/purgatory-sky.md), drawn only there.
   function purgatoryTargets(): SkyTarget[] {
     if (!ctx.skyView || !ctx.soulArena) return [];
-    const u = PURGATORY_FRAME.unit,
+    const unit = PURGATORY_FRAME.unit,
       out: SkyTarget[] = [],
       bodies = walkersOf(ctx.clientWorld, InPurgatory);
     for (const body of bodies) {
       if (body.gone || body.kind !== 'enemy' || isStaff(body.enemyType)) continue;
-      const g = ctx.souls.models.get(body.id);
-      const c = g
-        ? g.position
+      const model = ctx.souls.models.get(body.id);
+      const centre = model
+        ? model.position
         : new THREE.Vector3().copy(ctx.purgWorld(body)).setY(ctx.purgatory.hover);
-      out.push({ kind: 'soul', key: body.id, center: c.toArray(), radius: 0.8 * u, staff: false });
+      out.push({
+        kind: 'soul',
+        key: body.id,
+        center: centre.toArray(),
+        radius: 0.8 * unit,
+        staff: false,
+      });
     }
     for (const role of STAFF_ROLES) {
       const soul = bodies.find((body) => !body.gone && body.enemyType === role);
       if (!soul && ctx.snap?.staff?.[role]?.down) continue;
-      const c = (role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard)
+      const centre = (role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard)
         .getWorldPosition(new THREE.Vector3())
-        .add(new THREE.Vector3(0, 1.3 * u, 0));
+        .add(new THREE.Vector3(0, 1.3 * unit, 0));
       out.push(
         soul
-          ? { kind: 'soul', key: soul.id, center: c.toArray(), radius: 0.9 * u, staff: true }
-          : { kind: 'staff', key: role, center: c.toArray(), radius: 0.9 * u, staff: true },
+          ? {
+              kind: 'soul',
+              key: soul.id,
+              center: centre.toArray(),
+              radius: 0.9 * unit,
+              staff: true,
+            }
+          : { kind: 'staff', key: role, center: centre.toArray(), radius: 0.9 * unit, staff: true },
       );
     }
     return out;

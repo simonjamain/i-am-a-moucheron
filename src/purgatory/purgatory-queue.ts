@@ -236,21 +236,21 @@ function mainWindowOccupant(bodies: readonly WalkBody[]): WalkBody | null {
   );
 }
 /** Body Saint Pierre serves now: the insect he started, else a VIP, else the queue. */
-function occupant(a: Arena, bodies: readonly WalkBody[]): WalkBody | null {
+function occupant(arena: Arena, bodies: readonly WalkBody[]): WalkBody | null {
   // Saint Pierre is dead: nobody is served.
-  if (a.saintDown) return null;
+  if (arena.saintDown) return null;
   const main = mainWindowOccupant(bodies);
   if (main?.kind === 'enemy' && main.served > 0) return main;
   const distance = (body: WalkBody): number => Math.hypot(body.x - VIP_DESK.x, body.z - VIP_DESK.z);
   // The guard is dead: the VIP window is closed.
   const vip = bodies
-    .filter((body) => !a.vipClosed && body.kind === 'player' && body.vip && inVipDesk(body))
+    .filter((body) => !arena.vipClosed && body.kind === 'player' && body.vip && inVipDesk(body))
     .sort((first, second) => distance(first) - distance(second) || first.id - second.id)[0];
   return vip || main;
 }
 /** Body Saint Pierre serves now in the purgatory of `world`. */
-export const deskOccupant = (world: GameWorld, a: Arena): WalkBody | null =>
-  occupant(a, walkersOf(world, InPurgatory));
+export const deskOccupant = (world: GameWorld, arena: Arena): WalkBody | null =>
+  occupant(arena, walkersOf(world, InPurgatory));
 /**
  * The clipboard a player's soul may use now (docs/purgatory-scene.md): the one of
  * the window where Saint Pierre serves it ('desk' or 'vip'), else none. A soul
@@ -258,10 +258,10 @@ export const deskOccupant = (world: GameWorld, a: Arena): WalkBody | null =>
  */
 export function clipboardWindow(
   world: GameWorld,
-  a: Arena,
+  arena: Arena,
   body: WalkBody | null | undefined,
 ): 'desk' | 'vip' | null {
-  if (!body || body.gone || body.kind !== 'player' || deskOccupant(world, a)?.id !== body.id)
+  if (!body || body.gone || body.kind !== 'player' || deskOccupant(world, arena)?.id !== body.id)
     return null;
   return body.vip && inVipDesk(body) ? 'vip' : 'desk';
 }
@@ -284,21 +284,28 @@ export function saintIntent(point: PlanarPoint): PlanarPoint {
 }
 /** Saint Pierre stamps the insect at his desk; players sign their papers themselves. */
 function serveDesk(
-  a: Arena,
+  arena: Arena,
   bodies: readonly WalkBody[],
   now: number,
   ms: number,
   owned: (body: WalkBody) => boolean,
 ): void {
-  a.desk = occupant(a, bodies)?.id ?? null;
+  arena.desk = occupant(arena, bodies)?.id ?? null;
   for (const body of bodies) {
-    if (owned(body) && body.kind === 'enemy' && body.id === a.desk) {
+    if (owned(body) && body.kind === 'enemy' && body.id === arena.desk) {
       body.served += ms;
       if (body.served >= INSECT_SERVICE_MS) {
         body.gone = true;
-        a.desk = null;
-        a.events.push({ id: ++a.eventSeq, at: now, kind: 'stamp', target: body.id, x: 0, z: -1 });
-        if (a.events.length > 24) a.events.shift();
+        arena.desk = null;
+        arena.events.push({
+          id: ++arena.eventSeq,
+          at: now,
+          kind: 'stamp',
+          target: body.id,
+          x: 0,
+          z: -1,
+        });
+        if (arena.events.length > 24) arena.events.shift();
       }
     } else body.served = 0;
   }
@@ -327,24 +334,24 @@ export const PURGATORY_RULES: WalkRules = Object.freeze({
   passes: (body: WalkBody, obstacle: ArenaObstacle): boolean =>
     !!(obstacle.vip && (body.vip || body.enemyType === 'saint')),
   afterStep(
-    a: Arena,
+    arena: Arena,
     bodies: readonly WalkBody[],
     now: number,
     ms: number,
     owned: (body: WalkBody) => boolean,
   ): void {
     placeSouls(bodies);
-    serveDesk(a, bodies, now, ms, owned);
+    serveDesk(arena, bodies, now, ms, owned);
   },
 });
 
 export function advancePurgatory(
   world: GameWorld,
-  a: Arena,
+  arena: Arena,
   to: number,
   owner: WalkEntity = null,
 ): Arena {
-  return advanceArena(world, a, to, PURGATORY_RULES, owner);
+  return advanceArena(world, arena, to, PURGATORY_RULES, owner);
 }
 
 // ---------------------------------------------------------------- wire
@@ -357,7 +364,7 @@ export type ArenaWire = ArenaSnapshot & { queue?: QueueRow[] };
  * The purgatory for a snapshot: the queue's souls (which stand where a formula puts them) as
  * rows of seven numbers or words instead of whole bodies, so that a long queue stays cheap.
  */
-export function queueView(world: GameWorld, a: Arena): ArenaWire {
+export function queueView(world: GameWorld, arena: Arena): ArenaWire {
   const bodies: WalkBodyView[] = [],
     queue: QueueRow[] = [];
   for (const body of walkersOf(world, InPurgatory))
@@ -372,7 +379,7 @@ export function queueView(world: GameWorld, a: Arena): ArenaWire {
         body.served,
       ]);
     else bodies.push(bodyView(body));
-  return { ...a, bodies, queue };
+  return { ...arena, bodies, queue };
 }
 /** The queue's rows as bodies (their places are set once they are walkers). */
 function queueBodies(queue: readonly QueueRow[], time: number): WalkBodyView[] {

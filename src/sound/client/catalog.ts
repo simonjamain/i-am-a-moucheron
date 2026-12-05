@@ -13,7 +13,7 @@ export interface LoopParams {
   level: number;
 }
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 // One buffer per sound and per context, synthesised on first use.
 const buffers = new WeakMap<BaseAudioContext, Map<SoundKind, AudioBuffer>>();
@@ -56,15 +56,15 @@ function loop(kind: LoopKind): SoundDef<LoopParams> {
         sources: [source],
         update({ rate, level: gain }) {
           const now = ctx.currentTime,
-            r = clamp(Number(rate) || 1, 0.35, 3),
-            g = Math.max(0, Number(gain) || 0);
+            playbackRate = clamp(Number(rate) || 1, 0.35, 3),
+            clampedGain = Math.max(0, Number(gain) || 0);
           if (first) {
-            source.playbackRate.setValueAtTime(r, now);
-            level.gain.setValueAtTime(g, now);
+            source.playbackRate.setValueAtTime(playbackRate, now);
+            level.gain.setValueAtTime(clampedGain, now);
             first = false;
           } else {
-            source.playbackRate.setTargetAtTime(r, now, 0.08);
-            level.gain.setTargetAtTime(g, now, 0.05);
+            source.playbackRate.setTargetAtTime(playbackRate, now, 0.08);
+            level.gain.setTargetAtTime(clampedGain, now, 0.05);
           }
         },
       };

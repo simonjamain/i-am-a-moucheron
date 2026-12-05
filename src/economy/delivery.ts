@@ -86,15 +86,16 @@ export function deliveryStart(
     const radius =
       Math.max(VEHICLES[carrier.type].span, VEHICLES[carrier.type].length) * ACTOR_UNIT +
       spacing * Math.sqrt(slot + 1);
-    const d: Delivery = {
+    const delivery: Delivery = {
       item,
       x: carrier.state.p[0] + Math.cos(angle) * radius,
       y: Math.max(carrier.state.p[1], 0) + MAP.metres(8),
       z: carrier.state.p[2] + Math.sin(angle) * radius,
     };
-    if (Math.abs(d.x) > 4 || Math.abs(d.z) > 3.4) continue;
-    if (occupied.some((s) => Math.hypot(s.x - d.x, s.z - d.z) < spacing)) continue;
-    if (deliveryLanding(d, ground, occupied)) return d;
+    if (Math.abs(delivery.x) > 4 || Math.abs(delivery.z) > 3.4) continue;
+    if (occupied.some((other) => Math.hypot(other.x - delivery.x, other.z - delivery.z) < spacing))
+      continue;
+    if (deliveryLanding(delivery, ground, occupied)) return delivery;
   }
   return null;
 }

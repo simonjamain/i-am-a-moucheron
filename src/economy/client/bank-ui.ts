@@ -106,25 +106,25 @@ export class BankUI {
     this.canvas = root.querySelector('canvas')!;
     this.ink = this.canvas.getContext('2d')!;
     root.querySelector<HTMLButtonElement>('[data-bank-close]')!.onclick = () => this.close();
-    this.canvas.onpointerdown = (e: PointerEvent) => {
-      e.preventDefault();
+    this.canvas.onpointerdown = (event: PointerEvent) => {
+      event.preventDefault();
       if (this.busy || this.pointer !== null || !this.selection) return;
       if (!this.canSign()) {
         this.status.textContent = 'Cochez la reconnaissance de dette avant de signer.';
         return;
       }
-      this.pointer = e.pointerId;
-      this.canvas.setPointerCapture?.(e.pointerId);
-      this.points = [this.point(e)];
+      this.pointer = event.pointerId;
+      this.canvas.setPointerCapture?.(event.pointerId);
+      this.points = [this.point(event)];
     };
-    this.canvas.onpointermove = (e: PointerEvent) => {
-      if (this.pointer !== e.pointerId) return;
-      this.points.push(this.point(e));
+    this.canvas.onpointermove = (event: PointerEvent) => {
+      if (this.pointer !== event.pointerId) return;
+      this.points.push(this.point(event));
       this.draw();
     };
-    this.canvas.onpointerup = (e: PointerEvent) => {
-      if (this.pointer !== e.pointerId) return;
-      this.points.push(this.point(e));
+    this.canvas.onpointerup = (event: PointerEvent) => {
+      if (this.pointer !== event.pointerId) return;
+      this.points.push(this.point(event));
       this.pointer = null;
       this.draw();
       let length = 0;
@@ -141,11 +141,11 @@ export class BankUI {
       this.pointer = null;
     };
   }
-  point(e: PointerEvent): InkPoint {
-    const r = this.canvas.getBoundingClientRect();
+  point(event: PointerEvent): InkPoint {
+    const rect = this.canvas.getBoundingClientRect();
     return [
-      Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
-      Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)),
+      Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
     ];
   }
   clear() {
@@ -163,21 +163,25 @@ export class BankUI {
     ink.strokeStyle = '#183832';
     ink.lineWidth = 3;
     ink.lineCap = 'round';
-    this.points.forEach(([x, y], i) =>
-      ink[i ? 'lineTo' : 'moveTo'](x * this.canvas.width, y * this.canvas.height),
+    this.points.forEach(([x, y], pointIndex) =>
+      ink[pointIndex ? 'lineTo' : 'moveTo'](x * this.canvas.width, y * this.canvas.height),
     );
     ink.stroke();
     if (this.points.length > 300)
-      this.points = this.points.filter((point, i, a) => i % 2 === 0 || i === a.length - 1);
+      this.points = this.points.filter(
+        (point, pointIndex, points) => pointIndex % 2 === 0 || pointIndex === points.length - 1,
+      );
   }
   balance() {
     return Math.round((this.snapshot()?.dollars ?? 0) * 100);
   }
   selected() {
-    const s = this.selection;
+    const selection = this.selection;
     return (
-      s &&
-      this.snapshot()?.bank?.slots.find((slot) => slot.slot === s.slot && slot.serial === s.serial)
+      selection &&
+      this.snapshot()?.bank?.slots.find(
+        (slot) => slot.slot === selection.slot && slot.serial === selection.serial,
+      )
     );
   }
   canSign() {
@@ -264,9 +268,9 @@ export class BankUI {
     card.setAttribute?.('aria-disabled', String(unavailable || this.busy));
     card.tabIndex = 0;
     card.onclick = () => this.select(loan);
-    card.onkeydown = (e: KeyboardEvent) => {
-      if (e.key !== ' ' && e.key !== 'Enter') return;
-      e.preventDefault();
+    card.onkeydown = (event: KeyboardEvent) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
       this.select(loan);
     };
     const head = this.element('div', '', card, 'couponHead');

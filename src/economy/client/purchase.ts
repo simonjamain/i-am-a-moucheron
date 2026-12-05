@@ -61,24 +61,24 @@ export function createPurchase(ctx: PurchaseContext) {
     if (!box) return;
     box.replaceChildren(
       ...LAYOUTS.map((layout) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String(layout.id === activeLayout().id));
-        b.title = `${layout.name} : ${layout.summary}`;
-        b.setAttribute('aria-label', layout.name);
-        b.innerHTML = layoutThumbnail(layout);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.setAttribute('aria-checked', String(layout.id === activeLayout().id));
+        button.title = `${layout.name} : ${layout.summary}`;
+        button.setAttribute('aria-label', layout.name);
+        button.innerHTML = layoutThumbnail(layout);
         const name = document.createElement('span');
         name.textContent = layout.name;
-        b.append(name);
-        b.addEventListener('click', () => {
+        button.append(name);
+        button.addEventListener('click', () => {
           ctx.applyLayout(layout.id);
           try {
             localStorage.setItem('moucheron-plan', layout.id);
           } catch {}
           renderPlanPicker();
         });
-        return b;
+        return button;
       }),
     );
   }
@@ -108,11 +108,11 @@ export function createPurchase(ctx: PurchaseContext) {
     ctx.ink.clearRect(0, 0, ctx.sig.width, ctx.sig.height);
     ctx.$<HTMLButtonElement>('signSubmit').disabled = true;
   }
-  function signaturePoint(e: PointerEvent): [x: number, y: number] {
-    const r = ctx.sig.getBoundingClientRect();
+  function signaturePoint(event: PointerEvent): [x: number, y: number] {
+    const rect = ctx.sig.getBoundingClientRect();
     return [
-      THREE.MathUtils.clamp((e.clientX - r.left) / r.width, 0, 1),
-      THREE.MathUtils.clamp((e.clientY - r.top) / r.height, 0, 1),
+      THREE.MathUtils.clamp((event.clientX - rect.left) / rect.width, 0, 1),
+      THREE.MathUtils.clamp((event.clientY - rect.top) / rect.height, 0, 1),
     ];
   }
   function redrawInk() {
@@ -127,17 +127,17 @@ export function createPurchase(ctx: PurchaseContext) {
       signaturePointIndex < ctx.signaturePoints.length;
       signaturePointIndex++
     ) {
-      const p = ctx.signaturePoints[signaturePointIndex],
-        x = p[0] * ctx.sig.width,
-        y = p[1] * ctx.sig.height;
-      if (!p[2]) ctx.ink.moveTo(x, y);
+      const point = ctx.signaturePoints[signaturePointIndex],
+        x = point[0] * ctx.sig.width,
+        y = point[1] * ctx.sig.height;
+      if (!point[2]) ctx.ink.moveTo(x, y);
       else {
         const previous = ctx.signaturePoints[signaturePointIndex - 1];
         ctx.ink.quadraticCurveTo(
           previous[0] * ctx.sig.width,
           previous[1] * ctx.sig.height,
-          (previous[0] + p[0]) * 0.5 * ctx.sig.width,
-          (previous[1] + p[1]) * 0.5 * ctx.sig.height,
+          (previous[0] + point[0]) * 0.5 * ctx.sig.width,
+          (previous[1] + point[1]) * 0.5 * ctx.sig.height,
         );
       }
     }

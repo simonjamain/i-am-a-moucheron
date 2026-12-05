@@ -38,7 +38,7 @@ export interface ServicedStructure extends Readonly<GroundStructure> {
   setAmmo(ammo: number): void;
 }
 interface ServiceSource {
-  p: readonly number[];
+  position: readonly number[];
   radius: number;
 }
 interface ServiceNeed {
@@ -80,23 +80,28 @@ function serviceSources(
   return [
     ...installations
       .filter((installation) => installation.kind === 'refuel')
-      .map((s) => ({ p: [s.x, s.y, s.z], radius: SERVICE_RADIUS })),
+      .map((installation) => ({
+        position: [installation.x, installation.y, installation.z],
+        radius: SERVICE_RADIUS,
+      })),
     ...fleet
-      .filter((s) => isSupportVehicle(s.type) && s.state.hp > 0)
-      .map((s) => ({ p: s.state.p, radius: CASTOR_SERVICE_RADIUS })),
+      .filter((vehicle) => isSupportVehicle(vehicle.type) && vehicle.state.hp > 0)
+      .map((vehicle) => ({ position: vehicle.state.p, radius: CASTOR_SERVICE_RADIUS })),
   ];
 }
 
 export function withinService(
-  v: ServicedVehicle,
+  vehicle: ServicedVehicle,
   installations: readonly Installation[],
   fleet: readonly ServicedVehicle[] = [],
 ): boolean {
-  if (v.state.hp <= 0) return false;
-  if (isSupportVehicle(v.type)) return true;
+  if (vehicle.state.hp <= 0) return false;
+  if (isSupportVehicle(vehicle.type)) return true;
   const sources = serviceSources(installations, fleet);
   return sources.some(
-    ({ p, radius }) => Math.hypot(...v.state.p.map((n, i) => n - p[i])) <= radius,
+    ({ position, radius }) =>
+      Math.hypot(...vehicle.state.p.map((coordinate, axis) => coordinate - position[axis])) <=
+      radius,
   );
 }
 
@@ -106,7 +111,7 @@ export function fairServiceShares(needs: readonly number[], dollars: number): nu
   let budget = Math.max(0, Number.isFinite(dollars) ? dollars : 0);
   let active = needs
     .map((cost, index) => ({ cost: Math.max(0, cost), index }))
-    .filter((v) => v.cost > 0);
+    .filter((need) => need.cost > 0);
   while (active.length && budget > 1e-10) {
     const share = budget / active.length;
     const small = active.filter(({ cost, index }) => cost - shares[index] <= share);
@@ -137,26 +142,37 @@ export function advancePaidService(
 ): PaidServiceResult {
   const dt = Math.max(0, Math.min(5, Number.isFinite(seconds) ? seconds : 0));
   const jobs: ServiceJob[] = [];
-  for (const v of fleet) {
-    v.supplies.servicing = withinService(v, installations, fleet);
-    if (!v.supplies.servicing || !dt) continue;
+  for (const vehicle of fleet) {
+    vehicle.supplies.servicing = withinService(vehicle, installations, fleet);
+    if (!vehicle.supplies.servicing || !dt) continue;
     const needs: ServiceNeed[] = [];
     const maxHP =
-      (VEHICLES as Record<string, { maxHP?: number } | undefined>)[v.type]?.maxHP || 100;
-    const hp = Math.min(Math.max(0, maxHP - v.state.hp), maxHP * dt * 0.1);
-    if (hp > 0) needs.push({ cost: hp * SERVICE_RATES.hp, apply: (f) => (v.state.hp += hp * f) });
+      (VEHICLES as Record<string, { maxHP?: number } | undefined>)[vehicle.type]?.maxHP || 100;
+    const hp = Math.min(Math.max(0, maxHP - vehicle.state.hp), maxHP * dt * 0.1);
+    if (hp > 0)
+      needs.push({
+        cost: hp * SERVICE_RATES.hp,
+        apply: (fraction) => (vehicle.state.hp += hp * fraction),
+      });
     for (const key of ['engine', 'wing'] as const) {
-      if (!Number.isFinite(v.state[key])) continue;
-      const change = Math.min(Math.max(0, 1 - v.state[key]!), dt * 0.1);
-      if (change > 0) needs.push({ cost: change, apply: (f) => (v.state[key]! += change * f) });
+      if (!Number.isFinite(vehicle.state[key])) continue;
+      const change = Math.min(Math.max(0, 1 - vehicle.state[key]!), dt * 0.1);
+      if (change > 0)
+        needs.push({
+          cost: change,
+          apply: (fraction) => (vehicle.state[key]! += change * fraction),
+        });
     }
     const cap = FUEL_SECONDS * (balance.fuel ?? 1);
-    const fuel = Math.min(Math.max(0, cap - v.supplies.fuel), (cap * dt) / SERVICE_SECONDS);
+    const fuel = Math.min(Math.max(0, cap - vehicle.supplies.fuel), (cap * dt) / SERVICE_SECONDS);
     if (fuel > 0)
-      needs.push({ cost: fuel * SERVICE_RATES.fuel, apply: (f) => (v.supplies.fuel += fuel * f) });
-    for (const [key, current] of Object.entries(v.supplies.ammo || {})) {
+      needs.push({
+        cost: fuel * SERVICE_RATES.fuel,
+        apply: (fraction) => (vehicle.supplies.fuel += fuel * fraction),
+      });
+    for (const [key, current] of Object.entries(vehicle.supplies.ammo || {})) {
       const capAmmo = ammoCapacity(
-        v.type,
+        vehicle.type,
         key,
         balance.ammo === undefined ? null : (balance as SupplyBalance),
       );
@@ -164,11 +180,11 @@ export function advancePaidService(
       if (amount > 0)
         needs.push({
           cost: amount * ammoServiceRate(key),
-          apply: (f) => (v.supplies.ammo[key] += amount * f),
+          apply: (fraction) => (vehicle.supplies.ammo[key] += amount * fraction),
         });
     }
-    const cost = needs.reduce((sum, n) => sum + n.cost, 0);
-    if (cost > 0) jobs.push({ needs, cost, mark: () => v.supplies.revision++ });
+    const cost = needs.reduce((sum, need) => sum + need.cost, 0);
+    if (cost > 0) jobs.push({ needs, cost, mark: () => vehicle.supplies.revision++ });
   }
   // Fixed DCA guns also compete for the same budget; no remote top-ups.
   // A shell requires a real supply source near the fixed emplacement.
@@ -191,7 +207,8 @@ export function advancePaidService(
         continue;
       if (
         !sources.some(
-          ({ p, radius }) => Math.hypot(gun.x - p[0], gun.y - p[1], gun.z - p[2]) <= radius,
+          ({ position, radius }) =>
+            Math.hypot(gun.x - position[0], gun.y - position[1], gun.z - position[2]) <= radius,
         )
       )
         continue;
@@ -222,14 +239,17 @@ export function advancePaidService(
       )
         continue;
       if (
-        !sources.some(({ p, radius }) =>
+        !sources.some(({ position, radius }) =>
           isTurret(wall.kind) || wall.kind === 'antitank'
             ? Math.hypot(
-                wall.position![0] - p[0],
-                p[1] - levelOf(wall) - 0.025,
-                wall.position![1] - p[2],
+                wall.position![0] - position[0],
+                position[1] - levelOf(wall) - 0.025,
+                wall.position![1] - position[2],
               ) <= radius
-            : Math.hypot(distanceToSegment([p[0], p[2]], wall.a!, wall.b!), p[1] - 0.01) <= radius,
+            : Math.hypot(
+                distanceToSegment([position[0], position[2]], wall.a!, wall.b!),
+                position[1] - 0.01,
+              ) <= radius,
         )
       )
         continue;
@@ -252,11 +272,11 @@ export function advancePaidService(
       if (sentry.ammo! >= capacity) continue;
       if (
         !sources.some(
-          ({ p, radius }) =>
+          ({ position, radius }) =>
             Math.hypot(
-              sentry.position![0] - p[0],
-              p[1] - levelOf(sentry) - 0.025,
-              sentry.position![1] - p[2],
+              sentry.position![0] - position[0],
+              position[1] - levelOf(sentry) - 0.025,
+              sentry.position![1] - position[2],
             ) <= radius,
         )
       )

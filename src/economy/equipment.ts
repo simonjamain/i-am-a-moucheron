@@ -210,9 +210,9 @@ export interface FootprintQuery {
 /** What a placement needs from the solids (SolidQuery, src/engine/physics/solid-query.ts). */
 export interface PlacementGround {
   /** Flat tops carrying the whole footprint, highest first. */
-  supports(q: FootprintQuery, up: number, down: number): number[];
+  supports(query: FootprintQuery, up: number, down: number): number[];
   /** True when nothing stands in the headroom above `y`. */
-  clear(q: FootprintQuery, y: number): boolean;
+  clear(query: FootprintQuery, y: number): boolean;
 }
 export function supportedPlacement(
   point: PlacementPoint,
@@ -254,16 +254,16 @@ export function supportedPlacement(
     if (
       blocked ||
       occupied.some(
-        (s) =>
-          Math.abs(s.y - y) < height &&
-          Math.hypot(s.x - point.x, s.z - point.z) <
-            (s.clearance
-              ? s.clearance + rx
-              : kind === 'refuel' || s.kind === 'refuel'
+        (other) =>
+          Math.abs(other.y - y) < height &&
+          Math.hypot(other.x - point.x, other.z - point.z) <
+            (other.clearance
+              ? other.clearance + rx
+              : kind === 'refuel' || other.kind === 'refuel'
                 ? MAP.metres(6.3) + rx
                 : Math.max(
                     MAP.metres(5),
-                    rx + MAP.metres(FIXED_DCA_BY_KEY[s.kind ?? '']?.clearance ?? 0),
+                    rx + MAP.metres(FIXED_DCA_BY_KEY[other.kind ?? '']?.clearance ?? 0),
                   )),
       )
     )
@@ -296,8 +296,8 @@ export interface PurchaseSnapshot {
 }
 export function purchaseCount(snapshot: PurchaseSnapshot, kind: string): number {
   return (
-    (snapshot.equipment || []).filter((e) => e.kind === kind && !e.free).length +
-    (snapshot.deliveries || []).filter((d) => d.item === kind).length +
+    (snapshot.equipment || []).filter((station) => station.kind === kind && !station.free).length +
+    (snapshot.deliveries || []).filter((delivery) => delivery.item === kind).length +
     (snapshot.pendingInstallations?.[kind] || 0)
   );
 }

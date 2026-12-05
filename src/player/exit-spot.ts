@@ -12,9 +12,9 @@ import type { XYZ } from '../common/types.ts';
 /** The decor's standing queries (office-collision.ts `DecorCollision`). */
 export interface ExitDecor {
   /** Height of a flat decor surface under the footprint (just below `q.y`), or null. */
-  surface(q: FootprintQuery): number | null;
+  surface(query: FootprintQuery): number | null;
   /** True when no decor lies in the footprint's headroom above `y`. */
-  clear(q: FootprintQuery, y: number): boolean;
+  clear(query: FootprintQuery, y: number): boolean;
 }
 export interface ExitSpot extends XYZ {
   /** A person can stand there; false: nothing free was found, the door is returned as it was. */
@@ -45,9 +45,15 @@ export function exitSpot(
     radius = MAP.metres(WALKER_RADIUS * BODY_MARGIN),
     height = MAP.metres(PERSON_HEIGHT);
   // The vehicle's own footprint (across and along the hull, from its attitude): not a place to stand.
-  const q = vehicle.state.q,
-    right = [1 - 2 * (q[1] * q[1] + q[2] * q[2]), 2 * (q[0] * q[2] - q[3] * q[1])],
-    back = [2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])],
+  const quaternion = vehicle.state.q,
+    right = [
+      1 - 2 * (quaternion[1] * quaternion[1] + quaternion[2] * quaternion[2]),
+      2 * (quaternion[0] * quaternion[2] - quaternion[3] * quaternion[1]),
+    ],
+    back = [
+      2 * (quaternion[0] * quaternion[2] + quaternion[3] * quaternion[1]),
+      1 - 2 * (quaternion[0] * quaternion[0] + quaternion[1] * quaternion[1]),
+    ],
     profile = VEHICLES[vehicle.type],
     halfSpan = MAP.metres(profile.span / 2) + radius,
     halfLength = MAP.metres(profile.length / 2) + radius;

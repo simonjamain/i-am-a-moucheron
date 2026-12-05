@@ -1079,10 +1079,10 @@ export const CONTRACTS: Record<string, ContractDoc[][]> = {
 // The ventral station has its own boarding and transfer forms.
 for (const context of ['boarding', 'change', 'exchange-request', 'exchange-accept'])
   CONTRACTS[context + ':ventral'] = CONTRACTS[context + ':dorsal'].map((variants, index) =>
-    variants.map((doc, n) => ({
+    variants.map((doc, variantIndex) => ({
       ...doc,
       title: doc.title.replace(/mitrailleur dorsal/gi, 'mitrailleur ventral'),
-      code: 'VENTRAL-' + context + '-' + index + '-' + n,
+      code: 'VENTRAL-' + context + '-' + index + '-' + variantIndex,
       text:
         doc.text.replace(/dorsale/gi, 'ventrale').replace(/dorsal/gi, 'ventral') +
         '\n\nLe poste ventral couvre le dessous de l’appareil. Ses munitions et sa signature restent indépendantes des autres postes.',
@@ -1098,10 +1098,10 @@ for (const [seat, role] of [
     const original = CONTRACTS[context + ':dorsal'];
     if (original)
       CONTRACTS[context + ':' + seat] = original.map((variants, index) =>
-        variants.map((doc, n) => ({
+        variants.map((doc, variantIndex) => ({
           ...doc,
           title: doc.title.replace(/mitrailleur dorsal/gi, role),
-          code: 'TANK-' + seat + '-' + context + '-' + index + '-' + n,
+          code: 'TANK-' + seat + '-' + context + '-' + index + '-' + variantIndex,
           text:
             doc.text.replace(/mitrailleur dorsal/gi, role) +
             '\n\nLe char ne reconnaît pas les priorités à droite. Le signataire reconnaît en revanche la réserve limitée de chaque arme et le droit des deux autres postes à fonctionner sans son autorisation.',
@@ -1119,10 +1119,10 @@ for (const [type, seat, role] of [
   for (const context of ['boarding', 'change', 'exchange-request', 'exchange-accept'])
     CONTRACTS[context + ':' + type + '-' + seat] = CONTRACTS[context + ':dorsal'].map(
       (variants, index) =>
-        variants.map((doc, n) => ({
+        variants.map((doc, variantIndex) => ({
           ...doc,
           title: doc.title.replace(/mitrailleur dorsal/gi, role),
-          code: type + '-' + seat + '-' + context + '-' + index + '-' + n,
+          code: type + '-' + seat + '-' + context + '-' + index + '-' + variantIndex,
           text:
             doc.text.replace(/mitrailleur dorsal/gi, role) +
             '\n\nLe bureau rappelle que changer de poste exige une signature, et ne transfère aucune arme au voisin. La pénurie de munitions ne constitue pas un cas de force administrative.',
@@ -1179,10 +1179,10 @@ for (const [kind, forms] of Object.entries(FORTIFICATION_FORMS))
       ['fire', 'Autorisation de tir'],
     ] as const
   ).map(([form, title], index) =>
-    forms.clauses.flatMap((clause, c) =>
-      FORTIFICATION_CLOSINGS.map((closing, k) => ({
+    forms.clauses.flatMap((clause, clauseIndex) =>
+      FORTIFICATION_CLOSINGS.map((closing, closingIndex) => ({
         title: title + ' · ' + forms.name,
-        code: 'EQUIPMENT–' + (index + 1) + '-' + kind + '-' + (c * 2 + k),
+        code: 'EQUIPMENT–' + (index + 1) + '-' + kind + '-' + (clauseIndex * 2 + closingIndex),
         text: forms[form] + '\n\n' + clause + '\n\n' + closing,
       })),
     ),
@@ -1224,7 +1224,9 @@ export class ContractBook {
     const choices = CONTRACTS[key]?.[index];
     if (!choices) throw Error('Contrat inconnu: ' + key + ':' + index);
     const previous = this.last.get(key + ':' + index),
-      eligible = choices.map((choice, i) => i).filter((i) => i !== previous);
+      eligible = choices
+        .map((choice, choiceIndex) => choiceIndex)
+        .filter((candidateIndex) => candidateIndex !== previous);
     const pick =
       eligible[Math.min(eligible.length - 1, Math.floor(this.random() * eligible.length))];
     this.last.set(key + ':' + index, pick);

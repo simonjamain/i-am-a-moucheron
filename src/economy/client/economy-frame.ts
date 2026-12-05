@@ -188,13 +188,13 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       } else {
         context = 'boarding';
         index = pilot?.board_paper || 0;
-        const v = ctx.snap.vehicles?.find(
+        const selectedVehicle = ctx.snap.vehicles?.find(
           (vehicle) => vehicle.id === ctx.localPlayer.selectedVehicle,
         );
         eligible =
           ctx.boardingOpen &&
-          !!v &&
-          vehicleAccess(baseWorld(ctx.selfBase() || { x: 1e6, z: 1e6 }), v);
+          !!selectedVehicle &&
+          vehicleAccess(baseWorld(ctx.selfBase() || { x: 1e6, z: 1e6 }), selectedVehicle);
       }
     }
     if (ctx.boardingBusy && ctx.paperSubmission) {
@@ -398,8 +398,8 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
         ctx.turrets[turretIndex] = null;
       }
     ctx.stations = next;
-    for (const [i, station] of ctx.stations.entries()) {
-      if (ctx.turrets[i] || station.kind === 'retired') continue;
+    for (const [stationIndex, station] of ctx.stations.entries()) {
+      if (ctx.turrets[stationIndex] || station.kind === 'retired') continue;
       const gun = isFixedDca(station.kind)
         ? makeFixedDca(THREE, { ...station, kind: station.kind })
         : isFortification(station.kind)
@@ -440,7 +440,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       person.visible = false;
       gun.userData.person = person;
       gun.userData.shotAt = 0;
-      ctx.turrets[i] = gun;
+      ctx.turrets[stationIndex] = gun;
     }
   }
   async function chooseEquipment(index: number) {

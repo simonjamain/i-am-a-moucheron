@@ -23,7 +23,7 @@ export interface SwarmSource {
   rate: number;
   score: number;
 }
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /**
  * Group many insects into a few spatial HRTF emitters. Group keys depend only
@@ -49,9 +49,9 @@ export function swarmAudioGroups(
   const cells = new Map<string, Cell>();
   const maximumSquared = maxDistance * maxDistance;
   for (const model of insects.values()) {
-    const p = model?.position;
-    if (model?.visible === false || !p) continue;
-    const { x, y, z } = p;
+    const position = model?.position;
+    if (model?.visible === false || !position) continue;
+    const { x, y, z } = position;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
     const dx = x - listener.x,
       dy = y - listener.y,

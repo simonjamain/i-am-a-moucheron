@@ -16,7 +16,7 @@ export class InteractionTiming {
   records: InteractionRecord[];
   constructor(
     clock: () => number = () => performance.now(),
-    schedule: Schedule = (f) => requestAnimationFrame(f),
+    schedule: Schedule = (callback) => requestAnimationFrame(callback),
   ) {
     this.clock = clock;
     this.schedule = schedule;
