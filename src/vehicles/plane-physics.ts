@@ -1,4 +1,5 @@
 import { scale } from '../engine/vector.ts';
+import { clamp } from '../engine/clamp.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
 import { ACTOR_UNIT, MAP } from '../common/scale.ts';
 import { VEHICLES, type VehicleProfile } from './fleet.ts';
@@ -14,6 +15,7 @@ import {
   type DebugSink,
 } from '../engine/physics/physics-debug.ts';
 import {
+  GRAVITY,
   PhysicsWorld,
   rotate,
   toPhysics,
@@ -33,11 +35,10 @@ import {
 //
 // Scale. The dynamics are written in "reference metres" (what the old stepFlight used:
 // a biplane stalls at 17 m/s and tops at 52 m/s, whatever the miniature ratio) and
-// converted to the physics world, where a reference metre is K physics metres. Lengths,
-// speeds and accelerations all scale by K; time and gravity-in-reference-metres do not,
+// converted to the physics world, where a reference metre is REFERENCE_METRE physics metres. Lengths,
+// speeds and accelerations all scale by REFERENCE_METRE; time and gravity-in-reference-metres do not,
 // so the manoeuvres keep their timing.
-export const K = toPhysics(MAP.metres(1));
-const G = 9.81; // m/s² in reference metres
+export const REFERENCE_METRE = toPhysics(MAP.metres(1));
 
 /** Speed change (reference m/s) of a single contact from which the aircraft is destroyed. */
 export const PLANE_CRASH_IMPACT = 16;
@@ -95,23 +96,23 @@ export interface PlaneControls {
 // Lift coefficient against angle of attack: linear up to the stall, then a drop to a
 // plate-like curve (the wing keeps some lift, far less than before).
 export function liftCoefficient(alpha: number, params: PlaneParams = PLANE_PARAMS): number {
-  const e = alpha + params.zeroLift,
-    a = Math.abs(e),
-    sign = Math.sign(e) || 1,
+  const effective = alpha + params.zeroLift,
+    magnitude = Math.abs(effective),
+    sign = Math.sign(effective) || 1,
     max = params.liftSlope * params.stallAngle;
-  if (a <= params.stallAngle) return params.liftSlope * e;
-  const post = 0.55 * max * Math.abs(Math.sin(2 * Math.min(a, Math.PI / 2))) * 1.25;
-  const blend = Math.min(1, (a - params.stallAngle) / 0.12);
+  if (magnitude <= params.stallAngle) return params.liftSlope * effective;
+  const post = 0.55 * max * Math.abs(Math.sin(2 * Math.min(magnitude, Math.PI / 2))) * 1.25;
+  const blend = Math.min(1, (magnitude - params.stallAngle) / 0.12);
   return sign * (max + (Math.min(post, max) - max) * blend);
 }
 export function dragCoefficient(alpha: number, params: PlaneParams = PLANE_PARAMS): number {
   const cl = liftCoefficient(alpha, params),
-    s = Math.sin(alpha + params.zeroLift);
+    sine = Math.sin(alpha + params.zeroLift);
   const stalled = Math.min(
     1,
     Math.max(0, (Math.abs(alpha + params.zeroLift) - params.stallAngle) / 0.2),
   );
-  return params.dragZero + params.inducedDrag * cl * cl + 0.9 * s * s * stalled;
+  return params.dragZero + params.inducedDrag * cl * cl + 0.9 * sine * sine * stalled;
 }
 
 // Control authority per axis, from the air over the surfaces (quadratic: a surface at
@@ -132,14 +133,13 @@ export function controlAuthority(
   profile?: Partial<VehicleProfile> | null,
   params: PlaneParams = PLANE_PARAMS,
 ): ControlAuthority {
-  const c = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
   const reference = profile?.authoritySpeed ?? 13;
   const wash = engine
-    ? PROPWASH * c(gas, 0, 1) * Math.max(0, 1 - (speed / params.thrustLimit) ** 2)
+    ? PROPWASH * clamp(gas, 0, 1) * Math.max(0, 1 - (speed / params.thrustLimit) ** 2)
     : 0;
   const tail = Math.hypot(speed, wash);
-  const stiff = c(38 / Math.max(speed, 38), 0.55, 1);
-  const surface = (flow: number, full: number): number => c(flow / full, 0, 1) ** 2 * stiff;
+  const stiff = clamp(38 / Math.max(speed, 38), 0.55, 1);
+  const surface = (flow: number, full: number): number => clamp(flow / full, 0, 1) ** 2 * stiff;
   return {
     pitch: surface(tail, reference * 1.5),
     yaw: surface(tail, reference * 1.5),
@@ -161,8 +161,7 @@ interface Gear {
   grip: number;
 }
 /** Reference metres per model unit: one model unit is ACTOR_UNIT world metres. */
-export const MODEL_TO_REF = ACTOR_UNIT / MAP.metres(1);
-const M = MODEL_TO_REF;
+export const MODEL_TO_REFERENCE = ACTOR_UNIT / MAP.metres(1);
 
 // The aircraft, from their models (src/vehicles/aircraft-geometry.ts, measured on the meshes by
 // scripts/measure-aircraft.mjs; model units, x to the right, y up, the nose towards -z).
@@ -199,19 +198,35 @@ export function planeSpec(type: string): PlaneSpec {
   if (!geometry || !profile) throw Error('No plane physics for ' + type);
   const ground = geometry.ground,
     fixed = type === 'fighter';
-  const rest = fixed ? FIGHTER_GEAR.rest : 0.615 * -ground * M,
-    sag = fixed ? FIGHTER_GEAR.sag : 0.0718 * -ground * M;
+  const rest = fixed ? FIGHTER_GEAR.rest : 0.615 * -ground * MODEL_TO_REFERENCE,
+    sag = fixed ? FIGHTER_GEAR.sag : 0.0718 * -ground * MODEL_TO_REFERENCE;
   const [left, right] = geometry.wheels;
   const x = (Math.abs(left.x) + Math.abs(right.x)) / 2,
     z = (left.z + right.z) / 2;
   const gears: Gear[] = [
-    { x: -x * M, y: ground * M + rest, z: z * M, rest, sag, share: 0.4, grip: 1 },
-    { x: x * M, y: ground * M + rest, z: z * M, rest, sag, share: 0.4, grip: 1 },
+    {
+      x: -x * MODEL_TO_REFERENCE,
+      y: ground * MODEL_TO_REFERENCE + rest,
+      z: z * MODEL_TO_REFERENCE,
+      rest,
+      sag,
+      share: 0.4,
+      grip: 1,
+    },
+    {
+      x: x * MODEL_TO_REFERENCE,
+      y: ground * MODEL_TO_REFERENCE + rest,
+      z: z * MODEL_TO_REFERENCE,
+      rest,
+      sag,
+      share: 0.4,
+      grip: 1,
+    },
     // The tail wheel has half the travel of the mains.
     {
       x: 0,
-      y: geometry.tail.y * M + rest / 2,
-      z: geometry.tail.z * M,
+      y: geometry.tail.y * MODEL_TO_REFERENCE + rest / 2,
+      z: geometry.tail.z * MODEL_TO_REFERENCE,
       rest: rest / 2,
       sag: sag / 2,
       share: 0.2,
@@ -237,10 +252,10 @@ export function planeSpec(type: string): PlaneSpec {
     gears,
     parts: geometry.boxes.map((box) => ({
       name: box.name,
-      half: scale(box.half, M),
-      at: scale(box.at, M),
+      half: scale(box.half, MODEL_TO_REFERENCE),
+      at: scale(box.at, MODEL_TO_REFERENCE),
     })),
-    com: scale(geometry.com, M),
+    com: scale(geometry.com, MODEL_TO_REFERENCE),
     size: { span: profile.span, length: profile.length, height: 2.4 * (profile.span / 10.4) },
     sag,
     wheelRadius: (left.r + right.r) / 2,
@@ -282,27 +297,31 @@ export class PlaneRig implements DebugRig {
     this.spec = spec;
     this.params = params;
     this.compression = spec.gears.map(() => 0);
-    this.physics = physics ?? new PhysicsWorld(RAPIER, { gravity: G * K });
+    this.physics = physics ?? new PhysicsWorld(RAPIER, { gravity: GRAVITY * REFERENCE_METRE });
     this.physics.addRoomWalls(LAYOUT_ROOM.x, LAYOUT_ROOM.z, SKY_FLOOR);
-    const m = params.mass,
-      span = spec.size.span * K,
-      length = spec.size.length * K,
-      height = spec.size.height * K;
+    const mass = params.mass,
+      span = spec.size.span * REFERENCE_METRE,
+      length = spec.size.length * REFERENCE_METRE,
+      height = spec.size.height * REFERENCE_METRE;
     this.body = this.physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(0, 3 * K, 0)
+        .setTranslation(0, 3 * REFERENCE_METRE, 0)
         .setCanSleep(canSleep)
         // In a shared world (gravity of the ground vehicles) the aircraft's own gravity is
-        // G in reference metres, that is G·K here.
-        .setGravityScale((G * K) / this.physics.gravity)
+        // GRAVITY in reference metres, that is GRAVITY·REFERENCE_METRE here.
+        .setGravityScale((GRAVITY * REFERENCE_METRE) / this.physics.gravity)
         .setCcdEnabled(true)
         .setAdditionalMassProperties(
-          m,
-          { x: spec.com[0] * K, y: spec.com[1] * K, z: spec.com[2] * K },
+          mass,
           {
-            x: (m * (height * height + length * length)) / 12,
-            y: (m * (span * span + length * length)) / 12,
-            z: (m * (span * span + height * height)) / 12,
+            x: spec.com[0] * REFERENCE_METRE,
+            y: spec.com[1] * REFERENCE_METRE,
+            z: spec.com[2] * REFERENCE_METRE,
+          },
+          {
+            x: (mass * (height * height + length * length)) / 12,
+            y: (mass * (span * span + length * length)) / 12,
+            z: (mass * (span * span + height * height)) / 12,
           },
           { x: 0, y: 0, z: 0, w: 1 },
         ),
@@ -310,8 +329,14 @@ export class PlaneRig implements DebugRig {
     for (const part of spec.parts)
       this.colliders.push(
         this.physics.world.createCollider(
-          RAPIER.ColliderDesc.cuboid(...(scale(part.half, K) as [number, number, number]))
-            .setTranslation(part.at[0] * K, part.at[1] * K, part.at[2] * K)
+          RAPIER.ColliderDesc.cuboid(
+            ...(scale(part.half, REFERENCE_METRE) as [number, number, number]),
+          )
+            .setTranslation(
+              part.at[0] * REFERENCE_METRE,
+              part.at[1] * REFERENCE_METRE,
+              part.at[2] * REFERENCE_METRE,
+            )
             .setDensity(0)
             .setFriction(0.5)
             .setRestitution(0.05),
@@ -322,21 +347,30 @@ export class PlaneRig implements DebugRig {
 
   /** Puts the body where the game has the aircraft (a new flight, a teleport). */
   adopt(state: PlaneState): void {
-    const p = state.p.map(toPhysics),
+    const position = state.p.map(toPhysics),
       last = this.pose;
-    const q = state.q;
+    const orientation = state.q;
     if (
       last &&
-      Math.hypot(p[0] - last.p[0], p[1] - last.p[1], p[2] - last.p[2]) < 1e-3 &&
-      Math.abs(q[0] * last.q[0] + q[1] * last.q[1] + q[2] * last.q[2] + q[3] * last.q[3]) > 0.9999
+      Math.hypot(position[0] - last.p[0], position[1] - last.p[1], position[2] - last.p[2]) <
+        1e-3 &&
+      Math.abs(
+        orientation[0] * last.q[0] +
+          orientation[1] * last.q[1] +
+          orientation[2] * last.q[2] +
+          orientation[3] * last.q[3],
+      ) > 0.9999
     )
       return;
-    this.body.setTranslation({ x: p[0], y: p[1], z: p[2] }, true);
-    this.body.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }, true);
-    const v = state.v.map((x) => toPhysics(x));
-    this.body.setLinvel({ x: v[0], y: v[1], z: v[2] }, true);
-    const w = state.omega ?? [0, 0, 0];
-    this.body.setAngvel({ x: w[0], y: w[1], z: w[2] }, true);
+    this.body.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
+    this.body.setRotation(
+      { x: orientation[0], y: orientation[1], z: orientation[2], w: orientation[3] },
+      true,
+    );
+    const velocity = state.v.map((x) => toPhysics(x));
+    this.body.setLinvel({ x: velocity[0], y: velocity[1], z: velocity[2] }, true);
+    const spin = state.omega ?? [0, 0, 0];
+    this.body.setAngvel({ x: spin[0], y: spin[1], z: spin[2] }, true);
   }
 
   step(
@@ -348,33 +382,36 @@ export class PlaneRig implements DebugRig {
   ): void {
     this.adopt(state);
     this.physics.sync(colliders);
-    const n = Math.max(1, Math.ceil(deltaSeconds * 120)),
-      h = deltaSeconds / n;
+    const steps = Math.max(1, Math.ceil(deltaSeconds * 120)),
+      stepSeconds = deltaSeconds / steps;
     let impact = 0,
       grounded = false;
-    for (let i = 0; i < n; i++) {
-      grounded = this.forces(state, controls, h, profile).grounded;
-      this.physics.step(h);
+    for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
+      grounded = this.forces(state, controls, stepSeconds, profile).grounded;
+      this.physics.step(stepSeconds);
       impact = Math.max(impact, this.impact());
     }
-    const p = this.body.translation(),
-      q = this.body.rotation(),
-      v = this.body.linvel(),
-      w = this.body.angvel();
-    state.p = [toWorld(p.x), toWorld(p.y), toWorld(p.z)];
-    state.q = [q.x, q.y, q.z, q.w];
-    state.v = [toWorld(v.x), toWorld(v.y), toWorld(v.z)];
-    state.omega = [w.x, w.y, w.z];
+    const position = this.body.translation(),
+      rotation = this.body.rotation(),
+      velocity = this.body.linvel(),
+      spin = this.body.angvel();
+    state.p = [toWorld(position.x), toWorld(position.y), toWorld(position.z)];
+    state.q = [rotation.x, rotation.y, rotation.z, rotation.w];
+    state.v = [toWorld(velocity.x), toWorld(velocity.y), toWorld(velocity.z)];
+    state.omega = [spin.x, spin.y, spin.z];
     state.landed = grounded;
     state.impact = impact;
-    this.pose = { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w] };
+    this.pose = {
+      p: [position.x, position.y, position.z],
+      q: [rotation.x, rotation.y, rotation.z, rotation.w],
+    };
   }
 
   /** Debug view (physics-debug.ts): colliders, gear springs and the main forces. */
   debugDraw(sink: DebugSink): void {
-    const weight = this.params.mass * G * K,
-      p = this.body.translation(),
-      at = [p.x, p.y, p.z],
+    const weight = this.params.mass * GRAVITY * REFERENCE_METRE,
+      position = this.body.translation(),
+      at = [position.x, position.y, position.z],
       arrowScale = 1 / weight;
     drawColliders(this.physics.world, [this.body], sink);
     for (const gear of this.debug.gear) {
@@ -389,8 +426,8 @@ export class PlaneRig implements DebugRig {
     arrow(sink, at, this.debug.drag, arrowScale, DEBUG_COLORS.drag);
     arrow(sink, at, this.debug.thrust, arrowScale, DEBUG_COLORS.thrust);
     arrow(sink, at, [0, -weight, 0], arrowScale, DEBUG_COLORS.gravity);
-    const v = this.body.linvel();
-    arrow(sink, at, [v.x, v.y, v.z], 0.1, DEBUG_COLORS.velocity);
+    const velocity = this.body.linvel();
+    arrow(sink, at, [velocity.x, velocity.y, velocity.z], 0.1, DEBUG_COLORS.velocity);
     cross(sink, at, 0.06, DEBUG_COLORS.centre);
   }
 
@@ -413,15 +450,19 @@ export class PlaneRig implements DebugRig {
   ): { grounded: boolean } {
     const body = this.body,
       params = this.params,
-      m = params.mass;
+      mass = params.mass;
     if (parked && body.isSleeping()) return { grounded: true };
-    const q = body.rotation(),
-      p = body.translation(),
+    const rotation = body.rotation(),
+      position = body.translation(),
       vp = body.linvel(),
       wp = body.angvel();
-    const inverse = { x: -q.x, y: -q.y, z: -q.z, w: q.w };
+    const inverse = { x: -rotation.x, y: -rotation.y, z: -rotation.z, w: rotation.w };
     // Velocity in reference metres per second, in the body frame (x right, y up, -z ahead).
-    const vRef = { x: vp.x / K, y: vp.y / K, z: vp.z / K };
+    const vRef = {
+      x: vp.x / REFERENCE_METRE,
+      y: vp.y / REFERENCE_METRE,
+      z: vp.z / REFERENCE_METRE,
+    };
     const local = rotate(inverse, vRef);
     const speed = Math.hypot(local.x, local.y, local.z);
     const gas = state.gas ?? 0,
@@ -441,7 +482,7 @@ export class PlaneRig implements DebugRig {
       alpha = Math.atan2(-local.y, -local.z);
       beta = Math.atan2(local.x, -local.z);
       const dynamic =
-        (G * (speed / params.stallSpeed) ** 2) / (params.liftSlope * params.stallAngle);
+        (GRAVITY * (speed / params.stallSpeed) ** 2) / (params.liftSlope * params.stallAngle);
       const cl = liftCoefficient(alpha, params),
         cd = dragCoefficient(alpha, params);
       // Lift is perpendicular to the flow in the symmetry plane; drag opposes the flow.
@@ -468,16 +509,24 @@ export class PlaneRig implements DebugRig {
     accel.x = liftA.x + dragA.x;
     accel.y = liftA.y + dragA.y;
     accel.z = liftA.z + dragA.z - thrust;
-    const worldAccel = rotate(q, accel);
-    const asForce = (a: { x: number; y: number; z: number }): number[] => {
-      const w = rotate(q, a);
-      return [w.x * K * m, w.y * K * m, w.z * K * m];
+    const worldAccel = rotate(rotation, accel);
+    const asForce = (acceleration: { x: number; y: number; z: number }): number[] => {
+      const turned = rotate(rotation, acceleration);
+      return [
+        turned.x * REFERENCE_METRE * mass,
+        turned.y * REFERENCE_METRE * mass,
+        turned.z * REFERENCE_METRE * mass,
+      ];
     };
     this.debug.lift = asForce(liftA);
     this.debug.drag = asForce(dragA);
     this.debug.thrust = asForce({ x: 0, y: 0, z: -thrust });
     body.addForce(
-      { x: worldAccel.x * K * m, y: worldAccel.y * K * m, z: worldAccel.z * K * m },
+      {
+        x: worldAccel.x * REFERENCE_METRE * mass,
+        y: worldAccel.y * REFERENCE_METRE * mass,
+        z: worldAccel.z * REFERENCE_METRE * mass,
+      },
       wake,
     );
 
@@ -490,7 +539,7 @@ export class PlaneRig implements DebugRig {
     const q2 = Math.min(3, (speed / params.stallSpeed) ** 2);
     // On its wheels, the pitch and roll commands are set rates that would override the
     // gear springs: they only count once there is real speed to lift the tail or a wing.
-    const onWheels = this.compression.some((c) => c > 0),
+    const onWheels = this.compression.some((compression) => compression > 0),
       lift = onWheels
         ? Math.min(1, Math.max(0, (speed - 0.5 * params.stallSpeed) / (0.4 * params.stallSpeed)))
         : 1;
@@ -525,18 +574,22 @@ export class PlaneRig implements DebugRig {
     rx += -Math.sign(effective) * 2.5 * over * deltaSeconds;
 
     // Landing gear: a ray and a spring per wheel (static load = its share of the weight).
-    const up = rotate(q, { x: 0, y: 1, z: 0 });
+    const up = rotate(rotation, { x: 0, y: 1, z: 0 });
     const down = { x: -up.x, y: -up.y, z: -up.z };
     let grounded = false,
       mainsDown = 0;
     this.compression = this.compression.map(() => 0);
     this.debug.gear = [];
-    this.spec.gears.forEach((gear, i) => {
-      const mount = rotate(q, { x: gear.x * K, y: gear.y * K, z: gear.z * K });
-      const origin = { x: p.x + mount.x, y: p.y + mount.y, z: p.z + mount.z };
+    this.spec.gears.forEach((gear, gearIndex) => {
+      const mount = rotate(rotation, {
+        x: gear.x * REFERENCE_METRE,
+        y: gear.y * REFERENCE_METRE,
+        z: gear.z * REFERENCE_METRE,
+      });
+      const origin = { x: position.x + mount.x, y: position.y + mount.y, z: position.z + mount.z };
       const hit = this.physics.world.castRayAndGetNormal(
         new this.physics.R.Ray(origin, down),
-        gear.rest * K,
+        gear.rest * REFERENCE_METRE,
         true,
         undefined,
         undefined,
@@ -544,9 +597,9 @@ export class PlaneRig implements DebugRig {
         body,
       );
       const rayEnd = [
-        origin.x + down.x * gear.rest * K,
-        origin.y + down.y * gear.rest * K,
-        origin.z + down.z * gear.rest * K,
+        origin.x + down.x * gear.rest * REFERENCE_METRE,
+        origin.y + down.y * gear.rest * REFERENCE_METRE,
+        origin.z + down.z * gear.rest * REFERENCE_METRE,
       ];
       const record = {
         origin: [origin.x, origin.y, origin.z],
@@ -556,15 +609,19 @@ export class PlaneRig implements DebugRig {
       };
       this.debug.gear.push(record);
       if (!hit) return;
-      const compression = (gear.rest * K - hit.timeOfImpact) / K; // reference metres
+      const compression = (gear.rest * REFERENCE_METRE - hit.timeOfImpact) / REFERENCE_METRE; // reference metres
       if (compression <= 0) return;
-      this.compression[i] = compression;
+      this.compression[gearIndex] = compression;
       const contact = {
         x: origin.x + down.x * hit.timeOfImpact,
         y: origin.y + down.y * hit.timeOfImpact,
         z: origin.z + down.z * hit.timeOfImpact,
       };
-      const arm = { x: contact.x - p.x, y: contact.y - p.y, z: contact.z - p.z };
+      const arm = {
+        x: contact.x - position.x,
+        y: contact.y - position.y,
+        z: contact.z - position.z,
+      };
       const point = {
         x: vp.x + wp.y * arm.z - wp.z * arm.y,
         y: vp.y + wp.z * arm.x - wp.x * arm.z,
@@ -572,11 +629,12 @@ export class PlaneRig implements DebugRig {
       };
       const nrm = hit.normal,
         rise = point.x * nrm.x + point.y * nrm.y + point.z * nrm.z; // m/s (physics)
-      const k = (gear.share * (m * G * K)) / (gear.sag * K); // N per physics metre
-      const c = 2 * 0.6 * Math.sqrt(k * m * gear.share);
-      const load = Math.max(0, k * compression * K - c * rise);
+      const stiffness =
+        (gear.share * (mass * GRAVITY * REFERENCE_METRE)) / (gear.sag * REFERENCE_METRE); // N per physics metre
+      const damping = 2 * 0.6 * Math.sqrt(stiffness * mass * gear.share);
+      const load = Math.max(0, stiffness * compression * REFERENCE_METRE - damping * rise);
       // Wheel frame on the ground: along the nose, across.
-      const fwd = rotate(q, { x: 0, y: 0, z: -1 });
+      const fwd = rotate(rotation, { x: 0, y: 0, z: -1 });
       const dn = fwd.x * nrm.x + fwd.y * nrm.y + fwd.z * nrm.z;
       let fx = fwd.x - nrm.x * dn,
         fy = fwd.y - nrm.y * dn,
@@ -588,8 +646,8 @@ export class PlaneRig implements DebugRig {
       const ax = fy * nrm.z - fz * nrm.y,
         ay = fz * nrm.x - fx * nrm.z,
         az = fx * nrm.y - fy * nrm.x;
-      const along = (point.x * fx + point.y * fy + point.z * fz) / K,
-        across = (point.x * ax + point.y * ay + point.z * az) / K;
+      const along = (point.x * fx + point.y * fy + point.z * fz) / REFERENCE_METRE,
+        across = (point.x * ax + point.y * ay + point.z * az) / REFERENCE_METRE;
       // Parked: full brakes and a stiff friction curve, so that a slope does not make
       // the aircraft creep (it comes to rest, then the engine puts it to sleep).
       const braking = parked ? 1 : gas < 0.12 ? 0.55 : 0.02,
@@ -605,11 +663,11 @@ export class PlaneRig implements DebugRig {
       record.hit = [contact.x, contact.y, contact.z];
       record.load = [push.x, push.y, push.z];
       grounded = true;
-      if (i < 2) mainsDown++;
+      if (gearIndex < 2) mainsDown++;
     });
     // A parked aircraft on its wheels is left to the engine; in the air its rates still
     // follow the aerodynamics (nose into the wind), without the pilot's targets.
-    if (!parked || !grounded) body.setAngvel(rotate(q, { x: rx, y: ry, z: rz }), true);
+    if (!parked || !grounded) body.setAngvel(rotate(rotation, { x: rx, y: ry, z: rz }), true);
     return { grounded: grounded && mainsDown > 0 };
   }
 
@@ -619,10 +677,10 @@ export class PlaneRig implements DebugRig {
     for (const collider of this.colliders)
       this.physics.world.contactPairsWith(collider, (other) => {
         this.physics.world.contactPair(collider, other, (manifold) => {
-          for (let i = 0; i < manifold.numContacts(); i++)
-            impulse = Math.max(impulse, manifold.contactImpulse(i));
+          for (let contactIndex = 0; contactIndex < manifold.numContacts(); contactIndex++)
+            impulse = Math.max(impulse, manifold.contactImpulse(contactIndex));
         });
       });
-    return impulse / (this.params.mass * K);
+    return impulse / (this.params.mass * REFERENCE_METRE);
   }
 }

@@ -37,14 +37,18 @@ export function rotateMouseAim(
 }
 export function mouseFlightControls(
   THREE: Three,
-  { q, omega, direction }: { q: THREE.Quaternion; omega: THREE.Vector3; direction: THREE.Vector3 },
+  {
+    q: orientation,
+    omega,
+    direction,
+  }: { q: THREE.Quaternion; omega: THREE.Vector3; direction: THREE.Vector3 },
   tuning: MouseFlightTuning = {},
 ): ControlCommand {
-  const local = direction.clone().normalize().applyQuaternion(q.clone().invert());
+  const local = direction.clone().normalize().applyQuaternion(orientation.clone().invert());
   const yawError = Math.atan2(local.x, -local.z);
   const pitchError = Math.atan2(local.y, Math.max(0.05, -local.z));
-  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
-  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(orientation);
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
   const bank = Math.atan2(-right.y, up.y);
   // Bank into horizontal turns; progressively prefer wings-level as the target aligns.
   // Do not change the quaternion here: these are ordinary control-surface commands.

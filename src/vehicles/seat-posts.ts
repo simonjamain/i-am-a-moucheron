@@ -93,7 +93,7 @@ export const SEAT_POSTS: Readonly<Record<string, readonly SeatPost[]>> = Object.
       'meshy-castor-body',
       'meshy-castor-turret',
       'meshy-castor-gun',
-      ...[0, 1, 2, 3, 4, 5].map((i) => 'meshy-castor-wheel' + i),
+      ...[0, 1, 2, 3, 4, 5].map((wheelIndex) => 'meshy-castor-wheel' + wheelIndex),
     ]),
   ],
   // Flying Castor: the cockpit in the nose; one cabin for the three passengers.
@@ -115,7 +115,7 @@ export const postReach = (profile: { span: number; length: number }): number =>
 
 /** The first free seat of a post, given the seats already taken. */
 export function freeSeat(post: SeatPost, taken: readonly { seat: string }[]): string | undefined {
-  return post.seats.find((seat) => !taken.some((t) => t.seat === seat));
+  return post.seats.find((seat) => !taken.some((claim) => claim.seat === seat));
 }
 
 export interface PostSphere {
@@ -138,14 +138,14 @@ export function pickPost(
     const ox = origin[0] - post.centre[0],
       oy = origin[1] - post.centre[1],
       oz = origin[2] - post.centre[2];
-    const b = ox * direction[0] + oy * direction[1] + oz * direction[2];
-    const c = ox * ox + oy * oy + oz * oz - post.radius * post.radius;
-    const disc = b * b - c;
+    const along = ox * direction[0] + oy * direction[1] + oz * direction[2];
+    const excess = ox * ox + oy * oy + oz * oz - post.radius * post.radius;
+    const disc = along * along - excess;
     if (disc < 0) continue;
     const root = Math.sqrt(disc);
-    const t = -b - root >= 0 ? -b - root : -b + root;
-    if (t < 0) continue;
-    if (!best || t < best.distance) best = { seat: post.seat, distance: t };
+    const hit = -along - root >= 0 ? -along - root : -along + root;
+    if (hit < 0) continue;
+    if (!best || hit < best.distance) best = { seat: post.seat, distance: hit };
   }
   return best;
 }
@@ -167,14 +167,14 @@ export function aimPost(
     let best: PostSphere | null = null,
       depth = 1;
     for (const post of posts) {
-      const d =
+      const distance =
         Math.hypot(
           surface.point[0] - post.centre[0],
           surface.point[1] - post.centre[1],
           surface.point[2] - post.centre[2],
         ) / post.radius;
-      if (d < depth) {
-        depth = d;
+      if (distance < depth) {
+        depth = distance;
         best = post;
       }
     }

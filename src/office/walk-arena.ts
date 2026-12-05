@@ -21,6 +21,7 @@ import {
   type Entity,
   type GameWorld,
 } from '../engine/ecs/ecs.ts';
+import { clamp } from '../engine/clamp.ts';
 
 export type WalkKind = 'player' | 'enemy';
 /** Player id (pilot entity) owning a body or hosting the NPCs. */
@@ -554,8 +555,6 @@ const INPUT_TIMEOUT = 450, // ms: an input older than this is released
   PARACHUTE_DRAG = 1.5,
   MAX_SPEED = 15,
   MAX_AIR_SPEED = 100;
-const clamp = (value: number, low: number, high: number): number =>
-  Math.max(low, Math.min(high, value));
 
 function collide(
   first: WalkBody,

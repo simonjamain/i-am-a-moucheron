@@ -36,8 +36,8 @@ export function makeCastorMeshy(THREE: Three, scene: THREE.Object3D): THREE.Grou
   const model = new THREE.Group();
   model.add(piece(THREE, 'body').mesh);
   const wheels: THREE.Group[] = [];
-  for (let i = 0; i < CASTOR_WHEEL_COUNT; i++)
-    wheels.push(pivotGroup(THREE, model, 'wheel' + i).group);
+  for (let wheelIndex = 0; wheelIndex < CASTOR_WHEEL_COUNT; wheelIndex++)
+    wheels.push(pivotGroup(THREE, model, 'wheel' + wheelIndex).group);
   const { group: turret, pivot: yawPivot } = pivotGroup(THREE, model, 'turret');
   const { group: pitch } = pivotGroup(THREE, turret, 'gun', yawPivot);
   const muzzle = new THREE.Object3D();

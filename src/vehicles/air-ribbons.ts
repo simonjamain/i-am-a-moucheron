@@ -45,9 +45,9 @@ export interface Airflow {
 }
 export const CALM: Airflow = Object.freeze({ onset: 0, stalled: 0, level: 0 });
 
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
+const smooth = (from: number, to: number, value: number): number => {
+  const fraction = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return fraction * fraction * (3 - 2 * fraction);
 };
 
 /** Angle of attack (rad) of a velocity seen from the aircraft, nose along -Z, up along +Y. */
@@ -185,8 +185,8 @@ export class AirRibbons {
     const anchors = wingAnchors(type);
     model.updateWorldMatrix(true, false);
     const unit = model.getWorldScale(new this.THREE.Vector3()).x;
-    anchors.forEach((anchor, i) => {
-      const key = id + ':' + i;
+    anchors.forEach((anchor, anchorIndex) => {
+      const key = id + ':' + anchorIndex;
       let ribbon = this.ribbons.get(key);
       if (flow.level <= 0.01) {
         if (ribbon) ribbon.live = false;
@@ -234,7 +234,8 @@ export class AirRibbons {
   /** Forgets an aircraft that left the room. */
   forget(id: string): void {
     this.levels.delete(id);
-    for (let i = 0; i < PER_PLANE; i++) this.ribbons.delete(id + ':' + i);
+    for (let ribbonIndex = 0; ribbonIndex < PER_PLANE; ribbonIndex++)
+      this.ribbons.delete(id + ':' + ribbonIndex);
   }
 
   /** Ages every point, drops the dead ones and rebuilds the strip facing the camera. */
@@ -264,51 +265,60 @@ export class AirRibbons {
           age: point.age,
           seed: point.seed,
         });
-      const n = chain.length;
-      if (n < 2) continue;
+      const pointCount = chain.length;
+      if (pointCount < 2) continue;
       if (vertex + SAMPLES * 2 > MAX_RIBBONS * SAMPLES * 2) break;
       // Each emitted point drifts off the line of the wing, more as the stall deepens, and
       // fades along the ribbon: the oldest point a ribbon can hold is already invisible,
       // so nothing is cut off while it is still visible.
-      const bent = chain.map((c, i) => {
-        tangent.copy(chain[Math.min(n - 1, i + 1)].p).sub(chain[Math.max(0, i - 1)].p);
+      const bent = chain.map((sample, sampleIndex) => {
+        tangent
+          .copy(chain[Math.min(pointCount - 1, sampleIndex + 1)].p)
+          .sub(chain[Math.max(0, sampleIndex - 1)].p);
         if (tangent.lengthSq() < 1e-12) tangent.set(0, 0, -1);
         tangent.normalize();
         sideways.crossVectors(tangent, up);
         if (sideways.lengthSq() < 1e-8) sideways.set(1, 0, 0);
         sideways.normalize();
-        const wobble = c.look.wobble * ribbon.unit * Math.min(1, c.age * 3);
-        const p = c.p.clone();
-        p.addScaledVector(sideways, Math.sin(c.age * 9 + c.seed) * wobble);
-        p.addScaledVector(up, Math.cos(c.age * 7 + c.seed * 1.7) * wobble * 0.6);
-        const t = Math.max(Math.min(1, c.age / c.look.life), Math.min(1, i / (POINTS - 1)));
+        const wobble = sample.look.wobble * ribbon.unit * Math.min(1, sample.age * 3);
+        const position = sample.p.clone();
+        position.addScaledVector(sideways, Math.sin(sample.age * 9 + sample.seed) * wobble);
+        position.addScaledVector(up, Math.cos(sample.age * 7 + sample.seed * 1.7) * wobble * 0.6);
+        const fade = Math.max(
+          Math.min(1, sample.age / sample.look.life),
+          Math.min(1, sampleIndex / (POINTS - 1)),
+        );
         return {
-          p,
-          alpha: c.look.opacity * (1 - t) ** 1.6,
-          half: 0.5 * c.look.width * ribbon.unit,
+          p: position,
+          alpha: sample.look.opacity * (1 - fade) ** 1.6,
+          half: 0.5 * sample.look.width * ribbon.unit,
         };
       });
       // A smooth curve through the points (centripetal Catmull-Rom, SUBDIV pieces per
       // segment): the turbulence stays round however few points are emitted, and unevenly
       // spaced points (one just emitted next to the wing) never make a loop or a kink.
       const curve: { p: THREE.Vector3; alpha: number; half: number }[] = [];
-      for (let i = 0; i < n - 1; i++) {
-        const p1 = bent[i],
-          p2 = bent[i + 1];
+      for (let segmentIndex = 0; segmentIndex < pointCount - 1; segmentIndex++) {
+        const p1 = bent[segmentIndex],
+          p2 = bent[segmentIndex + 1];
         // Ends of the ribbon extend their last segment in a straight line.
-        const p0 = i > 0 ? bent[i - 1].p : p1.p.clone().multiplyScalar(2).sub(p2.p),
-          p3 = i + 2 < n ? bent[i + 2].p : p2.p.clone().multiplyScalar(2).sub(p1.p);
+        const p0 =
+            segmentIndex > 0 ? bent[segmentIndex - 1].p : p1.p.clone().multiplyScalar(2).sub(p2.p),
+          p3 =
+            segmentIndex + 2 < pointCount
+              ? bent[segmentIndex + 2].p
+              : p2.p.clone().multiplyScalar(2).sub(p1.p);
         const t1 = Math.sqrt(Math.max(1e-9, p0.distanceTo(p1.p))),
           t2 = t1 + Math.sqrt(Math.max(1e-9, p1.p.distanceTo(p2.p))),
           t3 = t2 + Math.sqrt(Math.max(1e-9, p2.p.distanceTo(p3)));
-        for (let k = 0; k < SUBDIV; k++) {
-          const f = k / SUBDIV,
-            t = t1 + (t2 - t1) * f;
-          const lerp = (a: THREE.Vector3, b: THREE.Vector3, ta: number, tb: number) =>
-            a
+        for (let subdivision = 0; subdivision < SUBDIV; subdivision++) {
+          const fraction = subdivision / SUBDIV,
+            knot = t1 + (t2 - t1) * fraction;
+          const lerp = (from: THREE.Vector3, to: THREE.Vector3, ta: number, tb: number) =>
+            from
               .clone()
-              .multiplyScalar((tb - t) / (tb - ta))
-              .addScaledVector(b, (t - ta) / (tb - ta));
+              .multiplyScalar((tb - knot) / (tb - ta))
+              .addScaledVector(to, (knot - ta) / (tb - ta));
           const a1 = lerp(p0, p1.p, 0, t1),
             a2 = lerp(p1.p, p2.p, t1, t2),
             a3 = lerp(p2.p, p3, t2, t3);
@@ -316,38 +326,43 @@ export class AirRibbons {
             b2 = lerp(a2, a3, t1, t3);
           curve.push({
             p: lerp(b1, b2, t1, t2),
-            alpha: p1.alpha + (p2.alpha - p1.alpha) * f,
-            half: p1.half + (p2.half - p1.half) * f,
+            alpha: p1.alpha + (p2.alpha - p1.alpha) * fraction,
+            half: p1.half + (p2.half - p1.half) * fraction,
           });
         }
       }
-      curve.push(bent[n - 1]);
+      curve.push(bent[pointCount - 1]);
       const first = vertex;
-      curve.forEach((c, i) => {
-        tangent.copy(curve[Math.min(curve.length - 1, i + 1)].p).sub(curve[Math.max(0, i - 1)].p);
+      curve.forEach((point, pointIndex) => {
+        tangent
+          .copy(curve[Math.min(curve.length - 1, pointIndex + 1)].p)
+          .sub(curve[Math.max(0, pointIndex - 1)].p);
         if (tangent.lengthSq() < 1e-12) tangent.set(0, 0, -1);
         tangent.normalize();
-        view.copy(eye).sub(c.p);
+        view.copy(eye).sub(point.p);
         sideways.crossVectors(tangent, view);
         if (sideways.lengthSq() < 1e-12) sideways.set(0, 1, 0);
         sideways.normalize();
-        for (const s of [-1, 1]) {
+        for (const side of [-1, 1]) {
           this.positions.set(
             [
-              c.p.x + sideways.x * c.half * s,
-              c.p.y + sideways.y * c.half * s,
-              c.p.z + sideways.z * c.half * s,
+              point.p.x + sideways.x * point.half * side,
+              point.p.y + sideways.y * point.half * side,
+              point.p.z + sideways.z * point.half * side,
             ],
             vertex * 3,
           );
-          this.alphas[vertex] = c.alpha;
-          this.sides[vertex] = s;
+          this.alphas[vertex] = point.alpha;
+          this.sides[vertex] = side;
           vertex++;
         }
       });
-      for (let k = 0; k < curve.length - 1; k++) {
-        const a = first + k * 2;
-        this.indices.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], index);
+      for (let segmentIndex = 0; segmentIndex < curve.length - 1; segmentIndex++) {
+        const corner = first + segmentIndex * 2;
+        this.indices.set(
+          [corner, corner + 1, corner + 2, corner + 1, corner + 3, corner + 2],
+          index,
+        );
         index += 6;
       }
     }

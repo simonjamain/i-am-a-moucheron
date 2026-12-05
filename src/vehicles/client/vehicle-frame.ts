@@ -490,12 +490,12 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
     }
   }
   /** A snapshot vehicle with the motion it is shown with: its pilot's relayed motion, or the server's state. */
-  function receivedOf(v: SnapshotVehicle): Received {
-    const seat = v.seats.find((seat) => seat.seat === 'pilot'),
+  function receivedOf(vehicle: SnapshotVehicle): Received {
+    const seat = vehicle.seats.find((seat) => seat.seat === 'pilot'),
       pilot = pilotOf(ctx.snap, seat?.pilot);
     return {
-      vehicle: v,
-      motion: pilot ? ctx.remoteMotion(pilot) : v.state,
+      vehicle,
+      motion: pilot ? ctx.remoteMotion(pilot) : vehicle.state,
       piloted: !!pilot,
       pilot,
     };

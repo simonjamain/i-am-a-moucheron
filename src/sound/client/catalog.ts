@@ -2,6 +2,7 @@
 // one-shots at their profile level, loops driven by { rate, level } params.
 import type { SoundDef, SoundOutput } from '../../engine/audio/index.ts';
 import { AUDIO_PROFILES, synthesize, type SoundKind } from './synth.ts';
+import { clamp } from '../../engine/clamp.ts';
 
 export const LOOP_KINDS = ['ambience', 'engine', 'dive', 'insect', 'gatling', 'airflow'] as const;
 export type LoopKind = (typeof LOOP_KINDS)[number];
@@ -12,8 +13,6 @@ export interface LoopParams {
   rate: number;
   level: number;
 }
-
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 // One buffer per sound and per context, synthesised on first use.
 const buffers = new WeakMap<BaseAudioContext, Map<SoundKind, AudioBuffer>>();

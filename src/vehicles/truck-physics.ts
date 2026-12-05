@@ -1,3 +1,4 @@
+import { clamp } from '../engine/clamp.ts';
 import type { DynamicRayCastVehicleController, RigidBody } from '@dimforge/rapier3d-compat';
 import {
   drawColliders,
@@ -14,10 +15,14 @@ import {
   GRAVITY,
   MODEL_UNIT,
   PhysicsWorld,
+  axisRotation,
+  composeRotations,
+  inverseRotation,
   rotate,
   toPhysics,
   toWorld,
   type Rapier,
+  type Rotation,
   type Solid,
 } from '../engine/physics/physics-world.ts';
 
@@ -38,7 +43,7 @@ const MU = MODEL_UNIT;
 // scripts/split-vehicle-parts.mjs): `wheel0…5` on the tractor (three axles, left then
 // right from the front) and `trailerWheel0…3` on the trailer (two axles).
 const pivot = (name: string): [number, number, number] => {
-  const part = MODEL_DATA.parts.find((p: { part: string }) => p.part === name);
+  const part = MODEL_DATA.parts.find((candidate: { part: string }) => candidate.part === name);
   if (!part) throw Error('Missing flak truck part ' + name);
   return part.pivot as [number, number, number];
 };
@@ -47,8 +52,8 @@ const HITCH = {
   y: pivot('trailer')[1] * MU,
   z: pivot('trailer')[2] * MU,
 }; // hinge, in tractor space
-export const TRACTOR_WHEELS: readonly Wheel[] = [0, 1, 2, 3, 4, 5].map((i) => {
-  const [x, y, z] = pivot('wheel' + i);
+export const TRACTOR_WHEELS: readonly Wheel[] = [0, 1, 2, 3, 4, 5].map((wheelIndex) => {
+  const [x, y, z] = pivot('wheel' + wheelIndex);
   return { x: x * MU, y: y * MU, z: z * MU };
 });
 export const WHEEL_MODEL_RADIUS = 0.42; // measured on the wheel meshes, in model units
@@ -57,8 +62,8 @@ export const WHEEL_RADIUS = WHEEL_MODEL_RADIUS * MU;
 export const TRAILER_WHEEL_RADIUS = TRAILER_WHEEL_MODEL_RADIUS * MU;
 // The trailer is modelled in its own frame (origin on the hitch); the part pivots are in the
 // vehicle's frame, so the wheels' offsets from the hitch are the differences.
-export const TRAILER_WHEELS: readonly Wheel[] = [0, 1, 2, 3].map((i) => {
-  const [x, y, z] = pivot('trailerWheel' + i);
+export const TRAILER_WHEELS: readonly Wheel[] = [0, 1, 2, 3].map((wheelIndex) => {
+  const [x, y, z] = pivot('trailerWheel' + wheelIndex);
   return { x: x * MU, y: y * MU - HITCH.y, z: z * MU - HITCH.z };
 });
 const FRONT_Z = TRACTOR_WHEELS[0].z;
@@ -140,34 +145,13 @@ export interface TruckControls {
   turn?: number;
 }
 
-const compose = (
-  a: { x: number; y: number; z: number; w: number },
-  b: { x: number; y: number; z: number; w: number },
-) => ({
-  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-});
-const yawQuaternion = (angle: number) => ({
-  x: 0,
-  y: Math.sin(angle / 2),
-  z: 0,
-  w: Math.cos(angle / 2),
-});
-const pitchQuaternion = (angle: number) => ({
-  x: Math.sin(angle / 2),
-  y: 0,
-  z: 0,
-  w: Math.cos(angle / 2),
-});
-type Quat = { x: number; y: number; z: number; w: number };
-const conjugate = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
+const yawRotation = (angle: number) => axisRotation(0, 1, 0, angle);
+const pitchRotation = (angle: number) => axisRotation(1, 0, 0, angle);
 // Rotation = yaw (about Y) · pitch (about X) · roll (about Z): three.js's 'YXZ' order.
-const eulerYXZ = (q: Quat) => ({
-  yaw: Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)),
-  pitch: Math.asin(Math.max(-1, Math.min(1, -2 * (q.y * q.z - q.w * q.x)))),
-  roll: Math.atan2(2 * (q.x * q.y + q.w * q.z), 1 - 2 * (q.x * q.x + q.z * q.z)),
+const eulerYXZ = ({ x, y, z, w }: Rotation) => ({
+  yaw: Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y)),
+  pitch: Math.asin(clamp(-2 * (y * z - w * x), -1, 1)),
+  roll: Math.atan2(2 * (x * y + w * z), 1 - 2 * (x * x + z * z)),
 });
 
 export class TruckRig implements DebugRig {
@@ -189,10 +173,10 @@ export class TruckRig implements DebugRig {
     this.params = params;
     this.physics = physics ?? new PhysicsWorld(RAPIER);
     const world = this.physics.world;
-    const box = (m: number, width: number, height: number, length: number) => ({
-      x: (m * (height * height + length * length)) / 12,
-      y: (m * (width * width + length * length)) / 12,
-      z: (m * (width * width + height * height)) / 12,
+    const box = (mass: number, width: number, height: number, length: number) => ({
+      x: (mass * (height * height + length * length)) / 12,
+      y: (mass * (width * width + length * length)) / 12,
+      z: (mass * (width * width + height * height)) / 12,
     });
     // Tractor: hull from the model's tractor box, mass low and forward (engine).
     this.tractor = world.createRigidBody(
@@ -307,11 +291,12 @@ export class TruckRig implements DebugRig {
   }
 
   adopt(state: TruckState): void {
-    const p = state.p.map(toPhysics),
+    const position = state.p.map(toPhysics),
       last = this.pose;
     if (
       last &&
-      Math.hypot(p[0] - last.p[0], p[1] - last.p[1], p[2] - last.p[2]) < 1e-3 &&
+      Math.hypot(position[0] - last.p[0], position[1] - last.p[1], position[2] - last.p[2]) <
+        1e-3 &&
       Math.abs(
         state.q[0] * last.q[0] +
           state.q[1] * last.q[1] +
@@ -320,18 +305,24 @@ export class TruckRig implements DebugRig {
       ) > 0.99999
     )
       return;
-    const q = { x: state.q[0], y: state.q[1], z: state.q[2], w: state.q[3] },
+    const orientation = { x: state.q[0], y: state.q[1], z: state.q[2], w: state.q[3] },
       yaw = Math.max(-HITCH_LIMITS.yaw, Math.min(HITCH_LIMITS.yaw, state.trailerAngle || 0)),
       pitch = Math.max(-HITCH_LIMITS.pitch, Math.min(HITCH_LIMITS.pitch, state.trailerPitch || 0)),
-      v = { x: toPhysics(state.v[0]), y: toPhysics(state.v[1]), z: toPhysics(state.v[2]) },
-      hinge = rotate(q, HITCH);
-    this.tractor.setTranslation({ x: p[0], y: p[1], z: p[2] }, true);
-    this.tractor.setRotation(q, true);
-    this.tractor.setLinvel(v, true);
+      velocity = { x: toPhysics(state.v[0]), y: toPhysics(state.v[1]), z: toPhysics(state.v[2]) },
+      hinge = rotate(orientation, HITCH);
+    this.tractor.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
+    this.tractor.setRotation(orientation, true);
+    this.tractor.setLinvel(velocity, true);
     this.tractor.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    this.trailer.setTranslation({ x: p[0] + hinge.x, y: p[1] + hinge.y, z: p[2] + hinge.z }, true);
-    this.trailer.setRotation(compose(compose(q, yawQuaternion(yaw)), pitchQuaternion(pitch)), true);
-    this.trailer.setLinvel(v, true);
+    this.trailer.setTranslation(
+      { x: position[0] + hinge.x, y: position[1] + hinge.y, z: position[2] + hinge.z },
+      true,
+    );
+    this.trailer.setRotation(
+      composeRotations(composeRotations(orientation, yawRotation(yaw)), pitchRotation(pitch)),
+      true,
+    );
+    this.trailer.setLinvel(velocity, true);
     this.trailer.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.steer = 0;
     this.fallSpeed = 0;
@@ -352,8 +343,8 @@ export class TruckRig implements DebugRig {
     const throttle =
       state.fuelAvailable === false ? 0 : Math.max(-1, Math.min(1, controls.forward || 0));
     const forward = rotate(this.tractor.rotation(), { x: 0, y: 0, z: -1 }),
-      v = this.tractor.linvel(),
-      along = v.x * forward.x + v.y * forward.y + v.z * forward.z;
+      velocity = this.tractor.linvel(),
+      along = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
 
     const limit = steerLimit(Math.abs(along), params);
     this.steer += Math.max(
@@ -378,21 +369,21 @@ export class TruckRig implements DebugRig {
     // 6x4: the two rear axles drive; every wheel brakes; the trailer's overrun brake
     // follows the truck's.
     const total = params.tractorMass + params.trailerMass;
-    TRACTOR_WHEELS.forEach((wheel, i) => {
+    TRACTOR_WHEELS.forEach((wheel, wheelIndex) => {
       this.tractorWheels.setWheelEngineForce(
-        i,
+        wheelIndex,
         wheel.z > FRONT_Z + 1e-6 ? (engine * total) / 4 : 0,
       );
-      this.tractorWheels.setWheelBrake(i, brake * BRAKE_PER_DECEL);
+      this.tractorWheels.setWheelBrake(wheelIndex, brake * BRAKE_PER_DECEL);
       // Only the front axle steers: the two rear axles are fixed.
       this.tractorWheels.setWheelSteering(
-        i,
+        wheelIndex,
         wheel.z === FRONT_Z ? wheelSteering(this.steer, wheel, PIVOT_Z, WHEELBASE) : 0,
       );
     });
-    TRAILER_WHEELS.forEach((_, i) => {
+    TRAILER_WHEELS.forEach((_, wheelIndex) => {
       this.trailerWheels.setWheelBrake(
-        i,
+        wheelIndex,
         brake * params.trailerBrake * BRAKE_PER_DECEL * (params.trailerMass / params.tractorMass),
       );
     });
@@ -406,23 +397,26 @@ export class TruckRig implements DebugRig {
     this.physics.step(deltaSeconds);
     this.stepped = true;
 
-    const t = this.tractor.translation(),
-      r = this.tractor.rotation(),
+    const position = this.tractor.translation(),
+      rotation = this.tractor.rotation(),
       lv = this.tractor.linvel(),
       av = this.tractor.angvel(),
       tq = this.trailer.rotation();
     let contacts = 0;
-    for (let i = 0; i < TRACTOR_WHEELS.length; i++)
-      if (this.tractorWheels.wheelIsInContact(i)) contacts++;
+    for (let wheelIndex = 0; wheelIndex < TRACTOR_WHEELS.length; wheelIndex++)
+      if (this.tractorWheels.wheelIsInContact(wheelIndex)) contacts++;
     if (this.fallSpeed < -FALL_KILL_SPEED && lv.y - this.fallSpeed > FALL_KILL_SPEED / 2)
       state.hp = 0;
     this.fallSpeed = lv.y;
-    this.pose = { p: [t.x, t.y, t.z], q: [r.x, r.y, r.z, r.w] };
+    this.pose = {
+      p: [position.x, position.y, position.z],
+      q: [rotation.x, rotation.y, rotation.z, rotation.w],
+    };
     // The trailer's yaw and pitch relative to the tractor, in the tractor's frame.
-    const hitch = eulerYXZ(compose(conjugate(r), tq));
+    const hitch = eulerYXZ(composeRotations(inverseRotation(rotation), tq));
     Object.assign(state, {
-      p: [toWorld(t.x), toWorld(t.y), toWorld(t.z)],
-      q: [r.x, r.y, r.z, r.w],
+      p: [toWorld(position.x), toWorld(position.y), toWorld(position.z)],
+      q: [rotation.x, rotation.y, rotation.z, rotation.w],
       v: [toWorld(lv.x), toWorld(lv.y), toWorld(lv.z)],
       omega: [av.x, av.y, av.z],
       gas: Math.abs(throttle),
@@ -442,15 +436,15 @@ export class TruckRig implements DebugRig {
       trailer = this.trailer;
     tractor.resetTorques(true);
     trailer.resetTorques(true);
-    const r = tractor.rotation(),
-      angles = eulerYXZ(compose(conjugate(r), trailer.rotation())),
+    const rotation = tractor.rotation(),
+      angles = eulerYXZ(composeRotations(inverseRotation(rotation), trailer.rotation())),
       wt = tractor.angvel(),
       wr = trailer.angvel(),
       spin = { x: wr.x - wt.x, y: wr.y - wt.y, z: wr.z - wt.z };
-    const yawFrame = compose(r, yawQuaternion(angles.yaw)),
-      pitchFrame = compose(yawFrame, pitchQuaternion(angles.pitch));
+    const yawFrame = composeRotations(rotation, yawRotation(angles.yaw)),
+      pitchFrame = composeRotations(yawFrame, pitchRotation(angles.pitch));
     const axes = [
-      { angle: angles.yaw, limit: HITCH_LIMITS.yaw, axis: rotate(r, { x: 0, y: 1, z: 0 }) },
+      { angle: angles.yaw, limit: HITCH_LIMITS.yaw, axis: rotate(rotation, { x: 0, y: 1, z: 0 }) },
       {
         angle: angles.pitch,
         limit: HITCH_LIMITS.pitch,

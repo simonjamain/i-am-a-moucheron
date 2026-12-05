@@ -339,9 +339,9 @@ export function createBoarding(ctx: BoardingContext) {
     ctx.submitDeath();
   }
   /** Sky passage of the local flight: true when it was moved back over the room. */
-  function flightPassage(previousY: number, p: WorldPoint) {
+  function flightPassage(previousY: number, point: WorldPoint) {
     const base = OFFICE_LAYOUT.base;
-    const passage = skyPassage(previousY, p, ctx.flightEntry, OFFICE_LAYOUT.bounds, {
+    const passage = skyPassage(previousY, point, ctx.flightEntry, OFFICE_LAYOUT.bounds, {
       x: base.originX,
       z: base.originZ,
     });
@@ -373,12 +373,12 @@ export function createBoarding(ctx: BoardingContext) {
       return hullGunDirection(THREE, ctx.me.quaternion, ctx.mouseDirection);
     if (isRotorcraft(ctx.localPlayer.vehicle?.type) && ctx.localPlayer.seat === 'pilot')
       return new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
-    const d = turretDirection(
+    const direction = turretDirection(
       crewPostOf(ctx.localPlayer)?.sight === 'chin' ? ctx.heliTurretAim : ctx.turretAim,
     );
     return ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot'
-      ? d.applyQuaternion(ctx.me.quaternion)
-      : d;
+      ? direction.applyQuaternion(ctx.me.quaternion)
+      : direction;
   }
   // Player-facing names: only real DCA posts are called DCA.
   function stationLabel(st: EquipmentStation | null | undefined) {
@@ -534,11 +534,11 @@ export function createBoarding(ctx: BoardingContext) {
     ctx.camera.updateMatrixWorld();
   }
   /** Station (fixed defence or bed) usable from where the player stands. */
-  function usableStation(st: EquipmentStation, w: XYZ, body: { grounded?: boolean }) {
-    if (st.kind === 'bed') return !!body.grounded && bedAccess(w, st);
+  function usableStation(st: EquipmentStation, position: XYZ, body: { grounded?: boolean }) {
+    if (st.kind === 'bed') return !!body.grounded && bedAccess(position, st);
     return (
       (isFixedDca(st.kind) || (isFortification(st.kind) && (st.hp ?? 0) > 0)) &&
-      stationAccess(w, st)
+      stationAccess(position, st)
     );
   }
   /** Aiming sphere of an installation, in world space (its bounding sphere, tightened). */
@@ -620,12 +620,12 @@ export function createBoarding(ctx: BoardingContext) {
     return Math.max(0, supply.fuel - (powered ? consumption * age : 0));
   }
   function installationModel(st: Pick<EquipmentStation, 'kind' | 'x' | 'y' | 'z'>) {
-    const g =
+    const model =
       st.kind === 'bed' ? makeBed(THREE) : makeServiceStation(THREE, st.kind as ServiceStationKind);
-    g.position.set(st.x, st.y, st.z);
-    g.scale.setScalar(MAP.ratio);
-    ctx.scene.add(g);
-    return g;
+    model.position.set(st.x, st.y, st.z);
+    model.scale.setScalar(MAP.ratio);
+    ctx.scene.add(model);
+    return model;
   }
   function heliAimPoint() {
     const direction = weaponDirection(),

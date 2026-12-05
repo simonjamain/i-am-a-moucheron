@@ -293,13 +293,13 @@ export interface VehicleMotionState {
   landed: boolean;
 }
 export function vehiclePad(type: VehicleType): VehicleMotionState {
-  const b = OFFICE_LAYOUT.base;
+  const base = OFFICE_LAYOUT.base;
   const profile: VehicleProfile = VEHICLES[type];
   return {
     p: [
-      b.originX + (PAD_OFFSET[type] ?? DEFAULT_PAD_OFFSET) * ACTOR_UNIT,
-      b.deckY + profile.gear,
-      b.originZ - 5 * ACTOR_UNIT,
+      base.originX + (PAD_OFFSET[type] ?? DEFAULT_PAD_OFFSET) * ACTOR_UNIT,
+      base.deckY + profile.gear,
+      base.originZ - 5 * ACTOR_UNIT,
     ],
     q: [0, 1, 0, 0],
     v: [0, 0, 0],
@@ -353,14 +353,14 @@ export function doorOffset(type: VehicleType): number {
  */
 export const EXIT_LIFT = 0.3 * ACTOR_UNIT;
 
-export function vehicleEntry(v: VehicleRef, seat: string = 'pilot'): XYZ {
-  const profile: VehicleProfile = VEHICLES[v.type];
-  const p = v.state.p,
-    q = v.state.q,
-    s =
-      doorOffset(v.type) *
-      (v.type === 'fighter' ||
-      v.type === 'lightfighter' ||
+export function vehicleEntry(vehicle: VehicleRef, seat: string = 'pilot'): XYZ {
+  const profile: VehicleProfile = VEHICLES[vehicle.type];
+  const position = vehicle.state.p,
+    orientation = vehicle.state.q,
+    sideways =
+      doorOffset(vehicle.type) *
+      (vehicle.type === 'fighter' ||
+      vehicle.type === 'lightfighter' ||
       seat === 'tail' ||
       seat === 'top' ||
       seat === 'ventral' ||
@@ -379,30 +379,40 @@ export function vehicleEntry(v: VehicleRef, seat: string = 'pilot'): XYZ {
               : seat === 'dorsal' || seat === 'cannon'
                 ? 4
                 : 0;
-  const x = 1 - 2 * (q[1] * q[1] + q[2] * q[2]),
-    z = 2 * (q[0] * q[2] - q[3] * q[1]);
+  const x = 1 - 2 * (orientation[1] * orientation[1] + orientation[2] * orientation[2]),
+    z = 2 * (orientation[0] * orientation[2] - orientation[3] * orientation[1]);
   return {
-    x: p[0] + (x * s + 2 * (q[0] * q[2] + q[3] * q[1]) * along) * MAP.ratio,
-    y: p[1] - profile.gear + EXIT_LIFT,
-    z: p[2] + (z * s + (1 - 2 * (q[0] * q[0] + q[1] * q[1])) * along) * MAP.ratio,
+    x:
+      position[0] +
+      (x * sideways +
+        2 * (orientation[0] * orientation[2] + orientation[3] * orientation[1]) * along) *
+        MAP.ratio,
+    y: position[1] - profile.gear + EXIT_LIFT,
+    z:
+      position[2] +
+      (z * sideways +
+        (1 - 2 * (orientation[0] * orientation[0] + orientation[1] * orientation[1])) * along) *
+        MAP.ratio,
   };
 }
 export function vehicleAccess(
   body: BoardingBody | null | undefined,
-  v: VehicleRef | null | undefined,
+  vehicle: VehicleRef | null | undefined,
 ): boolean {
-  if (!body || !v || body.parachute || v.state.hp <= 0) return false;
+  if (!body || !vehicle || body.parachute || vehicle.state.hp <= 0) return false;
   // Posts aimed at directly (src/vehicles/seat-posts.ts): any side of the vehicle, within reach.
-  const p = v.state.p;
+  const position = vehicle.state.p;
   return (
-    Math.abs(body.y - (p[1] - VEHICLES[v.type].gear)) < MAP.metres(2) &&
-    Math.hypot(body.x - p[0], body.z - p[2]) < MAP.metres(postReach(VEHICLES[v.type]))
+    Math.abs(body.y - (position[1] - VEHICLES[vehicle.type].gear)) < MAP.metres(2) &&
+    Math.hypot(body.x - position[0], body.z - position[2]) <
+      MAP.metres(postReach(VEHICLES[vehicle.type]))
   );
 }
-export function leftVehiclePad(v: VehicleRef): boolean {
-  const p = vehiclePad(v.type).p;
+export function leftVehiclePad(vehicle: VehicleRef): boolean {
+  const pad = vehiclePad(vehicle.type).p;
   return (
-    Math.hypot(v.state.p[0] - p[0], v.state.p[2] - p[2]) >
-      MAP.metres(VEHICLES[v.type].length + 3) || Math.abs(v.state.p[1] - p[1]) > MAP.metres(3)
+    Math.hypot(vehicle.state.p[0] - pad[0], vehicle.state.p[2] - pad[2]) >
+      MAP.metres(VEHICLES[vehicle.type].length + 3) ||
+    Math.abs(vehicle.state.p[1] - pad[1]) > MAP.metres(3)
   );
 }

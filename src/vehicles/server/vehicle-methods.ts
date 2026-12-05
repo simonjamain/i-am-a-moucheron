@@ -92,8 +92,11 @@ export const vehicleMethods = {
     for (const type of ['fighter', 'bomber', 'tank'])
       if (
         ![...roomVehicles(room.world)].some(
-          (v: RoomVehicle) =>
-            v.type === type && v.origin === 'starter' && v.ready && v.state.hp > 0,
+          (vehicle: RoomVehicle) =>
+            vehicle.type === type &&
+            vehicle.origin === 'starter' &&
+            vehicle.ready &&
+            vehicle.state.hp > 0,
         ) &&
         // None left, or a pilot has used the previous one: replace at once. Otherwise (it died
         // or left the pad unflown) wait, so that nothing can refill the pad in a loop.
@@ -144,7 +147,7 @@ export const vehicleMethods = {
     const id = randomUUID(),
       state = vehiclePad(type);
     const near = [...roomVehicles(room.world)].filter(
-      (v: RoomVehicle) => v.type === type && v.state.hp > 0,
+      (candidate: RoomVehicle) => candidate.type === type && candidate.state.hp > 0,
     ).length;
     if (placement) {
       state.p = [placement.x, placement.y + VEHICLES[type].gear, placement.z];
@@ -157,10 +160,11 @@ export const vehicleMethods = {
       const crowd =
         origin === 'starter'
           ? [...roomVehicles(room.world)].filter(
-              (v: RoomVehicle) =>
-                v.type === type &&
-                v.state.hp > 0 &&
-                Math.hypot(v.state.p[0] - state.p[0], v.state.p[2] - state.p[2]) < reach,
+              (candidate: RoomVehicle) =>
+                candidate.type === type &&
+                candidate.state.hp > 0 &&
+                Math.hypot(candidate.state.p[0] - state.p[0], candidate.state.p[2] - state.p[2]) <
+                  reach,
             ).length
           : near;
       if (crowd) {
@@ -231,35 +235,37 @@ export const vehicleMethods = {
       at: now,
     });
   },
-  vehicle(this: VehicleRules, r: Room, p: Pilot, path: VehiclePath, request: Received) {
+  vehicle(this: VehicleRules, room: Room, player: Pilot, path: VehiclePath, request: Received) {
     if (path === 'vehicle-exit') {
-      const v = vehicleOf(r, p);
-      requireGame(v, 'Vous n’êtes pas à bord.');
-      if (p.seat === 'pilot' && request.state && validMotion(request.state))
-        updateState(v.state, {
+      const vehicle = vehicleOf(room, player);
+      requireGame(vehicle, 'Vous n’êtes pas à bord.');
+      if (player.seat === 'pilot' && request.state && validMotion(request.state))
+        updateState(vehicle.state, {
           ...request.state,
-          hp: Math.min(v.state.hp, request.state.hp),
+          hp: Math.min(vehicle.state.hp, request.state.hp),
         });
       // Leaving is always possible. Touching the ground and (nearly) still: at the door;
       // otherwise where the vehicle is, carrying its speed.
-      const grounded = !!v.state.landed && Math.hypot(...v.state.v) <= MAP.metres(3);
+      const grounded = !!vehicle.state.landed && Math.hypot(...vehicle.state.v) <= MAP.metres(3);
       // The server parks the vehicle the driver leaves (src/vehicles/server/ecs-host.ts): brakes on, engine off.
-      if (p.seat === 'pilot' && isHosted(v.type)) {
-        hostVehicle(r.world, v.id);
-        v.state.gas = 0;
+      if (player.seat === 'pilot' && isHosted(vehicle.type)) {
+        hostVehicle(room.world, vehicle.id);
+        vehicle.state.gas = 0;
       }
       // At the door, or the nearest free spot when a prop or a desk's edge is there (exit-spot.ts).
-      const e = grounded
-        ? exitSpot(v, p.seat ?? 'pilot', decorFor(r.layout))
-        : vehicleEntry(v, p.seat ?? 'pilot');
-      const occupants = [p];
+      const spot = grounded
+        ? exitSpot(vehicle, player.seat ?? 'pilot', decorFor(room.layout))
+        : vehicleEntry(vehicle, player.seat ?? 'pilot');
+      const occupants = [player];
       for (const mate of occupants) {
-        const pos = grounded ? e : { x: v.state.p[0], y: v.state.p[1], z: v.state.p[2] };
+        const pos = grounded
+          ? spot
+          : { x: vehicle.state.p[0], y: vehicle.state.p[1], z: vehicle.state.p[2] };
         // Stepping out on Saint Pierre's cloud: one joins the purgatory's queue, like a
         // soul (docs/purgatory-sky.md); signing at his desk leads back down.
         if (grounded && inSky(pos.y)) {
-          this.release(r, mate);
-          this.toPurgatory(r, mate, pos);
+          this.release(room, mate);
+          this.toPurgatory(room, mate, pos);
           continue;
         }
         mate.state.walkSpawn = {
@@ -268,55 +274,59 @@ export const vehicleMethods = {
           y: pos.y,
           parachute: false,
           airborne: !grounded,
-          vx: v.state.v[0],
-          vy: v.state.v[1],
-          vz: v.state.v[2],
+          vx: vehicle.state.v[0],
+          vy: vehicle.state.v[1],
+          vz: vehicle.state.v[2],
         };
-        this.release(r, mate);
+        this.release(room, mate);
         mate.mode = 'foot';
         Object.assign(mate.state, { vehicle: null, seat: null, fire: false });
       }
       return;
     }
-    const v =
-        typeof request.vehicle === 'string' ? vehicleById(r.world, request.vehicle) : undefined,
+    const requested =
+        typeof request.vehicle === 'string' ? vehicleById(room.world, request.vehicle) : undefined,
       seat = request.seat || 'pilot';
     requireGame(
-      p.life === 'alive' && p.mode === 'foot' && v,
+      player.life === 'alive' && player.mode === 'foot' && requested,
       'Approchez d’un appareil disponible.',
     );
-    const body = this.base(r, p, request.ground);
-    requireGame(body && vehicleAccess(baseWorld(body), v), 'Approchez-vous de cet appareil.');
-    requireGame(isSeatOf(v.type, seat), 'Poste invalide.');
-    requireGame(!occupantOf(r.world, v.id, seat), 'Ce poste est occupé.');
+    const body = this.base(room, player, request.ground);
+    requireGame(
+      body && vehicleAccess(baseWorld(body), requested),
+      'Approchez-vous de cet appareil.',
+    );
+    requireGame(isSeatOf(requested.type, seat), 'Poste invalide.');
+    requireGame(!occupantOf(room.world, requested.id, seat), 'Ce poste est occupé.');
     if (path === 'vehicle-select') {
-      if (p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat) return;
-      p.state.equipmentBoarding = null;
-      p.state.boarding = { vehicle: v.id, seat, token: randomUUID() };
-      p.board_paper = 0;
+      if (player.state.boarding?.vehicle === requested.id && player.state.boarding.seat === seat)
+        return;
+      player.state.equipmentBoarding = null;
+      player.state.boarding = { vehicle: requested.id, seat, token: randomUUID() };
+      player.board_paper = 0;
       return;
     }
     requireGame(isSigned(request.signature), 'Tracez votre signature dans le cadre.');
     requireGame(
-      p.state.boarding?.vehicle === v.id && p.state.boarding.seat === seat,
+      player.state.boarding?.vehicle === requested.id && player.state.boarding.seat === seat,
       'Choisissez cet appareil avant de signer.',
     );
     requireGame(
-      request.form === p.board_paper + 1 && request.form <= 2,
+      request.form === player.board_paper + 1 && request.form <= 2,
       'Signez les documents dans l’ordre.',
     );
-    if (request.form === 2) this.assign(r, p, v, seat, p.state.boarding.token);
-    else p.board_paper = 1;
+    if (request.form === 2) this.assign(room, player, requested, seat, player.state.boarding.token);
+    else player.board_paper = 1;
   },
   seat(this: VehicleRules, room: Room, player: Pilot, path: SeatPath, body: Received) {
     if (path === 'seat-request') {
-      const v = vehicleOf(room, player);
+      const vehicle = vehicleOf(room, player);
       requireGame(
         player.life === 'alive' &&
-          v &&
+          vehicle &&
           player.seat !== null &&
           body.seat !== player.seat &&
-          isSeatOf(v.type, body.seat),
+          isSeatOf(vehicle.type, body.seat),
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(
@@ -325,50 +335,54 @@ export const vehicleMethods = {
         ),
         'Terminez ou annulez votre demande actuelle.',
       );
-      const q = {
+      const seatRequest = {
         id: randomUUID(),
         room: room.code,
-        vehicle: v.id,
+        vehicle: vehicle.id,
         requester: player.id,
-        recipient: occupantOf(room.world, v.id, body.seat)?.id ?? null,
+        recipient: occupantOf(room.world, vehicle.id, body.seat)?.id ?? null,
         from_seat: player.seat,
         to_seat: body.seat,
         created: this.now(),
         status: 'signing' as const,
       };
-      room.requests.set(q.id, q);
+      room.requests.set(seatRequest.id, seatRequest);
       return;
     }
-    const q = typeof body.request === 'string' ? room.requests.get(body.request) : undefined;
+    const pending = typeof body.request === 'string' ? room.requests.get(body.request) : undefined;
     requireGame(
-      q && isOpenRequest(q) && [q.requester, q.recipient].includes(player.id),
+      pending &&
+        isOpenRequest(pending) &&
+        [pending.requester, pending.recipient].includes(player.id),
       'Demande expirée.',
     );
     if (path === 'seat-reject') {
-      q.status = 'cancelled';
+      pending.status = 'cancelled';
       return;
     }
     requireGame(isSigned(body.signature), 'Signez le contrat de transfert.');
     requireGame(
-      player.id === (q.status === 'signing' ? q.requester : q.recipient),
+      player.id === (pending.status === 'signing' ? pending.requester : pending.recipient),
       'La signature de l’autre joueur est nécessaire.',
     );
-    if (q.status === 'signing' && q.recipient) {
-      q.status = 'offered';
+    if (pending.status === 'signing' && pending.recipient) {
+      pending.status = 'offered';
       return;
     }
-    const v = vehicleById(room.world, q.vehicle),
-      a = playerById(room.world, q.requester),
-      other = q.recipient === null ? undefined : playerById(room.world, q.recipient);
+    const transferred = vehicleById(room.world, pending.vehicle),
+      requester = playerById(room.world, pending.requester),
+      other = pending.recipient === null ? undefined : playerById(room.world, pending.recipient);
     requireGame(
-      v &&
-        a &&
-        occupantOf(room.world, v.id, q.from_seat) === a &&
-        occupantOf(room.world, v.id, q.to_seat)?.id === (q.recipient ?? undefined),
+      transferred &&
+        requester &&
+        occupantOf(room.world, transferred.id, pending.from_seat) === requester &&
+        occupantOf(room.world, transferred.id, pending.to_seat)?.id ===
+          (pending.recipient ?? undefined),
       'Postes modifiés : transfert annulé.',
     );
-    this.assign(room, a, v, q.to_seat, q.id + ':' + a.id);
-    if (other) this.assign(room, other, v, q.from_seat, q.id + ':' + other.id);
-    q.status = 'completed';
+    this.assign(room, requester, transferred, pending.to_seat, pending.id + ':' + requester.id);
+    if (other)
+      this.assign(room, other, transferred, pending.from_seat, pending.id + ':' + other.id);
+    pending.status = 'completed';
   },
 };

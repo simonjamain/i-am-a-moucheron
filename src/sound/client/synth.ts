@@ -1,5 +1,6 @@
 // Procedural sounds of the game: every effect is synthesised, no audio file. Each sound is a
 // recipe: its length, its catalogue level and the sample it plays at each instant.
+import { clamp } from '../../engine/clamp.ts';
 
 /** What a recipe reads at each sample. */
 interface Instant {
@@ -21,7 +22,6 @@ interface Recipe {
 }
 
 const TAU = 2 * Math.PI;
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 /** A short attack, then a quadratic decay (the one-shot sounds). */
 const strike = ({ seconds, progress }: Instant) =>
   Math.min(1, seconds / 0.004) * (1 - progress) ** 2;

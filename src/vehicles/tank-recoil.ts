@@ -12,8 +12,8 @@ export const GUN_RECOIL = Object.freeze({
 export function recoilAmount(age: number, recoil = GUN_RECOIL): number {
   if (!(age >= 0)) return 0;
   if (age < recoil.back) return age / recoil.back;
-  const u = Math.min(1, (age - recoil.back) / recoil.ret);
-  return (1 - u) * (1 - u); // quick at first, then easing in
+  const progress = Math.min(1, (age - recoil.back) / recoil.ret);
+  return (1 - progress) * (1 - progress); // quick at first, then easing in
 }
 
 interface Slider {

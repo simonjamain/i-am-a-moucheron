@@ -86,10 +86,11 @@ export class PostHighlight {
         if (source?.isMesh) sources.push(source);
       }
     else
-      model.traverseVisible((o) => {
-        const mesh = o as THREE.Mesh;
+      model.traverseVisible((node) => {
+        const mesh = node as THREE.Mesh;
         if (!mesh.isMesh || mesh.userData.postOutline) return;
-        for (let p: THREE.Object3D | null = mesh; p; p = p.parent) if (p === person) return;
+        for (let ancestor: THREE.Object3D | null = mesh; ancestor; ancestor = ancestor.parent)
+          if (ancestor === person) return;
         sources.push(mesh);
       });
     for (const source of sources) {
@@ -173,12 +174,12 @@ export function selectionRect(
     const box = geometry.boundingBox!.clone();
     if ((mesh as THREE.SkinnedMesh).isSkinnedMesh)
       box.expandByScalar(0.1 * box.getSize(corner).length());
-    for (let i = 0; i < 8; i++) {
+    for (let segmentIndex = 0; segmentIndex < 8; segmentIndex++) {
       corner
         .set(
-          i & 1 ? box.max.x : box.min.x,
-          i & 2 ? box.max.y : box.min.y,
-          i & 4 ? box.max.z : box.min.z,
+          segmentIndex & 1 ? box.max.x : box.min.x,
+          segmentIndex & 2 ? box.max.y : box.min.y,
+          segmentIndex & 4 ? box.max.z : box.min.z,
         )
         .applyMatrix4(mesh.matrixWorld);
       clip.set(corner.x, corner.y, corner.z, 1).applyMatrix4(viewProjection);

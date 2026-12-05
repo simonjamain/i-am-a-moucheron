@@ -1,4 +1,5 @@
 import { WALKER_FREEFALL_SPEED, WALKER_JUMP_SPEED } from '../engine/physics/field-physics.ts';
+import { clamp } from '../engine/clamp.ts';
 
 /**
  * Poses of the character in the air, as bone directions in the character's own frame (x: its
@@ -41,7 +42,6 @@ const between = (from: AirPose, to: AirPose, blend: number): AirPose => ({
   upLeg: mix(from.upLeg, to.upLeg, blend),
   leg: mix(from.leg, to.leg, blend),
 });
-const clamp = (value: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, value));
 
 /** The jump's pose from its vertical speed: 1 at take-off, 0 at the apex, -1 coming down. */
 export function jumpPose(rise: number): AirPose {

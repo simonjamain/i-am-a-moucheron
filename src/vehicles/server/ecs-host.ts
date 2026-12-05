@@ -105,10 +105,10 @@ export class EcsVehicleHost {
     R: Rapier,
     decor: Parameters<PhysicsWorld['useDecor']>[0],
     solids: readonly Solid[],
-    w?: GameWorld,
+    world?: GameWorld,
   ) {
-    this.ownsWorld = !w;
-    this.w = w ?? createGameWorld(CAPACITY);
+    this.ownsWorld = !world;
+    this.w = world ?? createGameWorld(CAPACITY);
     this.physics = usePhysics(this.w, R, solids, decor);
   }
 
@@ -127,13 +127,13 @@ export class EcsVehicleHost {
   }
   /** Every body of the vehicle is asleep. */
   asleep(id: string): boolean {
-    const e = this.entity(id);
-    return e !== undefined && asleepOf(e);
+    const entity = this.entity(id);
+    return entity !== undefined && asleepOf(entity);
   }
   /** The vehicle's main rigid body (tests and the debug view). */
   body(id: string): RigidBody | undefined {
-    const e = this.entity(id);
-    return e === undefined ? undefined : bodyOf(e);
+    const entity = this.entity(id);
+    return entity === undefined ? undefined : bodyOf(entity);
   }
 
   /**
@@ -160,8 +160,8 @@ export class EcsVehicleHost {
 
   /** The recoil of a gun on a parked tank (fired by its gunner): wakes it. */
   kick(id: string, aim: readonly number[]): void {
-    const e = this.entity(id);
-    if (e !== undefined) kickVehicle(this.w, e, aim);
+    const entity = this.entity(id);
+    if (entity !== undefined) kickVehicle(this.w, entity, aim);
   }
 
   /** Advances to `now` (ms) in fixed steps; returns the vehicles simulated meanwhile. */

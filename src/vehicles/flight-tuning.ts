@@ -103,11 +103,11 @@ export function normalizeFlightTuning(value: unknown): FlightTuning {
       : {};
   const result: Record<FlightTuningKey, number | boolean> = { ...DEFAULT_FLIGHT_TUNING };
   for (const [key, field] of FIELD_ENTRIES) {
-    const v = input[key];
+    const raw = input[key];
     if (field.type === 'checkbox') {
-      if (typeof v === 'boolean') result[key] = v;
-    } else if (typeof v === 'number' && Number.isFinite(v)) {
-      result[key] = Math.min(field.max, Math.max(field.min, v));
+      if (typeof raw === 'boolean') result[key] = raw;
+    } else if (typeof raw === 'number' && Number.isFinite(raw)) {
+      result[key] = Math.min(field.max, Math.max(field.min, raw));
     }
   }
   return result as FlightTuning;

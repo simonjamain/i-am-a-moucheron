@@ -6,7 +6,7 @@ import type * as THREE from 'three/webgpu';
 export const CASTOR_WHEEL_RADIUS = 0.57;
 export const CASTOR_MAX_STEER = 0.5;
 
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const wrap = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 // Signed forward speed and yaw rate of a displayed model between two frames.
 /** Per-model memory kept in `userData.wheelMemory` between frames. */

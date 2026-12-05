@@ -20,8 +20,8 @@ export function damageRatio(hp: number, maxHP: number): number {
 // Puffs per second, per engine: none when nearly intact, then steadily more.
 export function smokeRate(damage: number): number {
   if (!(damage > SMOKE_THRESHOLD)) return 0;
-  const t = (damage - SMOKE_THRESHOLD) / (1 - SMOKE_THRESHOLD);
-  return 2 + 24 * t ** 1.2;
+  const level = (damage - SMOKE_THRESHOLD) / (1 - SMOKE_THRESHOLD);
+  return 2 + 24 * level ** 1.2;
 }
 
 // Look of a puff for a damage level: sizes in model units (× ACTOR_UNIT in
@@ -34,13 +34,13 @@ export interface SmokeLook {
   opacity: number;
 }
 export function smokeLook(damage: number): SmokeLook {
-  const t = Math.max(0, Math.min(1, (damage - SMOKE_THRESHOLD) / (1 - SMOKE_THRESHOLD)));
+  const level = Math.max(0, Math.min(1, (damage - SMOKE_THRESHOLD) / (1 - SMOKE_THRESHOLD)));
   return {
-    startSize: 0.4 + 0.5 * t,
-    endSize: 1.4 + 2.2 * t,
-    life: 1 + 1.6 * t,
-    shade: 0.75 - 0.62 * t,
-    opacity: 0.45 + 0.35 * t,
+    startSize: 0.4 + 0.5 * level,
+    endSize: 1.4 + 2.2 * level,
+    life: 1 + 1.6 * level,
+    shade: 0.75 - 0.62 * level,
+    opacity: 0.45 + 0.35 * level,
   };
 }
 
@@ -145,12 +145,12 @@ export class EngineSmoke {
       for (const engine of engines) {
         if (this.puffs.length >= this.capacity) this.puffs.shift();
         const jitter = () => (this.random() - 0.5) * 0.3 * ACTOR_UNIT;
-        const p = engine.getWorldPosition(new this.THREE.Vector3());
-        p.x += jitter();
-        p.y += jitter();
-        p.z += jitter();
+        const position = engine.getWorldPosition(new this.THREE.Vector3());
+        position.x += jitter();
+        position.y += jitter();
+        position.z += jitter();
         this.puffs.push({
-          p,
+          p: position,
           v: new this.THREE.Vector3(jitter(), (0.6 + this.random() * 0.5) * ACTOR_UNIT, jitter()),
           age: 0,
           ...look,
@@ -165,13 +165,14 @@ export class EngineSmoke {
   // Age, drift and upload every puff (sizes are world units: the quads face the camera).
   update(deltaSeconds: number): number {
     this.puffs = this.puffs.filter((puff) => (puff.age += deltaSeconds) < puff.life);
-    this.puffs.forEach((puff, i) => {
+    this.puffs.forEach((puff, puffIndex) => {
       puff.p.addScaledVector(puff.v, deltaSeconds);
-      const t = puff.age / puff.life;
-      this.positions.set([puff.p.x, puff.p.y, puff.p.z], i * 3);
-      this.sizes[i] = (puff.startSize + (puff.endSize - puff.startSize) * t) * ACTOR_UNIT;
-      this.alphas[i] = puff.opacity * (1 - t) ** 1.5;
-      this.shades[i] = puff.shade;
+      const progress = puff.age / puff.life;
+      this.positions.set([puff.p.x, puff.p.y, puff.p.z], puffIndex * 3);
+      this.sizes[puffIndex] =
+        (puff.startSize + (puff.endSize - puff.startSize) * progress) * ACTOR_UNIT;
+      this.alphas[puffIndex] = puff.opacity * (1 - progress) ** 1.5;
+      this.shades[puffIndex] = puff.shade;
     });
     const geometry = this.points.geometry;
     geometry.instanceCount = this.puffs.length;

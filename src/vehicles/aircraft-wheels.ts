@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import { MODEL_TO_REF, planeSpec } from './plane-physics.ts';
+import { MODEL_TO_REFERENCE, planeSpec } from './plane-physics.ts';
 
 // The main wheels of the aircraft (rig-biplane-wheels.mjs, rig-aircraft-wheels.mjs): parts
 // of the model pivoting on their hubs, lifted by the spring compression of the aircraft's
@@ -23,11 +23,11 @@ export function rigWheels(
 export function poseWheels(model: THREE.Object3D, compression: readonly number[], spin = 0): void {
   const wheels = model.userData.wheels as THREE.Object3D[] | undefined;
   if (!wheels) return;
-  wheels.forEach((wheel, i) => {
+  wheels.forEach((wheel, wheelIndex) => {
     // Only the wheels registered by `rigWheels`: the Castor's six wheels (userData.wheels too)
     // have no rest height, and `undefined + x` made them vanish (NaN position).
     if (typeof wheel.userData.restY !== 'number') return;
-    wheel.position.y = wheel.userData.restY + (compression[i] ?? 0) / MODEL_TO_REF;
+    wheel.position.y = wheel.userData.restY + (compression[wheelIndex] ?? 0) / MODEL_TO_REFERENCE;
     wheel.rotation.x += spin;
   });
 }
