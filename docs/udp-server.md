@@ -99,7 +99,7 @@ accusé de réception, et le lot reste encodé une fois pour toute la salle. Le 
 garde la dernière image clé de chaque joueur et reconstruit l'état (`mergeMotion`,
 `src/engine/net/udp-client.ts`) ; un delta dont l'image clé est perdue attend la suivante (une
 seconde au plus ; les positions du canal fiable servent de secours). Mesure
-(`test-motion-relay.mjs`, 50 joueurs, moitié en vol et moitié à pied) : 172 Kio/s par
+(`src/engine/net/motion-relay.test.mjs`, 50 joueurs, moitié en vol et moitié à pied) : 172 Kio/s par
 client avec des états entiers et l'ancien en-tête, 68 Kio/s avec images clés, deltas et
 en-tête compact.
 Chacun ignore sa propre entrée. Un destinataire dont la file dépasse 64 Ko saute
@@ -225,11 +225,11 @@ remise à zéro.
 npm test
 ```
 
-Les tests réseau sont `test-ram-game.mjs` (domaine en mémoire), `test-motion-capacity.mjs`,
-`test-udp-client.mjs`, `test-udp-native.mjs` (deux vrais pairs natifs), `test-udp-mux.mjs`,
-`test-tcp-fallback.mjs` et les codecs (`test-motion-wire.mjs`, `test-motion-relay.mjs`,
-`test-snapshot-wire.mjs`, `test-snapshot-patch.mjs`, `test-roster-sync.mjs`,
-`test-shared-snapshot.mjs`, `test-udp-reply-encoding.mjs`).
+Les tests réseau sont `src/app/server/ram-game.test.mjs` (domaine en mémoire), `src/app/server/motion-capacity.test.mjs`,
+`src/engine/net/udp-client.test.mjs`, `src/app/server/udp-native.test.mjs` (deux vrais pairs natifs), `src/app/server/udp-mux.test.mjs`,
+`src/app/server/tcp-fallback.test.mjs` et les codecs (`src/engine/net/motion-wire.test.mjs`, `src/engine/net/motion-relay.test.mjs`,
+`src/engine/net/snapshot-wire.test.mjs`, `src/app/server/snapshot-patch.test.mjs`, `src/app/server/roster-sync.test.mjs`,
+`src/app/server/shared-snapshot.test.mjs`, `src/app/server/udp-reply-encoding.test.mjs`).
 
 Ces essais locaux ne mesurent ni la latence Internet, ni les NAT mobiles, ni la
 charge maximale de la VM : après installation, jouer à deux navigateurs sur des

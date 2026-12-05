@@ -16,5 +16,5 @@ priorité Three et le moucheron Meshy animé, qui virevolte autour du texte.
   pour ne pas figer l'animation du loader ; les données produites sont identiques.
 - Le contexte WebGL du loader est détruit après la transition.
 
-Contrôles : `test-loading-preparation.mjs`, `npm run e2e -- loading` (Chromium, dans la CI navigateur).
+Contrôle : `npm run e2e` (Chromium) attend que l'écran de chargement disparaisse avant de jouer.
 Les pauses dues aux shaders, au décodage ou au pilote GPU ne sont pas couvertes.

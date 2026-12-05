@@ -39,8 +39,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   relayé, tous sont appliqués ([mouvements](udp-server.md#mouvements)).
 - **Corps à pied.** `Game.base()` (appelé par les commandes à pied) passe les pilotes tels
   quels à `reconcileBase` (`src/office/base.ts`), qui lit leurs états et n'ajoute ou ne retire
-  que les marcheurs du pont : plus de sérialisation JSON de chaque état à chaque commande (−26 % de temps par instantané à 50 joueurs et 900 ennemis,
-  `benchmark-room-sync.mjs`).
+  que les marcheurs du pont : plus de sérialisation JSON de chaque état à chaque commande (−26 % de temps par instantané à 50 joueurs et 900 ennemis).
 - **Rejeu des réponses.** `GameSession` garde le texte JSON immuable de chaque
   réponse ; `encodeReplyText()` le découpe sans le réanalyser.
 
@@ -126,13 +125,9 @@ mesure avant/après.
 
 ### Tests de non-régression
 
-`test-insect-hitboxes.mjs` couvre les volumes de tir des insectes et `test-solid-targets.mjs`
-compare les impacts au parcours exhaustif ; `test-swept-broadphase.mjs` la phase large à
-`segmentSphere` ; `test-contact-frames.mjs` le cache de contacts ;
-`test-instanced-tracers.mjs` les traceurs ; `test-dense-swarms.mjs`,
-`test-midge-batch.mjs` les nuées ; `test-audio.mjs` (10 000 individus) et
-`test-game-audio.mjs` le son ; `test-server-clock.mjs`,
-`test-motion-smoothing.mjs`, `test-render-interpolation.mjs`,
-`test-camera-follow.mjs` et `test-pose-smoother.mjs` la fluidité simulée. Le
+`src/engine/physics/swept-broadphase.test.mjs` couvre la phase large à `segmentSphere` ;
+`src/engine/net/server-clock.test.mjs`, `src/engine/net/motion-smoothing.test.mjs`,
+`src/engine/net/render-interpolation.test.mjs` et `src/engine/net/pose-smoother.test.mjs` la
+fluidité simulée. Volumes de tir, traceurs, nuées et son se vérifient en jouant. Le
 ressenti (pilote et mitrailleur d'un même bombardier, rafales dans une nuée)
 reste à confirmer en partie.

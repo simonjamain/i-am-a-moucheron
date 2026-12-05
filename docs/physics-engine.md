@@ -196,12 +196,10 @@ freins serrés. Aucun client ne simule d'engin vide.
 
 ## Vérifier
 
-`src/vehicles/castor-physics.test.mjs`, `test-tank-physics.mjs`,
-`test-truck-physics.mjs` (unités, géométrie mesurée sur le maillage, conduite,
-pivot, attelage, murs, marches, chutes), `test-track-suspension.mjs`,
-`test-tank-recoil.mjs` (rayons de l'œil vers le tube à six élévations),
-`test-tank-wheels.mjs`, `test-truck-wheels.mjs`, `test-castor-wheels.mjs`,
-`test-ecs-host.mjs`, `test-ecs-host-aircraft.mjs`, `test-start-pad.mjs`, `test-aircraft-wheels.mjs`. Coût
+`src/vehicles/castor-physics.test.mjs`, `src/vehicles/tank-physics.test.mjs`,
+`src/vehicles/truck-physics.test.mjs` (unités, géométrie mesurée sur le maillage, conduite,
+pivot, attelage, murs, marches, chutes), `src/vehicles/server/ecs-host.test.mjs`,
+`src/vehicles/server/ecs-host-aircraft.test.mjs`. Coût
 mesuré sous Node : environ 0,03 ms par pas de 1/120 s pour un Castor.
 
 Les réglages restent à valider au ressenti, à plusieurs et en réseau dégradé.
