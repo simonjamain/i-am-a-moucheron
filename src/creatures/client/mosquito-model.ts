@@ -1,5 +1,10 @@
 import { MOSQUITO_DATA as D } from './mosquito-data.ts';
-import { defineCreature, TAU } from '../../engine/render/rigged-creature.ts';
+import {
+  boneReach,
+  centredPresentation,
+  defineCreature,
+  TAU,
+} from '../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers, CreaturePose } from '../../engine/render/rigged-creature.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
@@ -54,35 +59,19 @@ export const MOSQUITO_BONES = Object.freeze({
 
 // Presentation matrix: model metres (feet at y = 0, head +Z) -> game units.
 export function presentation(THREE: Three): THREE.Matrix4 {
-  const [x, y, z] = MOSQUITO_MODEL.centre;
-  const s = MOSQUITO_MODEL.scale;
-  return new THREE.Matrix4()
-    .makeRotationY(Math.PI)
-    .multiply(new THREE.Matrix4().makeScale(s, s, s))
-    .multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+  return centredPresentation(THREE, MOSQUITO_MODEL.centre, MOSQUITO_MODEL.scale);
 }
 
 // Bind-pose span of a wing (model space): hinge -> farthest vertex.
 const spans = new WeakMap<Three, THREE.Vector3[]>();
-export function wingSpan(THREE: Three, side: number): THREE.Vector3 {
+function wingSpan(THREE: Three, side: number): THREE.Vector3 {
   let list = spans.get(THREE);
   if (!list) {
     const geometry = MOSQUITO.geometry(THREE);
-    const p = geometry.attributes.position.array,
-      j = geometry.attributes.skinIndex.array;
     const { bind } = MOSQUITO.helpers(THREE);
-    list = MOSQUITO_BONES.wings.map((name) => {
-      const bone = MOSQUITO.boneIndex(name);
-      const hinge = bind(name);
-      let tip = hinge.clone(),
-        best = 0;
-      for (let v = 0; v < p.length / 3; v++) {
-        if (j[v * 4] !== bone) continue;
-        const d = new THREE.Vector3().fromArray(p, v * 3).distanceToSquared(hinge);
-        if (d > best) ((best = d), tip.fromArray(p, v * 3));
-      }
-      return tip.sub(hinge).normalize();
-    });
+    list = MOSQUITO_BONES.wings.map((name) =>
+      boneReach(THREE, geometry, MOSQUITO.boneIndex(name), bind(name)),
+    );
     spans.set(THREE, list);
   }
   return list[side];
@@ -91,52 +80,54 @@ export function wingSpan(THREE: Three, side: number): THREE.Vector3 {
 // Model-space rotation deltas of the flight cycle at loop phase t in [0, 1).
 export function mosquitoFlightPose(
   THREE: Three,
-  t: number,
-  { euler: e }: Pick<CreatureHelpers, 'euler'> = MOSQUITO.helpers(THREE),
+  phase: number,
+  { euler }: Pick<CreatureHelpers, 'euler'> = MOSQUITO.helpers(THREE),
 ): CreaturePose {
-  const F = MOSQUITO_FLIGHT;
-  const beat = TAU * F.beats * t;
-  const slow = TAU * t;
+  const flight = MOSQUITO_FLIGHT;
+  const beat = TAU * flight.beats * phase;
+  const slow = TAU * phase;
   const pose: CreaturePose = {};
   const stroke = Math.cos(beat);
-  const elevation = F.wingDown + ((F.wingUp - F.wingDown) * (1 + stroke)) / 2;
-  const sweep = F.wingSweep - F.wingSweepRange * Math.sin(beat);
-  const twist = -F.wingTwist * Math.sin(beat);
-  for (const [k, name] of MOSQUITO_BONES.wings.entries()) {
-    const s = k ? -1 : 1;
+  const elevation = flight.wingDown + ((flight.wingUp - flight.wingDown) * (1 + stroke)) / 2;
+  const sweep = flight.wingSweep - flight.wingSweepRange * Math.sin(beat);
+  const twist = -flight.wingTwist * Math.sin(beat);
+  for (const [wingIndex, name] of MOSQUITO_BONES.wings.entries()) {
+    const mirror = wingIndex ? -1 : 1;
     const direction = new THREE.Vector3(
-      s * Math.cos(elevation) * Math.cos(sweep),
+      mirror * Math.cos(elevation) * Math.cos(sweep),
       Math.sin(elevation),
       -Math.cos(elevation) * Math.sin(sweep),
     );
-    const turn = new THREE.Quaternion().setFromUnitVectors(wingSpan(THREE, k), direction);
+    const turn = new THREE.Quaternion().setFromUnitVectors(wingSpan(THREE, wingIndex), direction);
     pose[name] = {
-      rotation: new THREE.Quaternion().setFromAxisAngle(direction, s * twist).multiply(turn),
+      rotation: new THREE.Quaternion().setFromAxisAngle(direction, mirror * twist).multiply(turn),
     };
   }
   // Light body: a small bob on each downstroke, slow sway.
   pose[MOSQUITO_BONES.root] = {
     offset: [0, 0.015 * Math.sin(beat - 0.6), 0],
-    rotation: e(
+    rotation: euler(
       -0.05 + 0.03 * Math.sin(slow),
       0.03 * Math.sin(slow * 2),
       0.04 * Math.sin(slow + 1),
     ),
   };
   // Abdomen bobs up and down twice per loop.
-  MOSQUITO_BONES.abdomen.forEach((name, k) => {
-    pose[name] = { rotation: e(-0.06 * Math.sin(slow * 2 - k * 0.6), 0, 0) };
+  MOSQUITO_BONES.abdomen.forEach((name, segmentIndex) => {
+    pose[name] = { rotation: euler(-0.06 * Math.sin(slow * 2 - segmentIndex * 0.6), 0, 0) };
   });
-  pose[MOSQUITO_BONES.head] = { rotation: e(0.04 * Math.sin(slow * 3), 0.05 * Math.sin(slow), 0) };
+  pose[MOSQUITO_BONES.head] = {
+    rotation: euler(0.04 * Math.sin(slow * 3), 0.05 * Math.sin(slow), 0),
+  };
   // Long legs hang below the body: the femurs drop, the rear pairs trail back,
   // the front pair reaches forward; all sway slowly.
-  MOSQUITO_BONES.legs.forEach(([femur, tibia], k) => {
-    const s = k % 2 ? -1 : 1; // even = +X (left)
-    const pair = Math.floor(k / 2); // 0 front, 2 rear
-    const swing = 0.08 * Math.sin(slow * 2 - pair * 0.9 + (s > 0 ? 0 : 0.6));
+  MOSQUITO_BONES.legs.forEach(([femur, tibia], legIndex) => {
+    const mirror = legIndex % 2 ? -1 : 1; // even = +X (left)
+    const pair = Math.floor(legIndex / 2); // 0 front, 2 rear
+    const swing = 0.08 * Math.sin(slow * 2 - pair * 0.9 + (mirror > 0 ? 0 : 0.6));
     const trail = [-0.35, 0.25, 0.55][pair];
-    pose[femur] = { rotation: e(trail + swing, 0, -s * 0.55, 'ZXY') };
-    pose[tibia] = { rotation: e(0.2 + swing * 0.5, 0, s * 0.15, 'ZXY') };
+    pose[femur] = { rotation: euler(trail + swing, 0, -mirror * 0.55, 'ZXY') };
+    pose[tibia] = { rotation: euler(0.2 + swing * 0.5, 0, mirror * 0.15, 'ZXY') };
   });
   return pose;
 }

@@ -59,12 +59,14 @@ function* vatSteps(THREE: Three, bake: CreatureBake): Generator<undefined, Creat
   const texels = bake.frames * bake.count;
   const height = Math.ceil((2 * texels) / TEXTURE_WIDTH);
   const data = new Uint16Array(TEXTURE_WIDTH * height * 4);
-  for (let i = 0; i < texels; i++) {
-    for (let a = 0; a < 3; a++) {
-      data[i * 4 + a] = THREE.DataUtils.toHalfFloat(bake.positions[i * 3 + a]);
-      data[(texels + i) * 4 + a] = THREE.DataUtils.toHalfFloat(bake.normals[i * 3 + a]);
+  for (let texel = 0; texel < texels; texel++) {
+    for (let axis = 0; axis < 3; axis++) {
+      data[texel * 4 + axis] = THREE.DataUtils.toHalfFloat(bake.positions[texel * 3 + axis]);
+      data[(texels + texel) * 4 + axis] = THREE.DataUtils.toHalfFloat(
+        bake.normals[texel * 3 + axis],
+      );
     }
-    if ((i + 1) % 1024 === 0) yield;
+    if ((texel + 1) % 1024 === 0) yield;
   }
   const texture = new THREE.DataTexture(
     data,
@@ -151,17 +153,21 @@ function vatMaterial(
   const vertex = attribute('vatVertex', 'float'),
     phase = attribute('vatPhase', 'float');
   const fetch = (frame: Node, row: number) => {
-    const i = frames.mul(count).mul(row).add(frame.mul(count)).add(vertex);
-    const x = mod(i, TEXTURE_WIDTH),
-      y = floor(i.div(TEXTURE_WIDTH));
+    const texelIndex = frames.mul(count).mul(row).add(frame.mul(count)).add(vertex);
+    const x = mod(texelIndex, TEXTURE_WIDTH),
+      y = floor(texelIndex.div(TEXTURE_WIDTH));
     return vatTexture.load(ivec2(int(x), int(y))).xyz;
   };
   const sample = (row: number) => {
-    const f = fract(time.add(phase)).mul(frames);
-    const a = floor(f);
-    return mix(fetch(a, row), fetch(mod(a.add(1), frames), row), f.sub(a));
+    const framePosition = fract(time.add(phase)).mul(frames);
+    const frameIndex = floor(framePosition);
+    return mix(
+      fetch(frameIndex, row),
+      fetch(mod(frameIndex.add(1), frames), row),
+      framePosition.sub(frameIndex),
+    );
   };
-  const matrix = mat4(...[0, 1, 2, 3].map((k) => attribute('vatM' + k, 'vec4')));
+  const matrix = mat4(...[0, 1, 2, 3].map((column) => attribute('vatM' + column, 'vec4')));
   const material = new THREE.MeshStandardNodeMaterial({
     map: texture,
     roughness: 0.75,
@@ -211,7 +217,7 @@ export class CreatureBatch {
     this.geometry.setAttribute(
       'vatVertex',
       new THREE.BufferAttribute(
-        Float32Array.from({ length: this.vat.count }, (_, i) => i),
+        Float32Array.from({ length: this.vat.count }, (_, vertexIndex) => vertexIndex),
         1,
       ),
     );
@@ -240,10 +246,10 @@ export class CreatureBatch {
       1,
     );
     this.matrixBuffer.setUsage(this.THREE.DynamicDrawUsage);
-    for (let k = 0; k < 4; k++)
+    for (let column = 0; column < 4; column++)
       this.geometry.setAttribute(
-        'vatM' + k,
-        new this.THREE.InterleavedBufferAttribute(this.matrixBuffer, 4, k * 4),
+        'vatM' + column,
+        new this.THREE.InterleavedBufferAttribute(this.matrixBuffer, 4, column * 4),
       );
     this.mesh.userData.projectileSolid = false;
     this.scene.add(this.mesh);

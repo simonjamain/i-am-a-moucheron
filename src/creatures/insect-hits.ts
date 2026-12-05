@@ -93,8 +93,9 @@ export function hitUserData({
   centre: readonly number[];
   radii: readonly number[];
 }): HitUserData {
-  const [r] = radii;
-  if (radii.every((v) => v === r) && centre.every((v) => v === 0)) return { sphereRadius: r * 1.2 };
+  const [radius] = radii;
+  if (radii.every((other) => other === radius) && centre.every((offset) => offset === 0))
+    return { sphereRadius: radius * 1.2 };
   return { hitEllipsoid: [...radii], hitCentre: [...centre] };
 }
 
@@ -146,17 +147,19 @@ export class HitEffects {
     group.add(flash, ring);
     ring.quaternion.copy(camera.quaternion);
     const sparks: HitBurst['sparks'] = [];
-    for (let i = 0; i < 9; i++) {
-      const angle = i * 2.39996,
-        y = 1 - (2 * (i + 0.5)) / 9,
-        r = Math.sqrt(1 - y * y),
+    for (let sparkIndex = 0; sparkIndex < 9; sparkIndex++) {
+      const angle = sparkIndex * 2.39996,
+        y = 1 - (2 * (sparkIndex + 0.5)) / 9,
+        ringRadius = Math.sqrt(1 - y * y),
         mesh = new THREE.Mesh(this.spark, material);
       group.add(mesh);
       sparks.push({
         mesh,
-        velocity: new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r).multiplyScalar(
-          2.5,
-        ),
+        velocity: new THREE.Vector3(
+          Math.cos(angle) * ringRadius,
+          y,
+          Math.sin(angle) * ringRadius,
+        ).multiplyScalar(2.5),
       });
     }
     this.active.push({ group, material, flash, ring, sparks, age: 0 });

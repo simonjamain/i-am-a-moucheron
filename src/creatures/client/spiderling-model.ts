@@ -53,38 +53,38 @@ export const SPIDERLING_BONES = Object.freeze({
   ],
 });
 
-export function spiderlingWalkPose(THREE: Three, t: number, h: WalkerHelpers): Pose {
-  const e = h.euler;
-  const step = TAU * 2 * t;
-  const cycle = TAU * t;
+export function spiderlingWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers): Pose {
+  const euler = helpers.euler;
+  const step = TAU * 2 * phase;
+  const cycle = TAU * phase;
   const pose: Pose = {};
   // Light body: a quick bounce on each step and a small roll.
   const body = {
-    pivot: h.bind(SPIDERLING_BONES.root),
+    pivot: helpers.bind(SPIDERLING_BONES.root),
     offset: new THREE.Vector3(0, 0.04 * (0.5 - 0.5 * Math.cos(step)), 0),
-    rotation: e(0.015 * Math.sin(step + 1), 0, 0.03 * Math.sin(cycle)),
+    rotation: euler(0.015 * Math.sin(step + 1), 0, 0.03 * Math.sin(cycle)),
   };
   pose[SPIDERLING_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
   walkLegs(
     pose,
-    h,
+    helpers,
     { legs: SPIDERLING_BONES.legs, stride: SPIDERLING_MODEL.stride, lift: SPIDERLING_MODEL.lift },
-    t,
+    phase,
     body,
   );
   // Palps lifted off the floor, tapping alternately.
-  SPIDERLING_BONES.palps.forEach(([base, tip], k) => {
-    const s = k ? -1 : 1;
-    const tap = Math.sin(step + k * Math.PI);
-    pose[base] = { rotation: e(-0.35 - 0.12 * tap, 0, s * 0.15) };
-    pose[tip] = { rotation: e(-0.2 - 0.1 * tap, 0, 0) };
+  SPIDERLING_BONES.palps.forEach(([base, tip], palpIndex) => {
+    const mirror = palpIndex ? -1 : 1;
+    const tap = Math.sin(step + palpIndex * Math.PI);
+    pose[base] = { rotation: euler(-0.35 - 0.12 * tap, 0, mirror * 0.15) };
+    pose[tip] = { rotation: euler(-0.2 - 0.1 * tap, 0, 0) };
   });
   // Abdomen bobs and sways behind the steps.
-  SPIDERLING_BONES.abdomen.forEach((name, k) => {
+  SPIDERLING_BONES.abdomen.forEach((name, segmentIndex) => {
     pose[name] = {
-      rotation: e(
-        -0.03 + 0.03 * Math.sin(step - 1 - k * 0.6),
-        0.07 * Math.sin(cycle - 0.7 - k * 0.5),
+      rotation: euler(
+        -0.03 + 0.03 * Math.sin(step - 1 - segmentIndex * 0.6),
+        0.07 * Math.sin(cycle - 0.7 - segmentIndex * 0.5),
         0,
       ),
     };

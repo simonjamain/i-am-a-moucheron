@@ -60,7 +60,9 @@ export class BloodEffects {
     this.mesh.frustumCulled = false;
     this.mesh.userData.projectileSolid = false;
     scene.add(this.mesh);
-    this.colors = ['#a60819', '#da1c2b', '#7c0613', '#e34237'].map((c) => new THREE.Color(c));
+    this.colors = ['#a60819', '#da1c2b', '#7c0613', '#e34237'].map(
+      (color) => new THREE.Color(color),
+    );
     this.dummy = new THREE.Object3D();
     this.heading = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
@@ -73,22 +75,22 @@ export class BloodEffects {
     if (!point || ![point.x, point.y, point.z, size].every(Number.isFinite)) return false;
     const radius = Math.max(this.scale * 0.55, Math.min(this.scale * 1.7, size * 0.22));
     const burst = this.bursts++;
-    for (let i = 0; i < this.particlesPerHit; i++) {
-      const angle = (i + burst * 0.73) * 2.399963229728653;
-      const rise = 0.15 + ((i * 7 + burst) % 9) * 0.11;
+    for (let particleIndex = 0; particleIndex < this.particlesPerHit; particleIndex++) {
+      const angle = (particleIndex + burst * 0.73) * 2.399963229728653;
+      const rise = 0.15 + ((particleIndex * 7 + burst) % 9) * 0.11;
       const spread = Math.sqrt(Math.max(0, 1 - rise * rise));
       const velocity = new this.THREE.Vector3(
         Math.cos(angle) * spread,
         rise,
         Math.sin(angle) * spread,
-      ).multiplyScalar(this.scale * (5.5 + (i % 5) * 2.2));
+      ).multiplyScalar(this.scale * (5.5 + (particleIndex % 5) * 2.2));
       this.drops.push({
         position: point.clone(),
         velocity,
-        radius: radius * (i % 6 === 0 ? 1.65 : i % 3 === 0 ? 1.2 : 0.8),
+        radius: radius * (particleIndex % 6 === 0 ? 1.65 : particleIndex % 3 === 0 ? 1.2 : 0.8),
         age: 0,
-        lifetime: 0.65 + (i % 5) * 0.08,
-        color: (i + burst) % this.colors.length,
+        lifetime: 0.65 + (particleIndex % 5) * 0.08,
+        color: (particleIndex + burst) % this.colors.length,
       });
     }
     if (this.drops.length > this.capacity) this.drops.splice(0, this.drops.length - this.capacity);
@@ -98,11 +100,11 @@ export class BloodEffects {
 
   update(deltaSeconds: number): void {
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
-    for (let i = this.drops.length - 1; i >= 0; i--) {
-      const drop = this.drops[i];
+    for (let dropIndex = this.drops.length - 1; dropIndex >= 0; dropIndex--) {
+      const drop = this.drops[dropIndex];
       drop.age += deltaSeconds;
       if (drop.age >= drop.lifetime) {
-        this.drops.splice(i, 1);
+        this.drops.splice(dropIndex, 1);
         continue;
       }
       drop.velocity.y -= this.scale * 14 * deltaSeconds;
@@ -119,7 +121,7 @@ export class BloodEffects {
   }
 
   flush(): void {
-    for (const [i, drop] of this.drops.entries()) {
+    for (const [dropIndex, drop] of this.drops.entries()) {
       const fade = Math.min(1, Math.max(0, (drop.lifetime - drop.age) / 0.25));
       const radius = drop.radius * fade;
       this.dummy.position.copy(drop.position);
@@ -129,8 +131,8 @@ export class BloodEffects {
       this.dummy.quaternion.setFromUnitVectors(this.up, this.heading);
       this.dummy.scale.set(radius * 0.85, radius * 1.6, radius * 0.85);
       this.dummy.updateMatrix();
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
-      this.mesh.setColorAt(i, this.colors[drop.color]);
+      this.mesh.setMatrixAt(dropIndex, this.dummy.matrix);
+      this.mesh.setColorAt(dropIndex, this.colors[drop.color]);
     }
     this.mesh.count = this.drops.length;
     this.mesh.instanceMatrix.needsUpdate = true;

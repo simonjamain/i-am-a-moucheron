@@ -7,12 +7,8 @@
 
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
+import { decodeArray, decodeBytes } from './encoded-arrays.ts';
 
-/** A typed-array constructor (Float32Array, Uint16Array, ...). */
-export interface TypedArrayType<A> {
-  new (buffer: ArrayBufferLike, byteOffset: number, length: number): A;
-  readonly BYTES_PER_ELEMENT: number;
-}
 /** A skeleton bone of an imported rig: parent index (-1 for roots), rest t and r. */
 export interface RiggedBoneData {
   name: string;
@@ -91,11 +87,6 @@ export interface CreatureBakeResult {
 }
 
 export const TAU = Math.PI * 2;
-const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-const view = <A>(b64: string, Type: TypedArrayType<A>): A => {
-  const raw = bytes(b64);
-  return new Type(raw.buffer, raw.byteOffset, raw.byteLength / Type.BYTES_PER_ELEMENT);
-};
 
 // Rotation (model space) and the new foot position of a two-bone leg so that
 // `foot` lands on `target`: the knee bends about the leg plane's normal, then
@@ -129,6 +120,41 @@ export function solveLeg(
   return { hipDelta, kneeDelta, landed, clamped: Math.abs(d - reach.length()) > 1e-6 };
 }
 
+/** Model metres (feet at y = 0, head +Z) to game units: centred on `centre`, scaled, head to -Z. */
+export function centredPresentation(
+  THREE: Three,
+  centre: readonly number[],
+  scale: number,
+): THREE.Matrix4 {
+  const [x, y, z] = centre;
+  return new THREE.Matrix4()
+    .makeRotationY(Math.PI)
+    .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
+    .multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+}
+/** Bind-pose direction (model space) from `hinge` to the farthest vertex skinned first to `bone`. */
+export function boneReach(
+  THREE: Three,
+  geometry: THREE.BufferGeometry,
+  bone: number,
+  hinge: THREE.Vector3,
+): THREE.Vector3 {
+  const positions = geometry.attributes.position.array,
+    skinIndices = geometry.attributes.skinIndex.array;
+  const tip = hinge.clone(),
+    vertex = new THREE.Vector3();
+  let farthest = 0;
+  for (let vertexIndex = 0; vertexIndex < positions.length / 3; vertexIndex++) {
+    if (skinIndices[vertexIndex * 4] !== bone) continue;
+    const distanceSquared = vertex.fromArray(positions, vertexIndex * 3).distanceToSquared(hinge);
+    if (distanceSquared > farthest) {
+      farthest = distanceSquared;
+      tip.copy(vertex);
+    }
+  }
+  return tip.sub(hinge).normalize();
+}
+
 // `D` is the imported data module; `config`:
 //   name: scene object names; presentation(T): Matrix4 model metres -> game units;
 //   pose(T, t, helpers): model-space deltas {bone: {rotation?, offset?}} at cycle
@@ -143,21 +169,21 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       'position',
-      new THREE.BufferAttribute(view(D.positions, Float32Array), 3),
+      new THREE.BufferAttribute(decodeArray(D.positions, Float32Array), 3),
     );
-    geometry.setAttribute('uv', new THREE.BufferAttribute(view(D.uvs, Float32Array), 2));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(decodeArray(D.uvs, Float32Array), 2));
     geometry.setAttribute(
       'skinIndex',
-      new THREE.Uint16BufferAttribute(Array.from(bytes(D.joints)), 4),
+      new THREE.Uint16BufferAttribute(Array.from(decodeBytes(D.joints)), 4),
     );
     geometry.setAttribute(
       'skinWeight',
       new THREE.Float32BufferAttribute(
-        Array.from(bytes(D.weights), (w) => w / 255),
+        Array.from(decodeBytes(D.weights), (w) => w / 255),
         4,
       ),
     );
-    geometry.setIndex(new THREE.BufferAttribute(view(D.indices, Uint16Array), 1));
+    geometry.setIndex(new THREE.BufferAttribute(decodeArray(D.indices, Uint16Array), 1));
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
     const texture =
@@ -166,7 +192,7 @@ export function defineCreature<Data extends CreatureData>(D: Data, config: Creat
         : new THREE.TextureLoader().load(D.texture);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.flipY = false;
-    const inverses = view(D.inverseBindMatrices, Float32Array);
+    const inverses = decodeArray(D.inverseBindMatrices, Float32Array);
     const boneInverses = D.bones.map((bone, i) => new THREE.Matrix4().fromArray(inverses, i * 16));
     const bindMatrices = boneInverses.map((boneInverse) => boneInverse.clone().invert());
     // Bind-pose world rotations and positions (model space).

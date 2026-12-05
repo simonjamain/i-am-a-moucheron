@@ -8,6 +8,7 @@ import type { Collider as RapierCollider, World } from '@dimforge/rapier3d-compa
 import { modelBoxes, ROD, type OfficeModel, type Prop } from './office-props.ts';
 import { toPhysics, toWorld, type Rapier } from '../engine/physics/physics-world.ts';
 import type { FootprintQuery } from '../economy/equipment.ts';
+import { decodeArray } from '../engine/render/encoded-arrays.ts';
 
 // Placement support on the decor (metres): rays start SUPPORT_RISE above the
 // aimed height and reach SUPPORT_DROP below it; the five contacts must be flat
@@ -48,13 +49,6 @@ export interface PackData {
   parts: readonly { part: string; positions: string; indices: string }[];
 }
 const POSITION_STEP = 5e-4;
-const bytes = (base64: string): Uint8Array => {
-  const text = atob(base64),
-    out = new Uint8Array(text.length);
-  for (let charIndex = 0; charIndex < text.length; charIndex++)
-    out[charIndex] = text.charCodeAt(charIndex);
-  return out;
-};
 
 /** Twelve triangles of an axis-aligned box [minX, minY, minZ, maxX, maxY, maxZ]. */
 export function boxTriangles(bounds: readonly number[]): number[] {
@@ -104,18 +98,8 @@ export function modelTriangles(data: PackData, model: OfficeModel): Float32Array
   else if (shape === 'mesh') {
     const part = data.parts.find((part) => part.part === model);
     if (!part) throw Error('office pack model missing: ' + model);
-    const positionBytes = bytes(part.positions),
-      positions = new Int16Array(
-        positionBytes.buffer,
-        positionBytes.byteOffset,
-        positionBytes.byteLength / 2,
-      );
-    const indexBytes = bytes(part.indices),
-      indices = new Uint16Array(
-        indexBytes.buffer,
-        indexBytes.byteOffset,
-        indexBytes.byteLength / 2,
-      );
+    const positions = decodeArray(part.positions, Int16Array),
+      indices = decodeArray(part.indices, Uint16Array);
     for (const index of indices)
       for (let axis = 0; axis < 3; axis++) out.push(positions[index * 3 + axis] * POSITION_STEP);
     // Hanging models: the rod above the hanging point, up into the clouds.

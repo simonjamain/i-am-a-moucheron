@@ -2,6 +2,7 @@ import { HOWITZER_DATA as D } from './howitzer-data.ts';
 import { HOWITZER_LIMITS } from '../howitzer-geometry.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three, Vec3Like } from '../../common/types.ts';
+import { decodeArray } from '../../engine/render/encoded-arrays.ts';
 
 // Issue #113: the anti-materiel gun is the user-supplied Meshy howitzer, split
 // offline into carriage, two wheels, cradle (with the shield) and tube.
@@ -26,21 +27,11 @@ export const HOWITZER = Object.freeze({
 });
 export const HOWITZER_SCALE = HOWITZER.wheelDiameter / (2 * D.pivots.wheelRadius);
 
-/** A typed-array constructor (Float32Array, Uint16Array, ...). */
-interface TypedArrayType<A> {
-  new (buffer: ArrayBufferLike, byteOffset: number, length: number): A;
-  readonly BYTES_PER_ELEMENT: number;
-}
 interface HowitzerShared {
   material: THREE.MeshStandardMaterial;
   geometries: Record<string, THREE.BufferGeometry>;
 }
 
-const bytes = (b64: string) => Uint8Array.from(atob(b64), (character) => character.charCodeAt(0));
-const view = <A>(b64: string, Type: TypedArrayType<A>): A => {
-  const raw = bytes(b64);
-  return new Type(raw.buffer, raw.byteOffset, raw.byteLength / Type.BYTES_PER_ELEMENT);
-};
 const cache = new WeakMap<Three, HowitzerShared>();
 function shared(THREE: Three): HowitzerShared {
   let cached = cache.get(THREE);
@@ -57,11 +48,14 @@ function shared(THREE: Three): HowitzerShared {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       'position',
-      new THREE.BufferAttribute(view(part.positions, Float32Array), 3),
+      new THREE.BufferAttribute(decodeArray(part.positions, Float32Array), 3),
     );
-    geometry.setAttribute('normal', new THREE.BufferAttribute(view(part.normals, Float32Array), 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(view(part.uvs, Float32Array), 2));
-    geometry.setIndex(new THREE.BufferAttribute(view(part.indices, Uint16Array), 1));
+    geometry.setAttribute(
+      'normal',
+      new THREE.BufferAttribute(decodeArray(part.normals, Float32Array), 3),
+    );
+    geometry.setAttribute('uv', new THREE.BufferAttribute(decodeArray(part.uvs, Float32Array), 2));
+    geometry.setIndex(new THREE.BufferAttribute(decodeArray(part.indices, Uint16Array), 1));
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     geometries[name] = geometry;

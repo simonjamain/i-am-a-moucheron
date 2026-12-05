@@ -41,29 +41,33 @@ export const SPIDER_BONES = Object.freeze({
   ],
 });
 
-export function spiderWalkPose(THREE: Three, t: number, h: WalkerHelpers): Pose {
-  const e = h.euler;
-  const step = TAU * 2 * t;
-  const cycle = TAU * t;
+export function spiderWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers): Pose {
+  const euler = helpers.euler;
+  const step = TAU * 2 * phase;
+  const cycle = TAU * phase;
   const pose: Pose = {};
   // Heavy body: a low bounce on each step and a slow roll towards the planted set.
   const body = {
-    pivot: h.bind(SPIDER_BONES.root),
+    pivot: helpers.bind(SPIDER_BONES.root),
     offset: new THREE.Vector3(0, 0.03 * (0.5 - 0.5 * Math.cos(step)), 0),
-    rotation: e(0.01 * Math.sin(step + 1), 0, 0.025 * Math.sin(cycle)),
+    rotation: euler(0.01 * Math.sin(step + 1), 0, 0.025 * Math.sin(cycle)),
   };
   pose[SPIDER_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
   walkLegs(
     pose,
-    h,
+    helpers,
     { legs: SPIDER_BONES.legs, stride: SPIDER_MODEL.stride, lift: SPIDER_MODEL.lift },
-    t,
+    phase,
     body,
   );
   // Abdomen lags behind the steps: pitch bounce and side sway.
-  SPIDER_BONES.abdomen.forEach((name, k) => {
+  SPIDER_BONES.abdomen.forEach((name, segmentIndex) => {
     pose[name] = {
-      rotation: e(0.05 * Math.sin(step - 1 - k * 0.6), 0.06 * Math.sin(cycle - 0.7 - k * 0.5), 0),
+      rotation: euler(
+        0.05 * Math.sin(step - 1 - segmentIndex * 0.6),
+        0.06 * Math.sin(cycle - 0.7 - segmentIndex * 0.5),
+        0,
+      ),
     };
   });
   return pose;

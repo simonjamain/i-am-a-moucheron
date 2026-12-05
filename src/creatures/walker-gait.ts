@@ -55,13 +55,13 @@ export type Pose = Record<string, { rotation?: THREE.Quaternion; offset?: number
 export const SWING = 0.4;
 export const REST_PHASES = Object.freeze([0.45, 0.95]);
 export const nearestRest = (phase: number): number => {
-  const p = ((phase % 1) + 1) % 1;
-  let best = p,
+  const wrapped = ((phase % 1) + 1) % 1;
+  let best = wrapped,
     distance = Infinity;
   for (const rest of REST_PHASES)
     for (const turn of [-1, 0, 1]) {
-      const d = Math.abs(rest + turn - p);
-      if (d < distance) ((distance = d), (best = rest + turn));
+      const gap = Math.abs(rest + turn - wrapped);
+      if (gap < distance) ((distance = gap), (best = rest + turn));
     }
   return best;
 };
@@ -69,17 +69,17 @@ export const nearestRest = (phase: number): number => {
 // Foot target offsets (forward along +Z, up along +Y) for a leg whose swing
 // starts at `offset`, with the body moving towards +Z.
 export function footCycle(phase: number, offset: number, stride: number, lift: number): FootTarget {
-  const u = (((phase - offset) % 1) + 1) % 1;
-  if (u < SWING) {
-    const s = u / SWING;
+  const cycle = (((phase - offset) % 1) + 1) % 1;
+  if (cycle < SWING) {
+    const swingProgress = cycle / SWING;
     return {
-      forward: (-Math.cos(Math.PI * s) * stride) / 2,
-      up: Math.sin(Math.PI * s) * lift,
+      forward: (-Math.cos(Math.PI * swingProgress) * stride) / 2,
+      up: Math.sin(Math.PI * swingProgress) * lift,
       swing: true,
     };
   }
-  const v = (u - SWING) / (1 - SWING);
-  return { forward: (stride * (1 - 2 * v)) / 2, up: 0, swing: false };
+  const stanceProgress = (cycle - SWING) / (1 - SWING);
+  return { forward: (stride * (1 - 2 * stanceProgress)) / 2, up: 0, swing: false };
 }
 
 // Pose the legs of `species` ({ legs: [{hip, knee, tip, group, centre}],
@@ -87,16 +87,16 @@ export function footCycle(phase: number, offset: number, stride: number, lift: n
 // `body.pivot` and shifted by `body.offset` (model space). Writes into `pose`.
 export function walkLegs(
   pose: Pose,
-  h: GaitHelpers,
+  helpers: GaitHelpers,
   species: GaitSpecies,
   phase: number,
   body: BodyMotion | null = null,
 ): Pose {
   const inverseBody = body?.rotation ? body.rotation.clone().invert() : null;
   for (const leg of species.legs) {
-    const hip = h.bind(leg.hip),
-      knee = h.bind(leg.knee),
-      tip = h.lowest(leg.tip);
+    const hip = helpers.bind(leg.hip),
+      knee = helpers.bind(leg.knee),
+      tip = helpers.lowest(leg.tip);
     const foot = footCycle(phase, leg.group * 0.5, species.stride, species.lift);
     const target = tip.clone();
     target.z += (leg.centre || 0) + foot.forward;
@@ -106,7 +106,7 @@ export function walkLegs(
       if (body.rotation) hipNow.sub(body.pivot).applyQuaternion(body.rotation).add(body.pivot);
       if (body.offset) hipNow.add(body.offset);
     }
-    const solved = h.solveLeg(hipNow, knee, tip, target, hip);
+    const solved = helpers.solveLeg(hipNow, knee, tip, target, hip);
     pose[leg.hip] = {
       rotation: inverseBody ? inverseBody.clone().multiply(solved.hipDelta) : solved.hipDelta,
     };

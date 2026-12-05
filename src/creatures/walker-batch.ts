@@ -107,21 +107,21 @@ export class WalkerBatch {
   // Horizontal move (dx, dz) since the previous frame: turn towards it and
   // advance the gait by the distance covered; ease to a planted pose at rest.
   step(model: THREE.Object3D, dx: number, dz: number, deltaSeconds: number): void {
-    const u = model.userData;
+    const data = model.userData;
     const moved = Math.hypot(dx, dz);
-    if (u.hasPosition && moved > 1e-9) {
+    if (data.hasPosition && moved > 1e-9) {
       this.heading.set(dx, 0, dz).normalize();
       this.target.setFromUnitVectors(this.forward, this.heading);
       model.quaternion.slerp(this.target, 0.25);
-      const cycles = moved / walkerStride(u.enemyType, model.scale.x);
-      u.walkPhase =
-        (u.walkPhase +
-          Math.min(cycles, WALKERS[u.enemyType as WalkerType].model.maxRate * deltaSeconds)) %
+      const cycles = moved / walkerStride(data.enemyType, model.scale.x);
+      data.walkPhase =
+        (data.walkPhase +
+          Math.min(cycles, WALKERS[data.enemyType as WalkerType].model.maxRate * deltaSeconds)) %
         1;
-    } else if (u.hasPosition) {
-      const rest = nearestRest(u.walkPhase);
-      u.walkPhase += (rest - u.walkPhase) * Math.min(1, deltaSeconds * SETTLE_RATE);
-      u.walkPhase = ((u.walkPhase % 1) + 1) % 1;
+    } else if (data.hasPosition) {
+      const rest = nearestRest(data.walkPhase);
+      data.walkPhase += (rest - data.walkPhase) * Math.min(1, deltaSeconds * SETTLE_RATE);
+      data.walkPhase = ((data.walkPhase % 1) + 1) % 1;
     }
   }
   // Debug dummy (debug-enemies.ts): stays put facing its heading on the floor plane, walking
@@ -133,15 +133,15 @@ export class WalkerBatch {
     speed: number,
     deltaSeconds: number,
   ): void {
-    const u = model.userData;
+    const data = model.userData;
     if (Math.hypot(headingX, headingZ) > 1e-9) {
       this.heading.set(headingX, 0, headingZ).normalize();
       model.quaternion.setFromUnitVectors(this.forward, this.heading);
     }
-    const cycles = (speed * deltaSeconds) / walkerStride(u.enemyType, model.scale.x);
-    u.walkPhase =
-      (u.walkPhase +
-        Math.min(cycles, WALKERS[u.enemyType as WalkerType].model.maxRate * deltaSeconds)) %
+    const cycles = (speed * deltaSeconds) / walkerStride(data.enemyType, model.scale.x);
+    data.walkPhase =
+      (data.walkPhase +
+        Math.min(cycles, WALKERS[data.enemyType as WalkerType].model.maxRate * deltaSeconds)) %
       1;
   }
   flush(insects: ReadonlyMap<unknown, THREE.Object3D>): void {

@@ -50,39 +50,45 @@ export const ROACH_BONES = Object.freeze({
   ],
 });
 
-export function roachWalkPose(THREE: Three, t: number, h: WalkerHelpers): Pose {
-  const e = h.euler;
-  const step = TAU * 2 * t; // two steps per cycle
-  const cycle = TAU * t;
+export function roachWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers): Pose {
+  const euler = helpers.euler;
+  const step = TAU * 2 * phase; // two steps per cycle
+  const cycle = TAU * phase;
   const pose: Pose = {};
   // Low body: a slight bounce on each step, roll towards the planted tripod.
   const body = {
-    pivot: h.bind(ROACH_BONES.root),
+    pivot: helpers.bind(ROACH_BONES.root),
     offset: new THREE.Vector3(0, 0.015 * (0.5 - 0.5 * Math.cos(step)), 0),
-    rotation: e(0.01 * Math.sin(step), 0, 0.025 * Math.sin(cycle)),
+    rotation: euler(0.01 * Math.sin(step), 0, 0.025 * Math.sin(cycle)),
   };
   pose[ROACH_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
   walkLegs(
     pose,
-    h,
+    helpers,
     { legs: ROACH_BONES.legs, stride: ROACH_MODEL.stride, lift: ROACH_MODEL.lift },
-    t,
+    phase,
     body,
   );
   // Abdomen sways against the roll; head bobs with the steps.
-  ROACH_BONES.abdomen.forEach((name, k) => {
+  ROACH_BONES.abdomen.forEach((name, segmentIndex) => {
     pose[name] = {
-      rotation: e(0.03 * Math.sin(step - 0.8 - k * 0.5), -0.06 * Math.sin(cycle - k * 0.6), 0),
+      rotation: euler(
+        0.03 * Math.sin(step - 0.8 - segmentIndex * 0.5),
+        -0.06 * Math.sin(cycle - segmentIndex * 0.6),
+        0,
+      ),
     };
   });
-  pose[ROACH_BONES.head] = { rotation: e(0.04 * Math.sin(step + 1), 0.04 * Math.sin(cycle), 0) };
+  pose[ROACH_BONES.head] = {
+    rotation: euler(0.04 * Math.sin(step + 1), 0.04 * Math.sin(cycle), 0),
+  };
   // Long antennae sweep side to side, out of phase, with a wave towards the tip.
   ROACH_BONES.antennae.forEach((chain, side) => {
-    chain.forEach((name, k) => {
+    chain.forEach((name, segmentIndex) => {
       pose[name] = {
-        rotation: e(
-          0.06 * Math.sin(step + side * 1.7 - k * 0.7),
-          0.12 * Math.sin(cycle + side * Math.PI - k * 0.5),
+        rotation: euler(
+          0.06 * Math.sin(step + side * 1.7 - segmentIndex * 0.7),
+          0.12 * Math.sin(cycle + side * Math.PI - segmentIndex * 0.5),
           0,
         ),
       };
