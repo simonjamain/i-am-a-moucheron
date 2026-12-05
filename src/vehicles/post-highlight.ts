@@ -155,12 +155,12 @@ export function selectionRect(
   camera: THREE.Camera,
   size: { x: number; y: number },
   margin: number,
-): { x: number; y: number; w: number; h: number } | null {
+): { x: number; y: number; width: number; height: number } | null {
   if (!shown.size) return null;
-  let x0 = Infinity,
-    y0 = Infinity,
-    x1 = -Infinity,
-    y1 = -Infinity;
+  let left = Infinity,
+    bottom = Infinity,
+    rightmost = -Infinity,
+    topmost = -Infinity;
   const corner = new THREE.Vector3(),
     clip = new THREE.Vector4();
   const viewProjection = new THREE.Matrix4().multiplyMatrices(
@@ -174,29 +174,29 @@ export function selectionRect(
     const box = geometry.boundingBox!.clone();
     if ((mesh as THREE.SkinnedMesh).isSkinnedMesh)
       box.expandByScalar(0.1 * box.getSize(corner).length());
-    for (let segmentIndex = 0; segmentIndex < 8; segmentIndex++) {
+    for (let cornerIndex = 0; cornerIndex < 8; cornerIndex++) {
       corner
         .set(
-          segmentIndex & 1 ? box.max.x : box.min.x,
-          segmentIndex & 2 ? box.max.y : box.min.y,
-          segmentIndex & 4 ? box.max.z : box.min.z,
+          cornerIndex & 1 ? box.max.x : box.min.x,
+          cornerIndex & 2 ? box.max.y : box.min.y,
+          cornerIndex & 4 ? box.max.z : box.min.z,
         )
         .applyMatrix4(mesh.matrixWorld);
       clip.set(corner.x, corner.y, corner.z, 1).applyMatrix4(viewProjection);
-      if (clip.w <= 1e-6) return { x: 0, y: 0, w: size.x, h: size.y };
-      const px = ((clip.x / clip.w + 1) / 2) * size.x,
-        py = ((clip.y / clip.w + 1) / 2) * size.y;
-      x0 = Math.min(x0, px);
-      y0 = Math.min(y0, py);
-      x1 = Math.max(x1, px);
-      y1 = Math.max(y1, py);
+      if (clip.w <= 1e-6) return { x: 0, y: 0, width: size.x, height: size.y };
+      const pixelX = ((clip.x / clip.w + 1) / 2) * size.x,
+        pixelY = ((clip.y / clip.w + 1) / 2) * size.y;
+      left = Math.min(left, pixelX);
+      bottom = Math.min(bottom, pixelY);
+      rightmost = Math.max(rightmost, pixelX);
+      topmost = Math.max(topmost, pixelY);
     }
   }
-  const x = Math.max(0, Math.floor(x0 - margin)),
-    y = Math.max(0, Math.floor(y0 - margin)),
-    right = Math.min(size.x, Math.ceil(x1 + margin)),
-    top = Math.min(size.y, Math.ceil(y1 + margin));
-  return right > x && top > y ? { x, y, w: right - x, h: top - y } : null;
+  const x = Math.max(0, Math.floor(left - margin)),
+    y = Math.max(0, Math.floor(bottom - margin)),
+    right = Math.min(size.x, Math.ceil(rightmost + margin)),
+    top = Math.min(size.y, Math.ceil(topmost + margin));
+  return right > x && top > y ? { x, y, width: right - x, height: top - y } : null;
 }
 
 /** Screen-space outline of the visible mask meshes, over the finished frame. */
@@ -316,9 +316,9 @@ export class SelectionOutline {
     // The scissor rectangle counts from the upper left corner (the rect from the lower left).
     renderer.setScissor(
       rect.x / ratio,
-      (size.y - rect.y - rect.h) / ratio,
-      rect.w / ratio,
-      rect.h / ratio,
+      (size.y - rect.y - rect.height) / ratio,
+      rect.width / ratio,
+      rect.height / ratio,
     );
     renderer.autoClear = false;
     withoutToneMapping(THREE, renderer, () => renderer.render(this.quad, this.camera));

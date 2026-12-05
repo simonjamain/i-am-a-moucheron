@@ -148,10 +148,10 @@ for (const type of TYPES)
   run(host, 1);
   assert.equal(host.physics.world.bodies.len(), 2);
   host.sync([castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0])]);
-  assert.ok(!host.has('a') && host.size === 1 && host.w.size === 2);
+  assert.ok(!host.has('a') && host.size === 1 && host.world.size === 2);
   assert.equal(host.physics.world.bodies.len(), 1, 'its body left the world');
-  const entity = vehicleEntity(host.w, 'a', { p: [0, 0, 0] });
-  assert.ok(!has(host.w, entity, Rig), 'bodiless');
+  const entity = vehicleEntity(host.world, 'a', { p: [0, 0, 0] });
+  assert.ok(!has(host.world, entity, Rig), 'bodiless');
   const parked = [MAP.metres(-20), VEHICLES.castor.gear, MAP.metres(5)];
   host.sync([castor('a', parked), castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0])]);
   assert.equal(host.entity('a'), entity, 'the same entity');
@@ -161,7 +161,7 @@ for (const type of TYPES)
   );
   assert.equal(host.physics.world.bodies.len(), 2);
   host.dispose();
-  assert.equal(host.w.size, 0, 'its own world is cleared with it');
+  assert.equal(host.world.size, 0, 'its own world is cleared with it');
 }
 
 // 4b. Vehicles taken and left in random order (drivers boarding and leaving): the host never

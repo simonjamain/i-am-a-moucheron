@@ -92,7 +92,7 @@ export interface HostUpdate {
 }
 
 export class EcsVehicleHost {
-  readonly w: GameWorld;
+  readonly world: GameWorld;
   readonly physics: PhysicsWorld;
   private readonly clock = new FixedStep(STEP, MAX_STEPS);
   private readonly schedule = vehicleSteps();
@@ -100,7 +100,7 @@ export class EcsVehicleHost {
   /** A world of its own (the tests'): cleared with the host. */
   private readonly ownsWorld: boolean;
 
-  /** `w` is the room's world; without one the host has a world of its own. */
+  /** `world` is the room's world; without one the host has a world of its own. */
   constructor(
     RAPIER: Rapier,
     decor: Parameters<PhysicsWorld['useDecor']>[0],
@@ -108,20 +108,20 @@ export class EcsVehicleHost {
     world?: GameWorld,
   ) {
     this.ownsWorld = !world;
-    this.w = world ?? createGameWorld(CAPACITY);
-    this.physics = usePhysics(this.w, RAPIER, solids, decor);
+    this.world = world ?? createGameWorld(CAPACITY);
+    this.physics = usePhysics(this.world, RAPIER, solids, decor);
   }
 
   get size(): number {
-    return slots(this.w, [Hosted, Rig]).length;
+    return slots(this.world, [Hosted, Rig]).length;
   }
   has(id: string): boolean {
     return this.entity(id) !== undefined;
   }
   /** The entity of a vehicle this host simulates (hosted, with its rig). */
   entity(id: string): Entity | undefined {
-    const entity = entityOfVehicle(this.w, id);
-    return entity !== undefined && has(this.w, entity, Hosted) && has(this.w, entity, Rig)
+    const entity = entityOfVehicle(this.world, id);
+    return entity !== undefined && has(this.world, entity, Hosted) && has(this.world, entity, Rig)
       ? entity
       : undefined;
   }
@@ -145,23 +145,23 @@ export class EcsVehicleHost {
     for (const vehicle of wanted) {
       if (!isVehicleType(vehicle.type)) continue;
       ids.add(vehicle.id);
-      const entity = vehicleEntity(this.w, vehicle.id, vehicle.state);
-      tag(this.w, entity, Hosted);
-      if (has(this.w, entity, Rig)) continue;
-      placeVehicle(this.w, entity, vehicle.state);
-      setOwner(this.w, entity, SERVER);
-      rigVehicle(this.w, entity, vehicle.type, vehicle.state);
+      const entity = vehicleEntity(this.world, vehicle.id, vehicle.state);
+      tag(this.world, entity, Hosted);
+      if (has(this.world, entity, Rig)) continue;
+      placeVehicle(this.world, entity, vehicle.state);
+      setOwner(this.world, entity, SERVER);
+      rigVehicle(this.world, entity, vehicle.type, vehicle.state);
     }
-    for (const slot of [...slots(this.w, [Hosted])]) {
+    for (const slot of [...slots(this.world, [Hosted])]) {
       const id = VehicleId.get(slot)!;
-      if (!ids.has(id)) unhostVehicle(this.w, id);
+      if (!ids.has(id)) unhostVehicle(this.world, id);
     }
   }
 
   /** The recoil of a gun on a parked tank (fired by its gunner): wakes it. */
   kick(id: string, aim: readonly number[]): void {
     const entity = this.entity(id);
-    if (entity !== undefined) kickVehicle(this.w, entity, aim);
+    if (entity !== undefined) kickVehicle(this.world, entity, aim);
   }
 
   /** Advances to `now` (ms) in fixed steps; returns the vehicles simulated meanwhile. */
@@ -170,13 +170,13 @@ export class EcsVehicleHost {
     // Once a step finds every vehicle asleep, the rest of the call is skipped (nothing moves
     // until a command wakes one).
     for (let stepIndex = 0; stepIndex < steps; stepIndex++) {
-      this.schedule.run(this.w, STEP, this.side);
-      if (!worldStepped(this.w)) break;
+      this.schedule.run(this.world, STEP, this.side);
+      if (!worldStepped(this.world)) break;
     }
     // The poses are read once per call, not at every step (Rapier calls are the cost).
-    syncPoses(this.w, STEP, this.side);
+    syncPoses(this.world, STEP, this.side);
     const updates: HostUpdate[] = [];
-    for (const slot of slots(this.w, [Hosted, Rig])) {
+    for (const slot of slots(this.world, [Hosted, Rig])) {
       if (!Rest.moved.array[slot]) continue;
       Rest.moved.array[slot] = 0;
       updates.push({
@@ -190,8 +190,8 @@ export class EcsVehicleHost {
 
   /** The rigs leave with the Rapier world; the vehicles stay hosted, rigged again by a new host. */
   dispose(): void {
-    for (const slot of [...slots(this.w, [Hosted])]) unrigVehicle(this.w, slot);
+    for (const slot of [...slots(this.world, [Hosted])]) unrigVehicle(this.world, slot);
     this.physics.dispose();
-    if (this.ownsWorld) clear(this.w);
+    if (this.ownsWorld) clear(this.world);
   }
 }

@@ -117,9 +117,9 @@ export const VIP_GATE_Z = 9.2;
  */
 export const VIP_ZONE = Object.freeze({ minX: 4, maxX: 6.4, maxZ: VIP_GATE_Z / 2 });
 export const VIP_LANE: readonly ArenaObstacle[] = Object.freeze([
-  { x: 3.9, z: VIP_GATE_Z / 2, w: 0.12, d: VIP_GATE_Z },
-  { x: 6.5, z: VIP_GATE_Z / 2, w: 0.12, d: VIP_GATE_Z },
-  { x: 5.2, z: VIP_GATE_Z, w: 2.72, d: 0.12, vip: true },
+  { x: 3.9, z: VIP_GATE_Z / 2, width: 0.12, depth: VIP_GATE_Z },
+  { x: 6.5, z: VIP_GATE_Z / 2, width: 0.12, depth: VIP_GATE_Z },
+  { x: 5.2, z: VIP_GATE_Z, width: 2.72, depth: 0.12, vip: true },
 ]);
 /** Interaction reach of a soul in the purgatory (arena units, about 2.6 m): guard, clipboard. */
 export const PURGATORY_REACH = 3.5;

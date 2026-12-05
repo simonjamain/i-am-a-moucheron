@@ -67,7 +67,7 @@ export function buildInfo({
     const shas = git(cwd, 'rev-list', '--first-parent', '--reverse', baseline.commit + '..HEAD')
       .split('\n')
       .filter(Boolean);
-    ranks = new Map(shas.map((sha, i) => [sha, i + 1]));
+    ranks = new Map(shas.map((sha, shaIndex) => [sha, shaIndex + 1]));
   } catch {}
   if (!ranks) {
     if (strict)
@@ -109,12 +109,15 @@ export function buildInfo({
     const changes = parseFragment(readFileSync(join(dir, name), 'utf8'));
     if (!changes.length) continue;
     // Non encore commité (ou historique incomplet) : rattaché à la version courante.
-    const v = Math.min(version, baseline.version + (added.get(name) ?? version - baseline.version));
-    byVersion.set(v, [...(byVersion.get(v) ?? []), ...changes]);
+    const entryVersion = Math.min(
+      version,
+      baseline.version + (added.get(name) ?? version - baseline.version),
+    );
+    byVersion.set(entryVersion, [...(byVersion.get(entryVersion) ?? []), ...changes]);
   }
   const entries = [...byVersion]
-    .sort((a, b) => b[0] - a[0])
-    .map(([v, changes]) => ({ version: v, changes }));
+    .sort((first, second) => second[0] - first[0])
+    .map(([entryVersion, changes]) => ({ version: entryVersion, changes }));
   return { version, entries, exact: ranks !== null };
 }
 
@@ -140,7 +143,7 @@ export function writeBuildInfo(options: BuildOptions = {}): BuildInfo {
   const files = [join(cwd, 'VERSION'), join(cwd, 'src/app/client/changelog-recent.ts')];
   if (!inGit) {
     // Contexte Docker : les fichiers ont été générés avant la construction.
-    const missing = files.filter((f) => !existsSync(f));
+    const missing = files.filter((file) => !existsSync(file));
     if (missing.length)
       throw Error(
         'Pas de dépôt Git et fichiers générés absents (' +

@@ -13,6 +13,7 @@ import {
 } from './logistics.ts';
 import type { AmmoLoad, Installation, SupplyBalance } from './logistics.ts';
 import type { GroundStructure } from '../defenses/ground-defense-state.ts';
+import { distance } from '../engine/vector.ts';
 
 /** The vehicle fields read and refilled by the paid service. */
 export interface ServicedVehicle {
@@ -98,11 +99,7 @@ export function withinService(
   if (vehicle.state.hp <= 0) return false;
   if (isSupportVehicle(vehicle.type)) return true;
   const sources = serviceSources(installations, fleet);
-  return sources.some(
-    ({ position, radius }) =>
-      Math.hypot(...vehicle.state.p.map((coordinate, axis) => coordinate - position[axis])) <=
-      radius,
-  );
+  return sources.some(({ position, radius }) => distance(position, vehicle.state.p) <= radius);
 }
 
 // Max-min fairness by dollars spent per recipient, not by number of guns.

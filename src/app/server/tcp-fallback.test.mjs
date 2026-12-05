@@ -54,18 +54,24 @@ try {
     bravo = await tcpClient().connect();
   assert.equal(alpha.stats().tcp, 1);
   assert.equal(alpha.stats().udp, 0);
-  const aj = await alpha.request('join', { code: 'TCP', name: 'Alpha' }),
-    bj = await bravo.request('join', { code: 'TCP', name: 'Bravo' });
-  alpha.observe(aj.snapshot, aj.id);
-  bravo.observe(bj.snapshot, bj.id);
+  const alphaJoined = await alpha.request('join', { code: 'TCP', name: 'Alpha' }),
+    bravoJoined = await bravo.request('join', { code: 'TCP', name: 'Bravo' });
+  alpha.observe(alphaJoined.snapshot, alphaJoined.id);
+  bravo.observe(bravoJoined.snapshot, bravoJoined.id);
   // The room's pilots with their motion indexes (the batches name pilots by index).
-  for (const client of [alpha, bravo]) client.reconcile(bj.snapshot.pilots);
+  for (const client of [alpha, bravo]) client.reconcile(bravoJoined.snapshot.pilots);
   await until(() => bravo.states.length > 0);
   assert.equal(bravo.states[0].code, 'TCP', 'the room state is pushed over TCP');
-  alpha.send({ ...aj.state, p: [1, 2, 3] });
-  await until(() => bravo.motions.some((motion) => motion.peer === aj.id));
-  assert.deepEqual(bravo.motions.find((motion) => motion.peer === aj.id).state.p, [1, 2, 3]);
-  assert.ok(!alpha.motions.some((motion) => motion.peer === aj.id), 'own motion is skipped');
+  alpha.send({ ...alphaJoined.state, p: [1, 2, 3] });
+  await until(() => bravo.motions.some((motion) => motion.peer === alphaJoined.id));
+  assert.deepEqual(
+    bravo.motions.find((motion) => motion.peer === alphaJoined.id).state.p,
+    [1, 2, 3],
+  );
+  assert.ok(
+    !alpha.motions.some((motion) => motion.peer === alphaJoined.id),
+    'own motion is skipped',
+  );
   const health = await (await fetch('http://' + host + '/healthz')).json();
   assert.equal(health.tcpConnections, 2);
   assert.equal(health.tcpFallback, true);
@@ -127,7 +133,7 @@ try {
   await until(() => alpha.motions.some((motion) => motion.peer === udpId), 5000);
   assert.deepEqual(alpha.motions.find((motion) => motion.peer === udpId).state.p, [4, 5, 6]);
   const before = udpBatches;
-  bravo.send({ ...bj.state, p: [7, 8, 9] });
+  bravo.send({ ...bravoJoined.state, p: [7, 8, 9] });
   await until(() => udpBatches > before, 5000);
 
   // Resume over a fresh TCP connection: same pilot, old connection closed.
@@ -135,10 +141,10 @@ try {
   const resumed = await a2.request('join', {
     code: 'TCP',
     name: 'Alpha',
-    resume: aj.id,
-    resumeKey: aj.resumeKey,
+    resume: alphaJoined.id,
+    resumeKey: alphaJoined.resumeKey,
   });
-  assert.equal(resumed.id, aj.id, 'same pilot resumed over TCP');
+  assert.equal(resumed.id, alphaJoined.id, 'same pilot resumed over TCP');
   await until(() => alpha.closed && alpha.closes.length === 1);
   assert.equal(roomPlayers(app.game.rooms.get('TCP').world).length, 3);
 

@@ -258,7 +258,7 @@ export function planeSpec(type: string): PlaneSpec {
     com: scale(geometry.com, MODEL_TO_REFERENCE),
     size: { span: profile.span, length: profile.length, height: 2.4 * (profile.span / 10.4) },
     sag,
-    wheelRadius: (left.r + right.r) / 2,
+    wheelRadius: (left.radius + right.radius) / 2,
   };
   specs.set(type, spec);
   return spec;

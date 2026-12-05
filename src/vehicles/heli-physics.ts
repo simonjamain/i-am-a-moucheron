@@ -54,7 +54,7 @@ interface HeliGeometry {
   com: readonly number[];
   boxes: readonly { name: string; half: readonly number[]; at: readonly number[] }[];
   /** Rotor discs (model units): centre and radius. */
-  discs: readonly { at: readonly number[]; r: number }[];
+  discs: readonly { at: readonly number[]; radius: number }[];
   size: { span: number; length: number; height: number };
 }
 // Measured on the models' mesh islands (scripts/split-vehicle-parts.mjs): model units, x to
@@ -75,7 +75,7 @@ export const HELI_GEOMETRY: Readonly<Record<string, HeliGeometry>> = {
       { name: 'wingL', half: [0.75, 0.19, 0.29], at: [-1.14, 0.01, -0.21] },
       { name: 'wingR', half: [0.75, 0.19, 0.29], at: [1.14, 0.01, -0.21] },
     ],
-    discs: [{ at: [0.008, 0.99, -0.656], r: 2.5 }],
+    discs: [{ at: [0.008, 0.99, -0.656], radius: 2.5 }],
     size: { span: 5.1, length: 6.6, height: 2.5 },
   },
   // Flying Castor: tandem rotors, two long skids.
@@ -95,8 +95,8 @@ export const HELI_GEOMETRY: Readonly<Record<string, HeliGeometry>> = {
       { name: 'rearPylon', half: [0.45, 0.6, 0.5], at: [-0.05, 2.3, 2.5] },
     ],
     discs: [
-      { at: [-0.05, 3.1, -2.36], r: 1.5 },
-      { at: [-0.03, 3.4, 2.58], r: 1.5 },
+      { at: [-0.05, 3.1, -2.36], radius: 1.5 },
+      { at: [-0.03, 3.4, 2.58], radius: 1.5 },
     ],
     size: { span: 3.6, length: 9, height: 3.6 },
   },
@@ -118,7 +118,7 @@ export interface HeliSpec {
   mass: number;
   gears: readonly Gear[];
   parts: readonly { name: string; half: number[]; at: number[] }[];
-  discs: readonly { at: number[]; r: number }[];
+  discs: readonly { at: number[]; radius: number }[];
   com: readonly number[];
   size: { span: number; length: number; height: number };
   sag: number;
@@ -149,7 +149,7 @@ export function heliSpec(type: string): HeliSpec {
       half: scale(box.half, unit),
       at: scale(box.at, unit),
     })),
-    discs: geometry.discs.map((disc) => ({ at: scale(disc.at, unit), r: disc.r * unit })),
+    discs: geometry.discs.map((disc) => ({ at: scale(disc.at, unit), radius: disc.radius * unit })),
     com: scale(geometry.com, unit),
     size: {
       span: geometry.size.span * unit,
@@ -262,7 +262,7 @@ export class HeliRig implements DebugRig {
     for (const disc of spec.discs)
       this.colliders.push(
         this.physics.world.createCollider(
-          RAPIER.ColliderDesc.cylinder(0.03 * REFERENCE_METRE, disc.r * REFERENCE_METRE)
+          RAPIER.ColliderDesc.cylinder(0.03 * REFERENCE_METRE, disc.radius * REFERENCE_METRE)
             .setTranslation(
               disc.at[0] * REFERENCE_METRE,
               disc.at[1] * REFERENCE_METRE,

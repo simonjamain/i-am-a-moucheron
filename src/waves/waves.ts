@@ -5,6 +5,7 @@ import { enemyRoutePosition, routeDuration } from './routes.ts';
 import type { RouteEnemy } from './routes.ts';
 import type { PowerStats } from '../creatures/enemy-power.ts';
 import type { Vec3 } from '../common/types.ts';
+import { subtract } from '../engine/vector.ts';
 
 /** Statistics typed in per species; `power` is derived (see ENEMY_TYPES). */
 export interface SpeciesStats extends PowerStats {
@@ -601,7 +602,7 @@ export function swarmFrame(
       position[1] += lift;
       next[1] += lift;
     }
-    const tangent = next.map((coordinate, axis) => coordinate - position[axis]),
+    const tangent = subtract(next, position),
       length = Math.hypot(...tangent) || 1,
       envelope = Math.min(1, progress * 30, (1 - progress) * 30),
       // A size-scaled fade duration limits expansion/retreat velocity, even
@@ -678,7 +679,7 @@ export function swarmFrame(
     for (const candidate of candidates) {
       const other = samples[candidate];
       if (!other || candidate === sampleIndex) continue;
-      const delta = sample.p.map((coordinate, axis) => coordinate - other.p[axis]),
+      const delta = subtract(sample.p, other.p),
         distance = Math.hypot(...delta);
       if (distance > MAP.metres(24) || distance < 1e-9) continue;
       neighbours++;

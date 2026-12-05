@@ -277,12 +277,12 @@ export interface ArenaBounds {
   maxZ: number;
 }
 
-/** Axis-aligned box obstacle (centre x/z, width w along x, depth d along z). */
+/** Axis-aligned box obstacle (centre x/z, width along x, depth along z). */
 export interface ArenaObstacle {
   x: number;
   z: number;
-  w: number;
-  d: number;
+  width: number;
+  depth: number;
   y?: number;
   /** Only stops bodies without the VIP pass (the purgatory lane's rope gate). */
   vip?: boolean;
@@ -624,8 +624,8 @@ function keepInside(body: WalkBody, bounds: ArenaBounds): void {
 function pushOutOf(body: WalkBody, obstacle: ArenaObstacle): void {
   const dx = body.x - obstacle.x,
     dz = body.z - obstacle.z,
-    px = obstacle.w / 2 + body.radius - Math.abs(dx),
-    pz = obstacle.d / 2 + body.radius - Math.abs(dz);
+    px = obstacle.width / 2 + body.radius - Math.abs(dx),
+    pz = obstacle.depth / 2 + body.radius - Math.abs(dz);
   if (px <= 0 || pz <= 0) return;
   if (px < pz) {
     body.x += Math.sign(dx || 1) * px;

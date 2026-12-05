@@ -35,6 +35,7 @@ import type { GroundModelStructure } from './ground-model.ts';
 import type { WallStructure } from '../brick-rules.ts';
 import type { Delivery } from '../../economy/delivery.ts';
 import type { SpinState } from './gatling-model.ts';
+import { addScaled } from '../../engine/vector.ts';
 
 /** The DOM calls made here; tests pass a small fake document. */
 interface UIDocument {
@@ -581,7 +582,7 @@ export class GroundDefenseUI {
     if (builder?.grounded && builder.y < 0.025 && this.mode === 'barricade' && !this.trailAnchor) {
       const start = builder.rear;
       const heading = builder.direction || [0, 1];
-      const end = start.map((coordinate, axis) => coordinate + heading[axis] * WALL_SEGMENT);
+      const end = addScaled(start, heading, WALL_SEGMENT);
       this.candidate = { center: start, startOnly: true };
       this.status.disabled = this.busy;
       this.status.textContent = 'Castor · Clic pour commencer · 0,25 $ / 48 mm · Échap : quitter';

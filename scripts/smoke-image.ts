@@ -37,18 +37,18 @@ async function until(test: () => boolean, what: string, ms = 10000): Promise<voi
   const start = Date.now();
   while (!test()) {
     if (Date.now() - start > ms) throw Error('timeout: ' + what);
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
 
 async function peer(label: string) {
-  const pc = new PeerConnection(label, {
+  const connection = new PeerConnection(label, {
     iceServers: [],
     enableIceTcp: false,
     ...(bindAddress ? { bindAddress } : {}),
   });
-  const commands: DataChannel = pc.createDataChannel(COMMAND_CHANNEL, { unordered: false });
-  const motion: DataChannel = pc.createDataChannel(MOTION_CHANNEL, {
+  const commands: DataChannel = connection.createDataChannel(COMMAND_CHANNEL, { unordered: false });
+  const motion: DataChannel = connection.createDataChannel(MOTION_CHANNEL, {
     unordered: true,
     maxRetransmits: 0,
   });
@@ -76,17 +76,17 @@ async function peer(label: string) {
     if (typeof raw === 'string') return;
     for (const entry of decodeMotionBatch(raw as Buffer).entries) peers.push(entry.peer);
   });
-  await until(() => pc.gatheringState() === 'complete', label + ' ICE gathering');
+  await until(() => connection.gatheringState() === 'complete', label + ' ICE gathering');
   const response = await fetch(base + '/rtc/offer', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ v: PROTOCOL, sdp: pc.localDescription()?.sdp }),
+    body: JSON.stringify({ v: PROTOCOL, sdp: connection.localDescription()?.sdp }),
   });
   const answer = await response.json();
   assert.equal(response.status, 200, label + ' offer: ' + JSON.stringify(answer));
-  pc.setRemoteDescription(answer.sdp, 'answer' as any);
+  connection.setRemoteDescription(answer.sdp, 'answer' as any);
   await until(() => commands.isOpen() && motion.isOpen(), label + ' data channels open');
-  const selected = pc.getSelectedCandidatePair();
+  const selected = connection.getSelectedCandidatePair();
   assert.equal(selected?.local.transportType.toLowerCase(), 'udp', label + ' plays over UDP');
   let seq = 0;
   const request = async (path: string, body: object = {}): Promise<Reply> => {
@@ -102,7 +102,7 @@ async function peer(label: string) {
     return replies.get(STATE_PUSH_ID)!;
   };
   return {
-    pc,
+    connection,
     motion,
     peers,
     request,
@@ -122,42 +122,44 @@ try {
     'game page served',
   );
 
-  const a = await peer('Alpha');
-  clients.push(a.pc);
-  const b = await peer('Bravo');
-  clients.push(b.pc);
-  const aj = await a.request('join', { code: ROOM, name: 'Alpha' });
-  const bj = await b.request('join', { code: ROOM, name: 'Bravo' });
-  assert.equal(aj.status, 200, JSON.stringify(aj.body));
-  assert.equal(bj.status, 200, JSON.stringify(bj.body));
-  const started = await a.request('start');
+  const alphaPeer = await peer('Alpha');
+  clients.push(alphaPeer.connection);
+  const bravoPeer = await peer('Bravo');
+  clients.push(bravoPeer.connection);
+  const alphaJoined = await alphaPeer.request('join', { code: ROOM, name: 'Alpha' });
+  const bravoJoined = await bravoPeer.request('join', { code: ROOM, name: 'Bravo' });
+  assert.equal(alphaJoined.status, 200, JSON.stringify(alphaJoined.body));
+  assert.equal(bravoJoined.status, 200, JSON.stringify(bravoJoined.body));
+  const started = await alphaPeer.request('start');
   assert.equal(started.status, 200);
   assert.equal(started.body.mission_started, 1, 'mission started');
   // Mouvement d'Alpha relayé à Bravo par le canal non fiable (lot binaire partagé).
   let motionSeq = 0;
   const send = () =>
-    a.motion.sendMessage(
+    alphaPeer.motion.sendMessage(
       JSON.stringify({
         v: PROTOCOL,
         seq: ++motionSeq,
         incarnation: 0,
         occupation: 0,
         mode: 'foot',
-        state: aj.body.state,
+        state: alphaJoined.body.state,
       }),
     );
   const pump = setInterval(send, 50);
   try {
     // Batches name a pilot by its motion index in the room (src/engine/net/motion-wire.ts).
-    const alpha = bj.body.snapshot.pilots.find((p: { id: string }) => p.id === aj.body.id);
-    await until(() => b.peers.includes(alpha.motionIndex), 'Alpha motion relayed to Bravo');
+    const alpha = bravoJoined.body.snapshot.pilots.find(
+      (pilot: { id: string }) => pilot.id === alphaJoined.body.id,
+    );
+    await until(() => bravoPeer.peers.includes(alpha.motionIndex), 'Alpha motion relayed to Bravo');
   } finally {
     clearInterval(pump);
   }
-  const pushed = await b.nextState();
+  const pushed = await bravoPeer.nextState();
   assert.equal(pushed.status, 200);
   console.log(
-    `Image smoke: 2 WebRTC peers over UDP (${a.remote}, ${b.remote}), joined ${ROOM}, mission started, motion relayed, state pushed.`,
+    `Image smoke: 2 WebRTC peers over UDP (${alphaPeer.remote}, ${bravoPeer.remote}), joined ${ROOM}, mission started, motion relayed, state pushed.`,
   );
 } finally {
   for (const pc of clients) pc.close();
