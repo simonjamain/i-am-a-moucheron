@@ -41,7 +41,7 @@ jobs:
           mkdir -p assets/optimized
           docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
             --user "$(id -u):$(id -g)" \
-            --mount type=bind,source="$PWD/src/defenses/client",target=/game-src,readonly \
+            --mount type=bind,source="$PWD/src/elements/defenses/sentry/client",target=/game-src,readonly \
             --mount type=bind,source="$PWD/assets/optimized",target=/assets/optimized \
             --entrypoint node i-am-a-moucheron-asset-tools:local /opt/assets/test-t01-optimizer.mjs
       - name: Publish T-01 optimization experiment report

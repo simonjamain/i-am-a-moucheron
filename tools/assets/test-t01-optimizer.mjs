@@ -19,7 +19,7 @@ const texturePng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==',
   'base64',
 );
-const kinds = ['socle', 'tete', 'canon', 'capteur'];
+const kinds = ['base', 'head', 'gun', 'sensor'];
 const readSigned = (raw) => Float32Array.from(
   Array.from({ length: raw.length / 2 }, (_, index) => raw.readInt16LE(index * 2) * 0.0005),
 );
@@ -36,7 +36,7 @@ const run = (...args) => {
 await mkdir(OUT, { recursive: true });
 const summary = [];
 for (const kind of kinds) {
-  const text = await readFile(`${SRC}/meshy-t01-${kind}-data.ts`, 'utf8');
+  const text = await readFile(`${SRC}/sentry-${kind}.data.ts`, 'utf8');
   const marker = 'export const MODEL_DATA = ';
   assert.ok(text.includes(marker));
   const data = JSON.parse(text.slice(text.indexOf(marker) + marker.length).trim().replace(/;$/, ''));
