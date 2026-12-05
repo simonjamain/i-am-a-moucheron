@@ -32,8 +32,8 @@ const LONG_ONE_SHOT = 30;
 interface LogicalSound {
   readonly id: number;
   readonly name: string;
-  readonly def: SoundDef<any>;
-  readonly options: PlayOptions<any>;
+  readonly def: SoundDef<unknown>;
+  readonly options: PlayOptions<unknown>;
   readonly loop: boolean;
   readonly volume: number;
   /** Followed position; null = not spatialised. */
@@ -101,7 +101,8 @@ export function createAudioManager<const C extends Catalog>(
   const ready = preloadUrls.length
     ? new Promise<void>((resolve) => (resolveReady = resolve))
     : Promise.resolve();
-  const loaded = (def: SoundDef<any>) => !def.preload || def.preload.every((u) => buffers.has(u));
+  const loaded = (def: SoundDef<unknown>) =>
+    !def.preload || def.preload.every((u) => buffers.has(u));
 
   function preload(context: AudioContext) {
     if (preloading || !preloadUrls.length) return;
@@ -181,7 +182,7 @@ export function createAudioManager<const C extends Catalog>(
     notifyEnded(sound.options, sound.name);
   }
 
-  function notifyEnded(options: PlayOptions<any>, name: string) {
+  function notifyEnded(options: PlayOptions<unknown>, name: string) {
     try {
       options.onEnded?.();
     } catch (error) {
@@ -323,14 +324,14 @@ export function createAudioManager<const C extends Catalog>(
 
   const manager: AudioManager<C> = {
     play(name, options) {
-      const def = catalog[name] as SoundDef<any> | undefined;
+      const def = catalog[name] as SoundDef<unknown> | undefined;
       if (disposed || !def) {
         if (!def) warnOnce('unknown:' + name, 'unknown sound ' + name);
         return noop;
       }
       const loop = !!def.loop;
       if (!loop && (!running() || muted || !loaded(def))) {
-        notifyEnded(options as PlayOptions<any>, name);
+        notifyEnded(options as PlayOptions<unknown>, name);
         return noop;
       }
       const position = options.position ? trackPosition(options.position) : null;
@@ -338,7 +339,7 @@ export function createAudioManager<const C extends Catalog>(
         id: nextId++,
         name,
         def,
-        options: options as PlayOptions<any>,
+        options: options as PlayOptions<unknown>,
         loop,
         volume: clamp01(def.volume ?? 1) * Math.max(0, options.volume ?? 1),
         position,

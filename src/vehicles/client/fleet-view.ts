@@ -33,6 +33,7 @@ import {
   stepWorld,
   usePhysics,
   type Side,
+  type VehicleRig,
 } from '../ecs-vehicles.ts';
 import { PoseSmoother } from '../../engine/net/pose-smoother.ts';
 import { MAP } from '../../common/scale.ts';
@@ -320,7 +321,7 @@ export class FleetView {
   }
 
   /** The driven vehicle's rig: debug view, and what a plane reports (wheel compression, stall). */
-  drivenRig(): any {
+  drivenRig(): VehicleRig | null {
     return this.driven === null ? null : (Rig.get(this.driven)?.rig ?? null);
   }
 

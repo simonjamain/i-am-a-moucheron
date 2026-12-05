@@ -30,6 +30,7 @@ import { HEAVY } from '../../combat/armament.ts';
 import { HOWITZER } from '../../defenses/client/howitzer-model.ts';
 import { MAP } from '../../common/scale.ts';
 import { SEAT_NAMES } from '../fleet.ts';
+import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
 import * as THREE from 'three/webgpu';
 import { TRACER_COLOR } from '../../combat/tracers.ts';
 import { crewPost } from '../../combat/client/crew-posts.ts';
@@ -106,7 +107,7 @@ export interface VehicleFrameContext {
   readonly launchLocal: HeavyWeapons['launchLocal'];
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  readonly localShots: Map<any, any>;
+  readonly localShots: Map<string, HeavyProjectile>;
   me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
   mouseFire: boolean;

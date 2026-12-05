@@ -2,15 +2,32 @@
 import type { VehicleType } from './fleet.ts';
 
 /** The motion and condition of a vehicle, as its driver or the room's physics last set it. */
-export interface VehicleMotionState {
+export type VehicleMotionState = ReportedVehicleFields & {
   p: number[];
   q: number[];
   v: number[];
   omega?: number[];
   hp: number;
+};
+
+/**
+ * What its driver reports of a vehicle besides its motion (src/app/server/game.ts, `sync`).
+ * The rest of the report (fire, rounds, aim) is kept and sent on without being read.
+ */
+export type ReportedVehicleFields = {
   landed?: boolean;
-  [field: string]: any;
-}
+  type?: string;
+  wing?: number;
+  engine?: number;
+  /** Throttle, from 0 to 1. */
+  gas?: number;
+  /** Steering, from -1 to 1. */
+  steer?: number;
+  collective?: number;
+  rotorPower?: number;
+  trailerAngle?: number;
+  trailerPitch?: number;
+};
 
 /**
  * A request to swap seats aboard a vehicle (docs/combat-worlds.md#échanges-de-poste): it waits

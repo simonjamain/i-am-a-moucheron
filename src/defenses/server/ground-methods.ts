@@ -204,7 +204,7 @@ export const groundMethods = {
         player.state.turret === body.station &&
         gun !== undefined &&
         gun.kind === weapon &&
-        (weapon !== 'antitank' || gun.hp > 0) &&
+        (weapon !== 'antitank' || (gun.hp ?? 0) > 0) &&
         player.incarnation === body.incarnation,
       'Occupez ce canon lourd pour tirer.',
     );

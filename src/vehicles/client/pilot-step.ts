@@ -14,7 +14,7 @@ import type { DrivenState } from './fleet-view.ts';
 import { VEHICLE_PROFILES } from '../fleet.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { PLANE_CRASH_IMPACT } from '../plane-physics.ts';
+import { PLANE_CRASH_IMPACT, type PlaneRig } from '../plane-physics.ts';
 import * as THREE from 'three/webgpu';
 import { TANK_MG } from '../../combat/armament.ts';
 import { advanceAutomaticFire } from '../../combat/salvos.ts';
@@ -208,7 +208,8 @@ export function createPilotStep(ctx: PilotStepContext) {
     );
     let forward, stall, previousPosition, landing;
     ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
-    const state: DrivenState & Record<string, any> = {
+    // The rig writes back whether the aircraft rests on its wheels and its last impact.
+    const state: DrivenState & { omega: number[]; landed?: boolean; impact?: number } = {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
       v: ctx.vel.toArray(),
@@ -225,7 +226,8 @@ export function createPilotStep(ctx: PilotStepContext) {
       Math.min(deltaSeconds, 0.1),
       ctx.office.decor,
     );
-    const planeRig = ctx.fleet.drivenRig();
+    // A plane's rig: this branch only runs aboard a plane.
+    const planeRig = ctx.fleet.drivenRig() as PlaneRig;
     ctx.me.position.fromArray(state.p);
     ctx.me.quaternion.fromArray(state.q);
     ctx.vel.fromArray(state.v);
@@ -242,10 +244,11 @@ export function createPilotStep(ctx: PilotStepContext) {
         : 0,
     );
     stall = planeRig.stall;
+    const impact = state.impact ?? 0;
     landing = {
       landed: state.landed,
-      hard: state.impact > PLANE_CRASH_IMPACT,
-      impact: state.impact,
+      hard: impact > PLANE_CRASH_IMPACT,
+      impact,
     };
     ctx.localPlayer.landed = !!state.landed;
     for (const prop of ctx.me.userData.props || [ctx.me.userData.prop])

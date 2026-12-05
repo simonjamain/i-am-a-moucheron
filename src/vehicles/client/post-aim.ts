@@ -12,7 +12,7 @@ import type { VipPassUI } from '../../purgatory/client/vip-pass-ui.ts';
 import type { SelectionOutline } from '../post-highlight.ts';
 import type { FleetView } from './fleet-view.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import type { SnapshotVehicleRecord } from '../../common/room-snapshot.ts';
+import type { VehicleRecord } from '../room-vehicle.ts';
 import type { UpgradeTurret } from '../../defenses/client/upgrade-ui.ts';
 import { PostHighlight } from '../post-highlight.ts';
 import { SEAT_POSTS } from '../seat-posts.ts';
@@ -29,7 +29,7 @@ import { pilotOf } from '../../player/pilot.ts';
 
 /** The post a player on foot aims at: a vehicle's seat, a station of the base or a sentry. */
 export type AimedPost = { seat: string; distance: number } & (
-  | { vehicle: SnapshotVehicleRecord; station?: never; turret?: never }
+  | { vehicle: VehicleRecord; station?: never; turret?: never }
   | { station: number; vehicle?: never; turret?: never }
   | { turret: UpgradeTurret; model: THREE.Object3D; vehicle?: never; station?: never }
 );
@@ -50,7 +50,7 @@ export interface PostAimContext {
   readonly groundDefenseUI: GroundDefenseUI;
   readonly localPlayer: LocalPlayer;
   readonly postHighlight: Boarding['postHighlight'];
-  readonly postHighlights: Map<any, any>;
+  readonly postHighlights: Map<string, PostHighlight>;
   readonly postRay: THREE.Raycaster;
   readonly postSelection: SelectionOutline;
   readonly purchaseUI: PurchaseUI;
@@ -169,15 +169,17 @@ export function createPostAim(ctx: PostAimContext) {
       highlight = next.model.userData.highlight;
       names = [];
     } else if (next.vehicle) {
-      highlight = ctx.postHighlights.get(key);
-      if (!highlight) {
-        highlight = new PostHighlight(
+      const seatKey = key!;
+      let seatHighlight = ctx.postHighlights.get(seatKey);
+      if (!seatHighlight) {
+        seatHighlight = new PostHighlight(
           THREE,
           ctx.fleet.modelOf(next.vehicle.id)!,
           SEAT_POSTS[next.vehicle.type].find((post) => post.seats[0] === next.seat)!,
         );
-        ctx.postHighlights.set(key, highlight);
+        ctx.postHighlights.set(seatKey, seatHighlight);
       }
+      highlight = seatHighlight;
       names = freeSeat(highlight.post, next.vehicle.seats)
         ? []
         : next.vehicle.seats

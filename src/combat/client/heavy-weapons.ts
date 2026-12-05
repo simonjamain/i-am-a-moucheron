@@ -16,7 +16,7 @@ import type { LocalPlayer } from '../../player/local-player.ts';
 import type { HeavyProjectile, HeavyWorld } from '../heavy-sim.ts';
 import type { Launch, OrdnanceVehicle } from '../ordnance.ts';
 import type { MotionState } from '../../engine/net/network.ts';
-import type { SnapshotVehicleRecord } from '../../common/room-snapshot.ts';
+import type { VehicleRecord } from '../../vehicles/room-vehicle.ts';
 import type { ReloadVehicle } from './reload-hud.ts';
 import { HEAVY } from '../armament.ts';
 import { isKeyOf } from '../../engine/net/received.ts';
@@ -106,9 +106,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       ctx.predictedReadyAt(vehicle, weapon),
     );
   }
-  function launchVehicle(
-    aircraft: SnapshotVehicleRecord,
-  ): OrdnanceVehicle & { rocketSide: number } {
+  function launchVehicle(aircraft: VehicleRecord): OrdnanceVehicle & { rocketSide: number } {
     // The pose the shooter sees: its own aircraft, or the pilot's as displayed.
     const pilot = aircraft.seats?.find?.(
       (seat: { seat: string; pilot?: string | null }) => seat.seat === 'pilot',
@@ -233,7 +231,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     for (const localKill of ctx.localKills) kills.add(localKill);
     const roster = ctx.currentRoster(),
       cache = new Map<number, ReturnType<typeof swarmFrame>>();
-    const pose = (v: SnapshotVehicleRecord) => {
+    const pose = (v: VehicleRecord) => {
       const pilot = v.seats.find((seat) => seat.seat === 'pilot')?.pilot;
       const motion =
         pilot === ctx.id && ctx.localPlayer.seat === 'pilot'

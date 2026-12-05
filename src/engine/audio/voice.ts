@@ -5,7 +5,7 @@ import { createPanner, placePanner } from './spatial.ts';
 
 export interface VoiceOptions {
   ctx: BaseAudioContext;
-  def: SoundDef<any>;
+  def: SoundDef<unknown>;
   assets: AssetStore;
   destination: AudioNode;
   /** Catalogue volume × instance volume. */
@@ -34,7 +34,7 @@ export function loopOffset(source: BufferSource, elapsed: number): number {
 }
 
 export class Voice {
-  readonly output: SoundOutput<any>;
+  readonly output: SoundOutput<unknown>;
   readonly gain: GainNode;
   readonly panner: PannerNode | null;
   readonly ctx: BaseAudioContext;

@@ -48,8 +48,6 @@ export interface JoinReply {
   snapshot: RoomSnapshot;
 }
 
-export type SnapshotVehicleRecord = VehicleRecord & { [field: string]: any };
-
 /** A player waiting in the purgatory's queue, with their body there. */
 export interface SnapshotSoul {
   id: number;
@@ -114,7 +112,7 @@ export interface RoomState {
   /** Roster indices of the insects killed this wave. */
   kills: number[];
   pilots: Pilot[];
-  vehicles: SnapshotVehicleRecord[];
+  vehicles: VehicleRecord[];
   seatRequests: SeatRequest[];
   effects: RoomEffect[];
   ordnance: Launch[];

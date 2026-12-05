@@ -104,7 +104,7 @@ export interface InputContext {
   readonly inHeaven: () => boolean;
   joined: boolean;
   readonly jumpPurgatory: () => boolean;
-  readonly keyBindings: Map<any, any>;
+  readonly keyBindings: Map<string, string>;
   readonly keys: Record<string, boolean>;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
