@@ -24,7 +24,7 @@ import { add, addScaled, dot, lerp, normalize, scale, subtract } from '../engine
 import { sweptSphereMayTouch } from '../engine/physics/swept-broadphase.ts';
 import { PROJECTILES } from './projectiles.ts';
 import { bounce } from './ricochet.ts';
-import { vehicleMaterial, insectMaterial } from '../engine/render/materials.ts';
+import { vehicleMaterial, insectMaterial } from './materials.ts';
 import { steerMissile } from '../vehicles/helicopter.ts';
 import {
   sweptVehicle,
