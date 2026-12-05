@@ -19,7 +19,7 @@ const tick = () => {
   playerById(room.world, player.id).seen = now;
   game.advance(room);
 };
-const biplane = [...roomVehicles(room.world)].find((v) => v.type === 'fighter');
+const biplane = [...roomVehicles(room.world)].find((vehicle) => vehicle.type === 'fighter');
 assert.ok(biplane, 'a starter biplane');
 const entry = vehicleEntry(biplane, 'pilot');
 const ground = () => {
@@ -29,10 +29,16 @@ const ground = () => {
   body.y = entry.y;
   return { epoch: room.base.epoch, body: { ...body } };
 };
-const g = ground();
-call('vehicle-select', { vehicle: biplane.id, seat: 'pilot', ground: g });
+const groundState = ground();
+call('vehicle-select', { vehicle: biplane.id, seat: 'pilot', ground: groundState });
 for (const form of [1, 2])
-  call('vehicle-sign', { vehicle: biplane.id, seat: 'pilot', signature: true, form, ground: g });
+  call('vehicle-sign', {
+    vehicle: biplane.id,
+    seat: 'pilot',
+    signature: true,
+    form,
+    ground: groundState,
+  });
 assert.equal(occupantOf(room.world, biplane.id, 'pilot')?.id, player.id);
 assert.ok(!!occupantOf(room.world, biplane.id, 'pilot'), 'flown');
 
@@ -45,12 +51,12 @@ assert.equal(biplane.state.gas, 0, 'engine off');
 
 // The engine loads on first use: step the room until the physics runs and the aircraft sleeps.
 let host = null;
-for (let i = 0; i < 400 && !(host = room.ecsHost)?.has?.(biplane.id); i++) {
+for (let attempt = 0; attempt < 400 && !(host = room.ecsHost)?.has?.(biplane.id); attempt++) {
   tick();
-  await new Promise((r) => setTimeout(r, 5));
+  await new Promise((resolve) => setTimeout(resolve, 5));
 }
 assert.ok(room.ecsHost?.has(biplane.id), 'the room has its plane world');
-for (let i = 0; i < 400; i++) tick();
+for (let tickIndex = 0; tickIndex < 400; tickIndex++) tick();
 const body = room.ecsHost.body(biplane.id);
 assert.ok(body.isSleeping(), 'at rest, the engine put it to sleep');
 assert.ok(biplane.state.hp > 0, 'not damaged');
@@ -94,7 +100,7 @@ Object.assign(tank.state, { v: [0, 0, 0], landed: true });
 const tankRest = stateView(tank.state);
 call('vehicle-exit', { state: stateView(tank.state) });
 assert.ok(isHostedVehicle(room.world, tank.id), 'the tank is parked by the server');
-for (let i = 0; i < 700; i++) tick();
+for (let tickIndex = 0; tickIndex < 700; tickIndex++) tick();
 // Ground vehicles are hosted by the room's ECS world (src/vehicles/server/ecs-host.ts).
 assert.ok(room.ecsHost.has(tank.id), 'in the room world');
 assert.ok(room.ecsHost.asleep(tank.id), 'asleep at rest');
@@ -109,10 +115,16 @@ assert.ok(!room.ecsHost.asleep(tank.id), 'a gun shot wakes it');
 // Leaving is always possible, moving or not, on the ground or in the air: the pilot comes out
 // where the aircraft is, carrying its speed; a standing one drops him at the door.
 const board = () => {
-  const g = ground();
-  call('vehicle-select', { vehicle: biplane.id, seat: 'pilot', ground: g });
+  const landedState = ground();
+  call('vehicle-select', { vehicle: biplane.id, seat: 'pilot', ground: landedState });
   for (const form of [1, 2])
-    call('vehicle-sign', { vehicle: biplane.id, seat: 'pilot', signature: true, form, ground: g });
+    call('vehicle-sign', {
+      vehicle: biplane.id,
+      seat: 'pilot',
+      signature: true,
+      form,
+      ground: landedState,
+    });
   assert.equal(occupantOf(room.world, biplane.id, 'pilot')?.id, player.id);
 };
 const walker = () => playerById(room.world, player.id).state.walkSpawn;

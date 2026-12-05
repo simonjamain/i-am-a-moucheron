@@ -13,65 +13,80 @@ const opts = args.slice(0, sep),
   files = args.slice(sep + 1);
 let when = [];
 const renames = new Map();
-for (let i = 0; i < opts.length; i++) {
-  if (opts[i] === '--when') when = opts[++i].split(',');
+for (let optIndex = 0; optIndex < opts.length; optIndex++) {
+  if (opts[optIndex] === '--when') when = opts[++optIndex].split(',');
   else {
-    const [from, to] = opts[i].split('=');
+    const [from, to] = opts[optIndex].split('=');
     renames.set(from, to);
   }
 }
 
-const children = (n, f) => {
-  for (const [k, v] of Object.entries(n))
-    if (k !== 'start' && k !== 'end')
-      (Array.isArray(v) ? v : [v]).forEach(
-        (c) => c && typeof c === 'object' && typeof c.type === 'string' && f(c, k),
+const children = (node, callback) => {
+  for (const [key, value] of Object.entries(node))
+    if (key !== 'start' && key !== 'end')
+      (Array.isArray(value) ? value : [value]).forEach(
+        (child) =>
+          child &&
+          typeof child === 'object' &&
+          typeof child.type === 'string' &&
+          callback(child, key),
       );
 };
-const patternNames = (p, out = []) => {
-  if (!p) return out;
-  if (p.type === 'Identifier') out.push(p.name);
-  else if (p.type === 'ObjectPattern')
-    p.properties.forEach((q) => patternNames(q.value ?? q.argument, out));
-  else if (p.type === 'ArrayPattern') p.elements.forEach((q) => patternNames(q, out));
-  else if (p.type === 'AssignmentPattern') patternNames(p.left, out);
-  else if (p.type === 'RestElement') patternNames(p.argument, out);
-  else if (p.type === 'TSParameterProperty') patternNames(p.parameter, out);
+const patternNames = (pattern, out = []) => {
+  if (!pattern) return out;
+  if (pattern.type === 'Identifier') out.push(pattern.name);
+  else if (pattern.type === 'ObjectPattern')
+    pattern.properties.forEach((property) =>
+      patternNames(property.value ?? property.argument, out),
+    );
+  else if (pattern.type === 'ArrayPattern')
+    pattern.elements.forEach((element) => patternNames(element, out));
+  else if (pattern.type === 'AssignmentPattern') patternNames(pattern.left, out);
+  else if (pattern.type === 'RestElement') patternNames(pattern.argument, out);
+  else if (pattern.type === 'TSParameterProperty') patternNames(pattern.parameter, out);
   return out;
 };
-const isFunction = (n) => /Function/.test(n.type);
-const scopeNames = (n) => {
+const isFunction = (node) => /Function/.test(node.type);
+const scopeNames = (node) => {
   const out = new Set();
-  if (isFunction(n)) {
-    n.params.forEach((p) => patternNames(p).forEach((x) => out.add(x)));
-    if (n.type === 'FunctionExpression' && n.id) out.add(n.id.name);
-    const hoist = (m) => {
-      if (m !== n && isFunction(m)) {
-        if (m.type === 'FunctionDeclaration' && m.id) out.add(m.id.name);
+  if (isFunction(node)) {
+    node.params.forEach((param) => patternNames(param).forEach((x) => out.add(x)));
+    if (node.type === 'FunctionExpression' && node.id) out.add(node.id.name);
+    const hoist = (member) => {
+      if (member !== node && isFunction(member)) {
+        if (member.type === 'FunctionDeclaration' && member.id) out.add(member.id.name);
         return;
       }
-      if (m.type === 'VariableDeclaration' && m.kind === 'var')
-        m.declarations.forEach((d) => patternNames(d.id).forEach((x) => out.add(x)));
-      children(m, hoist);
+      if (member.type === 'VariableDeclaration' && member.kind === 'var')
+        member.declarations.forEach((declaration) =>
+          patternNames(declaration.id).forEach((x) => out.add(x)),
+        );
+      children(member, hoist);
     };
-    if (n.body) hoist(n.body);
+    if (node.body) hoist(node.body);
   }
-  const block = n.type === 'BlockStatement' || n.type === 'StaticBlock' ? n.body : null;
+  const block = node.type === 'BlockStatement' || node.type === 'StaticBlock' ? node.body : null;
   if (block)
     for (const st of block) {
       if (st.type === 'VariableDeclaration' && st.kind !== 'var')
-        st.declarations.forEach((d) => patternNames(d.id).forEach((x) => out.add(x)));
+        st.declarations.forEach((declaration) =>
+          patternNames(declaration.id).forEach((x) => out.add(x)),
+        );
       if ((st.type === 'ClassDeclaration' || st.type === 'FunctionDeclaration') && st.id)
         out.add(st.id.name);
     }
-  if (n.type === 'ForStatement' && n.init?.type === 'VariableDeclaration')
-    n.init.declarations.forEach((d) => patternNames(d.id).forEach((x) => out.add(x)));
+  if (node.type === 'ForStatement' && node.init?.type === 'VariableDeclaration')
+    node.init.declarations.forEach((declaration) =>
+      patternNames(declaration.id).forEach((x) => out.add(x)),
+    );
   if (
-    (n.type === 'ForOfStatement' || n.type === 'ForInStatement') &&
-    n.left.type === 'VariableDeclaration'
+    (node.type === 'ForOfStatement' || node.type === 'ForInStatement') &&
+    node.left.type === 'VariableDeclaration'
   )
-    n.left.declarations.forEach((d) => patternNames(d.id).forEach((x) => out.add(x)));
-  if (n.type === 'CatchClause') patternNames(n.param).forEach((x) => out.add(x));
+    node.left.declarations.forEach((declaration) =>
+      patternNames(declaration.id).forEach((x) => out.add(x)),
+    );
+  if (node.type === 'CatchClause') patternNames(node.param).forEach((x) => out.add(x));
   return out;
 };
 const SCOPES =
@@ -87,8 +102,8 @@ for (const file of files) {
   // Every name used anywhere in a function (declared or referenced): a new name must be free.
   const namesIn = (fn) => {
     const used = new Set();
-    const visit = (n, parent, key) => {
-      if (n.type === 'Identifier') {
+    const visit = (node, parent, key) => {
+      if (node.type === 'Identifier') {
         const member =
           parent?.type === 'MemberExpression' && key === 'property' && !parent.computed;
         const keyName =
@@ -96,16 +111,16 @@ for (const file of files) {
           key === 'key' &&
           !parent.computed &&
           !parent.shorthand;
-        if (!member && !keyName) used.add(n.name);
+        if (!member && !keyName) used.add(node.name);
       }
-      children(n, (c, k) => visit(c, n, k));
+      children(node, (child, childKey) => visit(child, node, childKey));
     };
     visit(fn, null, null);
     return used;
   };
   const handle = (fn) => {
-    const params = new Set(fn.params.flatMap((p) => patternNames(p)));
-    if (!when.every((w) => params.has(w))) return;
+    const params = new Set(fn.params.flatMap((param) => patternNames(param)));
+    if (!when.every((required) => params.has(required))) return;
     const targets = [...renames].filter(([from]) => params.has(from));
     if (!targets.length) return;
     const used = namesIn(fn);
@@ -118,20 +133,20 @@ for (const file of files) {
     }
     const map = new Map(targets);
     // Walk the function with scopes; the function's own scope is the parameters' scope.
-    const visit = (n, parent, key, stack, own) => {
-      const pushed = SCOPES.test(n.type) ? [...stack, scopeNames(n)] : stack;
-      const shadowed = (name) => stack.slice(own + 1).some((s) => s.has(name));
+    const visit = (node, parent, key, stack, own) => {
+      const pushed = SCOPES.test(node.type) ? [...stack, scopeNames(node)] : stack;
+      const shadowed = (name) => stack.slice(own + 1).some((scope) => scope.has(name));
       if (
-        n.type === 'Property' &&
-        n.shorthand &&
-        n.value?.type === 'Identifier' &&
-        map.has(n.value.name) &&
-        !shadowed(n.value.name)
+        node.type === 'Property' &&
+        node.shorthand &&
+        node.value?.type === 'Identifier' &&
+        map.has(node.value.name) &&
+        !shadowed(node.value.name)
       ) {
-        edits.set(n.start, [n.end, `${n.key.name}: ${map.get(n.value.name)}`]);
+        edits.set(node.start, [node.end, `${node.key.name}: ${map.get(node.value.name)}`]);
         return;
       }
-      if (n.type === 'Identifier' && map.has(n.name)) {
+      if (node.type === 'Identifier' && map.has(node.name)) {
         const member =
           parent?.type === 'MemberExpression' && key === 'property' && !parent.computed;
         const keyName =
@@ -139,23 +154,23 @@ for (const file of files) {
           key === 'key' &&
           !parent.computed;
         // Only the name: a typed parameter's node also spans its annotation.
-        if (!member && !keyName && !shadowed(n.name))
-          edits.set(n.start, [n.start + n.name.length, map.get(n.name)]);
+        if (!member && !keyName && !shadowed(node.name))
+          edits.set(node.start, [node.start + node.name.length, map.get(node.name)]);
         return;
       }
       // Type annotations of the parameter stay attached to the renamed identifier's text.
-      children(n, (c, k) => visit(c, n, k, pushed, own));
+      children(node, (child, childKey) => visit(child, node, childKey, pushed, own));
     };
     // Stack index 0 is the function scope itself (parameters + its hoisted declarations).
     visit(fn, null, null, [], 0);
   };
-  const walk = (n) => {
-    if (isFunction(n)) handle(n);
-    children(n, walk);
+  const walk = (node) => {
+    if (isFunction(node)) handle(node);
+    children(node, walk);
   };
   walk(program);
   let out = src;
-  for (const [start, [end, text]] of [...edits].sort((a, b) => b[0] - a[0]))
+  for (const [start, [end, text]] of [...edits].sort((first, second) => second[0] - first[0]))
     out = out.slice(0, start) + text + out.slice(end);
   writeFileSync(file, out);
   total += edits.size;

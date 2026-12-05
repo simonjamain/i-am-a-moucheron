@@ -31,7 +31,7 @@ const IRREGULAR = {
   people: 'person',
 };
 const singular = (word) => {
-  const lower = Object.keys(IRREGULAR).find((k) => word.toLowerCase().endsWith(k));
+  const lower = Object.keys(IRREGULAR).find((ending) => word.toLowerCase().endsWith(ending));
   if (lower)
     return (
       word.slice(0, -lower.length) +
@@ -46,90 +46,98 @@ const singular = (word) => {
 };
 // The collection's name: `a.b.pilots`, `pilots.values()`, `room.pilots.keys()`…
 const collectionName = (expr) => {
-  let e = expr;
+  let expression = expr;
   if (
-    e.type === 'CallExpression' &&
-    e.callee.type === 'MemberExpression' &&
-    ['values', 'keys', 'entries'].includes(e.callee.property.name)
+    expression.type === 'CallExpression' &&
+    expression.callee.type === 'MemberExpression' &&
+    ['values', 'keys', 'entries'].includes(expression.callee.property.name)
   )
-    e = e.callee.object;
-  if (e.type === 'MemberExpression' && !e.computed) return e.property.name;
-  if (e.type === 'Identifier') return e.name;
+    expression = expression.callee.object;
+  if (expression.type === 'MemberExpression' && !expression.computed)
+    return expression.property.name;
+  if (expression.type === 'Identifier') return expression.name;
   return null;
 };
-const children = (n, f) => {
-  for (const [k, v] of Object.entries(n))
-    if (k !== 'start' && k !== 'end')
-      (Array.isArray(v) ? v : [v]).forEach(
-        (c) => c && typeof c === 'object' && typeof c.type === 'string' && f(c, k),
+const children = (node, callback) => {
+  for (const [key, value] of Object.entries(node))
+    if (key !== 'start' && key !== 'end')
+      (Array.isArray(value) ? value : [value]).forEach(
+        (child) =>
+          child &&
+          typeof child === 'object' &&
+          typeof child.type === 'string' &&
+          callback(child, key),
       );
 };
 const usedNames = (node) => {
   const used = new Set();
-  const visit = (n, parent, key) => {
-    if (n.type === 'Identifier') {
+  const visit = (current, parent, key) => {
+    if (current.type === 'Identifier') {
       const member = parent?.type === 'MemberExpression' && key === 'property' && !parent.computed;
       const keyName =
         (parent?.type === 'Property' || parent?.type === 'MethodDefinition') &&
         key === 'key' &&
         !parent.computed &&
         !parent.shorthand;
-      if (!member && !keyName) used.add(n.name);
+      if (!member && !keyName) used.add(current.name);
     }
-    children(n, (c, k) => visit(c, n, k));
+    children(current, (child, childKey) => visit(child, current, childKey));
   };
   visit(node, null, null);
   return used;
 };
 // Renames, inside `scope`, the references to the binding `name` declared by it. Inner
 // declarations of the same name (functions, blocks, loops, catch) stop the renaming.
-const declares = (n, name) => {
-  const has = (p) => {
-    if (!p) return false;
-    if (p.type === 'Identifier') return p.name === name;
-    if (p.type === 'ObjectPattern') return p.properties.some((q) => has(q.value ?? q.argument));
-    if (p.type === 'ArrayPattern') return p.elements.some(has);
-    if (p.type === 'AssignmentPattern') return has(p.left);
-    if (p.type === 'RestElement') return has(p.argument);
+const declares = (node, name) => {
+  const has = (pattern) => {
+    if (!pattern) return false;
+    if (pattern.type === 'Identifier') return pattern.name === name;
+    if (pattern.type === 'ObjectPattern')
+      return pattern.properties.some((property) => has(property.value ?? property.argument));
+    if (pattern.type === 'ArrayPattern') return pattern.elements.some(has);
+    if (pattern.type === 'AssignmentPattern') return has(pattern.left);
+    if (pattern.type === 'RestElement') return has(pattern.argument);
     return false;
   };
-  if (/Function/.test(n.type)) return n.params.some(has);
-  if (n.type === 'BlockStatement')
-    return n.body.some(
-      (st) => st.type === 'VariableDeclaration' && st.declarations.some((d) => has(d.id)),
+  if (/Function/.test(node.type)) return node.params.some(has);
+  if (node.type === 'BlockStatement')
+    return node.body.some(
+      (st) =>
+        st.type === 'VariableDeclaration' &&
+        st.declarations.some((declaration) => has(declaration.id)),
     );
-  if (n.type === 'CatchClause') return has(n.param);
+  if (node.type === 'CatchClause') return has(node.param);
   if (
-    (n.type === 'ForOfStatement' || n.type === 'ForInStatement') &&
-    n.left.type === 'VariableDeclaration'
+    (node.type === 'ForOfStatement' || node.type === 'ForInStatement') &&
+    node.left.type === 'VariableDeclaration'
   )
-    return n.left.declarations.some((d) => has(d.id));
-  if (n.type === 'ForStatement' && n.init?.type === 'VariableDeclaration')
-    return n.init.declarations.some((d) => has(d.id));
+    return node.left.declarations.some((declaration) => has(declaration.id));
+  if (node.type === 'ForStatement' && node.init?.type === 'VariableDeclaration')
+    return node.init.declarations.some((declaration) => has(declaration.id));
   return false;
 };
 const renameIn = (scope, name, to, edits) => {
-  const visit = (n, parent, key, isScopeRoot) => {
-    if (!isScopeRoot && declares(n, name)) return;
+  const visit = (node, parent, key, isScopeRoot) => {
+    if (!isScopeRoot && declares(node, name)) return;
     if (
-      n.type === 'Property' &&
-      n.shorthand &&
-      n.value?.type === 'Identifier' &&
-      n.value.name === name
+      node.type === 'Property' &&
+      node.shorthand &&
+      node.value?.type === 'Identifier' &&
+      node.value.name === name
     ) {
-      edits.push([n.start, n.end, `${n.key.name}: ${to}`]);
+      edits.push([node.start, node.end, `${node.key.name}: ${to}`]);
       return;
     }
-    if (n.type === 'Identifier' && n.name === name) {
+    if (node.type === 'Identifier' && node.name === name) {
       const member = parent?.type === 'MemberExpression' && key === 'property' && !parent.computed;
       const keyName =
         (parent?.type === 'Property' || parent?.type === 'MethodDefinition') &&
         key === 'key' &&
         !parent.computed;
-      if (!member && !keyName) edits.push([n.start, n.start + name.length, to]);
+      if (!member && !keyName) edits.push([node.start, node.start + name.length, to]);
       return;
     }
-    children(n, (c, k) => visit(c, n, k, false));
+    children(node, (child, childKey) => visit(child, node, childKey, false));
   };
   visit(scope, null, null, true);
 };
@@ -144,7 +152,12 @@ for (const file of process.argv.slice(2)) {
   const tryRename = (scope, binding, collection) => {
     const to = singular(collection ?? '');
     if (!to || !short(binding)) return;
-    if (claimed.some(([s, e]) => scope.start < e && s < scope.end)) return;
+    if (
+      claimed.some(
+        ([claimedStart, claimedEnd]) => scope.start < claimedEnd && claimedStart < scope.end,
+      )
+    )
+      return;
     if (usedNames(scope).has(to)) return;
     renameIn(scope, binding, to, edits);
     claimed.push([scope.start, scope.end]);
@@ -153,67 +166,73 @@ for (const file of process.argv.slice(2)) {
   // Same checks as tryRename, with the new name given.
   const tryNamed = (scope, binding, to) => {
     if (!short(binding) || binding === to) return;
-    if (claimed.some(([s, e]) => scope.start < e && s < scope.end)) return;
+    if (
+      claimed.some(
+        ([claimedStart, claimedEnd]) => scope.start < claimedEnd && claimedStart < scope.end,
+      )
+    )
+      return;
     if (usedNames(scope).has(to)) return;
     renameIn(scope, binding, to, edits);
     claimed.push([scope.start, scope.end]);
     total++;
   };
-  const walk = (n) => {
-    if (n.type === 'ForOfStatement' && n.left.type === 'VariableDeclaration') {
-      const id = n.left.declarations[0].id;
-      const name = collectionName(n.right);
-      if (id.type === 'Identifier') tryRename(n, id.name, name);
+  const walk = (node) => {
+    if (node.type === 'ForOfStatement' && node.left.type === 'VariableDeclaration') {
+      const id = node.left.declarations[0].id;
+      const name = collectionName(node.right);
+      if (id.type === 'Identifier') tryRename(node, id.name, name);
       else if (
         id.type === 'ArrayPattern' &&
         id.elements.length === 2 &&
         id.elements[1]?.type === 'Identifier'
       )
-        tryRename(n, id.elements[1].name, name);
+        tryRename(node, id.elements[1].name, name);
     }
     // for (let i = 0; i < pilots.length; i++) -> pilotIndex
     if (
-      n.type === 'ForStatement' &&
-      n.init?.type === 'VariableDeclaration' &&
-      n.init.declarations.length === 1 &&
-      n.init.declarations[0].id.type === 'Identifier' &&
-      n.test?.type === 'BinaryExpression' &&
-      n.test.left.type === 'Identifier' &&
-      n.test.left.name === n.init.declarations[0].id.name &&
-      n.test.right.type === 'MemberExpression' &&
-      !n.test.right.computed &&
-      n.test.right.property.name === 'length'
+      node.type === 'ForStatement' &&
+      node.init?.type === 'VariableDeclaration' &&
+      node.init.declarations.length === 1 &&
+      node.init.declarations[0].id.type === 'Identifier' &&
+      node.test?.type === 'BinaryExpression' &&
+      node.test.left.type === 'Identifier' &&
+      node.test.left.name === node.init.declarations[0].id.name &&
+      node.test.right.type === 'MemberExpression' &&
+      !node.test.right.computed &&
+      node.test.right.property.name === 'length'
     ) {
-      const of = singular(collectionName(n.test.right.object) ?? '');
-      if (of) tryNamed(n, n.test.left.name, of + 'Index');
+      const of = singular(collectionName(node.test.right.object) ?? '');
+      if (of) tryNamed(node, node.test.left.name, of + 'Index');
     }
     // catch (e) -> error
-    if (n.type === 'CatchClause' && n.param?.type === 'Identifier')
-      tryNamed(n, n.param.name, 'error');
+    if (node.type === 'CatchClause' && node.param?.type === 'Identifier')
+      tryNamed(node, node.param.name, 'error');
     // addEventListener('…', (e) => …) -> event
     if (
-      n.type === 'CallExpression' &&
-      ((n.callee.type === 'MemberExpression' && n.callee.property.name === 'addEventListener') ||
-        (n.callee.type === 'Identifier' && n.callee.name === 'addEventListener'))
+      node.type === 'CallExpression' &&
+      ((node.callee.type === 'MemberExpression' &&
+        node.callee.property.name === 'addEventListener') ||
+        (node.callee.type === 'Identifier' && node.callee.name === 'addEventListener'))
     ) {
-      const fn = n.arguments[1];
+      const fn = node.arguments[1];
       if (fn && /Function/.test(fn.type) && fn.params[0]?.type === 'Identifier')
         tryNamed(fn, fn.params[0].name, 'event');
     }
     if (
-      n.type === 'CallExpression' &&
-      n.callee.type === 'MemberExpression' &&
-      CALLBACKS.has(n.callee.property.name)
+      node.type === 'CallExpression' &&
+      node.callee.type === 'MemberExpression' &&
+      CALLBACKS.has(node.callee.property.name)
     ) {
-      const fn = n.arguments[0];
+      const fn = node.arguments[0];
       if (fn && /Function/.test(fn.type) && fn.params[0]?.type === 'Identifier')
-        tryRename(fn, fn.params[0].name, collectionName(n.callee.object));
+        tryRename(fn, fn.params[0].name, collectionName(node.callee.object));
     }
-    children(n, walk);
+    children(node, walk);
   };
   walk(program);
   let out = src;
-  for (const [start, end, text] of edits.sort((a, b) => b[0] - a[0]))
+  for (const [start, end, text] of edits.sort((first, second) => second[0] - first[0]))
     out = out.slice(0, start) + text + out.slice(end);
   writeFileSync(file, out);
 }

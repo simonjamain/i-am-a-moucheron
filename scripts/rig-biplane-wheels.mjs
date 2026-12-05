@@ -19,8 +19,9 @@ export const WHEEL_SPEC = {
       names: ['wheelL', 'wheelR'],
       expected: 2,
       // A wheel: a big round island (more than 250 triangles) low and far forward.
-      match: (c) => c.tris > 250 && c.tris < 300 && c.centre[1] < -0.6 && c.centre[2] < -1,
-      order: (a, b) => a.centre[0] - b.centre[0],
+      match: (island) =>
+        island.tris > 250 && island.tris < 300 && island.centre[1] < -0.6 && island.centre[2] < -1,
+      order: (first, second) => first.centre[0] - second.centre[0],
     },
   ],
 };
@@ -40,7 +41,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     '\n// prettier-ignore\nexport const BIPLANE_DATA = ' +
     JSON.stringify(result) +
     ';\n';
-  const tris = (d) => d.parts.reduce((n, p) => n + decode(p.indices, Uint16Array).length / 3, 0);
+  const tris = (data) =>
+    data.parts.reduce((sum, part) => sum + decode(part.indices, Uint16Array).length / 3, 0);
   console.log(
     'parts',
     BIPLANE_DATA.parts.length,
@@ -51,6 +53,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     '→',
     tris(result),
   );
-  console.log(JSON.stringify(result.rig.filter((n) => n.name.startsWith('wheel'))));
+  console.log(JSON.stringify(result.rig.filter((node) => node.name.startsWith('wheel'))));
   if (process.argv[2] !== '--dry-run') writeFileSync(file, text);
 }

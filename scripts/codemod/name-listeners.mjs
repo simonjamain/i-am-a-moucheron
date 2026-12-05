@@ -9,7 +9,7 @@ const src = readFileSync(file, 'utf8');
 const { program } = await parse(file, src);
 const taken = new Set();
 const edits = [];
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const cap = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 for (const st of program.body) {
   const call = st.type === 'ExpressionStatement' ? st.expression : null;
   if (call?.type !== 'CallExpression') continue;
@@ -33,10 +33,10 @@ for (const st of program.body) {
       .split(/[^a-z]/i)
       .map(cap)
       .join('');
-  for (let i = 2; taken.has(name); i++) name = name.replace(/\d*$/, String(i));
+  for (let suffix = 2; taken.has(name); suffix++) name = name.replace(/\d*$/, String(suffix));
   taken.add(name);
   if (handler.params.length > 1) continue;
-  const params = handler.params.map((p) => src.slice(p.start, p.end)).join(', ');
+  const params = handler.params.map((param) => src.slice(param.start, param.end)).join(', ');
   const body = src.slice(handler.body.start, handler.body.end);
   // A relay: the listener is added at start-up, before an extracted handler exists.
   edits.push([handler.start, handler.end, `(event) => ${name}(event)`]);
@@ -47,7 +47,9 @@ for (const st of program.body) {
   ]);
 }
 let out = src;
-for (const [s, e, t] of edits.sort((a, b) => b[0] - a[0] || b[1] - a[1]))
-  out = out.slice(0, s) + t + out.slice(e);
+for (const [start, end, text] of edits.sort(
+  (first, second) => second[0] - first[0] || second[1] - first[1],
+))
+  out = out.slice(0, start) + text + out.slice(end);
 writeFileSync(file, out);
 console.log(edits.length / 2, 'listeners named');

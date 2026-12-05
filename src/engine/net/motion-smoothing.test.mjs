@@ -8,16 +8,16 @@ import { MotionTrack, MOTION_DELAY_MAX_MS } from './network.ts';
 function simulate({ hz, captured, senderClock = 12345 }) {
   let seed = 11;
   const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
-  const truth = (t) => [Math.cos(t / 3000) * 15, 5, Math.sin(t / 3000) * 15];
-  const velocity = (t) => [-Math.sin(t / 3000) * 5, 0, Math.cos(t / 3000) * 5];
+  const truth = (time) => [Math.cos(time / 3000) * 15, 5, Math.sin(time / 3000) * 15];
+  const velocity = (time) => [-Math.sin(time / 3000) * 5, 0, Math.cos(time / 3000) * 5];
   const packets = [];
   let seq = 0;
-  for (let t = 0; t < 20000; t += 1000 / hz) {
+  for (let time = 0; time < 20000; time += 1000 / hz) {
     seq++;
     if (random() < 0.05) continue;
-    packets.push({ sent: t, arrive: t + (random() < 0.05 ? 300 : 20 + random() * 100), seq });
+    packets.push({ sent: time, arrive: time + (random() < 0.05 ? 300 : 20 + random() * 100), seq });
   }
-  packets.sort((a, b) => a.arrive - b.arrive);
+  packets.sort((first, second) => first.arrive - second.arrive);
   const track = new MotionTrack();
   let next = 0,
     previous = null,
@@ -27,21 +27,21 @@ function simulate({ hz, captured, senderClock = 12345 }) {
   let extrapolated = 0;
   for (let now = 0; now < 20000; now += 1000 / 60) {
     while (next < packets.length && packets[next].arrive <= now) {
-      const p = packets[next++];
+      const packet = packets[next++];
       track.push(
         {
-          p: truth(p.sent),
+          p: truth(packet.sent),
           q: [0, 0, 0, 1],
-          v: velocity(p.sent),
+          v: velocity(packet.sent),
           hp: 100,
           wing: 1,
           engine: 1,
           fire: false,
         },
-        p.arrive,
-        p.seq,
+        packet.arrive,
+        packet.seq,
         'relay',
-        captured ? p.sent + senderClock : undefined,
+        captured ? packet.sent + senderClock : undefined,
       );
     }
     const state = track.sample(now);
@@ -50,7 +50,7 @@ function simulate({ hz, captured, senderClock = 12345 }) {
     delays.push(delay);
     if (track.samples.at(-1).time < now - delay) extrapolated++;
     if (previous) {
-      const step = Math.hypot(...state.p.map((v, i) => v - previous[i]));
+      const step = Math.hypot(...state.p.map((coordinate, axis) => coordinate - previous[axis]));
       errors.push(Math.abs(step - (5 * (now - previousAt)) / 1000));
     }
     previous = state.p;

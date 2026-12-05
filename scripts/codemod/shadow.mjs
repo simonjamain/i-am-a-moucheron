@@ -7,32 +7,36 @@ const src = readFileSync(file, 'utf8');
 const { program } = await parse(file, src);
 const top = new Set(
   program.body
-    .filter((s) => s.type === 'VariableDeclaration')
-    .flatMap((s) => s.declarations.map((d) => d.id)),
+    .filter((statement) => statement.type === 'VariableDeclaration')
+    .flatMap((statement) => statement.declarations.map((declaration) => declaration.id)),
 );
 const hits = [];
-const bindingIds = (p, out = []) => {
-  if (!p) return out;
-  if (p.type === 'Identifier') out.push(p);
-  else if (p.type === 'ObjectPattern')
-    for (const q of p.properties) bindingIds(q.value ?? q.argument, out);
-  else if (p.type === 'ArrayPattern') for (const q of p.elements) bindingIds(q, out);
-  else if (p.type === 'AssignmentPattern') bindingIds(p.left, out);
-  else if (p.type === 'RestElement') bindingIds(p.argument, out);
+const bindingIds = (pattern, out = []) => {
+  if (!pattern) return out;
+  if (pattern.type === 'Identifier') out.push(pattern);
+  else if (pattern.type === 'ObjectPattern')
+    for (const property of pattern.properties) bindingIds(property.value ?? property.argument, out);
+  else if (pattern.type === 'ArrayPattern')
+    for (const element of pattern.elements) bindingIds(element, out);
+  else if (pattern.type === 'AssignmentPattern') bindingIds(pattern.left, out);
+  else if (pattern.type === 'RestElement') bindingIds(pattern.argument, out);
   return out;
 };
-const visit = (n) => {
-  if (!n || typeof n.type !== 'string') return;
-  if (n.type === 'VariableDeclarator' && !top.has(n.id))
-    for (const id of bindingIds(n.id)) if (want.has(id.name)) hits.push(id);
-  if (/Function/.test(n.type))
-    for (const p of n.params) for (const id of bindingIds(p)) if (want.has(id.name)) hits.push(id);
-  if (n.type === 'CatchClause')
-    for (const id of bindingIds(n.param)) if (want.has(id.name)) hits.push(id);
-  for (const [k, v] of Object.entries(n))
-    if (k !== 'start' && k !== 'end')
-      (Array.isArray(v) ? v : [v]).forEach((c) => c && typeof c === 'object' && visit(c));
+const visit = (node) => {
+  if (!node || typeof node.type !== 'string') return;
+  if (node.type === 'VariableDeclarator' && !top.has(node.id))
+    for (const id of bindingIds(node.id)) if (want.has(id.name)) hits.push(id);
+  if (/Function/.test(node.type))
+    for (const param of node.params)
+      for (const id of bindingIds(param)) if (want.has(id.name)) hits.push(id);
+  if (node.type === 'CatchClause')
+    for (const id of bindingIds(node.param)) if (want.has(id.name)) hits.push(id);
+  for (const [key, value] of Object.entries(node))
+    if (key !== 'start' && key !== 'end')
+      (Array.isArray(value) ? value : [value]).forEach(
+        (child) => child && typeof child === 'object' && visit(child),
+      );
 };
 visit(program);
-for (const id of hits) console.log(id.name, src.slice(0, id.start).split('\n').length);
+for (const hit of hits) console.log(hit.name, src.slice(0, hit.start).split('\n').length);
 console.log('shadowing bindings:', hits.length);

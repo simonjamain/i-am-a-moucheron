@@ -27,7 +27,7 @@ const BOX_SPLITS = {
     ],
   },
 };
-const r3 = (v) => +v.toFixed(3);
+const r3 = (value) => +value.toFixed(3);
 // The biplane fighter, fitted by hand on its model (same values as the first flight tests).
 const FIGHTER = {
   wheels: [
@@ -55,22 +55,22 @@ export function measure(data) {
     if (part.part !== 'body' && part.part !== 'wing') continue;
     const positions = decode(part.positions, Int16Array),
       indices = decode(part.indices, Uint16Array);
-    for (const c of components(part)) {
+    for (const island of components(part)) {
       // Lowest vertex of the rear half: where the tail would rest.
       let low = null;
-      for (const t of c.list)
-        for (let k = 0; k < 3; k++) {
-          const v = indices[3 * t + k],
-            y = positions[3 * v + 1] * 0.0005,
-            z = positions[3 * v + 2] * 0.0005;
+      for (const triangle of island.list)
+        for (let corner = 0; corner < 3; corner++) {
+          const vertex = indices[3 * triangle + corner],
+            y = positions[3 * vertex + 1] * 0.0005,
+            z = positions[3 * vertex + 2] * 0.0005;
           if (z > 0.55 * maxZ && (!low || y < low.y)) low = { y, z };
         }
-      islands.push({ ...c, low });
+      islands.push({ ...island, low });
     }
   }
   // Main wheels: their own parts once split (rig-aircraft-wheels.mjs), else the two big
   // islands at the ground, mirrored about the centre line.
-  const split = ['wheelL', 'wheelR'].map((name) => data.parts.find((p) => p.part === name));
+  const split = ['wheelL', 'wheelR'].map((name) => data.parts.find((part) => part.part === name));
   let wheels, wheelSpecs;
   if (split.every(Boolean)) {
     wheels = [];
@@ -78,11 +78,11 @@ export function measure(data) {
       const positions = decode(part.positions, Int16Array);
       const min = [Infinity, Infinity, Infinity],
         max = [-Infinity, -Infinity, -Infinity];
-      for (let i = 0; i < positions.length; i += 3)
-        for (let a = 0; a < 3; a++) {
-          const v = positions[i + a] * 0.0005 + part.pivot[a];
-          min[a] = Math.min(min[a], v);
-          max[a] = Math.max(max[a], v);
+      for (let positionIndex = 0; positionIndex < positions.length; positionIndex += 3)
+        for (let axis = 0; axis < 3; axis++) {
+          const coordinate = positions[positionIndex + axis] * 0.0005 + part.pivot[axis];
+          min[axis] = Math.min(min[axis], coordinate);
+          max[axis] = Math.max(max[axis], coordinate);
         }
       return {
         x: r3(part.pivot[0]),
@@ -93,52 +93,55 @@ export function measure(data) {
     });
   } else {
     wheels = islands
-      .filter((c) => c.min[1] <= ground + 0.02 && c.tris >= 50 && Math.abs(c.centre[0]) > 0.3)
-      .sort((a, b) => a.centre[0] - b.centre[0]);
+      .filter(
+        (island) =>
+          island.min[1] <= ground + 0.02 && island.tris >= 50 && Math.abs(island.centre[0]) > 0.3,
+      )
+      .sort((first, second) => first.centre[0] - second.centre[0]);
     if (wheels.length !== 2 || wheels[0].centre[0] > 0 || wheels[1].centre[0] < 0)
       throw Error('expected two wheel islands, found ' + wheels.length);
-    wheelSpecs = wheels.map((w) => ({
-      x: r3(w.centre[0]),
-      y: r3(w.centre[1]),
-      z: r3(w.centre[2]),
-      r: r3((w.size[1] + w.size[2]) / 4),
+    wheelSpecs = wheels.map((wheel) => ({
+      x: r3(wheel.centre[0]),
+      y: r3(wheel.centre[1]),
+      z: r3(wheel.centre[2]),
+      r: r3((wheel.size[1] + wheel.size[2]) / 4),
     }));
   }
   const rear = islands
-    .filter((c) => !wheels.includes(c) && c.low)
-    .sort((a, b) => a.low.y - b.low.y)[0].low;
+    .filter((island) => !wheels.includes(island) && island.low)
+    .sort((first, second) => first.low.y - second.low.y)[0].low;
   const wheelZ = (wheelSpecs[0].z + wheelSpecs[1].z) / 2;
   const boxes = islands
     .filter(
-      (c) =>
-        !wheels.includes(c) &&
-        c.min[1] > ground + 0.12 && // legs and hub caps at the ground belong to the gear
-        Math.max(...c.size) > 0.3 &&
-        c.tris >= 12,
+      (island) =>
+        !wheels.includes(island) &&
+        island.min[1] > ground + 0.12 && // legs and hub caps at the ground belong to the gear
+        Math.max(...island.size) > 0.3 &&
+        island.tris >= 12,
     )
-    .map((c, i) => ({
-      name: 'part' + i,
-      half: c.size.map((v) => Math.max(0.03, v / 2)),
-      at: [...c.centre],
+    .map((island, islandIndex) => ({
+      name: 'part' + islandIndex,
+      half: island.size.map((extent) => Math.max(0.03, extent / 2)),
+      at: [...island.centre],
     }))
     // On its three wheels the aircraft rests on the line from the wheel bottoms to the tail
     // tip: a box must stay above it (with a margin) or it would carry the weight instead of
     // the gear. Its lowest edge is raised to the line at its rearmost end.
-    .map((b) => {
+    .map((box) => {
       const line = (z) => ground + ((rear.y - ground) * (z - wheelZ)) / (rear.z - wheelZ);
-      const need = line(b.at[2] + b.half[2]) + 0.08,
-        bottom = b.at[1] - b.half[1],
-        top = b.at[1] + b.half[1];
-      if (bottom >= need) return b;
+      const need = line(box.at[2] + box.half[2]) + 0.08,
+        bottom = box.at[1] - box.half[1],
+        top = box.at[1] + box.half[1];
+      if (bottom >= need) return box;
       if (top - need < 0.06) return null;
       return {
-        ...b,
-        at: [b.at[0], (top + need) / 2, b.at[2]],
-        half: [b.half[0], (top - need) / 2, b.half[2]],
+        ...box,
+        at: [box.at[0], (top + need) / 2, box.at[2]],
+        half: [box.half[0], (top - need) / 2, box.half[2]],
       };
     })
     .filter(Boolean)
-    .map((b) => ({ name: b.name, half: b.half.map(r3), at: b.at.map(r3) }));
+    .map((box) => ({ name: box.name, half: box.half.map(r3), at: box.at.map(r3) }));
   return {
     wheels: wheelSpecs,
     ground: r3(ground),
@@ -155,7 +158,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const module = await import(pathToFileURL('src/vehicles/client/' + file).href);
     out[type] = measure(module[name]);
     const parts = BOX_SPLITS[type];
-    if (parts) out[type].boxes = out[type].boxes.flatMap((b) => parts[b.name] ?? [b]);
+    if (parts) out[type].boxes = out[type].boxes.flatMap((box) => parts[box.name] ?? [box]);
     console.log(type, JSON.stringify({ ...out[type], boxes: out[type].boxes.length }));
   }
   const text =

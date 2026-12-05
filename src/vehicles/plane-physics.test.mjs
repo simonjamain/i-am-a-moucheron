@@ -26,7 +26,7 @@ import {
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const profile = VEHICLES.fighter;
-const m = (v) => MAP.metres(v); // reference metres -> world
+const metres = (value) => MAP.metres(value); // reference metres -> world
 const quat = (pitch = 0, yaw = 0) => {
   const [sx, cx, sy, cy] = [
     Math.sin(pitch / 2),
@@ -38,9 +38,9 @@ const quat = (pitch = 0, yaw = 0) => {
   return [cy * sx, sy * cx, -sy * sx, cy * cx];
 };
 const fresh = ({ y, speed = 0, pitch = 0, gas = 0, climb = 0 }) => ({
-  p: [0, m(y), 0],
+  p: [0, metres(y), 0],
   q: quat(pitch),
-  v: [0, m(climb), -m(speed)],
+  v: [0, metres(climb), -metres(speed)],
   omega: [0, 0, 0],
   hp: 100,
   gas,
@@ -48,15 +48,15 @@ const fresh = ({ y, speed = 0, pitch = 0, gas = 0, climb = 0 }) => ({
 });
 const fly = (state, controls, seconds, rig = new PlaneRig(RAPIER), each = () => {}) => {
   const dt = 1 / 60;
-  for (let t = 0; t < seconds; t += dt) {
-    const c = typeof controls === 'function' ? controls(t, state, rig) : controls;
-    rig.step(state, c, [], dt, VEHICLES[rig.spec.type]);
-    each(state, rig, t);
+  for (let time = 0; time < seconds; time += dt) {
+    const input = typeof controls === 'function' ? controls(time, state, rig) : controls;
+    rig.step(state, input, [], dt, VEHICLES[rig.spec.type]);
+    each(state, rig, time);
   }
   return rig;
 };
-const altitude = (s) => s.p[1] / MAP.metres(1);
-const speedOf = (s) => Math.hypot(...s.v) / MAP.metres(1);
+const altitude = (state) => state.p[1] / MAP.metres(1);
+const speedOf = (state) => Math.hypot(...state.v) / MAP.metres(1);
 const none = { pitch: 0, roll: 0, yaw: 0 };
 
 // 1. Lift curve: linear, stalls, keeps a little lift after, more drag when stalled.
@@ -68,24 +68,24 @@ assert.ok(dragCoefficient(stall * 1.8) > 3 * dragCoefficient(0.05), 'stalled win
 
 // 2. Cruise: at 40 m/s with some throttle the aircraft keeps flying (no NaN, no fall).
 {
-  const s = fresh({ y: 60, speed: 40, gas: 0.7 });
-  fly(s, none, 6);
-  assert.ok(s.p.every(Number.isFinite) && s.v.every(Number.isFinite), 'finite state');
+  const state = fresh({ y: 60, speed: 40, gas: 0.7 });
+  fly(state, none, 6);
+  assert.ok(state.p.every(Number.isFinite) && state.v.every(Number.isFinite), 'finite state');
   assert.ok(
-    Math.abs(altitude(s) - 60) < 8,
-    `released at cruise speed it flies level (altitude ${altitude(s).toFixed(1)} m)`,
+    Math.abs(altitude(state) - 60) < 8,
+    `released at cruise speed it flies level (altitude ${altitude(state).toFixed(1)} m)`,
   );
-  assert.ok(speedOf(s) > 25 && speedOf(s) < PLANE_PARAMS.thrustLimit, 'speed stays sane');
+  assert.ok(speedOf(state) > 25 && speedOf(state) < PLANE_PARAMS.thrustLimit, 'speed stays sane');
 }
 
 // 3. Take-off on the floor: throttle up, roll, pull back at flying speed, leave the ground.
 {
-  const s = fresh({ y: 1.85, gas: 1 });
+  const takeoff = fresh({ y: 1.85, gas: 1 });
   let airborne = false,
     topSpeed = 0;
   fly(
-    s,
-    (t, state) => ({ pitch: speedOf(state) > 23 ? 0.5 : 0, roll: 0, yaw: 0 }),
+    takeoff,
+    (time, state) => ({ pitch: speedOf(state) > 23 ? 0.5 : 0, roll: 0, yaw: 0 }),
     30,
     new PlaneRig(RAPIER),
     (state) => {
@@ -100,17 +100,17 @@ assert.ok(dragCoefficient(stall * 1.8) > 3 * dragCoefficient(0.05), 'stalled win
 // 4. A stall: nose up, no power, slow: the angle of attack passes the stall angle, the
 // nose drops by itself and the aircraft loses height.
 {
-  const s = fresh({ y: 80, speed: 24, gas: 0 });
+  const gliding = fresh({ y: 80, speed: 24, gas: 0 });
   let peak = 0;
-  const start = altitude(s);
-  fly(s, { pitch: 1, roll: 0, yaw: 0 }, 8, new PlaneRig(RAPIER), (state, rig) => {
+  const start = altitude(gliding);
+  fly(gliding, { pitch: 1, roll: 0, yaw: 0 }, 8, new PlaneRig(RAPIER), (state, rig) => {
     peak = Math.max(peak, Math.abs(rig.alpha));
   });
   assert.ok(
     peak > PLANE_PARAMS.stallAngle,
     `angle of attack passed the stall (${peak.toFixed(2)})`,
   );
-  assert.ok(altitude(s) < start, 'a stalled aircraft loses height');
+  assert.ok(altitude(gliding) < start, 'a stalled aircraft loses height');
 }
 
 // 5. Uneven ground: glide onto a 7° slope; the aircraft lands on its wheels, follows the
@@ -126,12 +126,12 @@ assert.ok(dragCoefficient(stall * 1.8) > 3 * dragCoefficient(0.05), 'stalled win
       .setRotation({ x: Math.sin(angle / 2), y: 0, z: 0, w: Math.cos(angle / 2) })
       .setFriction(1),
   );
-  const s = fresh({ y: 14, speed: 24, pitch: 0.02, gas: 0.15, climb: -2.2 });
+  const landing = fresh({ y: 14, speed: 24, pitch: 0.02, gas: 0.15, climb: -2.2 });
   let worst = 0,
     landed = false;
   fly(
-    s,
-    (t, state) => ({ pitch: altitude(state) < 8 ? 0.25 : 0, roll: 0, yaw: 0 }),
+    landing,
+    (time, state) => ({ pitch: altitude(state) < 8 ? 0.25 : 0, roll: 0, yaw: 0 }),
     14,
     rig,
     (state) => {
@@ -141,14 +141,14 @@ assert.ok(dragCoefficient(stall * 1.8) > 3 * dragCoefficient(0.05), 'stalled win
   );
   assert.ok(landed, 'touches down on its wheels');
   assert.ok(worst < 6, `a gentle landing is not a crash (impact ${worst.toFixed(2)} m/s)`);
-  assert.ok(s.hp > 0);
+  assert.ok(landing.hp > 0);
 }
 
 // 6. A dive into the floor is a hard impact, reported in reference m/s.
 {
-  const s = fresh({ y: 25, speed: 40, pitch: -1.2, gas: 0.5, climb: -35 });
+  const diving = fresh({ y: 25, speed: 40, pitch: -1.2, gas: 0.5, climb: -35 });
   let worst = 0;
-  fly(s, none, 4, new PlaneRig(RAPIER), (state) => {
+  fly(diving, none, 4, new PlaneRig(RAPIER), (state) => {
     worst = Math.max(worst, state.impact ?? 0);
   });
   assert.ok(worst > 12, `a dive hits hard (${worst.toFixed(1)} m/s)`);
@@ -159,25 +159,25 @@ for (const [name, yawDeg, pitchDeg] of [
   ['right and up', 60, 15],
   ['left and down', -90, -10],
 ]) {
-  const s = fresh({ y: 80, speed: 40, gas: 0.8 });
+  const diving = fresh({ y: 80, speed: 40, gas: 0.8 });
   const target = new THREE.Vector3(0, 0, -1).applyEuler(
     new THREE.Euler((pitchDeg * Math.PI) / 180, (-yawDeg * Math.PI) / 180, 0, 'YXZ'),
   );
   let slowest = Infinity,
     best = Infinity;
   fly(
-    s,
-    (t, state) => {
-      const q = new THREE.Quaternion(...state.q),
-        w = new THREE.Vector3(...state.omega).applyQuaternion(q.clone().invert());
-      return mouseFlightControls(THREE, { q, omega: w, direction: target });
+    diving,
+    (time, state) => {
+      const rotation = new THREE.Quaternion(...state.q),
+        spin = new THREE.Vector3(...state.omega).applyQuaternion(rotation.clone().invert());
+      return mouseFlightControls(THREE, { q: rotation, omega: spin, direction: target });
     },
     14,
     new PlaneRig(RAPIER),
     (state) => {
       slowest = Math.min(slowest, speedOf(state));
-      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...state.q));
-      best = Math.min(best, f.angleTo(target));
+      const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...state.q));
+      best = Math.min(best, nose.angleTo(target));
     },
   );
   assert.ok(best < 0.2, `${name}: the nose reaches the target (closest ${best.toFixed(2)} rad)`);
@@ -185,7 +185,7 @@ for (const [name, yawDeg, pitchDeg] of [
     slowest > PLANE_PARAMS.stallSpeed * 0.8,
     `${name}: stays above stall speed (${slowest.toFixed(1)})`,
   );
-  assert.ok(altitude(s) > 5, `${name}: does not fall out of the sky`);
+  assert.ok(altitude(diving) > 5, `${name}: does not fall out of the sky`);
 }
 // 8. On the ground the controls need air. Engine off and standing still, the stick does
 // nothing: no roll, no pitch, no turn. With a little power the propeller blows over the
@@ -195,13 +195,13 @@ for (const [name, yawDeg, pitchDeg] of [
     new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
   const idle = fresh({ y: 1.85, gas: 0 });
   fly(idle, { pitch: 1, roll: 1, yaw: 1 }, 3);
-  const e = euler(idle);
+  const angles = euler(idle);
   assert.ok(
-    Math.abs(e.z) < 0.02 && Math.abs(e.y) < 0.02,
+    Math.abs(angles.z) < 0.02 && Math.abs(angles.y) < 0.02,
     'engine off: stick roll and rudder do nothing',
   );
   assert.ok(
-    Math.abs(e.x - euler(fresh({ y: 1.85 })).x) < 0.05 || Math.abs(e.x) < 0.3,
+    Math.abs(angles.x - euler(fresh({ y: 1.85 })).x) < 0.05 || Math.abs(angles.x) < 0.3,
     'no pitch authority',
   );
   assert.ok(speedOf(idle) < 0.5, 'and it stays put');
@@ -225,15 +225,20 @@ for (const [name, yawDeg, pitchDeg] of [
 // (the wheels are parts of the model, lifted by the compression), the tail wheel has half
 // the travel of the mains, and at rest the aircraft rests on its three wheels, tail down.
 {
-  const hubs = ['wheelL', 'wheelR'].map((name) => BIPLANE_DATA.rig.find((n) => n.name === name));
+  const hubs = ['wheelL', 'wheelR'].map((name) =>
+    BIPLANE_DATA.rig.find((node) => node.name === name),
+  );
   assert.ok(hubs.every(Boolean), 'the model has its two wheel parts');
-  hubs.forEach((hub, i) => {
-    const gear = planeSpec('fighter').gears[i];
+  hubs.forEach((hub, hubIndex) => {
+    const gear = planeSpec('fighter').gears[hubIndex];
     assert.ok(
       Math.abs(gear.x - hub.pivot[0] * MODEL_TO_REFERENCE) < 0.05,
-      'wheel ' + i + ' across',
+      'wheel ' + hubIndex + ' across',
     );
-    assert.ok(Math.abs(gear.z - hub.pivot[2] * MODEL_TO_REFERENCE) < 0.05, 'wheel ' + i + ' along');
+    assert.ok(
+      Math.abs(gear.z - hub.pivot[2] * MODEL_TO_REFERENCE) < 0.05,
+      'wheel ' + hubIndex + ' along',
+    );
   });
   const fighterGears = planeSpec('fighter').gears;
   assert.ok(
@@ -243,7 +248,7 @@ for (const [name, yawDeg, pitchDeg] of [
   const parked = fresh({ y: 1.85, gas: 0 });
   const rig = fly(parked, none, 4, new PlaneRig(RAPIER));
   assert.ok(
-    rig.compression.every((c) => c > 0),
+    rig.compression.every((compression) => compression > 0),
     'rests on its three wheels',
   );
   assert.ok(
@@ -251,8 +256,11 @@ for (const [name, yawDeg, pitchDeg] of [
     'main springs sag about their static value',
   );
   assert.ok(rig.compression[2] <= fighterGears[2].rest, 'the tail spring stays within its travel');
-  const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...parked.q), 'YXZ');
-  assert.ok(e.x > 0.15 && e.x < 0.35, `three-point attitude, nose up (${e.x.toFixed(2)} rad)`);
+  const angles = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...parked.q), 'YXZ');
+  assert.ok(
+    angles.x > 0.15 && angles.x < 0.35,
+    `three-point attitude, nose up (${angles.x.toFixed(2)} rad)`,
+  );
 }
 // 10. Every aircraft flown by the engine: it has wheel parts that match its springs, rests
 // on three wheels, takes off, flies level when released at its trim speed, turns to the
@@ -270,15 +278,18 @@ for (const type of PLANE_TYPES) {
   const spec = planeSpec(type),
     vehicle = VEHICLES[type],
     vs = spec.params.stallSpeed;
-  const hubs = ['wheelL', 'wheelR'].map((name) => MODELS[type].rig.find((n) => n.name === name));
+  const hubs = ['wheelL', 'wheelR'].map((name) =>
+    MODELS[type].rig.find((node) => node.name === name),
+  );
   assert.ok(hubs.every(Boolean), type + ': the model has its two wheel parts');
-  hubs.forEach((hub, i) => {
+  hubs.forEach((hub, hubIndex) => {
     assert.ok(
-      Math.abs(Math.abs(spec.gears[i].x) - Math.abs(hub.pivot[0]) * MODEL_TO_REFERENCE) < 0.15,
+      Math.abs(Math.abs(spec.gears[hubIndex].x) - Math.abs(hub.pivot[0]) * MODEL_TO_REFERENCE) <
+        0.15,
       type + ' wheel across',
     );
     assert.ok(
-      Math.abs(spec.gears[i].z - hub.pivot[2] * MODEL_TO_REFERENCE) < 0.15,
+      Math.abs(spec.gears[hubIndex].z - hub.pivot[2] * MODEL_TO_REFERENCE) < 0.15,
       type + ' wheel along',
     );
   });
@@ -288,7 +299,7 @@ for (const type of PLANE_TYPES) {
   );
   const height = spec.gears[0].rest - spec.gears[0].y - spec.sag; // wheels' bottoms on the floor
   const onGround = (gas = 0) => ({
-    p: [0, m(height + 0.05), 0],
+    p: [0, metres(height + 0.05), 0],
     q: [0, 0, 0, 1],
     v: [0, 0, 0],
     omega: [0, 0, 0],
@@ -301,11 +312,14 @@ for (const type of PLANE_TYPES) {
     const state = onGround(),
       rig = fly(state, none, 6, new PlaneRig(RAPIER, type));
     assert.ok(
-      rig.compression.every((c) => c > 0),
+      rig.compression.every((compression) => compression > 0),
       type + ': rests on its three wheels',
     );
-    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
-    assert.ok(e.x > 0.05 && e.x < 0.45, `${type}: nose-up rest attitude (${e.x.toFixed(2)} rad)`);
+    const angles = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
+    assert.ok(
+      angles.x > 0.05 && angles.x < 0.45,
+      `${type}: nose-up rest attitude (${angles.x.toFixed(2)} rad)`,
+    );
     assert.ok(speedOf(state) < 0.5, type + ': stays put');
   }
   // Takes off: full throttle, pull back near flying speed.
@@ -314,11 +328,11 @@ for (const type of PLANE_TYPES) {
     let airborne = false;
     fly(
       state,
-      (t, s) => ({ pitch: speedOf(s) > 1.35 * vs ? 0.5 : 0, roll: 0, yaw: 0 }),
+      (time, current) => ({ pitch: speedOf(current) > 1.35 * vs ? 0.5 : 0, roll: 0, yaw: 0 }),
       45,
       new PlaneRig(RAPIER, type),
-      (s) => {
-        if (altitude(s) > height + 6) airborne = true;
+      (current) => {
+        if (altitude(current) > height + 6) airborne = true;
       },
     );
     assert.ok(airborne, type + ': takes off');
@@ -338,8 +352,8 @@ for (const type of PLANE_TYPES) {
     const state = fresh({ y: 200, speed: 1.9 * vs, gas: 1 });
     let worst = 0;
     // (once the turn has bled the speed below 1.5 times the stall speed, stalling is fair)
-    fly(state, { pitch: 1, roll: 0, yaw: 0 }, 3, new PlaneRig(RAPIER, type), (s, rig) => {
-      if (speedOf(s) > 1.5 * vs)
+    fly(state, { pitch: 1, roll: 0, yaw: 0 }, 3, new PlaneRig(RAPIER, type), (current, rig) => {
+      if (speedOf(current) > 1.5 * vs)
         worst = Math.max(worst, Math.abs(rig.alpha + spec.params.zeroLift));
     });
     assert.ok(
@@ -357,18 +371,20 @@ for (const type of PLANE_TYPES) {
       slowest = Infinity;
     fly(
       state,
-      (t, s) => {
-        const q = new THREE.Quaternion(...s.q),
-          w = new THREE.Vector3(...s.omega).applyQuaternion(q.clone().invert());
-        return mouseFlightControls(THREE, { q, omega: w, direction: target }, {});
+      (time, current) => {
+        const rotation = new THREE.Quaternion(...current.q),
+          spin = new THREE.Vector3(...current.omega).applyQuaternion(rotation.clone().invert());
+        return mouseFlightControls(THREE, { q: rotation, omega: spin, direction: target }, {});
       },
       18,
       new PlaneRig(RAPIER, type),
-      (s) => {
-        slowest = Math.min(slowest, speedOf(s));
+      (current) => {
+        slowest = Math.min(slowest, speedOf(current));
         best = Math.min(
           best,
-          new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...s.q)).angleTo(target),
+          new THREE.Vector3(0, 0, -1)
+            .applyQuaternion(new THREE.Quaternion(...current.q))
+            .angleTo(target),
         );
       },
     );
@@ -379,15 +395,15 @@ for (const type of PLANE_TYPES) {
   {
     const state = fresh({ y: 30, speed: 2 * vs, pitch: -1.2, gas: 0.5, climb: -1.6 * vs });
     let worst = 0;
-    fly(state, none, 6, new PlaneRig(RAPIER, type), (s) => {
-      worst = Math.max(worst, s.impact ?? 0);
+    fly(state, none, 6, new PlaneRig(RAPIER, type), (current) => {
+      worst = Math.max(worst, current.impact ?? 0);
     });
     assert.ok(worst > 12, `${type}: a dive hits hard (${worst.toFixed(1)} m/s)`);
   }
 }
 console.log('test-plane-physics ok', {
   referenceMetre: +REFERENCE_METRE.toFixed(4),
-  toPhysics: +toPhysics(m(1)).toFixed(4),
+  toPhysics: +toPhysics(metres(1)).toFixed(4),
 });
 
 // The Spitfire lifts at a modest speed: its stall speed is a fifth of its top speed, well
@@ -416,10 +432,10 @@ console.log('test-plane-physics ok', {
     [1, 0, 0],
     [-1, 0, 0],
   ]) {
-    const s = {
+    const state = {
       p: [0, 1.0, 0],
       q: [0, 0, 0, 1],
-      v: heading.map((c) => c * m(40)),
+      v: heading.map((component) => component * metres(40)),
       omega: [0, 0, 0],
       hp: 100,
       gas: 1,
@@ -427,12 +443,12 @@ console.log('test-plane-physics ok', {
     };
     const rig = new PlaneRig(RAPIER);
     let worst = 0;
-    for (let i = 0; i < 2400; i++) {
-      rig.step(s, none, [], 1 / 60, VEHICLES.fighter);
-      worst = Math.max(worst, s.impact);
+    for (let step = 0; step < 2400; step++) {
+      rig.step(state, none, [], 1 / 60, VEHICLES.fighter);
+      worst = Math.max(worst, state.impact);
     }
     assert.ok(
-      Math.abs(s.p[0]) < 4.4 && Math.abs(s.p[2]) < 3.8,
+      Math.abs(state.p[0]) < 4.4 && Math.abs(state.p[2]) < 3.8,
       'stays inside the walls ' + heading,
     );
     assert.ok(

@@ -51,6 +51,8 @@ travaillent de façon cadrée.
 - Ce qui change sur un engin, côté serveur, ne vit que dans ses colonnes (pose, vitesses, PV,
   départ du pont, carburant, munitions, épave), lues et écrites par sa fiche (`RoomVehicle`) ;
   l'armement lourd et les contacts sont de petites fiches remplacées à chaque changement.
+- Plus aucun nom d'une lettre dans le code, tests et scripts compris, hors champs du
+  protocole JSON et composante `w` des quaternions.
 - Le client a un seul monde ECS : engins (l'engin piloté change de propriétaire par
   `setOwner`), essaim et corps qui marchent, avec un composant `Model`.
 
@@ -76,11 +78,10 @@ travaillent de façon cadrée.
      l'utilisateur. L'étape 3 avance en attendant.
 3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
    quelques `any` sur du JSON non vérifié (diff de l'instantané, `validMotion`) ; branches
-   `kind ===` restantes, vers des tables ou des composants ;
-   noms d'une lettre des tests et scripts (`.mjs`) ; le code TypeScript n'en a plus, hors
-   champs du protocole. Restent ouverts les enregistrements que l'étape 2
-   refait : `PilotState`, `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore
-   `Untyped` : `MotionState` ne décrit pas tout ce que les joueurs relaient).
+   `kind ===` restantes, vers des tables ou des composants. Restent ouverts les enregistrements
+   que l'étape 2 refait : `PilotState`, `VehicleMotionState` et le mouvement relayé
+   (`remoteMotion`, encore `Untyped` : `MotionState` ne décrit pas tout ce que les joueurs
+   relaient).
 
 Ensuite : mesurer sur une longue partie (durée d'image, pas du serveur, mémoire, entités,
 appels de dessin, taille des messages), puis optimiser.

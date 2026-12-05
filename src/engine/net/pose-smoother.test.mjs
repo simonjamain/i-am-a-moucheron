@@ -7,24 +7,24 @@ import { PoseSmoother } from './pose-smoother.ts';
 const SPEED = 40,
   DELAY = 0.16,
   SNAPSHOT = 0.1;
-const truth = (t) => SPEED * t;
+const truth = (time) => SPEED * time;
 function run(hz, smoother) {
   const dt = 1 / hz;
   let shown = null;
   const advances = [];
-  for (let t = 0; t < 8; t += dt) {
-    const phase = Math.floor(t / 2) % 2; // 0: stream (delayed), 1: snapshot (latest, 10 Hz)
+  for (let time = 0; time < 8; time += dt) {
+    const phase = Math.floor(time / 2) % 2; // 0: stream (delayed), 1: snapshot (latest, 10 Hz)
     let raw;
-    if (phase === 0) raw = truth(t - DELAY);
+    if (phase === 0) raw = truth(time - DELAY);
     else {
-      const sent = Math.floor(t / SNAPSHOT) * SNAPSHOT; // the last snapshot's time
-      raw = truth(sent) + SPEED * (t - sent); // extrapolated by its age
+      const sent = Math.floor(time / SNAPSHOT) * SNAPSHOT; // the last snapshot's time
+      raw = truth(sent) + SPEED * (time - sent); // extrapolated by its age
     }
     let next;
     if (smoother === 'lerp') {
       next = shown === null ? raw : shown + (raw - shown) * (1 - Math.exp(-24 * dt));
     } else next = smoother.update([raw, 0, 0], [SPEED, 0, 0], dt)[0];
-    if (shown !== null && t > 1) advances.push((next - shown) / (SPEED * dt));
+    if (shown !== null && time > 1) advances.push((next - shown) / (SPEED * dt));
     shown = next;
   }
   return {
@@ -45,24 +45,25 @@ for (const hz of [60, 144]) {
 }
 // Steady state: no lag at all from one frame time to another.
 {
-  const s = new PoseSmoother();
+  const smoother = new PoseSmoother();
   let last = 0,
-    t = 0;
-  for (let i = 0; i < 200; i++) {
-    const dt = i % 7 === 0 ? 0.1 : 1 / 60;
-    t += dt;
-    last = s.update([truth(t), 0, 0], [SPEED, 0, 0], dt)[0] - truth(t);
+    time = 0;
+  for (let frame = 0; frame < 200; frame++) {
+    const dt = frame % 7 === 0 ? 0.1 : 1 / 60;
+    time += dt;
+    last = smoother.update([truth(time), 0, 0], [SPEED, 0, 0], dt)[0] - truth(time);
   }
   assert.ok(Math.abs(last) < 1e-6, 'no lag when the target is continuous');
 }
 // A vehicle at rest corrected by a snapshot glides to it, whatever its direction.
 {
-  const s = new PoseSmoother();
-  s.update([0, 0, 0], [0, 0, 0], 1 / 60);
-  let p = [0, 0, 0];
-  for (let i = 0; i < 120; i++) p = s.update([3, 0, 0], [0, 0, 0], 1 / 60);
-  assert.ok(Math.abs(p[0] - 3) < 0.05, 'converges on a stationary target');
-  s.reset();
-  assert.deepEqual(s.update([9, 9, 9], [0, 0, 0], 1 / 60), [9, 9, 9], 'reset: no blending');
+  const smoother = new PoseSmoother();
+  smoother.update([0, 0, 0], [0, 0, 0], 1 / 60);
+  let position = [0, 0, 0];
+  for (let frame = 0; frame < 120; frame++)
+    position = smoother.update([3, 0, 0], [0, 0, 0], 1 / 60);
+  assert.ok(Math.abs(position[0] - 3) < 0.05, 'converges on a stationary target');
+  smoother.reset();
+  assert.deepEqual(smoother.update([9, 9, 9], [0, 0, 0], 1 / 60), [9, 9, 9], 'reset: no blending');
 }
 console.log('test-pose-smoother ok');

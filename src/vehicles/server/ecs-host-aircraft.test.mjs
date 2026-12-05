@@ -9,14 +9,14 @@ import { PLANE_TYPES } from '../plane-physics.ts';
 import { VEHICLES } from '../fleet.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
-const m = (v) => MAP.metres(v);
+const metres = (value) => MAP.metres(value);
 const profile = VEHICLES.fighter;
 const plane = (id, x, y, extra = {}, type = 'fighter') => ({
   id,
   type,
   profile,
   state: {
-    p: [x, m(y), 0],
+    p: [x, metres(y), 0],
     q: [0, 0, 0, 1],
     v: [0, 0, 0],
     omega: [0, 0, 0],
@@ -32,10 +32,10 @@ const steps = (host, now) =>
     state: { ...update.state, ...poseOf(host.entity(update.id)) },
   }));
 const run = (host, seconds, from = 0) => {
-  let t = from,
+  let time = from,
     updates = [];
-  for (; t < from + seconds * 1000; t += 50) updates = updates.concat(steps(host, t));
-  return { t, updates };
+  for (; time < from + seconds * 1000; time += 50) updates = updates.concat(steps(host, time));
+  return { t: time, updates };
 };
 assert.ok(AIR_TYPES.has('fighter'));
 
@@ -45,9 +45,9 @@ assert.ok(AIR_TYPES.has('fighter'));
   host.sync([plane('a', 0, 1.8)]);
   const { updates } = run(host, 8);
   const last = updates.filter((update) => update.id === 'a').at(-1);
-  assert.ok(Math.hypot(...last.state.v) < m(0.05), 'at rest');
+  assert.ok(Math.hypot(...last.state.v) < metres(0.05), 'at rest');
   assert.ok(
-    Math.abs(last.state.p[0]) < m(0.5) && Math.abs(last.state.p[2]) < m(0.5),
+    Math.abs(last.state.p[0]) < metres(0.5) && Math.abs(last.state.p[2]) < metres(0.5),
     'it did not drift',
   );
   assert.ok(last.state.landed && !last.destroyed);
@@ -88,7 +88,9 @@ for (const type of PLANE_TYPES)
 // 3. A sleeper costs nothing, and is woken only by being removed or hit; many planes.
 {
   const host = new EcsVehicleHost(RAPIER, null, []);
-  const planes = Array.from({ length: 30 }, (_, i) => plane('p' + i, (i - 15) * m(12), 1.8));
+  const planes = Array.from({ length: 30 }, (_, planeIndex) =>
+    plane('p' + planeIndex, (planeIndex - 15) * metres(12), 1.8),
+  );
   host.sync(planes);
   run(host, 8);
   assert.ok(
@@ -107,11 +109,11 @@ for (const type of PLANE_TYPES)
 // flight it glides down and may land (no controls, gentle sink rate).
 {
   const pitch = -1.1,
-    q = [Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)];
+    rotation = [Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)];
   const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([
-    plane('dive', 0, 40, { q, v: [0, -m(35), -m(20)], landed: false }),
-    plane('glide', m(30), 60, { v: [0, 0, -m(40)], landed: false }),
+    plane('dive', 0, 40, { q: rotation, v: [0, -metres(35), -metres(20)], landed: false }),
+    plane('glide', metres(30), 60, { v: [0, 0, -metres(40)], landed: false }),
   ]);
   const { updates } = run(host, 25);
   assert.ok(
@@ -119,7 +121,9 @@ for (const type of PLANE_TYPES)
     'the dive ends in a crash',
   );
   assert.ok(
-    updates.filter((update) => update.id === 'glide').every((u) => Number.isFinite(u.state.p[1])),
+    updates
+      .filter((update) => update.id === 'glide')
+      .every((entry) => Number.isFinite(entry.state.p[1])),
     'the glider stays finite',
   );
 }
@@ -130,8 +134,8 @@ for (const type of PLANE_TYPES)
     assert.ok(isHosted(type), type);
   const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([
-    { ...plane('t', -m(40), 1.8, {}, 'tank'), profile: VEHICLES.tank },
-    plane('p', m(40), 1.8),
+    { ...plane('t', -metres(40), 1.8, {}, 'tank'), profile: VEHICLES.tank },
+    plane('p', metres(40), 1.8),
   ]);
   assert.ok(host.has('t') && host.has('p'));
   run(host, 8);

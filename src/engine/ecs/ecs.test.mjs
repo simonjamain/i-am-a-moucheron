@@ -45,9 +45,9 @@ const fuzz = (spawnOne, despawnOne, exists) => {
     dead = [];
   for (let step = 0; step < 2000; step++) {
     if (live.length && rnd() < 0.45) {
-      const [e] = live.splice(Math.floor(rnd() * live.length), 1);
-      despawnOne(e);
-      dead.push(e);
+      const [entity] = live.splice(Math.floor(rnd() * live.length), 1);
+      despawnOne(entity);
+      dead.push(entity);
     } else live.push(spawnOne());
     if (!live.every(exists)) return `step ${step}: a live entity is lost`;
     if (dead.some(exists)) return `step ${step}: a dead id is alive`;
@@ -59,16 +59,16 @@ const fuzz = (spawnOne, despawnOne, exists) => {
   const world = bitecs.createWorld(index);
   const failure = fuzz(
     () => bitecs.addEntity(world),
-    (e) => bitecs.removeEntity(world, e),
-    (e) => bitecs.entityExists(world, e),
+    (entity) => bitecs.removeEntity(world, entity),
+    (entity) => bitecs.entityExists(world, entity),
   );
   assert.ok(failure, 'bitECS versioning still loses entities (the layer works around it)');
-  const w = createGameWorld();
+  const gameWorld = createGameWorld();
   assert.equal(
     fuzz(
-      () => spawn(w),
-      (e) => despawn(w, e),
-      (e) => alive(w, e),
+      () => spawn(gameWorld),
+      (entity) => despawn(gameWorld, entity),
+      (entity) => alive(gameWorld, entity),
     ),
     null,
     'the layer keeps every live id alive and every dead id dead',
@@ -77,67 +77,70 @@ const fuzz = (spawnOne, despawnOne, exists) => {
 
 // 1. A reused slot gets a new generation: the old id is dead, the arrays are read by slot.
 {
-  const w = createGameWorld();
+  const world = createGameWorld();
   const Health = defineComponent('Health', { hp: Float32Array });
-  const a = spawn(w);
-  attach(w, a, Health, { hp: 100 });
-  despawn(w, a);
-  const b = spawn(w);
-  assert.equal(slotOf(b), slotOf(a), 'the slot is reused at once');
-  assert.equal(generationOf(b), generationOf(a) + 1);
-  assert.ok(!alive(w, a) && alive(w, b), 'the stale id is detected');
+  const first = spawn(world);
+  attach(world, first, Health, { hp: 100 });
+  despawn(world, first);
+  const second = spawn(world);
+  assert.equal(slotOf(second), slotOf(first), 'the slot is reused at once');
+  assert.equal(generationOf(second), generationOf(first) + 1);
+  assert.ok(!alive(world, first) && alive(world, second), 'the stale id is detected');
   // The raw id is out of the array's range: writing through it is silently lost.
-  Health.hp.array[b] = 5;
-  assert.equal(Health.hp.array[b], undefined);
+  Health.hp.array[second] = 5;
+  assert.equal(Health.hp.array[second], undefined);
   // The former occupant's value is still there until attach clears it.
-  assert.equal(Health.hp.get(b), 100);
-  attach(w, b, Health);
-  assert.equal(Health.hp.get(b), 0, 'attach clears a reused slot');
-  Health.hp.set(b, 40);
-  assert.equal(Health.hp.array[slotOf(b)], 40);
+  assert.equal(Health.hp.get(second), 100);
+  attach(world, second, Health);
+  assert.equal(Health.hp.get(second), 0, 'attach clears a reused slot');
+  Health.hp.set(second, 40);
+  assert.equal(Health.hp.array[slotOf(second)], 40);
 }
 
 // 2. Queries see components and tags; detach only changes the membership.
 {
-  const w = createGameWorld();
+  const world = createGameWorld();
   const Pos = defineComponent('Pos', { x: Float64Array, y: Float64Array });
   const Asleep = defineTag('Asleep');
-  const [a, b] = [spawn(w), spawn(w)];
-  attach(w, a, Pos, { x: 1, y: 2 });
-  attach(w, b, Pos);
-  tag(w, b, Asleep);
-  assert.deepEqual([...entities(w, [Pos])].sort(), [a, b].sort());
-  assert.deepEqual([...entities(w, [Pos, bitecs.Not(Asleep)])], [a]);
-  detach(w, a, Pos);
-  assert.ok(!has(w, a, Pos) && Pos.x.get(a) === 1, 'the data stays, the query drops it');
-  assert.deepEqual([...entities(w, [Pos])], [b]);
+  const [first, second] = [spawn(world), spawn(world)];
+  attach(world, first, Pos, { x: 1, y: 2 });
+  attach(world, second, Pos);
+  tag(world, second, Asleep);
+  assert.deepEqual([...entities(world, [Pos])].sort(), [first, second].sort());
+  assert.deepEqual([...entities(world, [Pos, bitecs.Not(Asleep)])], [first]);
+  detach(world, first, Pos);
+  assert.ok(
+    !has(world, first, Pos) && Pos.x.get(first) === 1,
+    'the data stays, the query drops it',
+  );
+  assert.deepEqual([...entities(world, [Pos])], [second]);
 }
 
 // 3. A world holds at most its budget of entities; despawning frees room.
 {
-  const w = createGameWorld(3);
-  const ids = [spawn(w), spawn(w), spawn(w)];
-  assert.throws(() => spawn(w), /world full/);
-  despawn(w, ids[0]);
-  despawn(w, ids[0]);
-  assert.equal(w.size, 2, 'a stale id is not despawned twice');
-  spawn(w);
+  const world = createGameWorld(3);
+  const ids = [spawn(world), spawn(world), spawn(world)];
+  assert.throws(() => spawn(world), /world full/);
+  despawn(world, ids[0]);
+  despawn(world, ids[0]);
+  assert.equal(world.size, 2, 'a stale id is not despawned twice');
+  spawn(world);
 }
 
 // 3a. The process holds more entities than its first arrays: they grow, values kept.
 {
   const Count = defineComponent('Count', { n: Uint32Array });
-  const w = createGameWorld();
-  const first = spawn(w);
-  attach(w, first, Count, { n: 7 });
-  const crowd = Array.from({ length: 20000 }, () => spawn(w));
+  const world = createGameWorld();
+  const first = spawn(world);
+  attach(world, first, Count, { n: 7 });
+  const crowd = Array.from({ length: 20000 }, () => spawn(world));
   const last = crowd.at(-1);
-  attach(w, last, Count, { n: 9 });
+  attach(world, last, Count, { n: 9 });
   assert.ok(slotOf(last) >= 1 << 14, 'beyond the first arrays');
   assert.equal(Count.n.get(first), 7, 'a value written before the growth stays');
   assert.equal(Count.n.get(last), 9);
-  assert.ok(alive(w, first) && alive(w, last));
-  clear(w);
+  assert.ok(alive(world, first) && alive(world, last));
+  clear(world);
 }
 
 // 3b. Several worlds in one process (the server's rooms, a test's server and clients) never
@@ -145,15 +148,15 @@ const fuzz = (spawnOne, despawnOne, exists) => {
 {
   const Value = defineComponent('Value', { v: Float64Array });
   const [room1, room2] = [createGameWorld(), createGameWorld()];
-  const a = spawn(room1),
-    b = spawn(room2);
-  assert.notEqual(slotOf(a), slotOf(b), 'distinct slots across worlds');
-  attach(room1, a, Value, { v: 1 });
-  attach(room2, b, Value, { v: 2 });
-  assert.equal(Value.v.get(a), 1);
-  assert.equal(Value.v.get(b), 2);
-  assert.deepEqual([...entities(room1, [Value])], [a]);
-  assert.deepEqual([...entities(room2, [Value])], [b]);
+  const first = spawn(room1),
+    second = spawn(room2);
+  assert.notEqual(slotOf(first), slotOf(second), 'distinct slots across worlds');
+  attach(room1, first, Value, { v: 1 });
+  attach(room2, second, Value, { v: 2 });
+  assert.equal(Value.v.get(first), 1);
+  assert.equal(Value.v.get(second), 2);
+  assert.deepEqual([...entities(room1, [Value])], [first]);
+  assert.deepEqual([...entities(room2, [Value])], [second]);
 }
 
 // 4. Phases run in their order whatever the order of addition; same phase: order of addition.
@@ -172,12 +175,12 @@ const fuzz = (spawnOne, despawnOne, exists) => {
 {
   const ids = new NetIds();
   const seen = [];
-  ids.resolve(77, (e) => seen.push(e));
+  ids.resolve(77, (entity) => seen.push(entity));
   assert.equal(ids.pending, 1);
   ids.bind(77, 5);
   assert.deepEqual(seen, [5]);
   assert.equal(ids.pending, 0);
-  ids.resolve(77, (e) => seen.push(e * 10));
+  ids.resolve(77, (entity) => seen.push(entity * 10));
   assert.deepEqual(seen, [5, 50], 'known: resolved at once');
   assert.equal(ids.net(5), 77);
   ids.unbind(77);

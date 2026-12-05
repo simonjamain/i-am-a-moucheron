@@ -46,9 +46,9 @@ assert.deepEqual(
   'the insect in range, not the far one',
 );
 assert.ok(open.hits[0][1] > 0);
-const friendly = open.actions.filter(([path]) => path === 'friendly-hit').map(([, b]) => b);
+const friendly = open.actions.filter(([path]) => path === 'friendly-hit').map(([, body]) => body);
 assert.deepEqual(
-  friendly.map((b) => b.vehicle ?? b.target),
+  friendly.map((body) => body.vehicle ?? body.target),
   ['v1', 'alice'],
   'the vehicle and the player in range',
 );

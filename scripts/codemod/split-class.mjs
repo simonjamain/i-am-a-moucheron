@@ -16,96 +16,112 @@ if (errors.length) throw Error(errors[0].message);
 
 const imports = new Map();
 const top = new Map(); // name -> declaration statement
-for (const s of program.body) {
-  const decl = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s;
-  if (s.type === 'ImportDeclaration')
-    for (const sp of s.specifiers) {
-      const local = sp.local.name;
+for (const statement of program.body) {
+  const decl =
+    statement.type === 'ExportNamedDeclaration' && statement.declaration
+      ? statement.declaration
+      : statement;
+  if (statement.type === 'ImportDeclaration')
+    for (const specifier of statement.specifiers) {
+      const local = specifier.local.name;
       const text =
-        sp.type === 'ImportDefaultSpecifier'
+        specifier.type === 'ImportDefaultSpecifier'
           ? `import ${local} from`
-          : sp.type === 'ImportNamespaceSpecifier'
+          : specifier.type === 'ImportNamespaceSpecifier'
             ? `import * as ${local} from`
-            : `import { ${sp.imported.name === local ? local : sp.imported.name + ' as ' + local} } from`;
-      imports.set(local, { source: s.source.value, text });
+            : `import { ${specifier.imported.name === local ? local : specifier.imported.name + ' as ' + local} } from`;
+      imports.set(local, { source: statement.source.value, text });
     }
   if (decl.type === 'FunctionDeclaration' || decl.type === 'ClassDeclaration')
-    top.set(decl.id.name, s);
+    top.set(decl.id.name, statement);
   if (decl.type === 'VariableDeclaration')
-    for (const d of decl.declarations) if (d.id.type === 'Identifier') top.set(d.id.name, s);
+    for (const declaration of decl.declarations)
+      if (declaration.id.type === 'Identifier') top.set(declaration.id.name, statement);
 }
 const cls = program.body
-  .map((s) => (s.type === 'ExportNamedDeclaration' ? s.declaration : s))
-  .find((s) => s?.type === 'ClassDeclaration' && s.id.name === className);
+  .map((statement) =>
+    statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement,
+  )
+  .find((statement) => statement?.type === 'ClassDeclaration' && statement.id.name === className);
 if (!cls) throw Error('class not found');
 const methods = cls.body.body.filter(
-  (m) =>
-    m.type === 'MethodDefinition' && !m.static && m.kind !== 'constructor' && want.has(m.key.name),
+  (member) =>
+    member.type === 'MethodDefinition' &&
+    !member.static &&
+    member.kind !== 'constructor' &&
+    want.has(member.key.name),
 );
 if (methods.length !== want.size)
-  throw Error('missing: ' + [...want].filter((n) => !methods.some((m) => m.key.name === n)));
+  throw Error(
+    'missing: ' + [...want].filter((name) => !methods.some((method) => method.key.name === name)),
+  );
 
 // Free names used by the methods (a simple scope pass: names declared inside are locals).
-const children = (n, f) => {
-  for (const [k, v] of Object.entries(n))
-    if (k !== 'start' && k !== 'end')
-      (Array.isArray(v) ? v : [v]).forEach(
-        (c) => c && typeof c === 'object' && typeof c.type === 'string' && f(c, k),
+const children = (node, callback) => {
+  for (const [key, value] of Object.entries(node))
+    if (key !== 'start' && key !== 'end')
+      (Array.isArray(value) ? value : [value]).forEach(
+        (child) =>
+          child &&
+          typeof child === 'object' &&
+          typeof child.type === 'string' &&
+          callback(child, key),
       );
 };
-const pattern = (p, out) => {
-  if (!p) return;
-  if (p.type === 'Identifier') out.add(p.name);
-  else if (p.type === 'ObjectPattern')
-    p.properties.forEach((q) => pattern(q.value ?? q.argument, out));
-  else if (p.type === 'ArrayPattern') p.elements.forEach((q) => pattern(q, out));
-  else if (p.type === 'AssignmentPattern') pattern(p.left, out);
-  else if (p.type === 'RestElement') pattern(p.argument, out);
+const pattern = (target, out) => {
+  if (!target) return;
+  if (target.type === 'Identifier') out.add(target.name);
+  else if (target.type === 'ObjectPattern')
+    target.properties.forEach((property) => pattern(property.value ?? property.argument, out));
+  else if (target.type === 'ArrayPattern')
+    target.elements.forEach((element) => pattern(element, out));
+  else if (target.type === 'AssignmentPattern') pattern(target.left, out);
+  else if (target.type === 'RestElement') pattern(target.argument, out);
 };
 const usedImports = new Set(),
   usedTop = new Set();
-for (const m of methods) {
+for (const method of methods) {
   const locals = new Set();
-  const declare = (n) => {
-    if (n.type === 'VariableDeclarator') pattern(n.id, locals);
-    if (/Function/.test(n.type)) {
-      n.params.forEach((p) => pattern(p, locals));
-      if (n.id) locals.add(n.id.name);
+  const declare = (node) => {
+    if (node.type === 'VariableDeclarator') pattern(node.id, locals);
+    if (/Function/.test(node.type)) {
+      node.params.forEach((parameter) => pattern(parameter, locals));
+      if (node.id) locals.add(node.id.name);
     }
-    if (n.type === 'CatchClause') pattern(n.param, locals);
-    if (n.type === 'ClassDeclaration' && n.id) locals.add(n.id.name);
-    children(n, declare);
+    if (node.type === 'CatchClause') pattern(node.param, locals);
+    if (node.type === 'ClassDeclaration' && node.id) locals.add(node.id.name);
+    children(node, declare);
   };
-  declare(m.value);
-  const refs = (n, parent, key) => {
-    if (n.type === 'Identifier') {
+  declare(method.value);
+  const refs = (node, parent, key) => {
+    if (node.type === 'Identifier') {
       const skip =
         (parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) ||
         ((parent?.type === 'Property' || parent?.type === 'MethodDefinition') &&
           key === 'key' &&
           !parent.computed);
-      if (!skip && !locals.has(n.name)) {
-        if (imports.has(n.name)) usedImports.add(n.name);
-        else if (top.has(n.name)) usedTop.add(n.name);
+      if (!skip && !locals.has(node.name)) {
+        if (imports.has(node.name)) usedImports.add(node.name);
+        else if (top.has(node.name)) usedTop.add(node.name);
       }
       return;
     }
-    if (n.type === 'Property' && n.shorthand && n.value.type === 'Identifier')
-      return refs(n.value, n, 'value');
-    children(n, (c, k) => refs(c, n, k));
+    if (node.type === 'Property' && node.shorthand && node.value.type === 'Identifier')
+      return refs(node.value, node, 'value');
+    children(node, (child, childKey) => refs(child, node, childKey));
   };
-  refs(m.value, m, 'value');
+  refs(method.value, method, 'value');
   if (locals.has(className)) throw Error('a local shadows the class name');
 }
 usedTop.delete(className);
 if (usedTop.has(className)) usedTop.delete(className);
 
 const rel = (from, target) => {
-  let r = relative(dirname(from), target).replace(/\\/g, '/');
-  return r.startsWith('.') ? r : './' + r;
+  let path = relative(dirname(from), target).replace(/\\/g, '/');
+  return path.startsWith('.') ? path : './' + path;
 };
-const leading = (m) => {
-  let start = m.start;
+const leading = (member) => {
+  let start = member.start;
   const before = src.slice(0, start).split('\n');
   before.pop();
   while (before.length && /^\s*(\/\/|\/\*|\*)/.test(before.at(-1)))
@@ -115,34 +131,42 @@ const leading = (m) => {
 const lines = [
   `// @ts-nocheck -- moved as is from ${rel(to, file)} (methods of ${className}); to be typed.`,
   `// Methods of ${className} for this domain; \`this\` is the ${className} (attached to its prototype).`,
-  ...[...usedImports].sort().map((n) => {
-    const { source, text } = imports.get(n);
+  ...[...usedImports].sort().map((name) => {
+    const { source, text } = imports.get(name);
     return `${text} '${source.startsWith('.') ? rel(to, resolve(dirname(file), source)) : source}';`;
   }),
 ];
 if (usedTop.size)
   lines.push(`import { ${[...usedTop].sort().join(', ')} } from '${rel(to, file)}';`);
-const body = methods.map((m) => src.slice(leading(m), m.end).replace(/^/, '')).join(',\n');
+const body = methods
+  .map((method) => src.slice(leading(method), method.end).replace(/^/, ''))
+  .join(',\n');
 writeFileSync(to, lines.join('\n') + `\n\nexport const ${exportName} = {\n${body},\n};\n`);
 
 // The original: methods out, exports added, prototype attachment and import in.
-const edits = methods.map((m) => [leading(m), m.end, '']);
-for (const n of usedTop) {
-  const s = top.get(n);
-  if (s.type !== 'ExportNamedDeclaration') edits.push([s.start, s.start, 'export ']);
+const edits = methods.map((method) => [leading(method), method.end, '']);
+for (const name of usedTop) {
+  const statement = top.get(name);
+  if (statement.type !== 'ExportNamedDeclaration')
+    edits.push([statement.start, statement.start, 'export ']);
 }
 let out = src;
-for (const [s, e, t] of edits.sort((a, b) => b[0] - a[0]))
-  out = out.slice(0, s) + t + out.slice(e).replace(/^\n(?=\n)/, t ? '' : '');
+for (const [editStart, editEnd, replacement] of edits.sort((first, second) => second[0] - first[0]))
+  out =
+    out.slice(0, editStart) +
+    replacement +
+    out.slice(editEnd).replace(/^\n(?=\n)/, replacement ? '' : '');
 // After the class: parse the edited text again to find where the class now ends.
 const reparsed = (await parse(file, out)).program.body
-  .map((s) => (s.type === 'ExportNamedDeclaration' ? s.declaration : s))
-  .find((s) => s?.type === 'ClassDeclaration' && s.id.name === className);
-const i = reparsed.end - 1;
+  .map((statement) =>
+    statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement,
+  )
+  .find((statement) => statement?.type === 'ClassDeclaration' && statement.id.name === className);
+const closingBrace = reparsed.end - 1;
 out =
-  out.slice(0, i + 1) +
+  out.slice(0, closingBrace + 1) +
   `\nObject.defineProperties(${className}.prototype, Object.getOwnPropertyDescriptors(${exportName}));` +
-  out.slice(i + 1);
+  out.slice(closingBrace + 1);
 const importAt = out.indexOf('import ');
 out =
   out.slice(0, importAt) +

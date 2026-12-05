@@ -5,7 +5,7 @@ import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-pr
 import { applyPatch, diffValue } from '../../engine/net/snapshot-wire.ts';
 import { playerById } from '../../player/server/room-players.ts';
 
-const json = (v) => JSON.parse(JSON.stringify(v));
+const json = (data) => JSON.parse(JSON.stringify(data));
 
 // 1. Property test: for random JSON-like values and random edits, applying the
 // patch to the receiver's (parsed JSON) copy restores exactly JSON(next).
@@ -20,32 +20,32 @@ function value(depth = 0) {
   if (kind === 'z') return null;
   if (kind === 'u') return undefined;
   if (kind === 'a') return Array.from({ length: Math.floor(random() * 4) }, () => value(depth + 1));
-  const o = {};
-  for (let i = 0; i < Math.floor(random() * 4); i++)
-    o[pick(['x', 'y', 'id', 'state'])] = value(depth + 1);
-  return o;
+  const object = {};
+  for (let fieldIndex = 0; fieldIndex < Math.floor(random() * 4); fieldIndex++)
+    object[pick(['x', 'y', 'id', 'state'])] = value(depth + 1);
+  return object;
 }
-function edit(v, depth = 0) {
-  if (random() < 0.25 || v === null || typeof v !== 'object')
-    return random() < 0.5 ? v : value(depth);
-  if (Array.isArray(v)) {
-    const out = v.map((item) => (random() < 0.4 ? edit(item, depth + 1) : item));
+function edit(node, depth = 0) {
+  if (random() < 0.25 || node === null || typeof node !== 'object')
+    return random() < 0.5 ? node : value(depth);
+  if (Array.isArray(node)) {
+    const out = node.map((item) => (random() < 0.4 ? edit(item, depth + 1) : item));
     if (random() < 0.3) out.push(value(depth + 1));
     if (random() < 0.3) out.splice(0, 1);
     return out;
   }
   const out = {};
-  for (const [k, item] of Object.entries(v))
-    if (random() > 0.15) out[k] = random() < 0.4 ? edit(item, depth + 1) : item;
+  for (const [key, item] of Object.entries(node))
+    if (random() > 0.15) out[key] = random() < 0.4 ? edit(item, depth + 1) : item;
   if (random() < 0.3) out[pick(['x', 'y', 'id', 'extra'])] = value(depth + 1);
   return out;
 }
-for (let i = 0; i < 5000; i++) {
+for (let round = 0; round < 5000; round++) {
   const prev = { root: value() },
     next = { root: edit(prev.root) };
   const patch = diffValue(prev, next);
   const received = patch ? applyPatch(json(prev), json(patch)) : json(prev);
-  assert.deepEqual(received, json(next), 'patch parity, case ' + i);
+  assert.deepEqual(received, json(next), 'patch parity, case ' + round);
 }
 assert.throws(() => applyPatch({}, { a: { 0: { $: 1 } }, n: 1 }), /invalide/);
 assert.throws(() => applyPatch([], { a: { 5: { $: 1 } }, n: 2 }), /invalide/);
@@ -59,7 +59,7 @@ const game = new Game({ now: () => now });
 const sent = [];
 const session = new GameSession(game, {
   now: () => now,
-  send: (p) => sent.push(p),
+  send: (packet) => sent.push(packet),
   relay() {},
   close() {},
 });
@@ -79,7 +79,7 @@ function call(path, body = {}) {
   if (reply?.state)
     reply = { ...reply, body: reply.body ? { ...reply.body, snapshot: state } : state };
   assert.ok(reply, 'reply for ' + path);
-  return { reply, wire: sent.map((p) => JSON.parse(p).data).join('') };
+  return { reply, wire: sent.map((packet) => JSON.parse(packet).data).join('') };
 }
 // The room's state as the server pushes it on the same channel.
 function pushed() {
@@ -89,7 +89,7 @@ function pushed() {
   let reply;
   for (const packet of sent) reply = assembler.receive(JSON.parse(packet)) || reply;
   assert.ok(reply, 'pushed state');
-  return { reply, wire: sent.map((p) => JSON.parse(p).data).join('') };
+  return { reply, wire: sent.map((packet) => JSON.parse(packet).data).join('') };
 }
 const joined = call('join', { code: 'PATCHED', name: 'Alpha' }).reply.body;
 const other = game.join({ code: 'PATCHED', name: 'Bravo' });

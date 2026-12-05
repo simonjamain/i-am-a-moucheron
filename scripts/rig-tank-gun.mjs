@@ -20,20 +20,21 @@ export function rigGun(data) {
   const result = structuredClone(data);
   if (result.rig.some((node) => node.name === 'cannonBarrel'))
     throw Error('cannonBarrel already exists: restore the module first');
-  const gunIndex = result.parts.findIndex((p) => p.part === 'cannonGun');
+  const gunIndex = result.parts.findIndex((part) => part.part === 'cannonGun');
   const gun = result.parts[gunIndex];
   // The tube is the longest island (a thin cylinder 1.4 long): everything else is mantlet and coax.
-  const tube = components(gun).sort((a, b) => b.size[2] - a.size[2])[0];
+  const tube = components(gun).sort((first, second) => second.size[2] - first.size[2])[0];
   if (!(tube.size[2] > 1.3 && tube.size[0] < 0.2)) throw Error('barrel tube not found');
   const [rest, barrel] = extract(gun, tube.list, [0, 0, PIVOT_SHIFT], 'cannonBarrel');
   // The mantlet keeps its triangles, re-expressed relative to the new pivot.
   const positions = decode(rest.positions, Int16Array).slice();
-  for (let i = 2; i < positions.length; i += 3) positions[i] -= Math.round(PIVOT_SHIFT / GRID);
+  for (let positionIndex = 2; positionIndex < positions.length; positionIndex += 3)
+    positions[positionIndex] -= Math.round(PIVOT_SHIFT / GRID);
   rest.positions = encode(positions);
   result.parts.splice(gunIndex, 1, rest, barrel);
 
-  const node = result.rig.find((n) => n.name === 'cannonGun');
-  const at = (v) => +(v + PIVOT_SHIFT).toFixed(4);
+  const node = result.rig.find((rigNode) => rigNode.name === 'cannonGun');
+  const at = (value) => +(value + PIVOT_SHIFT).toFixed(4);
   node.pivot = [node.pivot[0], node.pivot[1], at(node.pivot[2])];
   node.position = [node.position[0], node.position[1], at(node.position[2])];
   result.rig.splice(result.rig.indexOf(node) + 1, 0, {
@@ -66,8 +67,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     '\n// prettier-ignore\nexport const MODEL_DATA = ' +
     JSON.stringify(result) +
     ';\n';
-  const gun = result.rig.find((n) => n.name === 'cannonGun');
-  const muzzle = result.anchors.find((a) => a.name === 'muzzle');
+  const gun = result.rig.find((rigNode) => rigNode.name === 'cannonGun');
+  const muzzle = result.anchors.find((anchor) => anchor.name === 'muzzle');
   console.log(
     'cannonGun pivot',
     gun.pivot,

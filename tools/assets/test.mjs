@@ -25,7 +25,7 @@ try {
     uv.push(x/rows,y/rows);
   }
   for(let y=0;y<rows;y++)for(let x=0;x<rows;x++){
-    const p=y*(rows+1)+x; indices.push(p,p+1,p+rows+1,p+1,p+rows+2,p+rows+1);
+    const corner=y*(rows+1)+x; indices.push(corner,corner+1,corner+rows+1,corner+1,corner+rows+2,corner+rows+1);
   }
   const body = document.createMesh('fuselage').addPrimitive(document.createPrimitive()
     .setMaterial(material)
@@ -61,10 +61,10 @@ try {
   const monoReport=JSON.parse(await readFile(monoOut+'.report.json','utf8'));
   assert.ok(monoReport.modifiedMeshes[0].lockedTriangles>0,'critical faces kept');
   assert.ok(monoReport.after.triangles<monoReport.before.triangles,'reduction outside critical region');
-  const a=run('optimize',original,result,'--ratio','0.25','--error','1');
-  assert.equal(a.status,0,a.stderr);
-  const b=run('validate',original,result);
-  assert.equal(b.status,0,b.stderr);
+  const optimized=run('optimize',original,result,'--ratio','0.25','--error','1');
+  assert.equal(optimized.status,0,optimized.stderr);
+  const validated=run('validate',original,result);
+  assert.equal(validated.status,0,validated.stderr);
   const report=JSON.parse(await readFile(result+'.report.json','utf8'));
   assert.ok(report.after.triangles < report.before.triangles, 'body triangles reduced');
   assert.equal(report.preservedMeshes[0], 'turret');

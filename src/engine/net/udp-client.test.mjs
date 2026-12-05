@@ -21,7 +21,7 @@ class Peer extends EventTarget {
     this.connectionState = 'new';
   }
   createDataChannel(label, options) {
-    const c = {
+    const channel = {
       label,
       options,
       readyState: 'connecting',
@@ -34,8 +34,8 @@ class Peer extends EventTarget {
         this.readyState = 'closed';
       },
     };
-    this.channels.push(c);
-    return c;
+    this.channels.push(channel);
+    return channel;
   }
   async createOffer() {
     return {
@@ -43,11 +43,11 @@ class Peer extends EventTarget {
       sdp: 'v=0\r\na=candidate:1 1 UDP 1 127.0.0.1 4000 typ host\r\na=candidate:2 1 TCP 1 127.0.0.1 5000 typ host\r\n',
     };
   }
-  async setLocalDescription(d) {
-    this.localDescription = d;
+  async setLocalDescription(description) {
+    this.localDescription = description;
   }
-  async setRemoteDescription(d) {
-    this.remoteDescription = d;
+  async setRemoteDescription(description) {
+    this.remoteDescription = description;
     for (const channel of this.channels) channel.readyState = 'open';
   }
   async getStats() {
@@ -77,7 +77,7 @@ const fetcher = async (url, opts) => {
   return { ok: true, json: async () => ({ sdp: 'answer' }) };
 };
 const errors = [],
-  client = new UdpClient({ Peer, fetcher, onClose: (e) => errors.push(e) });
+  client = new UdpClient({ Peer, fetcher, onClose: (error) => errors.push(error) });
 await client.connect();
 const originalFetch = globalThis.fetch;
 try {
@@ -95,11 +95,11 @@ assert.equal(client.protocol, 'udp');
 assert.deepEqual(client.peerConnection.channels[0].options, { ordered: true });
 assert.deepEqual(client.peerConnection.channels[1].options, { ordered: false, maxRetransmits: 0 });
 const request = client.request('buy', { item: 'radar', request: 'id-000001' });
-const m = JSON.parse(client.commands.sent.at(-1));
-assert.equal(m.path, 'buy');
+const message = JSON.parse(client.commands.sent.at(-1));
+assert.equal(message.path, 'buy');
 for (const chunk of encodeReply(
   { status: 200, body: { text: 'x'.repeat(CHUNK_BYTES * 3) } },
-  m.id,
+  message.id,
 ).reverse())
   client.commands.onmessage({ data: chunk });
 assert.equal((await request).text.length, CHUNK_BYTES * 3);
@@ -107,7 +107,7 @@ const rejected = client.request('sign', { form: 2 }),
   last = JSON.parse(client.commands.sent.at(-1));
 for (const chunk of encodeReply({ status: 409, body: { error: 'ordre' } }, last.id))
   client.commands.onmessage({ data: chunk });
-await assert.rejects(rejected, (e) => e.status === 409 && e.message === 'ordre');
+await assert.rejects(rejected, (error) => error.status === 409 && error.message === 'ordre');
 assert.equal(fetches, 2, 'gameplay never uses fetch');
 // A reply that announces the room's state resolves with the state the server sends right after
 // it; a state that follows no reply is pushed to onState.
@@ -169,7 +169,7 @@ assert.equal(fetches, 2, 'no HTTP fallback after failure');
     Peer,
     fetcher,
     disconnectGrace: 40,
-    onClose: (e) => closes.push(e),
+    onClose: (error) => closes.push(error),
   });
   await flaky.connect();
   flaky.peerConnection.connectionState = 'disconnected';
@@ -241,7 +241,7 @@ assert.doesNotMatch(
     { peer: STRANGER, seq: 1, at: 10000, key: true, keyId: 0, bytes },
   ]);
   assert.deepEqual(
-    seen.map((e) => e.peer),
+    seen.map((entry) => entry.peer),
     [other],
     'only other room members are applied',
   );

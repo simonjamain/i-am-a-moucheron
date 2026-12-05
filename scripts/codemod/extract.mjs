@@ -17,94 +17,110 @@ if (errors.length) throw Error(errors[0].message);
 // Bindings of the original module.
 const imports = new Map(); // local -> { source, text }
 const top = new Map(); // name -> 'let' | 'const' | 'fn' | 'class'
-for (const s of program.body) {
-  if (s.type === 'ImportDeclaration')
-    for (const sp of s.specifiers) {
-      const local = sp.local.name;
+for (const statement of program.body) {
+  if (statement.type === 'ImportDeclaration')
+    for (const specifier of statement.specifiers) {
+      const local = specifier.local.name;
       const text =
-        sp.type === 'ImportDefaultSpecifier'
+        specifier.type === 'ImportDefaultSpecifier'
           ? `import ${local} from`
-          : sp.type === 'ImportNamespaceSpecifier'
+          : specifier.type === 'ImportNamespaceSpecifier'
             ? `import * as ${local} from`
-            : `import { ${sp.imported.name === local ? local : sp.imported.name + ' as ' + local} } from`;
-      imports.set(local, { source: s.source.value, text });
+            : `import { ${specifier.imported.name === local ? local : specifier.imported.name + ' as ' + local} } from`;
+      imports.set(local, { source: statement.source.value, text });
     }
-  if (s.type === 'FunctionDeclaration') top.set(s.id.name, 'fn');
-  if (s.type === 'ClassDeclaration') top.set(s.id.name, 'class');
-  if (s.type === 'VariableDeclaration')
-    for (const d of s.declarations) {
+  if (statement.type === 'FunctionDeclaration') top.set(statement.id.name, 'fn');
+  if (statement.type === 'ClassDeclaration') top.set(statement.id.name, 'class');
+  if (statement.type === 'VariableDeclaration')
+    for (const declaration of statement.declarations) {
       const ids = [];
-      const collect = (p) => {
-        if (!p) return;
-        if (p.type === 'Identifier') ids.push(p.name);
-        else if (p.type === 'ObjectPattern')
-          p.properties.forEach((q) => collect(q.value ?? q.argument));
-        else if (p.type === 'ArrayPattern') p.elements.forEach(collect);
-        else if (p.type === 'AssignmentPattern') collect(p.left);
+      const collect = (pattern) => {
+        if (!pattern) return;
+        if (pattern.type === 'Identifier') ids.push(pattern.name);
+        else if (pattern.type === 'ObjectPattern')
+          pattern.properties.forEach((property) => collect(property.value ?? property.argument));
+        else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(collect);
+        else if (pattern.type === 'AssignmentPattern') collect(pattern.left);
       };
-      collect(d.id);
-      for (const n of ids) top.set(n, s.kind);
+      collect(declaration.id);
+      for (const name of ids) top.set(name, statement.kind);
     }
 }
-const fns = program.body.filter((s) => s.type === 'FunctionDeclaration' && moved.has(s.id.name));
+const fns = program.body.filter(
+  (statement) => statement.type === 'FunctionDeclaration' && moved.has(statement.id.name),
+);
 if (fns.length !== moved.size)
-  throw Error('missing: ' + [...moved].filter((n) => !fns.some((f) => f.id.name === n)));
+  throw Error('missing: ' + [...moved].filter((name) => !fns.some((fn) => fn.id.name === name)));
 
 // Scopes: a reference is local when an enclosing function, block, loop or catch declares it.
-const walk = (n, f, parent, key) => {
-  if (!n || typeof n.type !== 'string') return;
-  f(n, parent, key);
-  for (const [k, v] of Object.entries(n))
-    if (k !== 'start' && k !== 'end')
-      (Array.isArray(v) ? v : [v]).forEach((c) => c && typeof c === 'object' && walk(c, f, n, k));
+const walk = (node, callback, parent, key) => {
+  if (!node || typeof node.type !== 'string') return;
+  callback(node, parent, key);
+  for (const [childKey, value] of Object.entries(node))
+    if (childKey !== 'start' && childKey !== 'end')
+      (Array.isArray(value) ? value : [value]).forEach(
+        (child) => child && typeof child === 'object' && walk(child, callback, node, childKey),
+      );
 };
-const patternNames = (p, out = []) => {
-  if (!p) return out;
-  if (p.type === 'Identifier') out.push(p.name);
-  else if (p.type === 'ObjectPattern')
-    p.properties.forEach((q) => patternNames(q.value ?? q.argument, out));
-  else if (p.type === 'ArrayPattern') p.elements.forEach((q) => patternNames(q, out));
-  else if (p.type === 'AssignmentPattern') patternNames(p.left, out);
-  else if (p.type === 'RestElement') patternNames(p.argument, out);
+const patternNames = (pattern, out = []) => {
+  if (!pattern) return out;
+  if (pattern.type === 'Identifier') out.push(pattern.name);
+  else if (pattern.type === 'ObjectPattern')
+    pattern.properties.forEach((property) =>
+      patternNames(property.value ?? property.argument, out),
+    );
+  else if (pattern.type === 'ArrayPattern')
+    pattern.elements.forEach((element) => patternNames(element, out));
+  else if (pattern.type === 'AssignmentPattern') patternNames(pattern.left, out);
+  else if (pattern.type === 'RestElement') patternNames(pattern.argument, out);
   return out;
 };
-const isFunction = (n) => /Function/.test(n.type);
+const isFunction = (node) => /Function/.test(node.type);
 // Names a scope node declares itself (var and function declarations hoist to the function).
-const scopeNames = (n) => {
+const scopeNames = (node) => {
   const names = new Set();
-  if (isFunction(n)) {
-    n.params.forEach((p) => patternNames(p).forEach((x) => names.add(x)));
-    if (n.type === 'FunctionExpression' && n.id) names.add(n.id.name);
+  if (isFunction(node)) {
+    node.params.forEach((param) => patternNames(param).forEach((x) => names.add(x)));
+    if (node.type === 'FunctionExpression' && node.id) names.add(node.id.name);
     // Hoisted: every var and nested function declaration of this function's body.
-    const hoist = (m) => {
-      if (!m || typeof m.type !== 'string') return;
-      if (m !== n && isFunction(m)) {
-        if (m.type === 'FunctionDeclaration' && m.id) names.add(m.id.name);
+    const hoist = (member) => {
+      if (!member || typeof member.type !== 'string') return;
+      if (member !== node && isFunction(member)) {
+        if (member.type === 'FunctionDeclaration' && member.id) names.add(member.id.name);
         return;
       }
-      if (m.type === 'VariableDeclaration' && m.kind === 'var')
-        m.declarations.forEach((d) => patternNames(d.id).forEach((x) => names.add(x)));
-      for (const [k, v] of Object.entries(m))
-        if (k !== 'start' && k !== 'end')
-          (Array.isArray(v) ? v : [v]).forEach((c) => c && typeof c === 'object' && hoist(c));
+      if (member.type === 'VariableDeclaration' && member.kind === 'var')
+        member.declarations.forEach((declaration) =>
+          patternNames(declaration.id).forEach((x) => names.add(x)),
+        );
+      for (const [key, value] of Object.entries(member))
+        if (key !== 'start' && key !== 'end')
+          (Array.isArray(value) ? value : [value]).forEach(
+            (child) => child && typeof child === 'object' && hoist(child),
+          );
     };
-    hoist(n.body);
+    hoist(node.body);
   }
-  const block = n.type === 'BlockStatement' ? n.body : n.type === 'StaticBlock' ? n.body : null;
+  const block =
+    node.type === 'BlockStatement' ? node.body : node.type === 'StaticBlock' ? node.body : null;
   if (block)
     for (const st of block) {
       if (st.type === 'VariableDeclaration' && st.kind !== 'var')
-        st.declarations.forEach((d) => patternNames(d.id).forEach((x) => names.add(x)));
+        st.declarations.forEach((declaration) =>
+          patternNames(declaration.id).forEach((x) => names.add(x)),
+        );
       if (st.type === 'ClassDeclaration' && st.id) names.add(st.id.name);
       if (st.type === 'FunctionDeclaration' && st.id) names.add(st.id.name);
     }
   if (
-    (n.type === 'ForStatement' && n.init?.type === 'VariableDeclaration') ||
-    ((n.type === 'ForOfStatement' || n.type === 'ForInStatement') &&
-      n.left.type === 'VariableDeclaration')
+    (node.type === 'ForStatement' && node.init?.type === 'VariableDeclaration') ||
+    ((node.type === 'ForOfStatement' || node.type === 'ForInStatement') &&
+      node.left.type === 'VariableDeclaration')
   )
-    (n.init ?? n.left).declarations.forEach((d) => patternNames(d.id).forEach((x) => names.add(x)));
-  if (n.type === 'CatchClause') patternNames(n.param).forEach((x) => names.add(x));
+    (node.init ?? node.left).declarations.forEach((declaration) =>
+      patternNames(declaration.id).forEach((x) => names.add(x)),
+    );
+  if (node.type === 'CatchClause') patternNames(node.param).forEach((x) => names.add(x));
   return names;
 };
 const SCOPES =
@@ -113,22 +129,22 @@ const SCOPES =
 const usedImports = new Set(),
   ctxNames = new Map(), // name -> { assigned }
   edits = [];
-const resolve_ = (name, stack) => stack.some((s) => s.has(name));
-const visitRef = (n, parent, key, stack) => {
-  if (!n || typeof n.type !== 'string') return;
-  const pushed = SCOPES.test(n.type) ? [...stack, scopeNames(n)] : stack;
-  if (n.type === 'Property' && n.shorthand && n.value?.type === 'Identifier') {
-    const name = n.value.name;
+const resolve_ = (name, stack) => stack.some((scope) => scope.has(name));
+const visitRef = (node, parent, key, stack) => {
+  if (!node || typeof node.type !== 'string') return;
+  const pushed = SCOPES.test(node.type) ? [...stack, scopeNames(node)] : stack;
+  if (node.type === 'Property' && node.shorthand && node.value?.type === 'Identifier') {
+    const name = node.value.name;
     if (resolve_(name, stack) || moved.has(name)) return;
     if (imports.has(name)) return void usedImports.add(name);
     if (top.has(name)) {
       ctxNames.set(name, ctxNames.get(name) ?? { assigned: false });
-      edits.push([n.start, n.end, `${name}: ctx.${name}`]);
+      edits.push([node.start, node.end, `${name}: ctx.${name}`]);
     }
     return;
   }
-  if (n.type === 'Identifier') {
-    const name = n.name;
+  if (node.type === 'Identifier') {
+    const name = node.name;
     const skip =
       (parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) ||
       ((parent?.type === 'Property' ||
@@ -139,7 +155,7 @@ const visitRef = (n, parent, key, stack) => {
       /Labeled|Break|Continue/.test(parent?.type ?? '');
     if (!skip && !resolve_(name, stack) && !moved.has(name)) {
       // The shared state object is the context itself.
-      if (name === 'game') return void edits.push([n.start, n.end, 'ctx']);
+      if (name === 'game') return void edits.push([node.start, node.end, 'ctx']);
       if (imports.has(name)) usedImports.add(name);
       else if (top.has(name)) {
         const entry = ctxNames.get(name) ?? { assigned: false };
@@ -149,15 +165,15 @@ const visitRef = (n, parent, key, stack) => {
         )
           entry.assigned = true;
         ctxNames.set(name, entry);
-        edits.push([n.start, n.end, `ctx.${name}`]);
+        edits.push([node.start, node.end, `ctx.${name}`]);
       }
     }
     return;
   }
-  for (const [k, v] of Object.entries(n))
-    if (k !== 'start' && k !== 'end')
-      (Array.isArray(v) ? v : [v]).forEach(
-        (c) => c && typeof c === 'object' && visitRef(c, n, k, pushed),
+  for (const [childKey, value] of Object.entries(node))
+    if (childKey !== 'start' && childKey !== 'end')
+      (Array.isArray(value) ? value : [value]).forEach(
+        (child) => child && typeof child === 'object' && visitRef(child, node, childKey, pushed),
       );
 };
 for (const fn of fns) visitRef(fn, null, null, []);
@@ -168,14 +184,16 @@ for (const [name, { assigned }] of ctxNames)
 // The new module.
 const apply = (start, end) => {
   let text = src.slice(start, end);
-  for (const [s, e, t] of edits.filter(([s]) => s >= start && s < end).sort((a, b) => b[0] - a[0]))
-    text = text.slice(0, s - start) + t + text.slice(e - start);
+  for (const [editStart, editEnd, replacement] of edits
+    .filter(([editAt]) => editAt >= start && editAt < end)
+    .sort((left, right) => right[0] - left[0]))
+    text = text.slice(0, editStart - start) + replacement + text.slice(editEnd - start);
   return text;
 };
 const rel = (source) => {
   if (!source.startsWith('.')) return source;
-  let r = relative(dirname(to), resolve(dirname(from), source));
-  return r.startsWith('.') ? r : './' + r;
+  let path = relative(dirname(to), resolve(dirname(from), source));
+  return path.startsWith('.') ? path : './' + path;
 };
 const leading = (fn) => {
   // The comment lines just above a function travel with it.
@@ -189,12 +207,12 @@ const leading = (fn) => {
 const body = fns.map((fn) => apply(leading(fn), fn.end)).join('\n');
 const importLines = [...usedImports]
   .sort()
-  .map((n) => `${imports.get(n).text} '${rel(imports.get(n).source)}';`);
+  .map((name) => `${imports.get(name).text} '${rel(imports.get(name).source)}';`);
 const ctxKeys = [...ctxNames.keys()].sort();
 const indent = (text) =>
   text
     .split('\n')
-    .map((l) => (l ? '  ' + l : l))
+    .map((line) => (line ? '  ' + line : line))
     .join('\n');
 const module_ =
   `// @ts-nocheck -- moved as is from ${relative(dirname(to), from)}; to be typed.\n` +
@@ -210,24 +228,25 @@ writeFileSync(to, module_);
 const SHARED = 'game';
 const sharedAt = src.indexOf(`const ${SHARED} = {\n`);
 // One line per accessor: the shared object is a generated table (`// prettier-ignore`).
-const accessor = (n) =>
-  `  get ${n}() { return ${n}; },` +
-  (ctxNames.get(n).assigned ? `\n  set ${n}(value) { ${n} = value; },` : '');
+const accessor = (name) =>
+  `  get ${name}() { return ${name}; },` +
+  (ctxNames.get(name).assigned ? `\n  set ${name}(value) { ${name} = value; },` : '');
 let call,
   sharedText = '',
   addSetters = [];
 if (sharedAt >= 0) {
   const block = src.slice(sharedAt, src.indexOf('\n};\n', sharedAt));
   const missing = ctxKeys.filter(
-    (n) =>
-      !new RegExp(`\\bget ${n.replace('$', '\\$')}\\(\\)`).test(block) ||
-      (ctxNames.get(n).assigned && !new RegExp(`\\bset ${n.replace('$', '\\$')}\\(`).test(block)),
+    (ctxKey) =>
+      !new RegExp(`\\bget ${ctxKey.replace('$', '\\$')}\\(\\)`).test(block) ||
+      (ctxNames.get(ctxKey).assigned &&
+        !new RegExp(`\\bset ${ctxKey.replace('$', '\\$')}\\(`).test(block)),
   );
-  const hasGetter = (n) => new RegExp(`\\bget ${n.replace('$', '\\$')}\\(\\)`).test(block);
+  const hasGetter = (name) => new RegExp(`\\bget ${name.replace('$', '\\$')}\\(\\)`).test(block);
   // A getter already there only lacks its setter: it is added next to it below.
   addSetters = missing.filter(hasGetter);
   sharedText = missing
-    .filter((n) => !hasGetter(n))
+    .filter((name) => !hasGetter(name))
     .map(accessor)
     .join('\n');
   if (sharedText) sharedText += '\n';
@@ -236,7 +255,7 @@ if (sharedAt >= 0) {
   call = `const { ${names.join(', ')} } = ${factory}({\n${ctxKeys.map(accessor).join('\n')}\n});\n`;
 let out = src;
 const first = Math.min(...fns.map(leading));
-for (const fn of [...fns].sort((a, b) => b.start - a.start)) {
+for (const fn of [...fns].sort((left, right) => right.start - left.start)) {
   const start = leading(fn);
   out =
     out.slice(0, start) +
@@ -245,19 +264,19 @@ for (const fn of [...fns].sort((a, b) => b.start - a.start)) {
 }
 if (sharedText || addSetters.length) {
   if (sharedAt > first) throw Error(`${SHARED} comes after the moved functions`);
-  for (const n of addSetters) {
-    const getter = `  get ${n}() { return ${n}; },\n`;
+  for (const addSetter of addSetters) {
+    const getter = `  get ${addSetter}() { return ${addSetter}; },\n`;
     const at = out.indexOf(getter, sharedAt);
-    if (at < 0) throw Error(`${n}: getter not in the expected form`);
+    if (at < 0) throw Error(`${addSetter}: getter not in the expected form`);
     out =
       out.slice(0, at + getter.length) +
-      `  set ${n}(value) { ${n} = value; },\n` +
+      `  set ${addSetter}(value) { ${addSetter} = value; },\n` +
       out.slice(at + getter.length);
   }
   const at = sharedAt + `const ${SHARED} = {\n`.length;
   out = out.slice(0, at) + sharedText + out.slice(at);
 }
-const importAt = program.body.find((s) => s.type === 'ImportDeclaration').start;
+const importAt = program.body.find((statement) => statement.type === 'ImportDeclaration').start;
 let importPath = relative(dirname(from), to).replace(/\\/g, '/');
 if (!importPath.startsWith('.')) importPath = './' + importPath;
 out =
@@ -266,8 +285,8 @@ writeFileSync(from, out);
 console.log(
   `${names.length} functions, ${ctxKeys.length} context entries (${
     [...ctxNames]
-      .filter(([, v]) => v.assigned)
-      .map(([k]) => k)
+      .filter(([, entry]) => entry.assigned)
+      .map(([name]) => name)
       .join(', ') || 'none'
   } assigned), ${usedImports.size} imports`,
 );

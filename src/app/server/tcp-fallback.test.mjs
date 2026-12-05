@@ -35,37 +35,37 @@ const tcpClient = (options = {}) => {
   const motions = [],
     closes = [],
     states = [];
-  const c = new WsClient({
+  const client = new WsClient({
     url,
     onMotion: (peer, state) => motions.push({ peer, state }),
     onState: (state) => states.push(state),
-    onClose: (e) => closes.push(e.message),
+    onClose: (error) => closes.push(error.message),
     ...options,
   });
-  c.motions = motions;
-  c.states = states;
-  c.closes = closes;
-  clients.push(c);
-  return c;
+  client.motions = motions;
+  client.states = states;
+  client.closes = closes;
+  clients.push(client);
+  return client;
 };
 try {
   // Two TCP players in one room: commands and motion over WebSocket only.
-  const a = await tcpClient().connect(),
-    b = await tcpClient().connect();
-  assert.equal(a.stats().tcp, 1);
-  assert.equal(a.stats().udp, 0);
-  const aj = await a.request('join', { code: 'TCP', name: 'Alpha' }),
-    bj = await b.request('join', { code: 'TCP', name: 'Bravo' });
-  a.observe(aj.snapshot, aj.id);
-  b.observe(bj.snapshot, bj.id);
+  const alpha = await tcpClient().connect(),
+    bravo = await tcpClient().connect();
+  assert.equal(alpha.stats().tcp, 1);
+  assert.equal(alpha.stats().udp, 0);
+  const aj = await alpha.request('join', { code: 'TCP', name: 'Alpha' }),
+    bj = await bravo.request('join', { code: 'TCP', name: 'Bravo' });
+  alpha.observe(aj.snapshot, aj.id);
+  bravo.observe(bj.snapshot, bj.id);
   // The room's pilots with their motion indexes (the batches name pilots by index).
-  for (const c of [a, b]) c.reconcile(bj.snapshot.pilots);
-  await until(() => b.states.length > 0);
-  assert.equal(b.states[0].code, 'TCP', 'the room state is pushed over TCP');
-  a.send({ ...aj.state, p: [1, 2, 3] });
-  await until(() => b.motions.some((motion) => motion.peer === aj.id));
-  assert.deepEqual(b.motions.find((motion) => motion.peer === aj.id).state.p, [1, 2, 3]);
-  assert.ok(!a.motions.some((motion) => motion.peer === aj.id), 'own motion is skipped');
+  for (const client of [alpha, bravo]) client.reconcile(bj.snapshot.pilots);
+  await until(() => bravo.states.length > 0);
+  assert.equal(bravo.states[0].code, 'TCP', 'the room state is pushed over TCP');
+  alpha.send({ ...aj.state, p: [1, 2, 3] });
+  await until(() => bravo.motions.some((motion) => motion.peer === aj.id));
+  assert.deepEqual(bravo.motions.find((motion) => motion.peer === aj.id).state.p, [1, 2, 3]);
+  assert.ok(!alpha.motions.some((motion) => motion.peer === aj.id), 'own motion is skipped');
   const health = await (await fetch('http://' + host + '/healthz')).json();
   assert.equal(health.tcpConnections, 2);
   assert.equal(health.tcpFallback, true);
@@ -113,7 +113,7 @@ try {
   await until(() => reply);
   assert.equal(reply.status, 200);
   const udpId = reply.body.id;
-  for (const c of [a, b]) c.reconcile(reply.body.snapshot.pilots);
+  for (const client of [alpha, bravo]) client.reconcile(reply.body.snapshot.pilots);
   motion.sendMessage(
     JSON.stringify({
       v: PROTOCOL,
@@ -124,10 +124,10 @@ try {
       state: { ...reply.body.state, p: [4, 5, 6] },
     }),
   );
-  await until(() => a.motions.some((motion) => motion.peer === udpId), 5000);
-  assert.deepEqual(a.motions.find((motion) => motion.peer === udpId).state.p, [4, 5, 6]);
+  await until(() => alpha.motions.some((motion) => motion.peer === udpId), 5000);
+  assert.deepEqual(alpha.motions.find((motion) => motion.peer === udpId).state.p, [4, 5, 6]);
   const before = udpBatches;
-  b.send({ ...bj.state, p: [7, 8, 9] });
+  bravo.send({ ...bj.state, p: [7, 8, 9] });
   await until(() => udpBatches > before, 5000);
 
   // Resume over a fresh TCP connection: same pilot, old connection closed.
@@ -139,7 +139,7 @@ try {
     resumeKey: aj.resumeKey,
   });
   assert.equal(resumed.id, aj.id, 'same pilot resumed over TCP');
-  await until(() => a.closed && a.closes.length === 1);
+  await until(() => alpha.closed && alpha.closes.length === 1);
   assert.equal(roomPlayers(app.game.rooms.get('TCP').world).length, 3);
 
   // Refusals: foreign origin, unknown path, fallback disabled.

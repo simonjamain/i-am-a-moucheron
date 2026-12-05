@@ -8,39 +8,42 @@ const { program } = await parse(
   src.replace(/^\/\/ @ts-nocheck.*$/m, ''),
 );
 const declared = new Set();
-const declare = (p) => {
-  if (!p) return;
-  if (p.type === 'Identifier') declared.add(p.name);
-  else if (p.type === 'ObjectPattern') p.properties.forEach((q) => declare(q.value ?? q.argument));
-  else if (p.type === 'ArrayPattern') p.elements.forEach(declare);
-  else if (p.type === 'AssignmentPattern') declare(p.left);
-  else if (p.type === 'RestElement') declare(p.argument);
+const declare = (pattern) => {
+  if (!pattern) return;
+  if (pattern.type === 'Identifier') declared.add(pattern.name);
+  else if (pattern.type === 'ObjectPattern')
+    pattern.properties.forEach((property) => declare(property.value ?? property.argument));
+  else if (pattern.type === 'ArrayPattern') pattern.elements.forEach(declare);
+  else if (pattern.type === 'AssignmentPattern') declare(pattern.left);
+  else if (pattern.type === 'RestElement') declare(pattern.argument);
 };
-const walk = (n, f, parent, key) => {
-  if (!n || typeof n.type !== 'string') return;
-  f(n, parent, key);
-  for (const [k, v] of Object.entries(n))
-    if (k !== 'start' && k !== 'end')
-      (Array.isArray(v) ? v : [v]).forEach((c) => c && typeof c === 'object' && walk(c, f, n, k));
+const walk = (node, callback, parent, key) => {
+  if (!node || typeof node.type !== 'string') return;
+  callback(node, parent, key);
+  for (const [childKey, value] of Object.entries(node))
+    if (childKey !== 'start' && childKey !== 'end')
+      (Array.isArray(value) ? value : [value]).forEach(
+        (child) => child && typeof child === 'object' && walk(child, callback, node, childKey),
+      );
 };
-walk(program, (n) => {
+walk(program, (node) => {
   if (
-    n.type === 'ImportSpecifier' ||
-    n.type === 'ImportDefaultSpecifier' ||
-    n.type === 'ImportNamespaceSpecifier'
+    node.type === 'ImportSpecifier' ||
+    node.type === 'ImportDefaultSpecifier' ||
+    node.type === 'ImportNamespaceSpecifier'
   )
-    declared.add(n.local.name);
-  if (n.type === 'VariableDeclarator') declare(n.id);
-  if (/Function/.test(n.type)) {
-    n.params.forEach(declare);
-    if (n.id) declared.add(n.id.name);
+    declared.add(node.local.name);
+  if (node.type === 'VariableDeclarator') declare(node.id);
+  if (/Function/.test(node.type)) {
+    node.params.forEach(declare);
+    if (node.id) declared.add(node.id.name);
   }
-  if (n.type === 'CatchClause') declare(n.param);
-  if (n.type === 'ClassDeclaration' && n.id) declared.add(n.id.name);
+  if (node.type === 'CatchClause') declare(node.param);
+  if (node.type === 'ClassDeclaration' && node.id) declared.add(node.id.name);
 });
 const free = new Set();
-walk(program, (n, parent, key) => {
-  if (n.type !== 'Identifier') return;
+walk(program, (node, parent, key) => {
+  if (node.type !== 'Identifier') return;
   if (parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) return;
   if (
     (parent?.type === 'Property' || parent?.type === 'MethodDefinition') &&
@@ -49,6 +52,6 @@ walk(program, (n, parent, key) => {
   )
     return;
   if (parent && /Import|Export/.test(parent.type)) return;
-  if (!declared.has(n.name)) free.add(n.name);
+  if (!declared.has(node.name)) free.add(node.name);
 });
 console.log([...free].sort().join(' '));

@@ -28,26 +28,28 @@ const SPECS = {
         parent: 'body',
         prefix: 'wheel',
         // ~150 triangles, 0.3 wide, 0.84 in diameter, 0.55 < |x| < 0.87.
-        match: (c) =>
-          c.tris >= 140 &&
-          c.tris <= 160 &&
-          near(c.size[0], 0.31, 0.06) &&
-          near(c.size[1], 0.84, 0.08) &&
-          Math.abs(c.centre[0]) > 0.5,
-        order: (a, b) => a.centre[2] - b.centre[2] || a.centre[0] - b.centre[0],
+        match: (island) =>
+          island.tris >= 140 &&
+          island.tris <= 160 &&
+          near(island.size[0], 0.31, 0.06) &&
+          near(island.size[1], 0.84, 0.08) &&
+          Math.abs(island.centre[0]) > 0.5,
+        order: (first, second) =>
+          first.centre[2] - second.centre[2] || first.centre[0] - second.centre[0],
         expected: 6,
       },
       {
         from: 'trailer',
         parent: 'trailer',
         prefix: 'trailerWheel',
-        match: (c) =>
-          c.tris >= 148 &&
-          c.tris <= 156 &&
-          near(c.size[0], 0.29, 0.06) &&
-          near(c.size[1], 0.7, 0.08) &&
-          Math.abs(c.centre[0]) > 0.4,
-        order: (a, b) => a.centre[2] - b.centre[2] || a.centre[0] - b.centre[0],
+        match: (island) =>
+          island.tris >= 148 &&
+          island.tris <= 156 &&
+          near(island.size[0], 0.29, 0.06) &&
+          near(island.size[1], 0.7, 0.08) &&
+          Math.abs(island.centre[0]) > 0.4,
+        order: (first, second) =>
+          first.centre[2] - second.centre[2] || first.centre[0] - second.centre[0],
         expected: 4,
       },
     ],
@@ -57,10 +59,11 @@ const SPECS = {
 // The medium tank: both track belts (`trackL`, `trackR`), the eight road wheels, the two idlers
 // (front) and the two sprockets (rear) are islands of `body`. Named from the front, left (-x)
 // then right (+x), so that the physics' and the renderer's indices agree.
-const trackSide = (c) => Math.abs(c.centre[0]) > 0.6;
+const trackSide = (island) => Math.abs(island.centre[0]) > 0.6;
 // Axles are at least 0.5 apart and the two wheels of one axle differ by less than 0.05 in z.
-const byFront = (a, b) =>
-  Math.round(a.centre[2] * 3) - Math.round(b.centre[2] * 3) || a.centre[0] - b.centre[0];
+const byFront = (first, second) =>
+  Math.round(first.centre[2] * 3) - Math.round(second.centre[2] * 3) ||
+  first.centre[0] - second.centre[0];
 SPECS.tank = {
   file: 'src/vehicles/meshy-tank-data.ts',
   groups: [
@@ -70,9 +73,13 @@ SPECS.tank = {
       prefix: 'track',
       names: ['trackL', 'trackR'],
       // ~95 triangles, 1.1 high and 3.4 long: a belt wraps the whole running gear.
-      match: (c) =>
-        trackSide(c) && c.tris >= 90 && c.tris <= 100 && c.size[1] > 0.7 && c.size[2] > 3.2,
-      order: (a, b) => a.centre[0] - b.centre[0],
+      match: (island) =>
+        trackSide(island) &&
+        island.tris >= 90 &&
+        island.tris <= 100 &&
+        island.size[1] > 0.7 &&
+        island.size[2] > 3.2,
+      order: (first, second) => first.centre[0] - second.centre[0],
       expected: 2,
     },
     {
@@ -80,13 +87,13 @@ SPECS.tank = {
       parent: 'body',
       prefix: 'roadWheel',
       // 4 per side, 0.56 across, ~65 triangles, between the idler and the sprocket.
-      match: (c) =>
-        trackSide(c) &&
-        c.tris >= 58 &&
-        c.tris <= 70 &&
-        near(c.size[1], 0.56, 0.06) &&
-        c.centre[2] > -0.9 &&
-        c.centre[2] < 1.45,
+      match: (island) =>
+        trackSide(island) &&
+        island.tris >= 58 &&
+        island.tris <= 70 &&
+        near(island.size[1], 0.56, 0.06) &&
+        island.centre[2] > -0.9 &&
+        island.centre[2] < 1.45,
       order: byFront,
       expected: 8,
     },
@@ -94,12 +101,12 @@ SPECS.tank = {
       from: 'body',
       parent: 'body',
       prefix: 'idler',
-      match: (c) =>
-        trackSide(c) &&
-        c.tris >= 40 &&
-        c.tris <= 60 &&
-        near(c.size[1], 0.47, 0.06) &&
-        c.centre[2] < -0.8,
+      match: (island) =>
+        trackSide(island) &&
+        island.tris >= 40 &&
+        island.tris <= 60 &&
+        near(island.size[1], 0.47, 0.06) &&
+        island.centre[2] < -0.8,
       order: byFront,
       expected: 2,
     },
@@ -107,12 +114,12 @@ SPECS.tank = {
       from: 'body',
       parent: 'body',
       prefix: 'sprocket',
-      match: (c) =>
-        trackSide(c) &&
-        c.tris >= 50 &&
-        c.tris <= 60 &&
-        near(c.size[1], 0.47, 0.06) &&
-        c.centre[2] > 1.45,
+      match: (island) =>
+        trackSide(island) &&
+        island.tris >= 50 &&
+        island.tris <= 60 &&
+        near(island.size[1], 0.47, 0.06) &&
+        island.centre[2] > 1.45,
       order: byFront,
       expected: 2,
     },
@@ -133,12 +140,13 @@ export function components(part) {
     indices = decode(part.indices, Uint16Array);
   const key = new Map(),
     weld = new Int32Array(positions.length / 3);
-  for (let i = 0; i < weld.length; i++) {
-    const k = positions[3 * i] + ',' + positions[3 * i + 1] + ',' + positions[3 * i + 2];
-    if (!key.has(k)) key.set(k, key.size);
-    weld[i] = key.get(k);
+  for (let vertex = 0; vertex < weld.length; vertex++) {
+    const place =
+      positions[3 * vertex] + ',' + positions[3 * vertex + 1] + ',' + positions[3 * vertex + 2];
+    if (!key.has(place)) key.set(place, key.size);
+    weld[vertex] = key.get(place);
   }
-  const parent = Array.from({ length: key.size }, (_, i) => i);
+  const parent = Array.from({ length: key.size }, (_, index) => index);
   const find = (x) => {
     while (parent[x] !== x) {
       parent[x] = parent[parent[x]];
@@ -147,34 +155,34 @@ export function components(part) {
     return x;
   };
   const triangles = indices.length / 3;
-  for (let t = 0; t < triangles; t++) {
-    const a = find(weld[indices[3 * t]]);
-    parent[find(weld[indices[3 * t + 1]])] = a;
-    parent[find(weld[indices[3 * t + 2]])] = find(a);
+  for (let triangle = 0; triangle < triangles; triangle++) {
+    const root = find(weld[indices[3 * triangle]]);
+    parent[find(weld[indices[3 * triangle + 1]])] = root;
+    parent[find(weld[indices[3 * triangle + 2]])] = find(root);
   }
   const byRoot = new Map();
-  for (let t = 0; t < triangles; t++) {
-    const root = find(weld[indices[3 * t]]);
+  for (let triangle = 0; triangle < triangles; triangle++) {
+    const root = find(weld[indices[3 * triangle]]);
     if (!byRoot.has(root)) byRoot.set(root, []);
-    byRoot.get(root).push(t);
+    byRoot.get(root).push(triangle);
   }
   return [...byRoot.values()].map((list) => {
     const min = [Infinity, Infinity, Infinity],
       max = [-Infinity, -Infinity, -Infinity];
-    for (const t of list)
-      for (let k = 0; k < 3; k++)
-        for (let a = 0; a < 3; a++) {
-          const v = positions[3 * indices[3 * t + k] + a] * GRID;
-          min[a] = Math.min(min[a], v);
-          max[a] = Math.max(max[a], v);
+    for (const triangle of list)
+      for (let corner = 0; corner < 3; corner++)
+        for (let axis = 0; axis < 3; axis++) {
+          const coordinate = positions[3 * indices[3 * triangle + corner] + axis] * GRID;
+          min[axis] = Math.min(min[axis], coordinate);
+          max[axis] = Math.max(max[axis], coordinate);
         }
     return {
       list,
       tris: list.length,
       min,
       max,
-      centre: min.map((v, a) => (v + max[a]) / 2),
-      size: max.map((v, a) => v - min[a]),
+      centre: min.map((low, axis) => (low + max[axis]) / 2),
+      size: max.map((high, axis) => high - min[axis]),
     };
   });
 }
@@ -188,21 +196,23 @@ export function extract(part, lists, pivot, name) {
   const taken = new Set(lists);
   const keep = [],
     move = [];
-  for (let t = 0; t < indices.length / 3; t++) (taken.has(t) ? move : keep).push(t);
+  for (let triangle = 0; triangle < indices.length / 3; triangle++)
+    (taken.has(triangle) ? move : keep).push(triangle);
   const rebuild = (triangles, offset) => {
     const map = new Map(),
       outPositions = [],
       outUv = [],
       outIndices = [];
-    for (const t of triangles)
-      for (let k = 0; k < 3; k++) {
-        const v = indices[3 * t + k];
-        if (!map.has(v)) {
-          map.set(v, map.size);
-          for (let a = 0; a < 3; a++) outPositions.push(positions[3 * v + a] - offset[a]);
-          outUv.push(uv[2 * v], uv[2 * v + 1]);
+    for (const triangle of triangles)
+      for (let corner = 0; corner < 3; corner++) {
+        const vertex = indices[3 * triangle + corner];
+        if (!map.has(vertex)) {
+          map.set(vertex, map.size);
+          for (let axis = 0; axis < 3; axis++)
+            outPositions.push(positions[3 * vertex + axis] - offset[axis]);
+          outUv.push(uv[2 * vertex], uv[2 * vertex + 1]);
         }
-        outIndices.push(map.get(v));
+        outIndices.push(map.get(vertex));
       }
     if (map.size > 65535) throw Error('part too large for 16-bit indices');
     return {
@@ -211,33 +221,35 @@ export function extract(part, lists, pivot, name) {
       indices: encode(Uint16Array.from(outIndices)),
     };
   };
-  const grid = pivot.map((v) => Math.round(v / GRID));
+  const grid = pivot.map((coordinate) => Math.round(coordinate / GRID));
   return [
     { ...part, ...rebuild(keep, [0, 0, 0]) },
-    { part: name, pivot: grid.map((v) => +(v * GRID).toFixed(4)), ...rebuild(move, grid) },
+    { part: name, pivot: grid.map((step) => +(step * GRID).toFixed(4)), ...rebuild(move, grid) },
   ];
 }
 
 export function split(data, spec) {
   const result = structuredClone(data);
-  const names = new Set(result.parts.map((p) => p.part));
+  const names = new Set(result.parts.map((part) => part.part));
   for (const group of spec.groups) {
     const found = [];
-    const source = () => result.parts.find((p) => p.part === group.from);
+    const source = () => result.parts.find((part) => part.part === group.from);
     const wanted = components(source()).filter(group.match).sort(group.order);
     if (wanted.length !== group.expected)
       throw Error(`${group.prefix}: expected ${group.expected} islands, matched ${wanted.length}`);
-    wanted.forEach((component, i) => {
-      const name = group.names?.[i] ?? group.prefix + i;
+    wanted.forEach((component, wantedIndex) => {
+      const name = group.names?.[wantedIndex] ?? group.prefix + wantedIndex;
       if (names.has(name)) throw Error(name + ' already exists: restore the unsplit module first');
       names.add(name);
-      const sourceIndex = result.parts.findIndex((p) => p.part === group.from);
+      const sourceIndex = result.parts.findIndex((part) => part.part === group.from);
       // Component triangle lists refer to the part as it is now; split one island at a
       // time, recomputing (islands are few and the parts small).
       const fresh = components(source()).find(
-        (c) =>
-          c.tris === component.tris &&
-          component.centre.every((v, a) => Math.abs(v - c.centre[a]) < 1e-9),
+        (island) =>
+          island.tris === component.tris &&
+          component.centre.every(
+            (coordinate, axis) => Math.abs(coordinate - island.centre[axis]) < 1e-9,
+          ),
       );
       const [rest, piece] = extract(source(), fresh.list, component.centre, name);
       result.parts[sourceIndex] = rest;
@@ -250,7 +262,7 @@ export function split(data, spec) {
           ? [0, 0, 0]
           : result.rig.find((node) => node.name === group.parent).pivot;
       const local = piece.pivot;
-      piece.pivot = local.map((v, a) => +(v + parentPivot[a]).toFixed(4));
+      piece.pivot = local.map((coordinate, axis) => +(coordinate + parentPivot[axis]).toFixed(4));
       result.rig.push({
         name,
         parent: group.parent,
@@ -288,7 +300,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       ' parts (' +
       MODEL_DATA.parts.length +
       ' before), ' +
-      result.parts.reduce((n, p) => n + decode(p.indices, Uint16Array).length / 3, 0) +
+      result.parts.reduce((sum, part) => sum + decode(part.indices, Uint16Array).length / 3, 0) +
       ' triangles',
   );
   if (flag !== '--dry-run') writeFileSync(spec.file, text);
