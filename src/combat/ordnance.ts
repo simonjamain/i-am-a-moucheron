@@ -5,8 +5,7 @@ import { tankBarrelOrigin } from '../vehicles/tank-view.ts';
 import { MAP } from '../common/scale.ts';
 import { add, addScaled, distance, dot, normalize, scale, subtract } from '../engine/vector.ts';
 import type { Vector } from '../engine/vector.ts';
-import { HEAVY } from './armament.ts';
-import { isBomber } from '../vehicles/fleet.ts';
+import { HEAVY, magazine } from './armament.ts';
 import type { HeavyKind } from './armament.ts';
 import type { VehicleType } from '../vehicles/fleet.ts';
 
@@ -136,7 +135,7 @@ export function createOrdnance({
     vehicle: vehicle.id,
     sequence: vehicle.supplies.sequence,
     proximity: weapon === 'proximity' ? clampProximity(vehicle.proximity ?? 5) : undefined,
-    radiusFactor: weapon === 'bomb' && isBomber(vehicle.type) ? 2 : 1,
+    radiusFactor: magazine(vehicle.type, weapon)?.blastFactor ?? 1,
     shooter,
     occupation: vehicle.copilot === shooter ? vehicle.missileOccupation : undefined,
     p: position,

@@ -51,6 +51,7 @@ import { spreadDirection } from '../../combat/combat.ts';
 import { topViewGroundPoint } from '../../vehicles/castor-top-view.ts';
 import { topViewPose } from '../../vehicles/castor-top-view.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
+import { firesSalvos } from '../../combat/client/vehicle-guns.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface FrameContext {
@@ -374,7 +375,8 @@ export function createFrame(ctx: FrameContext) {
     ctx.gunSalvos.update(
       !ctx.spectating &&
         ctx.canCapture() &&
-        ctx.localPlayer.vehicle?.type === 'spitfire' &&
+        !!ctx.localPlayer.vehicle &&
+        firesSalvos(ctx.localPlayer.vehicle.type) &&
         !ctx.localPlayer.respawnAt
         ? ctx.localPlayer.vehicle.id + ':' + ctx.localPlayer.seat
         : null,

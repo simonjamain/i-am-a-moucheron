@@ -1,6 +1,7 @@
 import { MAP } from '../../common/scale.ts';
 import { formatDistance } from '../../common/units.ts';
-import { VEHICLES, vehicleMaxHP, isBomber } from '../../vehicles/fleet.ts';
+import { VEHICLES, vehicleMaxHP } from '../../vehicles/fleet.ts';
+import { pilotGunOf } from '../../combat/armament.ts';
 import type { VehicleType } from '../../vehicles/fleet.ts';
 
 /** Ammunition stocks read by the HUD (absent kinds are not carried). */
@@ -175,7 +176,7 @@ function vehicleHints(
           'A/E : gouverne',
           'Maj/Ctrl ou molette : gaz',
           'C : regard libre',
-          !isBomber(type) && 'Clic : MG',
+          !!pilotGunOf(type) && 'Clic : MG',
           supplies?.ammo?.bomb !== undefined && 'Espace : bombes',
         ]
       : ['Souris : tourelle', 'Clic : MG']),

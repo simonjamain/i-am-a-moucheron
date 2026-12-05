@@ -16,14 +16,12 @@ import { VEHICLE_PROFILES } from '../fleet.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLANE_CRASH_IMPACT, type PlaneRig } from '../plane-physics.ts';
 import * as THREE from 'three/webgpu';
-import { gunOf, triggerMagazine } from '../../combat/armament.ts';
+import { pilotGunOf, gunOf, triggerMagazine } from '../../combat/armament.ts';
 import { advanceAutomaticFire } from '../../combat/salvos.ts';
 import { airplaneSteering } from '../../common/control-focus.ts';
 import { flightInput } from '../../common/control-focus.ts';
-import { isBomber } from '../fleet.ts';
 import { isRotorcraft } from '../fleet.ts';
 import { mouseFlightControls } from '../mouse-flight.ts';
-import { pilotFireInterval } from '../fleet.ts';
 import { poseWheels } from '../aircraft-wheels.ts';
 import { aimPilotGun, pilotAim } from '../../combat/client/vehicle-guns.ts';
 
@@ -168,7 +166,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       ctx.localPlayer.landed = state.landed;
       ctx.localPlayer.gas = state.gas;
       const type = ctx.localPlayer.vehicle.type,
-        gun = gunOf(type, triggerMagazine(type, 'pilot'));
+        gun = pilotGunOf(type);
       ctx.localPlayer.shooting = !!gun && active && ctx.hasAmmo() && ctx.mouseFire;
       const burst = advanceAutomaticFire(
         ctx.localPlayer.cooldown,
@@ -251,17 +249,12 @@ export function createPilotStep(ctx: PilotStepContext) {
         ctx.localPlayer.gas *
         (ctx.localPlayer.engine && ctx.remainingFuel() > 0 ? 70 : 0);
     ctx.$('stallWarning').classList.toggle('hidden', stall > 0.8);
-    ctx.localPlayer.shooting =
-      active &&
-      ctx.localPlayer.vehicle &&
-      !isBomber(ctx.localPlayer.vehicle.type) &&
-      ctx.hasAmmo() &&
-      ctx.mouseFire;
+    const gun = pilotGunOf(ctx.localPlayer.vehicle.type);
+    ctx.localPlayer.shooting = !!gun && active && ctx.hasAmmo() && ctx.mouseFire;
     const burst = advanceAutomaticFire(
       ctx.localPlayer.cooldown,
       deltaSeconds,
-      pilotFireInterval(ctx.localPlayer.vehicle?.type || 'fighter') *
-        (1 / (ctx.snap?.balance?.fireRate ?? 1)),
+      (gun?.intervalSeconds ?? 0) * (1 / (ctx.snap?.balance?.fireRate ?? 1)),
       ctx.localPlayer.shooting && ctx.localPlayer.hp > 0,
     );
     ctx.localPlayer.cooldown = burst.cooldown;

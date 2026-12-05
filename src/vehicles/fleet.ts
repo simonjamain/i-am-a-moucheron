@@ -56,8 +56,6 @@ export interface VehicleProfile extends FlightProfile {
    */
   builds?: 'rear' | 'airdrop';
   maxHP?: number;
-  /** Multiplier of PILOT_FIRE_INTERVAL for the pilot's gun. */
-  gunIntervalFactor?: number;
 }
 // The original light fighter stays the reference the Stuka, the Spitfire and the
 // H2 are derived from; the biplane fighter replaced it as the base fighter.
@@ -95,7 +93,6 @@ export const VEHICLES = {
     liftBase: 0.0056,
     authoritySpeed: 8,
     stallAngle: 0.45,
-    gunIntervalFactor: 2,
   },
   // Biplane bomber: pilot and one rear gunner, same flight characteristics as
   // the B3 it replaced; the bomb bay holds fewer bombs, dropped half as fast.
@@ -246,8 +243,6 @@ export const isSeatOf = (type: string, seat: unknown): seat is SeatName =>
 /** The fleet as a plain table of profiles: optional fields (`ground`, `maxHP`…) readable on any. */
 export const VEHICLE_PROFILES: Readonly<Record<string, VehicleProfile>> = VEHICLES;
 
-// Bombers: the pilot flies and drops bombs but has no machine gun.
-export const isBomber = (type: string): boolean => type === 'bomber' || type === 'medbomber';
 // Rotorcraft flight (H2 and Castor volant) and mobile support (both Castor).
 export const isRotorcraft = (type: string | undefined): boolean =>
   type !== undefined && !!PROFILES[type]?.helicopter;
@@ -260,11 +255,6 @@ export const isPassengerSeat = (seat: string | null | undefined): boolean =>
 /** A vehicle's hull points; a player on foot (no type) has 100. */
 export const vehicleMaxHP = (type: string | undefined): number =>
   (type === undefined ? undefined : PROFILES[type]?.maxHP) || 100;
-
-// Seconds between two pilot machine-gun rounds (0.06 s on the light fighters).
-export const PILOT_FIRE_INTERVAL = 0.06;
-export const pilotFireInterval = (type: string): number =>
-  PILOT_FIRE_INTERVAL * (PROFILES[type]?.gunIntervalFactor ?? 1);
 
 const SEAT_NAMES: Readonly<Record<SeatName, string>> = {
   pilot: 'Pilote',
