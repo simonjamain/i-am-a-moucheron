@@ -37,8 +37,9 @@ for (const file of files) {
       missingPaths.push(`${file}: ${quoted}`);
     }
   }
-  // A code file quoted by its bare name (`ram-game.test.mjs`) is a file of the repository.
-  for (const match of text.matchAll(/`([A-Za-z0-9_.][A-Za-z0-9_.-]*\.(?:mjs|cjs|js|ts|py|sh))`/g))
+  // A code file quoted by its bare name (`ram-game.test.mjs`) is a file of the repository; a
+  // quoted suffix (`.system.ts`) is not a name.
+  for (const match of text.matchAll(/`([A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:mjs|cjs|js|ts|py|sh))`/g))
     if (!fileNames.has(match[1])) missingPaths.push(`${file}: ${match[1]}`);
 }
 console.log(`Markdown inventory: ${files.length} files\n` + files.join('\n'));

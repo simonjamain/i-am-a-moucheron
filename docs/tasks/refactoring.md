@@ -17,6 +17,10 @@ travaillent de façon cadrée.
   après le gel, sur la nouvelle base.
 - Un petit bug évident croisé en chemin peut se corriger dans la PR en cours, sans attendre la
   fin du gel ; un bug qui demande une décision de jeu attend.
+- **Ranger passe avant les détails de jeu.** Un texte, un réglage ou un petit comportement
+  propre à un élément peut s'aligner sur celui de la mécanique qu'il partage (le Castor volant
+  affiche « construire » comme le Castor) : ces différences visibles montrent à l'utilisateur
+  ce qui partage une mécanique. La PR le dit ; une entrée `changelog.d/` le signale au joueur.
 
 ## Acquis
 
@@ -84,7 +88,19 @@ travaillent de façon cadrée.
      événements rares (construction, tir, livraison) en JSON fiable.
      Ces deux points changent ce que les joueurs voient bouger : ils se vérifient en jouant, avec
      l'utilisateur. L'étape 3 avance en attendant.
-3. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
+3. **Mécaniques et éléments.** Le jeu se range en mécaniques partagées et en éléments minces
+   qui les assemblent ([cible](#cible--mécaniques-et-éléments)). Dans l'ordre :
+   - la première mécanique déplacée fait entrer ces règles dans
+     [architecture](../code-structure.md), et `npm run check` vérifie dès lors les suffixes de
+     rôle et les dépendances entre rôles ;
+   - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
+     `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
+     qui remplace les tables par type (`control-hints.ts`, `equipment-panels.ts`,
+     `station-panels.ts`, `chase-camera.ts`, `crew-posts.ts`) ;
+   - les recettes des éléments remplacent les tables de contenu (`VEHICLES`, `MAGAZINES`,
+     `GROUND_BUILDS`, `FORTIFICATIONS`, `FIXED_DCA`, espèces d'insectes) ;
+   - un dossier de domaine vidé est supprimé.
+4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
    `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par
    `RapidFire` ; armes, munitions et postes d'équipage des engins, `MAGAZINES` et
@@ -96,6 +112,90 @@ travaillent de façon cadrée.
 
 Ensuite : mesurer sur une longue partie (durée d'image, pas du serveur, mémoire, entités,
 appels de dessin, taille des messages), puis optimiser.
+
+## Cible : mécaniques et éléments
+
+Une **mécanique** (`src/mechanics/<mécanique>/`) porte un comportement entier : ses
+composants, ses systèmes, ses règles, ses commandes, et côté client ses touches, son rendu
+et sa part du HUD. Un **élément** (`src/elements/<catégorie>/<élément>/`) est un objet du jeu :
+sa recette (quels composants, avec quels réglages), son modèle 3D, ses données générées, et
+seulement ce qui n'existe que chez lui. Les catégories (`vehicles`, `defenses`, `creatures`,
+`places`) servent à s'y retrouver : elles ne portent aucun code, et un élément hybride va là
+où un joueur le chercherait. Une mécanique ne connaît aucun élément ; un élément ne s'appuie
+que sur des mécaniques, jamais sur un autre élément.
+
+Le nom d'un fichier dit de quoi il parle, son suffixe quel rôle ECS il joue ; `client/` et
+`server/` disent toujours où il tourne :
+
+| Suffixe          | Contient                                                                                 | Importe                   |
+| ---------------- | ---------------------------------------------------------------------------------------- | ------------------------- |
+| `.components.ts` | Les composants d'une mécanique (`defineComponent`, `Refs`) et leurs types, sans logique. | `engine/ecs`              |
+| `.system.ts`     | Un seul système, nommé par ce qu'il fait (`<action>.system.ts`).                         | composants, règles        |
+| `.rules.ts`      | Des calculs purs, sans monde ECS (dégâts, braquage, coût).                               | règles                    |
+| `.recipe.ts`     | La recette d'un élément : ses composants et leurs réglages, sans logique.                | composants                |
+| `.commands.ts`   | Ce qu'un joueur demande au serveur pour cette mécanique.                                 | composants, règles        |
+| `.input.ts`      | Les touches que la mécanique lit (client).                                               | composants, règles        |
+| `.view.ts`       | Le rendu (client) : modèle 3D et sa mise à jour depuis les composants.                   | composants, règles, Three |
+| `.hud.ts`        | Sa part du HUD : ligne d'aide, ligne du panneau, munitions près du réticule.             | composants, règles        |
+| `.ui.ts`         | Une interface DOM qui ne lit pas encore le monde ECS (banque, boutique, papiers).        | tout sauf `app/`          |
+| `.data.ts`       | Données générées (modèles Meshy), jamais éditées à la main.                              | rien                      |
+| `.test.mjs`      | Le test du fichier d'à côté.                                                             |                           |
+
+Exemple, le Castor et le canon antichar (fichier actuel entre parenthèses) :
+
+```
+src/mechanics/
+  wheels/          Castor et D2 (castor-physics.ts, castor-wheels.ts, truck-physics.ts)
+    wheels.components.ts  wheels.rules.ts  wheel-drive.system.ts
+    client/  wheels.input.ts  wheels.hud.ts  wheels.view.ts (running-gear.ts)
+  seating/         Castor et canon antichar : un poste manœuvré est un siège
+    seating.components.ts  seating.commands.ts  seat-exchange.system.ts
+    client/  seating.input.ts  seating.hud.ts (boarding.ts, manned-posts.ts)
+  turret/          canon antichar, char, D2, DCA (manned-gun.ts, post-aim.ts)
+  machine-gun/     Castor, chasseurs, char (MAGAZINES, gunfire.ts)
+  heavy-gun/       canon antichar, char, D2, H2, bombes (HEAVY, ordnance.ts, heavy-sim.ts)
+  magazine/        réserves et recharge (armament.ts, ground-ammo.ts, reload-hud.ts)
+  builder/         Castor : construire (ground-defense-state.ts, placement-*.ts)
+  buildable/       canon antichar : coût, emprise, pose, chute (GROUND_BUILDS, structures.ts)
+  supply-point/    Castor et postes : ravitaille et répare (service-zones.ts, paid-service.ts)
+  durability/  fuel/  chase-camera/
+src/elements/
+  vehicles/castor/
+    castor.recipe.ts
+    client/  castor.view.ts  castor.data.ts  castor-top-view.view.ts
+  defenses/antitank/
+    antitank.recipe.ts  howitzer.rules.ts (howitzer-geometry.ts)
+    client/  antitank.view.ts  antitank.data.ts
+```
+
+Esquisse de recettes (les valeurs viendront du code actuel) :
+
+```ts
+export const CASTOR = element('castor', {
+  durability: { hp: 400 },
+  fuel: { seconds: 300 },
+  wheels: { layout: '6x6', steering: 'ackermann' },
+  seating: [{ seat: 'pilot', door: 'left', machineGun: { intervalSeconds: 0.16, rounds: 500 } }],
+  builder: {},
+  supplyPoint: { refuel: true, ammo: true },
+});
+export const ANTITANK = element('antitank', {
+  buildable: { cost: 40 },
+  durability: { hp: 600 },
+  seating: [{ seat: 'gunner', turret: { pitchDegrees: 30 }, heavyGun: { projectile: 'antitank' } }],
+  magazine: { antitank: 20 },
+});
+```
+
+L'aide, le panneau et les munitions près du réticule se déduisent des composants : roues
+(« Z/S : avancer/reculer »), mitrailleuse au siège (« Clic : mitrailleuse »), constructeur
+(« G : construire »), siège (« F : sortir »). Le Castor et le canon antichar sont reliés sans
+se connaître (`builder`, `buildable`) ; le D2 prend `wheels` sans passer par le Castor.
+
+Points ouverts, tranchés en migrant : une vue verticale du Castor volant commune avec la vue
+de dessus du Castor (sinon elle reste dans `castor/`) ; `machine-gun`, `heavy-gun` et
+`magazine` séparés ou réunis ; une liste unique des éléments, le
+navigateur retrouvant les vues par nom.
 
 ## Dette connue
 
