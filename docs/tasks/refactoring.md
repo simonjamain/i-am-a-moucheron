@@ -90,8 +90,9 @@ appels de dessin, taille des messages), puis optimiser.
   l'étape 2 les remplace.
 - Les pages de `docs/` citent encore des scripts de test supprimés (texte, pas des liens) : à
   reprendre en touchant leur domaine.
-- `src/app/server/udp-native.test.mjs` a échoué deux fois sur la suite complète, sans trace ;
-  ses ports sont sous la plage éphémère de Linux depuis. À surveiller.
+- `src/app/server/udp-native.test.mjs` a échoué trois fois en CI sur la suite complète, jamais
+  en local. Le rapport `dot` cachait l'erreur d'un test écrit en script ; `npm test` utilise
+  `spec`, qui l'affiche : lire la cause au prochain échec.
 
 ## Outillage
 
