@@ -137,8 +137,9 @@ Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 
 Les trois postes s'achètent dans **Installations**, se posent à pied et se servent après
 signature de leur dossier (`equipment-select`, `equipment-sign`). Une station ou un
-Castor à portée les recharge automatiquement, contre paiement. Profils dans `FIXED_DCA`
-(`src/defenses/fixed-dca.ts`).
+Castor à portée les recharge automatiquement, contre paiement. Chaque poste a sa recette
+(`src/elements/defenses/<poste>/<poste>.recipe.ts` : `light-flak`, `rapid-flak`,
+`heavy-flak`), que `FIXED_DCA` assemble.
 
 | Poste             | Prix                                   | Stock        | Tir                                                                                                   |
 | ----------------- | -------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
@@ -158,8 +159,8 @@ Castor à portée les recharge automatiquement, contre paiement. Profils dans `F
   la proximité comme sur la [DCA mobile](support-vehicles.md#dca-mobile-d2).
 - La collision des DCA fixes suit leur embase, à son échelle et son orientation.
 
-Le canon anti-matériel construit depuis le Castor (`FORTIFICATIONS`,
-`src/defenses/ground-fortifications.ts`) est décrit dans [le gameplay](gameplay.md).
+Le canon anti-matériel construit depuis le Castor (sa recette,
+`src/elements/defenses/antitank/antitank.recipe.ts`) est décrit dans [le gameplay](gameplay.md).
 
 ## Vérifier
 

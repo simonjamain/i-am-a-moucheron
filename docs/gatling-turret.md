@@ -19,9 +19,11 @@ tous les joueurs peuvent améliorer.
 Le serveur (`groundCommand`, action `upgrade`) change le type pour la variante choisie,
 débite son prix (25 $ pour la Gatling), **répare** la tourelle et **remplit** ses
 munitions au maximum de la variante. Une tourelle au dernier stade n'est plus cernée ni
-interactive. L'arbre vit dans `TURRET_UPGRADES` (`src/defenses/ground-sentry.ts`) ; seules les
-racines (`BUYABLE_TURRETS`) sont vendues. Ajouter une variante : l'inscrire dans l'arbre
-et ajouter son type de tourelle, le formulaire suit.
+interactive. Chaque tourelle a sa recette (`src/elements/defenses/sentry/sentry.recipe.ts`,
+`src/elements/defenses/gatling/gatling.recipe.ts`) : nom, réglages, variantes vers
+lesquelles elle évolue (`upgrades`) ; seules les recettes `buyable` sont vendues
+(`BUYABLE_TURRETS`). Ajouter une variante : sa recette, son type de tourelle, et son nom
+dans les `upgrades` de la tourelle d'origine ; le formulaire suit.
 
 ## Règles
 

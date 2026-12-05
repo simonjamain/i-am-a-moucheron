@@ -1,12 +1,6 @@
 import { WALL_SEGMENT, WALL_SEGMENT_PRICE, HALF_BRICK, wallLength } from './brick-rules.ts';
-import {
-  SENTRY,
-  BUYABLE_TURRETS,
-  isTurret,
-  turretSpec,
-  upgradesOf,
-  upgradeCost,
-} from './ground-sentry.ts';
+import { SENTRY } from '../elements/defenses/sentry/sentry.recipe.ts';
+import { BUYABLE_TURRETS, isTurret, turretSpec, upgradesOf, upgradeCost } from './ground-sentry.ts';
 import type { TurretKind } from './ground-sentry.ts';
 import { FORTIFICATIONS, isFortification } from './ground-fortifications.ts';
 import type { FortificationKind } from './ground-fortifications.ts';

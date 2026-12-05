@@ -1,7 +1,7 @@
 import { formatDollars, fundLedger } from '../../economy/client/paper-form.ts';
 import { BedUI, type BedSelf } from '../../economy/client/bed-ui.ts';
 import type { ClauseRule } from '../../economy/client/paper-form.ts';
-import { TURRET_NAMES, upgradeCost, upgradesOf, type TurretKind } from '../ground-sentry.ts';
+import { turretSpec, upgradeCost, upgradesOf, type TurretKind } from '../ground-sentry.ts';
 
 // Refit order of an automatic turret (docs/gatling-turret.md, « Amélioration »): the
 // same paper document as the workshop order (BedUI). One box per variant of the
@@ -43,7 +43,7 @@ export class UpgradeUI extends BedUI<UpgradeSnapshot> {
       clauses: Object.freeze(
         offered.map((clause) => ({
           id: clause,
-          text: `Refonte en « ${TURRET_NAMES[clause]} » : remise à neuf et pleins de munitions, ${formatDollars(upgradeCost(clause))}`,
+          text: `Refonte en « ${turretSpec(clause).name} » : remise à neuf et pleins de munitions, ${formatDollars(upgradeCost(clause))}`,
         })),
       ),
     });
@@ -80,7 +80,8 @@ export class UpgradeUI extends BedUI<UpgradeSnapshot> {
     this.turret = { id: turret.id, kind: turret.kind };
     super.open({ slot: -1 }, self);
     if (!this.opened) return;
-    this.root.querySelector('h2')!.textContent = 'Ordre de refonte · ' + TURRET_NAMES[turret.kind];
+    this.root.querySelector('h2')!.textContent =
+      'Ordre de refonte · ' + turretSpec(turret.kind).name;
     this.root.querySelector<HTMLElement>('[data-bed-text]')!.textContent =
       'Je demande la refonte de cette tourelle dans la variante cochée ci-dessous. Le prix est prélevé une fois sur la caisse commune ; la tourelle repart réparée, avec ses munitions au maximum. La variante est définitive : l’atelier ne reprend pas les modèles précédents.';
   }

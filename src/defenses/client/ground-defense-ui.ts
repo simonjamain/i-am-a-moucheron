@@ -20,7 +20,8 @@ import {
   stepGatlingSpin,
   firingBarrel,
 } from './gatling-model.ts';
-import { GATLING, isTurret } from '../ground-sentry.ts';
+import { isTurret } from '../ground-sentry.ts';
+import { GATLING } from '../../elements/defenses/gatling/gatling.recipe.ts';
 import { isFortification } from '../ground-fortifications.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';

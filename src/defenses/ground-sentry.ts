@@ -1,38 +1,12 @@
 import { MAP } from '../common/scale.ts';
+import { SENTRY } from '../elements/defenses/sentry/sentry.recipe.ts';
+import { GATLING } from '../elements/defenses/gatling/gatling.recipe.ts';
 import { POST_REACH } from '../vehicles/seat-posts.ts';
-
-// Server-owned automatic defense: each accepted round costs one cartridge.
-export const SENTRY = Object.freeze({
-  cost: 5,
-  hp: 150,
-  ammo: 180,
-  range: 0.42,
-  intervalMs: 500,
-  damage: 60,
-  // Shared by every automatic turret kind (T-01 and Gatling together).
-  maxPerRoom: 12,
-  // Ground footprint radius used for placement spacing (scaled T-01, #110).
-  footprint: 0.02,
-  // One round, then wait: its historic cadence.
-  exactCadence: false,
-});
-
-// Gatling: same behaviour and range as the T-01, 12 rounds/s from a 1000-round belt.
-export const GATLING = Object.freeze({
-  cost: 25,
-  hp: 150,
-  ammo: 1000,
-  range: SENTRY.range,
-  intervalMs: 1000 / 12,
-  damage: 30,
-  footprint: 0.02,
-  // An exact schedule, so that its 12 rounds/s survive the coarse server tick (a tick may owe
-  // several rounds, sent as one burst effect that the client spreads over time).
-  exactCadence: true,
-});
 
 export type TurretKind = 'sentry' | 'gatling';
 export interface TurretSpec {
+  /** Its name shown to the player. */
+  readonly name: string;
   readonly cost: number;
   readonly hp: number;
   readonly ammo: number;
@@ -42,6 +16,10 @@ export interface TurretSpec {
   readonly footprint: number;
   /** Fires on an exact schedule (several rounds a tick, one burst effect) rather than one round then wait. */
   readonly exactCadence: boolean;
+  /** The kinds it can be refitted into (a paper form, docs/gatling-turret.md); empty for a leaf. */
+  readonly upgrades: readonly TurretKind[];
+  /** Sold at the Castor (the others are only reached by refitting). */
+  readonly buyable?: boolean;
 }
 export const TURRET_KINDS: readonly TurretKind[] = Object.freeze(['sentry', 'gatling']);
 export const isTurret = (kind: unknown): kind is TurretKind =>
@@ -52,26 +30,15 @@ export const TURRET_SPECS: Readonly<Record<TurretKind, TurretSpec>> = {
 };
 export const turretSpec = (kind: TurretKind): TurretSpec => TURRET_SPECS[kind];
 
-/**
- * Upgrade tree of the automatic turrets: each kind lists the variants it can be
- * refitted into (a paper form, docs/gatling-turret.md). Only the roots are sold;
- * a leaf has no entry and can no longer be interacted with.
- */
-export const TURRET_UPGRADES: Readonly<Record<TurretKind, readonly TurretKind[]>> = Object.freeze({
-  sentry: Object.freeze(['gatling'] as TurretKind[]),
-  gatling: Object.freeze([] as TurretKind[]),
-});
-export const TURRET_NAMES: Readonly<Record<TurretKind, string>> = Object.freeze({
-  sentry: 'Tourelle auto',
-  gatling: 'Tourelle auto Gatling',
-});
-/** Turret kinds sold at the Castor (the others are only reached by upgrading). */
-export const BUYABLE_TURRETS: readonly TurretKind[] = Object.freeze(['sentry']);
+/** Turret kinds sold at the Castor (the others are only reached by refitting). */
+export const BUYABLE_TURRETS: readonly TurretKind[] = Object.freeze(
+  TURRET_KINDS.filter((kind) => TURRET_SPECS[kind].buyable),
+);
 export const isBuyableTurret = (kind: unknown): boolean =>
   BUYABLE_TURRETS.includes(kind as TurretKind);
 /** Variants a turret of this kind can become (empty: nothing left to upgrade). */
 export const upgradesOf = (kind: unknown): readonly TurretKind[] =>
-  isTurret(kind) ? TURRET_UPGRADES[kind] : [];
+  isTurret(kind) ? TURRET_SPECS[kind].upgrades : [];
 /**
  * A turret that a player at `p` can refit: standing (not ruined), with a variant left,
  * within the reach of every post (vehicles included, src/vehicles/seat-posts.ts) of its edge.

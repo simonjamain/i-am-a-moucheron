@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { Game } from '../../app/server/game.ts';
 import { swarmFrame } from '../../waves/waves.ts';
-import { GATLING, SENTRY } from '../ground-sentry.ts';
+import { GATLING } from '../../elements/defenses/gatling/gatling.recipe.ts';
+import { SENTRY } from '../../elements/defenses/sentry/sentry.recipe.ts';
 import { FORTIFICATIONS } from '../ground-fortifications.ts';
 import {
   AutoTurret,
