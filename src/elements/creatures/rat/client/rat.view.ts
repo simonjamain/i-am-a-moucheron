@@ -1,10 +1,10 @@
-import { RAT_DATA as D } from './rat-data.ts';
-import { defineCreature } from '../../engine/render/rigged-creature.ts';
-import type { CreaturePose } from '../../engine/render/rigged-creature.ts';
-import { groundPresentation, REST_PHASES } from '../walker-gait.ts';
+import { RAT_DATA as D } from './rat.data.ts';
+import { defineCreature } from '../../../../engine/render/rigged-creature.ts';
+import type { CreaturePose } from '../../../../engine/render/rigged-creature.ts';
+import { groundPresentation, REST_PHASES } from '../../../../creatures/walker-gait.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
-import { decodeArray, decodeBytes } from '../../engine/render/encoded-arrays.ts';
+import type { Three } from '../../../../common/types.ts';
+import { decodeArray, decodeBytes } from '../../../../engine/render/encoded-arrays.ts';
 
 /** A bone's model-space rotation and position (one clip key, or the bind pose). */
 export interface RatBoneTransform {
@@ -229,7 +229,7 @@ export function ratWalkPose(THREE: Three, phase: number): CreaturePose {
   return pose;
 }
 
-export const RAT = defineCreature(D, {
+export const RAT_CREATURE = defineCreature(D, {
   name: 'rat',
   presentation: (THREE) =>
     new THREE.Matrix4()

@@ -26,7 +26,7 @@ try {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const [THREE, { createMidgeRig }] = (await Promise.all([
     import('three/webgpu'),
-    import('../../creatures/client/midge-model.ts'),
+    import('../../elements/creatures/midge/client/midge.view.ts'),
   ])) as [Three, { createMidgeRig(THREE: Three): LoadingFly }];
   let pending = 0;
   const failed: string[] = [];

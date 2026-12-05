@@ -1,17 +1,17 @@
-import { MIDGE_DATA as D } from './midge-data.ts';
+import { MIDGE_DATA as D } from './midge.data.ts';
 import {
   boneReach,
   centredPresentation,
   defineCreature,
   TAU,
-} from '../../engine/render/rigged-creature.ts';
+} from '../../../../engine/render/rigged-creature.ts';
 import type {
   CreatureHelpers,
   CreaturePose,
   CreatureRig,
-} from '../../engine/render/rigged-creature.ts';
+} from '../../../../engine/render/rigged-creature.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // Midge enemy: user-supplied Meshy "Angry Little Fly" with its SmartRig skeleton
 // plus two wing bones added at import. The GLB has no clip: the flight cycle
@@ -69,12 +69,12 @@ const spans = new WeakMap<Three, THREE.Vector3[]>();
 function wingSpan(THREE: Three, side: number): THREE.Vector3 {
   let list = spans.get(THREE);
   if (!list) {
-    const geometry = MIDGE.geometry(THREE);
+    const geometry = MIDGE_CREATURE.geometry(THREE);
     list = MIDGE_BONES.wings.map((name, wingIndex) =>
       boneReach(
         THREE,
         geometry,
-        MIDGE.boneIndex(name),
+        MIDGE_CREATURE.boneIndex(name),
         new THREE.Vector3().fromArray(D.source.addedWingBones[wingIndex].hinge),
       ),
     );
@@ -88,7 +88,7 @@ function wingSpan(THREE: Three, side: number): THREE.Vector3 {
 export function flightPose(
   THREE: Three,
   phase: number,
-  { euler }: Pick<CreatureHelpers, 'euler'> = MIDGE.helpers(THREE),
+  { euler }: Pick<CreatureHelpers, 'euler'> = MIDGE_CREATURE.helpers(THREE),
 ): CreaturePose {
   const flight = MIDGE_FLIGHT;
   const beat = TAU * flight.beats * phase; // wing stroke angle
@@ -148,7 +148,7 @@ export function flightPose(
   return pose;
 }
 
-export const MIDGE = defineCreature(D, {
+export const MIDGE_CREATURE = defineCreature(D, {
   name: 'moucheron',
   presentation,
   pose: flightPose,
@@ -162,15 +162,15 @@ export interface MidgeRig extends CreatureRig {
   animate(milliseconds: number, phase?: number): CreatureRig;
 }
 export function createMidgeRig(THREE: Three, material?: THREE.Material | null): MidgeRig {
-  const rig = MIDGE.createRig(THREE, material) as MidgeRig;
+  const rig = MIDGE_CREATURE.createRig(THREE, material) as MidgeRig;
   // Flight cycle at time `ms` for a midge whose roster phase is in radians.
   rig.animate = (milliseconds: number, phase = 0) =>
     rig.pose(milliseconds / 1000 / MIDGE_FLIGHT.loop + phase / TAU);
   return rig;
 }
 
-export const bakeFlight = (THREE: Three, frames?: number) => MIDGE.bake(THREE, frames);
-export const midgeTexture = (THREE: Three) => MIDGE.texture(THREE);
-export const midgeGeometry = (THREE: Three) => MIDGE.geometry(THREE);
-export const midgeBoneIndex = (name: string) => MIDGE.boneIndex(name);
+export const bakeFlight = (THREE: Three, frames?: number) => MIDGE_CREATURE.bake(THREE, frames);
+export const midgeTexture = (THREE: Three) => MIDGE_CREATURE.texture(THREE);
+export const midgeGeometry = (THREE: Three) => MIDGE_CREATURE.geometry(THREE);
+export const midgeBoneIndex = (name: string) => MIDGE_CREATURE.boneIndex(name);
 export const MIDGE_SOURCE = D.source;

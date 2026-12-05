@@ -244,7 +244,7 @@ les noms ne sont lus que par les lecteurs d'écran.
 Modèles Meshy fournis par l'utilisateur, déjà riggés (SmartRig), **sans clip** sauf le
 rat. Chaîne commune : `src/engine/render/rigged-creature.ts` (décodage, rig, cuisson, `defineCreature`),
 `src/creatures/creature-batch.ts` (texture d'animation de sommets, un `InstancedMesh` par espèce,
-matériau de profondeur pour les ombres), puis `src/creatures/client/midge-batch.ts`,
+matériau de profondeur pour les ombres), puis `src/elements/creatures/midge/client/midge-batch.view.ts`,
 `src/creatures/client/walker-batch.ts` (`WALKERS`) ou `src/creatures/client/flyer-batch.ts` (`FLYERS`). Les cadavres, les
 âmes du purgatoire et le rendu sans WebGL utilisent un `SkinnedMesh` réel du même rig
 (`insect`, `src/creatures/client/insect-model.ts`). Aucun niveau de détail : toutes les créatures vivantes utilisent leur
@@ -264,7 +264,8 @@ pieds à y = 0 dans la source.
 | moustique          | Low Poly Mosquito                 | `c13dff6e…1c15` | 478 / 62       | `import-mosquito.py`            |       1 | `MOSQUITO_HIT`        |
 
 Les scripts s'appellent avec `PYTHONPATH=scripts python3 scripts/<script> [espèce] <GLB>`
-et écrivent `src/<espèce>-data.ts` ; la pose est dans `src/<espèce>-model.ts`. Les zones
+et écrivent `src/elements/creatures/<espèce>/client/<espèce>.data.ts` ; la pose est dans
+`<espèce>.view.ts`, à côté. Les zones
 de tir sont des ellipsoïdes du corps sans pattes ni ailes (sphère pour le scarabée),
 partagées entre proxys instanciés et rigs ; les tirs les testent sous forme de capsules
 (sphères pour le moucheron), dans Rapier (`src/creatures/insect-hitboxes.ts`). Le facteur d'espèce
@@ -292,7 +293,7 @@ Les comptes d'os du tableau sont ceux des modules, os ajoutés compris.
 
 ### Animation
 
-- **Volants** (`midge-model.ts`, `beetle-model.ts`, `bee-model.ts`, `mosquito-model.ts`) :
+- **Volants** (`midge.view.ts`, `beetle.view.ts`, `bee.view.ts`, `mosquito.view.ts`) :
   cycle procédural d'une seconde cuit en texture (moucheron 7 battements, scarabée 6,
   abeille 12, moustique 15), battement sur l'horloge partagée avec une phase par insecte ;
   le client oriente le proxy vers son déplacement.
@@ -302,7 +303,7 @@ Les comptes d'os du tableau sont ceux des modules, os ajoutés compris.
   `distance / foulée` et plafonnée (`maxRate`), glissement vers une pose de repos à
   l'arrêt. Le cafard et le bébé sont relevés (`raise`) pour qu'aucun sommet ne passe
   sous les pieds ; les pattes avant courtes du bébé sont animées à part en palpes.
-- **Rat** (`rat-model.ts`) : rejoue son clip ; seuls les orteils arrière sont corrigés
+- **Rat** (`rat.view.ts`) : rejoue son clip ; seuls les orteils arrière sont corrigés
   au décollement pour rester au-dessus du plan des semelles.
 
 ![Cycle de vol du moucheron](midge-model-review.jpg)

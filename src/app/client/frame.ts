@@ -23,7 +23,7 @@ import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { BloodEffects } from '../../creatures/blood-effects.ts';
 import type { FlyerBatch } from '../../creatures/client/flyer-batch.ts';
 import type { HitEffects } from '../../creatures/insect-hits.ts';
-import type { MidgeBatch } from '../../creatures/client/midge-batch.ts';
+import type { MidgeBatch } from '../../elements/creatures/midge/client/midge-batch.view.ts';
 import type { WalkerBatch } from '../../creatures/client/walker-batch.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
 import type { ServiceZones } from '../../economy/service-zones.ts';

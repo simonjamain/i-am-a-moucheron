@@ -54,7 +54,7 @@ naissance peut être partielle.
 ## Modèles, tailles et volumes de tir
 
 Chaque espèce a un modèle Meshy riggé, dessiné en un `InstancedMesh` par espèce
-(`MidgeBatch`, `FlyerBatch`, `WalkerBatch` : `src/creatures/client/midge-batch.ts`, `src/creatures/client/flyer-batch.ts`,
+(`MidgeBatch`, `FlyerBatch`, `WalkerBatch` : `src/elements/creatures/midge/client/midge-batch.view.ts`, `src/creatures/client/flyer-batch.ts`,
 `src/creatures/client/walker-batch.ts`), sans niveau de détail.
 Modèles, provenance, import, animations et zones de tir (`ANT_HIT`, `BEETLE_HIT`…) :
 [catalogue des modèles](models.md#créatures). La zone de tir part d'un ellipsoïde du corps

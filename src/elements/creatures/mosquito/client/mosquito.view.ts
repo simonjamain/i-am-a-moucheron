@@ -1,13 +1,13 @@
-import { MOSQUITO_DATA as D } from './mosquito-data.ts';
+import { MOSQUITO_DATA as D } from './mosquito.data.ts';
 import {
   boneReach,
   centredPresentation,
   defineCreature,
   TAU,
-} from '../../engine/render/rigged-creature.ts';
-import type { CreatureHelpers, CreaturePose } from '../../engine/render/rigged-creature.ts';
+} from '../../../../engine/render/rigged-creature.ts';
+import type { CreatureHelpers, CreaturePose } from '../../../../engine/render/rigged-creature.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // Mosquito: user-supplied Meshy "Low Poly Mosquito" with its 62-bone SmartRig
 // (no clip). Weights are cleaned at import (scripts/import-mosquito.py): each
@@ -67,10 +67,10 @@ const spans = new WeakMap<Three, THREE.Vector3[]>();
 function wingSpan(THREE: Three, side: number): THREE.Vector3 {
   let list = spans.get(THREE);
   if (!list) {
-    const geometry = MOSQUITO.geometry(THREE);
-    const { bind } = MOSQUITO.helpers(THREE);
+    const geometry = MOSQUITO_CREATURE.geometry(THREE);
+    const { bind } = MOSQUITO_CREATURE.helpers(THREE);
     list = MOSQUITO_BONES.wings.map((name) =>
-      boneReach(THREE, geometry, MOSQUITO.boneIndex(name), bind(name)),
+      boneReach(THREE, geometry, MOSQUITO_CREATURE.boneIndex(name), bind(name)),
     );
     spans.set(THREE, list);
   }
@@ -81,7 +81,7 @@ function wingSpan(THREE: Three, side: number): THREE.Vector3 {
 export function mosquitoFlightPose(
   THREE: Three,
   phase: number,
-  { euler }: Pick<CreatureHelpers, 'euler'> = MOSQUITO.helpers(THREE),
+  { euler }: Pick<CreatureHelpers, 'euler'> = MOSQUITO_CREATURE.helpers(THREE),
 ): CreaturePose {
   const flight = MOSQUITO_FLIGHT;
   const beat = TAU * flight.beats * phase;
@@ -132,7 +132,7 @@ export function mosquitoFlightPose(
   return pose;
 }
 
-export const MOSQUITO = defineCreature(D, {
+export const MOSQUITO_CREATURE = defineCreature(D, {
   name: 'moustique',
   presentation,
   pose: mosquitoFlightPose,

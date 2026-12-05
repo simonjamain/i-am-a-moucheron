@@ -1,9 +1,9 @@
-import { SPIDER_DATA as D } from './spider-data.ts';
-import { defineCreature, TAU } from '../../engine/render/rigged-creature.ts';
-import type { CreatureHelpers } from '../../engine/render/rigged-creature.ts';
-import { walkLegs, groundPresentation, REST_PHASES } from '../walker-gait.ts';
-import type { GaitHelpers, Pose } from '../walker-gait.ts';
-import type { Three } from '../../common/types.ts';
+import { SPIDER_DATA as D } from './spider.data.ts';
+import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
+import type { CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
+import { walkLegs, groundPresentation, REST_PHASES } from '../../../../creatures/walker-gait.ts';
+import type { GaitHelpers, Pose } from '../../../../creatures/walker-gait.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // lowest() of the creature helpers may return null; the gait expects a bone tip.
 type WalkerHelpers = CreatureHelpers & GaitHelpers;
@@ -73,7 +73,7 @@ export function spiderWalkPose(THREE: Three, phase: number, helpers: WalkerHelpe
   return pose;
 }
 
-export const SPIDER = defineCreature(D, {
+export const SPIDER_CREATURE = defineCreature(D, {
   name: 'araignee',
   presentation: (THREE) => groundPresentation(THREE, SPIDER_MODEL.scale),
   pose: spiderWalkPose,

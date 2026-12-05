@@ -29,7 +29,7 @@ import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
 import { createExplosion } from '../../combat/client/explosion.ts';
 import { createProjectileStep } from '../../combat/client/projectile-step.ts';
 import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
-import { MIDGE } from '../../creatures/client/midge-model.ts';
+import { MIDGE_CREATURE } from '../../elements/creatures/midge/client/midge.view.ts';
 import { WALKERS } from '../../creatures/client/walker-batch.ts';
 import { FLYERS, FlyerBatch } from '../../creatures/client/flyer-batch.ts';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
@@ -80,7 +80,7 @@ import { makeBomb as makeBombModel } from '../../combat/client/bomb-model.ts';
 import { loadCharacter } from '../../characters/client/character-model.ts';
 import { createAppearancePicker } from '../../characters/client/appearance-picker.ts';
 import { createWalkers } from '../../characters/client/walkers.ts';
-import { MidgeBatch } from '../../creatures/client/midge-batch.ts';
+import { MidgeBatch } from '../../elements/creatures/midge/client/midge-batch.view.ts';
 import { WalkerBatch } from '../../creatures/client/walker-batch.ts';
 import { createOffice } from '../../office/office.ts';
 import { createWalkNetwork } from '../../office/client/walk-network.ts';
@@ -610,7 +610,7 @@ function insectBoxes() {
 const groundMotion = new GroundMotionTrack();
 // Prepare animation textures cooperatively before starting the main loop.
 // Awaiting microtasks alone would still freeze the loading screen.
-const midgeVat = renderer.isWebGPURenderer ? await prepareCreatureVat(THREE, MIDGE) : null;
+const midgeVat = renderer.isWebGPURenderer ? await prepareCreatureVat(THREE, MIDGE_CREATURE) : null;
 const walkerVats: Record<string, Awaited<ReturnType<typeof prepareCreatureVat>>> = {};
 if (renderer.isWebGPURenderer)
   for (const [type, walker] of Object.entries(WALKERS))

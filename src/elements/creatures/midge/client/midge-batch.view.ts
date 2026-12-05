@@ -1,13 +1,13 @@
 // Midges are drawn in one batch, with cheap Object3D proxies for gameplay; proxies
 // stay outside the render scene so thousands of midges share a single draw call.
 // Every midge uses the rigged Meshy model through a vertex animation texture
-// (src/creatures/creature-batch.ts, cycle in src/creatures/client/midge-model.ts), whatever its distance: there
+// (src/creatures/creature-batch.ts, cycle in src/elements/creatures/midge/client/midge.view.ts), whatever its distance: there
 // is deliberately no level of detail. A future one will be uniform for all creatures.
-import { MIDGE_HIT_TOLERANCE, MIDGE_SPHERE_RADIUS } from '../../common/scale.ts';
-import { MIDGE, MIDGE_FLIGHT } from './midge-model.ts';
-import { CreatureBatch, type CreatureVat } from '../creature-batch.ts';
+import { MIDGE_HIT_TOLERANCE, MIDGE_SPHERE_RADIUS } from '../../../../common/scale.ts';
+import { MIDGE_CREATURE, MIDGE_FLIGHT } from './midge.view.ts';
+import { CreatureBatch, type CreatureVat } from '../../../../creatures/creature-batch.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 export class MidgeBatch {
   THREE: Three;
@@ -26,7 +26,7 @@ export class MidgeBatch {
     this.detail = null;
     if (!enabled) return;
     this.root = new THREE.Matrix4();
-    this.detail = new CreatureBatch(THREE, scene, MIDGE, { name: 'moucherons', vat });
+    this.detail = new CreatureBatch(THREE, scene, MIDGE_CREATURE, { name: 'moucherons', vat });
   }
   create(phase = 0): THREE.Object3D {
     const model = new this.THREE.Object3D();

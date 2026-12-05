@@ -1,9 +1,9 @@
-import { ROACH_DATA as D } from './roach-data.ts';
-import { defineCreature, TAU } from '../../engine/render/rigged-creature.ts';
-import type { CreatureHelpers } from '../../engine/render/rigged-creature.ts';
-import { walkLegs, groundPresentation, REST_PHASES } from '../walker-gait.ts';
-import type { GaitHelpers, Pose } from '../walker-gait.ts';
-import type { Three } from '../../common/types.ts';
+import { ROACH_DATA as D } from './roach.data.ts';
+import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
+import type { CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
+import { walkLegs, groundPresentation, REST_PHASES } from '../../../../creatures/walker-gait.ts';
+import type { GaitHelpers, Pose } from '../../../../creatures/walker-gait.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // lowest() of the creature helpers may return null; the gait expects a bone tip.
 type WalkerHelpers = CreatureHelpers & GaitHelpers;
@@ -97,7 +97,7 @@ export function roachWalkPose(THREE: Three, phase: number, helpers: WalkerHelper
   return pose;
 }
 
-export const ROACH = defineCreature(D, {
+export const ROACH_CREATURE = defineCreature(D, {
   name: 'cafard',
   presentation: (THREE) =>
     new THREE.Matrix4()

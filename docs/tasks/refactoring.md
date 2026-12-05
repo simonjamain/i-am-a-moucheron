@@ -97,7 +97,8 @@ travaillent de façon cadrée.
      recette par défense (DCA fixes, canon antichar, tourelles automatiques), que `FIXED_DCA`,
      `FORTIFICATIONS` et `TURRET_SPECS` assemblent, avec son modèle 3D et ses données (les
      trois DCA fixes partagent leur assemblage, `flak-model.ts`) ; une recette par espèce
-     d'insecte (statistiques, traits de marcheur), que `SPECIES_RECIPES` assemble ;
+     d'insecte (statistiques, traits de marcheur), que `SPECIES_RECIPES` assemble, avec sa vue
+     et ses données Meshy ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
      qui remplace les tables par type (`control-hints.ts`, `equipment-panels.ts`,

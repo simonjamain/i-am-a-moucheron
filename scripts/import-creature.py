@@ -7,7 +7,7 @@ saint-pierre (The Keeper of Wisdom, posed by src/purgatory/client/saint-pierre-m
 GLBs checked by SHA-256. Output keeps the skinned mesh, the Meshy SmartRig
 skeleton with its bind matrices and a 512 px JPEG copy of the 2K texture (the
 original stays in assets/originals/<species>/, outside Git). Gaits are
-procedural (src/creatures/client/ant-model.ts, src/creatures/client/spider-model.ts, src/creatures/client/roach-model.ts).
+procedural (src/elements/creatures/ant/client/ant.view.ts, src/elements/creatures/spider/client/spider.view.ts, src/elements/creatures/roach/client/roach.view.ts).
 
 A species may list its leg chains (`legs`, bone names from hip to foot) and a
 body `hub` bone: each welded shell then keeps only the leg chain it belongs to,
@@ -23,19 +23,19 @@ from meshy_provenance import verify_meshy_source
 SPECIES = {
     'ant': {
         'sha256': '12064094b4fe8ea01f88eabab6760b1ac71d635dc80425d3a92cdc81edb2b4cd',
-        'output': 'src/creatures/client/ant-data.ts',
+        'output': 'src/elements/creatures/ant/client/ant.data.ts',
         'constant': 'ANT_DATA',
         'label': 'Ant enemy (Meshy "Red Ant Warrior", rigged, no clip)',
     },
     'spider': {
         'sha256': 'e8d8f32d7739467f6758b4220dc373bfcbacae42a004fdc4d29bbfc36d1c3faa',
-        'output': 'src/creatures/client/spider-data.ts',
+        'output': 'src/elements/creatures/spider/client/spider.data.ts',
         'constant': 'SPIDER_DATA',
         'label': 'Spider enemy (Meshy "Spotted Velvet Spider", rigged, no clip)',
     },
     'roach': {
         'sha256': '4ca70cae6e412b2787c81aa7cddd49c7f382b501859a1a8fc29ab3644c155fc3',
-        'output': 'src/creatures/client/roach-data.ts',
+        'output': 'src/elements/creatures/roach/client/roach.data.ts',
         'constant': 'ROACH_DATA',
         'label': 'Cockroach enemy (Meshy "Low Poly Cockroach", rigged, no clip)',
         'hub': 'Bone_001',
@@ -62,7 +62,7 @@ SPECIES = {
     },
     'spiderling': {
         'sha256': 'eaeaff76e5384386dd19894b7acdf06a6513b675ecd9fd5d069891b4a5d996da',
-        'output': 'src/creatures/client/spiderling-data.ts',
+        'output': 'src/elements/creatures/spiderling/client/spiderling.data.ts',
         'constant': 'SPIDERLING_DATA',
         'label': 'Spiderling enemy (Meshy "Grumpy Spider", rigged, no clip)',
         'hub': 'Bone_001',

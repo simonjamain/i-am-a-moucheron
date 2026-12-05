@@ -1,13 +1,13 @@
-import { BEETLE_DATA as D } from './beetle-data.ts';
+import { BEETLE_DATA as D } from './beetle.data.ts';
 import {
   boneReach,
   centredPresentation,
   defineCreature,
   TAU,
-} from '../../engine/render/rigged-creature.ts';
-import type { CreatureHelpers, CreaturePose } from '../../engine/render/rigged-creature.ts';
+} from '../../../../engine/render/rigged-creature.ts';
+import type { CreatureHelpers, CreaturePose } from '../../../../engine/render/rigged-creature.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../../common/types.ts';
 
 // Armoured beetle (`brute`): user-supplied Meshy "Low Poly Cockroach" (a blue
 // and orange beetle) with its 48-bone SmartRig plus two hind-wing bones added at
@@ -64,12 +64,12 @@ const spans = new WeakMap<Three, THREE.Vector3[]>();
 function wingSpan(THREE: Three, side: number): THREE.Vector3 {
   let list = spans.get(THREE);
   if (!list) {
-    const geometry = BEETLE.geometry(THREE);
+    const geometry = BEETLE_CREATURE.geometry(THREE);
     list = BEETLE_BONES.wings.map((name, wingIndex) =>
       boneReach(
         THREE,
         geometry,
-        BEETLE.boneIndex(name),
+        BEETLE_CREATURE.boneIndex(name),
         new THREE.Vector3().fromArray(D.source.addedWingBones[wingIndex].hinge),
       ),
     );
@@ -82,7 +82,7 @@ function wingSpan(THREE: Three, side: number): THREE.Vector3 {
 export function beetleFlightPose(
   THREE: Three,
   phase: number,
-  { euler }: Pick<CreatureHelpers, 'euler'> = BEETLE.helpers(THREE),
+  { euler }: Pick<CreatureHelpers, 'euler'> = BEETLE_CREATURE.helpers(THREE),
 ): CreaturePose {
   const flight = BEETLE_FLIGHT;
   const beat = TAU * flight.beats * phase; // wing stroke angle
@@ -122,7 +122,7 @@ export function beetleFlightPose(
   return pose;
 }
 
-export const BEETLE = defineCreature(D, {
+export const BEETLE_CREATURE = defineCreature(D, {
   name: 'scarabee',
   presentation,
   pose: beetleFlightPose,

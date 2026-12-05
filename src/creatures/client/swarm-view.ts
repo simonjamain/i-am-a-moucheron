@@ -21,7 +21,7 @@ import {
   type GameWorld,
 } from '../../engine/ecs/ecs.ts';
 import type { Three } from '../../common/types.ts';
-import type { MidgeBatch } from './midge-batch.ts';
+import type { MidgeBatch } from '../../elements/creatures/midge/client/midge-batch.view.ts';
 import type { WalkerBatch } from './walker-batch.ts';
 import type { FlyerBatch } from './flyer-batch.ts';
 import { insectScale } from '../insect-status.ts';
