@@ -51,7 +51,7 @@ en retard, voient la même nuée sans serveur temps réel dédié.
   clients). La correction est plafonnée et s'éteint aux extrémités du trajet.
 - **Terrestres** : le serveur simule leur position (une entité par insecte, `src/creatures/server/ground-walk.ts`, et la foule de
   `src/creatures/ground-crowd.ts`) ; `swarmFrame()` reprend cette pose autoritaire. Sans pose, le repli place les membres d'une meute en files côte à côte
-  (`GROUND_LANES`). Affichage côté client :
+  (`walker.lanes` de leur recette). Affichage côté client :
   [bestiaire](enemy-bestiary.md#mouvement-des-terrestres-côté-client).
 
 ## Réseau et rendu

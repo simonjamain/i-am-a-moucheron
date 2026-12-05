@@ -20,7 +20,7 @@ export interface XYZ {
 export type Three = typeof import('three/webgpu');
 
 /**
- * Enemy species keys, derived from the `SPECIES` registry of waves.ts (`keyof`), re-exported
+ * Enemy species keys, derived from the species recipes (`SPECIES_RECIPES`, src/creatures/species.ts), re-exported
  * here for convenience. Exhaustive tables typed `Record<EnemyType, …>` make tsc list every
  * place a new species must be added.
  */

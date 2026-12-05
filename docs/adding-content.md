@@ -9,28 +9,29 @@ Pour un modèle Meshy, suivre d'abord [le pipeline d'assets](asset-pipeline.md).
 
 Domaine partagé (serveur et client) :
 
-1. `src/waves/waves.ts` — profil dans `SPECIES` (`name`, `hp`, `size`, `speedMps`,
-   `color`, `ground` pour un marcheur, `offspringOnly` pour une progéniture,
-   `onDeath` pour une ponte, `powerFactor` en correction rare ; la puissance est
-   calculée, jamais saisie : [équilibrage](progression.md#unité-commune)) ; vague d'apparition dans
-   `ENEMY_UNLOCK_WAVE` (ordre des clés = ordre de tirage) ; coût du directeur
-   historique dans `LEGACY_COST` ; `GROUND_LANES` pour un marcheur.
-2. `EnemyType` est dérivé des clés de `SPECIES` (`keyof typeof SPECIES`, réexporté
-   par `src/common/types.ts`) : rien à recopier. Lancer `npm run typecheck` et compléter
+1. Recette `src/elements/creatures/<espèce>/<espèce>.recipe.ts`, inscrite dans
+   `SPECIES_RECIPES` (`src/creatures/species.ts`) sous sa clé de type :
+   - `species` : `name`, `hp`, `size`, `speedMps`, `color`, `ground` pour un marcheur,
+     `offspringOnly` pour une progéniture, `onDeath` pour une ponte, `powerFactor` en
+     correction rare ; la puissance est calculée, jamais saisie
+     ([équilibrage](progression.md#unité-commune)) ;
+   - `walker` pour un marcheur : gabarit (`body`), dégâts contre une barricade
+     (`attackDamage`), files côte à côte (`lanes`).
+2. `src/waves/waves.ts` — vague d'apparition dans `ENEMY_UNLOCK_WAVE` (ordre des clés = ordre
+   de tirage) ; coût du directeur historique dans `LEGACY_COST`. `EnemyType` est dérivé des
+   clés de `SPECIES_RECIPES` (réexporté par `src/common/types.ts`) : rien à recopier. Lancer `npm run typecheck` et compléter
    chaque table `Record<EnemyType, …>` que `tsc` signale.
 3. `src/common/scale.ts` — facteur de taille dans `ENEMY_SIZE_FACTORS` (rendu et collisions).
 4. `src/waves/server/wave-preparation.ts` — taille de meute dans `PACKS` (espèce tirée).
-5. `src/creatures/ground-creatures.ts` — gabarit `GROUND_BODY_SIZES` (marcheur) et, s'il
-   attaque, `GROUND_ATTACK_DAMAGE`.
 
 Rendu et interface :
 
-6. Modèle : `src/creatures/client/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
+5. Modèle : `src/creatures/client/<espèce>-model.ts` (+ `-data.ts` généré), puis entrée dans
    `WALKERS` (`src/creatures/client/walker-batch.ts`) ou `FLYERS` (`src/creatures/client/flyer-batch.ts`).
-7. `src/waves/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
+6. `src/waves/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
    `src/waves/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
-8. Vérifier les cas particuliers par nom d'espèce : `grep -n "'midge'\|'spiderling'" src server`.
-9. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
+7. Vérifier les cas particuliers par nom d'espèce : `grep -n "'midge'\|'spiderling'" src server`.
+8. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
 
 ## Nouveau véhicule
 

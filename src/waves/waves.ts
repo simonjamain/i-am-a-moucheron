@@ -1,6 +1,8 @@
 import { MAP, INSECT_SCALE, enemySizeFactor, GROUND_FOOT_DEPTH } from '../common/scale.ts';
 import type { Balance } from '../common/balance.ts';
 import { powerTable } from '../creatures/enemy-power.ts';
+import { SPECIES_RECIPES, WALKER_TRAITS } from '../creatures/species.ts';
+import type { SpeciesType } from '../creatures/species.ts';
 import { enemyRoutePosition, routeDuration } from './routes.ts';
 import type { RouteEnemy } from './routes.ts';
 import type { PowerStats } from '../creatures/enemy-power.ts';
@@ -72,80 +74,12 @@ interface SwarmSample extends SwarmPose {
   authoritative?: boolean;
 }
 
-const SPECIES = {
-  ant: {
-    name: 'Fourmi',
-    hp: 100,
-    size: 0.8,
-    speedMps: 0.085,
-    color: '#6e4432',
-    ground: true,
-  },
-  roach: {
-    name: 'Cafard',
-    hp: 400,
-    size: 1.2,
-    speedMps: 0.0625,
-    color: '#a36f42',
-    ground: true,
-  },
-  midge: {
-    name: 'Moucheron',
-    hp: 100,
-    size: 1,
-    speedMps: 0.11,
-    color: '#bfb36c',
-  },
-  guard: {
-    name: 'Abeille',
-    hp: 600,
-    size: 1.4,
-    speedMps: 0.0875,
-    color: '#729d8b',
-  },
-  mosquito: {
-    name: 'Moustique',
-    hp: 150,
-    size: 0.58,
-    speedMps: 0.115,
-    color: '#6b807e',
-  },
-  rat: {
-    name: 'Rat',
-    hp: 10000,
-    size: 4,
-    speedMps: 0.08075,
-    color: '#86705c',
-    ground: true,
-  },
-  spider: {
-    name: 'Araignée pondeuse',
-    hp: 1200,
-    size: 2.3,
-    speedMps: 0.055,
-    color: '#453b35',
-    ground: true,
-    onDeath: { spawn: 'spiderling', count: 100 },
-  },
-  spiderling: {
-    name: 'Bébé araignée',
-    hp: 10,
-    size: 0.3,
-    speedMps: 0.075,
-    color: '#51463d',
-    ground: true,
-    offspringOnly: true,
-  },
-  brute: {
-    name: 'Scarabée',
-    hp: 1500,
-    size: 1.9,
-    speedMps: 0.07,
-    color: '#d0a14b',
-  },
-} satisfies Record<string, SpeciesStats>;
-/** Species keys, derived from the registry: adding a species widens every `Record<EnemyType, …>`. */
-export type EnemyType = keyof typeof SPECIES;
+// The statistics of each species, from its recipe (src/creatures/species.ts).
+const SPECIES = Object.fromEntries(
+  Object.entries(SPECIES_RECIPES).map(([type, recipe]) => [type, recipe.species]),
+) as Record<SpeciesType, SpeciesStats>;
+/** Species keys, derived from the recipes: adding a species widens every `Record<EnemyType, …>`. */
+export type EnemyType = SpeciesType;
 // `power` is computed from the statistics (src/creatures/enemy-power.ts), never typed in.
 // It is the only measure of an enemy: wave budget, soul reward, bin damage.
 export const ENEMY_POWER = powerTable(SPECIES);
@@ -469,13 +403,6 @@ export function swarmSpread(enemy: { ground?: boolean; swarmSize?: number }): nu
 // path, so that members leaving the same portal never stand on one another.
 // Display and hit position only: the simulated path is unchanged. Ribbons stay
 // narrower than the 2.5 cm route clearance around furniture.
-export const GROUND_LANES: Readonly<Partial<Record<EnemyType, number>>> = Object.freeze({
-  ant: 6,
-  spiderling: 8,
-  roach: 3,
-  spider: 2,
-  rat: 2,
-});
 /** Fields read by the lane helpers (a roster entry or a debug placement). */
 export interface LaneEnemy extends RouteEnemy {
   type: string;
@@ -484,7 +411,7 @@ export interface LaneEnemy extends RouteEnemy {
   branch?: number;
 }
 function groundLaneGeometry(enemy: LaneEnemy): { lanes: number; spacing: number; offset: number } {
-  const lanes = GROUND_LANES[enemy.type as EnemyType] || 1,
+  const lanes = WALKER_TRAITS[enemy.type as EnemyType]?.lanes || 1,
     id = enemy.id ?? 0,
     radius = INSECT_SCALE * (enemy.size ?? 1) * enemySizeFactor(enemy.type) * 0.9,
     spacing = radius * 1.2,

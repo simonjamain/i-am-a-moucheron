@@ -96,13 +96,14 @@ travaillent de façon cadrée.
      et ses données Meshy (`move-files.mjs` déplace les fichiers en suivant leurs imports) ; une
      recette par défense (DCA fixes, canon antichar, tourelles automatiques), que `FIXED_DCA`,
      `FORTIFICATIONS` et `TURRET_SPECS` assemblent, avec son modèle 3D et ses données (les
-     trois DCA fixes partagent leur assemblage, `flak-model.ts`) ;
+     trois DCA fixes partagent leur assemblage, `flak-model.ts`) ; une recette par espèce
+     d'insecte (statistiques, traits de marcheur), que `SPECIES_RECIPES` assemble ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
      qui remplace les tables par type (`control-hints.ts`, `equipment-panels.ts`,
      `station-panels.ts`, `chase-camera.ts`, `crew-posts.ts`) ;
    - les recettes des éléments remplacent les tables de contenu (`VEHICLES`, `MAGAZINES`,
-     `GROUND_BUILDS`, espèces d'insectes) ;
+     `GROUND_BUILDS`) ;
    - un dossier de domaine vidé est supprimé.
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,

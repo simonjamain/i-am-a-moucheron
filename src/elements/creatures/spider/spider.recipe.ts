@@ -1,0 +1,14 @@
+import type { SpeciesRecipe } from '../../../creatures/species.ts';
+
+export const SPIDER = Object.freeze({
+  species: {
+    name: 'Araignée pondeuse',
+    hp: 1200,
+    size: 2.3,
+    speedMps: 0.055,
+    color: '#453b35',
+    ground: true,
+    onDeath: { spawn: 'spiderling', count: 100 },
+  },
+  walker: { body: 'medium', attackDamage: 10, lanes: 2 },
+} satisfies SpeciesRecipe);
