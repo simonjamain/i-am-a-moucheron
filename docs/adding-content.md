@@ -51,8 +51,9 @@ sans liste de types à recopier ailleurs.
 3. `src/economy/shop-catalog.ts` — colonne dans `SHOP_CATEGORIES`.
 4. `src/economy/client/contracts.ts` — contrats d'embarquement de chaque siège (`contractKey`,
    tableau des rôles pour les sièges spécifiques).
-5. Armes et réserves : `src/combat/armament.ts` (nouvelle arme lourde : entrée `HEAVY`, forme
-   `HeavyWeapon`), `src/economy/logistics.ts`, `src/combat/ordnance.ts`.
+5. Armes et réserves : `src/combat/armament.ts` (magasins de l'engin : entrée de `MAGAZINES`,
+   que le typage rend obligatoire ; nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
+   `src/combat/ordnance.ts`.
 6. Rendu et HUD : `src/vehicles/client/vehicle-models.ts` (modèle, une fabrique par type), `src/app/client/hud.ts`, `src/economy/client/shop-thumbs.ts` ;
    postes visables de chaque siège dans `src/vehicles/seat-posts.ts` (un poste par siège).
 7. Autorité : la méthode de domaine du serveur (`src/combat/server/combat-methods.ts`,

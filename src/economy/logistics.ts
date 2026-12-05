@@ -1,10 +1,6 @@
-import { VEHICLES, pilotFireInterval, isRotorcraft, isBomber } from '../vehicles/fleet.ts';
-import { TANK_MG } from '../combat/armament.ts';
-import type { VehicleProfile } from '../vehicles/fleet.ts';
+import { isRotorcraft } from '../vehicles/fleet.ts';
+import { magazine, magazinesOf } from '../combat/armament.ts';
 import type { Vec3Like } from '../common/types.ts';
-
-const PROFILES: Readonly<Record<string, VehicleProfile | undefined>> = VEHICLES;
-const TANK_MG_BY_SEAT: Readonly<Record<string, { interval: number } | undefined>> = TANK_MG;
 
 /** Room balance multipliers read by the supply rules. */
 export interface SupplyBalance {
@@ -41,46 +37,20 @@ export const SERVICE_SECONDS = 10;
 // sphere around the vehicle. Fixed refuel stations use the same reach.
 export const CASTOR_SERVICE_RADIUS = 0.5;
 export const SERVICE_RADIUS = CASTOR_SERVICE_RADIUS;
+/** Rounds of the magazine `key` of a vehicle type when full (src/combat/armament.ts). */
 export function ammoCapacity(
   type: string,
-  seat: string,
+  key: string,
   balance: SupplyBalance | null = null,
 ): number {
-  if (balance) return Math.round(ammoCapacity(type, seat) * balance.ammo);
-  if (type === 'helicopter')
-    return seat === 'rocket' ? 30 : seat === 'missile' ? 10 : seat === 'copilot' ? 1000 : 0;
-  if (type === 'castor') return seat === 'pilot' ? 500 : 0;
-  if (type === 'flyingcastor') return 0; // unarmed
-  if (type === 'flaktruck') return seat === 'proximity' ? 100 : 0;
-  if (type === 'tank')
-    return seat === 'he' || seat === 'ap'
-      ? 30
-      : TANK_MG_BY_SEAT[seat]
-        ? Math.round(90 / TANK_MG_BY_SEAT[seat].interval)
-        : 0;
-  if (seat === 'bomb')
-    return type === 'bomber' ? 30 : type === 'medbomber' ? 50 : type === 'interceptor' ? 6 : 0;
-  if (type === 'spitfire' && seat === 'pilot') return 1000;
-  if (!PROFILES[type]?.seats.includes(seat as VehicleProfile['seats'][number])) return 0;
-  return isBomber(type) && seat === 'pilot'
-    ? 0
-    : Math.round(60 / (seat === 'pilot' ? pilotFireInterval(type) : 0.09));
+  const rounds = magazine(type, key)?.rounds ?? 0;
+  return balance ? Math.round(rounds * balance.ammo) : rounds;
 }
+/** A full load of every magazine of a vehicle type. */
 export function fullAmmo(type: string, balance: SupplyBalance | null = null): AmmoLoad {
-  const keys: readonly string[] =
-    type === 'helicopter'
-      ? ['rocket', 'missile', 'copilot']
-      : type === 'flaktruck'
-        ? ['proximity']
-        : type === 'flyingcastor'
-          ? []
-          : type === 'tank'
-            ? ['pilot', 'top', 'coax', 'he', 'ap']
-            : [
-                ...PROFILES[type]!.seats,
-                ...(['interceptor', 'bomber', 'medbomber'].includes(type) ? ['bomb'] : []),
-              ];
-  return Object.fromEntries(keys.map((key) => [key, ammoCapacity(type, key, balance)]));
+  return Object.fromEntries(
+    Object.keys(magazinesOf(type)).map((key) => [key, ammoCapacity(type, key, balance)]),
+  );
 }
 export function inRadarCoverage(
   position: { x: number; z: number },

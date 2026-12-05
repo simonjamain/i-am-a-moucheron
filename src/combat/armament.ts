@@ -1,6 +1,7 @@
 import { MAP } from '../common/scale.ts';
 import { PROJECTILES, type ProjectileId } from './projectiles.ts';
-import { isBomber } from '../vehicles/fleet.ts';
+import { pilotFireInterval, type SeatName, type VehicleType } from '../vehicles/fleet.ts';
+import { HELI } from '../vehicles/helicopter.ts';
 /** A heavy (explosive or armour-piercing) weapon; distances in map units. */
 export interface HeavyWeapon {
   interval: number;
@@ -76,19 +77,82 @@ export function heavyDamage(weapon: string, distance: number, bonus = 1, radiusF
       )
     : 0;
 }
-export function canUseWeapon(type: string, seat: string, key: string): boolean {
-  if (type === 'flyingcastor') return false; // unarmed transport
-  return type === 'helicopter'
-    ? seat === 'pilot'
-      ? key === 'rocket'
-      : seat === 'copilot' && ['copilot', 'missile'].includes(key)
-    : type === 'flaktruck'
-      ? seat === 'cannon' && key === 'proximity'
-      : type === 'tank'
-        ? seat === 'cannon'
-          ? ['coax', 'he', 'ap'].includes(key)
-          : key === seat
-        : key === 'bomb'
-          ? seat === 'pilot' && ['interceptor', 'bomber', 'medbomber'].includes(type)
-          : key === seat && !(isBomber(type) && seat === 'pilot');
+/**
+ * A vehicle's magazine: the seat that fires it and its rounds when full, before the room's
+ * balance. A machine gun gives its rate (`intervalSeconds`) and is what its seat's trigger fires;
+ * `trigger` marks a heavy weapon fired by the trigger (the helicopter's rockets, the flak shell).
+ */
+export interface Magazine {
+  readonly seat: SeatName;
+  readonly rounds: number;
+  readonly intervalSeconds?: number;
+  readonly trigger?: true;
+}
+const GUNNER_INTERVAL_SECONDS = 0.09;
+/** A machine gun holding `firingSeconds` of continuous fire. */
+const machineGun = (seat: SeatName, intervalSeconds: number, firingSeconds = 60): Magazine => ({
+  seat,
+  rounds: Math.round(firingSeconds / intervalSeconds),
+  intervalSeconds,
+});
+const noseGun = (type: VehicleType): Magazine => machineGun('pilot', pilotFireInterval(type));
+const gunner = (seat: SeatName): Magazine => machineGun(seat, GUNNER_INTERVAL_SECONDS);
+/** The tank's machine guns hold 90 s of fire. */
+const tankGun = (seat: SeatName, gun: keyof typeof TANK_MG): Magazine =>
+  machineGun(seat, TANK_MG[gun].interval, 90);
+
+/** Every vehicle's magazines, by supply key: what each seat fires and what a full load holds. */
+export const MAGAZINES: Readonly<Record<VehicleType, Readonly<Record<string, Magazine>>>> = {
+  fighter: { pilot: noseGun('fighter') },
+  lightfighter: { pilot: noseGun('lightfighter') },
+  interceptor: { pilot: noseGun('interceptor'), bomb: { seat: 'pilot', rounds: 6 } },
+  spitfire: { pilot: { ...noseGun('spitfire'), rounds: 1000 } },
+  bomber: { dorsal: gunner('dorsal'), bomb: { seat: 'pilot', rounds: 30 } },
+  medbomber: {
+    dorsal: gunner('dorsal'),
+    tail: gunner('tail'),
+    ventral: gunner('ventral'),
+    bomb: { seat: 'pilot', rounds: 50 },
+  },
+  tank: {
+    pilot: tankGun('pilot', 'pilot'),
+    top: tankGun('top', 'top'),
+    coax: tankGun('cannon', 'coax'),
+    he: { seat: 'cannon', rounds: 30 },
+    ap: { seat: 'cannon', rounds: 30 },
+  },
+  helicopter: {
+    rocket: { seat: 'pilot', rounds: 30, trigger: true },
+    missile: { seat: 'copilot', rounds: 10 },
+    copilot: { seat: 'copilot', rounds: 1000, intervalSeconds: HELI.gunInterval },
+  },
+  flaktruck: { proximity: { seat: 'cannon', rounds: 100, trigger: true } },
+  castor: { pilot: { seat: 'pilot', rounds: 500, intervalSeconds: 0.16 } },
+  // An unarmed transport.
+  flyingcastor: {},
+};
+const MAGAZINES_BY_TYPE: Readonly<
+  Record<string, Readonly<Record<string, Magazine | undefined>> | undefined>
+> = MAGAZINES;
+
+/** The magazines of a vehicle type (none for an unknown one). */
+export const magazinesOf = (type: string): Readonly<Record<string, Magazine | undefined>> =>
+  MAGAZINES_BY_TYPE[type] ?? {};
+
+/** The magazine `key` of a vehicle type, if it has one. */
+export const magazine = (type: string, key: string): Magazine | undefined =>
+  Object.hasOwn(magazinesOf(type), key) ? magazinesOf(type)[key] : undefined;
+
+/** Whether `seat` fires the weapon of the magazine `key`. */
+export const canUseWeapon = (type: string, seat: string, key: string): boolean =>
+  magazine(type, key)?.seat === seat;
+
+/** The supply key the seat's trigger fires: its machine gun, else its trigger weapon ('' if none). */
+export function triggerMagazine(type: string, seat: string): string {
+  const magazines = Object.entries(magazinesOf(type));
+  const fired = (match: (load: Magazine) => boolean) =>
+    magazines.find(([, load]) => load?.seat === seat && match(load))?.[0];
+  return (
+    fired((load) => load.intervalSeconds !== undefined) ?? fired((load) => !!load.trigger) ?? ''
+  );
 }
