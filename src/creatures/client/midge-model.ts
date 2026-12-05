@@ -159,12 +159,13 @@ export const MIDGE = defineCreature(D, {
 // One rigged midge (SkinnedMesh): corpses, previews and non-WebGL fallback.
 // `pose(t)` applies the flight cycle at loop phase t.
 export interface MidgeRig extends CreatureRig {
-  animate(ms: number, phase?: number): CreatureRig;
+  animate(milliseconds: number, phase?: number): CreatureRig;
 }
 export function createMidgeRig(THREE: Three, material?: THREE.Material | null): MidgeRig {
   const rig = MIDGE.createRig(THREE, material) as MidgeRig;
   // Flight cycle at time `ms` for a midge whose roster phase is in radians.
-  rig.animate = (ms: number, phase = 0) => rig.pose(ms / 1000 / MIDGE_FLIGHT.loop + phase / TAU);
+  rig.animate = (milliseconds: number, phase = 0) =>
+    rig.pose(milliseconds / 1000 / MIDGE_FLIGHT.loop + phase / TAU);
   return rig;
 }
 

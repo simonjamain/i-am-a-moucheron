@@ -76,7 +76,7 @@ dès que le monde du décor existe.
   constructions, triangles du décor). Il glisse le long des murs, monte les marches
   de 0,15 unité d'acteur et reste collé au sol en descendant ; il garde un mince jeu
   de contact (0,005 unité d'acteur) devant un mur. Gravité, saut et parachute restent
-  les règles de `field-physics.ts`.
+  les règles de `walker-fall.ts` (`src/characters/`).
 - **Engins Rapier** (avions, hélicoptères, char, camion, Castor) :
   `PhysicsWorld.useDecor` copie les triangles dans le monde de l'engin et en retire
   les boîtes des meubles.

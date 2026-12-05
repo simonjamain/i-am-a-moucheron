@@ -52,12 +52,12 @@ export function createInsectModels(THREE: Three, scene: THREE.Object3D) {
       // Rigged Meshy flyers (corpses, purgatory souls, non-WebGL fallback).
       // Living WebGL flyers are drawn by FlyerBatch; hits use the ellipsoid.
       const flyer = FLYERS[type as FlyerType];
-      const rig: CreatureRig & { animate?: (ms: number, phase?: number) => CreatureRig } =
+      const rig: CreatureRig & { animate?: (milliseconds: number, phase?: number) => CreatureRig } =
         flyer.creature.createRig(THREE);
       rig.mesh.castShadow = true;
       // Flight cycle at time `ms` for a flyer whose roster phase is in radians.
-      rig.animate = (ms: number, phase = 0) =>
-        rig.pose(ms / 1000 / flyer.flight.loop + phase / TAU);
+      rig.animate = (milliseconds: number, phase = 0) =>
+        rig.pose(milliseconds / 1000 / flyer.flight.loop + phase / TAU);
       model.add(rig.container);
       model.userData = {
         enemyType: type,

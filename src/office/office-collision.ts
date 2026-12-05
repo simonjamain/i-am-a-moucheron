@@ -7,7 +7,7 @@
 import type { Collider as RapierCollider, World } from '@dimforge/rapier3d-compat';
 import { modelBoxes, ROD, type OfficeModel, type Prop } from './office-props.ts';
 import { toPhysics, toWorld, type Rapier } from '../engine/physics/physics-world.ts';
-import type { FootprintQuery } from '../economy/equipment.ts';
+import type { FootprintQuery } from '../engine/physics/solid-query.ts';
 import { decodeArray } from '../engine/render/encoded-arrays.ts';
 
 // Placement support on the decor (metres): rays start SUPPORT_RISE above the

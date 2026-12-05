@@ -339,14 +339,14 @@ function roomShell(
       yaw: FACE.north,
       ghost: true,
     });
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1])
+  for (const signX of [-1, 1])
+    for (const signZ of [-1, 1])
       props.push({
         model: 'Wall_Corner',
-        x: sx * (halfWidth + WALL_BODY),
+        x: signX * (halfWidth + WALL_BODY),
         y: 0,
-        z: sz * (halfDepth + WALL_BODY),
-        yaw: sz < 0 ? 0 : Math.PI,
+        z: signZ * (halfDepth + WALL_BODY),
+        yaw: signZ < 0 ? 0 : Math.PI,
         ghost: true,
       });
   if (door) {

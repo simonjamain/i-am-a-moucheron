@@ -9,7 +9,7 @@
 // realm a tag (`OnDeck`, `InPurgatory`). `Walker` gives each its `WalkBody`, which is what the
 // walker is (never changes) and reads and writes its columns.
 import { MAP } from '../common/scale.ts';
-import { WALKER_FREEFALL_SPEED } from '../engine/physics/field-physics.ts';
+import { WALKER_FREEFALL_SPEED } from '../characters/walker-fall.ts';
 import {
   Refs,
   attach,
@@ -55,7 +55,7 @@ export const Walking = defineComponent('Walking', {
   inputZ: Float64Array,
   /** When its input was last given (ms). */
   inputAt: Float64Array,
-  /** How far its parachute is open (0 to 1, src/engine/physics/field-physics.ts). */
+  /** How far its parachute is open (0 to 1, src/characters/walker-fall.ts). */
   canopyInflation: Float64Array,
   // Queue state relayed with the motion (purgatory-queue.ts).
   queueTicket: Float64Array,
@@ -346,7 +346,7 @@ export interface WalkRules {
     arena: Arena,
     bodies: readonly WalkBody[],
     now: number,
-    ms: number,
+    milliseconds: number,
     owned: (body: WalkBody) => boolean,
   ): void;
 }
@@ -657,9 +657,9 @@ export function advanceArena(
   const end = arena.time + elapsed;
   const bodies = walkersOf(world, rules.realm);
   while (arena.time < end - 0.001) {
-    const ms = Math.min(STEP * 1000, end - arena.time),
-      deltaSeconds = ms / 1000,
-      now = arena.time + ms;
+    const milliseconds = Math.min(STEP * 1000, end - arena.time),
+      deltaSeconds = milliseconds / 1000,
+      now = arena.time + milliseconds;
     const intents = rules.steer?.(bodies);
     for (const body of bodies) {
       if (body.gone || body.fixed || !owned(body)) continue;
@@ -719,7 +719,7 @@ export function advanceArena(
         }
       }
     }
-    rules.afterStep?.(arena, bodies, now, ms, owned);
+    rules.afterStep?.(arena, bodies, now, milliseconds, owned);
     arena.time = now;
   }
   // Do not fast-forward through long unattended periods or apply ancient movement inputs.

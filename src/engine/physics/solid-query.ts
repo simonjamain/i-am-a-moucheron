@@ -1,7 +1,5 @@
 import type { Collider as RapierCollider } from '@dimforge/rapier3d-compat';
 import { PhysicsWorld, toPhysics, toWorld, type Rapier, type Solid } from './physics-world.ts';
-import type { DecorCollision } from '../../office/office-collision.ts';
-import type { FootprintQuery } from '../../economy/equipment.ts';
 
 /** Nearest solid met by a ray: distance in game metres and the unit surface normal facing the ray. */
 export interface SolidHit {
@@ -12,9 +10,37 @@ export interface SolidHit {
 /** What the code that only reads the solids needs from a SolidQuery. */
 export type SolidProbe = Pick<SolidQuery, 'hit' | 'segment' | 'nearest' | 'surfaceBelow'>;
 
-/** The props' collision world as a SolidQuery sees it. */
-export type DecorProbe = Pick<DecorCollision, 'raycast' | 'nearest'> &
-  Partial<Pick<DecorCollision, 'surface' | 'clear'>>;
+/** Footprint of a placement: centre, yaw, local half sizes and headroom (metres). */
+export interface FootprintQuery {
+  x: number;
+  y: number;
+  z: number;
+  angle: number;
+  rx: number;
+  rz: number;
+  height: number;
+  /**
+   * Vehicles rest on uneven decor (keys, fan blades, books): the support is the
+   * highest contact under the hull and the headroom starts a little above it.
+   */
+  rugged?: boolean;
+}
+
+/** The props' collision world as a SolidQuery sees it (the office's, office-collision.ts). */
+export interface DecorProbe {
+  /** Closest hit of a ray (unit direction) within `far`, or null. */
+  raycast(
+    origin: readonly number[],
+    direction: readonly number[],
+    far?: number,
+  ): { distance: number; normal: readonly number[] } | null;
+  /** Closest point of the props within `radius` of a point, or null. */
+  nearest(point: readonly number[], radius?: number): { distance: number } | null;
+  /** Height of the flat top carrying the footprint, or null. */
+  surface?(footprint: FootprintQuery): number | null;
+  /** True when nothing stands in the headroom above `y`. */
+  clear?(footprint: FootprintQuery, y: number): boolean;
+}
 
 /**
  * Ray queries against the game's box solids (shell, floor, constructions, vehicles' vacant

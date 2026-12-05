@@ -18,7 +18,11 @@ const TYPES: Record<string, string> = {
 const typeOf = (path: string): string =>
   TYPES[path.slice(path.lastIndexOf('.'))] ?? 'application/octet-stream';
 
-export type ServeClient = (req: IncomingMessage, res: ServerResponse, path: string) => void;
+export type ServeClient = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  path: string,
+) => void;
 
 /** Reads `dist/` once into memory; hashed files under `/assets/` are cached forever. */
 function fromDist(): ServeClient {
@@ -32,21 +36,21 @@ function fromDist(): ServeClient {
   };
   if (existsSync(DIST)) walk(DIST);
   const index = files.get('/index.html')?.toString('utf8');
-  return (req, res, path) => {
+  return (request, response, path) => {
     const body = path === '/' || path === '/index.html' ? index : files.get(path);
     if (body === undefined) {
-      res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
-      return void res.end(
+      response.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
+      return void response.end(
         JSON.stringify({ error: index ? 'Introuvable.' : 'Client non construit.' }),
       );
     }
-    res.writeHead(200, {
+    response.writeHead(200, {
       'content-type': typeOf(path === '/' ? '/index.html' : path),
       'cache-control': path.startsWith('/assets/')
         ? 'public,max-age=31536000,immutable'
         : 'no-cache',
     });
-    res.end(req.method === 'HEAD' ? undefined : body);
+    response.end(request.method === 'HEAD' ? undefined : body);
   };
 }
 
@@ -57,18 +61,18 @@ async function fromVite(): Promise<ServeClient> {
     server: { middlewareMode: true, hmr: { port: 24678 } },
     appType: 'custom',
   });
-  return (req, res, path) => {
-    if (path !== '/' && path !== '/index.html') return vite.middlewares(req, res);
+  return (request, response, path) => {
+    if (path !== '/' && path !== '/index.html') return vite.middlewares(request, response);
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
     vite
       .transformIndexHtml(path, html)
       .then((page) => {
-        res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
-        res.end(page);
+        response.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
+        response.end(page);
       })
       .catch((error: Error) => {
-        res.writeHead(500);
-        res.end(error.message);
+        response.writeHead(500);
+        response.end(error.message);
       });
   };
 }
@@ -76,5 +80,5 @@ async function fromVite(): Promise<ServeClient> {
 export function clientAssets(dev: boolean): ServeClient {
   if (!dev) return fromDist();
   const ready = fromVite();
-  return (req, res, path) => void ready.then((serve) => serve(req, res, path));
+  return (request, response, path) => void ready.then((serve) => serve(request, response, path));
 }

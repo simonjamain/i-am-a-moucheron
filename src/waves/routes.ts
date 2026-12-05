@@ -165,15 +165,15 @@ export function enemyRoute(enemy: RouteEnemy): EnemyRoute {
 export function enemyRoutePosition(enemy: RouteEnemy, progress: number): RoutePoint {
   const route = enemyRoute(enemy),
     distance = Math.max(0, Math.min(1, progress)) * route.length;
-  let lo = 1,
-    hi = route.samples.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (route.samples[mid].distance < distance) lo = mid + 1;
-    else hi = mid;
+  let low = 1,
+    high = route.samples.length - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (route.samples[middle].distance < distance) low = middle + 1;
+    else high = middle;
   }
-  const before = route.samples[lo - 1],
-    after = route.samples[lo],
+  const before = route.samples[low - 1],
+    after = route.samples[low],
     fraction = (distance - before.distance) / Math.max(1e-12, after.distance - before.distance);
   return lerp(before.p, after.p, fraction);
 }

@@ -36,7 +36,7 @@ import { GROUND_VIEW_DISTANCE } from '../../player/personal-aim.ts';
 import { flightClickAction } from '../../vehicles/mouse-flight.ts';
 import { fuseRange } from '../../combat/combat.ts';
 import { gameKey } from '../../common/control-focus.ts';
-import { jumpWalker } from '../../engine/physics/field-physics.ts';
+import { jumpWalker } from '../../characters/walker-fall.ts';
 import { lookDelta } from '../../common/control-focus.ts';
 import { lookScale } from '../../common/control-focus.ts';
 import { moveTopCursor } from '../../vehicles/castor-top-view.ts';

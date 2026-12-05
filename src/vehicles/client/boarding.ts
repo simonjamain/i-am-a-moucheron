@@ -381,13 +381,15 @@ export function createBoarding(ctx: BoardingContext) {
       : direction;
   }
   // Player-facing names: only real DCA posts are called DCA.
-  function stationLabel(st: EquipmentStation | null | undefined) {
-    if (!st) return 'Poste';
-    return isFixedDca(st.kind)
-      ? SHOP[st.kind as keyof typeof SHOP].name
-      : st.kind === 'antitank'
+  function stationLabel(station: EquipmentStation | null | undefined) {
+    if (!station) return 'Poste';
+    return isFixedDca(station.kind)
+      ? SHOP[station.kind as keyof typeof SHOP].name
+      : station.kind === 'antitank'
         ? 'Canon lourd anti-matériel'
-        : st.name || FORTIFICATIONS[st.kind as keyof typeof FORTIFICATIONS]?.name || 'Poste';
+        : station.name ||
+          FORTIFICATIONS[station.kind as keyof typeof FORTIFICATIONS]?.name ||
+          'Poste';
   }
   async function vehicleAction(path: string, extra: object = {}) {
     if (ctx.vehicleBusy || ctx.localPlayer.respawnAt) return;
@@ -534,11 +536,11 @@ export function createBoarding(ctx: BoardingContext) {
     ctx.camera.updateMatrixWorld();
   }
   /** Station (fixed defence or bed) usable from where the player stands. */
-  function usableStation(st: EquipmentStation, position: XYZ, body: { grounded?: boolean }) {
-    if (st.kind === 'bed') return !!body.grounded && bedAccess(position, st);
+  function usableStation(station: EquipmentStation, position: XYZ, body: { grounded?: boolean }) {
+    if (station.kind === 'bed') return !!body.grounded && bedAccess(position, station);
     return (
-      (isFixedDca(st.kind) || (isFortification(st.kind) && (st.hp ?? 0) > 0)) &&
-      stationAccess(position, st)
+      (isFixedDca(station.kind) || (isFortification(station.kind) && (station.hp ?? 0) > 0)) &&
+      stationAccess(position, station)
     );
   }
   /** Aiming sphere of an installation, in world space (its bounding sphere, tightened). */
@@ -573,10 +575,10 @@ export function createBoarding(ctx: BoardingContext) {
       return ctx.upgradeUI.opened;
     }
     if (aimed.station !== undefined) {
-      const st = ctx.stations[aimed.station];
-      if (!st) return false;
-      if (st.kind === 'bed') {
-        ctx.bedUI.open(st, pilotOf(ctx.snap, ctx.id));
+      const station = ctx.stations[aimed.station];
+      if (!station) return false;
+      if (station.kind === 'bed') {
+        ctx.bedUI.open(station, pilotOf(ctx.snap, ctx.id));
         return true;
       }
       if (

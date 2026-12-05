@@ -618,13 +618,13 @@ export class GroundDefenseUI {
         : `${this.anchor ? 'Clic pour terminer' : groundBuild(this.mode)?.traced ? 'Clic pour commencer' : 'Clic'} · ${this.mode === 'repair' ? 'Réparer' : this.mode === 'remove' ? 'Enlever' : 'Poser'} · ${candidate.price} $ · Échap : quitter`);
     this.status.disabled = !!candidate.error || this.busy;
     if (!candidate.center) return;
-    const cmd = candidate.command as PreviewCommand | undefined;
-    const target = (cmd?.id &&
-      snap!.groundDefense.structures.find((structure) => structure.id === cmd.id)) as
+    const command = candidate.command as PreviewCommand | undefined;
+    const target = (command?.id &&
+      snap!.groundDefense.structures.find((structure) => structure.id === command.id)) as
       GroundStructure | undefined;
     const kind = target?.kind || this.mode;
     if (['repair', 'remove'].includes(kind)) return;
-    const shape = target || cmd;
+    const shape = target || command;
     const shapeStart = shape?.a || candidate.center!;
     const shapeEnd =
       shape?.b || (groundBuild(kind)?.traced ? [shapeStart[0] + 0.024, shapeStart[1]] : null);
@@ -700,12 +700,12 @@ export class GroundDefenseUI {
     line.position.set(builder.x, builder.y, builder.z);
     line.scale.set(1, Math.max(1e-4, builder.y - candidate.landingY!), 1);
     line.visible = builder.y > candidate.landingY!;
-    const cmd = candidate.command as PreviewCommand | undefined;
-    if (cmd?.action !== 'build') return;
-    const shape = GroundDefenseUI.shapeOf(cmd as CommandShape);
+    const command = candidate.command as PreviewCommand | undefined;
+    if (command?.action !== 'build') return;
+    const shape = GroundDefenseUI.shapeOf(command as CommandShape);
     this.previewModel.show(
-      'air:' + cmd.kind + ':' + shape.length.toFixed(4),
-      () => this.modelOf(cmd.kind!, shape.length),
+      'air:' + command.kind + ':' + shape.length.toFixed(4),
+      () => this.modelOf(command.kind!, shape.length),
       { x: shape.position[0], y: candidate.landingY!, z: shape.position[1], angle: shape.angle },
       !candidate.error,
     );
