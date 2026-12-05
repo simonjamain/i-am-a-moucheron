@@ -116,8 +116,9 @@ libre. `ControlFocus` (`src/common/control-focus.ts`) porte ce cycle.
 `controlHintItems()` (`src/app/client/live-hud.ts`) est la source unique de l’aide affichée en
 bas à gauche (`#commandHelp`). `client.ts` lui transmet véhicule et siège, poste
 fixe occupé, état à pied, en chute, en observation ou dans le ciel, disponibilité
-de la construction, roue ouverte et outil actif. Chaque contexte ne liste que les
-entrées réellement routées ; postes fixes et véhicules terrestres n’affichent ni
+de la construction, roue ouverte et outil actif. L'aide de chaque engin, par place, vient
+d'une table par type (`vehicleHints`, `src/vehicles/client/control-hints.ts`). Chaque contexte
+ne liste que les entrées réellement routées ; postes fixes et véhicules terrestres n’affichent ni
 parachute ni saut.
 
 ## Réglages personnels des avions
