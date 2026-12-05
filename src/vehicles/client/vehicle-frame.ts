@@ -57,6 +57,7 @@ import { spreadDirection } from '../../combat/combat.ts';
 import { stepHeliAim } from '../helicopter.ts';
 import { tankSight } from '../tank-view.ts';
 import { pilotOf } from '../../player/pilot.ts';
+import { mannedPost } from '../../defenses/client/manned-posts.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface VehicleFrameContext {
@@ -188,7 +189,8 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       .$('flakControls')
       .classList.toggle(
         'hidden',
-        ctx.localPlayer.turret < 0 || ctx.stations[ctx.localPlayer.turret]?.kind !== 'dca',
+        ctx.localPlayer.turret < 0 ||
+          !mannedPost(ctx.stations[ctx.localPlayer.turret]?.kind).timeFuse,
       );
     ctx.$('fuseDistance').textContent =
       formatDistance(MAP.metres(rangeReadout(ctx.localPlayer.flakRange).metres)) +
@@ -200,7 +202,8 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         ' · ' +
         Math.round(occupiedStation.hp ?? ctx.localPlayer.hp) +
         ' PV · ' +
-        (occupiedStation.kind === 'dcaRapid' ? 'Balles ' : 'Obus ') +
+        mannedPost(occupiedStation.kind).rounds +
+        ' ' +
         Math.floor(occupiedStation.ammo ?? 0) +
         '/' +
         (FORTIFICATIONS[occupiedStation.kind as keyof typeof FORTIFICATIONS]?.ammo ??

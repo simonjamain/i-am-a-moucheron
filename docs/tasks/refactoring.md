@@ -79,11 +79,11 @@ travaillent de façon cadrée.
      événements rares (construction, tir, livraison) en JSON fiable.
      Ces deux points changent ce que les joueurs voient bouger : ils se vérifient en jouant, avec
      l'utilisateur. L'étape 3 avance en attendant.
-3. **Reste de l'ancien code** : combat à pied ; objet `game` du client (table d'accesseurs) ;
-   branches `kind ===` restantes, vers des tables ou des composants. Restent ouverts les enregistrements
-   que l'étape 2 refait : `PilotState`, `VehicleMotionState` et le mouvement relayé
-   (`remoteMotion`, encore `Untyped` : `MotionState` ne décrit pas tout ce que les joueurs
-   relaient).
+3. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
+   `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
+   `GROUND_BUILDS`). Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
+   `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore `Untyped` :
+   `MotionState` ne décrit pas tout ce que les joueurs relaient).
 
 Ensuite : mesurer sur une longue partie (durée d'image, pas du serveur, mémoire, entités,
 appels de dessin, taille des messages), puis optimiser.
