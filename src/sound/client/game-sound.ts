@@ -153,7 +153,7 @@ export class GameSound {
   /** One-shot at a fixed point. `key` + `cooldown` (seconds) skip repeats. */
   play(
     kind: SoundKind,
-    pos: Vec3Like,
+    at: Vec3Like,
     { key = '', cooldown = 0, ref = 6, level = 1 } = {},
   ): boolean {
     if (!this.running || !(kind in AUDIO_PROFILES) || isLoop(kind)) return false;
@@ -163,7 +163,7 @@ export class GameSound {
       this.last.set(key, now);
       if (this.last.size > 256) this.last.delete(this.last.keys().next().value!);
     }
-    const position = copy(pos);
+    const position = copy(at);
     this.manager.play(kind as Exclude<SoundKind, LoopKind>, {
       score: this.scorer(kind, position, ref, () => level),
       position,
@@ -178,13 +178,13 @@ export class GameSound {
   loop(
     key: string,
     kind: LoopKind,
-    pos: Vec3Like,
+    at: Vec3Like,
     { rate = 1, level = 1, ref = 8, priority = 1 } = {},
   ): void {
     if (!this.running) return;
     let entry = this.loops.get(key);
     if (!entry) {
-      const position = copy(pos),
+      const position = copy(at),
         params = { rate, level };
       entry = {
         position,
@@ -198,7 +198,7 @@ export class GameSound {
         }),
       };
       this.loops.set(key, entry);
-    } else copy(pos, entry.position);
+    } else copy(at, entry.position);
     entry.params.rate = rate;
     entry.params.level = level;
   }
@@ -212,9 +212,9 @@ export class GameSound {
   }
 
   /** One-shot that follows `moveFollowing` updates until it ends. */
-  followOnce(key: string, kind: SoundKind, pos: Vec3Like, { ref = 8 } = {}): boolean {
+  followOnce(key: string, kind: SoundKind, at: Vec3Like, { ref = 8 } = {}): boolean {
     if (this.following.has(key) || !this.running || isLoop(kind)) return false;
-    const position = copy(pos);
+    const position = copy(at);
     const entry: Tracked = { position, stop: () => {} };
     this.following.set(key, entry);
     entry.stop = this.manager.play(kind as Exclude<SoundKind, LoopKind>, {
@@ -228,9 +228,9 @@ export class GameSound {
     });
     return true;
   }
-  moveFollowing(key: string, pos: Vec3Like) {
+  moveFollowing(key: string, position: Vec3Like) {
     const entry = this.following.get(key);
-    if (entry) copy(pos, entry.position);
+    if (entry) copy(position, entry.position);
   }
   endFollowing(key: string) {
     const entry = this.following.get(key);

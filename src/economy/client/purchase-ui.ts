@@ -1,3 +1,4 @@
+import { fundLedger } from './paper-form.ts';
 import { BedUI } from './bed-ui.ts';
 import { SHOP, shopPrice, purchaseCount } from '../equipment.ts';
 import { purchaseMotives } from './paper-form.ts';
@@ -13,7 +14,6 @@ export interface PurchaseUISnapshot extends BedSnapshot, PurchaseSnapshot {
   balance?: PriceBalance | null;
   dollars?: number;
 }
-const money = (amount: number) => (Math.round(amount * 100) / 100).toLocaleString('fr-FR') + ' $';
 export class PurchaseUI extends BedUI<PurchaseUISnapshot> {
   item!: ShopKey;
   request!: string;
@@ -45,24 +45,9 @@ export class PurchaseUI extends BedUI<PurchaseUISnapshot> {
     this.root.querySelector('h2')!.textContent = 'Bon de commande · ' + SHOP[item].name;
     this.root.querySelector('[data-bed-text]')!.textContent =
       `Je commande ${SHOP[item].name} pour ${this.price} $. La caisse commune sera débitée une fois à la signature. Depuis un appareil, le colis descend sous parachute ; à pied, un clic posera cet objet sans autre paiement ni signature. Échap conserve l’achat pour reprise dans l’atelier pendant cette connexion ; une déconnexion prolongée rembourse les objets non posés, une remise à zéro les supprime. Le ministère ne rembourse pas les hésitations décoratives.`;
-    const ledger = this.root.querySelector('[data-ledger]');
+    const ledger = this.root.querySelector<HTMLElement>('[data-ledger]');
     const cash = snapshot.dollars;
-    if (ledger?.ownerDocument && Number.isFinite(cash)) {
-      const doc = ledger.ownerDocument;
-      ledger.replaceChildren(
-        ...[
-          ['Solde de la caisse commune', money(cash!)],
-          ['Prix réglementaire', '− ' + money(this.price)],
-          ['Solde après signature', money(cash! - this.price), 'total'],
-        ].flatMap(([label, value, kind]) => {
-          const dt = doc.createElement('dt'),
-            dd = doc.createElement('dd');
-          dt.textContent = label;
-          dd.textContent = value;
-          if (kind) dt.className = dd.className = kind;
-          return [dt, dd];
-        }),
-      );
-    }
+    if (ledger && Number.isFinite(cash))
+      fundLedger(ledger, cash!, 'Prix réglementaire', this.price);
   }
 }

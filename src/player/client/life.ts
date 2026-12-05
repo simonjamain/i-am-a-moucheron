@@ -47,7 +47,7 @@ export interface LifeContext {
   readonly sound: GameSound;
   readonly spawnPos: THREE.Vector3;
   spectating: boolean;
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
 }
 
 /** Where a dead player's frozen camera looks from: the office or the purgatory. */
@@ -77,7 +77,7 @@ export function createLife(ctx: LifeContext) {
   function respawn() {
     ctx.me.position.copy(ctx.spawnPos);
     ctx.me.quaternion.identity();
-    ctx.vel.set(0, 0, -MAP.metres(25));
+    ctx.velocity.set(0, 0, -MAP.metres(25));
     ctx.omega.set(0, 0, 0);
     ctx.localPlayer.hp = 100;
     ctx.localPlayer.wing = 1;

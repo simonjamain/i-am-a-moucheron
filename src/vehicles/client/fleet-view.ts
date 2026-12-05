@@ -283,7 +283,7 @@ export class FleetView {
   }
 
   /**
-   * Advances the vehicle this client pilots by dt with the pilot's controls and writes `state`
+   * Advances the vehicle this client pilots by `deltaSeconds` with the pilot's controls and writes `state`
    * back; the rig adopts the state when the game moved it (respawn, server correction). The
    * vehicle becomes this side's (`setOwner`) on its first step.
    */

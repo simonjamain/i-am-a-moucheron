@@ -53,13 +53,13 @@ export class SkyTargets {
     this.boxes.sync(models);
   }
 
-  /** Nearest target along a bullet's step, within `far` (unit `dir`). */
+  /** Nearest target along a bullet's step, within `far` (unit `direction`). */
   nearest(
     origin: THREE.Vector3,
-    dir: THREE.Vector3,
+    direction: THREE.Vector3,
     far: number,
   ): { target: SkyTarget; distance: number } | null {
-    const hit = this.boxes.nearest(origin, dir, far);
+    const hit = this.boxes.nearest(origin, direction, far);
     const target = hit && this.byKey.get(hit.id as string);
     return hit && target ? { target, distance: hit.distance } : null;
   }

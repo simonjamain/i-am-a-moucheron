@@ -93,7 +93,7 @@ export function inRadarCoverage(
   );
 }
 /**
- * Fuel left after `dt` seconds of flight or driving. Refuelling is the paid service
+ * Fuel left after `deltaSeconds` of flight or driving. Refuelling is the paid service
  * (`advancePaidService`, src/economy/paid-service.ts); this only burns: rotorcraft burn 1/s while
  * airborne whatever the thrust, the others in proportion to their throttle.
  */

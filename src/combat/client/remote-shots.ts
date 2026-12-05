@@ -11,12 +11,17 @@ export interface RemoteShotsContext {
   trails: FlyingRound[];
   camera: THREE.Camera | null;
   hitEffects: { burst(point: THREE.Vector3, camera: unknown, options?: object): void };
-  updateTracer(THREE: Three, tracer: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
+  updateTracer(
+    THREE: Three,
+    tracer: THREE.Object3D,
+    direction: THREE.Vector3,
+    camera: unknown,
+  ): void;
   /** Shots of a shooter whose motion carries no round numbers (older clients, turrets). */
   remoteShotCount(
     model: unknown,
     role: string,
-    dt: number,
+    deltaSeconds: number,
     interval: number,
     firing: boolean,
   ): number;

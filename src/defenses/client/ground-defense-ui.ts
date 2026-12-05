@@ -772,9 +772,11 @@ export class GroundDefenseUI {
 
   updateSentryAim(snap: UISnapshot | null | undefined): void {
     const now = performance.now();
-    const dt = this.lastSentryFrame ? Math.min(0.1, (now - this.lastSentryFrame) / 1000) : 1 / 60;
+    const deltaSeconds = this.lastSentryFrame
+      ? Math.min(0.1, (now - this.lastSentryFrame) / 1000)
+      : 1 / 60;
     this.lastSentryFrame = now;
-    const weight = 1 - Math.exp(-12 * Math.max(0, dt));
+    const weight = 1 - Math.exp(-12 * Math.max(0, deltaSeconds));
     for (const structure of snap?.groundDefense?.structures || []) {
       if (!isTurret(structure.kind)) continue;
       const model = this.sentries.get(String(structure.id));
@@ -796,7 +798,7 @@ export class GroundDefenseUI {
       }
       model.yaw.rotation.y += sentryAngleDelta(model.yaw.rotation.y, model.targetYaw) * weight;
       // Short barrel recoil after each authoritative shot (issue #108).
-      model.recoil = (model.recoil || 0) * Math.exp(-recoilDecay * Math.max(0, dt));
+      model.recoil = (model.recoil || 0) * Math.exp(-recoilDecay * Math.max(0, deltaSeconds));
       // The Gatling kicks its barrel assembly only; the whole head tilts with `pitch`.
       const kick = model.barrel || model.pitch;
       kick.position.z = (model.basePitchZ ??= kick.position.z) + model.recoil * recoilTravel;
@@ -804,7 +806,11 @@ export class GroundDefenseUI {
       if (model.spinState) {
         // The whole bundle (barrels and collars) turns about the central axis;
         // it only winds up while rounds are really leaving the turret.
-        stepGatlingSpin(model.spinState, dt, structure.hp! > 0 && now < (model.fireUntil || 0));
+        stepGatlingSpin(
+          model.spinState,
+          deltaSeconds,
+          structure.hp! > 0 && now < (model.fireUntil || 0),
+        );
         model.spin!.rotation.z = model.spinState.angle;
       }
       model.lens.material.color.set(structure.ammo! > 0 ? '#1ecbd9' : '#87574c');

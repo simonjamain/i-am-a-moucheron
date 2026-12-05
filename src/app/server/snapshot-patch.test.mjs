@@ -41,10 +41,10 @@ function edit(node, depth = 0) {
   return out;
 }
 for (let round = 0; round < 5000; round++) {
-  const prev = { root: value() },
-    next = { root: edit(prev.root) };
-  const patch = diffValue(prev, next);
-  const received = patch ? applyPatch(json(prev), json(patch)) : json(prev);
+  const previous = { root: value() },
+    next = { root: edit(previous.root) };
+  const patch = diffValue(previous, next);
+  const received = patch ? applyPatch(json(previous), json(patch)) : json(previous);
   assert.deepEqual(received, json(next), 'patch parity, case ' + round);
 }
 assert.throws(() => applyPatch({}, { a: { 0: { $: 1 } }, n: 1 }), /invalide/);

@@ -6,7 +6,7 @@ import { RenderInterpolation, blend } from './render-interpolation.ts';
 
 const STEP = 1 / 120;
 const SPEED = 60; // units per second
-function simulate(hz, { jitter = 0, interpolate, seconds = 20, seed = 7 }) {
+function simulate(refreshHertz, { jitter = 0, interpolate, seconds = 20, seed = 7 }) {
   let rnd = seed;
   const random = () => ((rnd = (rnd * 1664525 + 1013904223) % 4294967296) / 4294967296) * 2 - 1;
   const body = { x: 0, q: [0, 0, 0, 1] };
@@ -18,23 +18,23 @@ function simulate(hz, { jitter = 0, interpolate, seconds = 20, seed = 7 }) {
     },
   };
   const view = new RenderInterpolation();
-  let acc = 0,
+  let backlogSeconds = 0,
     now = 0;
   const shown = [];
   const frames = [];
   while (now < seconds) {
-    const dt = Math.max(0.001, 1 / hz + (jitter * random()) / hz);
-    now += dt;
-    acc += Math.min(dt, 0.25);
+    const deltaSeconds = Math.max(0.001, 1 / refreshHertz + (jitter * random()) / refreshHertz);
+    now += deltaSeconds;
+    backlogSeconds += Math.min(deltaSeconds, 0.25);
     if (interpolate) view.restore(target);
-    while (acc >= STEP) {
+    while (backlogSeconds >= STEP) {
       if (interpolate) view.step(target, () => (body.x += SPEED * STEP));
       else body.x += SPEED * STEP;
-      acc -= STEP;
+      backlogSeconds -= STEP;
     }
-    if (interpolate) view.show(target, acc / STEP);
+    if (interpolate) view.show(target, backlogSeconds / STEP);
     shown.push(body.x);
-    frames.push(dt);
+    frames.push(deltaSeconds);
   }
   // Advance per frame relative to what the clock says it should be.
   const ratios = [];
@@ -52,25 +52,25 @@ function simulate(hz, { jitter = 0, interpolate, seconds = 20, seed = 7 }) {
 }
 
 const rows = [];
-for (const hz of [60, 75, 90, 120, 144, 165]) {
+for (const refreshHertz of [60, 75, 90, 120, 144, 165]) {
   for (const jitter of [0, 0.3]) {
-    const raw = simulate(hz, { jitter, interpolate: false }),
-      smooth = simulate(hz, { jitter, interpolate: true });
-    rows.push([hz, jitter, raw.spread, smooth.spread, raw.worst, smooth.worst]);
-    assert.equal(smooth.back, 0, `${hz} Hz: never steps back`);
+    const raw = simulate(refreshHertz, { jitter, interpolate: false }),
+      smooth = simulate(refreshHertz, { jitter, interpolate: true });
+    rows.push([refreshHertz, jitter, raw.spread, smooth.spread, raw.worst, smooth.worst]);
+    assert.equal(smooth.back, 0, `${refreshHertz} Hz: never steps back`);
     // On a 120 Hz-multiple screen without jitter the steps already line up: no worse than before.
-    assert.ok(smooth.spread <= raw.spread + 1e-6, `${hz} Hz jitter ${jitter}: not worse`);
-    if (hz === 75 || hz === 144 || hz === 165 || jitter > 0)
+    assert.ok(smooth.spread <= raw.spread + 1e-6, `${refreshHertz} Hz jitter ${jitter}: not worse`);
+    if (refreshHertz === 75 || refreshHertz === 144 || refreshHertz === 165 || jitter > 0)
       assert.ok(
         smooth.spread < 0.5 * raw.spread + 1e-6,
-        `${hz} Hz jitter ${jitter}: at least twice as even (${raw.spread.toFixed(3)} → ${smooth.spread.toFixed(3)})`,
+        `${refreshHertz} Hz jitter ${jitter}: at least twice as even (${raw.spread.toFixed(3)} → ${smooth.spread.toFixed(3)})`,
       );
   }
 }
 console.log('Hz  jitter  spread before → after   worst before → after');
-for (const [hz, jitter, spreadBefore, spreadAfter, worstBefore, worstAfter] of rows)
+for (const [refreshHertz, jitter, spreadBefore, spreadAfter, worstBefore, worstAfter] of rows)
   console.log(
-    String(hz).padEnd(4),
+    String(refreshHertz).padEnd(4),
     String(jitter).padEnd(7),
     spreadBefore.toFixed(3),
     '→',

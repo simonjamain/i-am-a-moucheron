@@ -62,10 +62,11 @@ export function debugPlacement(body: unknown): DebugPlacement {
   if (!DEBUG_ENEMY_KINDS.includes(fields.kind as DebugEnemyKind)) fail('Type de pose invalide.');
   if (!DEBUG_ENEMY_TYPES.includes(fields.type as EnemyType)) fail('Espèce invalide.');
   const position = fields.p as unknown[],
-    dir = (fields.dir ?? [0, 1]) as unknown[];
+    direction = (fields.dir ?? [0, 1]) as unknown[];
   if (!Array.isArray(position) || position.length !== 3 || !position.every(finite))
     fail('Position invalide.');
-  if (!Array.isArray(dir) || dir.length !== 2 || !dir.every(finite)) fail('Direction invalide.');
+  if (!Array.isArray(direction) || direction.length !== 2 || !direction.every(finite))
+    fail('Direction invalide.');
   const [x, y, z] = position as Vec3;
   const [minX, minZ, maxX, maxZ] = GROUND_BOUNDS;
   const slack = DEBUG_SLACK;
@@ -78,7 +79,7 @@ export function debugPlacement(body: unknown): DebugPlacement {
     y > DEBUG_CEILING
   )
     fail('Visez un point dans la pièce.');
-  const [dx, dz] = dir as [number, number];
+  const [dx, dz] = direction as [number, number];
   const length = Math.hypot(dx, dz);
   return {
     kind: fields.kind as DebugEnemyKind,

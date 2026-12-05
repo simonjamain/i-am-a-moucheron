@@ -55,7 +55,8 @@ import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface FrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  acc: number;
+  /** Frame time not yet simulated by the fixed 1/120 s physics steps. */
+  physicsBacklogSeconds: number;
   // Connection and snapshots
   aimedPurgatory: PurgatoryPost | null;
   readonly airRibbons: AirRibbons;
@@ -114,7 +115,8 @@ export interface FrameContext {
   readonly physicalPurgatory: PurgatoryFrame['physicalPurgatory'];
   readonly physics: PilotStep['physics'];
   readonly postSelection: SelectionOutline;
-  prev: number;
+  /** When the last frame started (performance.now(), milliseconds). */
+  lastFrameAt: number;
   readonly purgCamera: THREE.PerspectiveCamera;
   readonly purgatory: PurgatoryScene;
   readonly renderDeliveries: () => void;
@@ -147,7 +149,7 @@ export interface FrameContext {
   readonly updateTankReticle: () => void;
   readonly updateVehicles: VehicleFrame['updateVehicles'];
   readonly vehicleColor: () => THREE.Color;
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
   readonly walkerBatch: WalkerBatch;
   readonly zoomScope: () => string | null;
 }
@@ -165,8 +167,8 @@ export function createFrame(ctx: FrameContext) {
   function frame(now: number) {
     requestAnimationFrame(frame);
     ctx.frameIndex++;
-    const dt = Math.min(Math.max(0, (now - ctx.prev) / 1000), 0.25);
-    ctx.prev = now;
+    const deltaSeconds = Math.min(Math.max(0, (now - ctx.lastFrameAt) / 1000), 0.25);
+    ctx.lastFrameAt = now;
     const zoomFov = ctx.holdZoom.fov(ctx.zoomScope());
     if (ctx.camera.fov !== zoomFov) {
       ctx.camera.fov = zoomFov;
@@ -183,18 +185,18 @@ export function createFrame(ctx: FrameContext) {
         : null,
       now,
     );
-    ctx.hitEffects.update(dt, ctx.camera);
-    ctx.bloodEffects.update(dt);
-    ctx.combatEffects.update(dt, ctx.camera);
-    ctx.crashEffects.update(dt, ctx.solids());
+    ctx.hitEffects.update(deltaSeconds, ctx.camera);
+    ctx.bloodEffects.update(deltaSeconds);
+    ctx.combatEffects.update(deltaSeconds, ctx.camera);
+    ctx.crashEffects.update(deltaSeconds, ctx.solids());
     if (ctx.joined) {
       ctx.renderDeliveries();
       ctx.enemies(Date.now());
-      ctx.updateOthers(dt);
-      ctx.engineSmoke.update(dt);
-      ctx.airRibbons.update(dt, ctx.camera);
-      ctx.updateOrdnance(dt);
-      ctx.acc += dt;
+      ctx.updateOthers(deltaSeconds);
+      ctx.engineSmoke.update(deltaSeconds);
+      ctx.airRibbons.update(deltaSeconds, ctx.camera);
+      ctx.updateOrdnance(deltaSeconds);
+      ctx.physicsBacklogSeconds += deltaSeconds;
       // The vehicle I drive is shown between its last two physics steps (src/engine/net/render-interpolation.ts):
       // the screen's frames and the 120 Hz steps do not line up, and the raw last step stutters.
       meView.restore(meTarget);
@@ -204,10 +206,10 @@ export function createFrame(ctx: FrameContext) {
         !ctx.localPlayer.respawnAt &&
         ctx.localPlayer.seat === 'pilot';
       if (!smooth) meView.reset();
-      while (ctx.acc >= 1 / 120) {
+      while (ctx.physicsBacklogSeconds >= 1 / 120) {
         if (smooth) meView.step(meTarget, () => ctx.physics(1 / 120));
         else ctx.physics(1 / 120);
-        ctx.acc -= 1 / 120;
+        ctx.physicsBacklogSeconds -= 1 / 120;
       }
       if (
         smooth &&
@@ -215,7 +217,7 @@ export function createFrame(ctx: FrameContext) {
         !ctx.localPlayer.respawnAt &&
         ctx.localPlayer.vehicle
       )
-        meView.show(meTarget, ctx.acc * 120);
+        meView.show(meTarget, ctx.physicsBacklogSeconds * 120);
       if (ctx.localPlayer.turret >= 0) {
         ctx.$('crosshair').classList.remove('hidden');
         ctx.$('crosshair').classList.remove('offscreen');
@@ -226,14 +228,15 @@ export function createFrame(ctx: FrameContext) {
           : 'Curseur libre · Cliquez dans le décor pour reprendre';
       if (ctx.localPlayer.vehicle && !ctx.localPlayer.onFoot && !ctx.localPlayer.respawnAt) {
         const assisted = true;
-        if (assisted) mouseCameraRotation(THREE, ctx.mouseDirection, ctx.mouseCameraQ, dt);
+        if (assisted)
+          mouseCameraRotation(THREE, ctx.mouseDirection, ctx.mouseCameraQ, deltaSeconds);
         else if (ctx.controlFocus.active && !ctx.keys.KeyC) {
           ctx.mouseDirection.set(0, 0, -1).applyQuaternion(ctx.me.quaternion);
           ctx.mouseCameraQ.copy(ctx.me.quaternion);
         }
         if (!ctx.keys.KeyC || !ctx.controlFocus.active) {
-          ctx.freeLook.yaw *= Math.exp(-12 * dt);
-          ctx.freeLook.pitch *= Math.exp(-12 * dt);
+          ctx.freeLook.yaw *= Math.exp(-12 * deltaSeconds);
+          ctx.freeLook.pitch *= Math.exp(-12 * deltaSeconds);
         }
         const baseQ = assisted ? ctx.mouseCameraQ : ctx.me.quaternion;
         const orbit = baseQ
@@ -243,17 +246,17 @@ export function createFrame(ctx: FrameContext) {
               new THREE.Euler(ctx.freeLook.pitch, ctx.freeLook.yaw, 0, 'YXZ'),
             ),
           );
-        if (ctx.airView()) ctx.airViewCamera(dt);
+        if (ctx.airView()) ctx.airViewCamera(deltaSeconds);
         else if (ctx.castorTopView()) {
           const pose = topViewPose(THREE, ctx.me.position, ctx.localPlayer.topViewHeight);
           followMoving(
             ctx.camera.position,
             pose.eye,
-            new THREE.Vector3(ctx.vel.x, 0, ctx.vel.z),
+            new THREE.Vector3(ctx.velocity.x, 0, ctx.velocity.z),
             10,
-            dt,
+            deltaSeconds,
           );
-          ctx.camera.up.lerp(pose.up, 1 - Math.exp(-10 * dt)).normalize();
+          ctx.camera.up.lerp(pose.up, 1 - Math.exp(-10 * deltaSeconds)).normalize();
           ctx.camera.lookAt(pose.target);
           ctx.camera.updateMatrixWorld();
           // The light machine gun fires at the floor point under the cursor.
@@ -277,7 +280,12 @@ export function createFrame(ctx: FrameContext) {
           )
             .multiplyScalar(ACTOR_UNIT)
             .applyQuaternion(orbit);
-          ctx.followClear(ctx.me.position, ctx.me.position.clone().add(offset), ctx.vel, dt);
+          ctx.followClear(
+            ctx.me.position,
+            ctx.me.position.clone().add(offset),
+            ctx.velocity,
+            deltaSeconds,
+          );
           ctx.camera.up.set(0, 1, 0).applyQuaternion(orbit);
           ctx.camera.lookAt(
             ctx.me.position
@@ -287,7 +295,7 @@ export function createFrame(ctx: FrameContext) {
         }
       }
       ctx.updateAimHUD();
-      ctx.$('speed').textContent = formatSpeed(ctx.vel.length());
+      ctx.$('speed').textContent = formatSpeed(ctx.velocity.length());
       ctx.$('alt').textContent = formatDistance(ctx.me.position.y);
       ctx.$('gas').textContent = String(Math.round(ctx.localPlayer.gas * 100));
       ctx.$('health').textContent = Math.max(0, Math.round(ctx.localPlayer.hp)) + ' PV';
@@ -308,21 +316,22 @@ export function createFrame(ctx: FrameContext) {
         lobbyBase.originZ + 0.47,
       );
       ctx.camera.lookAt(lobbyBase.originX, lobbyBase.deckY + 0.01, lobbyBase.originZ - 0.08);
-      ctx.me.userData.prop.rotation.z += dt * 15;
+      ctx.me.userData.prop.rotation.z += deltaSeconds * 15;
     }
-    ctx.stepProjectiles(dt);
+    ctx.stepProjectiles(deltaSeconds);
     ctx.flushRapidImpacts(now);
     if (ctx.localPlayer.respawnAt) {
       ctx.$('mouseAim').classList.add('hidden');
       ctx.$('mouseHint').classList.add('hidden');
       ctx.canvas.classList.remove('mouseFlight');
     }
-    if (ctx.joined) ctx.updateBaseWorld(dt, now);
-    ctx.updateVehicles(dt);
+    if (ctx.joined) ctx.updateBaseWorld(deltaSeconds, now);
+    ctx.updateVehicles(deltaSeconds);
     ctx.updatePlacement();
     ctx.updateDebugViews();
-    for (const model of ctx.turrets) if (model?.userData.dish) animateRadar(model, dt, ctx.joined);
-    ctx.updateFallingEnemies(dt);
+    for (const model of ctx.turrets)
+      if (model?.userData.dish) animateRadar(model, deltaSeconds, ctx.joined);
+    ctx.updateFallingEnemies(deltaSeconds);
     ctx.updateContextHUD();
     ctx.midgeBatch.flush(ctx.insects, now);
     ctx.walkerBatch.flush(ctx.insects);
@@ -331,10 +340,10 @@ export function createFrame(ctx: FrameContext) {
     // One world, one scene (src/office/arena-frame.ts): the camera's altitude chooses whether
     // the office or Saint Pierre's sky is drawn (src/office/sky-passage.ts).
     ctx.trackSelfPosition();
-    ctx.updateDeathSequence(dt);
+    ctx.updateDeathSequence(deltaSeconds);
     const dead = !!ctx.localPlayer.respawnAt && !!ctx.soulBody && !ctx.spectating;
     if (dead) {
-      ctx.physicalPurgatory(dt, now);
+      ctx.physicalPurgatory(deltaSeconds, now);
       ctx.updateAimedPurgatory();
     }
     const view =
@@ -346,7 +355,7 @@ export function createFrame(ctx: FrameContext) {
     const sky = ctx.joined && inSky(view.position.y);
     ctx.setSkyView(sky);
     // The queue's souls, Saint Pierre and the guard, seen from the sky by the living.
-    if (sky && !dead) ctx.observedPurgatory(dt);
+    if (sky && !dead) ctx.observedPurgatory(deltaSeconds);
     ctx.$('altitudeFog').style.opacity = String(
       ctx.joined && !dead ? passageWhiteness(view.position.y) : 0,
     );
@@ -356,11 +365,11 @@ export function createFrame(ctx: FrameContext) {
       ctx.postSelection.color = ctx.aimedPurgatory ? SIGNAL_COLOR : null;
       ctx.postSelection.render(ctx.scene, view);
     }
-    ctx.appearancePicker.draw(ctx.renderer, dt);
+    ctx.appearancePicker.draw(ctx.renderer, deltaSeconds);
     // Outline of the aimed post, over the office frame only (src/vehicles/post-highlight.ts).
     if (!ctx.spectating && !ctx.localPlayer.respawnAt)
       ctx.postSelection.render(ctx.scene, ctx.camera);
-    fpsCounter.draw(ctx.renderer, dt);
+    fpsCounter.draw(ctx.renderer, deltaSeconds);
     ctx.updateAudio();
     ctx.gunSalvos.update(
       !ctx.spectating &&

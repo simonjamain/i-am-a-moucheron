@@ -138,7 +138,7 @@ export interface SnapshotAcceptContext {
   };
   readonly updateCountdown: () => void;
   readonly upgradeUI: UpgradeUI;
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
   readonly vipUI: VipPassUI;
   readonly waveCouncil: WaveCouncilUI;
   readonly track: (peer: string) => MotionTrack;
@@ -279,7 +279,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
           ctx.me = ctx.fleet.model(ctx.localPlayer.vehicle);
           ctx.me.position.fromArray(ctx.localPlayer.vehicle.state.p);
           ctx.me.quaternion.fromArray(ctx.localPlayer.vehicle.state.q);
-          ctx.vel.fromArray(ctx.localPlayer.vehicle.state.v);
+          ctx.velocity.fromArray(ctx.localPlayer.vehicle.state.v);
           ctx.omega.set(0, 0, 0);
           ctx.localPlayer.hp = ctx.localPlayer.vehicle.state.hp;
           ctx.localPlayer.wing = ctx.localPlayer.vehicle.state.wing ?? 1;
@@ -429,17 +429,17 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
     if (!ctx.localPlayer.respawnAt && previous && snapshot.wave === previous.wave)
       for (const killed of snapshot.kills)
         if (!previous.kills.includes(killed)) {
-          const pos = ctx.insects.get(killed)?.position;
-          if (pos) {
+          const position = ctx.insects.get(killed)?.position;
+          if (position) {
             if (!replicatedBlood.has(killed)) {
               const profile = snapshot.roster?.[killed];
               if (profile)
-                ctx.bloodEffects.burst(pos, {
+                ctx.bloodEffects.burst(position, {
                   size: insectScale(profile.type, INSECT_SCALE, profile.size),
                 });
             }
             ctx.fallEnemy(killed);
-            ctx.sound.play('impact', pos, {
+            ctx.sound.play('impact', position, {
               key: 'kill:' + snapshot.wave + ':' + killed,
               cooldown: 2,
               ref: 9,

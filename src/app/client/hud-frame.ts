@@ -91,7 +91,7 @@ export interface HudFrameContext {
     pitch: number;
   };
   readonly turrets: (THREE.Object3D | null)[];
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
   walkingSight: boolean;
   // Messages and HUD
   readonly weaponDirection: () => THREE.Vector3;
@@ -149,26 +149,29 @@ export function createHudFrame(ctx: HudFrameContext) {
       gun.style.top = '50%';
       return;
     }
-    function place(el: HTMLElement, direction: THREE.Vector3) {
+    function place(element: HTMLElement, direction: THREE.Vector3) {
       if (ctx.airView()) {
-        el.classList.remove('offscreen');
-        el.style.left = '50%';
-        el.style.top = '50%';
+        element.classList.remove('offscreen');
+        element.style.left = '50%';
+        element.style.top = '50%';
         return;
       }
       if (ctx.castorTopView()) {
-        el.classList.remove('offscreen');
-        el.style.left = (ctx.topCursor.x * 0.5 + 0.5) * innerWidth + 'px';
-        el.style.top = (-0.5 * ctx.topCursor.y + 0.5) * innerHeight + 'px';
+        element.classList.remove('offscreen');
+        element.style.left = (ctx.topCursor.x * 0.5 + 0.5) * innerWidth + 'px';
+        element.style.top = (-0.5 * ctx.topCursor.y + 0.5) * innerHeight + 'px';
         return;
       }
       const point = ctx.me.position.clone().addScaledVector(direction, 100);
       const front = point.clone().applyMatrix4(ctx.camera.matrixWorldInverse).z < 0;
       point.project(ctx.camera);
-      el.classList.toggle('offscreen', !front || Math.abs(point.x) > 1 || Math.abs(point.y) > 1);
-      el.style.left =
+      element.classList.toggle(
+        'offscreen',
+        !front || Math.abs(point.x) > 1 || Math.abs(point.y) > 1,
+      );
+      element.style.left =
         THREE.MathUtils.clamp((point.x * 0.5 + 0.5) * innerWidth, 18, innerWidth - 18) + 'px';
-      el.style.top =
+      element.style.top =
         THREE.MathUtils.clamp((-0.5 * point.y + 0.5) * innerHeight, 80, innerHeight - 18) + 'px';
     }
     ctx.camera.updateMatrixWorld();
@@ -267,7 +270,7 @@ export function createHudFrame(ctx: HudFrameContext) {
               ctx.localPlayer.seat === 'pilot'
                 ? ctx.localPlayer.hp
                 : (ctx.localPlayer.vehicle?.state.hp ?? ctx.localPlayer.hp),
-            speed: ctx.vel.length(),
+            speed: ctx.velocity.length(),
             altitude: Math.max(0, ctx.me.position.y),
             gas: ctx.localPlayer.gas,
             fuel: ctx.remainingFuel(),
@@ -347,7 +350,7 @@ export function createHudFrame(ctx: HudFrameContext) {
                 : (ctx.localPlayer.vehicle?.state.hp ?? ctx.localPlayer.hp),
             speed: Math.hypot(
               ...(ctx.localPlayer.seat === 'pilot'
-                ? ctx.vel.toArray()
+                ? ctx.velocity.toArray()
                 : ctx.localPlayer.vehicle?.state.v || [0, 0, 0]),
             ),
             ammo: ctx.localPlayer.vehicle

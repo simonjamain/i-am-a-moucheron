@@ -88,9 +88,9 @@ export class CrashEffects {
     });
     let elapsed = Math.max(0, (now - event.at) / 1000);
     while (elapsed > 0 && this.items.has(event.vehicle)) {
-      const dt = Math.min(1 / 120, elapsed);
-      this.update(dt, ground, event.vehicle, true);
-      elapsed -= dt;
+      const stepSeconds = Math.min(1 / 120, elapsed);
+      this.update(stepSeconds, ground, event.vehicle, true);
+      elapsed -= stepSeconds;
     }
     if (now - event.at < 500 && this.items.has(event.vehicle)) this.sound?.('fall', root.position);
     while (this.items.size > this.limit) this.remove(this.items.keys().next().value!);

@@ -239,7 +239,7 @@ export interface PurgatoryScene {
   clipboards: { desk: THREE.Object3D; vip: THREE.Object3D };
   /** World height the queue's insects hover at (the cloud's floor). */
   hover: number;
-  update(dt: number, now: number, state: PurgatoryState): void;
+  update(deltaSeconds: number, now: number, state: PurgatoryState): void;
   /** Draw the sky clouds' layer for this camera (before rendering the scene). */
   prerender(renderer: THREE.WebGPURenderer, camera: THREE.Camera): void;
 }

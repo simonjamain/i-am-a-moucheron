@@ -192,8 +192,8 @@ const state: Omit<ClientState, 'office'> = {
   lastCountdownTick: null,
   lastSwarmAudioAt: -Infinity,
   activeSwarmAudioKeys: new Set(),
-  prev: 0,
-  acc: 0,
+  lastFrameAt: 0,
+  physicsBacklogSeconds: 0,
   placementKind: 'dca',
   placingEquipment: false,
   placementCandidate: null,
@@ -442,7 +442,7 @@ const game = withAccessors(state as ClientState, {
   get updateLocalHeavy() { return updateLocalHeavy; },
   get updateTracer() { return updateTracer; },
   get vehicleColor() { return vehicleColor; },
-  get vel() { return vel; },
+  get velocity() { return velocity; },
   get weaponDirection() { return weaponDirection; },
 });
 // A page element by id; index.html holds every id the game asks for.
@@ -829,7 +829,7 @@ const {
 function remoteMotion(motion: Untyped) {
   return motionTracks.get(motion.id)?.sample(performance.now()) || motion.state;
 }
-const vel = new THREE.Vector3(0, 0, 0),
+const velocity = new THREE.Vector3(0, 0, 0),
   omega = new THREE.Vector3(),
   keys: Record<string, boolean> = {},
   spawnPos = new THREE.Vector3(-48, 16, 62);
@@ -1176,7 +1176,7 @@ const radar = $<HTMLCanvasElement>('radar').getContext('2d')!;
 
 const { updateAudio } = createAudioFrame(game);
 
-game.prev = performance.now();
+game.lastFrameAt = performance.now();
 const { frame } = createFrame(game);
 
 requestAnimationFrame(frame);

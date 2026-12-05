@@ -53,7 +53,7 @@ export interface PilotStepContext {
   readonly shoot: Gunfire['shoot'];
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
 }
 
 export function createPilotStep(ctx: PilotStepContext) {
@@ -123,7 +123,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       }
       ctx.me.position.fromArray(state.p);
       ctx.me.quaternion.fromArray(state.q);
-      ctx.vel.fromArray(state.v);
+      ctx.velocity.fromArray(state.v);
       ctx.localPlayer.heliCollective = state.collective;
       ctx.localPlayer.heliRotorPower = state.rotorPower;
       ctx.localPlayer.vehicle.state.collective = state.collective;
@@ -152,7 +152,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       }
       ctx.me.position.fromArray(state.p);
       ctx.me.quaternion.fromArray(state.q);
-      ctx.vel.fromArray(state.v);
+      ctx.velocity.fromArray(state.v);
       ctx.localPlayer.vehicle.state.trailerAngle = state.trailerAngle || 0;
       ctx.localPlayer.vehicle.state.trailerPitch = state.trailerPitch || 0;
       ctx.localPlayer.vehicle.state.steer = state.steer || 0;
@@ -212,7 +212,7 @@ export function createPilotStep(ctx: PilotStepContext) {
     const state: DrivenState & { omega: number[]; landed?: boolean; impact?: number } = {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
-      v: ctx.vel.toArray(),
+      v: ctx.velocity.toArray(),
       omega: ctx.omega.clone().applyQuaternion(ctx.me.quaternion).toArray(),
       hp: ctx.localPlayer.hp,
       gas: ctx.localPlayer.gas,
@@ -230,7 +230,7 @@ export function createPilotStep(ctx: PilotStepContext) {
     const planeRig = ctx.fleet.drivenRig() as PlaneRig;
     ctx.me.position.fromArray(state.p);
     ctx.me.quaternion.fromArray(state.q);
-    ctx.vel.fromArray(state.v);
+    ctx.velocity.fromArray(state.v);
     // The instructor reads body rates; the engine keeps the angular velocity in the world.
     ctx.omega.fromArray(state.omega).applyQuaternion(ctx.me.quaternion.clone().invert());
     forward = new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
@@ -239,7 +239,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       ctx.me,
       planeRig.compression,
       state.landed
-        ? (-ctx.vel.dot(forward) * deltaSeconds) /
+        ? (-ctx.velocity.dot(forward) * deltaSeconds) /
             ((ctx.me.userData.wheelRadius ?? 0.285) * ACTOR_UNIT)
         : 0,
     );

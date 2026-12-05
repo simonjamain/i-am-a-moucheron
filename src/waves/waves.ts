@@ -500,14 +500,14 @@ export function groundLaneOffset(enemy: LaneEnemy): number {
   const geometry = groundLaneGeometry(enemy);
   return geometry.lanes < 2 ? 0 : geometry.offset;
 }
-// Sideways displacement of a lane across the path: perpendicular to `dir`,
+// Sideways displacement of a lane across the path: perpendicular to `direction`,
 // oriented once per route so that, at the portal, the ribbon lies on the outer
 // side of the wall (creatures appear from inside it) and then recentres over
 // the first metres, so nobody is drawn inside the room before leaving it.
 const portalSides = new Map<string, number>();
 export function groundLaneDisplacement(
   enemy: LaneEnemy,
-  dir: readonly number[],
+  direction: readonly number[],
   progress: number,
 ): [number, number] {
   const { lanes, spacing, offset } = groundLaneGeometry(enemy);
@@ -528,7 +528,7 @@ export function groundLaneDisplacement(
   }
   const spread = Math.max(0, Math.min(1, progress * 120)),
     along = offset + ((lanes - 1) / 2) * spacing * (1 - spread);
-  return [dir[1] * sign * along, -dir[0] * sign * along];
+  return [direction[1] * sign * along, -direction[0] * sign * along];
 }
 export function midgeDisplacement(
   enemy: { id?: number; routeSeed?: number; ground?: boolean; swarmSize?: number },

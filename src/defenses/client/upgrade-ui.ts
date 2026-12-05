@@ -1,3 +1,4 @@
+import { formatDollars, fundLedger } from '../../economy/client/paper-form.ts';
 import { BedUI, type BedSelf } from '../../economy/client/bed-ui.ts';
 import type { ClauseRule } from '../../economy/client/paper-form.ts';
 import { TURRET_NAMES, upgradeCost, upgradesOf, type TurretKind } from '../ground-sentry.ts';
@@ -6,8 +7,6 @@ import { TURRET_NAMES, upgradeCost, upgradesOf, type TurretKind } from '../groun
 // same paper document as the workshop order (BedUI). One box per variant of the
 // turret's upgrade tree, ticked by hand, then the signature. Signing without the
 // funds gets the document stamped REFUSÉ and nothing is sent.
-const money = (amount: number): string =>
-  (Math.round(amount * 100) / 100).toLocaleString('fr-FR') + ' $';
 
 /** The turret being refitted, as the ground defense snapshot lists it. */
 export interface UpgradeTurret {
@@ -44,7 +43,7 @@ export class UpgradeUI extends BedUI<UpgradeSnapshot> {
       clauses: Object.freeze(
         offered.map((clause) => ({
           id: clause,
-          text: `Refonte en « ${TURRET_NAMES[clause]} » : remise à neuf et pleins de munitions, ${money(upgradeCost(clause))}`,
+          text: `Refonte en « ${TURRET_NAMES[clause]} » : remise à neuf et pleins de munitions, ${formatDollars(upgradeCost(clause))}`,
         })),
       ),
     });
@@ -73,26 +72,8 @@ export class UpgradeUI extends BedUI<UpgradeSnapshot> {
   }
   ledger(): void {
     const ledger = this.root.querySelector<HTMLElement>('[data-ledger]');
-    if (!ledger?.ownerDocument) return;
-    const doc = ledger.ownerDocument,
-      cash = this.cash(),
-      price = this.price();
-    ledger.replaceChildren(
-      ...(
-        [
-          ['Solde de la caisse commune', money(cash)],
-          ['Prix de la refonte', '− ' + money(price)],
-          ['Solde après signature', money(cash - price), 'total'],
-        ] as const
-      ).flatMap(([label, value, kind]) => {
-        const dt = doc.createElement('dt'),
-          dd = doc.createElement('dd');
-        dt.textContent = label;
-        dd.textContent = value;
-        if (kind) dt.className = dd.className = kind;
-        return [dt, dd];
-      }),
-    );
+    if (!ledger) return;
+    fundLedger(ledger, this.cash(), 'Prix de la refonte', this.price());
   }
   openTurret(turret: UpgradeTurret, self: BedSelf | undefined): void {
     if (this.busy || !upgradesOf(turret.kind).length) return;

@@ -138,7 +138,7 @@ export class SaintPierre {
     this.container = this.rig.container;
     this.rig.mesh.castShadow = true;
   }
-  /** Advance his motion by dt seconds and pose him. */
+  /** Advance his motion by `deltaSeconds` and pose him. */
   update(deltaSeconds: number, time: number, state: SaintState): void {
     const current = this.motion,
       easing = 1 - Math.exp(-8 * Math.max(0, deltaSeconds));

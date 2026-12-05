@@ -12,7 +12,7 @@ interface Vec3 extends XYZ {
   set(x: number, y: number, z: number): unknown;
 }
 
-/** Move `position` towards `wanted` (this frame's target, which moved at `velocity` in `dt`). */
+/** Move `position` towards `wanted` (this frame's target, which moved at `velocity` during `deltaSeconds`). */
 export function followMoving(
   position: Vec3,
   wanted: XYZ,

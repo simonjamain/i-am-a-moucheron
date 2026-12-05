@@ -82,7 +82,7 @@ export interface HeavyWeaponsContext {
   readonly solids: () => SolidQuery | null;
   readonly sound: GameSound;
   readonly updateLocalHeavy: () => void;
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
   readonly weaponDirection: () => THREE.Vector3;
 }
 
@@ -122,7 +122,11 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     )?.pilot;
     const motion =
       ctx.localPlayer.seat === 'pilot'
-        ? { p: ctx.me.position.toArray(), q: ctx.me.quaternion.toArray(), v: ctx.vel.toArray() }
+        ? {
+            p: ctx.me.position.toArray(),
+            q: ctx.me.quaternion.toArray(),
+            v: ctx.velocity.toArray(),
+          }
         : pilot && pilot !== ctx.id
           ? ctx.remoteMotion(
               pilotOf(ctx.snap, pilot) || {

@@ -197,7 +197,7 @@ export interface OfficeLayout {
 }
 
 // One lap of an ellipse as waypoints [x, z, y] at cruising height, starting at
-// angle `from` and turning `dir` (1 or -1). Flyers take a lap before heading for
+// angle `from` and turning `direction` (1 or -1). Flyers take a lap before heading for
 // the bin, which keeps their arrival well after the walkers'.
 function lapPoints(
   cx: number,
@@ -205,11 +205,11 @@ function lapPoints(
   rx: number,
   rz: number,
   from = 0,
-  dir = 1,
+  direction = 1,
   segments = 10,
 ): Vec3[] {
   return Array.from({ length: segments + 1 }, (_, pointIndex): Vec3 => {
-    const angle = from + (dir * 2 * Math.PI * pointIndex) / segments;
+    const angle = from + (direction * 2 * Math.PI * pointIndex) / segments;
     return [cx + rx * Math.cos(angle), cz + rz * Math.sin(angle), 2.0 + 0.15 * Math.sin(2 * angle)];
   });
 }

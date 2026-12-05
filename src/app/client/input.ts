@@ -131,7 +131,7 @@ export interface InputContext {
   };
   readonly useAimedPost: () => boolean;
   readonly vehicleAction: Boarding['vehicleAction'];
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
   readonly waveCouncil: WaveCouncilUI;
   readonly zoomScope: () => string | null;
 }
@@ -354,7 +354,7 @@ export function createInput(ctx: InputContext) {
       ctx.room = reply.snapshot.code;
       ctx.spawnPos.fromArray(reply.state.p);
       ctx.me.position.copy(ctx.spawnPos);
-      ctx.vel.fromArray(reply.state.v);
+      ctx.velocity.fromArray(reply.state.v);
       localStorage.setItem('moucheron-name', ctx.$<HTMLInputElement>('name').value);
       ctx.joined = true;
       ctx.localPlayer.onFoot = true;
@@ -370,8 +370,8 @@ export function createInput(ctx: InputContext) {
         .copy(ctx.me.position)
         .add(new THREE.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
       ctx.captureMouse();
-    } catch (err) {
-      ctx.$('error').textContent = (err as Error).message;
+    } catch (error) {
+      ctx.$('error').textContent = (error as Error).message;
     } finally {
       ctx.$<HTMLButtonElement>('join').disabled = false;
     }

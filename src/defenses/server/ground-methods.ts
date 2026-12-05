@@ -236,7 +236,7 @@ export const groundMethods = {
       429,
     );
     const length = Math.hypot(...direction),
-      dir = direction.map((component: number) => component / length);
+      unitDirection = direction.map((component: number) => component / length);
     Magazine.ammo.set(stationAt(room.world, body.station)!, ammo - 1);
     room.ordnanceShots.add(key);
     launch(room.world, {
@@ -245,9 +245,12 @@ export const groundMethods = {
       vehicle: null,
       station: body.station,
       shooter: player.id,
-      p: weapon === 'antitank' ? howitzerMuzzle(gun, dir) : heavyDcaMuzzle(gun, dir),
+      p:
+        weapon === 'antitank'
+          ? howitzerMuzzle(gun, unitDirection)
+          : heavyDcaMuzzle(gun, unitDirection),
       ...(weapon === 'dcaHeavy' ? { proximity: clampProximity(body.proximity) } : {}),
-      v: dir.map((component: number) => component * profile.speed),
+      v: unitDirection.map((component: number) => component * profile.speed),
       age: 0,
       at: this.now(),
       updated: this.now(),
