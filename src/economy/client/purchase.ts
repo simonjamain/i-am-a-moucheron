@@ -44,8 +44,8 @@ export function createPurchase(ctx: PurchaseContext) {
   // A paper document is open while shown, except a stamped sheet that is leaving the
   // screen: the game (mouse capture, controls) takes over as soon as it is done.
   function sheetOpen(name: string) {
-    const el = ctx.$(name);
-    return !el.classList.contains('hidden') && !el.classList.contains('leaving');
+    const sheet = ctx.$(name);
+    return !sheet.classList.contains('hidden') && !sheet.classList.contains('leaving');
   }
   // Plan picker: the choice previews in the background and only applies when this
   // join creates the room; an existing room keeps its own plan.

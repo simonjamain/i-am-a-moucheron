@@ -45,8 +45,10 @@ export interface ClientState {
   frameTargets: CombatTarget[] | null;
   /** Model of the vehicle this player flies or drives. */
   me: THREE.Object3D;
-  prev: number;
-  acc: number;
+  /** When the last frame started (performance.now(), milliseconds). */
+  lastFrameAt: number;
+  /** Frame time not yet simulated by the fixed 1/120 s physics steps. */
+  physicsBacklogSeconds: number;
   // Connection and snapshots
   joined: boolean;
   id: string;

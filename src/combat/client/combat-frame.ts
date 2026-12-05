@@ -470,9 +470,9 @@ export function createCombatFrame(ctx: CombatFrameContext) {
         flight.updated = now;
       } else
         while (flight.updated < now) {
-          const dt = Math.min(1 / 60, (now - flight.updated) / 1000);
-          integrateOrdnance(flight, dt);
-          flight.updated += dt * 1000;
+          const stepSeconds = Math.min(1 / 60, (now - flight.updated) / 1000);
+          integrateOrdnance(flight, stepSeconds);
+          flight.updated += stepSeconds * 1000;
         }
       shots.push(flight);
     }

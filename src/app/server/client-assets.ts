@@ -23,9 +23,9 @@ export type ServeClient = (req: IncomingMessage, res: ServerResponse, path: stri
 /** Reads `dist/` once into memory; hashed files under `/assets/` are cached forever. */
 function fromDist(): ServeClient {
   const files = new Map<string, Buffer>();
-  const walk = (dir: string): void => {
-    for (const name of readdirSync(dir)) {
-      const file = join(dir, name);
+  const walk = (direction: string): void => {
+    for (const name of readdirSync(direction)) {
+      const file = join(direction, name);
       if (statSync(file).isDirectory()) walk(file);
       else files.set('/' + file.slice(DIST.length), readFileSync(file));
     }

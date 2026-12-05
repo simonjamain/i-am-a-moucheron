@@ -141,7 +141,7 @@ export interface BoardingContext {
   readonly turrets: (THREE.Object3D | null)[];
   readonly upgradeUI: UpgradeUI;
   vehicleBusy: boolean;
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
 }
 
 /** The local player's motion as sent to the server (`localMotion`). */
@@ -246,7 +246,7 @@ export function createBoarding(ctx: BoardingContext) {
     return {
       p: ctx.me.position.toArray(),
       q: ctx.me.quaternion.toArray(),
-      v: ctx.vel.toArray(),
+      v: ctx.velocity.toArray(),
       hp: Math.max(0, Math.min(vehicleMaxHP(ctx.localPlayer.vehicle?.type), ctx.localPlayer.hp)),
       type: ctx.localPlayer.vehicle?.type,
       collective:
@@ -523,7 +523,7 @@ export function createBoarding(ctx: BoardingContext) {
     followMoving(
       ctx.camera.position,
       eye,
-      new THREE.Vector3(ctx.vel.x, 0, ctx.vel.z),
+      new THREE.Vector3(ctx.velocity.x, 0, ctx.velocity.z),
       10,
       deltaSeconds,
     );
@@ -637,17 +637,17 @@ export function createBoarding(ctx: BoardingContext) {
     const distance = Math.min(reach, ctx.solidRayDistance(ray, reach));
     return origin.addScaledVector(direction, distance).toArray();
   }
-  function heliGunnerView(mount: THREE.Object3D, dir: THREE.Vector3, up: THREE.Vector3) {
+  function heliGunnerView(mount: THREE.Object3D, direction: THREE.Vector3, up: THREE.Vector3) {
     mount.updateWorldMatrix(true, true);
     const muzzle: THREE.Vector3 = mount.userData.muzzle.getWorldPosition(new THREE.Vector3());
-    const right = dir.clone().cross(up).normalize();
+    const right = direction.clone().cross(up).normalize();
     return {
       eye: muzzle
         .clone()
-        .addScaledVector(dir, -MAP.metres(0.7))
+        .addScaledVector(direction, -MAP.metres(0.7))
         .addScaledVector(right, -MAP.metres(0.25))
         .addScaledVector(up, MAP.metres(0.15)),
-      target: muzzle.clone().addScaledVector(dir, MAP.metres(250)),
+      target: muzzle.clone().addScaledVector(direction, MAP.metres(250)),
       muzzle,
     };
   }

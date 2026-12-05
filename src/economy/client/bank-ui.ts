@@ -89,7 +89,7 @@ export class BankUI {
       if (event.key !== 'Tab') return;
       const focusable = [
         ...root.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"], canvas'),
-      ].filter((el) => !el.closest('.hidden'));
+      ].filter((element) => !element.closest('.hidden'));
       const first = focusable[0],
         last = focusable.at(-1);
       if (event.shiftKey && document.activeElement === first) {
@@ -252,11 +252,11 @@ export class BankUI {
     parent?: HTMLElement | null,
     className?: string,
   ): HTMLElementTagNameMap[K] {
-    const el = this.document.createElement(tag);
-    el.textContent = text;
-    if (className) el.className = className;
-    parent?.append(el);
-    return el;
+    const element = this.document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    parent?.append(element);
+    return element;
   }
   coupon(loan: Loan, balance: number): void {
     const card = this.element('article', '', this.cards, 'coupon'),

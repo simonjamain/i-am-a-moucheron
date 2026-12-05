@@ -144,7 +144,7 @@ export class SoulView {
         healthBars((frame) => frame.now / 1000),
       );
     this.watched = new Schedule<SoulFrame>()
-      .add('sync', (world, _dt, frame) => {
+      .add('sync', (world, _deltaSeconds, frame) => {
         for (const slot of slots(world, [Walker, InPurgatory, Model]))
           Model.get(slot)!.position.copy(frame.place(Walker.get(slot)!));
         for (const slot of slots(world, [WalkingSoul, Walker, Model]))

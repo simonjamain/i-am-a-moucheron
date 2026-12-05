@@ -15,7 +15,7 @@ const MARGIN = 8;
 const INK = '#ece8dc';
 const SHADE = 'rgba(11, 33, 31, 0.55)';
 
-/** Mesure glissante : appeler `tick(dt)` à chaque image ; renvoie les FPS à chaque fin de fenêtre. */
+/** Mesure glissante : appeler `tick(deltaSeconds)` à chaque image ; renvoie les FPS à chaque fin de fenêtre. */
 export class FpsMeter {
   private frames = 0;
   private elapsed = 0;
@@ -36,7 +36,7 @@ export class FpsMeter {
 
 export interface FpsCounter {
   /** À appeler une fois par image, après le rendu du jeu. */
-  draw(renderer: THREE.WebGPURenderer, dt: number): void;
+  draw(renderer: THREE.WebGPURenderer, deltaSeconds: number): void;
 }
 
 export function createFpsCounter(THREE: Three): FpsCounter {

@@ -162,17 +162,17 @@ export function stepHeavy(
       ?.ricochetMaxAngle ?? 0) > 0;
   let impact: HeavyImpactPoint | null = null;
   while (projectile.updated < end && !projectile.done) {
-    const dt = Math.min(1 / 120, (end - projectile.updated) / 1000);
+    const stepSeconds = Math.min(1 / 120, (end - projectile.updated) / 1000);
     if (projectile.weapon === 'missile') {
       const direction = world.guidance?.(projectile);
       if (direction) {
         // Directional guidance must not chase a fixed point behind the missile.
-        steerMissile(projectile, add(projectile.p, normalize(direction)), dt);
+        steerMissile(projectile, add(projectile.p, normalize(direction)), stepSeconds);
       }
     }
-    const stepStart = integrateOrdnance(projectile, dt),
+    const stepStart = integrateOrdnance(projectile, stepSeconds),
       stepEnd = projectile.p;
-    projectile.updated += dt * 1000;
+    projectile.updated += stepSeconds * 1000;
     let hit = null as Hit | null;
     const consider = (fraction: number | null, target: HeavyHit) => {
       if (fraction !== null && fraction >= 0 && fraction <= 1 && (!hit || fraction < hit.fraction))
@@ -359,14 +359,14 @@ function stepProximity(
   let impact: HeavyImpactPoint | null = null;
   while (projectile.updated < end && !projectile.done) {
     const ageBefore = projectile.age;
-    const dt = Math.min(
+    const stepSeconds = Math.min(
       1 / 120,
       (end - projectile.updated) / 1000,
       ageBefore < 0.3 - 1e-12 ? 0.3 - ageBefore : Infinity,
     );
-    const stepStart = integrateOrdnance(projectile, dt),
+    const stepStart = integrateOrdnance(projectile, stepSeconds),
       stepEnd = projectile.p;
-    projectile.updated += dt * 1000;
+    projectile.updated += stepSeconds * 1000;
     const frames = world.frames(projectile.updated, projectile);
     const armed = fuseSegment(stepStart, stepEnd, ageBefore, projectile.age);
     let hit = null as { fraction: number; kind: string; point?: number[] } | null;
@@ -409,7 +409,9 @@ function stepProximity(
         );
     }
     const previousFrames =
-      armed && frames.length ? world.frames(projectile.updated - dt * 1000, projectile) : [];
+      armed && frames.length
+        ? world.frames(projectile.updated - stepSeconds * 1000, projectile)
+        : [];
     const sphere = (centre: Vector, size: number, own = false, previous: Vector = centre) => {
       const contact = sweptSphereProximity(stepStart, stepEnd, centre, size);
       if (!own && contact !== null && (!armed || contact < armed.fraction - 1e-12))

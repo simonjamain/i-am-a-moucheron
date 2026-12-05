@@ -71,10 +71,10 @@ export function createAudioFrame(ctx: AudioFrameContext) {
       new THREE.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion),
     );
     if (changed) {
-      const pos = purg
+      const position = purg
         ? ctx.purgWorld({ x: ctx.soulBody?.x || 0, z: ctx.soulBody?.z || 4 }, 1.3)
         : ctx.me.position;
-      ctx.sound.play('spawn', pos, { ref: purg ? 8 : 16, level: 0.65 });
+      ctx.sound.play('spawn', position, { ref: purg ? 8 : 16, level: 0.65 });
     }
     const keep = new Set<string>();
     if (!purg) {

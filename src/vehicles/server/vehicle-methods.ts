@@ -258,20 +258,20 @@ export const vehicleMethods = {
         : vehicleEntry(vehicle, player.seat ?? 'pilot');
       const occupants = [player];
       for (const mate of occupants) {
-        const pos = grounded
+        const position = grounded
           ? spot
           : { x: vehicle.state.p[0], y: vehicle.state.p[1], z: vehicle.state.p[2] };
         // Stepping out on Saint Pierre's cloud: one joins the purgatory's queue, like a
         // soul (docs/purgatory-sky.md); signing at his desk leads back down.
-        if (grounded && inSky(pos.y)) {
+        if (grounded && inSky(position.y)) {
           this.release(room, mate);
-          this.toPurgatory(room, mate, pos);
+          this.toPurgatory(room, mate, position);
           continue;
         }
         mate.state.walkSpawn = {
-          x: (pos.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
-          z: (OFFICE_LAYOUT.base.originZ - pos.z) / ACTOR_UNIT,
-          y: pos.y,
+          x: (position.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
+          z: (OFFICE_LAYOUT.base.originZ - position.z) / ACTOR_UNIT,
+          y: position.y,
           parachute: false,
           airborne: !grounded,
           vx: vehicle.state.v[0],

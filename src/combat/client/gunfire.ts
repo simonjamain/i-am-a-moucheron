@@ -34,7 +34,7 @@ export interface GunfireContext {
   readonly tracerPool: TracerPool;
   readonly trails: FlyingRound[];
   readonly vehicleColor: () => THREE.Color;
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
 }
 
 /** A rapid DCA round waits for the server's word before its impact counts. */
@@ -85,18 +85,18 @@ export interface FlyingRound {
 
 export function createGunfire(ctx: GunfireContext) {
   function bullet(
-    pos: THREE.Vector3,
-    dir: THREE.Vector3,
+    position: THREE.Vector3,
+    bulletDirection: THREE.Vector3,
     color: THREE.ColorRepresentation = TRACER_COLOR,
     owned = false,
-    aa = false,
+    antiAircraft = false,
     muzzleNode: THREE.Object3D | null = null,
     tag: RoundTag | null = null,
   ) {
     muzzleNode ??=
-      owned && ctx.localPlayer.vehicle ? nearestWeaponMuzzle(THREE, ctx.me, pos) : null;
-    if (muzzleNode) pos = muzzleNode.getWorldPosition(new THREE.Vector3());
-    if (owned && !aa && ctx.localPlayer.vehicle) {
+      owned && ctx.localPlayer.vehicle ? nearestWeaponMuzzle(THREE, ctx.me, position) : null;
+    if (muzzleNode) position = muzzleNode.getWorldPosition(new THREE.Vector3());
+    if (owned && !antiAircraft && ctx.localPlayer.vehicle) {
       if (
         ctx.aircraftFire.available(
           ctx.localPlayer.vehicle.id,
@@ -124,13 +124,13 @@ export function createGunfire(ctx: GunfireContext) {
               : 75,
         velocity:
           ctx.localPlayer.seat === 'pilot'
-            ? ctx.vel.clone()
+            ? ctx.velocity.clone()
             : new THREE.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
       };
       const vehicle = ctx.localPlayer.vehicle.id,
         seat = ctx.localPlayer.seat ?? '',
-        origin = pos.clone(),
-        direction = dir.clone();
+        origin = position.clone(),
+        direction = bulletDirection.clone();
       if (
         ctx.aircraftFire.fire(vehicle, seat, ctx.localPlayer.vehicle.supplies, ctx.currentAmmoKey())
       )
@@ -139,7 +139,7 @@ export function createGunfire(ctx: GunfireContext) {
           direction,
           ctx.vehicleColor(),
           owned,
-          aa,
+          antiAircraft,
           launch,
           muzzleNode,
           false,
@@ -147,42 +147,52 @@ export function createGunfire(ctx: GunfireContext) {
         );
       return;
     }
-    return emitBullet(pos, dir, color, owned, aa, null, muzzleNode, false, tag);
+    return emitBullet(
+      position,
+      bulletDirection,
+      color,
+      owned,
+      antiAircraft,
+      null,
+      muzzleNode,
+      false,
+      tag,
+    );
   }
   function emitBullet(
-    pos: THREE.Vector3,
-    dir: THREE.Vector3,
+    position: THREE.Vector3,
+    direction: THREE.Vector3,
     color: THREE.ColorRepresentation,
     owned: boolean,
-    aa: boolean,
+    antiAircraft: boolean,
     launch: RoundLaunch | null = null,
     muzzleNode: THREE.Object3D | null = null,
     silent = false,
     tag: RoundTag | null = null,
   ) {
     const stamp = performance.now(),
-      cue = stamp - ctx.spitSoundAt >= 40 || aa;
+      cue = stamp - ctx.spitSoundAt >= 40 || antiAircraft;
     if (!ctx.localPlayer.respawnAt && cue && !silent) {
-      ctx.sound.play(aa ? 'flak' : 'shot', pos, { ref: aa ? 35 : 12 });
+      ctx.sound.play(antiAircraft ? 'flak' : 'shot', position, { ref: antiAircraft ? 35 : 12 });
       ctx.spitSoundAt = stamp;
     }
     if (ctx.trails.length >= 256) retireOldest();
-    const tracer = ctx.tracerPool.acquire(pos, dir, color, aa);
+    const tracer = ctx.tracerPool.acquire(position, direction, color, antiAircraft);
     if (!tracer) return;
-    if ((owned || muzzleNode) && cue) ctx.combatEffects.muzzle(pos, dir, muzzleNode);
+    if ((owned || muzzleNode) && cue) ctx.combatEffects.muzzle(position, direction, muzzleNode);
     if (muzzleNode) {
       let root = muzzleNode;
       while (root.parent && root.parent !== ctx.scene) root = root.parent;
       root.userData.gunFiredUntil = performance.now() + 100;
     }
-    const typeId: ProjectileId = launch?.projectile ?? (aa ? 'flak' : 'mg'),
+    const typeId: ProjectileId = launch?.projectile ?? (antiAircraft ? 'flak' : 'mg'),
       kind = PROJECTILES[typeId];
-    const velocity = dir.clone().multiplyScalar(MAP.metres(kind.speed));
+    const velocity = direction.clone().multiplyScalar(MAP.metres(kind.speed));
     if (launch) velocity.add(launch.velocity);
-    else if (!aa && owned && ctx.localPlayer.vehicle)
+    else if (!antiAircraft && owned && ctx.localPlayer.vehicle)
       velocity.add(
         ctx.localPlayer.seat === 'pilot'
-          ? ctx.vel
+          ? ctx.velocity
           : new THREE.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
       );
     const shot = ctx.id + (launch?.weapon === 'dcaRapid' ? ':rapid:' : ':') + ++ctx.shotSequence;
@@ -190,7 +200,7 @@ export function createGunfire(ctx: GunfireContext) {
       tracer,
       velocity,
       life: kind.lifetime,
-      shell: aa,
+      shell: antiAircraft,
       travelled: 0,
       fuse: MAP.metres(ctx.localPlayer.flakRange),
       originVehicle: launch?.vehicle || ctx.localPlayer.vehicle?.id || null,
@@ -201,7 +211,7 @@ export function createGunfire(ctx: GunfireContext) {
       bounces: 0,
       // Own rounds are numbered (reported in `rounds`); another player's carry their number.
       shooter: owned ? ctx.id : (tag?.shooter ?? null),
-      round: owned && !aa ? ++ctx.roundsFired : (tag?.round ?? null),
+      round: owned && !antiAircraft ? ++ctx.roundsFired : (tag?.round ?? null),
       baseDamage: launch?.baseDamage ?? kind.damage,
       weapon: launch?.weapon,
       authorization: launch?.authorization,

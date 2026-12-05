@@ -188,3 +188,27 @@ export function stamp(element: HTMLElement | null, text: string, refused = false
   void element.offsetWidth; // restart the stamping animation
   element.classList.add('printed');
 }
+
+/** An amount of the common fund as the papers print it: « 1 234,5 $ ». */
+export function formatDollars(amount: number): string {
+  return (Math.round(amount * 100) / 100).toLocaleString('fr-FR') + ' $';
+}
+
+/** The fund's ledger of a paid form: balance, price, and balance after signing. */
+export function fundLedger(ledger: HTMLElement, cash: number, priceLabel: string, price: number) {
+  const rows: [label: string, value: string, kind?: string][] = [
+    ['Solde de la caisse commune', formatDollars(cash)],
+    [priceLabel, '− ' + formatDollars(price)],
+    ['Solde après signature', formatDollars(cash - price), 'total'],
+  ];
+  ledger.replaceChildren(
+    ...rows.flatMap(([label, value, kind]) => {
+      const term = ledger.ownerDocument.createElement('dt'),
+        definition = ledger.ownerDocument.createElement('dd');
+      term.textContent = label;
+      definition.textContent = value;
+      if (kind) term.className = definition.className = kind;
+      return [term, definition];
+    }),
+  );
+}

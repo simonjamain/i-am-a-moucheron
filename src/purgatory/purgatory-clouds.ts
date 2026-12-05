@@ -53,16 +53,16 @@ export function createSkyDome(THREE: Three, radius: number): SkyDome {
     zenith: uniform(new THREE.Color(look.zenith)),
     horizon: uniform(new THREE.Color(look.horizon)),
     sunColor: uniform(new THREE.Color(look.sun)),
-    sunDir: uniform(new THREE.Vector3(...SUN_DIRECTION).normalize()),
+    sunDirection: uniform(new THREE.Vector3(...SUN_DIRECTION).normalize()),
     hasClouds: uniform(0),
   };
   const clouds = texture(new THREE.Texture());
-  const dir = positionLocal.normalize();
-  const up = dir.y;
+  const direction = positionLocal.normalize();
+  const up = direction.y;
   // Blue all around, below the horizon too (docs/purgatory-sky.md): the sky has no
   // ground, and the office's clouds only show by whitening the view near them.
   const sky = mix(uniforms.horizon, uniforms.zenith, pow(smoothstep(0, 1, up.abs()), 0.65));
-  const sun = max(dir.dot(uniforms.sunDir.normalize()), 0);
+  const sun = max(direction.dot(uniforms.sunDirection.normalize()), 0);
   const lit = sky.add(uniforms.sunColor.mul(pow(sun, 900).mul(1.6).add(pow(sun, 12).mul(0.18))));
   // Cloud layer (premultiplied colour, linear) over the sky.
   // screenUV and render-target rows both run top to bottom.
@@ -358,8 +358,8 @@ function cloudMaterial(
     exp,
     pow,
   } = tsl(THREE);
-  const { hash3, fbm, henyeyGreenstein: hg } = cloudNodes(THREE);
-  const sunDir = uniform(sunLocal);
+  const { hash3, fbm, henyeyGreenstein } = cloudNodes(THREE);
+  const sunDirection = uniform(sunLocal);
   const density = uniform(1.6);
   const fade = uniform(1);
   // Cumulus: a dome with a flatter base, eroded by noise.
@@ -377,26 +377,30 @@ function cloudMaterial(
   const march = Fn(() => {
     // Ray in the box's frame (unit cube, centred).
     const origin = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
-    const rd = positionLocal.sub(origin).normalize();
-    const inv = vec3(1).div(rd);
-    const toMinimum = vec3(-0.5).sub(origin).mul(inv),
-      toMaximum = vec3(0.5).sub(origin).mul(inv);
-    const lo = min(toMinimum, toMaximum),
-      hi = max(toMinimum, toMaximum);
-    const near = max(max(max(lo.x, lo.y), lo.z), 0).toVar();
-    const far = min(min(hi.x, hi.y), hi.z);
-    const dt = far.sub(near).div(STEPS);
-    const distance = near.add(dt.mul(hash3(vec3(screenCoordinate.xy, shared.time)))).toVar();
-    const toSun = sunDir.normalize();
-    const mu = rd.dot(toSun);
-    const phase = hg(mu, 0.55).mul(0.7).add(hg(mu, -0.3).mul(0.3));
+    const rayDirection = positionLocal.sub(origin).normalize();
+    const inverseDirection = vec3(1).div(rayDirection);
+    const toMinimum = vec3(-0.5).sub(origin).mul(inverseDirection),
+      toMaximum = vec3(0.5).sub(origin).mul(inverseDirection);
+    const nearCorner = min(toMinimum, toMaximum),
+      farCorner = max(toMinimum, toMaximum);
+    const near = max(max(max(nearCorner.x, nearCorner.y), nearCorner.z), 0).toVar();
+    const far = min(min(farCorner.x, farCorner.y), farCorner.z);
+    const stepLength = far.sub(near).div(STEPS);
+    const distance = near
+      .add(stepLength.mul(hash3(vec3(screenCoordinate.xy, shared.time))))
+      .toVar();
+    const toSun = sunDirection.normalize();
+    const sunCosine = rayDirection.dot(toSun);
+    const phase = henyeyGreenstein(sunCosine, 0.55)
+      .mul(0.7)
+      .add(henyeyGreenstein(sunCosine, -0.3).mul(0.3));
     const color = vec3(0).toVar();
     const alpha = float(0).toVar();
     Loop(STEPS, () => {
       If(alpha.greaterThan(0.97).or(distance.greaterThan(far)), () => {
         Break();
       });
-      const samplePoint = origin.add(rd.mul(distance));
+      const samplePoint = origin.add(rayDirection.mul(distance));
       const sampleDensity = cloud(samplePoint, 3);
       If(sampleDensity.greaterThan(0.01), () => {
         const toward = cloud(samplePoint.add(toSun.mul(0.12)), 2)
@@ -410,15 +414,15 @@ function cloudMaterial(
           // Silver lining on thin edges facing the sun.
           .add(
             shared.sunColor
-              .mul(pow(max(mu, 0), 6))
+              .mul(pow(max(sunCosine, 0), 6))
               .mul(float(1).sub(sampleDensity))
               .mul(0.6),
           );
-        const a2 = float(1).sub(exp(sampleDensity.mul(dt).mul(-22)));
-        color.addAssign(sampleColour.mul(a2).mul(float(1).sub(alpha)));
-        alpha.addAssign(a2.mul(float(1).sub(alpha)));
+        const stepOpacity = float(1).sub(exp(sampleDensity.mul(stepLength).mul(-22)));
+        color.addAssign(sampleColour.mul(stepOpacity).mul(float(1).sub(alpha)));
+        alpha.addAssign(stepOpacity.mul(float(1).sub(alpha)));
       });
-      distance.addAssign(dt);
+      distance.addAssign(stepLength);
     });
     If(alpha.lessThan(0.004), () => {
       Discard();

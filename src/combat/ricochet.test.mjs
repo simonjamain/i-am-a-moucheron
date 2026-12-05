@@ -20,16 +20,20 @@ const boxHitter = (colliders) => (ray, far) => {
   return solidQuery.hit(ray.origin.toArray(), ray.direction.toArray(), far);
 };
 
-const deg = (degrees) => (degrees * Math.PI) / 180;
-// Floor (normal up); direction at `a` degrees from the surface, moving along -z and down.
-const dir = (angle) => [0, -Math.sin(deg(angle)), -Math.cos(deg(angle))];
+const radians = (degrees) => (degrees * Math.PI) / 180;
+// Floor (normal up); direction at `angle` degrees from the surface, moving along -z and down.
+const descending = (angle) => [0, -Math.sin(radians(angle)), -Math.cos(radians(angle))];
 const up = [0, 1, 0];
 
 // Angle: 0 is tangent, 90 head-on.
-assert.ok(Math.abs(grazingAngle(dir(0), up)) < 1e-9);
-assert.ok(Math.abs(grazingAngle(dir(7), up) - 7) < 1e-9);
+assert.ok(Math.abs(grazingAngle(descending(0), up)) < 1e-9);
+assert.ok(Math.abs(grazingAngle(descending(7), up) - 7) < 1e-9);
 assert.ok(Math.abs(grazingAngle([0, -1, 0], up) - 90) < 1e-9);
-assert.equal(grazingAngle(dir(30), [0, -1, 0]) > 29.99, true, 'the normal may face either way');
+assert.equal(
+  grazingAngle(descending(30), [0, -1, 0]) > 29.99,
+  true,
+  'the normal may face either way',
+);
 
 // Limit = min(type, material).
 assert.equal(ricochetLimit('mg', 'decor'), 10);
@@ -39,36 +43,36 @@ assert.equal(ricochetLimit('rocket', 'armor'), 0, 'angle 0 never ricochets');
 assert.equal(ricochetLimit('mg', 'hull'), 0);
 
 // Below the limit: ricochet; above: the projectile hits as before.
-assert.equal(bounce(dir(9.9), up, 'mg', 'decor', 0).kind, 'ricochet');
-assert.equal(bounce(dir(10.1), up, 'mg', 'decor', 0), null);
-assert.equal(bounce(dir(5), up, 'mg', 'hull', 0), null, 'vehicles other than the tank');
-assert.equal(bounce(dir(5), up, 'rocket', 'armor', 0), null);
-assert.equal(bounce(dir(15), up, 'mg', 'armor', 0).kind, 'ricochet');
-assert.equal(bounce(dir(25), up, 'mg', 'armor', 0), null, 'steeper than the bullet allows');
-assert.equal(bounce(dir(11), up, 'mg', 'carapace', 0).kind, 'ricochet');
-assert.equal(bounce(dir(13), up, 'mg', 'carapace', 0), null);
-assert.equal(bounce(dir(0), up, 'mg', 'flesh', 0), null);
+assert.equal(bounce(descending(9.9), up, 'mg', 'decor', 0).kind, 'ricochet');
+assert.equal(bounce(descending(10.1), up, 'mg', 'decor', 0), null);
+assert.equal(bounce(descending(5), up, 'mg', 'hull', 0), null, 'vehicles other than the tank');
+assert.equal(bounce(descending(5), up, 'rocket', 'armor', 0), null);
+assert.equal(bounce(descending(15), up, 'mg', 'armor', 0).kind, 'ricochet');
+assert.equal(bounce(descending(25), up, 'mg', 'armor', 0), null, 'steeper than the bullet allows');
+assert.equal(bounce(descending(11), up, 'mg', 'carapace', 0).kind, 'ricochet');
+assert.equal(bounce(descending(13), up, 'mg', 'carapace', 0), null);
+assert.equal(bounce(descending(0), up, 'mg', 'flesh', 0), null);
 
 // Perfect reflection and speed loss proportional to the angle.
-const grazing = bounce(dir(0), up, 'mg', 'decor', 0);
+const grazing = bounce(descending(0), up, 'mg', 'decor', 0);
 assert.ok(Math.abs(grazing.speedFactor - 1) < 1e-9, 'a perfectly grazing shot keeps its speed');
-const limit = bounce(dir(9.999), up, 'mg', 'decor', 0);
+const limit = bounce(descending(9.999), up, 'mg', 'decor', 0);
 assert.ok(Math.abs(limit.speedFactor - (1 - SPEED_LOSS)) < 1e-3);
-const mid = bounce(dir(5), up, 'mg', 'decor', 0);
-assert.ok(Math.abs(mid.speedFactor - (1 - SPEED_LOSS / 2)) < 1e-9);
-const [rx, ry, rz] = mid.direction;
+const halfway = bounce(descending(5), up, 'mg', 'decor', 0);
+assert.ok(Math.abs(halfway.speedFactor - (1 - SPEED_LOSS / 2)) < 1e-9);
+const [reflectedX, reflectedY, reflectedZ] = halfway.direction;
 assert.ok(
-  Math.abs(rx) < 1e-9 &&
-    Math.abs(ry - Math.sin(deg(5))) < 1e-9 &&
-    Math.abs(rz + Math.cos(deg(5))) < 1e-9,
+  Math.abs(reflectedX) < 1e-9 &&
+    Math.abs(reflectedY - Math.sin(radians(5))) < 1e-9 &&
+    Math.abs(reflectedZ + Math.cos(radians(5))) < 1e-9,
 );
 
 // At most five ricochets; the next eligible contact ends the projectile, without damage.
 for (let bounceIndex = 0; bounceIndex < MAX_BOUNCES; bounceIndex++)
-  assert.equal(bounce(dir(3), up, 'mg', 'decor', bounceIndex).kind, 'ricochet');
-assert.equal(bounce(dir(3), up, 'mg', 'decor', MAX_BOUNCES).kind, 'spent');
+  assert.equal(bounce(descending(3), up, 'mg', 'decor', bounceIndex).kind, 'ricochet');
+assert.equal(bounce(descending(3), up, 'mg', 'decor', MAX_BOUNCES).kind, 'spent');
 assert.equal(
-  bounce(dir(50), up, 'mg', 'decor', MAX_BOUNCES),
+  bounce(descending(50), up, 'mg', 'decor', MAX_BOUNCES),
   null,
   'a steep hit still hurts at the end',
 );
@@ -122,7 +126,11 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
   const speed = 100;
   const trail = {
     tracer: model,
-    velocity: new THREE.Vector3(0, -Math.sin(deg(angle)) * speed, -Math.cos(deg(angle)) * speed),
+    velocity: new THREE.Vector3(
+      0,
+      -Math.sin(radians(angle)) * speed,
+      -Math.cos(radians(angle)) * speed,
+    ),
     life: 3,
     owned,
     projectile: 'mg',

@@ -55,7 +55,7 @@ export interface ProjectileContext {
   insectBoxes(): InsectHitboxes | null | undefined;
   nearestSkyHit(
     origin: THREE.Vector3,
-    dir: THREE.Vector3,
+    direction: THREE.Vector3,
     far: number,
   ): { target: SkyTarget; distance: number } | null;
   reportSkyHits(shot: string, hits: unknown[]): void;
@@ -63,11 +63,16 @@ export interface ProjectileContext {
   action(path: string, body: object): unknown;
   damageEnemy(...args: unknown[]): void;
   queueRapidImpact(path: string, body: object): unknown;
-  stepBallisticVelocity(velocity: THREE.Vector3, dt: number, shell?: unknown): void;
-  updateTracer(THREE: Three, tracer: THREE.Object3D, dir: THREE.Vector3, camera: unknown): void;
+  stepBallisticVelocity(velocity: THREE.Vector3, deltaSeconds: number, shell?: unknown): void;
+  updateTracer(
+    THREE: Three,
+    tracer: THREE.Object3D,
+    direction: THREE.Vector3,
+    camera: unknown,
+  ): void;
 }
 
-/** One slice of every trail: `step(dt)` with dt the slice length. */
+/** One slice of every trail: `step(deltaSeconds)` with deltaSeconds the slice length. */
 export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: number) => void {
   const projectileRay = new ctx.THREE.Raycaster();
   let SLICE_DT = 1 / 120;
@@ -94,12 +99,12 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
     return null;
   }
   // What a bullet's contact does when it may skid: the effects and the new flight, or null (it hits).
-  function ricochetOf(round: FlyingRound, hit: ProjectileHit, dir: THREE.Vector3) {
+  function ricochetOf(round: FlyingRound, hit: ProjectileHit, direction: THREE.Vector3) {
     const contact = contactOf(hit);
     if (!contact?.normal) return null;
     const normal = contact.normal as unknown as Parameters<typeof bounce>[1];
     const result = bounce(
-      dir.toArray(),
+      direction.toArray(),
       normal,
       round.projectile,
       contact.material as never,
@@ -117,7 +122,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
           const speed = round.velocity.length() * result.speedFactor;
           round.velocity.fromArray(result.direction).normalize().multiplyScalar(speed);
           const outward = new ctx.THREE.Vector3().fromArray(normal).normalize();
-          if (outward.dot(dir) > 0) outward.negate();
+          if (outward.dot(direction) > 0) outward.negate();
           round.tracer.position.copy(hit.point).addScaledVector(outward, MAP.metres(0.02));
           round.bounces++;
           ctx.updateTracer(ctx.THREE, round.tracer, round.velocity.clone().normalize(), ctx.camera);
@@ -151,8 +156,8 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
       ctx.stepBallisticVelocity(round.velocity, deltaSeconds, round.shell);
       const displacement = before.add(round.velocity).multiplyScalar(deltaSeconds / 2);
       let distance = displacement.length();
-      const dir = displacement.normalize();
-      ctx.updateTracer(ctx.THREE, round.tracer, dir, ctx.camera);
+      const direction = displacement.normalize();
+      ctx.updateTracer(ctx.THREE, round.tracer, direction, ctx.camera);
       let fused = false;
       if (round.shell && round.travelled + distance >= round.fuse) {
         distance = Math.max(0, round.fuse - round.travelled);
@@ -160,22 +165,23 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
       }
       if (round.owned && !ctx.respawnAt) {
         let hit: ProjectileHit | null = null;
-        projectileRay.set(origin, dir);
+        projectileRay.set(origin, direction);
         projectileRay.near = 0;
         projectileRay.far = distance;
         hit = nearestSolidHit(ctx.THREE, projectileRay, ctx.solidTargets(), round.originVehicle);
         const wallHit = ctx.solidRayHit(projectileRay.ray, distance);
         if (wallHit && (!hit || wallHit.distance < hit.distance))
           hit = {
-            point: origin.clone().addScaledVector(dir, wallHit.distance),
+            point: origin.clone().addScaledVector(direction, wallHit.distance),
             distance: wallHit.distance,
             wall: true,
             wallNormal: wallHit.normal,
           };
         const blocker = hit;
         const found =
-          ctx.insectBoxes()?.nearest(origin, dir, blocker?.distance ?? distance, ctx.localKills) ??
-          null;
+          ctx
+            .insectBoxes()
+            ?.nearest(origin, direction, blocker?.distance ?? distance, ctx.localKills) ?? null;
         // The swarm's insects are known by their roster index.
         const insect =
           found && typeof found.id === 'number'
@@ -184,10 +190,10 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
         hit = insect || blocker;
         // Saint Pierre's sky: the queue's souls, Saint Pierre and the guard (src/combat/sky-targets.ts).
         const soulHit = !round.shell
-          ? ctx.nearestSkyHit(origin, dir, hit?.distance ?? distance)
+          ? ctx.nearestSkyHit(origin, direction, hit?.distance ?? distance)
           : null;
         if (soulHit) {
-          const point = origin.clone().addScaledVector(dir, soulHit.distance);
+          const point = origin.clone().addScaledVector(direction, soulHit.distance);
           ctx.hitEffects.burst(point, ctx.camera, { key: round.shot });
           ctx.sound.play('impact', point, { ref: 12 });
           ctx.reportSkyHits(round.shot, [
@@ -197,7 +203,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
           hit = null;
           distance = soulHit.distance;
         }
-        const skid = hit && !round.shell ? ricochetOf(round, hit, dir) : null;
+        const skid = hit && !round.shell ? ricochetOf(round, hit, direction) : null;
         if (hit && skid) {
           skid.apply(hit.distance);
           continue;
@@ -253,12 +259,12 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
           }
           round.life = 0;
           fused = false;
-        } else if (fused) ctx.explosion(round, origin.clone().addScaledVector(dir, distance));
+        } else if (fused) ctx.explosion(round, origin.clone().addScaledVector(direction, distance));
       }
       if (!round.owned && !round.shell) {
         // Tracers of other players are display only: they skid off the fixed decor like any
         // bullet, or end on it, and never hurt.
-        projectileRay.set(origin, dir);
+        projectileRay.set(origin, direction);
         projectileRay.near = 0;
         projectileRay.far = distance;
         const wallHit = ctx.solidRayHit(projectileRay.ray, distance);
@@ -267,11 +273,11 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
               round,
               {
                 wall: true,
-                point: origin.clone().addScaledVector(dir, wallHit.distance),
+                point: origin.clone().addScaledVector(direction, wallHit.distance),
                 distance: wallHit.distance,
                 wallNormal: wallHit.normal,
               },
-              dir,
+              direction,
             )
           : null;
         if (skid) {
@@ -280,13 +286,13 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
         }
         if (wallHit) {
           distance = wallHit.distance;
-          ctx.hitEffects.burst(origin.clone().addScaledVector(dir, distance), ctx.camera, {
+          ctx.hitEffects.burst(origin.clone().addScaledVector(direction, distance), ctx.camera, {
             key: round.shot,
           });
           round.life = 0;
         }
       }
-      round.tracer.position.addScaledVector(dir, distance);
+      round.tracer.position.addScaledVector(direction, distance);
       round.travelled += distance;
       round.life -= deltaSeconds;
       if (fused) round.life = 0;

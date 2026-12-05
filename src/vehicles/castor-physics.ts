@@ -225,7 +225,7 @@ export class CastorRig implements DebugRig {
     this.fallSpeed = 0;
   }
 
-  // Advance `state` (the vehicle state of the game, in world units) by dt and write it back.
+  // Advance `state` (the vehicle state of the game, in world units) by `deltaSeconds` and write it back.
   step(
     state: CastorState,
     controls: CastorControls,

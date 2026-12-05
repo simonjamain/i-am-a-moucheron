@@ -42,8 +42,8 @@ export function createExplosion(
       if (length < 1e-9) return true;
       // Ignore the surface the blast stands on (3 cm) and the target's own (2 cm).
       const skip = MAP.metres(0.03),
-        dir = delta.normalize();
-      const ray = new ctx.THREE.Ray(point.clone().addScaledVector(dir, skip), dir);
+        direction = delta.normalize();
+      const ray = new ctx.THREE.Ray(point.clone().addScaledVector(direction, skip), direction);
       return ctx.solidRayDistance(ray, length - skip - MAP.metres(0.02)) === Infinity;
     };
     for (const [enemy, insect] of ctx.insects) {

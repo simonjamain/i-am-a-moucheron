@@ -149,7 +149,7 @@ export interface VehicleFrameContext {
   uiWeaponFire: boolean;
   readonly useHeliMissile: () => Promise<void> | undefined;
   readonly vehicleColor: () => THREE.Color;
-  readonly vel: THREE.Vector3;
+  readonly velocity: THREE.Vector3;
   readonly weaponDirection: () => THREE.Vector3;
   readonly wearAppearance: (
     model: THREE.Object3D | null | undefined,
@@ -270,7 +270,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
           ctx.me.position
             .clone()
             .add(new THREE.Vector3(0, 7, 21).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
-          ctx.vel,
+          ctx.velocity,
           deltaSeconds,
         );
         ctx.camera.up.set(0, 1, 0);
@@ -303,10 +303,10 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
           stepHeliAim(ctx.heliTurretAim, ctx.turretAim, deltaSeconds);
         else Object.assign(ctx.turretAim, ctx.heliTurretAim);
       }
-      const dir = ctx.weaponDirection(),
+      const direction = ctx.weaponDirection(),
         mount = ctx.me.userData.turrets[post.mount],
         up = new THREE.Vector3(0, 1, 0).applyQuaternion(ctx.me.quaternion);
-      aimGun(THREE, mount, dir, mount.parent.getWorldQuaternion(new THREE.Quaternion()));
+      aimGun(THREE, mount, direction, mount.parent.getWorldQuaternion(new THREE.Quaternion()));
       if (post.recoil) {
         applyGunRecoil(mount.userData.barrel, ctx.gunRecoilFor(ownVehicle.id));
         mount.updateWorldMatrix(true, true);
@@ -314,10 +314,10 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       const scoped = post.sight === 'scope';
       const view =
         post.sight === 'chin'
-          ? ctx.heliGunnerView(mount, dir, up)
+          ? ctx.heliGunnerView(mount, direction, up)
           : scoped
-            ? tankSight(THREE, mount, dir, up, observing ? ctx.freeLook : null)
-            : gunnerView(THREE, mount, dir, up, post.sight === 'belly');
+            ? tankSight(THREE, mount, direction, up, observing ? ctx.freeLook : null)
+            : gunnerView(THREE, mount, direction, up, post.sight === 'belly');
       // Through a scope or the chin turret, the gun and the hull stay in view.
       if (scoped || post.sight === 'chin') ctx.me.visible = true;
       ctx.camera.position.copy(view.eye);
@@ -342,7 +342,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       );
       ctx.localPlayer.cooldown = burst.cooldown;
       for (let shot = 0; shot < burst.shots; shot++)
-        ctx.bullet(view.muzzle, spreadDirection(THREE, dir), TRACER_COLOR, true);
+        ctx.bullet(view.muzzle, spreadDirection(THREE, direction), TRACER_COLOR, true);
     }
     for (let index = 0; index < ctx.turrets.length; index++) {
       const gun = ctx.turrets[index];
@@ -367,15 +367,15 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         continue;
       }
       const motion = self ? null : ctx.remoteMotion(occupant);
-      let dir = self
+      let direction = self
         ? ctx.turretDirection()
         : new THREE.Vector3().fromArray(motion.turretDirection || [0, 0.3, -1]).normalize();
       // Issue #113: the howitzer slews at its traverse/elevation rates and fires
       // where its barrel really points; other guns follow the aim directly.
-      if (howitzer) dir = howitzer.aim(deltaSeconds, dir, gun.quaternion);
+      if (howitzer) direction = howitzer.aim(deltaSeconds, direction, gun.quaternion);
       else {
         gun.userData.yaw.userData.pitch = gun.userData.pitch;
-        aimGun(THREE, gun.userData.yaw, dir, gun.quaternion);
+        aimGun(THREE, gun.userData.yaw, direction, gun.quaternion);
       }
       gun.updateWorldMatrix(true, true);
       const muzzleNode = gun.userData.muzzles[gun.userData.barrel % gun.userData.muzzles.length];
@@ -413,7 +413,10 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
           ctx.camera.position.set(station.x, station.y + MAP.metres(5), station.z);
           if (isFixedDca(station.kind))
             gun.userData.pitch.getWorldQuaternion(ctx.camera.quaternion);
-          else ctx.camera.lookAt(ctx.camera.position.clone().addScaledVector(dir, MAP.metres(100)));
+          else
+            ctx.camera.lookAt(
+              ctx.camera.position.clone().addScaledVector(direction, MAP.metres(100)),
+            );
         }
         ctx.localPlayer.shooting =
           ((ctx.controlFocus.active && ctx.mouseFire) || ctx.uiWeaponFire) &&
@@ -422,7 +425,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
           ctx.fireRapidDca(
             station,
             gun,
-            dir,
+            direction,
             deltaSeconds,
             interval,
             ctx.localPlayer.shooting,
@@ -435,10 +438,10 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
           if (howitzer || heavyDca) {
             howitzer?.fire();
             const weapon = heavyDca ? 'dcaHeavy' : 'antitank';
-            ctx.combatEffects.muzzle(muzzle, dir, muzzleNode);
+            ctx.combatEffects.muzzle(muzzle, direction, muzzleNode);
             ctx.sound.play('flak', muzzle, { ref: 35 });
             const shot = ctx.id + ':' + weapon + ':' + ++ctx.shotSequence,
-              aim = dir.clone().normalize().toArray(),
+              aim = direction.clone().normalize().toArray(),
               launchAt = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
             ctx.launchLocal({
               shot,
@@ -470,12 +473,12 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
                 ctx.notify(error.message, 2);
               });
           } else {
-            const shot = ctx.bullet(muzzle, dir, TRACER_COLOR, true, true, muzzleNode);
+            const shot = ctx.bullet(muzzle, direction, TRACER_COLOR, true, true, muzzleNode);
             if (shot) ctx.action('fixed-dca-fire', { station: index, shot, incarnation });
           }
         }
       } else if (station.kind === 'dcaRapid') {
-        ctx.fireRapidDca(station, gun, dir, deltaSeconds, interval, motion.fire, false);
+        ctx.fireRapidDca(station, gun, direction, deltaSeconds, interval, motion.fire, false);
       } else if (
         motion.fire &&
         (station.ammo ?? 0) >= 1 &&
@@ -486,9 +489,9 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         if (howitzer || heavyDca) {
           // The shell itself arrives with the recorded launch.
           howitzer?.fire();
-          ctx.combatEffects.muzzle(muzzle, dir, muzzleNode);
+          ctx.combatEffects.muzzle(muzzle, direction, muzzleNode);
           ctx.sound.play('flak', muzzle, { ref: 35 });
-        } else ctx.bullet(muzzle, dir, TRACER_COLOR, false, true, muzzleNode);
+        } else ctx.bullet(muzzle, direction, TRACER_COLOR, false, true, muzzleNode);
       }
     }
   }
@@ -517,7 +520,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       aboardId: ctx.localPlayer.vehicle?.id ?? null,
       local: {
         hp: ctx.localPlayer.hp,
-        velocity: ctx.vel,
+        velocity: ctx.velocity,
         landed: !!ctx.localPlayer.landed,
         steer: ctx.localPlayer.vehicle?.state.steer ?? 0,
       },

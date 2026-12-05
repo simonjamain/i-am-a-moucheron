@@ -455,7 +455,7 @@ export class HeliRig implements DebugRig {
     // Attitude: the old instructor, as an angular rate towards the target (about 2 per second).
     const fwd = rotate(rotation, { x: 0, y: 0, z: -1 });
     const heading = Math.atan2(-fwd.x, -fwd.z);
-    const dir = controls.direction
+    const direction = controls.direction
       ? (() => {
           const [dx, dy, dz] = controls.direction;
           const length = Math.hypot(dx, dy, dz) || 1;
@@ -465,24 +465,28 @@ export class HeliRig implements DebugRig {
     const pitch =
       controls.pitch !== undefined
         ? clamp(controls.pitch, -1, 1) * HELI_MAX_TILT
-        : dir
-          ? clamp(Math.asin(clamp(dir.y, -1, 1)), -HELI_MAX_TILT, HELI_MAX_TILT)
+        : direction
+          ? clamp(Math.asin(clamp(direction.y, -1, 1)), -HELI_MAX_TILT, HELI_MAX_TILT)
           : 0;
     const roll =
       controls.roll !== undefined
         ? clamp(controls.roll, -1, 1) * HELI_MAX_TILT
-        : dir
-          ? clamp((fwd.z * dir.x - fwd.x * dir.z) * -HELI_MAX_TILT, -HELI_MAX_TILT, HELI_MAX_TILT)
+        : direction
+          ? clamp(
+              (fwd.z * direction.x - fwd.x * direction.z) * -HELI_MAX_TILT,
+              -HELI_MAX_TILT,
+              HELI_MAX_TILT,
+            )
           : 0;
     const tiltLength = Math.hypot(pitch, roll),
       tilt = Math.min(HELI_MAX_TILT, tiltLength);
     let yawWanted = heading;
-    if (dir) yawWanted = Math.atan2(-dir.x, -dir.z);
+    if (direction) yawWanted = Math.atan2(-direction.x, -direction.z);
     let target = axisRotation(0, 1, 0, yawWanted);
     if (tilt > 1e-6) target = composeRotations(target, axisRotation(pitch, 0, roll, tilt));
     const error = rotationBetween(rotation, target);
     const wanted = { x: 2 * error.x, y: 2 * error.y, z: 2 * error.z };
-    if (!dir) wanted.y += -clamp(controls.yaw ?? 0, -1, 1) * YAW_RATE;
+    if (!direction) wanted.y += -clamp(controls.yaw ?? 0, -1, 1) * YAW_RATE;
     const response = 1 - Math.exp(-12 * deltaSeconds);
 
     // Landing gear: a ray and a spring per wheel or skid (static load = its share of the weight).

@@ -202,10 +202,10 @@ function shared(THREE: Three, id: AppearanceId): CharacterShared {
       ),
     );
   // Bind-pose height (feet at y = 0): every appearance is drawn CHARACTER_HEIGHT tall.
-  const pos = geometry.getAttribute('position');
+  const position = geometry.getAttribute('position');
   let top = 0;
-  for (let vertexIndex = 0; vertexIndex < pos.count; vertexIndex++)
-    top = Math.max(top, pos.getY(vertexIndex));
+  for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++)
+    top = Math.max(top, position.getY(vertexIndex));
   cached = {
     data,
     geometry,

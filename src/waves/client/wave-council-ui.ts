@@ -73,12 +73,12 @@ export class WaveCouncilUI {
   }) {
     this.document = document;
     this.command = command;
-    const el = <E = CouncilElement>(id: string) => document.getElementById(id) as E;
-    this.button = el('waveCouncilOpen');
-    this.dialog = el<CouncilDialog>('waveCouncil');
-    this.clock = el('waveCouncilClock');
-    this.timeline = el('waveTimeline');
-    this.launch = el('waveCouncilLaunch');
+    const byId = <Found = CouncilElement>(id: string) => document.getElementById(id) as Found;
+    this.button = byId('waveCouncilOpen');
+    this.dialog = byId<CouncilDialog>('waveCouncil');
+    this.clock = byId('waveCouncilClock');
+    this.timeline = byId('waveTimeline');
+    this.launch = byId('waveCouncilLaunch');
     this.button.onclick = () => {
       releaseMouse();
       this.dialog.showModal();
@@ -87,12 +87,12 @@ export class WaveCouncilUI {
     this.launch.onclick = () => {
       if (this.snap?.preparation) this.command('start', { preparation: this.snap.preparation.id });
     };
-    el('waveCouncilClose').onclick = () => this.dialog.close();
+    byId('waveCouncilClose').onclick = () => this.dialog.close();
   }
   element(tag: string, text: string): CouncilElement {
-    const el = this.document.createElement(tag) as CouncilElement;
-    el.textContent = text;
-    return el;
+    const element = this.document.createElement(tag) as CouncilElement;
+    element.textContent = text;
+    return element;
   }
   accept(snap: CouncilSnapshot, id: string): void {
     if (this.snap?.preparation?.id !== snap.preparation?.id) {

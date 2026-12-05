@@ -404,8 +404,8 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     }
     return ctx.skyTargets;
   }
-  function nearestSkyHit(origin: THREE.Vector3, dir: THREE.Vector3, far: number) {
-    return skyBoxes()?.nearest(origin, dir, far) ?? null;
+  function nearestSkyHit(origin: THREE.Vector3, direction: THREE.Vector3, far: number) {
+    return skyBoxes()?.nearest(origin, direction, far) ?? null;
   }
   function skyBlastHits(point: THREE.Vector3, radius: number) {
     return skyBoxes()?.blast(point, radius) ?? [];

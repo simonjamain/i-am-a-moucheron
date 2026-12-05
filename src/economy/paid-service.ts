@@ -137,15 +137,15 @@ export function advancePaidService(
   seconds: number = 1,
   structures: readonly ServicedStructure[] = [],
 ): PaidServiceResult {
-  const dt = Math.max(0, Math.min(5, Number.isFinite(seconds) ? seconds : 0));
+  const elapsedSeconds = Math.max(0, Math.min(5, Number.isFinite(seconds) ? seconds : 0));
   const jobs: ServiceJob[] = [];
   for (const vehicle of fleet) {
     vehicle.supplies.servicing = withinService(vehicle, installations, fleet);
-    if (!vehicle.supplies.servicing || !dt) continue;
+    if (!vehicle.supplies.servicing || !elapsedSeconds) continue;
     const needs: ServiceNeed[] = [];
     const maxHP =
       (VEHICLES as Record<string, { maxHP?: number } | undefined>)[vehicle.type]?.maxHP || 100;
-    const hp = Math.min(Math.max(0, maxHP - vehicle.state.hp), maxHP * dt * 0.1);
+    const hp = Math.min(Math.max(0, maxHP - vehicle.state.hp), maxHP * elapsedSeconds * 0.1);
     if (hp > 0)
       needs.push({
         cost: hp * SERVICE_RATES.hp,
@@ -153,7 +153,7 @@ export function advancePaidService(
       });
     for (const key of ['engine', 'wing'] as const) {
       if (!Number.isFinite(vehicle.state[key])) continue;
-      const change = Math.min(Math.max(0, 1 - vehicle.state[key]!), dt * 0.1);
+      const change = Math.min(Math.max(0, 1 - vehicle.state[key]!), elapsedSeconds * 0.1);
       if (change > 0)
         needs.push({
           cost: change,
@@ -161,7 +161,10 @@ export function advancePaidService(
         });
     }
     const cap = FUEL_SECONDS * (balance.fuel ?? 1);
-    const fuel = Math.min(Math.max(0, cap - vehicle.supplies.fuel), (cap * dt) / SERVICE_SECONDS);
+    const fuel = Math.min(
+      Math.max(0, cap - vehicle.supplies.fuel),
+      (cap * elapsedSeconds) / SERVICE_SECONDS,
+    );
     if (fuel > 0)
       needs.push({
         cost: fuel * SERVICE_RATES.fuel,
@@ -173,7 +176,10 @@ export function advancePaidService(
         key,
         balance.ammo === undefined ? null : (balance as SupplyBalance),
       );
-      const amount = Math.min(Math.max(0, capAmmo - current), (capAmmo * dt) / SERVICE_SECONDS);
+      const amount = Math.min(
+        Math.max(0, capAmmo - current),
+        (capAmmo * elapsedSeconds) / SERVICE_SECONDS,
+      );
       if (amount > 0)
         needs.push({
           cost: amount * ammoServiceRate(key),
@@ -185,7 +191,7 @@ export function advancePaidService(
   }
   // Fixed DCA guns also compete for the same budget; no remote top-ups.
   // A shell requires a real supply source near the fixed emplacement.
-  if (dt) {
+  if (elapsedSeconds) {
     const sources = serviceSources(installations, fleet);
     for (const gun of installations) {
       const fortification = (FORTIFICATIONS as Record<string, { ammo: number } | undefined>)[
@@ -209,7 +215,10 @@ export function advancePaidService(
         )
       )
         continue;
-      const quantity = Math.min(capacity - gun.ammo!, (capacity * dt) / SERVICE_SECONDS);
+      const quantity = Math.min(
+        capacity - gun.ammo!,
+        (capacity * elapsedSeconds) / SERVICE_SECONDS,
+      );
       const cost =
         quantity * (gun.kind === 'dcaRapid' ? SERVICE_RATES.machineGun : SERVICE_RATES.shell);
       if (cost > 0)
@@ -224,7 +233,7 @@ export function advancePaidService(
   // nearest point of a segment (not just its center) must be within the
   // spherical service zone. Ruined segments (0 HP) stay ruined, preserving
   // ground navigation; rebuilding one requires a future explicit action.
-  if (dt && structures.length) {
+  if (elapsedSeconds && structures.length) {
     const sources = serviceSources(installations, fleet);
     for (const wall of structures) {
       if (
@@ -250,7 +259,7 @@ export function advancePaidService(
         )
       )
         continue;
-      const amount = Math.min(wall.maxHp! - wall.hp!, wall.maxHp! * dt * 0.1);
+      const amount = Math.min(wall.maxHp! - wall.hp!, wall.maxHp! * elapsedSeconds * 0.1);
       const cost = amount * SERVICE_RATES.hp;
       jobs.push({
         cost,
@@ -278,7 +287,10 @@ export function advancePaidService(
         )
       )
         continue;
-      const amount = Math.min(capacity - sentry.ammo!, (capacity * dt) / SERVICE_SECONDS);
+      const amount = Math.min(
+        capacity - sentry.ammo!,
+        (capacity * elapsedSeconds) / SERVICE_SECONDS,
+      );
       const cost = amount * SERVICE_RATES.machineGun;
       if (cost > 0)
         jobs.push({
