@@ -56,6 +56,7 @@ import { tankSight } from '../tank-view.ts';
 import { pilotOf } from '../../player/pilot.ts';
 import { mannedPost } from '../../defenses/client/manned-posts.ts';
 import { mannedGun } from '../../defenses/manned-gun.ts';
+import { chaseCameraOf } from './chase-camera.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface VehicleFrameContext {
@@ -262,11 +263,16 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
               ),
             ),
           );
+        const chase = chaseCameraOf(ctx.localPlayer.vehicle?.type);
         ctx.followClear(
           ctx.me.position,
           ctx.me.position
             .clone()
-            .add(new THREE.Vector3(0, 7, 21).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
+            .add(
+              new THREE.Vector3(0, chase.height, chase.distance)
+                .multiplyScalar(ACTOR_UNIT)
+                .applyQuaternion(orbit),
+            ),
           ctx.velocity,
           deltaSeconds,
         );

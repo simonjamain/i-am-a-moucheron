@@ -52,6 +52,7 @@ import { topViewGroundPoint } from '../../vehicles/castor-top-view.ts';
 import { topViewPose } from '../../vehicles/castor-top-view.ts';
 import { vehicleMaxHP } from '../../vehicles/fleet.ts';
 import { firesSalvos } from '../../combat/client/vehicle-guns.ts';
+import { chaseCameraOf } from '../../vehicles/client/chase-camera.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface FrameContext {
@@ -274,11 +275,8 @@ export function createFrame(ctx: FrameContext) {
               ctx.mouseDirection.copy(ground.sub(from).normalize());
           }
         } else {
-          const offset = (
-            ctx.localPlayer.vehicle?.type === 'flyingcastor'
-              ? new THREE.Vector3(0, 7, 21)
-              : new THREE.Vector3(0, ctx.localPlayer.vehicle?.type === 'castor' ? 6 : 3.5, 11)
-          )
+          const chase = chaseCameraOf(ctx.localPlayer.vehicle?.type);
+          const offset = new THREE.Vector3(0, chase.height, chase.distance)
             .multiplyScalar(ACTOR_UNIT)
             .applyQuaternion(orbit);
           ctx.followClear(
