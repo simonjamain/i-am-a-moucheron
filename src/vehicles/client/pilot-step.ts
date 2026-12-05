@@ -16,7 +16,7 @@ import { VEHICLE_PROFILES } from '../fleet.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { PLANE_CRASH_IMPACT, type PlaneRig } from '../plane-physics.ts';
 import * as THREE from 'three/webgpu';
-import { TANK_MG } from '../../combat/armament.ts';
+import { gunOf, triggerMagazine } from '../../combat/armament.ts';
 import { advanceAutomaticFire } from '../../combat/salvos.ts';
 import { airplaneSteering } from '../../common/control-focus.ts';
 import { flightInput } from '../../common/control-focus.ts';
@@ -164,16 +164,13 @@ export function createPilotStep(ctx: PilotStepContext) {
       );
       ctx.localPlayer.landed = state.landed;
       ctx.localPlayer.gas = state.gas;
-      ctx.localPlayer.shooting =
-        ['tank', 'castor'].includes(ctx.localPlayer.vehicle.type) &&
-        active &&
-        ctx.hasAmmo() &&
-        ctx.mouseFire;
+      const type = ctx.localPlayer.vehicle.type,
+        gun = gunOf(type, triggerMagazine(type, 'pilot'));
+      ctx.localPlayer.shooting = !!gun && active && ctx.hasAmmo() && ctx.mouseFire;
       const burst = advanceAutomaticFire(
         ctx.localPlayer.cooldown,
         deltaSeconds,
-        (ctx.localPlayer.vehicle.type === 'castor' ? 0.16 : TANK_MG.pilot.interval) *
-          (1 / (ctx.snap?.balance?.fireRate ?? 1)),
+        (gun?.intervalSeconds ?? 0) * (1 / (ctx.snap?.balance?.fireRate ?? 1)),
         ctx.localPlayer.shooting,
       );
       ctx.localPlayer.cooldown = burst.cooldown;

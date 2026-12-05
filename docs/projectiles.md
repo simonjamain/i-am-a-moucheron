@@ -40,7 +40,8 @@ stock, recul). Les distances et vitesses sont en mètres de référence
 | `antitank`  |                        800 → 90 |         5 |                750 |        12 |       0° | canon anti-matériel                        |
 
 `projectileDamage(id, vitesse)` applique `speedExponent` ; aucun tir ne l'appelle. Les armes lourdes lisent leur type via `HEAVY` (`src/combat/armament.ts`), les
-balles via `TANK_MG`, `CASTOR_GUN_DAMAGE`, `RAPID_DCA_DAMAGE` et `HELI.gunDamage`.
+balles des engins via la mitrailleuse de leur magasin (`gun.projectile` de `MAGAZINES`, `mg` par
+défaut, y compris pour une touche amie), la DCA rapide via `RAPID_DCA_DAMAGE`.
 `REFERENCE.bullet` (820) et `REFERENCE.shell` (800) sont dans `src/common/scale.ts` ; la DCA
 mobile et le Flak lourd tirent à 70 % de `shell`.
 

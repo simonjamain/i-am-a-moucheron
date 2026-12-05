@@ -7,7 +7,7 @@ import { Refs, defineTag, slots, tag, type Entity, type GameWorld } from '../../
 import type { Three } from '../../common/types.ts';
 import { pilotFireInterval, type VehicleType } from '../../vehicles/fleet.ts';
 import { HELI } from '../../vehicles/helicopter.ts';
-import { TANK_MG } from '../armament.ts';
+import { MAGAZINES } from '../armament.ts';
 import { aimGun } from '../../office/sortie.ts';
 import { applyGunRecoil } from '../../vehicles/tank-recoil.ts';
 import { hullGunDirection } from '../../vehicles/hull-gun.ts';
@@ -65,13 +65,21 @@ export const VEHICLE_GUNS: Readonly<Record<VehicleType, VehicleGunsSpec>> = {
   flaktruck: { turrets: [gunner('cannon')], pilot: nose('flaktruck') },
   tank: {
     turrets: [
-      { seat: 'cannon', ammo: 'coax', intervalSeconds: TANK_MG.coax.interval, coaxial: true },
-      gunner('top', TANK_MG.top.interval),
+      {
+        seat: 'cannon',
+        ammo: 'coax',
+        intervalSeconds: MAGAZINES.tank.coax.gun!.intervalSeconds,
+        coaxial: true,
+      },
+      gunner('top', MAGAZINES.tank.top.gun!.intervalSeconds),
     ],
     pilot: { intervalSeconds: pilotFireInterval('tank'), aim: 'hullTurret' },
     recoil: true,
   },
-  castor: { pilot: { intervalSeconds: 0.16, aim: 'turret' }, pilotTurret: true },
+  castor: {
+    pilot: { intervalSeconds: MAGAZINES.castor.pilot.gun!.intervalSeconds, aim: 'turret' },
+    pilotTurret: true,
+  },
   flyingcastor: { pilot: nose('flyingcastor') },
 };
 

@@ -13,7 +13,7 @@ import { crewOf, occupantOf, playerById } from '../../player/server/room-players
 import { has, type Entity } from '../../engine/ecs/ecs.ts';
 import type { Room } from '../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.ts';
-import { HEAVY, TANK_MG, availableShell, canUseWeapon } from '../armament.ts';
+import { HEAVY, availableShell, canUseWeapon, gunOf } from '../armament.ts';
 import { PROJECTILES } from '../projectiles.ts';
 import { RAPID_DCA_DAMAGE, isFixedDca } from '../../defenses/fixed-dca.ts';
 import { ammoCapacity } from '../../economy/logistics.ts';
@@ -259,16 +259,16 @@ export const combatMethods = {
     if (rapid ? !this.rapidImpactAllowed(room, player, body.shot) : player.mode === 'foot') return;
     const vehicle = vehicleOf(room, player),
       key = typeof body.weapon === 'string' && body.weapon ? body.weapon : (player.seat ?? '');
-    const tankDamage =
-      vehicle?.type === 'tank' && canUseWeapon('tank', player.seat ?? '', key)
-        ? TANK_MG[key as keyof typeof TANK_MG]?.damage
+    const gun =
+      vehicle && canUseWeapon(vehicle.type, player.seat ?? '', key)
+        ? gunOf(vehicle.type, key)
         : undefined;
     const amount =
       (rapid
         ? RAPID_DCA_DAMAGE
         : player.mode === 'turret'
           ? Math.max(0, Math.round(amountOf(body.amount) || 80))
-          : (tankDamage ?? PROJECTILES.mg.damage)) * room.balance.damage;
+          : PROJECTILES[gun?.projectile ?? 'mg'].damage) * room.balance.damage;
     if (body.vehicle) {
       const struckVehicle =
         typeof body.vehicle === 'string' ? vehicleById(room.world, body.vehicle) : undefined;

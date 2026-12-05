@@ -1,6 +1,5 @@
 import { ACTOR_UNIT } from '../common/scale.ts';
 import { add, addScaled, dot, normalize, rotate, scale, subtract } from '../engine/vector.ts';
-import { PROJECTILES } from '../combat/projectiles.ts';
 import { VEHICLE_ANCHORS } from './vehicle-anchors.ts';
 
 /** Gunner aim: yaw (any angle, wrapped) and pitch (clamped to the turret range). */
@@ -11,7 +10,6 @@ export interface HeliAim {
 
 export const HELI = Object.freeze({
   gunInterval: 1 / 15,
-  gunDamage: PROJECTILES.mg.damage,
   maxTilt: Math.PI / 4,
   turretSpeed: Math.PI,
   descentSpeed: 30,

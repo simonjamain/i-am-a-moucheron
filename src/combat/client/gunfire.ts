@@ -6,11 +6,10 @@ import type { CombatEffects } from '../combat.ts';
 import type { GunSalvos } from '../salvos.ts';
 import type { TracerPool } from '../tracers.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
-import { CASTOR_GUN_DAMAGE } from '../armament.ts';
+import { gunOf } from '../armament.ts';
 import { MAP } from '../../common/scale.ts';
 import { PROJECTILES, type ProjectileId } from '../projectiles.ts';
 import * as THREE from 'three/webgpu';
-import { TANK_MG } from '../armament.ts';
 import { TRACER_COLOR } from '../tracers.ts';
 import { nearestWeaponMuzzle } from '../muzzle.ts';
 import { nextPilotMuzzle } from '../muzzle.ts';
@@ -106,22 +105,14 @@ export function createGunfire(ctx: GunfireContext) {
         ) < 1
       )
         return;
+      const projectile =
+        gunOf(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey())?.projectile ?? 'mg';
       const launch: RoundLaunch = {
         vehicle: ctx.localPlayer.vehicle.id,
         wave: ctx.snap?.wave,
         weapon: ctx.currentAmmoKey(),
-        projectile:
-          ctx.localPlayer.vehicle.type === 'castor'
-            ? 'castorGun'
-            : ctx.localPlayer.vehicle.type === 'tank'
-              ? TANK_MG[ctx.currentAmmoKey() as keyof typeof TANK_MG].projectile
-              : 'mg',
-        baseDamage:
-          ctx.localPlayer.vehicle.type === 'castor'
-            ? CASTOR_GUN_DAMAGE
-            : ctx.localPlayer.vehicle.type === 'tank'
-              ? TANK_MG[ctx.currentAmmoKey() as keyof typeof TANK_MG].damage
-              : 75,
+        projectile,
+        baseDamage: PROJECTILES[projectile].damage,
         velocity:
           ctx.localPlayer.seat === 'pilot'
             ? ctx.velocity.clone()
