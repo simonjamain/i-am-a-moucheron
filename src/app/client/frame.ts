@@ -1,4 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { createFpsCounter } from '../../engine/render/fps-counter.ts';
+import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
 import type { PurgatoryPost } from '../../purgatory/client/purgatory-frame.ts';
 import type { VehicleFrame } from '../../vehicles/client/vehicle-frame.ts';
 import type { DeathSequence } from '../../player/client/death-sequence.ts';
@@ -12,7 +14,6 @@ import type { Boarding } from '../../vehicles/client/boarding.ts';
 import type { FireBullet } from '../../combat/client/gunfire.ts';
 import type { TopCursor } from '../../vehicles/castor-top-view.ts';
 import type { PurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
-import type { FpsCounter } from '../../engine/render/fps-counter.ts';
 import type { CombatEffects } from '../../combat/combat.ts';
 import type { HoldZoom } from '../../combat/equipment-controls.ts';
 import type { GunSalvos } from '../../combat/salvos.ts';
@@ -26,7 +27,6 @@ import type { MidgeBatch } from '../../creatures/midge-batch.ts';
 import type { WalkerBatch } from '../../creatures/walker-batch.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
 import type { ServiceZones } from '../../economy/service-zones.ts';
-import type { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
 import type { AirRibbons } from '../../vehicles/air-ribbons.ts';
 import type { CrashEffects } from '../../vehicles/crash-effects.ts';
@@ -90,7 +90,6 @@ export interface FrameContext {
     deltaSeconds: number,
   ) => void;
   readonly forecastScene: WaveForecastScene;
-  readonly fpsCounter: FpsCounter;
   frameIndex: number;
   readonly freeLook: {
     yaw: number;
@@ -109,7 +108,6 @@ export interface FrameContext {
     read: () => number[];
     write: (pose: number[]) => void;
   };
-  readonly meView: RenderInterpolation;
   readonly midgeBatch: MidgeBatch;
   readonly mouseCameraQ: THREE.Quaternion;
   readonly mouseDirection: THREE.Vector3;
@@ -159,6 +157,8 @@ export interface FrameContext {
 }
 
 export function createFrame(ctx: FrameContext) {
+  const fpsCounter = createFpsCounter(THREE);
+  const meView = new RenderInterpolation();
   function frame(now: number) {
     requestAnimationFrame(frame);
     ctx.frameIndex++;
@@ -194,15 +194,15 @@ export function createFrame(ctx: FrameContext) {
       ctx.acc += dt;
       // The vehicle I drive is shown between its last two physics steps (src/engine/net/render-interpolation.ts):
       // the screen's frames and the 120 Hz steps do not line up, and the raw last step stutters.
-      ctx.meView.restore(ctx.meTarget);
+      meView.restore(ctx.meTarget);
       const smooth =
         !!ctx.localPlayer.vehicle &&
         !ctx.localPlayer.onFoot &&
         !ctx.localPlayer.respawnAt &&
         ctx.localPlayer.seat === 'pilot';
-      if (!smooth) ctx.meView.reset();
+      if (!smooth) meView.reset();
       while (ctx.acc >= 1 / 120) {
-        if (smooth) ctx.meView.step(ctx.meTarget, () => ctx.physics(1 / 120));
+        if (smooth) meView.step(ctx.meTarget, () => ctx.physics(1 / 120));
         else ctx.physics(1 / 120);
         ctx.acc -= 1 / 120;
       }
@@ -212,7 +212,7 @@ export function createFrame(ctx: FrameContext) {
         !ctx.localPlayer.respawnAt &&
         ctx.localPlayer.vehicle
       )
-        ctx.meView.show(ctx.meTarget, ctx.acc * 120);
+        meView.show(ctx.meTarget, ctx.acc * 120);
       if (ctx.localPlayer.turret >= 0) {
         ctx.$('crosshair').classList.remove('hidden');
         ctx.$('crosshair').classList.remove('offscreen');
@@ -357,7 +357,7 @@ export function createFrame(ctx: FrameContext) {
     // Outline of the aimed post, over the office frame only (src/vehicles/post-highlight.ts).
     if (!ctx.spectating && !ctx.localPlayer.respawnAt)
       ctx.postSelection.render(ctx.scene, ctx.camera);
-    ctx.fpsCounter.draw(ctx.renderer, dt);
+    fpsCounter.draw(ctx.renderer, dt);
     ctx.updateAudio();
     ctx.gunSalvos.update(
       !ctx.spectating &&

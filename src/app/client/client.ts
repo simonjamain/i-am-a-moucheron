@@ -4,7 +4,7 @@ import type { InsectId } from '../../creatures/insect-hitboxes.ts';
 import type { FallingCorpse } from '../../creatures/client/enemy-frame.ts';
 import { createGameWorld } from '../../engine/ecs/ecs.ts';
 import { SwarmView } from '../../creatures/client/swarm-view.ts';
-import { createVehicleGuns, equipGuns } from '../../combat/client/vehicle-guns.ts';
+import { equipGuns } from '../../combat/client/vehicle-guns.ts';
 import { FleetView } from '../../vehicles/client/fleet-view.ts';
 import { createInput } from './input.ts';
 import { createFrame } from './frame.ts';
@@ -46,14 +46,12 @@ import { LabUI } from './lab-ui.ts';
 import { DebugTools } from './debug-tools.ts';
 import { SENTRY } from '../../defenses/ground-sentry.ts';
 import { mountChangelog } from './changelog.ts';
-import { ArrivalSignals } from '../../economy/reserve-feedback.ts';
 import { GunSalvos } from '../../combat/salvos.ts';
 import { FIXED_DCA, isFixedDca } from '../../defenses/fixed-dca.ts';
 import type { FixedDcaKind } from '../../defenses/fixed-dca.ts';
 import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
 import { TracerPool } from '../../combat/tracers.ts';
 import { PurchaseUI } from '../../economy/client/purchase-ui.ts';
-import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
 import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
 import { InteractionTiming } from '../../common/interaction-timing.ts';
 import { BedUI } from '../../economy/client/bed-ui.ts';
@@ -67,7 +65,7 @@ import { ContextHUD } from './hud.ts';
 import { AircraftFire, type FireReply } from '../../combat/aircraft-fire.ts';
 import { InsectStatus, insectScale } from '../../creatures/insect-status.ts';
 import { BloodEffects } from '../../creatures/blood-effects.ts';
-import { CONTRACTS, ContractBook, contractKey } from '../../economy/client/contracts.ts';
+import { CONTRACTS, contractKey } from '../../economy/client/contracts.ts';
 import { RewardQueue } from '../../economy/rewards.ts';
 import { stepBallisticVelocity, toggleParachute } from '../../combat/ballistics.ts';
 import { PURGATORY_FRAME, arenaWorld } from '../../office/arena-frame.ts';
@@ -102,7 +100,6 @@ import {
   loadCharacter,
 } from '../../characters/client/character-model.ts';
 import { createAppearancePicker } from '../../characters/client/appearance-picker.ts';
-import { createFpsCounter } from '../../engine/render/fps-counter.ts';
 import { MidgeBatch } from '../../creatures/midge-batch.ts';
 import { WalkerBatch } from '../../creatures/walker-batch.ts';
 import { createOffice } from '../../office/office.ts';
@@ -145,7 +142,6 @@ import type { FlyingRound } from '../../combat/client/gunfire.ts';
 import type { MotionTrack } from '../../engine/net/network.ts';
 import type { PostHighlight } from '../../vehicles/post-highlight.ts';
 import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
-import type { Launch } from '../../combat/ordnance.ts';
 import type { ClientState } from './client-state.ts';
 import type { LocalPlayer } from '../../player/local-player.ts';
 import { pilotOf } from '../../player/pilot.ts';
@@ -265,10 +261,8 @@ const game = withAccessors(state as ClientState, {
   get enemies() { return enemies; },
   get flushRapidImpacts() { return flushRapidImpacts; },
   get forecastScene() { return forecastScene; },
-  get fpsCounter() { return fpsCounter; },
   get holdZoom() { return holdZoom; },
   get meTarget() { return meTarget; },
-  get meView() { return meView; },
   get mouseCameraQ() { return mouseCameraQ; },
   get observedPurgatory() { return observedPurgatory; },
   get physicalPurgatory() { return physicalPurgatory; },
@@ -306,12 +300,10 @@ const game = withAccessors(state as ClientState, {
   get emitBullet() { return emitBullet; },
   get heavyWorld() { return heavyWorld; },
   get noteTankShot() { return noteTankShot; },
-  get remoteFlights() { return remoteFlights; },
   get stepProjectileSlice() { return stepProjectileSlice; },
   get endDeathSequence() { return endDeathSequence; },
   get enterPurgatory() { return enterPurgatory; },
   get postHighlight() { return postHighlight; },
-  get postRay() { return postRay; },
   get postSelection() { return postSelection; },
   get stationSphere() { return stationSphere; },
   get usableStation() { return usableStation; },
@@ -322,7 +314,6 @@ const game = withAccessors(state as ClientState, {
   get clientWorld() { return clientWorld; },
   get selfSoul() { return selfSoul; },
   get applyLayout() { return applyLayout; },
-  get arrivalSignals() { return arrivalSignals; },
   get bloodEffects() { return bloodEffects; },
   get clearControls() { return clearControls; },
   get crashEffects() { return crashEffects; },
@@ -331,7 +322,6 @@ const game = withAccessors(state as ClientState, {
   get labUI() { return labUI; },
   get motionTracks() { return motionTracks; },
   get networkStatus() { return networkStatus; },
-  get powerText() { return powerText; },
   get rapidImpacts() { return rapidImpacts; },
   get reconcileEquipment() { return reconcileEquipment; },
   get renderCrew() { return renderCrew; },
@@ -372,9 +362,7 @@ const game = withAccessors(state as ClientState, {
   get cancelPlacement() { return cancelPlacement; },
   get captureMouse() { return captureMouse; },
   get clearSignature() { return clearSignature; },
-  get contractBook() { return contractBook; },
   get debugTools() { return debugTools; },
-  get deliveryModels() { return deliveryModels; },
   get documents() { return documents; },
   get finishBoardingFeedback() { return finishBoardingFeedback; },
   get flightTuningUI() { return flightTuningUI; },
@@ -391,7 +379,6 @@ const game = withAccessors(state as ClientState, {
   get stationLabel() { return stationLabel; },
   get upgradeUI() { return upgradeUI; },
   get vipUI() { return vipUI; },
-  get boardingPosts() { return boardingPosts; },
   get groundActive() { return groundActive; },
   get groundCamera() { return groundCamera; },
   get makeWalker() { return makeWalker; },
@@ -400,7 +387,6 @@ const game = withAccessors(state as ClientState, {
   get purgWorld() { return purgWorld; },
   get purgatory() { return purgatory; },
   get purgatoryPosts() { return purgatoryPosts; },
-  get purgatoryRay() { return purgatoryRay; },
   get remoteBodies() { return remoteBodies; },
   get renderPaper() { return renderPaper; },
   get souls() { return souls; },
@@ -429,8 +415,6 @@ const game = withAccessors(state as ClientState, {
   get radar() { return radar; },
   get reloadHUD() { return reloadHUD; },
   get selfBase() { return selfBase; },
-  get setBar() { return setBar; },
-  get setGaugeLabel() { return setGaugeLabel; },
   get topCursor() { return topCursor; },
   get turretAim() { return turretAim; },
   get turrets() { return turrets; },
@@ -456,7 +440,6 @@ const game = withAccessors(state as ClientState, {
   get explosion() { return explosion; },
   get fireHeavy() { return fireHeavy; },
   get fleet() { return fleet; },
-  get vehicleGuns() { return vehicleGuns; },
   get flightPassage() { return flightPassage; },
   get groundMotion() { return groundMotion; },
   get gunKicks() { return gunKicks; },
@@ -477,7 +460,6 @@ const game = withAccessors(state as ClientState, {
   get nearestSkyHit() { return nearestSkyHit; },
   get notify() { return notify; },
   get omega() { return omega; },
-  get ordnanceModels() { return ordnanceModels; },
   get pilotPositions() { return blastPilotPositions; },
   get predictedReadyAt() { return predictedReadyAt; },
   get predictedReloads() { return predictedReloads; },
@@ -490,7 +472,6 @@ const game = withAccessors(state as ClientState, {
   get remoteShotCount() { return remoteShotCount; },
   get reportSkyHits() { return reportSkyHits; },
   get respawnAt() { return localPlayer.respawnAt; },
-  get rocketSides() { return rocketSides; },
   get scene() { return scene; },
   get serverClock() { return serverClock; },
   get shoot() { return shoot; },
@@ -774,7 +755,6 @@ const localPlayer: LocalPlayer = {
 
 const effectSeen = new Set<number | string>();
 
-const arrivalSignals = new ArrivalSignals();
 const turretAim = { yaw: 0, pitch: 0.2 };
 const heliTurretAim = { yaw: 0, pitch: -0.1 };
 
@@ -1161,7 +1141,6 @@ $<HTMLInputElement>('name').value = localStorage.getItem('moucheron-name') || ''
 try {
   game.storedAppearance = localStorage.getItem('moucheron-appearance');
 } catch {}
-const fpsCounter = createFpsCounter(THREE);
 const appearancePicker = createAppearancePicker(THREE, {
   root: $('appearance'),
   shade: $('shade'),
@@ -1387,7 +1366,6 @@ const {
 } = createEconomyFrame(game);
 $('signSubmit').onclick = submitPaper;
 
-const contractBook = new ContractBook();
 const documents = Object.fromEntries(
   ['equipment', 'boarding', 'purgatory', 'change', 'exchange-request', 'exchange-accept'].map(
     (context) => [context, CONTRACTS[contractKey(context)]],
@@ -1476,10 +1454,6 @@ const purgatoryPosts = [
   })),
 ];
 
-const purgatoryRay = new THREE.Raycaster();
-// An aircraft standing in Saint Pierre's sky (on the cloud), with a free seat and
-// within reach: a soul climbs aboard and lives again (docs/purgatory-sky.md).
-const boardingPosts = new Map();
 const turrets: (THREE.Object3D | null)[] = [];
 
 $('vehicleInteract').onclick = interactVehicle;
@@ -1524,8 +1498,6 @@ const VEHICLE_MODEL_MAKERS = {
   tank: makeTank,
   spitfire: makeSpitfire,
 };
-// Turrets, recoil and the rounds others fire from the room's vehicles.
-const vehicleGuns = createVehicleGuns(THREE);
 const fleet = new FleetView(
   clientWorld,
   THREE,
@@ -1544,7 +1516,6 @@ const fleet = new FleetView(
   },
   equipGuns,
 );
-const postRay = new THREE.Raycaster();
 const { updateAimedPost } = createPostAim(game);
 
 function currentRoster() {
@@ -1625,7 +1596,6 @@ const radar = $<HTMLCanvasElement>('radar').getContext('2d')!;
 const { updateAudio } = createAudioFrame(game);
 
 game.prev = performance.now();
-const powerText = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');
 function updateCountdown() {
   const seconds = Math.max(
     0,
@@ -1644,7 +1614,6 @@ function updateCountdown() {
     : 'Lancer la vague maintenant →';
   $<HTMLButtonElement>('start').disabled = !!game.snap.mission_started && !game.snap.preparation;
 }
-const meView = new RenderInterpolation();
 const meTarget = {
   read: () => [...game.me.position.toArray(), ...game.me.quaternion.toArray()],
   write: (pose: number[]) => {
@@ -1710,8 +1679,6 @@ $('shopClose').onclick = toggleShop;
 
 const fallingEnemies: FallingCorpse[] = [];
 
-const deliveryModels = new Map();
-
 const {
   activeMissile,
   useHeliMissile,
@@ -1728,18 +1695,10 @@ const reloadKey = (vehicle: { id: string }, weapon: string) => vehicle.id + ':' 
 const reloadNow = () => serverClock.now(performance.now()) ?? Date.now() + game.clockOffset;
 const predictedReadyAt = (vehicle: { id: string }, weapon: string) =>
   predictedReloads.get(reloadKey(vehicle, weapon)) || 0;
-// Heavy weapons are simulated by their shooter (src/combat/heavy-sim.ts): the shell
-// leaves the displayed muzzle at once, flies and collides in this browser, and
-// its impact (damage included, friends too) is reported to the server, which
-// only debits ammunition and cadence and informs the other players.
-const rocketSides = new Map();
 // Main-gun recoil: seen on every client from the shell's launch record, felt by the machine
 // that simulates the hull (its driver, or the room host when nobody drives).
 const gunKicks = new Map<string, number>(),
   kickSeen = new Set();
-// Other players' shells: flown here from their recorded launch, for display.
-const remoteFlights = new Map<string, Launch>();
-const ordnanceModels = new Map();
 const missileExhaust = new MissileExhaust(THREE, scene);
 
 const contextHUD = new ContextHUD($('contextHUD'));
@@ -2001,17 +1960,6 @@ const purchaseUI = new PurchaseUI({
     }
   },
 });
-
-// Gauge bars are plain boxes: native <progress> ignores a 4 px height in most browsers.
-function setBar(element: HTMLElement, value: number, max: number) {
-  const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
-  (element.firstElementChild as HTMLElement).style.width = ratio * 100 + '%';
-}
-function setGaugeLabel(element: HTMLElement, label: string, value: string) {
-  const strong = document.createElement('strong');
-  strong.textContent = value;
-  element.replaceChildren(label, strong);
-}
 
 // Death is a passage, not an end (docs/purgatory-sky.md): the camera stays on the
 // scene while the character, a translucent ghost, rises toward the sky; then a fade

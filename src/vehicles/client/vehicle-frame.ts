@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { createVehicleGuns } from '../../combat/client/vehicle-guns.ts';
 import type { Untyped } from '../../common/types.ts';
 import type { SeatRequest } from '../room-vehicle.ts';
 import type { WalkBody } from '../../office/walk-arena.ts';
@@ -9,8 +10,6 @@ import type { EquipmentStation } from '../../economy/equipment.ts';
 import type { FireBullet } from '../../combat/client/gunfire.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import type { LocalMotion } from './boarding.ts';
-import type { GunsFrame } from '../../combat/client/vehicle-guns.ts';
-import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import type { AircraftFire } from '../../combat/aircraft-fire.ts';
 import type { CombatEffects } from '../../combat/combat.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
@@ -150,7 +149,6 @@ export interface VehicleFrameContext {
   uiWeaponFire: boolean;
   readonly useHeliMissile: () => Promise<void> | undefined;
   readonly vehicleColor: () => THREE.Color;
-  readonly vehicleGuns: (world: GameWorld, deltaSeconds: number, frame: GunsFrame) => void;
   readonly vel: THREE.Vector3;
   readonly weaponDirection: () => THREE.Vector3;
   readonly wearAppearance: (
@@ -160,6 +158,8 @@ export interface VehicleFrameContext {
 }
 
 export function createVehicleFrame(ctx: VehicleFrameContext) {
+  // Turrets, recoil and the rounds others fire from the room's vehicles.
+  const vehicleGuns = createVehicleGuns(THREE);
   function updateVehicles(deltaSeconds: number) {
     const ownVehicle = ctx.localPlayer.vehicle;
     const visible = ctx.joined && !ctx.localPlayer.respawnAt,
@@ -527,7 +527,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       airRibbons: ctx.airRibbons,
     });
     // Turrets, recoil and the rounds the other players fire (src/combat/client/vehicle-guns.ts).
-    ctx.vehicleGuns(ctx.fleet.world, deltaSeconds, {
+    vehicleGuns(ctx.fleet.world, deltaSeconds, {
       now: performance.now(),
       localId: ctx.id,
       drivenId,
