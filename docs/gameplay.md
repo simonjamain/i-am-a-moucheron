@@ -173,14 +173,14 @@ ruban, réparer, enlever, tourelle auto, canon anti-matériel. L’aperçu suit 
 visé par la caméra ; une paroi ou un point hors de portée refuse la pose. Prix :
 [constructions](economy.md#constructions-au-tronçon).
 
-| Construction        | Règle                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| Barricade (LEGO)    | deux rangées de briques, sections réparables (`src/defenses/brick-rules.ts`) ; pas de largage       |
-| Ruban               | colle les terrestres                                                                                |
-| Sucre               | détourne les terrestres entrés dans son rayon                                                       |
-| Tourelle auto       | depuis un Castor ; 180 balles, tir serveur ; améliorable en [Gatling](gatling-turret.md)            |
-| Canon anti-matériel | depuis un Castor ; poste signé, 50 obus, élévation −5° à +40° (`src/defenses/howitzer-geometry.ts`) |
-| Réparer / enlever   | sur la construction visée : remise à neuf complète, ou retrait                                      |
+| Construction        | Règle                                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Barricade (LEGO)    | deux rangées de briques, sections réparables (`src/elements/defenses/barricade/barricade.rules.ts`) ; pas de largage |
+| Ruban               | colle les terrestres                                                                                                 |
+| Sucre               | détourne les terrestres entrés dans son rayon                                                                        |
+| Tourelle auto       | depuis un Castor ; 180 balles, tir serveur ; améliorable en [Gatling](gatling-turret.md)                             |
+| Canon anti-matériel | depuis un Castor ; poste signé, 50 obus, élévation −5° à +40° (`src/elements/defenses/antitank/howitzer.rules.ts`)   |
+| Réparer / enlever   | sur la construction visée : remise à neuf complète, ou retrait                                                       |
 
 R tourne de 45° le sucre, la tourelle ou le canon avant la pose, sauf au Castor volant,
 dont les largages suivent le cap.

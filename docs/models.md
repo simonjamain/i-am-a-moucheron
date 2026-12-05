@@ -109,10 +109,10 @@ rotors, performances avec plusieurs véhicules.
 ### Tourelle T-01
 
 Quatre modèles Meshy indépendants (Smart Topology), importés par
-`python3 scripts/import-meshy-t01.py --sources assets/originals/t01 --output src
---texture-size 1024` depuis `socle.glb`, `tete.glb`, `canon.glb`, `capteur.glb` (les
+`python3 scripts/import-meshy-t01.py --sources assets/originals/t01 --output
+src/elements/defenses/sentry/client --texture-size 1024` depuis `socle.glb`, `tete.glb`, `canon.glb`, `capteur.glb` (les
 exports Meshy horodatés ne suivent pas l'ordre de génération : socle `…102715`, tête
-`…103356`, canon `…103334`, capteur `…103241`). Modules `src/meshy-t01-*-data.ts`, atlas
+`…103356`, canon `…103334`, capteur `…103241`). Modules `sentry-<pièce>.data.ts` (`base`, `head`, `gun`, `sensor`), atlas
 2 048 px rééchantillonnés en WebP 1 024 px.
 
 | Pièce         | Tâche Meshy                            | Triangles | SHA-256         |
@@ -122,7 +122,7 @@ exports Meshy horodatés ne suivent pas l'ordre de génération : socle `…1027
 | Bloc canon    | `01a1b58b-8f11-7588-92a6-80bdb540bbe5` |     3 684 | `b29849fb…a743` |
 | Capteur/radar | `01a1b58b-9c0b-74a9-bb5c-269a36d9169c` |     2 413 | `5f5882e8…467c` |
 
-Assemblage (`src/defenses/client/sentry-model.ts`) : socle immobile ; tête et radar sur un groupe de
+Assemblage (`src/elements/defenses/sentry/client/sentry.view.ts`) : socle immobile ; tête et radar sur un groupe de
 lacet (360°) ; canon sur un groupe d'élévation de −10° à +90°
 (`SENTRY_MIN_ELEVATION`, `SENTRY_MAX_ELEVATION`). Chaque module a son propre axe avant
 (tête +X, canon −X, radar +Z), aligné sur −Z par une transformation propre. Le radar est
@@ -144,13 +144,13 @@ Modèle « Sentinel Sentry » découpé par `scripts/import-meshy-gatling.py` : 
 - `PYTHONPATH=scripts python3 scripts/import-howitzer.py <GLB>` affecte chaque coque
   entière à une pièce (règles par boîte englobante, comptes verrouillés) : affût fixe
   1 315 triangles, roue gauche 356, roue droite 372, berceau élevable (culasse, recul,
-  tourillons, bouclier) 558, tube reculant 321. Texture JPEG 1K, `src/defenses/client/howitzer-data.ts`.
+  tourillons, bouclier) 558, tube reculant 321. Texture JPEG 1K, `src/elements/defenses/antitank/client/antitank.data.ts`.
 - Pivots : milieu de l'essieu (pointage horizontal, roues de rayon 0,082 qui tournent en
   sens inverse sans glisser), tourillons en (0,157 ; 0,045), bouche au centre du frein
   de bouche. Roues de 1,10 m de référence, canon d'environ 6,4 × 2 m.
-- `src/defenses/client/howitzer-model.ts` : pointage 45°/s, élévation 30°/s entre −5° et +40° (au-delà
+- `src/elements/defenses/antitank/client/antitank.view.ts` : pointage 45°/s, élévation 30°/s entre −5° et +40° (au-delà
   la culasse traverserait les flèches), recul du tube de 30 % en 0,06 s, retour en 0,6 s.
-  `src/defenses/howitzer-geometry.ts` (sans three.js) reprend les pivots pour que l'obus parte de
+  `src/elements/defenses/antitank/howitzer.rules.ts` (sans three.js) reprend les pivots pour que l'obus parte de
   la vraie bouche (écart < 2 cm).
 
 ### DCA fixes
@@ -158,8 +158,9 @@ Modèle « Sentinel Sentry » découpé par `scripts/import-meshy-gatling.py` : 
 `python3 scripts/import-fixed-dca.py dca|dcaRapid|dcaHeavy SOURCE.glb` vérifie
 l'empreinte, tourne les tubes vers −Z, sépare par coques l'embase, le bloc orientable et
 les tubes, et réaligne les tubes à l'horizontale au repos. Texture JPEG 1 024 px au plus,
-pivots et bouches en mètres de référence ; modules `src/fixed-dca-<type>-data.ts`,
-assemblage `src/defenses/client/fixed-dca-model.ts`.
+pivots et bouches en mètres de référence ; données `client/<poste>.data.ts` dans le dossier de chaque poste
+(`src/elements/defenses/light-flak/`, `rapid-flak/`, `heavy-flak/`), avec sa vue ;
+assemblage commun `src/defenses/client/flak-model.ts`.
 
 | Type       | Source                                            | SHA-256         | Embase / bloc / tubes |
 | ---------- | ------------------------------------------------- | --------------- | --------------------: |
@@ -189,7 +190,7 @@ Brique LEGO 2×4 générée par Meshy (image-to-3D, tâche
 texture** : le jeu colore chaque instance. GLB `42c02791…65c7`, 844 triangles. Tenons
 vers +Y, longueur X, profondeur Z ; en jeu, pas `BRICK_PITCH` 24 mm, rangée `BRICK_ROW`
 6 mm, profondeur `BRICK_DEPTH` 12 mm. `PYTHONPATH=scripts python3
-scripts/import-meshy-brick.py <GLB>` écrit `src/defenses/client/meshy-brick-data.ts`.
+scripts/import-meshy-brick.py <GLB>` écrit `src/elements/defenses/barricade/client/barricade.data.ts`.
 
 ### Lit de réapparition
 

@@ -26,7 +26,7 @@ import {
 } from '../../economy/server/stations.ts';
 import { Magazine } from '../../common/server/components.ts';
 import type { Entity } from '../../engine/ecs/ecs.ts';
-import { howitzerMuzzle } from '../howitzer-geometry.ts';
+import { howitzerMuzzle } from '../../elements/defenses/antitank/howitzer.rules.ts';
 import { inSky } from '../../office/sky-passage.ts';
 import { isFortification } from '../ground-fortifications.ts';
 import { money } from '../../common/balance.ts';

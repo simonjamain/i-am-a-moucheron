@@ -1,11 +1,11 @@
-import { MODEL_DATA as SOCLE } from './meshy-t01-socle-data.ts';
-import { MODEL_DATA as TETE } from './meshy-t01-tete-data.ts';
-import { MODEL_DATA as CANON } from './meshy-t01-canon-data.ts';
-import { MODEL_DATA as CAPTEUR } from './meshy-t01-capteur-data.ts';
-import { texturedMeshyParts } from '../../engine/render/meshy-texture.ts';
-import type { MeshyTexturedData } from '../../engine/render/meshy-texture.ts';
+import { MODEL_DATA as SOCLE } from './sentry-base.data.ts';
+import { MODEL_DATA as TETE } from './sentry-head.data.ts';
+import { MODEL_DATA as CANON } from './sentry-gun.data.ts';
+import { MODEL_DATA as CAPTEUR } from './sentry-sensor.data.ts';
+import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
+import type { MeshyTexturedData } from '../../../../engine/render/meshy-texture.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three, Vec3 } from '../../common/types.ts';
+import type { Three, Vec3 } from '../../../../common/types.ts';
 
 // Approved G1 Castor T-01: four independent Meshy textured modules, preserved UVs.
 // Original meshes use different front axes; normalize them at the assembly pivots.

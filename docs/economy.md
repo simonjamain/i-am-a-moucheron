@@ -102,7 +102,7 @@ suivent `tracedPrice` au centime près.
 | Gatling (amélioration)    | 25 $                                               |
 | Réparer / enlever         | 1 $ (remise à neuf complète) / gratuit             |
 
-Mur (`src/defenses/brick-rules.ts`) : briques de 24 mm (demi-brique 12 mm), deux rangées
+Mur (`src/elements/defenses/barricade/barricade.rules.ts`) : briques de 24 mm (demi-brique 12 mm), deux rangées
 décalées. La longueur validée est arrondie vers le bas au pas de 12 mm ; une portion
 incomplète est facturée au prorata ; un trait trop court est refusé sans débit. Mêmes
 règles à pied et au Castor (sections validées une à une par le serveur). Les tronçons

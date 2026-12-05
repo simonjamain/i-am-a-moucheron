@@ -1,17 +1,21 @@
-import { WALL_SEGMENT, HALF_BRICK, wallVisualRuns } from '../brick-rules.ts';
+import {
+  WALL_SEGMENT,
+  HALF_BRICK,
+  wallVisualRuns,
+} from '../../elements/defenses/barricade/barricade.rules.ts';
 import { createGroundModel } from './ground-model.ts';
 import { ModelPreview } from '../../engine/render/model-preview.ts';
 import { groundPlacement, airdropPlacement } from '../ground-placement.ts';
 import { deliveryHeightAt } from '../../economy/delivery.ts';
 import { groundBuild, tracedPrice } from '../ground-defense-state.ts';
-import { BRICK_PITCH } from './brick-wall.ts';
+import { BRICK_PITCH } from '../../elements/defenses/barricade/client/barricade.view.ts';
 import {
   sentryAimAngles,
   sentryAngleDelta,
   SENTRY_MUZZLE_HEIGHT,
   SENTRY_MIN_ELEVATION,
   SENTRY_MAX_ELEVATION,
-} from './sentry-model.ts';
+} from '../../elements/defenses/sentry/client/sentry.view.ts';
 import {
   GATLING_MIN_ELEVATION,
   GATLING_MAX_ELEVATION,
@@ -19,7 +23,7 @@ import {
   GATLING_MAX_SPIN,
   stepGatlingSpin,
   firingBarrel,
-} from './gatling-model.ts';
+} from '../../elements/defenses/gatling/client/gatling.view.ts';
 import { isTurret } from '../ground-sentry.ts';
 import { GATLING } from '../../elements/defenses/gatling/gatling.recipe.ts';
 import { isFortification } from '../ground-fortifications.ts';
@@ -33,9 +37,9 @@ import type {
 import type { GroundPoint } from '../ground-defense.ts';
 import type { PlacementPreview } from '../ground-placement.ts';
 import type { GroundModelStructure } from './ground-model.ts';
-import type { WallStructure } from '../brick-rules.ts';
+import type { WallStructure } from '../../elements/defenses/barricade/barricade.rules.ts';
 import type { Delivery } from '../../economy/delivery.ts';
-import type { SpinState } from './gatling-model.ts';
+import type { SpinState } from '../../elements/defenses/gatling/client/gatling.view.ts';
 import { addScaled } from '../../engine/vector.ts';
 
 /** The DOM calls made here; tests pass a small fake document. */

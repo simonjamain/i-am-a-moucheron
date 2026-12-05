@@ -1,4 +1,4 @@
-import type { Vec2 } from '../common/types.ts';
+import type { Vec2 } from '../../../common/types.ts';
 // Office metres; shared by rendering, preview and authoritative billing.
 export const BRICK_PITCH = 0.024;
 export const HALF_BRICK = BRICK_PITCH / 2;

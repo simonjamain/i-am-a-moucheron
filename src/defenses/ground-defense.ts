@@ -1,4 +1,4 @@
-import { WALL_SEGMENT, wallLength } from './brick-rules.ts';
+import { WALL_SEGMENT, wallLength } from '../elements/defenses/barricade/barricade.rules.ts';
 import { activeLayout, layoutSolids } from '../office/layouts.ts';
 import type { Collider } from '../engine/physics/oriented-collider.ts';
 import { lerp } from '../engine/vector.ts';

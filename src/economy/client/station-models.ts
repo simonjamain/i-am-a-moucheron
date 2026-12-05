@@ -2,9 +2,13 @@
 // the station's place and scale: shared by placed stations, placement ghosts and shop pictures.
 import { MAP } from '../../common/scale.ts';
 import { isFixedDca } from '../../defenses/fixed-dca.ts';
+import type { FixedDcaKind } from '../../defenses/fixed-dca.ts';
 import { isFortification } from '../../defenses/ground-fortifications.ts';
-import { makeFixedDca } from '../../defenses/client/fixed-dca-model.ts';
-import { makeFortificationStation } from '../../defenses/client/fortification-model.ts';
+import type { FlakPlacement } from '../../defenses/client/flak-model.ts';
+import { makeLightFlakModel } from '../../elements/defenses/light-flak/client/light-flak.view.ts';
+import { makeRapidFlakModel } from '../../elements/defenses/rapid-flak/client/rapid-flak.view.ts';
+import { makeHeavyFlakModel } from '../../elements/defenses/heavy-flak/client/heavy-flak.view.ts';
+import { makeAntitankStation } from '../../elements/defenses/antitank/client/antitank.view.ts';
 import { makeBed } from './bed-model.ts';
 import { makeServiceStation } from './station-model.ts';
 import type * as THREE from 'three/webgpu';
@@ -32,13 +36,18 @@ const EQUIPMENT_MODELS: Readonly<Record<string, EquipmentModel | undefined>> = {
   radar: { make: (THREE) => makeServiceStation(THREE, 'radar'), frontOnPlusZ: true },
   refuel: REFUEL_MODEL,
 };
+const FIXED_DCA_MODELS = {
+  dca: makeLightFlakModel,
+  dcaRapid: makeRapidFlakModel,
+  dcaHeavy: makeHeavyFlakModel,
+} satisfies Record<FixedDcaKind, (THREE: Three, placement: FlakPlacement) => THREE.Group>;
 const equipmentModel = (kind: string): EquipmentModel =>
   (Object.hasOwn(EQUIPMENT_MODELS, kind) && EQUIPMENT_MODELS[kind]) || REFUEL_MODEL;
 
 /** The model of `station`, at its place (not yet in a scene). */
 export function stationModel(THREE: Three, station: PlacedStation): THREE.Group {
-  if (isFixedDca(station.kind)) return makeFixedDca(THREE, { ...station, kind: station.kind });
-  if (isFortification(station.kind)) return makeFortificationStation(THREE, station);
+  if (isFixedDca(station.kind)) return FIXED_DCA_MODELS[station.kind](THREE, station);
+  if (isFortification(station.kind)) return makeAntitankStation(THREE, station);
   const model = equipmentModel(station.kind).make(THREE);
   model.position.set(station.x, station.y, station.z);
   model.scale.setScalar(MAP.ratio);

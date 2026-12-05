@@ -1,8 +1,9 @@
-import { HOWITZER_DATA as D } from './howitzer-data.ts';
-import { HOWITZER_LIMITS } from '../howitzer-geometry.ts';
+import { MAP } from '../../../../common/scale.ts';
+import { HOWITZER_DATA as D } from './antitank.data.ts';
+import { HOWITZER_LIMITS } from '../howitzer.rules.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three, Vec3Like } from '../../common/types.ts';
-import { decodeArray } from '../../engine/render/encoded-arrays.ts';
+import type { Three, Vec3Like } from '../../../../common/types.ts';
+import { decodeArray } from '../../../../engine/render/encoded-arrays.ts';
 
 // Issue #113: the anti-materiel gun is the user-supplied Meshy howitzer, split
 // offline into carriage, two wheels, cradle (with the shield) and tube.
@@ -207,4 +208,31 @@ export function createHowitzer(THREE: Three) {
     },
   };
   return howitzer;
+}
+
+/** Placement of a fortification station (scaled reference coordinates). */
+export interface AntitankPlacement {
+  x: number;
+  y: number;
+  z: number;
+  angle?: number;
+}
+// The only occupiable fortification is the anti-materiel howitzer (issue #113):
+// articulated Meshy model at player scale (shared resources), in the same scaled
+// reference coordinates as the fixed DCA.
+export function makeAntitankStation(THREE: Three, station: AntitankPlacement): THREE.Group {
+  const root = new THREE.Group();
+  root.position.set(station.x, station.y, station.z);
+  root.scale.setScalar(MAP.ratio);
+  root.rotation.y = station.angle || 0;
+  const howitzer = createHowitzer(THREE);
+  root.add(howitzer.yaw);
+  root.userData = {
+    yaw: howitzer.yaw,
+    pitch: howitzer.pitch,
+    muzzles: [howitzer.muzzle, howitzer.muzzle],
+    barrel: 0,
+    howitzer,
+  };
+  return root;
 }
