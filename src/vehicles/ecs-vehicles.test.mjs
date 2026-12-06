@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { MAP } from '../common/scale.ts';
 import { loadRapier } from '../engine/physics/physics-world.ts';
-import { VEHICLES } from './fleet.ts';
+import { VEHICLES } from '../catalog/vehicles.ts';
 import { NetIds, createGameWorld, spawn } from '../engine/ecs/ecs.ts';
 import { DeltaSender, applyDelta } from '../engine/ecs/ecs-replication.ts';
 import {

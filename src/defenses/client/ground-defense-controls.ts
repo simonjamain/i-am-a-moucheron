@@ -5,14 +5,14 @@ import * as THREE from 'three/webgpu';
 import { GroundDefenseUI } from './ground-defense-ui.ts';
 import type { CastorBuilder } from './ground-defense-ui.ts';
 import { makeAntitankStation } from '../../elements/defenses/antitank/client/antitank.view.ts';
-import { topViewRay } from '../../vehicles/castor-top-view.ts';
-import type { TopCursor } from '../../vehicles/castor-top-view.ts';
-import { baseWorld } from '../../office/base.ts';
-import type { OwnBodyReport, WalkBody } from '../../office/walk-arena.ts';
+import { topViewRay } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import type { TopCursor } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import { baseWorld } from '../../mechanics/base/base.rules.ts';
+import type { OwnBodyReport, WalkBody } from '../../mechanics/walking/walk-arena.components.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { RoomAction } from '../../engine/net/room-command.ts';
-import type { LocalPlayer } from '../../player/local-player.ts';
-import type { PlacementFrame } from './placement-frame.ts';
+import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
+import type { PlacementFrame } from '../../mechanics/builder/client/placement.frame.ts';
 
 /** How far a construction can be aimed from the body or the crane. */
 const BUILD_REACH = 0.24;

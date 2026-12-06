@@ -1,4 +1,4 @@
-// A walking world for the tests that call stepWalker (src/office/sortie.ts): Rapier's character
+// A walking world for the tests that call stepWalker (src/mechanics/base/sortie.rules.ts): Rapier's character
 // controller over the given solids (and the decor's triangles when there is one). One world
 // per list of solids, re-synchronised on every call (cheap when nothing moved).
 import { loadRapier } from '../src/engine/physics/physics-world.ts';

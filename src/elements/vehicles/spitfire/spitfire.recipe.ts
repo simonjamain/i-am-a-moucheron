@@ -1,6 +1,6 @@
-import { noseGun } from '../../../combat/magazines.ts';
-import { REFERENCE_AIRFRAME } from '../../../vehicles/reference-airframe.ts';
-import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+import { noseGun } from '../../../mechanics/magazine/magazine.components.ts';
+import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
+import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 export const SPITFIRE = {
   ...REFERENCE_AIRFRAME,

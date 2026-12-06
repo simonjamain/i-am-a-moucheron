@@ -2,7 +2,7 @@ import { BIPLANE_BOMBER_DATA } from './bomber.data.ts';
 import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
-import { rigWheels } from '../../../../vehicles/aircraft-wheels.ts';
+import { rigWheels } from '../../../../mechanics/flight/aircraft-wheels.view.ts';
 
 // Biplane bomber (B3 slot): one propeller, a pilot and a rear gunner whose
 // machine gun yaws and elevates on its ring (backward at rest).

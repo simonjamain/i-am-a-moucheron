@@ -1,4 +1,4 @@
-// The solid queries a heavy-weapon world gives src/combat/heavy-sim.ts (world.solidSegment,
+// The solid queries a heavy-weapon world gives src/mechanics/heavy-gun/heavy-sim.system.ts (world.solidSegment,
 // world.solidNearest), answered by Rapier over the given boxes (src/engine/physics/solid-query.ts), like the
 // browser does. Synchronised when the view is made: take a new one after the boxes change.
 import { loadRapier } from '../src/engine/physics/physics-world.ts';

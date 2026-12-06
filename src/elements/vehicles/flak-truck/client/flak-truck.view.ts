@@ -4,7 +4,7 @@ import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
 
 // Remodelled D2: truck towing an articulated trailer whose carriage yaws
-// and whose twin guns elevate; pivots match src/vehicles/vehicle-anchors.ts.
+// and whose twin guns elevate; pivots match src/mechanics/vehicle/vehicle-anchors.data.ts.
 export function makeFlakTruckModel(THREE: Three, scene: THREE.Object3D): THREE.Group {
   const { root: model, nodes, anchors } = buildMeshyRig(THREE, FLAKTRUCK, 'flaktruck');
   model.userData = {

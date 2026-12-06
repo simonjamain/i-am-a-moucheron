@@ -6,7 +6,7 @@ import {
   WALL_SEGMENT,
   WALL_SEGMENT_PRICE,
 } from '../elements/defenses/barricade/barricade.rules.ts';
-import { FORTIFICATIONS } from './ground-fortifications.ts';
+import { FORTIFICATIONS } from '../catalog/fortifications.ts';
 
 const empty = { structures: [], nextId: 0 };
 const castor = { castor: true };

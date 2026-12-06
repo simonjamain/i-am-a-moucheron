@@ -14,7 +14,7 @@ import {
 } from '../../engine/net/snapshot-wire.ts';
 import type { WireSnapshot, WireState } from '../../engine/net/snapshot-wire.ts';
 import type { MotionState } from '../../engine/net/network.ts';
-import { roomPlayers } from '../../player/server/room-players.ts';
+import { roomPlayers } from '../../mechanics/player/server/room-players.entities.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 
 /** Room and pilot identifying this connection once joined. */

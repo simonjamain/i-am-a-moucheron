@@ -1,6 +1,6 @@
-import { machineGun } from '../../../combat/magazines.ts';
+import { machineGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 // Fast single-seat construction and resupply truck; Meshy art follows later.
 export const CASTOR = {
@@ -9,7 +9,7 @@ export const CASTOR = {
   span: 6,
   length: 9,
   // Top speed (reference m/s); acceleration, steering and braking come from the
-  // physics, see castor-physics.ts (progressive start, issue #171).
+  // physics, see castor.physics.ts (progressive start, issue #171).
   maxSpeed: 52,
   thrust: 6,
   drag: 0.1,

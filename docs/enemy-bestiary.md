@@ -9,8 +9,8 @@ espèce : [ajouter du contenu](adding-content.md).
 ## Espèces
 
 Les statistiques sont saisies dans la recette de chaque espèce
-(`src/elements/creatures/<espèce>/<espèce>.recipe.ts`, partie `species`) ; `ENEMY_TYPES` (`src/waves/waves.ts`) y ajoute
-la puissance calculée (`src/creatures/enemy-power.ts`). La puissance est la seule mesure d'un
+(`src/elements/creatures/<espèce>/<espèce>.recipe.ts`, partie `species`) ; `ENEMY_TYPES` (`src/mechanics/waves/waves.rules.ts`) y ajoute
+la puissance calculée (`src/mechanics/swarm/enemy-power.rules.ts`). La puissance est la seule mesure d'un
 ennemi : coût dans le budget de vague, dollars rapportés par son âme au purgatoire,
 dégâts infligés à la poubelle s'il l'atteint.
 
@@ -54,12 +54,12 @@ naissance peut être partielle.
 ## Modèles, tailles et volumes de tir
 
 Chaque espèce a un modèle Meshy riggé, dessiné en un `InstancedMesh` par espèce
-(`MidgeBatch`, `FlyerBatch`, `WalkerBatch` : `src/elements/creatures/midge/client/midge-batch.view.ts`, `src/creatures/client/flyer-batch.ts`,
-`src/creatures/client/walker-batch.ts`), sans niveau de détail.
+(`MidgeBatch`, `FlyerBatch`, `WalkerBatch` : `src/elements/creatures/midge/client/midge-batch.view.ts`, `src/catalog/client/flyer-batch.ts`,
+`src/catalog/client/walker-batch.ts`), sans niveau de détail.
 Modèles, provenance, import, animations et zones de tir (`ANT_HIT`, `BEETLE_HIT`…) :
 [catalogue des modèles](models.md#créatures). La zone de tir part d'un ellipsoïde du corps
 sans pattes ni ailes, testé comme la sphère ou la capsule qui le contient (`capsuleOf`,
-`src/creatures/insect-hitboxes.ts`) ; le moucheron (`MIDGE_SPHERE_RADIUS`) et le scarabée ont une
+`src/mechanics/insect-hits/insect-hitboxes.rules.ts`) ; le moucheron (`MIDGE_SPHERE_RADIUS`) et le scarabée ont une
 sphère. La phase de marche des terrestres avance avec la distance parcourue : les
 pieds restent plantés quelle que soit la vitesse reçue du serveur.
 
@@ -79,7 +79,7 @@ côté client et serveur.
 ## Lisibilité et retours visuels
 
 - **Apparitions.** Les points d'entrée (aérations décoratives) sont sur la périphérie,
-  à plus de 3 m de la poubelle. `portalExit()` (`src/waves/routes.ts`) décale le premier
+  à plus de 3 m de la poubelle. `portalExit()` (`src/mechanics/waves/routes.rules.ts`) décale le premier
   point vivant de `VISIBLE_SPAWN_INSET` (4 cm) vers l'intérieur : un insecte n'attend
   jamais dans le panneau plein d'une aération. Le décor garde son occultation normale ;
   aucun marqueur ne traverse les meubles.
@@ -87,7 +87,7 @@ côté client et serveur.
   espèce : un identifiant réutilisé par une autre espèce libère l'ancienne géométrie.
 - **Connexion tardive.** Un ennemi déjà en route n'est pas replacé au mur ; le client
   annonce une découverte tardive de la vague.
-- **Blessures** (`src/creatures/insect-status.ts`). Un insecte blessé (0 < PV < max), âmes du
+- **Blessures** (`src/mechanics/insect-hits/insect-status.view.ts`). Un insecte blessé (0 < PV < max), âmes du
   purgatoire comprises, porte une barre de PV sans texte et des volutes de fumée ; des
   flammes s'ajoutent à 30 % de PV ou moins. Ces objets sont hors des surfaces de tir.
 - **Chute.** Une mort aérienne visible joue un son de chute de 4 s qui suit le corps
@@ -97,15 +97,15 @@ côté client et serveur.
 
 Le serveur simule les terrestres (`groundAgents` du snapshot : position, cap, arrivée).
 Le client les affiche avec 300 ms de retard (`GROUND_VISUAL_DELAY_MS`,
-`src/creatures/ground-motion.ts`) en interpolant un historique borné de poses horodatées, sans
+`src/mechanics/ground-walk/ground-motion.rules.ts`) en interpolant un historique borné de poses horodatées, sans
 extrapolation : sans nouvelle réponse, la dernière pose est conservée et aucune
 barricade n'est traversée par anticipation. L'historique repart à zéro au changement de
 vague, de monde ou de phase.
 
 ## Vérifier
 
-- `src/waves/server/wave-preparation.test.mjs` : composition des vagues.
-- `src/creatures/server/ground-walk.test.mjs` : marche des terrestres côté serveur.
+- `src/mechanics/waves/server/wave-preparation.rules.test.mjs` : composition des vagues.
+- `src/mechanics/ground-walk/server/ground-walk.entities.test.mjs` : marche des terrestres côté serveur.
 
 Ils ne remplacent pas un essai WebGL/UDP réel pour l'animation, la fluidité
 et la circulation des gros animaux entre les meubles.

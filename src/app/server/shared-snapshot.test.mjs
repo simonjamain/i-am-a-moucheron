@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { deckWalker } from '../../office/base.ts';
+import { deckWalker } from '../../mechanics/base/base.rules.ts';
 import { Game } from './game.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { MOTION_REFRESH_MS } from '../../engine/net/snapshot-wire.ts';
-import { playerById } from '../../player/server/room-players.ts';
+import { playerById } from '../../mechanics/player/server/room-players.entities.ts';
 
 // 1. Shared room snapshots: pushed states reuse one snapshot for at most
 // snapshotShareMs; commands and roster changes rebuild it at once.

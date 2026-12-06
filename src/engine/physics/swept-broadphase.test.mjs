@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { segmentSphere } from '../../combat/ordnance.ts';
+import { segmentSphere } from '../../mechanics/heavy-gun/ordnance.components.ts';
 import { sweptSphereMayTouch } from './swept-broadphase.ts';
 
 // Conservative bounding box: false positives allowed, false negatives not.

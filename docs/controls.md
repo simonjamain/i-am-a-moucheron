@@ -7,7 +7,7 @@ derrière chaque commande sont dans [gameplay](gameplay.md).
 
 Sources : `src/app/client/client.ts` (gestionnaires clavier et souris), `src/common/control-focus.ts`
 (capture, `gameKey`, `flightInput`, `airplaneSteering`, `lookScale`,
-`equipmentExitAction`), `src/combat/equipment-controls.ts` (fusée de la DCA fixe, zoom
+`equipmentExitAction`), `src/mechanics/heavy-gun/fuse.input.ts` (fusée de la DCA fixe, zoom
 maintenu), `src/app/client/live-hud.ts` (aide contextuelle).
 
 ## Un verbe par entrée
@@ -77,7 +77,7 @@ de référence (30 cm à 3,60 m du bureau) en environ 3 s ; relâcher arrête au
 et les deux touches ensemble s’annulent (`advanceFuse`, `FUSE_RATE`).
 
 Lunette du canonnier du char : graduations `TANK_MARKS` de 15 cm à 9 m du bureau,
-calculées par `ballisticMarks` (`src/combat/tank-reticle.ts`) avec la même intégration
+calculées par `ballisticMarks` (`src/elements/vehicles/tank/tank-reticle.rules.ts`) avec la même intégration
 que le serveur pour l’obus choisi ; C les masque.
 
 ## Souris, zoom et caméras
@@ -90,10 +90,10 @@ souris déplace l’image du même nombre de pixels, zoomé ou non.
 
 À pied, la caméra pivote à `SHOULDER_HEIGHT` au-dessus des pieds, regard limité à
 ±1,52 rad ; la molette règle la distance (`GROUND_VIEW_DISTANCE`, au plus près par
-défaut ; `src/player/personal-aim.ts`). Les caméras de poursuite (à pied, véhicules,
+défaut ; `src/mechanics/walking/personal-aim.rules.ts`). Les caméras de poursuite (à pied, véhicules,
 passagers du Castor volant) ne finissent jamais derrière un solide : un rayon du
 point suivi vers l’œil voulu ramène l’œil avant le premier obstacle, puis il
-s’éloigne en douceur quand la voie est libre (`src/player/camera-clearance.ts`). Les vues
+s’éloigne en douceur quand la voie est libre (`src/mechanics/chase-camera/camera-clearance.rules.ts`). Les vues
 de tireur et les vues verticales ne sont pas concernées.
 
 ## Prise du pointeur
@@ -117,26 +117,26 @@ libre. `ControlFocus` (`src/common/control-focus.ts`) porte ce cycle.
 bas à gauche (`#commandHelp`). `client.ts` lui transmet véhicule et siège, poste
 fixe occupé, état à pied, en chute, en observation ou dans le ciel, disponibilité
 de la construction, roue ouverte et outil actif. L'aide de chaque engin, par place, vient
-d'une table par type (`vehicleHints`, `src/vehicles/client/control-hints.ts`). Chaque contexte
+d'une table par type (`vehicleHints`, `src/mechanics/seating/client/control-hints.hud.ts`). Chaque contexte
 ne liste que les entrées réellement routées ; postes fixes et véhicules terrestres n’affichent ni
 parachute ni saut.
 
 ## Réglages personnels des avions
 
 Le bouton **Pilotage**, à côté de **Debug**, ouvre les réglages propres au joueur
-(`src/vehicles/client/flight-tuning-ui.ts`) : sensibilité de la souris, réactivité en tangage,
+(`src/mechanics/flight/client/flight-tuning.ui.ts`) : sensibilité de la souris, réactivité en tangage,
 roulis et lacet de l’instructeur, inclinaison automatique en virage, freinage de
 rotation, **rattrapage final du viseur** (1,4 × par défaut ; 1 × le désactive) et
 inversion verticale de la souris en avion. **Enregistrer et appliquer** les applique
 et les garde dans le `localStorage` (`moucheron-flight-tuning:v1`,
-`src/vehicles/flight-tuning.ts`), par profil de navigateur ; un échec de stockage est
+`src/mechanics/flight/flight-tuning.rules.ts`), par profil de navigateur ; un échec de stockage est
 signalé et les valeurs restent actives pour la session. **Valeurs par défaut**
 prépare la réinitialisation, à confirmer par l’enregistrement.
 
 Ces réglages ne touchent ni les commandes clavier, ni le H2, les véhicules
 terrestres, les tourelles, les autres joueurs ou les règles de la room. Le panneau
 libère le pointeur ; Échap le ferme sans recapture, le bouton fermer recapture. La
-partie continue pendant son ouverture. L’instructeur est dans `src/vehicles/mouse-flight.ts`.
+partie continue pendant son ouverture. L’instructeur est dans `src/mechanics/flight/mouse-flight.rules.ts`.
 
 ## Vérifier
 

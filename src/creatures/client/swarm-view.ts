@@ -1,9 +1,9 @@
 // The swarm on a client, as entities of an ECS world (docs/ecs.md): one entity per insect of
 // the wave's roster that is alive, placed each frame where the swarm's shared clock puts it
-// (src/waves/waves.ts). What its model is decides its systems: batched on the GPU or a scene
+// (src/mechanics/waves/waves.rules.ts). What its model is decides its systems: batched on the GPU or a scene
 // mesh, a walker that strides, a debug dummy that stays put, legs, wings, a flight cycle.
 // `models` indexes the models by roster index for impacts, sound, the HUD and the batches.
-import type { DebugEnemyKind } from '../../waves/waves.ts';
+import type { DebugEnemyKind } from '../../mechanics/waves/waves.rules.ts';
 import { Model } from '../../engine/render/model-component.ts';
 import type * as THREE from 'three/webgpu';
 import {
@@ -22,11 +22,11 @@ import {
 } from '../../engine/ecs/ecs.ts';
 import type { Three } from '../../common/types.ts';
 import type { MidgeBatch } from '../../elements/creatures/midge/client/midge-batch.view.ts';
-import type { WalkerBatch } from './walker-batch.ts';
-import type { FlyerBatch } from './flyer-batch.ts';
-import { insectScale } from '../insect-status.ts';
+import type { WalkerBatch } from '../../catalog/client/walker-batch.ts';
+import type { FlyerBatch } from '../../catalog/client/flyer-batch.ts';
+import { insectScale } from '../../mechanics/insect-hits/insect-status.view.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
-import type { InsectModels } from './insect-model.ts';
+import type { InsectModels } from '../../catalog/client/insect-models.ts';
 
 /** An insect of the roster, as the wave describes it. */
 export interface InsectProfile {

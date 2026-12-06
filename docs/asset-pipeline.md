@@ -52,7 +52,7 @@ Vite. Conventions communes :
   (`verify_meshy_source` de `scripts/meshy_provenance.py`, ou comparaison directe) ;
   `import-meshy-vehicle.py` et `import-meshy-castor.py` l'inscrivent seulement. Le module
   généré porte l'empreinte dans son en-tête ou son champ `sourceSha256`. Ne jamais
-  modifier un module `*-data.ts` à la main.
+  modifier un module `*.data.ts` à la main.
 - **Géométrie intacte** : tous les triangles et UV d'origine sont gardés ; les pièces
   mobiles sont séparées par îlots ou coques déconnectées (connectivité soudée, sans
   tenir compte des coutures UV), jamais par simplification. L'import échoue si le

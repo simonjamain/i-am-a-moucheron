@@ -1,9 +1,9 @@
 # File du purgatoire
 
 Règles de la file d’âmes devant Saint Pierre, du guichet et de la file VIP. Code :
-`src/purgatory/purgatory-queue.ts` (`PURGATORY_RULES`, `advancePurgatory`), sur le moteur de marche
-commun `src/office/walk-arena.ts` ; serveur : `purgatory`, `vipPass` dans `src/purgatory/server/purgatory-methods.ts`, `sign` dans
-`src/economy/server/economy-methods.ts`.
+`src/mechanics/purgatory-queue/purgatory-queue.rules.ts` (`PURGATORY_RULES`, `advancePurgatory`), sur le moteur de marche
+commun `src/mechanics/walking/walk-arena.components.ts` ; serveur : `purgatory`, `vipPass` dans `src/mechanics/purgatory-queue/server/purgatory.commands.ts`, `sign` dans
+`src/mechanics/shop/server/economy.commands.ts`.
 Le décor est décrit dans [décor du purgatoire](purgatory-scene.md), le ciel autour, la mort
 et les tirs dans [ciel du purgatoire](purgatory-sky.md).
 
@@ -51,7 +51,7 @@ est sorti. La file des insectes reste gratuite.
 - À sa droite, une file bordée de cordons (`VIP_LANE`) mène au second guichet
   (`VIP_DESK`), fermée par un cordon doré ; un vigile (`VIP_GUARD`) se tient à côté.
 - Viser le vigile à portée (`nearVipGuard`) l’entoure du bleu signal ; un clic ouvre le
-  coupe-file (`src/purgatory/client/vip-pass-ui.ts`, signature seule). Il coûte **le numéro de la vague
+  coupe-file (`src/mechanics/purgatory-queue/client/vip-pass.ui.ts`, signature seule). Il coûte **le numéro de la vague
   en dollars** (`vipPrice`), prélevé une fois sur la caisse commune ; le serveur
   (`vip-pass`) refuse si la caisse ne peut pas payer, un second paiement est sans effet.
 - Une âme qui a payé (`vip`) traverse le cordon doré, seul obstacle réservé aux
@@ -67,7 +67,7 @@ quoi faire, avec la ligne des commandes en bas d’écran.
 
 ## Vérifier
 
-- `src/purgatory/server/souls.test.mjs` : les âmes de la file côté serveur.
+- `src/mechanics/purgatory-queue/server/souls.entities.test.mjs` : les âmes de la file côté serveur.
 
 La file, le cordon VIP et les guichets se jugent en partie : file qui avance, attente
 derrière le signataire, coupe-file payé puis signé.

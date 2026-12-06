@@ -1,7 +1,7 @@
 import { MODEL_DATA as TANK } from '../tank.data.ts';
 import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
-import { AXLE_PARTS } from '../../../../vehicles/tank-gear.ts';
-import { prepareBelts, prepareSuspension } from '../../../../vehicles/track-suspension.ts';
+import { AXLE_PARTS } from '../tank-gear.view.ts';
+import { prepareBelts, prepareSuspension } from '../track-suspension.view.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
 

@@ -5,11 +5,17 @@ import {
   wallLength,
 } from '../elements/defenses/barricade/barricade.rules.ts';
 import { SENTRY } from '../elements/defenses/sentry/sentry.recipe.ts';
-import { BUYABLE_TURRETS, isTurret, turretSpec, upgradesOf, upgradeCost } from './ground-sentry.ts';
-import type { TurretKind } from './ground-sentry.ts';
-import { FORTIFICATIONS, isFortification } from './ground-fortifications.ts';
-import type { FortificationKind } from './ground-fortifications.ts';
-import { onFloor, levelOf, FLOOR_LEVEL } from '../economy/airdrop.ts';
+import {
+  BUYABLE_TURRETS,
+  isTurret,
+  turretSpec,
+  upgradesOf,
+  upgradeCost,
+} from '../catalog/turrets.ts';
+import type { TurretKind } from '../catalog/turrets.ts';
+import { FORTIFICATIONS, isFortification } from '../catalog/fortifications.ts';
+import type { FortificationKind } from '../catalog/fortifications.ts';
+import { onFloor, levelOf, FLOOR_LEVEL } from '../mechanics/delivery/airdrop.rules.ts';
 import {
   splitBarricade,
   buildGroundFlow,
@@ -26,7 +32,7 @@ export { GROUND_BOUNDS, groundGoal, GROUND_CELL };
 /**
  * One ground construction as snapshots send it (wall piece, tape, sugar, turret,
  * fortification). Fields depend on the kind. On the server, it is a view of the structure's
- * entity (src/defenses/server/structures.ts).
+ * entity (src/mechanics/buildable/server/structures.entities.ts).
  */
 export interface GroundStructure {
   id: string;
@@ -426,7 +432,7 @@ export function groundCommand(
   const position = item.position || [(item.a![0] + item.b![0]) / 2, (item.a![1] + item.b![1]) / 2];
   if (!nearFoot(position, foot)) fail('Approchez-vous de la construction.');
   if (action === 'upgrade') {
-    // Refit into a variant of the tree (src/defenses/ground-sentry.ts): fully repaired and
+    // Refit into a variant of the tree (src/catalog/turrets.ts): fully repaired and
     // reloaded, for the price of the variant. Never a downgrade, never a sidestep.
     const variant = command.variant as TurretKind;
     if (!isTurret(item.kind) || item.hp! <= 0 || !upgradesOf(item.kind).includes(variant))

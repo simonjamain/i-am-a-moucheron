@@ -2,8 +2,8 @@
 Usage: PYTHONPATH=scripts python3 scripts/import-creature.py <species> path/to/model.glb
 Species: ant (Red Ant Warrior), spider (Spotted Velvet Spider), roach (Low Poly
 Cockroach), spiderling (Grumpy Spider), vip-guard (Guardian in Black, the
-purgatory's VIP lane guard: a person, posed by src/purgatory/client/vip-guard-model.ts),
-saint-pierre (The Keeper of Wisdom, posed by src/purgatory/client/saint-pierre-model.ts). User-supplied
+purgatory's VIP lane guard: a person, posed by src/elements/characters/vip-guard/client/vip-guard.view.ts),
+saint-pierre (The Keeper of Wisdom, posed by src/elements/characters/saint-pierre/client/saint-pierre.view.ts). User-supplied
 GLBs checked by SHA-256. Output keeps the skinned mesh, the Meshy SmartRig
 skeleton with its bind matrices and a 512 px JPEG copy of the 2K texture (the
 original stays in assets/originals/<species>/, outside Git). Gaits are
@@ -50,13 +50,13 @@ SPECIES = {
     },
     'vip-guard': {
         'sha256': 'b12c89068da73b3befee5c88433e2638af02121b9cacbc95339dd4f667adafb0',
-        'output': 'src/purgatory/client/vip-guard-data.ts',
+        'output': 'src/elements/characters/vip-guard/client/vip-guard.data.ts',
         'constant': 'VIP_GUARD_DATA',
         'label': 'Purgatory VIP lane guard (Meshy "Guardian in Black", rigged, no clip)',
     },
     'saint-pierre': {
         'sha256': '580e63d0bdda2567fb11ce02e7e9cd1bb3f189fa4bb61cafb1e1d39c6e6319d0',
-        'output': 'src/purgatory/client/saint-pierre-data.ts',
+        'output': 'src/elements/characters/saint-pierre/client/saint-pierre.data.ts',
         'constant': 'SAINT_PIERRE_DATA',
         'label': 'Saint Pierre, at the purgatory counter (Meshy "The Keeper of Wisdom", rigged, no clip)',
     },

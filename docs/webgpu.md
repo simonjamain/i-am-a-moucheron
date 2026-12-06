@@ -29,10 +29,10 @@ renderer de la même façon. `isGpuRenderer` distingue le renderer GPU du rendu 
   (`tsl(THREE)` dans `src/engine/render/gpu-passes.ts`). Les matériaux Three classiques (`MeshStandard`,
   `MeshBasic`, `Sprite`…) sont convertis automatiquement.
 - **Les points n'ont pas de taille** : une fumée ou une étincelle de taille variable est
-  un lot de quads face caméra (`SpriteNodeMaterial` instancié, `src/vehicles/engine-smoke.ts`).
+  un lot de quads face caméra (`SpriteNodeMaterial` instancié, `src/mechanics/durability/engine-smoke.view.ts`).
 - **Un `InstancedBufferGeometry` fixe lui-même le nombre d'instances** (`instanceCount`) ;
   un `InstancedMesh` sur une `BufferGeometry` ordinaire suit `mesh.count`
-  (`src/creatures/creature-batch.ts`).
+  (`src/mechanics/swarm/creature-batch.view.ts`).
 - **`positionNode` remplace la position après l'instanciation** : une animation par
   texture de sommets lit donc elle-même la matrice de l'instance (attributs `vatM0-3`).
 - **`toneMapped` n'existe plus par matériau** : le tone mapping est global au renderer.
@@ -49,18 +49,18 @@ renderer de la même façon. `isGpuRenderer` distingue le renderer GPU du rendu 
 
 ## Où est quoi
 
-| Sujet                                                                       | Fichier                                                                                       |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Couche de nuages du bureau (`scene.fogNode`)                                | `src/office/office-fog.ts`                                                                    |
-| Aides communes (passe plein écran, `targetUv`, tone mapping, ombres gelées) | `src/engine/render/gpu-passes.ts`                                                             |
-| Bruit, fBm, phase de Henyey-Greenstein                                      | `src/engine/render/cloud-nodes.ts`                                                            |
-| Dôme du ciel, nuages du ciel                                                | `src/purgatory/purgatory-clouds.ts` ([purgatoire](purgatory-scene.md))                        |
-| Contour de sélection d'un poste                                             | `src/vehicles/post-highlight.ts`                                                              |
-| Lots de créatures animés par texture                                        | `src/creatures/creature-batch.ts`                                                             |
-| Rubans d'air, fumée des moteurs, zones de service                           | `src/vehicles/air-ribbons.ts`, `src/vehicles/engine-smoke.ts`, `src/economy/service-zones.ts` |
-| Sélecteur de personnage de l'accueil                                        | `src/characters/client/appearance-picker.ts`                                                  |
-| Vignettes de la boutique                                                    | `src/economy/client/shop-thumbs.ts` (renderer à part)                                         |
-| Rapport « Rendu » du bouton Nouveautés                                      | `src/engine/render/render-info.ts`                                                            |
+| Sujet                                                                       | Fichier                                                                                                                                         |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Couche de nuages du bureau (`scene.fogNode`)                                | `src/world/office/office-fog.view.ts`                                                                                                           |
+| Aides communes (passe plein écran, `targetUv`, tone mapping, ombres gelées) | `src/engine/render/gpu-passes.ts`                                                                                                               |
+| Bruit, fBm, phase de Henyey-Greenstein                                      | `src/engine/render/cloud-nodes.ts`                                                                                                              |
+| Dôme du ciel, nuages du ciel                                                | `src/world/purgatory/purgatory-clouds.view.ts` ([purgatoire](purgatory-scene.md))                                                               |
+| Contour de sélection d'un poste                                             | `src/mechanics/seating/post-highlight.view.ts`                                                                                                  |
+| Lots de créatures animés par texture                                        | `src/mechanics/swarm/creature-batch.view.ts`                                                                                                    |
+| Rubans d'air, fumée des moteurs, zones de service                           | `src/mechanics/flight/air-ribbons.view.ts`, `src/mechanics/durability/engine-smoke.view.ts`, `src/mechanics/supply-point/service-zones.view.ts` |
+| Sélecteur de personnage de l'accueil                                        | `src/mechanics/appearance/client/appearance-picker.ui.ts`                                                                                       |
+| Vignettes de la boutique                                                    | `src/catalog/client/shop-thumbs.ts` (renderer à part)                                                                                           |
+| Rapport « Rendu » du bouton Nouveautés                                      | `src/engine/render/render-info.ts`                                                                                                              |
 
 ## Vérifier
 

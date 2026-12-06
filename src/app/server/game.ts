@@ -1,12 +1,15 @@
 import { COMMANDS } from './commands.ts';
 import type { SessionRosterMeta } from './session.ts';
 import { ROOM_SCHEDULE } from './room-schedule.ts';
-import { inFlight } from '../../combat/server/ordnance.ts';
-import { parcels } from '../../economy/server/deliveries.ts';
-import { escapedEnemies, groundUnitsView } from '../../creatures/server/ground-walk.ts';
-import { PlayerSoul, souls } from '../../purgatory/server/souls.ts';
+import { inFlight } from '../../mechanics/heavy-gun/server/ordnance.entities.ts';
+import { parcels } from '../../mechanics/delivery/server/deliveries.entities.ts';
+import {
+  escapedEnemies,
+  groundUnitsView,
+} from '../../mechanics/ground-walk/server/ground-walk.entities.ts';
+import { PlayerSoul, souls } from '../../mechanics/purgatory-queue/server/souls.entities.ts';
 import { ROOM_STEP_SECONDS, closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
-import { initialState, type Pilot } from '../../player/pilot.ts';
+import { initialState, type Pilot } from '../../mechanics/player/pilot.components.ts';
 import type { CommandHandler } from './commands.ts';
 import { isKeyOf, type Received } from '../../engine/net/received.ts';
 import type {
@@ -22,7 +25,7 @@ import {
   playerById,
   playerView,
   roomPlayers,
-} from '../../player/server/room-players.ts';
+} from '../../mechanics/player/server/room-players.entities.ts';
 
 /** The methods each domain attaches to Game's prototype (src/<domain>/server/*-methods.ts). */
 /** What a connection already holds of the wave's roster, and whether its state may be shared. */
@@ -39,17 +42,20 @@ type DomainMethods = typeof combatMethods &
   typeof vehicleMethods &
   typeof playerMethods &
   typeof waveMethods;
-import { purgatoryMethods } from '../../purgatory/server/purgatory-methods.ts';
-import { economyMethods } from '../../economy/server/economy-methods.ts';
-import { combatMethods } from '../../combat/server/combat-methods.ts';
-import { vehicleMethods } from '../../vehicles/server/vehicle-methods.ts';
+import { purgatoryMethods } from '../../mechanics/purgatory-queue/server/purgatory.commands.ts';
+import { economyMethods } from '../../mechanics/shop/server/economy.commands.ts';
+import { combatMethods } from '../../mechanics/projectile/server/combat.commands.ts';
+import { vehicleMethods } from '../../mechanics/vehicle/server/vehicle.commands.ts';
 import { groundMethods } from '../../defenses/server/ground-methods.ts';
-import { waveMethods } from '../../waves/server/wave-methods.ts';
-import { playerMethods } from '../../player/server/player-methods.ts';
-import { appearanceId } from '../../characters/character-appearances.ts';
+import { waveMethods } from '../../mechanics/waves/server/wave.commands.ts';
+import { playerMethods } from '../../mechanics/player/server/player.commands.ts';
+import { appearanceId } from '../../mechanics/appearance/appearance.rules.ts';
 import { LAB_FUNDS, money } from '../../common/balance.ts';
-import { groundSnapshot, structureCount } from '../../defenses/server/structures.ts';
-import { stationList } from '../../economy/server/stations.ts';
+import {
+  groundSnapshot,
+  structureCount,
+} from '../../mechanics/buildable/server/structures.entities.ts';
+import { stationList } from '../../mechanics/station/server/stations.entities.ts';
 import { randomUUID } from 'node:crypto';
 import { MAP } from '../../common/scale.ts';
 import {
@@ -57,17 +63,17 @@ import {
   isLayoutId,
   DEFAULT_LAYOUT_ID,
   layoutSolids,
-} from '../../office/layouts.ts';
-import { deckWalker, reconcileBase } from '../../office/base.ts';
+} from '../../world/office/office-layouts.rules.ts';
+import { deckWalker, reconcileBase } from '../../mechanics/base/base.rules.ts';
 import {
   OnDeck,
   arenaView,
   bodyView,
   relayBodyReport,
   type BodyReport,
-} from '../../office/walk-arena.ts';
-import { queueView } from '../../purgatory/purgatory-queue.ts';
-import { SHOP, initialStation } from '../../economy/equipment.ts';
+} from '../../mechanics/walking/walk-arena.components.ts';
+import { queueView } from '../../mechanics/purgatory-queue/purgatory-queue.rules.ts';
+import { SHOP, initialStation } from '../../mechanics/shop/shop.rules.ts';
 import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot-wire.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 
@@ -80,7 +86,10 @@ export const PRESENCE_MS = 12000;
 // this long, so that a reconnecting player gets it back. 'leave' ends it at once.
 export const RESUME_MS = 30000;
 import { requireGame } from '../../engine/net/require-game.ts';
-import { roomVehicles, vehicleView } from '../../vehicles/server/room-vehicles.ts';
+import {
+  roomVehicles,
+  vehicleView,
+} from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
 
 // One synchronous domain operation is one atomic turn of Node's event loop.
 // No SQL adapter, database, disk state or asynchronous transaction boundary.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createGameServer } from '../src/app/server/index.js';
 import { decodeMotionBatch } from '../src/engine/net/motion-wire.ts';
-import { roomPlayers } from '../src/player/server/room-players.ts';
+import { roomPlayers } from '../src/mechanics/player/server/room-players.entities.ts';
 
 const require = createRequire(import.meta.url);
 let chromium;

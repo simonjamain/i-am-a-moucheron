@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { DEFAULT_BALANCE } from '../../common/balance.ts';
-import { debugSwarmRoster, wavePlan } from '../../waves/waves.ts';
+import { debugSwarmRoster, wavePlan } from '../../mechanics/waves/waves.rules.ts';
 import {
   packRoster,
   unpackRoster,

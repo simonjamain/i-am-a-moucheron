@@ -1,7 +1,10 @@
 import { RAT_DATA as D } from './rat.data.ts';
 import { defineCreature } from '../../../../engine/render/rigged-creature.ts';
 import type { CreaturePose } from '../../../../engine/render/rigged-creature.ts';
-import { groundPresentation, REST_PHASES } from '../../../../creatures/walker-gait.ts';
+import {
+  groundPresentation,
+  REST_PHASES,
+} from '../../../../mechanics/ground-walk/walker-gait.view.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
 import { decodeArray, decodeBytes } from '../../../../engine/render/encoded-arrays.ts';

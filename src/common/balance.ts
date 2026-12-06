@@ -1,5 +1,5 @@
-import { assignMidgeSwarmSizes } from '../waves/waves.ts';
-import type { WaveEnemy } from '../waves/waves.ts';
+import { assignMidgeSwarmSizes } from '../mechanics/waves/waves.rules.ts';
+import type { WaveEnemy } from '../mechanics/waves/waves.rules.ts';
 
 /** One tunable room setting: its form label, validation grid and default value. */
 export interface BalanceField {

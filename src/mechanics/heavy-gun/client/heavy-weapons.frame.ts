@@ -1,0 +1,378 @@
+// Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { MissileExhaust } from '../missile-exhaust.view.ts';
+import type { RoomApi } from '../../../engine/net/room-command.ts';
+import { OnDeck, walkerOfPlayer } from '../../walking/walk-arena.components.ts';
+import type { GameWorld } from '../../../engine/ecs/ecs.ts';
+import type { LocalMotion } from '../../seating/client/boarding.frame.ts';
+import type { WaveEnemy } from '../../waves/waves.rules.ts';
+import type { ControlFocus } from '../../../common/control-focus.ts';
+import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
+import type { GroundMotionTrack } from '../../ground-walk/ground-motion.rules.ts';
+import type { ServerClock } from '../../../engine/net/server-clock.ts';
+import type { SolidQuery } from '../../../engine/physics/solid-query.ts';
+import type { GameSound } from '../../sound/client/game-sound.sound.ts';
+import type { FleetView } from '../../vehicle/client/fleet.view.ts';
+import type { LocalPlayer } from '../../player/local-player.components.ts';
+import type { HeavyProjectile, HeavyWorld } from '../heavy-sim.system.ts';
+import type { Launch, OrdnanceVehicle } from '../ordnance.components.ts';
+import type { MotionState } from '../../../engine/net/network.ts';
+import type { VehicleRecord } from '../../vehicle/room-vehicle.components.ts';
+import type { ReloadVehicle } from '../../magazine/client/reload.hud.ts';
+import { HEAVY } from '../../magazine/armament.rules.ts';
+import { isKeyOf } from '../../../engine/net/received.ts';
+import { MAP } from '../../../common/scale.ts';
+import * as THREE from 'three/webgpu';
+import { availableShell, triggerMagazine } from '../../magazine/armament.rules.ts';
+import { crewPostOf } from '../../turret/client/crew-posts.rules.ts';
+import { isRotorcraft } from '../../../catalog/vehicles.ts';
+import { baseWorld } from '../../base/base.rules.ts';
+import { createOrdnance } from '../ordnance.components.ts';
+import { heavyInterval } from '../../magazine/armament.rules.ts';
+import { heavyReadyAt } from '../../magazine/client/reload.hud.ts';
+import { swarmFrame } from '../../waves/waves.rules.ts';
+import { pilotOf } from '../../player/pilot.components.ts';
+import { PROJECTILES } from '../../projectile/projectiles.rules.ts';
+
+// Neutral shell colours by weapon, identical for every player (issue #106).
+const SHELL_COLORS = Object.fromEntries(
+  Object.entries(PROJECTILES).flatMap(([name, projectile]) =>
+    projectile.color ? [[name, projectile.color]] : [],
+  ),
+);
+
+/** What these functions read from the game (src/app/client/client.ts passes `game`). */
+export interface HeavyWeaponsContext {
+  readonly clientWorld: GameWorld;
+  readonly accept: (reply: unknown, force?: boolean) => void;
+  readonly api: RoomApi;
+  /** The office deck's arena, once received. */
+  readonly baseArena: unknown;
+  readonly canCapture: () => boolean;
+  clockOffset: number;
+  readonly controlFocus: ControlFocus;
+  readonly currentRoster: () => WaveEnemy[];
+  readonly detonateLocalMissile: (projectile: HeavyProjectile) => void;
+  readonly displayedShots: () => (HeavyProjectile | Launch)[];
+  readonly fleet: FleetView;
+  readonly groundMotion: GroundMotionTrack;
+  /** When each vehicle's gun last recoiled (performance.now ms). */
+  readonly gunKicks: Map<string, number>;
+  id: string;
+  joined: boolean;
+  readonly keys: Record<string, boolean>;
+  readonly kickSeen: Set<unknown>;
+  localKills: Set<number>;
+  readonly localMotion: () => LocalMotion;
+  readonly localPlayer: LocalPlayer;
+  /** The player's own heavy projectiles in flight, by shot. */
+  readonly localShots: Map<string, HeavyProjectile>;
+  readonly makeBomb: () => THREE.Group<THREE.Object3DEventMap>;
+  me: THREE.Object3D;
+  readonly notify: (message: string, seconds?: number) => void;
+  /** The model drawn for each heavy projectile in flight, by shot. */
+  readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
+  readonly predictedReloads: Map<string, number>;
+  readonly reloadKey: (vehicle: { id: string }, weapon: string) => string;
+  readonly reloadNow: () => number;
+  /** Where another player is now, from its motion track (or the state it reported). */
+  readonly remoteMotion: (pilot: { id: string; state: object }) => MotionState;
+  /** The rail of each helicopter's last rocket (-1 or 1). */
+  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly serverClock: ServerClock;
+  shotSequence: number;
+  snap: RoomSnapshot | null;
+  readonly solids: () => SolidQuery | null;
+  readonly sound: GameSound;
+  readonly updateLocalHeavy: () => void;
+  readonly velocity: THREE.Vector3;
+  readonly weaponDirection: () => THREE.Vector3;
+}
+
+export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
+  const missileExhaust = new MissileExhaust(THREE, ctx.scene);
+  // Heavy weapons are simulated by their shooter (src/mechanics/heavy-gun/heavy-sim.system.ts): the shell
+  // leaves the displayed muzzle at once, flies and collides in this browser, and
+  // its impact (damage included, friends too) is reported to the server, which
+  // only debits ammunition and cadence and informs the other players.
+  const rocketSides = new Map<string, number>();
+  const ordnanceModels = new Map<string, THREE.Object3D>();
+  function activeMissile() {
+    for (const shot of ctx.localShots.values())
+      if (shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id) return shot;
+    return ctx.snap?.ordnance?.find(
+      (shot) => shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id,
+    );
+  }
+  function useHeliMissile() {
+    const missile = activeMissile();
+    if (!missile) return fireHeavy('missile');
+    // Only its shooter detonates a missile, where it is now.
+    if (ctx.localShots.get(missile.shot) === missile) ctx.detonateLocalMissile(missile);
+  }
+  function nextHeavyTime(vehicle: ReloadVehicle & { id: string }, weapon: string) {
+    return heavyReadyAt(
+      vehicle,
+      weapon,
+      ctx.snap?.balance?.fireRate ?? 1,
+      ctx.predictedReadyAt(vehicle, weapon),
+    );
+  }
+  function launchVehicle(aircraft: VehicleRecord): OrdnanceVehicle & { rocketSide: number } {
+    // The pose the shooter sees: its own aircraft, or the pilot's as displayed.
+    const pilot = aircraft.seats?.find?.(
+      (seat: { seat: string; pilot?: string | null }) => seat.seat === 'pilot',
+    )?.pilot;
+    const motion =
+      ctx.localPlayer.seat === 'pilot'
+        ? {
+            p: ctx.me.position.toArray(),
+            q: ctx.me.quaternion.toArray(),
+            v: ctx.velocity.toArray(),
+          }
+        : pilot && pilot !== ctx.id
+          ? ctx.remoteMotion(
+              pilotOf(ctx.snap, pilot) || {
+                id: pilot,
+                state: aircraft.state,
+              },
+            )
+          : aircraft.state;
+    const side = -(rocketSides.get(aircraft.id) || -1);
+    return {
+      ...aircraft,
+      state: {
+        ...aircraft.state,
+        p: [...motion.p],
+        q: [...motion.q],
+        v: [...motion.v],
+      },
+      rocketSide: side,
+      proximity: ctx.localPlayer.mobileProximity,
+    };
+  }
+  function launchLocal(projectile: HeavyProjectile) {
+    projectile.bonus *= ctx.snap?.balance?.damage ?? 1;
+    ctx.localShots.set(projectile.shot, projectile);
+    return projectile;
+  }
+  function noteTankShot(vehicleId: string, shot: string, aim: number[], atMs: number) {
+    if (ctx.kickSeen.has(shot)) return;
+    ctx.kickSeen.add(shot);
+    if (ctx.kickSeen.size > 400) ctx.kickSeen.delete(ctx.kickSeen.values().next().value);
+    ctx.gunKicks.set(vehicleId, atMs);
+    // A tank nobody drives is the server's (src/mechanics/vehicle/server/parked-vehicles.system.ts): it applies the recoil itself.
+    if (ctx.localPlayer.vehicle?.id === vehicleId && ctx.localPlayer.seat === 'pilot')
+      ctx.fleet.kick(aim);
+  }
+  async function fireHeavy(weapon: string | null = null) {
+    const snap = ctx.snap;
+    const aircraft = ctx.localPlayer.vehicle,
+      seat = ctx.localPlayer.seat ?? '',
+      post = crewPostOf(ctx.localPlayer);
+    if (
+      !ctx.joined ||
+      !snap ||
+      ctx.localPlayer.respawnAt ||
+      !aircraft ||
+      !ctx.controlFocus.active ||
+      !ctx.canCapture() ||
+      // C holds the scope's observation, or the rotorcraft pilot's free look.
+      (ctx.keys.KeyC && (post?.observe || (seat === 'pilot' && isRotorcraft(aircraft.type))))
+    )
+      return;
+    // Unnamed, the weapon is the heavy gun's shell, or the pilot's bombs.
+    weapon ??= post?.shells
+      ? availableShell(aircraft.supplies.ammo, ctx.localPlayer.selectedShell)
+      : post?.heavyGun
+        ? triggerMagazine(aircraft.type, seat) || null
+        : seat === 'pilot'
+          ? 'bomb'
+          : null;
+    if (!weapon || !isKeyOf(HEAVY, weapon) || (aircraft.supplies.ammo[weapon] || 0) < 1) return;
+    if (ctx.reloadNow() < nextHeavyTime(aircraft, weapon)) return;
+    if (weapon === 'missile' && activeMissile()) return;
+    const state = ctx.localMotion(),
+      shot = ctx.id + ':heavy:' + ++ctx.shotSequence,
+      direction = ctx.weaponDirection().toArray(),
+      occupation = pilotOf(snap, ctx.id)?.occupation,
+      now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
+    ctx.predictedReloads.set(
+      ctx.reloadKey(aircraft, weapon),
+      now + (heavyInterval(weapon, aircraft.type) * 1000) / (ctx.snap?.balance?.fireRate ?? 1),
+    );
+    const vehicle = launchVehicle(aircraft);
+    if (weapon === 'rocket') rocketSides.set(aircraft.id, vehicle.rocketSide);
+    if (post?.shells) noteTankShot(aircraft.id, shot, direction, performance.now());
+    const projectile = launchLocal(
+      createOrdnance({
+        shot,
+        weapon,
+        vehicle,
+        shooter: ctx.id,
+        direction,
+        now,
+        wave: snap.wave,
+      }),
+    );
+    if (weapon === 'missile') projectile.occupation = occupation;
+    aircraft.supplies.ammo[weapon] = Math.max(0, (aircraft.supplies.ammo[weapon] || 0) - 1);
+    ctx.sound.play(weapon === 'bomb' ? 'exit' : 'flak', ctx.me.position, { ref: 25 });
+    try {
+      ctx.accept(
+        await ctx.api('heavy-fire', {
+          id: ctx.id,
+          vehicle: aircraft.id,
+          occupation,
+          state,
+          weapon,
+          proximity: ctx.localPlayer.mobileProximity,
+          shot,
+          direction,
+        }),
+      );
+      ctx.localPlayer.selectedShell =
+        availableShell(
+          ctx.localPlayer.vehicle?.supplies?.ammo || {},
+          ctx.localPlayer.selectedShell,
+        ) || ctx.localPlayer.selectedShell;
+    } catch (error) {
+      // Refused (stock, cadence, seat): this shell never existed.
+      ctx.localShots.delete(shot);
+      ctx.notify((error as Error).message, 2);
+    }
+  }
+  // What this shooter's browser sees, for its own shells.
+  function heavyWorld(): HeavyWorld {
+    const kills = new Set(ctx.snap?.kills || []);
+    for (const localKill of ctx.localKills) kills.add(localKill);
+    const roster = ctx.currentRoster(),
+      cache = new Map<number, ReturnType<typeof swarmFrame>>();
+    const pose = (vehicle: VehicleRecord) => {
+      const pilot = vehicle.seats.find((seat) => seat.seat === 'pilot')?.pilot;
+      const motion =
+        pilot === ctx.id && ctx.localPlayer.seat === 'pilot'
+          ? { p: ctx.me.position.toArray(), q: ctx.me.quaternion.toArray() }
+          : pilot
+            ? ctx.remoteMotion(pilotOf(ctx.snap, pilot) || { id: pilot, state: vehicle.state })
+            : vehicle.state;
+      return {
+        id: vehicle.id,
+        type: vehicle.type,
+        state: { p: motion.p, q: motion.q, hp: vehicle.state.hp },
+      };
+    };
+    const players: { id: string; p: number[] }[] = [];
+    for (const pilot of ctx.snap?.pilots || []) {
+      if (pilot.life !== 'alive' || pilot.vehicle_id) continue;
+      if (pilot.mode === 'turret') {
+        const station = ctx.snap?.equipment[pilot.state?.turret];
+        if (station)
+          players.push({ id: pilot.id, p: [station.x, station.y + MAP.metres(1), station.z] });
+        continue;
+      }
+      const body = ctx.baseArena ? walkerOfPlayer(ctx.clientWorld, OnDeck, pilot.id) : undefined;
+      if (!body) continue;
+      const position = baseWorld(body);
+      players.push({ id: pilot.id, p: [position.x, position.y + MAP.metres(0.9), position.z] });
+    }
+    return {
+      // Boxes and props (their triangles once the decor world exists), in Rapier (solid-query.ts).
+      solidSegment: (from, to) => ctx.solids()?.segment(from, to) ?? null,
+      solidNearest: (point, radius) => ctx.solids()?.nearest(point, radius) ?? null,
+      roster,
+      killed: (index) => kills.has(index),
+      frames: (time, projectile) => {
+        if (ctx.snap?.phase !== 'combat' || projectile.wave !== ctx.snap.wave) return [];
+        const at = Math.round(time / 50) * 50;
+        if (!cache.has(at))
+          cache.set(
+            at,
+            swarmFrame(roster, (at - ctx.snap.started) / 1000, ctx.groundMotion.sample(at)),
+          );
+        return cache.get(at)!;
+      },
+      vehicles: (ctx.snap?.vehicles || []).map(pose),
+      players,
+      equipment: ctx.snap?.equipment || [],
+      guidance: (projectile) =>
+        projectile.shooter === ctx.id &&
+        ctx.localPlayer.vehicle?.id === projectile.vehicle &&
+        ctx.localPlayer.seat === 'copilot' &&
+        !ctx.localPlayer.respawnAt
+          ? ctx.weaponDirection().toArray()
+          : null,
+      missileLost: (projectile) => {
+        const launcher = ctx.snap?.vehicles.find((vehicle) => vehicle.id === projectile.vehicle);
+        return !launcher || launcher.state.hp <= 0;
+      },
+    };
+  }
+  function updateOrdnance(deltaSeconds: number) {
+    const active = new Set<string>();
+    const exhaustPositions = new Map<string, THREE.Vector3>();
+    ctx.updateLocalHeavy();
+    for (const shot of ctx.displayedShots()) {
+      active.add(shot.shot);
+      let model = ordnanceModels.get(shot.shot);
+      if (!model) {
+        model =
+          shot.weapon === 'bomb'
+            ? ctx.makeBomb()
+            : new THREE.Mesh(
+                shot.weapon === 'ap'
+                  ? new THREE.ConeGeometry(MAP.metres(0.22), MAP.metres(1.8), 8)
+                  : new THREE.CylinderGeometry(
+                      MAP.metres(0.16),
+                      MAP.metres(0.32),
+                      MAP.metres(1.2),
+                      8,
+                    ),
+                new THREE.MeshBasicMaterial({
+                  color: SHELL_COLORS[shot.weapon] || SHELL_COLORS.he,
+                }),
+              );
+        if (shot.weapon === 'bomb') model.scale.setScalar(MAP.metres(0.8));
+        model.userData.projectileSolid = false;
+        ctx.scene.add(model);
+        ordnanceModels.set(shot.shot, model);
+        if (shot.weapon === 'rocket' || shot.weapon === 'missile')
+          missileExhaust.attach(shot.shot, model, shot.weapon);
+      }
+      model.position.fromArray(shot.p);
+      if (shot.weapon === 'rocket' || shot.weapon === 'missile')
+        exhaustPositions.set(shot.shot, model.position);
+      if (Math.hypot(...shot.v) > 1e-8)
+        model.quaternion.setFromUnitVectors(
+          shot.weapon === 'bomb' ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3().fromArray(shot.v).normalize(),
+        );
+    }
+    missileExhaust.update(deltaSeconds, exhaustPositions);
+    for (const [id, model] of ordnanceModels)
+      if (!active.has(id)) {
+        const hasExhaust = missileExhaust.emitters.has(id);
+        missileExhaust.detach(id);
+        ctx.scene.remove(model);
+        model.traverse((part) => {
+          if (hasExhaust && part !== model) return;
+          const mesh = part as Partial<THREE.Mesh>;
+          mesh.geometry?.dispose();
+          (mesh.material as THREE.Material | undefined)?.dispose();
+        });
+        ordnanceModels.delete(id);
+      }
+  }
+  return {
+    activeMissile,
+    useHeliMissile,
+    nextHeavyTime,
+    launchLocal,
+    noteTankShot,
+    fireHeavy,
+    heavyWorld,
+    updateOrdnance,
+  };
+}
+
+/** The functions this module gives the game. */
+export type HeavyWeapons = ReturnType<typeof createHeavyWeapons>;

@@ -9,9 +9,9 @@ d’attente. Le décor n’ajoute aucun obstacle de marche : règles de la file 
 [file du purgatoire](purgatory-queue.md), vol, atterrissage et tirs dans
 [ciel du purgatoire](purgatory-sky.md).
 
-Code : `src/purgatory/client/purgatory-scene.ts` (scène, mobilier, panneaux), `src/purgatory/purgatory-clouds.ts`
+Code : `src/world/purgatory/client/purgatory-scene.view.ts` (scène, mobilier, panneaux), `src/world/purgatory/purgatory-clouds.view.ts`
 (dôme et nuages du ciel, nuage-sol),
-`src/purgatory/client/saint-pierre-model.ts`, `src/purgatory/client/vip-guard-model.ts` et `src/characters/client/clipboard-model.ts`.
+`src/elements/characters/saint-pierre/client/saint-pierre.view.ts`, `src/elements/characters/vip-guard/client/vip-guard.view.ts` et `src/world/purgatory/client/clipboard.view.ts`.
 `client.ts` crée la scène avec `createPurgatoryScene`, l’anime avec `update()`, dessine
 la couche des nuages du ciel avec `prerender()` avant l’image. Les shaders sont écrits en TSL ([rendu WebGPU](webgpu.md)).
 
@@ -19,7 +19,7 @@ la couche des nuages du ciel avec `prerender()` avant l’image. Les shaders son
 
 ## Le nuage-sol
 
-On marche sur un nuage dessin animé (`createCloudFloor` dans `src/purgatory/purgatory-clouds.ts`),
+On marche sur un nuage dessin animé (`createCloudFloor` dans `src/world/purgatory/purgatory-clouds.view.ts`),
 le même avec ou sans carte graphique.
 
 - Dessus plat sur la partie où l’on marche (`PURGATORY_HALL`, x de −10 à 10, z de −8 à
@@ -69,7 +69,7 @@ ordre de grandeur.
 
 Sur chacun des deux guichets (file et VIP), un porte-bloc est posé à plat, tourné vers les
 âmes, juste à droite du milieu et dépassant du bord avant (`CLIPBOARD_AT` dans
-`src/purgatory/purgatory-queue.ts`, `clipboardYaw`), 10 % plus grand que nature (`CLIPBOARD_SCALE`).
+`src/mechanics/purgatory-queue/purgatory-queue.rules.ts`, `clipboardYaw`), 10 % plus grand que nature (`CLIPBOARD_SCALE`).
 Modèle 32 × 21 cm ([catalogue des modèles](models.md#purgatoire)).
 
 - Seul le porte-bloc du guichet où Saint Pierre **nous sert** s’utilise

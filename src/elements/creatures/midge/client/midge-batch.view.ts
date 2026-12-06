@@ -1,11 +1,14 @@
 // Midges are drawn in one batch, with cheap Object3D proxies for gameplay; proxies
 // stay outside the render scene so thousands of midges share a single draw call.
 // Every midge uses the rigged Meshy model through a vertex animation texture
-// (src/creatures/creature-batch.ts, cycle in src/elements/creatures/midge/client/midge.view.ts), whatever its distance: there
+// (src/mechanics/swarm/creature-batch.view.ts, cycle in src/elements/creatures/midge/client/midge.view.ts), whatever its distance: there
 // is deliberately no level of detail. A future one will be uniform for all creatures.
 import { MIDGE_HIT_TOLERANCE, MIDGE_SPHERE_RADIUS } from '../../../../common/scale.ts';
 import { MIDGE_CREATURE, MIDGE_FLIGHT } from './midge.view.ts';
-import { CreatureBatch, type CreatureVat } from '../../../../creatures/creature-batch.ts';
+import {
+  CreatureBatch,
+  type CreatureVat,
+} from '../../../../mechanics/swarm/creature-batch.view.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
 

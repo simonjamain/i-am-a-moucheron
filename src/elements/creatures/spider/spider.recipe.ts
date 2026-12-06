@@ -1,4 +1,4 @@
-import type { SpeciesRecipe } from '../../../creatures/species.ts';
+import type { SpeciesRecipe } from '../../../catalog/species.ts';
 
 export const SPIDER = Object.freeze({
   species: {

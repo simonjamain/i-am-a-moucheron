@@ -16,6 +16,11 @@ const ROLES = [
   '.hud.ts',
   '.ui.ts',
   '.data.ts',
+  '.physics.ts',
+  '.entities.ts',
+  '.frame.ts',
+  '.sound.ts',
+  '.worker.ts',
   '.test.mjs',
 ];
 // Roles that hold data or pure calculations, and the behaviours they must not import.
@@ -27,6 +32,11 @@ const BEHAVIOUR_ROLES = [
   '.view.ts',
   '.hud.ts',
   '.ui.ts',
+  '.physics.ts',
+  '.entities.ts',
+  '.frame.ts',
+  '.sound.ts',
+  '.worker.ts',
 ];
 
 async function walk(directory) {
@@ -60,6 +70,7 @@ for (const file of sources) {
   const text = await readFile(file, 'utf8');
   const imports = [
     ...text.matchAll(/(?:^|\n)\s*(?:import|export)[^'"`;]*?from\s*['"](\.[^'"]+)['"]/g),
+    ...text.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g),
   ]
     .map((match) => path.join(path.dirname(file), match[1]))
     .filter((target) => target.startsWith('src' + path.sep));
@@ -70,7 +81,11 @@ for (const file of sources) {
     if (!isClient(file) && isClient(target) && !file.endsWith('.test.mjs'))
       problems.push(`${file}: shared code imports ${target}`);
     if (!structured) continue;
-    if (inside(file, 'src/mechanics') && inside(target, 'src/elements'))
+    if (
+      inside(file, 'src/mechanics') &&
+      inside(target, 'src/elements') &&
+      !file.endsWith('.test.mjs')
+    )
       problems.push(`${file}: a mechanic imports the element ${target}`);
     const element = elementOf(file),
       targetElement = elementOf(target);

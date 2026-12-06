@@ -5,22 +5,22 @@ import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import type { SolidProbe } from '../../engine/physics/solid-query.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { VEHICLES, vehicleUnit } from '../fleet.ts';
-import { updateSuspension } from '../track-suspension.ts';
-import { TRACK_HALF } from '../tank-gear.ts';
+import { VEHICLES, vehicleUnit } from '../../catalog/vehicles.ts';
+import { updateSuspension } from '../../elements/vehicles/tank/track-suspension.view.ts';
+import { TRACK_HALF } from '../../elements/vehicles/tank/tank-gear.view.ts';
 import {
   PIVOT_MODEL_Z as TRUCK_STEER_PIVOT,
   WHEELBASE_MODEL as TRUCK_WHEELBASE,
   TRAILER_WHEEL_MODEL_RADIUS as TRAILER_WHEEL_RADIUS,
   WHEEL_MODEL_RADIUS as TRUCK_WHEEL_RADIUS,
-} from '../truck-physics.ts';
+} from '../../elements/vehicles/flak-truck/flak-truck.physics.ts';
 import {
   animateCastorWheels,
   animateDrivenWheels,
   animateRollingWheels,
   animateTrackedWheels,
   trackGroundMotion,
-} from '../castor-wheels.ts';
+} from '../../mechanics/wheels/wheel-kinematics.rules.ts';
 
 export interface GearMotion {
   velocity: THREE.Vector3;

@@ -1,4 +1,4 @@
-import type { SpeciesRecipe } from '../../../creatures/species.ts';
+import type { SpeciesRecipe } from '../../../catalog/species.ts';
 
 export const RAT = Object.freeze({
   species: { name: 'Rat', hp: 10000, size: 4, speedMps: 0.08075, color: '#86705c', ground: true },

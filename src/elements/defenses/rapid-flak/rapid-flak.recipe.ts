@@ -1,4 +1,4 @@
-import { NOSE_GUN_INTERVAL_SECONDS } from '../../../combat/magazines.ts';
+import { NOSE_GUN_INTERVAL_SECONDS } from '../../../mechanics/magazine/magazine.components.ts';
 
 // The high-rate anti-aircraft post: machine-gun bullets in bursts (RapidFire on the server,
 // refilled at the machine-gun rate), four times as fast as one of the Spitfire's guns (one round

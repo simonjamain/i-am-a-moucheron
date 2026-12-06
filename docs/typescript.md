@@ -40,7 +40,7 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
    est lui-même en TypeScript, dériver le type de ses clés
    (`export type VehicleType = keyof typeof VEHICLES`, objet vérifié par
    `satisfies Record<string, VehicleProfile>`) plutôt que de recopier une union
-   dans `src/common/types.ts` (fait pour `EnemyType`, dérivé de `SPECIES_RECIPES` dans `src/creatures/species.ts`
+   dans `src/common/types.ts` (fait pour `EnemyType`, dérivé de `SPECIES_RECIPES` dans `src/catalog/species.ts`
    et seulement réexporté par `src/common/types.ts`). Voir
    [ajouter du contenu](adding-content.md).
 6. **Type d'une fabrique** : exporter `ReturnType<typeof fabrique>` depuis son module
@@ -54,7 +54,7 @@ dans `src/`, `server/` et `scripts/`. L'état et la prochaine étape sont suivis
 ## Données générées
 
 Les modules de données produits par les importeurs (`src/*-data.ts`, Meshy et
-personnages ; `src/vehicles/vehicle-anchors.ts`) sont des `.ts` **sans annotation** : `tsc`
+personnages ; `src/mechanics/vehicle/vehicle-anchors.data.ts`) sont des `.ts` **sans annotation** : `tsc`
 infère leurs types littéraux (≈ 14 Mo, `npm run typecheck` reste sous la seconde
 avec `tsc` 7) et Vite les regroupe comme les autres modules. Les scripts
 `scripts/import-*.py`, `split-vehicle-parts.mjs` et `rig-*.mjs` écrivent

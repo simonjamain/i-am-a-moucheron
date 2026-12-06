@@ -2,10 +2,10 @@
 // the command or refuses it with a status (src/engine/net/received.ts), never by crashing.
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
-import { loadServerPhysics } from '../../office/server/office-physics.ts';
+import { loadServerPhysics } from '../../world/office/server/office.physics.ts';
 import { COMMANDS } from './commands.ts';
 import { closeRoomWorld } from '../../common/server/room.ts';
-import { playerById } from '../../player/server/room-players.ts';
+import { playerById } from '../../mechanics/player/server/room-players.entities.ts';
 
 await loadServerPhysics();
 // Values a field may hold on the wire, right type or not.

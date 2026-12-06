@@ -124,7 +124,7 @@ la connexion.
 
 Les réponses sont découpées en blocs de 12 000 caractères (4 Mio au plus) puis
 réassemblées (`encodeReplyText`, `ReplyAssembler`). L'hôte d'une scène à pied
-(bureau, purgatoire) envoie en plus `ground-report` (`src/office/client/walk-network.ts`) toutes les 100 ms tant qu'il a des
+(bureau, purgatoire) envoie en plus `ground-report` (`src/mechanics/walking/client/walk-network.frame.ts`) toutes les 100 ms tant qu'il a des
 figurants à signaler (âmes servies ou parties) ; son propre corps passe par `motion-v2`.
 
 ### État poussé
@@ -168,7 +168,7 @@ synchronisation, commune aux états poussés et aux réponses (`GameSession.toWi
   qu'une fois par seconde (`MOTION_REFRESH_MS`) ; elles circulent à 20 Hz sur
   `motion-v2` et ne servent qu'en secours si ce canal se tait. Les champs de jeu
   et toute discontinuité (vie, siège, mode, véhicule) partent tout de suite.
-- **Insectes au sol** : `groundUnitsView` (`src/creatures/server/ground-walk.ts`) n'envoie que `p` (arrondi à 1e-6),
+- **Insectes au sol** : `groundUnitsView` (`src/mechanics/ground-walk/server/ground-walk.entities.ts`) n'envoie que `p` (arrondi à 1e-6),
   `dir` (1e-4) et `arrived` ; le serveur garde l'état complet.
 
 Les limites de file et de message ne déclenchent aucun autre transport. Pour

@@ -22,7 +22,7 @@ code garde le nom `lab` (commande serveur `lab`, `src/app/client/lab-ui.ts`).
   collision des objets du décor s’y ajoutent en fil de fer jaune
   ([collisions en triangles](collisions.md)). L’affichage se refait quand elles changent.
 - Toujours visibles : la **hitbox** de chaque ennemi en fil de fer rose (la capsule ou
-  la sphère que les tirs testent, `src/creatures/insect-hitboxes.ts`, tolérance comprise) ; la
+  la sphère que les tirs testent, `src/mechanics/insect-hits/insect-hitboxes.rules.ts`, tolérance comprise) ; la
   **portée des tourelles automatiques**, bulle orange de 42 cm de rayon centrée 2,5 cm
   au-dessus du support, avec un cercle à sa base ; le **rayon d’attraction du sucre**,
   cercle jaune au sol.
@@ -50,7 +50,7 @@ serveur ramène dans la pièce un point visé à moins de 10 cm du sol ou des bo
 praticables (`DEBUG_SLACK`). **Retirer les mannequins** les enlève tous, sans âme envoyée
 au purgatoire. Aucune limite de nombre (utile pour tester la charge). Tant qu’un
 mannequin est debout, la vague ne se termine pas. Les ennemis posés sont partagés par la
-room et ajoutés au roster de la vague comme une ponte (`src/waves/debug-enemies.ts`).
+room et ajoutés au roster de la vague comme une ponte (`src/mechanics/waves/debug-enemies.rules.ts`).
 
 ## Commande et sortie
 

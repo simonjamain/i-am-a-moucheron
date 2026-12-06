@@ -1,116 +1,141 @@
-import { makeSoulView } from '../../purgatory/client/soul-view.ts';
+import { makeSoulView } from '../../mechanics/purgatory-queue/client/souls.view.ts';
 import type { Untyped } from '../../common/types.ts';
-import type { FallingCorpse } from '../../creatures/client/enemy-frame.ts';
+import type { FallingCorpse } from '../../mechanics/swarm/client/enemy.frame.ts';
 import { createGameWorld } from '../../engine/ecs/ecs.ts';
 import { makeSwarmView } from '../../creatures/client/swarm-view.ts';
-import { equipGuns } from '../../combat/client/vehicle-guns.ts';
-import { FleetView } from '../../vehicles/client/fleet-view.ts';
+import { equipGuns } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
+import { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import { createInput } from './input.ts';
 import { createFrame } from './frame.ts';
 import { createConnection } from './connection.ts';
-import { createPurchase } from '../../economy/client/purchase.ts';
-import { createLife } from '../../player/client/life.ts';
-import { createBoarding } from '../../vehicles/client/boarding.ts';
-import { createCombatFrame } from '../../combat/client/combat-frame.ts';
-import { createDeathSequence } from '../../player/client/death-sequence.ts';
-import { createPostAim } from '../../vehicles/client/post-aim.ts';
-import { createBaseWorld } from '../../office/client/base-world.ts';
-import { createAudioFrame } from '../../sound/client/audio-frame.ts';
+import { createPurchase } from '../../mechanics/shop/client/purchase.frame.ts';
+import { createLife } from '../../mechanics/player/client/life.frame.ts';
+import { createBoarding } from '../../mechanics/seating/client/boarding.frame.ts';
+import { createCombatFrame } from '../../mechanics/projectile/client/combat.frame.ts';
+import { createDeathSequence } from '../../mechanics/player/client/death-sequence.frame.ts';
+import { createPostAim } from '../../mechanics/turret/client/post-aim.frame.ts';
+import { createBaseWorld } from '../../mechanics/base/client/base-world.frame.ts';
+import { createAudioFrame } from '../../mechanics/sound/client/audio.frame.ts';
 import { createSnapshotAccept } from './accept-snapshot.ts';
 import { createVehicleFrame } from '../../vehicles/client/vehicle-frame.ts';
-import { createPlacementFrame } from '../../defenses/client/placement-frame.ts';
-import { createEconomyFrame } from '../../economy/client/economy-frame.ts';
-import { createPurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
-import { createEnemyFrame } from '../../creatures/client/enemy-frame.ts';
+import { createPlacementFrame } from '../../mechanics/builder/client/placement.frame.ts';
+import { createEconomyFrame } from '../../mechanics/shop/client/economy.frame.ts';
+import { createPurgatoryFrame } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';
+import { createEnemyFrame } from '../../mechanics/swarm/client/enemy.frame.ts';
 import { createHudFrame } from './hud-frame.ts';
-import { createHeavyWeapons } from '../../combat/client/heavy-weapons.ts';
-import { createGunfire } from '../../combat/client/gunfire.ts';
-import { createPilotStep } from '../../vehicles/client/pilot-step.ts';
-import { createExplosion } from '../../combat/client/explosion.ts';
-import { createProjectileStep } from '../../combat/client/projectile-step.ts';
-import { prepareCreatureVat } from '../../creatures/creature-batch.ts';
+import { createHeavyWeapons } from '../../mechanics/heavy-gun/client/heavy-weapons.frame.ts';
+import { createGunfire } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
+import { createPilotStep } from '../../mechanics/vehicle/client/pilot.frame.ts';
+import { createExplosion } from '../../mechanics/heavy-gun/client/explosion.view.ts';
+import { createProjectileStep } from '../../mechanics/projectile/client/projectile-step.system.ts';
+import { prepareCreatureVat } from '../../mechanics/swarm/creature-batch.view.ts';
 import { MIDGE_CREATURE } from '../../elements/creatures/midge/client/midge.view.ts';
-import { WALKERS } from '../../creatures/client/walker-batch.ts';
-import { FLYERS, FlyerBatch } from '../../creatures/client/flyer-batch.ts';
+import { WALKERS } from '../../catalog/client/walker-batch.ts';
+import { FLYERS, FlyerBatch } from '../../catalog/client/flyer-batch.ts';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { WalkerWorld } from '../../engine/physics/walker-world.ts';
-import { heavyLane } from '../../combat/client/reload-hud.ts';
-import { installOfficeFog, applyOfficeFog, OFFICE_HAZE } from '../../office/office-fog.ts';
-import { createWaveLaunch } from '../../waves/client/wave-launch.ts';
-import { WaveForecastScene } from '../../waves/wave-forecast-scene.ts';
+import { heavyLane } from '../../mechanics/magazine/client/reload.hud.ts';
+import {
+  installOfficeFog,
+  applyOfficeFog,
+  OFFICE_HAZE,
+} from '../../world/office/office-fog.view.ts';
+import { createWaveLaunch } from '../../mechanics/waves/client/wave-launch.frame.ts';
+import { WaveForecastScene } from '../../mechanics/waves/wave-forecast.view.ts';
 import { createGroundDefenseControls } from '../../defenses/client/ground-defense-controls.ts';
-import { GroundMotionTrack } from '../../creatures/ground-motion.ts';
+import { GroundMotionTrack } from '../../mechanics/ground-walk/ground-motion.rules.ts';
 import { LabUI } from './lab-ui.ts';
 import { createDebugViews } from './debug-views.ts';
 import { mountChangelog } from './changelog.ts';
-import { GunSalvos } from '../../combat/salvos.ts';
-import { makePlacementGhosts } from '../../defenses/client/placement-ghosts.ts';
-import { TracerPool } from '../../combat/tracers.ts';
-import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
+import { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
+import { makePlacementGhosts } from '../../mechanics/builder/client/placement-ghosts.view.ts';
+import { TracerPool } from '../../mechanics/machine-gun/tracers.view.ts';
+import { MOBILE_FUSE } from '../../mechanics/turret/mobile-flak.rules.ts';
 import { InteractionTiming } from '../../common/interaction-timing.ts';
-import { followMoving } from '../../player/camera-follow.ts';
-import { clearEye } from '../../player/camera-clearance.ts';
-import { GROUND_VIEW_DISTANCE, GROUND_VIEW_PITCH } from '../../player/personal-aim.ts';
-import { createPaperForms } from '../../economy/client/paper-forms.ts';
-import { createSignaturePad } from '../../economy/client/signature-pad.ts';
+import { followMoving } from '../../mechanics/chase-camera/camera-follow.rules.ts';
+import { clearEye } from '../../mechanics/chase-camera/camera-clearance.rules.ts';
+import {
+  GROUND_VIEW_DISTANCE,
+  GROUND_VIEW_PITCH,
+} from '../../mechanics/walking/personal-aim.rules.ts';
+import { createPaperForms } from '../../mechanics/paperwork/client/paper-forms.frame.ts';
+import { createSignaturePad } from '../../mechanics/paperwork/client/signature-pad.ui.ts';
 import { ContextHUD } from './hud.ts';
-import { createAircraftFireLink } from '../../combat/client/aircraft-fire-link.ts';
-import { InsectStatus } from '../../creatures/insect-status.ts';
-import { BloodEffects } from '../../creatures/blood-effects.ts';
-import { RewardQueue } from '../../economy/rewards.ts';
-import { stepBallisticVelocity, toggleParachute } from '../../combat/ballistics.ts';
-import { PURGATORY_FRAME, arenaWorld } from '../../office/arena-frame.ts';
-import { updateTracer } from '../../combat/tracers.ts';
-import { wavePlan } from '../../waves/waves.ts';
+import { createAircraftFireLink } from '../../mechanics/machine-gun/client/aircraft-fire-link.frame.ts';
+import { InsectStatus } from '../../mechanics/insect-hits/insect-status.view.ts';
+import { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';
+import { RewardQueue } from '../../mechanics/bank/rewards.rules.ts';
+import {
+  stepBallisticVelocity,
+  toggleParachute,
+} from '../../mechanics/projectile/ballistics.rules.ts';
+import { PURGATORY_FRAME, arenaWorld } from '../../mechanics/walking/arena-frame.rules.ts';
+import { updateTracer } from '../../mechanics/machine-gun/tracers.view.ts';
+import { wavePlan } from '../../mechanics/waves/waves.rules.ts';
 import { ACTOR_UNIT, INSECT_SCALE, FLAK, WALK_WORLDS } from '../../common/scale.ts';
-import { AIR_VIEW_HEIGHT } from '../../economy/airdrop.ts';
-import { fuseRange, CombatEffects } from '../../combat/combat.ts';
-import { DEFAULT_LAYOUT_ID, setActiveLayout, isLayoutId } from '../../office/layouts.ts';
-import { HitEffects } from '../../creatures/insect-hits.ts';
-import { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
+import { AIR_VIEW_HEIGHT } from '../../mechanics/delivery/airdrop.rules.ts';
+import { fuseRange, CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
+import {
+  DEFAULT_LAYOUT_ID,
+  setActiveLayout,
+  isLayoutId,
+} from '../../world/office/office-layouts.rules.ts';
+import { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
+import { InsectHitboxes } from '../../mechanics/insect-hits/insect-hitboxes.rules.ts';
 import { ControlFocus } from '../../common/control-focus.ts';
 import { createRenderer } from '../../engine/render/renderer.ts';
-import { SelectionOutline } from '../../vehicles/post-highlight.ts';
+import { SelectionOutline } from '../../mechanics/seating/post-highlight.view.ts';
 import { renderInfo } from '../../engine/render/render-info.ts';
 import { createPrimitives } from '../../engine/render/primitives.ts';
-import { createVehicleModels } from '../../vehicles/client/vehicle-models.ts';
-import { createInsectModels } from '../../creatures/client/insect-model.ts';
-import { makeHumanoid } from '../../characters/client/humanoid.ts';
-import { makeBomb as makeBombModel } from '../../combat/client/bomb-model.ts';
-import { loadCharacter } from '../../characters/client/character-model.ts';
-import { createAppearancePicker } from '../../characters/client/appearance-picker.ts';
-import { createWalkers } from '../../characters/client/walkers.ts';
+import { createVehicleModels } from '../../catalog/client/vehicle-models.ts';
+import { createInsectModels } from '../../catalog/client/insect-models.ts';
+import { makeHumanoid } from '../../mechanics/appearance/client/humanoid.view.ts';
+import { makeBomb as makeBombModel } from '../../mechanics/heavy-gun/client/bomb.view.ts';
+import { loadCharacter } from '../../mechanics/appearance/client/character.view.ts';
+import { createAppearancePicker } from '../../mechanics/appearance/client/appearance-picker.ui.ts';
+import { createWalkers } from '../../mechanics/walking/client/walkers.frame.ts';
 import { MidgeBatch } from '../../elements/creatures/midge/client/midge-batch.view.ts';
-import { WalkerBatch } from '../../creatures/client/walker-batch.ts';
-import { createOffice } from '../../office/office.ts';
-import { createWalkNetwork } from '../../office/client/walk-network.ts';
-import { baseWorld, aircraftPose } from '../../office/base.ts';
-import { GameSound } from '../../sound/client/game-sound.ts';
-import { InPurgatory, OnDeck, walkerOfPlayer, type WalkBody } from '../../office/walk-arena.ts';
-import { clipboardWindow, nearVipGuard } from '../../purgatory/purgatory-queue.ts';
-import { createPurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
+import { WalkerBatch } from '../../catalog/client/walker-batch.ts';
+import { createOffice } from '../../world/office/office.view.ts';
+import { createWalkNetwork } from '../../mechanics/walking/client/walk-network.frame.ts';
+import { baseWorld, aircraftPose } from '../../mechanics/base/base.rules.ts';
+import { GameSound } from '../../mechanics/sound/client/game-sound.sound.ts';
+import {
+  InPurgatory,
+  OnDeck,
+  walkerOfPlayer,
+  type WalkBody,
+} from '../../mechanics/walking/walk-arena.components.ts';
+import {
+  clipboardWindow,
+  nearVipGuard,
+} from '../../mechanics/purgatory-queue/purgatory-queue.rules.ts';
+import { createPurgatoryScene } from '../../world/purgatory/client/purgatory-scene.view.ts';
 import { ServerClock } from '../../engine/net/server-clock.ts';
-import { createRemoteShots } from '../../combat/client/remote-shots.ts';
-import { HoldZoom } from '../../combat/equipment-controls.ts';
+import { createRemoteShots } from '../../mechanics/machine-gun/client/remote-shots.view.ts';
+import { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
-import { ServiceZones } from '../../economy/service-zones.ts';
-import { EngineSmoke } from '../../vehicles/engine-smoke.ts';
-import { AirRibbons } from '../../vehicles/air-ribbons.ts';
-import { resetTopCursor, TOP_VIEW_HEIGHT } from '../../vehicles/castor-top-view.ts';
-import { CrashEffects } from '../../vehicles/crash-effects.ts';
+import { ServiceZones } from '../../mechanics/supply-point/service-zones.view.ts';
+import { EngineSmoke } from '../../mechanics/durability/engine-smoke.view.ts';
+import { AirRibbons } from '../../mechanics/flight/air-ribbons.view.ts';
+import {
+  resetTopCursor,
+  TOP_VIEW_HEIGHT,
+} from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import { CrashEffects } from '../../mechanics/durability/crash-effects.view.ts';
 import * as THREE from 'three/webgpu';
-import { loadFlightTuning } from '../../vehicles/flight-tuning.ts';
-import { createFlightTuningPanel } from '../../vehicles/client/flight-tuning-panel.ts';
+import { loadFlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';
+import { createFlightTuningPanel } from '../../mechanics/flight/client/flight-tuning-panel.frame.ts';
 import { withAccessors } from './with-accessors.ts';
-import type { FlyingRound } from '../../combat/client/gunfire.ts';
+import type { FlyingRound } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
 import type { MotionTrack } from '../../engine/net/network.ts';
-import type { PostHighlight } from '../../vehicles/post-highlight.ts';
-import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
+import type { PostHighlight } from '../../mechanics/seating/post-highlight.view.ts';
+import type { HeavyProjectile } from '../../mechanics/heavy-gun/heavy-sim.system.ts';
 import type { ClientState } from './client-state.ts';
-import type { LocalPlayer } from '../../player/local-player.ts';
-import { pilotOf } from '../../player/pilot.ts';
-import { buildsFrom } from '../../vehicles/fleet.ts';
-import { crewPostOf } from '../../combat/client/crew-posts.ts';
+import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
+import { pilotOf } from '../../mechanics/player/pilot.components.ts';
+import { buildsFrom } from '../../catalog/vehicles.ts';
+import { crewPostOf } from '../../mechanics/turret/client/crew-posts.rules.ts';
 // The game's state on this client: data for what changes (`ClientState`), accessors for the
 // rest. The modules moved out of this file receive it as their context (docs/code-structure.md).
 let flightStorage: Storage | undefined;
@@ -530,7 +555,7 @@ function applyLayout(planId: string) {
 }
 // Nearest solid along a ray (unit direction), within `far`: the boxes (shell,
 // floor, constructions, and the pack props until the decor world is built), then
-// the props' real triangles (office.decor, see office-collision.ts). Infinity
+// the props' real triangles (office.decor, see office-collision.physics.ts). Infinity
 // when nothing is hit. Purgatory boxes have no decor world.
 // The boxes live in a Rapier world (solid-query.ts), refreshed once a frame and whenever the
 // list changes length; the props' triangles are queried in the decor world.
@@ -567,7 +592,7 @@ function solidRayHit(ray: THREE.Ray, far: number) {
 function solidRayDistance(ray: THREE.Ray, far: number) {
   return solidRayHit(ray, far)?.distance ?? Infinity;
 }
-// Camera clearance (camera-clearance.ts): the nearest solid between a followed point and
+// Camera clearance (camera-clearance.rules.ts): the nearest solid between a followed point and
 // the wanted eye, in the office or in the purgatory.
 function castCamera() {
   return (origin: THREE.Vector3Like, direction: THREE.Vector3Like, far: number) =>
@@ -600,7 +625,7 @@ game.me.scale.setScalar(ACTOR_UNIT);
 game.me.visible = false;
 const trails: FlyingRound[] = [];
 // The insects' hit volumes (sphere for a midge, capsule for the others) in a Rapier world, moved
-// onto their models every frame (insect-hitboxes.ts); only shots look at them.
+// onto their models every frame (insect-hitboxes.rules.ts); only shots look at them.
 
 function insectBoxes() {
   if (!game.insectHitboxes && game.rapier)
@@ -994,7 +1019,7 @@ const purgatory = createPurgatoryScene(THREE, {
   box: boxWithOwnMaterial,
   shaders: !!renderer.isWebGPURenderer,
 });
-// One world (src/office/arena-frame.ts): the purgatory's place is part of the office's scene,
+// One world (src/mechanics/walking/arena-frame.rules.ts): the purgatory's place is part of the office's scene,
 // drawn when the camera is in Saint Pierre's sky (setSkyView), and its cloud and counter
 // are solids like the office's (aircraft land on the cloud, walkers stand on it).
 scene.add(purgatory.place);
@@ -1019,9 +1044,9 @@ function setSkyView(on: boolean) {
 }
 // Where this player's flight came up from the office (null: it never did).
 
-// Saint Pierre's cloud lies in the office's world (src/office/arena-frame.ts): same camera range.
+// Saint Pierre's cloud lies in the office's world (src/mechanics/walking/arena-frame.rules.ts): same camera range.
 const purgCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
-// The queue's souls as entities of a client ECS world (src/purgatory/client/soul-view.ts).
+// The queue's souls as entities of a client ECS world (src/mechanics/purgatory-queue/client/souls.view.ts).
 const souls = makeSoulView(clientWorld, {
   place: purgScene,
   person: (entity) => makeWalker(entity, WALK_WORLDS.purgatory),
@@ -1080,12 +1105,12 @@ const engineSmoke = new EngineSmoke(THREE, scene);
 const airRibbons = new AirRibbons(THREE, scene);
 const { updateBaseWorld } = createBaseWorld(game);
 
-// Everything usable is used by aiming at it (src/vehicles/seat-posts.ts, docs/ui-guidelines.md):
+// Everything usable is used by aiming at it (src/mechanics/seating/seat-posts.rules.ts, docs/ui-guidelines.md):
 // vehicle posts, fixed defences and beds. The object under the crosshair (or the free
 // cursor) gets an outline, signal blue when free; a click or the interaction key uses it.
 
 const postHighlights = new Map<string, PostHighlight>();
-// The room's vehicles as entities of a client ECS world (src/vehicles/client/fleet-view.ts).
+// The room's vehicles as entities of a client ECS world (src/mechanics/vehicle/client/fleet.view.ts).
 const fleet = new FleetView(
   clientWorld,
   THREE,
@@ -1115,8 +1140,8 @@ function currentRoster() {
 const { enemies, fallEnemy, updateFallingEnemies } = createEnemyFrame(game);
 
 // The rounds another player fired since last frame: their own round numbers when their motion
-// carries the counter (src/combat/remote-rounds.ts), else a local cadence with no identity (null).
-// Other players' rounds and their reported ricochets (src/combat/client/remote-shots.ts).
+// carries the counter (src/mechanics/machine-gun/remote-rounds.rules.ts), else a local cadence with no identity (null).
+// Other players' rounds and their reported ricochets (src/mechanics/machine-gun/client/remote-shots.view.ts).
 const { remoteFired } = createRemoteShots(game);
 const { bullet, emitBullet, shoot } = createGunfire(game);
 
@@ -1129,23 +1154,23 @@ const tracerPool = new TracerPool(THREE, scene, 256, {
 });
 const gunSalvos = new GunSalvos();
 const aircraftFire = createAircraftFireLink(game);
-// The sky's targets as volumes in Rapier (sky-targets.ts), brought up to date once a frame.
+// The sky's targets as volumes in Rapier (sky-targets.rules.ts), brought up to date once a frame.
 
-// A shell's blast (src/combat/client/explosion.ts).
+// A shell's blast (src/mechanics/heavy-gun/client/explosion.view.ts).
 const explosion = createExplosion(game);
 const rapidImpacts: object[] = [];
 
 // Rapier, loaded behind the loading screen (see homeReady), moves every vehicle this client
 // drives (docs/physics-engine.md).
 
-// The vehicle this client drives or flies is an entity of `fleet` (src/vehicles/client/fleet-view.ts):
-// ground rigs, planes (src/vehicles/plane-physics.ts) and helicopters (src/vehicles/heli-physics.ts).
+// The vehicle this client drives or flies is an entity of `fleet` (src/mechanics/vehicle/client/fleet.view.ts):
+// ground rigs, planes (src/mechanics/flight/plane.physics.ts) and helicopters (src/mechanics/rotor/helicopter.physics.ts).
 
 // Vehicles and pilots a shot can hit, prepared once per frame (matrices, solid
 // meshes, padded box) instead of once per projectile and per slice.
 
 // The material a bullet meets and the surface normal there, for the ricochet decision.
-// One slice of every live trail (src/combat/client/projectile-step.ts).
+// One slice of every live trail (src/mechanics/projectile/client/projectile-step.system.ts).
 const stepProjectileSlice = createProjectileStep(game);
 
 const { physics } = createPilotStep(game);

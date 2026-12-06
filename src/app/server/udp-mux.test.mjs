@@ -10,7 +10,7 @@ import {
   MOTION_CHANNEL,
   ReplyAssembler,
 } from '../../engine/net/udp-protocol.ts';
-import { roomPlayers } from '../../player/server/room-players.ts';
+import { roomPlayers } from '../../mechanics/player/server/room-players.entities.ts';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const until = async (check, timeout = 10000) => {

@@ -1,6 +1,6 @@
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import { REFERENCE_AIRFRAME } from '../../../vehicles/reference-airframe.ts';
-import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
+import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 // Castor volant: tandem-rotor logistics helicopter. One pilot and three
 // passengers; any of them can drop every Castor construction except the LEGO

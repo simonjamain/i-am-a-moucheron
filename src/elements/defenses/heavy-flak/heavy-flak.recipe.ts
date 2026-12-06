@@ -1,4 +1,4 @@
-import { FIXED_DCA_AMMO } from '../../../defenses/ground-ammo.ts';
+import { FIXED_DCA_AMMO } from '../../../mechanics/manned-gun/ground-ammo.rules.ts';
 
 // The heavy anti-aircraft gun: big shells, one a second.
 export const HEAVY_FLAK = {

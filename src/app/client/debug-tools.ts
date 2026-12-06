@@ -9,10 +9,10 @@
 //    structures): wireframe edges over faintly tinted boxes.
 // The server stays authoritative (labCommand 'place' / 'clear-dummies').
 import type * as THREE from 'three/webgpu';
-import { DEBUG_ENEMY_TYPES } from '../../waves/debug-enemies.ts';
-import type { DebugEnemyKind } from '../../waves/waves.ts';
+import { DEBUG_ENEMY_TYPES } from '../../mechanics/waves/debug-enemies.rules.ts';
+import type { DebugEnemyKind } from '../../mechanics/waves/waves.rules.ts';
 import type { EnemyType, Three } from '../../common/types.ts';
-import { ENEMY_POWER } from '../../waves/waves.ts';
+import { ENEMY_POWER } from '../../mechanics/waves/waves.rules.ts';
 
 /** Hit volume as insect-hits.js tests it: ellipsoid or sphere proxy. */
 export interface HitProxy {
@@ -57,7 +57,7 @@ export interface DebugToolsOptions {
 }
 /** Colour of the room's collision volumes in debug mode (cyan, unlike hit volumes). */
 export const COLLIDER_COLOR = 0x46d2ff;
-/** Colour of the props' triangle colliders in debug mode (office-collision.ts). */
+/** Colour of the props' triangle colliders in debug mode (office-collision.physics.ts). */
 export const MESH_COLLIDER_COLOR = 0xffd23f;
 /** Hover distance of a placed flyer in front of the camera, in metres. */
 export const FLYER_HOVER_DISTANCE = 0.1;
@@ -406,7 +406,7 @@ export class DebugTools {
       ring.userData.projectileSolid = false;
       this.ranges.add(ring);
       if (sentry) {
-        // Same centre as pickTarget (ground-sentry.ts): 2.5 cm above the turret's support.
+        // Same centre as pickTarget (turrets.ts): 2.5 cm above the turret's support.
         const bubble = new THREE.Mesh(
           new THREE.SphereGeometry(radius, 48, 24),
           new THREE.MeshBasicMaterial({

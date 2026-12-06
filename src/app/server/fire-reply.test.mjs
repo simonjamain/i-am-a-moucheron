@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
-import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
-import { playerById } from '../../player/server/room-players.ts';
+import { roomVehicles } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import { playerById } from '../../mechanics/player/server/room-players.entities.ts';
 
 // Regression: firing a machine gun from a vehicle sent a reply that is not a
 // room snapshot (aircraft-fire), encoded as a snapshot patch since v248. The

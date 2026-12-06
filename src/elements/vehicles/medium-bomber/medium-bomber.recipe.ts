@@ -1,6 +1,6 @@
-import { gunner } from '../../../combat/magazines.ts';
+import { gunner } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 // The original four-seat medium bomber, kept as a purchase.
 export const MEDIUM_BOMBER = {

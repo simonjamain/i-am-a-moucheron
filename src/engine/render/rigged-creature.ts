@@ -1,7 +1,7 @@
 // Shared machinery for rigged Meshy creatures without clips (midge, ant,
 // spider): decode the imported data, build a SkinnedMesh rig posed by a
 // procedural cycle, and skin that cycle into frames for a vertex animation
-// texture (src/creatures/creature-batch.ts). Poses are rotation/offset deltas expressed
+// texture (src/mechanics/swarm/creature-batch.view.ts). Poses are rotation/offset deltas expressed
 // in model space around each bone's own pivot, so species code never depends
 // on the SmartRig bones' local axes.
 

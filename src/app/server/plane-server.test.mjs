@@ -1,13 +1,16 @@
-// The server parks the aircraft a pilot leaves (src/vehicles/server/ecs-host.ts through Game): brakes on,
+// The server parks the aircraft a pilot leaves (src/mechanics/vehicle/server/parked-vehicles.system.ts through Game): brakes on,
 // physics on the decor, asleep when at rest; a pilot sitting down takes it back.
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
-import { vehicleEntry } from '../../vehicles/fleet.ts';
+import { vehicleEntry } from '../../catalog/vehicles.ts';
 import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
-import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import { roomVehicles, stateView } from '../../vehicles/server/room-vehicles.ts';
-import { isHostedVehicle, unhostVehicle } from '../../vehicles/server/ecs-host.ts';
-import { occupantOf, playerById } from '../../player/server/room-players.ts';
+import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
+import { roomVehicles, stateView } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import {
+  isHostedVehicle,
+  unhostVehicle,
+} from '../../mechanics/vehicle/server/parked-vehicles.system.ts';
+import { occupantOf, playerById } from '../../mechanics/player/server/room-players.entities.ts';
 
 let now = 100000;
 const game = new Game({ now: () => now });
@@ -101,7 +104,7 @@ const tankRest = stateView(tank.state);
 call('vehicle-exit', { state: stateView(tank.state) });
 assert.ok(isHostedVehicle(room.world, tank.id), 'the tank is parked by the server');
 for (let tickIndex = 0; tickIndex < 700; tickIndex++) tick();
-// Ground vehicles are hosted by the room's ECS world (src/vehicles/server/ecs-host.ts).
+// Ground vehicles are hosted by the room's ECS world (src/mechanics/vehicle/server/parked-vehicles.system.ts).
 assert.ok(room.ecsHost.has(tank.id), 'in the room world');
 assert.ok(room.ecsHost.asleep(tank.id), 'asleep at rest');
 assert.ok(tank.state.hp > 0, 'not damaged');

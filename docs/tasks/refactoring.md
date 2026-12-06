@@ -3,7 +3,7 @@
 Le concept du jeu est validé par des parties régulières. Ce qui le gâche, ce sont les
 performances (le jeu saccade au bout d'un moment) et un code où chaque retour de joueur est
 risqué à implémenter. Le chantier pose la base définitive : un seul modèle ECS
-([ECS](../ecs.md)), rangé par domaine ([architecture](../code-structure.md)), sur lequel les IA
+([ECS](../ecs.md)), rangé en mécaniques et éléments ([architecture](../code-structure.md)), sur lequel les IA
 travaillent de façon cadrée.
 
 ## Règles du chantier
@@ -24,15 +24,15 @@ travaillent de façon cadrée.
 
 ## Acquis
 
-- Client regroupé par Vite ; code rangé par domaine ; tout passe `tsc` sans `@ts-nocheck`.
-- `client.ts` et `game.ts` découpés en modules de domaine (`*-frame.ts` et fabriques
-  `create…(ctx)` côté client, `*-methods.ts` et systèmes côté serveur) ; plus aucun domaine
+- Client regroupé par Vite ; code rangé en mécaniques, éléments, monde et catalogue ; tout passe `tsc` sans `@ts-nocheck`.
+- `client.ts` et `game.ts` découpés en modules de mécanique (`*.frame.ts` et fabriques
+  `create…(ctx)` côté client, `*.commands.ts` et systèmes côté serveur) ; plus aucune mécanique
   n'importe `app/`, et le serveur n'importe aucun dossier `client/`. `game.ts` ne garde que
   la vie d'une salle (entrée, départ, pas, remise à zéro, instantané, commandes).
-- Les modèles 3D sont fabriqués dans leur domaine (`vehicle-models.ts`, `insect-model.ts`,
-  `humanoid.ts`) ; `engine/` ne garde que des formes de base (`primitives.ts`). Plus aucun code
+- Les modèles 3D sont fabriqués dans leur élément et réunis par le catalogue (`vehicle-models.ts`, `insect-models.ts`,
+  `humanoid.view.ts`) ; `engine/` ne garde que des formes de base (`primitives.ts`). Plus aucun code
   partagé n'importe un dossier `client/`.
-- Corps des commandes typé `Received`, instantané typé `RoomSnapshot` ; méthodes de domaine
+- Corps des commandes typé `Received`, instantané typé `RoomSnapshot` ; commandes
   du serveur typées par ce qu'elles lisent de `Game` (`…Rules`), effets de la salle, demandes
   d'échange de poste et bons d'achat typés. Côté client, le combat est typé (balles en vol,
   obus lourds, impacts) et l'envoi des commandes a un seul type (`RoomAction`, `RoomApi`).
@@ -77,7 +77,7 @@ travaillent de façon cadrée.
    mesure que des systèmes les parcourent.
 2. **Le serveur envoie l'état.** Il pousse l'instantané JSON de la salle à chaque connexion,
    et derrière la réponse d'une commande ([état poussé](../udp-server.md#état-poussé)).
-   Reste, domaine par domaine, le monde ECS comme seule copie de l'état de la salle (fait :
+   Reste, partie par partie, le monde ECS comme seule copie de l'état de la salle (fait :
    défenses au sol, colis, postes d'équipement, armes lourdes, corps qui marchent, engins,
    joueurs). Ensuite :
    - le mouvement d'un joueur en colonnes : son état rapporté (`state`) ne recopie plus la
@@ -96,17 +96,22 @@ travaillent de façon cadrée.
      et ses données Meshy (`move-files.mjs` déplace les fichiers en suivant leurs imports) ; une
      recette par défense (DCA fixes, canon antichar, tourelles automatiques), que `FIXED_DCA`,
      `FORTIFICATIONS` et `TURRET_SPECS` assemblent, avec son modèle 3D et ses données (les
-     trois DCA fixes partagent leur assemblage, `flak-model.ts`) ; une recette par espèce
+     trois DCA fixes partagent leur assemblage, `flak.view.ts`) ; une recette par espèce
      d'insecte (statistiques, traits de marcheur), que `SPECIES_RECIPES` assemble, avec sa vue
      et ses données Meshy ; les magasins, les postes d'équipage (`crewPosts`) et la caméra de
-     poursuite (`chaseCamera`) de chaque engin dans sa recette ;
+     poursuite (`chaseCamera`) de chaque engin dans sa recette ; tout le code des anciens
+     domaines rangé en mécaniques, éléments (catégories `characters` et `equipment` en plus),
+     lieux (`src/world/`) et tables d'éléments (`src/catalog/`), avec les rôles `.physics.ts`,
+     `.entities.ts`, `.frame.ts`, `.sound.ts`, `.worker.ts` ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
-     qui remplace les tables par type (`control-hints.ts`, `equipment-panels.ts`,
-     `station-panels.ts`) ;
+     qui remplace les tables par type (`control-hints.hud.ts`, `equipment-panels.hud.ts`,
+     `station-panels.hud.ts`) ;
    - les recettes des éléments remplacent les tables de contenu (`VEHICLES`,
      `GROUND_BUILDS`) ;
-   - un dossier de domaine vidé est supprimé.
+   - les trois dossiers qui choisissent encore par type (`src/vehicles/`, `src/defenses/`,
+     `src/creatures/`) se découpent en mécaniques, puis disparaissent ; une mécanique cesse
+     d'importer `catalog/` et les modules `.frame.ts` deviennent des systèmes.
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
    `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par
@@ -127,44 +132,30 @@ composants, ses systèmes, ses règles, ses commandes, et côté client ses touc
 et sa part du HUD. Un **élément** (`src/elements/<catégorie>/<élément>/`) est un objet du jeu :
 sa recette (quels composants, avec quels réglages), son modèle 3D, ses données générées, et
 seulement ce qui n'existe que chez lui. Les catégories (`vehicles`, `defenses`, `creatures`,
-`places`) servent à s'y retrouver : elles ne portent aucun code, et un élément hybride va là
+`characters`, `equipment`) servent à s'y retrouver : elles ne portent aucun code, et un élément hybride va là
 où un joueur le chercherait. Une mécanique ne connaît aucun élément ; un élément ne s'appuie
 que sur des mécaniques, jamais sur un autre élément.
 
-Le nom d'un fichier dit de quoi il parle, son suffixe quel rôle ECS il joue ; `client/` et
-`server/` disent toujours où il tourne :
-
-| Suffixe          | Contient                                                                                 | Importe                   |
-| ---------------- | ---------------------------------------------------------------------------------------- | ------------------------- |
-| `.components.ts` | Les composants d'une mécanique (`defineComponent`, `Refs`) et leurs types, sans logique. | `engine/ecs`              |
-| `.system.ts`     | Un seul système, nommé par ce qu'il fait (`<action>.system.ts`).                         | composants, règles        |
-| `.rules.ts`      | Des calculs purs, sans monde ECS (dégâts, braquage, coût).                               | règles                    |
-| `.recipe.ts`     | La recette d'un élément : ses composants et leurs réglages, sans logique.                | composants                |
-| `.commands.ts`   | Ce qu'un joueur demande au serveur pour cette mécanique.                                 | composants, règles        |
-| `.input.ts`      | Les touches que la mécanique lit (client).                                               | composants, règles        |
-| `.view.ts`       | Le rendu (client) : modèle 3D et sa mise à jour depuis les composants.                   | composants, règles, Three |
-| `.hud.ts`        | Sa part du HUD : ligne d'aide, ligne du panneau, munitions près du réticule.             | composants, règles        |
-| `.ui.ts`         | Une interface DOM qui ne lit pas encore le monde ECS (banque, boutique, papiers).        | tout sauf `app/`          |
-| `.data.ts`       | Données générées (modèles Meshy), jamais éditées à la main.                              | rien                      |
-| `.test.mjs`      | Le test du fichier d'à côté.                                                             |                           |
+Le nom d'un fichier dit de quoi il parle, son suffixe quel rôle il joue ([table des
+rôles](../code-structure.md#mécaniques-et-éléments)).
 
 Exemple, le Castor et le canon antichar (fichier actuel entre parenthèses) :
 
 ```
 src/mechanics/
-  wheels/          Castor et D2 (castor-physics.ts, castor-wheels.ts, truck-physics.ts)
+  wheels/          Castor et D2 (castor.physics.ts, wheel-kinematics.rules.ts, flak-truck.physics.ts)
     wheels.components.ts  wheels.rules.ts  wheel-drive.system.ts
     client/  wheels.input.ts  wheels.hud.ts  wheels.view.ts (running-gear.ts)
   seating/         Castor et canon antichar : un poste manœuvré est un siège
     seating.components.ts  seating.commands.ts  seat-exchange.system.ts
-    client/  seating.input.ts  seating.hud.ts (boarding.ts, manned-posts.ts)
-  turret/          canon antichar, char, D2, DCA (manned-gun.ts, post-aim.ts)
-  machine-gun/     Castor, chasseurs, char (magazines.ts, gunfire.ts)
-  heavy-gun/       canon antichar, char, D2, H2, bombes (HEAVY, ordnance.ts, heavy-sim.ts)
-  magazine/        réserves et recharge (armament.ts, ground-ammo.ts, reload-hud.ts)
+    client/  seating.input.ts  seating.hud.ts (boarding.frame.ts, manned-posts.hud.ts)
+  turret/          canon antichar, char, D2, DCA (manned-gun.rules.ts, post-aim.frame.ts)
+  machine-gun/     Castor, chasseurs, char (magazine.components.ts, gunfire.frame.ts)
+  heavy-gun/       canon antichar, char, D2, H2, bombes (HEAVY, ordnance.ts, heavy-sim.system.ts)
+  magazine/        réserves et recharge (armament.rules.ts, ground-ammo.rules.ts, reload.hud.ts)
   builder/         Castor : construire (ground-defense-state.ts, placement-*.ts)
-  buildable/       canon antichar : coût, emprise, pose, chute (GROUND_BUILDS, structures.ts)
-  supply-point/    Castor et postes : ravitaille et répare (service-zones.ts, paid-service.ts)
+  buildable/       canon antichar : coût, emprise, pose, chute (GROUND_BUILDS, structures.entities.ts)
+  supply-point/    Castor et postes : ravitaille et répare (service-zones.view.ts, paid-service.rules.ts)
   durability/  fuel/  chase-camera/
 src/elements/
   vehicles/castor/
@@ -219,7 +210,7 @@ Codemods de `scripts/codemod/` : scripts qui réécrivent le code sur son arbre 
   identifiants libres d'un module ; `deps.mjs`, `lets.mjs`, `shadow.mjs` inventorient
   dépendances, `let` et ombres.
 - `to-object.mjs` change des `let` en propriétés d'un objet ; `split-class.mjs` déplace des
-  méthodes d'une classe vers un module de domaine ; `name-listeners.mjs` nomme les écouteurs.
+  méthodes d'une classe vers un module de mécanique ; `name-listeners.mjs` nomme les écouteurs.
 - `annotate-any.mjs`, `fix-index.mjs` : typage de départ.
 - `rename-params.mjs`, `name-from-collection.mjs`, `rename-identifier.mjs` : renommages.
 - `move-files.mjs` déplace des fichiers (`git mv`) et corrige les imports relatifs, les chemins

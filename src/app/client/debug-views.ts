@@ -6,18 +6,18 @@
 import * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import type { createOffice, OfficeCollider } from '../../office/office.ts';
-import type { FleetView } from '../../vehicles/client/fleet-view.ts';
-import type { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
+import type { createOffice, OfficeCollider } from '../../world/office/office.view.ts';
+import type { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
+import type { InsectHitboxes } from '../../mechanics/insect-hits/insect-hitboxes.rules.ts';
 import type { SwarmView } from '../../creatures/client/swarm-view.ts';
-import type { WaveEnemy } from '../../waves/waves.ts';
+import type { WaveEnemy } from '../../mechanics/waves/waves.rules.ts';
 import { DebugTools } from './debug-tools.ts';
-import type { PlacementFrame } from '../../defenses/client/placement-frame.ts';
+import type { PlacementFrame } from '../../mechanics/builder/client/placement.frame.ts';
 import type { RoomAction } from '../../engine/net/room-command.ts';
 import type { EnemyType } from '../../common/types.ts';
-import { ENEMY_TYPES } from '../../waves/waves.ts';
+import { ENEMY_TYPES } from '../../mechanics/waves/waves.rules.ts';
 import { SENTRY } from '../../elements/defenses/sentry/sentry.recipe.ts';
-import { speciesSymbols } from '../../waves/wave-forecast-scene.ts';
+import { speciesSymbols } from '../../mechanics/waves/wave-forecast.view.ts';
 import { MAP } from '../../common/scale.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
 

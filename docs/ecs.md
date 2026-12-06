@@ -1,6 +1,6 @@
 # Entités, composants, systèmes (ECS)
 
-Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine à la fois
+Architecture cible du jeu : tout le jeu passe dans un seul modèle, une mécanique à la fois
 ([chantier](tasks/refactoring.md)). Existent aujourd'hui :
 
 - le noyau `src/engine/ecs/ecs.ts` (sur bitECS) et la réplication par deltas acquittés
@@ -8,15 +8,15 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
 - les composants transverses `src/engine/ecs/components.ts` : `Transform`, `Motion`,
   `Authority` (et `SERVER`), plus leurs descripteurs de réplication `POSE` et `OWNER` ;
 - les engins sur Rapier, `src/vehicles/ecs-vehicles.ts` ; le serveur y simule tous les engins
-  sans pilote (`src/vehicles/server/ecs-host.ts`) ;
+  sans pilote (`src/mechanics/vehicle/server/parked-vehicles.system.ts`) ;
 - le monde de chaque salle sur le serveur (`room.world`, `src/common/server/room.ts`) : son pas,
   fixe (1/30 s, `Game.advance` et l'horloge `FixedStep` de la salle),
   est le `Schedule` `ROOM_SCHEDULE` (`src/app/server/room-schedule.ts`), dont les systèmes
-  reçoivent `{ game, room, now }`. Un système de domaine est un `RoomSystem<…Rules>` : il
+  reçoivent `{ game, room, now }`. Un système de mécanique est un `RoomSystem<…Rules>` : il
   déclare ce qu'il demande à `game` (`StructureRules`…), et le compilateur vérifie que `Game`
   le fournit quand `ROOM_SCHEDULE` l'ajoute.
   Une salle fermée ou relancée rend ses emplacements (`closeRoomWorld`, `clear`). Il porte :
-  - les joueurs de la salle (`src/player/server/room-players.ts` : `Player` vers leur fiche, un
+  - les joueurs de la salle (`src/mechanics/player/server/room-players.entities.ts` : `Player` vers leur fiche, un
     `RoomPlayer`). Leurs nombres vivent dans leurs colonnes, la seule copie : vie
     (`PlayerLife` : vivant ou mort, PV, numéro de vie), poste (`PlayerPost` : à pied, pilote,
     équipage ou défense, numéro de poste, formulaires signés), présence (`PlayerPresence`),
@@ -27,7 +27,7 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     instantanés en envoient une vue (`playerView`). Leur identifiant mène à leur fiche
     (`playerById`), `roomPlayers` les rend dans leur ordre d'arrivée. Une salle relancée
     emmène ses joueurs dans son nouveau monde, les mêmes fiches (`carryPlayers`) ;
-  - les engins de la salle (`src/vehicles/server/room-vehicles.ts` : `VehicleId`, et `Vehicle`
+  - les engins de la salle (`src/mechanics/vehicle/server/room-vehicles.entities.ts` : `VehicleId`, et `Vehicle`
     vers leur fiche, un `RoomVehicle` ; `Hosted` quand la physique de la salle les simule). Ce
     qui change vit dans leurs colonnes, la seule copie : pose et vitesses (`Transform`,
     `Motion`), points de vie (`Durability`), départ du pont (`Departure` : prêt, déjà piloté,
@@ -43,7 +43,7 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     déjà comptés (`shots`, pour qu'un rapport répété ne compte qu'une fois) restent un ensemble
     d'identifiants sur la fiche, propre au serveur. Leur identifiant mène à leur entité
     (`vehicleById`), et `roomVehicles` les rend dans leur ordre d'arrivée ;
-  - les défenses au sol, dont le monde est la seule copie (`src/defenses/server/structures.ts`) :
+  - les défenses au sol, dont le monde est la seule copie (`src/mechanics/buildable/server/structures.entities.ts`) :
     `Structure` pour ce qu'est la construction et où, `Durability` (points de vie) et `Magazine`
     (munitions, tous deux dans `src/common/server/components.ts`), `AutoTurret` (dernier tir et dernière cible) pour celles qui tirent seules, et
     `Falling` pour une construction larguée d'un Castor volant, bâtie où elle tombe. Les
@@ -51,29 +51,29 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
     la marche des insectes en lisent une vue ; seul ce module écrit dans le monde
     (`applyGroundChange`). Un canon anti-matériel est une seule entité, construction et poste
     d'équipement (`registerFortification`) ;
-  - les postes d'équipement, dont le monde est la seule copie (`src/economy/server/stations.ts`) :
+  - les postes d'équipement, dont le monde est la seule copie (`src/mechanics/station/server/stations.entities.ts`) :
     lits, radars, points de ravitaillement, DCA fixes et fortifications, avec `Station` (ce
     qu'est le poste, où, et son emplacement), `Magazine` pour ceux qui ont des munitions et
     `RapidFire` (crédit de tirs) pour la DCA rapide. Un poste garde son emplacement toute la
     partie : les joueurs le désignent par lui (postes occupés, lits), et une fortification
     retirée laisse à sa place un poste `retired` ;
-  - les armes lourdes en vol (`src/combat/server/ordnance.ts` : `Launched` vers leur lancement,
+  - les armes lourdes en vol (`src/mechanics/heavy-gun/server/ordnance.entities.ts` : `Launched` vers leur lancement,
     envoyé tel quel aux joueurs, oublié à l'impact signalé ou à expiration). Le serveur ne les
     fait pas voler : un lancement ne change jamais, un rebond signalé par le tireur en pose un
     nouveau (`rebound`) ;
   - les corps qui marchent sur le pont du bureau et au purgatoire, dont le monde est la seule
-    copie (`src/office/walk-arena.ts`) : colonnes `Walking` (position, vitesse, cap, rayon,
+    copie (`src/mechanics/walking/walk-arena.components.ts`) : colonnes `Walking` (position, vitesse, cap, rayon,
     intention, place dans la file, parachute) et `WalkerCard` (vie, formulaires signés, coupe-file),
     `Walker` vers le `WalkBody` du marcheur (ce qu'il est, qui ne change pas, et ses colonnes lues
     et écrites comme des propriétés), et le lieu en étiquette (`OnDeck`, `InPurgatory`). Une âme
     de la file de Saint Pierre est son corps au purgatoire, avec `PlayerSoul`, `InsectSoul` ou
-    `StaffSoul` selon ce qu'elle est (`src/purgatory/server/souls.ts`) ; libérée, servie ou partie,
+    `StaffSoul` selon ce qu'elle est (`src/mechanics/purgatory-queue/server/souls.entities.ts`) ; libérée, servie ou partie,
     elle quitte le monde. Les instantanés en envoient une vue (`arenaView`, `queueView`) ;
-  - les colis parachutés (`src/economy/server/deliveries.ts` : `Dropped` pour ce qui ne change
+  - les colis parachutés (`src/mechanics/delivery/server/deliveries.entities.ts` : `Dropped` pour ce qui ne change
     pas, `ParcelFall` pour leur hauteur et leur point d'atterrissage, jusqu'à ce qu'ils
     deviennent leur engin ou leur poste) ;
   - les insectes au sol de la vague, de leur départ à la fin de la vague
-    (`src/creatures/server/ground-walk.ts`, composants dans `src/creatures/ground-creatures.ts`) :
+    (`src/mechanics/ground-walk/server/ground-walk.entities.ts`, composants dans `src/mechanics/ground-walk/ground-creatures.rules.ts`) :
     colonnes `WalkPose` (position et cap sur le sol) et `Walk` (rang dans la vague, arrivée,
     repas, collage), et `WalkMemory` pour ce qui se nomme (appâts goûtés, rubans, mur attaqué,
     point de passage tenu). Les insectes volants n'ont pas
@@ -83,7 +83,7 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, un domaine �
 Côté client, un seul monde ECS (créé par `src/app/client/client.ts`) porte les engins,
 l'essaim et les corps qui marchent ; un seul composant `Model` (`src/engine/render/model-component.ts`) y
 tient le modèle 3D de chaque entité, et ses autres composants choisissent les systèmes qui le
-bougent. Tous les engins de la salle en sont des entités (`src/vehicles/client/fleet-view.ts`),
+bougent. Tous les engins de la salle en sont des entités (`src/mechanics/vehicle/client/fleet.view.ts`),
 avec les mêmes rigs et systèmes que le serveur, sans
 règle de repos. L'engin que ce client pilote lui appartient (`setOwner` à la montée, rendu au
 serveur à la descente) et y est simulé ; un aéronef reçoit les commandes de son pilote par
@@ -91,7 +91,7 @@ serveur à la descente) et y est simulé ; un aéronef reçoit les commandes de 
 modèle (`Model`), dernier état reçu (`Snapshot`), pose suivie et lissée (`Follower`, absent sur
 l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
 `ParkedWheels`, `SmokesWhenDamaged`, `WingRibbons`) décide des systèmes qui l'animent. Les
-armes viennent d'une table par type (`VEHICLE_GUNS`, `src/combat/client/vehicle-guns.ts` : tourelles, visée du pilote ; munition et cadence de chaque mitrailleuse lues dans les magasins de sa recette, `magazines`),
+armes viennent d'une table par type (`VEHICLE_GUNS`, `src/mechanics/machine-gun/client/vehicle-guns.system.ts` : tourelles, visée du pilote ; munition et cadence de chaque mitrailleuse lues dans les magasins de sa recette, `magazines`),
 donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `GunRecoil`,
 `AnimatedGun`) : les systèmes visent et rejouent les tirs des autres joueurs sans demander son
 type à l'engin ; la visée de l'arme du pilote, locale ou rejouée, en vient aussi (`pilotAim`,
@@ -102,10 +102,10 @@ ailes, cycle de vol) choisit ses systèmes. Les corps qui marchent aussi : le cl
 reçoit des instantanés dans les mêmes composants que le serveur (`acceptArena`,
 `acceptPurgatory`), sauf le mouvement de ceux qu'il simule lui-même (le sien, et les PNJ quand il
 est l'hôte). Les âmes de la file de Saint Pierre y reçoivent leur modèle
-(`src/purgatory/client/soul-view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
+(`src/mechanics/purgatory-queue/client/souls.view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
 que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied,
 protocole, reste de l'état des salles du serveur) est encore l'ancien code.
-Chaque étape du pas d'une salle est déjà un système de son domaine (`src/<domaine>/server/`),
+Chaque étape du pas d'une salle est déjà un système de sa mécanique (`src/mechanics/<mécanique>/server/`),
 mais la plupart lisent et écrivent encore les enregistrements de la salle plutôt que des
 entités.
 
@@ -251,7 +251,7 @@ répliquée, l'interpolation des engins distants n'est pas reprise, un engin dis
    leur `client/` ; suffixes de rôle dans
    [architecture](code-structure.md#mécaniques-et-éléments).
 2. **Composants** : réutiliser `Transform`, `Motion` et `Authority` de
-   `src/engine/ecs/components.ts` ; déclarer les composants propres au domaine avec
+   `src/engine/ecs/components.ts` ; déclarer les composants propres à la mécanique avec
    `defineComponent` (données numériques seules) ou `Refs` (objet hors tableaux : rig, maillage).
 3. **Créer** : `spawn`, puis `attach` pour chaque composant (valeurs effacées puis posées).
 4. **Systèmes** : une fonction `(monde, dt, contexte)` rangée dans une phase de `Schedule`.
@@ -265,7 +265,7 @@ répliquée, l'interpolation des engins distants n'est pas reprise, un engin dis
 
 Exemple de référence : `src/vehicles/ecs-vehicles.ts` et `ecs-vehicles.test.mjs`.
 
-## Engins sans pilote : `src/vehicles/server/ecs-host.ts`
+## Engins sans pilote : `src/mechanics/vehicle/server/parked-vehicles.system.ts`
 
 `EcsVehicleHost` tient, dans le monde de la salle, les engins que personne ne pilote (`sync`,
 `step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les types (`ECS_HOSTED`) : les engins
@@ -274,7 +274,7 @@ terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une tabl
 seul monde Rapier :
 
 Un engin est une seule entité de la salle pour toute sa vie (`addVehicle` à l'achat,
-`removeVehicle` avec l'épave, `src/vehicles/server/room-vehicles.ts`). Être hébergé
+`removeVehicle` avec l'épave, `src/mechanics/vehicle/server/room-vehicles.entities.ts`). Être hébergé
 (`hostVehicle` à l'achat et quand son pilote descend, tag `Hosted`) lui donne un rig au pas
 suivant de l'hôte (`rigVehicle`, à la pose où le conducteur l'a laissé) ; un pilote qui monte
 ou l'épave le lui reprennent (`unhostVehicle`), l'entité reste. Le rig écrit la pose et les

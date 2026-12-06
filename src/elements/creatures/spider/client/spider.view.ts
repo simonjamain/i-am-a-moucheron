@@ -1,8 +1,12 @@
 import { SPIDER_DATA as D } from './spider.data.ts';
 import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
-import { walkLegs, groundPresentation, REST_PHASES } from '../../../../creatures/walker-gait.ts';
-import type { GaitHelpers, Pose } from '../../../../creatures/walker-gait.ts';
+import {
+  walkLegs,
+  groundPresentation,
+  REST_PHASES,
+} from '../../../../mechanics/ground-walk/walker-gait.view.ts';
+import type { GaitHelpers, Pose } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
 import type { Three } from '../../../../common/types.ts';
 
 // lowest() of the creature helpers may return null; the gait expects a bone tip.
