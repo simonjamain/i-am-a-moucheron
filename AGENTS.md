@@ -30,8 +30,9 @@ instructions ou dans la page de `docs/` qui en traite, dans la PR qui l'applique
 ## Code
 
 - TypeScript, types effacés ([TypeScript](docs/typescript.md)) ; code, noms de fichiers et
-  commentaires en anglais. Textes montrés au joueur : en français pour l'instant, regroupés
-  par domaine plutôt que dispersés dans le code, pour pouvoir les traduire plus tard.
+  commentaires en anglais. Textes montrés au joueur : en français, chacun au plus près de ce
+  qu'il décrit (le nom d'un élément dans sa recette, une ligne d'aide dans la mécanique
+  qu'elle explique), jamais dans une table de textes à part.
 - **Noms parlants** : un nom dit ce que la chose est dans son contexte (`room`, `player`,
   `requestBody`, `position`, `deltaSeconds`), jamais une lettre ni une abréviation, y compris
   pour un paramètre de rappel ou un index de boucle (`vehicleIndex`, pas `i`). Seule

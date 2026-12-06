@@ -56,6 +56,8 @@ gardent que l'état partagé et le câblage ; le reste vit dans les domaines.
   3D, ses données générées, et seulement ce qui n'existe que chez lui. Il ne s'appuie que sur
   des mécaniques, jamais sur un autre élément. Les catégories ne portent aucun code ; un
   élément hybride va là où un joueur le chercherait.
+- Un élément porte ses propres textes (son nom, dans sa recette), une mécanique les siens
+  (ses lignes d'aide, dans sa part du HUD) : un texte vit avec ce qu'il décrit.
 - Un élément varie par sa recette ; un texte ou un réglage qui ne diffère que pour un
   élément s'aligne plutôt sur sa mécanique ([note du chantier](tasks/refactoring.md#règles-du-chantier)).
 - Le nom d'un fichier dit de quoi il parle, son suffixe quel rôle il joue ; `client/` et
