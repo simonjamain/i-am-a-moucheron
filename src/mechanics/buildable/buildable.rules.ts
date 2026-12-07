@@ -1,10 +1,10 @@
 import { lerp } from '../../engine/vector.ts';
-import type { GroundStructure } from '../../defenses/ground-defense-state.ts';
+import type { GroundStructure } from './ground-defense.rules.ts';
 import type { Bait, BuildableRecipe, CastorLimit, TracedOffer } from './buildable.components.ts';
 
 /**
  * How one kind a player may build is set down, priced and made, from its recipe. The ground
- * rules (src/defenses/ground-defense-state.ts) and the build tool read it.
+ * rules (src/mechanics/buildable/ground-defense.rules.ts) and the build tool read it.
  */
 export interface GroundBuild {
   readonly name: string;

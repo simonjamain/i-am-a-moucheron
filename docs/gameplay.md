@@ -188,7 +188,7 @@ dont les largages suivent le cap.
 Barricade et ruban se posent en deux clics (début, puis fin) ; au Castor, un clic
 démarre la dépose continue derrière le camion et un second l’arrête, la section
 commencée étant facturée au prorata. Le serveur revalide proximité, caisse et
-limites avant paiement (`groundCommand`, `src/defenses/ground-defense-state.ts`). Les murs LEGO
+limites avant paiement (`groundCommand`, `src/mechanics/buildable/ground-defense.rules.ts`). Les murs LEGO
 endommagés sont aussi réparés dans les zones de service. Les défenses sont partagées
 par room. Une construction posée sur un
 meuble garde sa hauteur et tire depuis là, mais ne gêne pas les insectes au sol.
@@ -197,7 +197,7 @@ Tourelles et canons se rechargent seulement aux zones de service, contre paiemen
 ### Navigation terrestre
 
 Le serveur simule chaque insecte terrestre. Une grille de 5 cm (`GROUND_CELL`,
-`buildGroundFlow` dans `src/defenses/ground-defense.ts`) bloque mobilier au sol et
+`buildGroundFlow` dans `src/mechanics/ground-walk/ground-navigation.rules.ts`) bloque mobilier au sol et
 barricades ; elle est reconstruite à chaque changement de `navigationRevision`.
 L’insecte vise le point le plus lointain encore visible en ligne droite sur la
 descente du champ ; `smoothRoute` enchaîne les mêmes points pour la piste de la

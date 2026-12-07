@@ -23,7 +23,7 @@ import {
   type GroundDrop,
   type GroundLedger,
   type GroundStructure,
-} from '../../../defenses/ground-defense-state.ts';
+} from '../ground-defense.rules.ts';
 import { deliveryHeightAt } from '../../delivery/delivery.components.ts';
 import { FORTIFICATIONS, isFortification } from '../../../catalog/fortifications.ts';
 import { money } from '../../../common/balance.ts';

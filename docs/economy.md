@@ -87,7 +87,7 @@ sert lui-même.
 ## Constructions au tronçon
 
 Les constructions de la roue (à pied, au Castor ou en largage du Castor volant) sont
-débitées à la commande par `groundCommand` (`src/defenses/ground-defense-state.ts`). Ce
+débitées à la commande par `groundCommand` (`src/mechanics/buildable/ground-defense.rules.ts`). Ce
 qu'est chaque construction (tracée ou posée, depuis le Castor ou non, prix, pièces créées)
 est dans sa recette (`build`, décrit par `src/mechanics/buildable/buildable.components.ts`) ;
 `GROUND_BUILDS` (`src/catalog/ground-builds.ts`) les réunit dans l'ordre de la roue, que
@@ -122,5 +122,5 @@ traitement serveur ; signatures, limites et règles de pose restent appliquées.
 - `src/catalog/turrets.test.mjs` : tourelle automatique, prix, tirs finis, service payé.
 - `src/mechanics/supply-point/paid-service-repair.test.mjs` : réparation des barricades et tourelles.
 - `src/mechanics/delivery/server/deliveries.entities.test.mjs` : colis largués, chute et livraison.
-- `src/defenses/ground-defense-state.test.mjs`, `src/mechanics/buildable/server/structures.entities.test.mjs` :
+- `src/mechanics/buildable/ground-defense.rules.test.mjs`, `src/mechanics/buildable/server/structures.entities.test.mjs` :
   coût et effet d’un ordre de construction, défenses de la salle.

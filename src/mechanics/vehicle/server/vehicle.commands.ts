@@ -24,7 +24,7 @@ import {
 import { advancePaidService } from '../../supply-point/paid-service.rules.ts';
 import { baseWorld } from '../../base/base.rules.ts';
 import { exitSpot } from '../../seating/exit-spot.rules.ts';
-import { groundCommand } from '../../../defenses/ground-defense-state.ts';
+import { groundCommand } from '../../buildable/ground-defense.rules.ts';
 import {
   dropConstruction,
   groundLedger,
@@ -50,7 +50,7 @@ import {
 import { isOpenRequest } from '../../seating/server/seat-requests.components.ts';
 import type { Collider } from '../../../engine/physics/oriented-collider.ts';
 import type { WalkBody } from '../../walking/walk-arena.components.ts';
-import type { GroundTransaction } from '../../../defenses/ground-defense-state.ts';
+import type { GroundTransaction } from '../../buildable/ground-defense.rules.ts';
 
 /** Where a bought vehicle stands, as its buyer put it. */
 type Placement = { x: number; y: number; z: number; angle?: number };

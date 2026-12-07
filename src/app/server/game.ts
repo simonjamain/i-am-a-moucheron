@@ -27,7 +27,7 @@ import {
   roomPlayers,
 } from '../../mechanics/player/server/room-players.entities.ts';
 
-/** The methods each domain attaches to Game's prototype (src/<domain>/server/*-methods.ts). */
+/** The methods each mechanic attaches to Game's prototype (src/mechanics/<mechanic>/server/*.commands.ts). */
 /** What a connection already holds of the wave's roster, and whether its state may be shared. */
 export interface SnapshotOptions {
   rosterKey?: string | null;
@@ -37,7 +37,8 @@ export interface SnapshotOptions {
 }
 type DomainMethods = typeof combatMethods &
   typeof economyMethods &
-  typeof groundMethods &
+  typeof buildableMethods &
+  typeof mannedGunMethods &
   typeof purgatoryMethods &
   typeof vehicleMethods &
   typeof playerMethods &
@@ -46,7 +47,8 @@ import { purgatoryMethods } from '../../mechanics/purgatory-queue/server/purgato
 import { economyMethods } from '../../mechanics/shop/server/economy.commands.ts';
 import { combatMethods } from '../../mechanics/projectile/server/combat.commands.ts';
 import { vehicleMethods } from '../../mechanics/vehicle/server/vehicle.commands.ts';
-import { groundMethods } from '../../defenses/server/ground-methods.ts';
+import { buildableMethods } from '../../mechanics/buildable/server/buildable.commands.ts';
+import { mannedGunMethods } from '../../mechanics/manned-gun/server/manned-gun.commands.ts';
 import { waveMethods } from '../../mechanics/waves/server/wave.commands.ts';
 import { playerMethods } from '../../mechanics/player/server/player.commands.ts';
 import { appearanceId } from '../../mechanics/appearance/appearance.rules.ts';
@@ -533,7 +535,8 @@ Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(purgato
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(economyMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(combatMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(vehicleMethods));
-Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(groundMethods));
+Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(buildableMethods));
+Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(mannedGunMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(waveMethods));
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(playerMethods));
 function valuesSet<Value>(set: Set<Value>) {

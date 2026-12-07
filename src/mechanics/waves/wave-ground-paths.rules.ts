@@ -3,9 +3,9 @@ import {
   groundFlow,
   navigationStructures,
   previewStructures,
-} from '../../defenses/ground-defense-state.ts';
-import type { GroundStructure } from '../../defenses/ground-defense-state.ts';
-import type { GroundPoint } from '../../defenses/ground-defense.ts';
+} from '../buildable/ground-defense.rules.ts';
+import type { GroundStructure } from '../buildable/ground-defense.rules.ts';
+import type { GroundPoint } from '../ground-walk/ground-navigation.rules.ts';
 import type { RoutePoint } from './routes.rules.ts';
 
 export interface GroundPathRequest {

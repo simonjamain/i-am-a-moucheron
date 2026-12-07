@@ -6,7 +6,7 @@ import type { Preparation } from '../mechanics/waves/preparation.components.ts';
 import type { EquipmentStation } from '../mechanics/shop/shop.rules.ts';
 import type { Bank } from '../mechanics/bank/bank.rules.ts';
 import type { Parcel } from '../mechanics/delivery/delivery.components.ts';
-import type { GroundDefenseSnapshot } from '../defenses/ground-defense-state.ts';
+import type { GroundDefenseSnapshot } from '../mechanics/buildable/ground-defense.rules.ts';
 import type { GroundPose } from '../mechanics/waves/waves.rules.ts';
 import type { Launch } from '../mechanics/heavy-gun/ordnance.components.ts';
 import type { Pilot, PilotState } from '../mechanics/player/pilot.components.ts';

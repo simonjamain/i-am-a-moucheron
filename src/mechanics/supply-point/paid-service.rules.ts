@@ -2,7 +2,7 @@ import { VEHICLES, isSupportVehicle } from '../../catalog/vehicles.ts';
 import { levelOf } from '../delivery/airdrop.rules.ts';
 import { isTurret, turretSpec } from '../../catalog/turrets.ts';
 import { FORTIFICATIONS } from '../../catalog/fortifications.ts';
-import { distanceToSegment } from '../../defenses/ground-defense.ts';
+import { distanceToSegment } from '../ground-walk/ground-navigation.rules.ts';
 import { FIXED_DCA, firesBullets } from '../../catalog/fixed-flak.ts';
 import {
   ammoCapacity,
@@ -12,7 +12,7 @@ import {
   SERVICE_SECONDS,
 } from '../magazine/logistics.rules.ts';
 import type { AmmoLoad, Installation, SupplyBalance } from '../magazine/logistics.rules.ts';
-import type { GroundStructure } from '../../defenses/ground-defense-state.ts';
+import type { GroundStructure } from '../buildable/ground-defense.rules.ts';
 import { distance } from '../../engine/vector.ts';
 import { isKeyOf } from '../../engine/net/received.ts';
 import type { HeavyKind } from '../magazine/armament.rules.ts';

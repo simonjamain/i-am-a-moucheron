@@ -3,7 +3,7 @@
 // Its ECS world and the shape of its systems are here too, for the domains' systems.
 import { DEFAULT_BALANCE } from '../balance.ts';
 import { newBank } from '../../mechanics/bank/bank.rules.ts';
-import { newGroundDefense, groundFlow } from '../../defenses/ground-defense-state.ts';
+import { newGroundDefense, groundFlow } from '../../mechanics/buildable/ground-defense.rules.ts';
 import { setActiveLayout, DEFAULT_LAYOUT_ID } from '../../world/office/office-layouts.rules.ts';
 import { STAFF_HP } from '../../mechanics/purgatory-queue/purgatory-queue.rules.ts';
 import {

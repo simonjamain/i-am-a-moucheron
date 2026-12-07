@@ -9,7 +9,7 @@ calculé par le jeu.
 | Cibles du ciel du purgatoire | `sky-targets.rules.ts` (`SkyTargets`)                                          | **Rapier** : une sphère par âme d'insecte, Saint Pierre et le garde VIP, dans un monde `InsectHitboxes`.              |
 | Insectes volants             | `waves.rules.ts` (`swarmFrame`, `midgeDisplacement`), `routes.rules.ts`        | Position en forme fermée depuis identifiant, route et heure du serveur : identique chez tous, sans état.              |
 | Tracé des routes             | `routes.rules.ts`, `route-navigation.rules.ts` (`blockedSegment`, `floorPath`) | Segments contre les **boîtes** (décor compris, sans ses triangles), A\* sur une grille de 16 cm pour la route au sol. |
-| Insectes au sol              | `ground-creatures.rules.ts`, `ground-defense.ts`                               | Serveur seul, à état : appâts, repas, rubans, barricades ; champs de flux (`GroundFlow`) sur une grille.              |
+| Insectes au sol              | `ground-creatures.rules.ts`, `ground-navigation.rules.ts`                      | Serveur seul, à état : appâts, repas, rubans, barricades ; champs de flux (`GroundFlow`) sur une grille.              |
 | Obus lourds, proximité       | `heavy-sim.system.ts`                                                          | Segment contre la sphère de chaque insecte à l'heure du sous-pas (phase large `sweptSphereMayTouch`).                 |
 | Âmes ennemies du purgatoire  | `purgatory-queue.rules.ts`                                                     | Une place par formule, sans collision entre elles ([file du purgatoire](purgatory-queue.md)).                         |
 

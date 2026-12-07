@@ -1,9 +1,9 @@
-import { isTurret, turretSpec, upgradesOf, upgradeCost } from '../catalog/turrets.ts';
-import type { TurretKind } from '../catalog/turrets.ts';
-import { FORTIFICATIONS, isFortification } from '../catalog/fortifications.ts';
-import { groundBuild, blocksWalkers } from '../catalog/ground-builds.ts';
-import { tracedLength, tracedPrice } from '../mechanics/buildable/buildable.rules.ts';
-import { onFloor, levelOf, FLOOR_LEVEL } from '../mechanics/delivery/airdrop.rules.ts';
+import { isTurret, turretSpec, upgradesOf, upgradeCost } from '../../catalog/turrets.ts';
+import type { TurretKind } from '../../catalog/turrets.ts';
+import { FORTIFICATIONS, isFortification } from '../../catalog/fortifications.ts';
+import { groundBuild, blocksWalkers } from '../../catalog/ground-builds.ts';
+import { tracedLength, tracedPrice } from './buildable.rules.ts';
+import { onFloor, levelOf, FLOOR_LEVEL } from '../delivery/airdrop.rules.ts';
 import {
   buildGroundFlow,
   distanceToSegment,
@@ -11,8 +11,8 @@ import {
   groundGoal,
   GROUND_CELL,
   groundStaticObstacles,
-} from './ground-defense.ts';
-import type { GroundPoint } from './ground-defense.ts';
+} from '../ground-walk/ground-navigation.rules.ts';
+import type { GroundPoint } from '../ground-walk/ground-navigation.rules.ts';
 export { GROUND_BOUNDS, groundGoal, GROUND_CELL };
 
 /**
