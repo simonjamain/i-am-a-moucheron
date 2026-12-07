@@ -2,7 +2,7 @@ import { makeSoulView } from '../../mechanics/purgatory-queue/client/souls.view.
 import type { Untyped } from '../../common/types.ts';
 import type { FallingCorpse } from '../../mechanics/swarm/client/enemy.frame.ts';
 import { createGameWorld } from '../../engine/ecs/ecs.ts';
-import { makeSwarmView } from '../../creatures/client/swarm-view.ts';
+import { makeSwarmView } from '../../catalog/client/swarm-models.ts';
 import { equipGuns } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
 import { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import { createInput } from './input.ts';
@@ -656,7 +656,7 @@ const flyerBatch = new FlyerBatch(THREE, scene, {
 // The client's one ECS world (docs/ecs.md): the room's vehicles, the swarm and the souls of the
 // purgatory's queue are its entities, each with the systems of its view.
 const clientWorld = createGameWorld();
-// The swarm as entities of the client's world (src/creatures/client/swarm-view.ts).
+// The swarm as entities of the client's world (src/mechanics/swarm/client/swarm.view.ts).
 const swarm = makeSwarmView(clientWorld, THREE, {
   scene,
   midgeBatch,
