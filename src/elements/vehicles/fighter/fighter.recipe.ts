@@ -1,9 +1,9 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import {
   NOSE_GUN_INTERVAL_SECONDS,
   noseGun,
 } from '../../../mechanics/magazine/magazine.components.ts';
 import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
-import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 // Biplane fighter: 25 % slower than the light fighter it replaced, but it keeps
 // control and lift at lower speed (later stall). One central machine gun that

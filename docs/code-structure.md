@@ -31,8 +31,8 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
 - **Dépendances** : `engine` n'importe du jeu que les types et l'échelle de `common/`
   (`types.ts`, `scale.ts`), et `vehicleMaxHP` dans la validation du mouvement relayé
   (`src/engine/net/network.ts`, que l'étape 2 remplace) ; une mécanique importe `engine`,
-  `common`, `world`, d'autres mécaniques et, pour l'instant, `catalog/` et les trois dossiers
-  qui choisissent encore par type (à réduire au fil du découpage) ; rien n'importe
+  `common`, `world`, d'autres mécaniques et, pour l'instant, `catalog/` (à réduire) ; un
+  élément n'importe jamais `catalog/` ; rien n'importe
   `app/`, sauf les tests qui font jouer une salle entière (`new Game()`). Le code partagé
   n'importe jamais un dossier `client/` : le serveur l'exécute.
 - **Ce que le serveur partage** : le dossier d'une salle, son monde ECS et la forme de ses
@@ -54,7 +54,9 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
   partageable : roues, siège, tourelle, constructeur… Elle ne connaît aucun élément.
 - Un **élément** (`src/elements/<catégorie>/<élément>/`) est mince : sa recette, son modèle
   3D, ses données générées, et seulement ce qui n'existe que chez lui. Il ne s'appuie que sur
-  des mécaniques, jamais sur un autre élément. Les catégories ne portent aucun code ; un
+  des mécaniques, jamais sur un autre élément ni sur le catalogue qui l'assemble : la forme
+  que remplit sa recette est un type de mécanique (`VehicleProfile`, `TurretSpec`,
+  `SpeciesRecipe`). Les catégories ne portent aucun code ; un
   élément hybride va là où un joueur le chercherait.
 - Un élément porte ses propres textes (son nom, dans sa recette), une mécanique les siens
   (ses lignes d'aide, dans sa part du HUD) : un texte vit avec ce qu'il décrit.

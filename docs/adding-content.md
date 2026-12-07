@@ -46,8 +46,9 @@ sans liste de types à recopier ailleurs.
 1. Sa recette, `src/elements/vehicles/<engin>/<engin>.recipe.ts` (`name`, `seats`,
    dimensions, vol ou roulage, échelle, place de stationnement, magasins, postes d'équipage,
    caméra de poursuite ; champs décrits par
-   `VehicleProfile`, vérifiés par `satisfies`), inscrite dans `VEHICLES`
-   (`src/catalog/vehicles.ts`). Un nouveau poste s'ajoute à `SeatName` et `SEAT_NAMES`.
+   `VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`, vérifiés par
+   `satisfies`), inscrite dans `VEHICLES` (`src/catalog/vehicles.ts`). Un nouveau poste
+   s'ajoute à `SeatName` et à `SEAT_NAMES` (`src/mechanics/seating/seat-names.rules.ts`).
 2. Son offre en boutique dans la même recette (`shop` : prix, description, hausse par exemplaire,
    plafond ; nom de la recette sauf `shop.name`). `SHOP` (`src/catalog/shop.ts`) la reprend,
    dans la colonne Aéronefs ou Véhicules au sol selon `ground`.

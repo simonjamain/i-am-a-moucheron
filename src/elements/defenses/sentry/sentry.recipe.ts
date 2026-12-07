@@ -1,5 +1,7 @@
-import { AUTO_TURRET_RANGE } from '../../../mechanics/auto-turret/auto-turret.rules.ts';
-import type { TurretKind, TurretSpec } from '../../../catalog/turrets.ts';
+import {
+  AUTO_TURRET_RANGE,
+  type TurretSpec,
+} from '../../../mechanics/auto-turret/auto-turret.rules.ts';
 import type { BuildableRecipe } from '../../../mechanics/buildable/buildable.components.ts';
 
 // The T-01 automatic turret, server-owned: each accepted round costs one cartridge. Sold at the
@@ -16,7 +18,7 @@ export const SENTRY = Object.freeze({
   footprint: 0.02,
   // One round, then wait: its historic cadence.
   exactCadence: false,
-  upgrades: Object.freeze(['gatling'] as TurretKind[]),
+  upgrades: Object.freeze(['gatling'] as string[]),
   // Sold at the Castor; at most 12 automatic turrets stand, T-01 and Gatling together.
   build: {
     castor: {

@@ -1,6 +1,6 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { noseGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
-import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 export const INTERCEPTOR = {
   ...REFERENCE_AIRFRAME,

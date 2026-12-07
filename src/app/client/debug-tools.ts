@@ -406,7 +406,7 @@ export class DebugTools {
       ring.userData.projectileSolid = false;
       this.ranges.add(ring);
       if (sentry) {
-        // Same centre as pickTarget (turrets.ts): 2.5 cm above the turret's support.
+        // Same centre as pickTarget (auto-turret.rules.ts): 2.5 cm above the turret's support.
         const bubble = new THREE.Mesh(
           new THREE.SphereGeometry(radius, 48, 24),
           new THREE.MeshBasicMaterial({

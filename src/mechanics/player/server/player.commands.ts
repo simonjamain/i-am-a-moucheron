@@ -1,5 +1,6 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
 // these methods read of it (`PlayerRules`).
+import { TRAILER_LIMITS } from '../../vehicle/trailer.rules.ts';
 import type { Received } from '../../../engine/net/received.ts';
 import type { Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../pilot.components.ts';
@@ -12,7 +13,7 @@ import { leaveQueue } from '../../purgatory-queue/server/souls.entities.ts';
 import { requireGame } from '../../../engine/net/require-game.ts';
 import { validMotion } from '../../../engine/net/network.ts';
 import type { MotionState } from '../../../engine/net/network.ts';
-import { vehicleMaxHP, TRAILER_LIMITS } from '../../../catalog/vehicles.ts';
+import { vehicleMaxHP } from '../../../catalog/vehicles.ts';
 import { isFiniteNumber, isInteger, isVector } from '../../../engine/net/received.ts';
 import { stationOf } from '../../station/server/stations.entities.ts';
 import { MAP } from '../../../common/scale.ts';

@@ -1,6 +1,6 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { gunner } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 // Biplane bomber: pilot and one rear gunner, same flight characteristics as
 // the B3 it replaced; the bomb bay holds fewer bombs, dropped half as fast.

@@ -1,5 +1,7 @@
-import { AUTO_TURRET_RANGE } from '../../../mechanics/auto-turret/auto-turret.rules.ts';
-import type { TurretKind, TurretSpec } from '../../../catalog/turrets.ts';
+import {
+  AUTO_TURRET_RANGE,
+  type TurretSpec,
+} from '../../../mechanics/auto-turret/auto-turret.rules.ts';
 
 // The Gatling automatic turret: same behaviour and range as the T-01, 12 rounds/s from a
 // 1000-round belt. Only reached by refitting a T-01.
@@ -15,5 +17,5 @@ export const GATLING = Object.freeze({
   // An exact schedule, so that its 12 rounds/s survive the coarse server tick (a tick may owe
   // several rounds, sent as one burst effect that the client spreads over time).
   exactCadence: true,
-  upgrades: Object.freeze([] as TurretKind[]),
+  upgrades: Object.freeze([] as string[]),
 }) satisfies TurretSpec;

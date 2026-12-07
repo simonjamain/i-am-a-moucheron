@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { seatName, isPassengerSeat } from '../../seating/seat-names.rules.ts';
 import { createVehicleGuns } from '../../machine-gun/client/vehicle-guns.system.ts';
 import type { Untyped } from '../../../common/types.ts';
 import type { SeatRequest } from '../room-vehicle.components.ts';
@@ -25,7 +26,6 @@ import type { LocalPlayer } from '../../player/local-player.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { gunOf } from '../../magazine/armament.rules.ts';
 import { MAP } from '../../../common/scale.ts';
-import { seatName } from '../../../catalog/vehicles.ts';
 import type { HeavyProjectile } from '../../heavy-gun/heavy-sim.system.ts';
 import * as THREE from 'three/webgpu';
 import { createMannedGunFrame } from '../../manned-gun/client/manned-gun.frame.ts';
@@ -42,7 +42,6 @@ import { availableShell } from '../../magazine/armament.rules.ts';
 import { formatDistance } from '../../../common/units.ts';
 import { gunnerView } from '../../base/sortie.rules.ts';
 import { headingOf } from '../../delivery/airdrop.rules.ts';
-import { isPassengerSeat } from '../../../catalog/vehicles.ts';
 import { rangeReadout } from '../../heavy-gun/fuse.input.ts';
 import { serviceZoneList } from '../../supply-point/service-zones.view.ts';
 import { spreadDirection } from '../../heavy-gun/blast.rules.ts';

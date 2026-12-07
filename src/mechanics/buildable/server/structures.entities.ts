@@ -3,6 +3,12 @@
 // volant. The world is their only copy: snapshots, the shared rules (groundCommand) and the walk
 // of ground insects read views of it, and only this module writes it.
 import {
+  dueShots,
+  pickTarget,
+  shotClock,
+  type SentryTarget,
+} from '../../auto-turret/auto-turret.rules.ts';
+import {
   Refs,
   attach,
   defineComponent,
@@ -27,14 +33,7 @@ import {
 import { deliveryHeightAt } from '../../delivery/delivery.components.ts';
 import { FORTIFICATIONS, isFortification } from '../../../catalog/fortifications.ts';
 import { money } from '../../../common/balance.ts';
-import {
-  dueShots,
-  isTurret,
-  pickTarget,
-  shotClock,
-  turretSpec,
-  type SentryTarget,
-} from '../../../catalog/turrets.ts';
+import { isTurret, turretSpec } from '../../../catalog/turrets.ts';
 import { swarmFrame } from '../../waves/waves.rules.ts';
 import type { RoomSystem } from '../../../common/server/room.ts';
 import type { WavePlan } from '../../waves/waves.rules.ts';

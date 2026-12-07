@@ -1,5 +1,5 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 export const FLAK_TRUCK = {
   name: 'Anti-air mobile',

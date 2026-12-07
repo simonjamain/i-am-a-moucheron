@@ -1,6 +1,6 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { tankGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 // Drawn 20 % smaller than it is in the game: its physics, anchors and hull follow this
 // scale (see tank.physics.ts).

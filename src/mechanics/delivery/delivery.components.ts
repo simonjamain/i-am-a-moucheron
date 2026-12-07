@@ -1,8 +1,9 @@
+import type { VehicleProfile } from '../vehicle/vehicle-profile.components.ts';
 import { MAP, ACTOR_UNIT } from '../../common/scale.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { supportedPlacement } from '../shop/shop.rules.ts';
 import type { OccupiedSpot, PlacementGround, PlacementPoint } from '../shop/shop.rules.ts';
-import type { VehicleProfile, VehicleType } from '../../catalog/vehicles.ts';
+import type { VehicleType } from '../../catalog/vehicles.ts';
 import type { Vec3Like } from '../../common/types.ts';
 
 const PROFILES: Readonly<Record<string, VehicleProfile | undefined>> = VEHICLES;

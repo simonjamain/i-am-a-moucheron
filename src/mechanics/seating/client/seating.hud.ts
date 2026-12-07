@@ -1,7 +1,8 @@
 // The seating mechanic's part of a vehicle's HUD (src/mechanics/vehicle/client/vehicle.hud.ts):
 // zoom, the other posts and how to get out in the command help, the passenger's and the
 // gunner's rail. Also what every mechanic's part reads.
-import { isPassengerSeat, type VehicleProfile } from '../../../catalog/vehicles.ts';
+import type { VehicleProfile } from '../../vehicle/vehicle-profile.components.ts';
+import { isPassengerSeat } from '../seat-names.rules.ts';
 import { formatSpeed } from '../../../common/units.ts';
 import type { CrewPost } from '../../turret/crew-post.components.ts';
 import type { Shell } from '../../magazine/armament.rules.ts';

@@ -1,4 +1,4 @@
-import type { ShopOffer } from '../mechanics/shop/shop.components.ts';
+import type { SeatName, VehicleProfile } from '../mechanics/vehicle/vehicle-profile.components.ts';
 import { BOMBER } from '../elements/vehicles/bomber/bomber.recipe.ts';
 import { CASTOR } from '../elements/vehicles/castor/castor.recipe.ts';
 import { FIGHTER } from '../elements/vehicles/fighter/fighter.recipe.ts';
@@ -13,85 +13,8 @@ import { TANK } from '../elements/vehicles/tank/tank.recipe.ts';
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { OFFICE_LAYOUT } from '../world/office/office-layout.rules.ts';
 import type { Vec3, Vec3Like, XYZ } from '../common/types.ts';
-import type { Magazine } from '../mechanics/magazine/magazine.components.ts';
-import type { CrewPost } from '../mechanics/turret/crew-post.components.ts';
 import { postReach } from '../mechanics/seating/seat-posts.rules.ts';
 
-/** Crew seats; display names in SEAT_NAMES. */
-export type SeatName =
-  | 'pilot'
-  | 'copilot'
-  | 'dorsal'
-  | 'tail'
-  | 'ventral'
-  | 'cannon'
-  | 'top'
-  | 'passenger1'
-  | 'passenger2'
-  | 'passenger3';
-/** Aerodynamic overrides from a VEHICLES entry; omitted fields use the fighter defaults. */
-export interface FlightProfile {
-  authoritySpeed?: number;
-  /** Plane physics: stall speed as a fraction of the top speed (0.32 by default; lower lifts at a lower speed). */
-  stallFraction?: number;
-  turn?: number;
-  stallAngle?: number;
-  liftBase?: number;
-  drag?: number;
-  thrust?: number;
-  maxSpeed?: number;
-}
-/**
- * Static vehicle profile. Linear sizes in reference metres (span, length), gear
- * height in office metres (ACTOR_UNIT), flight fields as read by the plane physics.
- */
-export interface VehicleProfile extends FlightProfile {
-  name: string;
-  seats: readonly SeatName[];
-  /** What each seat fires and what a full load holds, by supply key (src/mechanics/magazine/magazine.components.ts). */
-  magazines: Readonly<Record<string, Magazine>>;
-  /** What its crew seats change from the defaults of their seat (src/mechanics/turret/crew-post.components.ts). */
-  crewPosts?: Readonly<Partial<Record<SeatName, Partial<CrewPost>>>>;
-  /** Where the chase camera sits behind it, in actor units, when not the default. */
-  chaseCamera?: Readonly<{ height: number; distance: number }>;
-  span: number;
-  length: number;
-  maxSpeed: number;
-  thrust: number;
-  drag: number;
-  liftBase: number;
-  turn: number;
-  gear: number;
-  /** Rolls on the floor instead of flying. */
-  ground?: boolean;
-  /** Tractor + trailer (trailerAngle in motion). */
-  articulated?: boolean;
-  /** Rotorcraft flight model (collective, rotorPower). */
-  helicopter?: boolean;
-  /** Mobile support sphere: healing, resupply, repair. */
-  support?: boolean;
-  /**
-   * Builds the Castor constructions: behind it, from the pilot's seat (`rear`, V: tactical top
-   * view), or dropped straight below, from every seat (`airdrop`, V: vertical view).
-   */
-  builds?: 'rear' | 'airdrop';
-  maxHP?: number;
-  /** The pilot gets in and out on the left (`SEAT_DOORS` puts it on the right). */
-  leftDoor?: true;
-  /** How the shop sells it. */
-  shop?: ShopOffer;
-  /** Size of its model relative to the others' (1 by default; see `vehicleUnit`). */
-  scale?: number;
-  /** Its parking spot along the deck, in actor units east of the base origin. */
-  padOffset?: number;
-  /**
-   * Half-width of the fuselage (centreline to hull side, reference metres) of an aircraft whose
-   * `span` is the wing or rotor span: the door stands beside the hull, not at the wingtip, so
-   * that a vehicle parked at the edge of the void can still be left. Without it, half the
-   * `span` (the body width of a ground vehicle or of the Castor volant).
-   */
-  hullHalfWidth?: number;
-}
 /** Size of a vehicle's model relative to the others' (its recipe's `scale`). */
 export const vehicleScale = (type: string): number => PROFILES[type]?.scale ?? 1;
 /** World metres per model unit of a vehicle. */
@@ -112,12 +35,6 @@ export const VEHICLES = {
   flyingcastor: FLYING_CASTOR,
 } satisfies Record<string, VehicleProfile>;
 
-/**
- * What the game accepts of the anti-air trailer's hitch, in the tractor's frame: the
- * server clamps to it, the physics stops a little inside it (flak-truck.physics.ts).
- */
-export const TRAILER_LIMITS = Object.freeze({ yaw: 1.8, pitch: 0.5 });
-
 /** Every vehicle key; adding an entry to VEHICLES extends it (and every Record<VehicleType, …>). */
 export type VehicleType = keyof typeof VEHICLES;
 // Typed view for lookups by a runtime string (snapshots, commands).
@@ -136,27 +53,10 @@ export const isSupportVehicle = (type: string): boolean => !!PROFILES[type]?.sup
 /** How a vehicle type builds (`VehicleProfile.builds`), if it does. */
 export const buildsFrom = (type: string | undefined): VehicleProfile['builds'] =>
   type === undefined ? undefined : PROFILES[type]?.builds;
-export const isPassengerSeat = (seat: string | null | undefined): boolean =>
-  /^passenger[1-3]$/.test(seat || '');
 /** A vehicle's hull points; a player on foot (no type) has 100. */
 export const vehicleMaxHP = (type: string | undefined): number =>
   (type === undefined ? undefined : PROFILES[type]?.maxHP) || 100;
 
-const SEAT_NAMES: Readonly<Record<SeatName, string>> = {
-  pilot: 'Pilote',
-  copilot: 'Copilote armement',
-  dorsal: 'Mitrailleur dorsal',
-  tail: 'Mitrailleur de queue',
-  ventral: 'Mitrailleur ventral',
-  cannon: 'Tireur principal',
-  top: 'Mitrailleur supérieur',
-  passenger1: 'Passager',
-  passenger2: 'Passager',
-  passenger3: 'Passager',
-};
-/** A seat's name shown to the player; an unknown seat is shown as it is called. */
-export const seatName = (seat: string | null | undefined): string =>
-  seat && Object.hasOwn(SEAT_NAMES, seat) ? SEAT_NAMES[seat as SeatName] : (seat ?? '');
 // Vehicles without their own parking spot (`padOffset`) share this one.
 const DEFAULT_PAD_OFFSET = -7;
 

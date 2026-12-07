@@ -114,7 +114,8 @@ travaillent de façon cadrée.
      disparaissent (fait : le dossier des défenses, réparti entre `buildable`, `builder`,
      `ground-walk`, `manned-gun` et `auto-turret`, celui des créatures, dans `swarm`, et celui des engins, entre `vehicle`, `wheels` et
      `manned-gun`) ; une mécanique cesse
-     d'importer `catalog/` et les modules `.frame.ts` deviennent des systèmes.
+     d'importer `catalog/` (fait : aucun élément ne l'importe, les formes des recettes sont
+     des types de mécaniques) et les modules `.frame.ts` deviennent des systèmes.
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
    `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par

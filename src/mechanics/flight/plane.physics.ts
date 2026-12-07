@@ -1,8 +1,9 @@
+import type { VehicleProfile } from '../vehicle/vehicle-profile.components.ts';
 import { scale } from '../../engine/vector.ts';
 import { clamp } from '../../engine/clamp.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
 import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
-import { VEHICLES, type VehicleProfile } from '../../catalog/vehicles.ts';
+import { VEHICLES } from '../../catalog/vehicles.ts';
 import { AIRCRAFT_GEOMETRY } from './aircraft-geometry.data.ts';
 import { LAYOUT_ROOM } from '../../world/office/office-layouts.rules.ts';
 import { OFFICE_CEILING as SKY_FLOOR } from '../walking/arena-frame.rules.ts';

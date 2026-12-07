@@ -1,6 +1,6 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { machineGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 // Fast single-seat construction and resupply truck; Meshy art follows later.
 export const CASTOR = {

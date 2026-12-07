@@ -1,6 +1,7 @@
 // A vehicle's HUD, by seat: the command help (bottom left, src/app/client/live-hud.ts) and the
 // two equipment rails (src/app/client/hud.ts). Each mechanic of its recipe adds its part.
-import { VEHICLE_PROFILES, isPassengerSeat } from '../../../catalog/vehicles.ts';
+import { isPassengerSeat } from '../../seating/seat-names.rules.ts';
+import { VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
 import { crewPost } from '../../turret/client/crew-posts.rules.ts';
 import { wheelsHints, wheelsRail } from '../../wheels/client/wheels.hud.ts';
 import { flightHints, flightRail } from '../../flight/client/flight.hud.ts';

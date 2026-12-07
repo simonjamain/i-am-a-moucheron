@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { seatName } from '../../seating/seat-names.rules.ts';
 import type { PaperForms } from '../../paperwork/client/paper-forms.frame.ts';
 import { CONTRACTS } from '../../paperwork/client/contracts.rules.ts';
 import { ContractBook } from '../../paperwork/client/contracts.rules.ts';
@@ -25,7 +26,6 @@ import type { PurchaseUI } from './purchase.ui.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
 import { FORTIFICATIONS } from '../../../catalog/fortifications.ts';
 import { MAP } from '../../../common/scale.ts';
-import { seatName } from '../../../catalog/vehicles.ts';
 import { SHOP } from '../../../catalog/shop.ts';
 import { ShopThumbnails } from '../../../catalog/client/shop-thumbs.ts';
 import * as THREE from 'three/webgpu';

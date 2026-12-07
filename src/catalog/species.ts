@@ -9,21 +9,7 @@ import { RAT } from '../elements/creatures/rat/rat.recipe.ts';
 import { SPIDER } from '../elements/creatures/spider/spider.recipe.ts';
 import { SPIDERLING } from '../elements/creatures/spiderling/spiderling.recipe.ts';
 import { BEETLE } from '../elements/creatures/beetle/beetle.recipe.ts';
-import type { SpeciesStats } from '../mechanics/waves/waves.rules.ts';
-
-/** A ground walker's traits: body template, damage against what blocks it, display lanes. */
-export interface WalkerTraits {
-  body: 'small' | 'medium' | 'large';
-  /** Damage per bite on a wall that blocks its route; none when absent. */
-  attackDamage?: number;
-  /** Lanes a pack walks side by side in (display and hits only). */
-  lanes: number;
-}
-/** An insect species: the statistics copied onto each enemy, and its walker traits if it walks. */
-export interface SpeciesRecipe {
-  species: SpeciesStats;
-  walker?: WalkerTraits;
-}
+import type { WalkerTraits } from '../mechanics/swarm/species.components.ts';
 
 export const SPECIES_RECIPES = Object.freeze({
   ant: ANT,

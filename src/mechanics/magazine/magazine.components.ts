@@ -1,7 +1,7 @@
 // What a vehicle's magazines are and how a recipe writes them (`magazines` of the vehicle
 // recipes in src/elements/vehicles/). Read through src/mechanics/magazine/armament.rules.ts.
+import type { SeatName } from '../vehicle/vehicle-profile.components.ts';
 import type { ProjectileId } from '../projectile/projectiles.rules.ts';
-import type { SeatName } from '../../catalog/vehicles.ts';
 
 /** A machine gun: seconds between two rounds, and what it fires (src/mechanics/projectile/projectiles.rules.ts). */
 export interface MachineGun {

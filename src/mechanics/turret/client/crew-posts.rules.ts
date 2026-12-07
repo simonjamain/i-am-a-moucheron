@@ -1,7 +1,8 @@
 // The post a crew seat gives the player who takes it (src/mechanics/turret/crew-post.components.ts): which gun it
 // aims, how far, through which sight, and what else it fires. Defaults by seat, then what the
 // vehicle's recipe says of that seat (`crewPosts`), read instead of asking the vehicle its type.
-import { isPassengerSeat, VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
+import { isPassengerSeat } from '../../seating/seat-names.rules.ts';
+import { VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
 import type { CrewPost } from '../crew-post.components.ts';
 export type { CrewPost } from '../crew-post.components.ts';
 

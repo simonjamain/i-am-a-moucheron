@@ -1,5 +1,5 @@
+import type { SeatName } from '../vehicle/vehicle-profile.components.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import type { SeatName } from '../../catalog/vehicles.ts';
 
 // The original light fighter's airframe stays the reference the light fighter, the Stuka, the
 // Spitfire and both helicopters are derived from; the biplane fighter replaced it as the base
