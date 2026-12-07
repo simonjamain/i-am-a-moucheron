@@ -1,3 +1,4 @@
+import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
@@ -9,6 +10,17 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const FLYING_CASTOR = {
   ...REFERENCE_AIRFRAME,
   name: 'Castor volant',
+  // Flying Castor: the cockpit in the nose; one cabin for the three passengers.
+  posts: [
+    seatPost('pilot', [0, 1, -2.2], 1.1, ['meshy-flying-castor-body'], 0.9),
+    seatPost(
+      ['passenger1', 'passenger2', 'passenger3'],
+      [0, 0.9, 0.4],
+      1.1,
+      ['meshy-flying-castor-body'],
+      1.3,
+    ),
+  ],
   seats: ['pilot', 'passenger1', 'passenger2', 'passenger3'],
   span: 4.2,
   length: 9.1,

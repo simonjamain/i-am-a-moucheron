@@ -1,3 +1,4 @@
+import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { HELI } from '../../../mechanics/rotor/helicopter.rules.ts';
 import { machineGun } from '../../../mechanics/magazine/magazine.components.ts';
@@ -7,6 +8,11 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const HELICOPTER = {
   ...REFERENCE_AIRFRAME,
   name: 'Hélicoptère d’attaque au sol',
+  // H2 helicopter: tandem cockpit, gunner (copilot) in front and below the pilot.
+  posts: [
+    seatPost('pilot', [0, 0.5, -1.3], 0.75, ['meshy-h2-body'], 0.65),
+    seatPost('copilot', [0, 0.15, -2.4], 0.75, ['meshy-h2-body'], 0.65),
+  ],
   guns: { turrets: [{ seat: 'copilot' }] },
   seats: ['pilot', 'copilot'],
   span: 16,

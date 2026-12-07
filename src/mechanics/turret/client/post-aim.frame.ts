@@ -11,7 +11,6 @@ import type { LocalPlayer } from '../../player/local-player.components.ts';
 import type { VehicleRecord } from '../../vehicle/room-vehicle.components.ts';
 import type { UpgradeTurret } from '../../auto-turret/client/upgrade.ui.ts';
 import { PostHighlight } from '../../seating/post-highlight.view.ts';
-import { SEAT_POSTS } from '../../seating/seat-posts.rules.ts';
 import { SIGNAL_COLOR } from '../../seating/post-highlight.view.ts';
 import * as THREE from 'three/webgpu';
 import { TAKEN_COLOR } from '../../seating/post-highlight.view.ts';
@@ -20,7 +19,7 @@ import { baseWorld } from '../../base/base.rules.ts';
 import { freeSeat } from '../../seating/seat-posts.rules.ts';
 import { pickPost } from '../../seating/seat-posts.rules.ts';
 import { isTurret, upgradeInReach } from '../../../catalog/turrets.ts';
-import { vehicleAccess } from '../../../catalog/vehicles.ts';
+import { VEHICLE_PROFILES, vehicleAccess } from '../../../catalog/vehicles.ts';
 import { pilotOf } from '../../player/pilot.components.ts';
 
 /** Smallest aiming sphere of a turret, in world units (its model is tiny). */
@@ -88,7 +87,7 @@ export function createPostAim(ctx: PostAimContext) {
         origin = postRay.ray.origin.toArray(),
         direction = postRay.ray.direction.toArray();
       for (const vehicle of ctx.snap?.vehicles || []) {
-        if (!SEAT_POSTS[vehicle.type] || !vehicleAccess(position, vehicle)) continue;
+        if (!VEHICLE_PROFILES[vehicle.type]?.posts || !vehicleAccess(position, vehicle)) continue;
         const model = ctx.fleet.modelOf(vehicle.id);
         if (!model) continue;
         model.updateMatrixWorld(true);
@@ -97,7 +96,7 @@ export function createPostAim(ctx: PostAimContext) {
         const hit = aimPost(
           origin,
           direction,
-          SEAT_POSTS[vehicle.type].map((post) => ({
+          VEHICLE_PROFILES[vehicle.type].posts!.map((post) => ({
             seat: post.seats[0],
             centre: model.localToWorld(new THREE.Vector3(...post.local)).toArray(),
             radius: post.radius * modelScale,
@@ -165,7 +164,7 @@ export function createPostAim(ctx: PostAimContext) {
         seatHighlight = new PostHighlight(
           THREE,
           ctx.fleet.modelOf(next.vehicle.id)!,
-          SEAT_POSTS[next.vehicle.type].find((post) => post.seats[0] === next.seat)!,
+          VEHICLE_PROFILES[next.vehicle.type].posts!.find((post) => post.seats[0] === next.seat)!,
         );
         ctx.postHighlights.set(seatKey, seatHighlight);
       }

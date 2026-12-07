@@ -1,3 +1,4 @@
+import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { noseGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
@@ -7,6 +8,8 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const LIGHT_FIGHTER = {
   ...REFERENCE_AIRFRAME,
   name: 'Chasseur léger',
+  // M1 light fighter: glazed cabin under the high wing.
+  posts: [seatPost('pilot', [0, 0.35, -1.1], 0.65, ['meshy-m1-body'], 0.75)],
   leftDoor: true,
   padOffset: -14,
   hullHalfWidth: 0.9,

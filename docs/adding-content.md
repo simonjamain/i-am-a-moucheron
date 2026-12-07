@@ -61,7 +61,8 @@ sans liste de types à recopier ailleurs.
    ses données Meshy à côté (`<engin>.data.ts`), inscrit dans `src/catalog/client/vehicle-models.ts`,
    `src/catalog/client/shop-thumbs.ts` ; l'aide des commandes et le panneau d'équipement se
    déduisent de la recette ;
-   postes visables de chaque siège dans `src/mechanics/seating/seat-posts.rules.ts` (un poste par siège).
+   postes visables de chaque siège dans sa recette (`posts`, `seatPost` de
+   `src/mechanics/seating/seat-posts.rules.ts`, un poste par siège).
 6. Autorité : la commande du serveur (`src/mechanics/projectile/server/combat.commands.ts`,
    `src/mechanics/buildable/server/buildable.commands.ts`) pour toute arme lourde ou règle simulée au serveur.
 7. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

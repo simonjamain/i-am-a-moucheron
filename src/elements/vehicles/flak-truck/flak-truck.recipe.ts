@@ -1,8 +1,14 @@
+import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 
 export const FLAK_TRUCK = {
   name: 'Anti-air mobile',
+  // D2 anti-air truck: the cab, and the gun on its trailer.
+  posts: [
+    seatPost('pilot', [0, 0.9, -3], 0.8, ['meshy-flaktruck-body'], 0.9),
+    seatPost('cannon', [0, 1.1, 3], 0.9, ['meshy-flaktruck-cannon', 'meshy-flaktruck-cannonGun']),
+  ],
   guns: { turrets: [{ seat: 'cannon' }] },
   seats: ['pilot', 'cannon'],
   span: 5,

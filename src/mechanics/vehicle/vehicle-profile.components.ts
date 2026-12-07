@@ -2,6 +2,7 @@
 import type { ShopOffer } from '../shop/shop.components.ts';
 import type { Magazine } from '../magazine/magazine.components.ts';
 import type { VehicleGunsSpec } from '../machine-gun/vehicle-guns.components.ts';
+import type { SeatPost } from '../seating/seat-posts.rules.ts';
 import type { CrewPost } from '../turret/crew-post.components.ts';
 
 /** Crew seats; display names in SEAT_NAMES. */
@@ -44,6 +45,8 @@ export interface VehicleProfile extends FlightProfile {
   magazines: Readonly<Record<string, Magazine>>;
   /** What its crew seats change from the defaults of their seat (src/mechanics/turret/crew-post.components.ts). */
   crewPosts?: Readonly<Partial<Record<SeatName, Partial<CrewPost>>>>;
+  /** The posts aimed at to board it (src/mechanics/seating/seat-posts.rules.ts). */
+  posts?: readonly SeatPost[];
   /** How its guns are mounted beyond its magazines: crewed turrets, the pilot's aim, salvos. */
   guns?: VehicleGunsSpec;
   /** Sounds its siren as it dives, when crewed (the Stuka). */
