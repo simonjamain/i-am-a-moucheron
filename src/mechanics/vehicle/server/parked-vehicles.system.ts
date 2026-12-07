@@ -16,12 +16,10 @@ import {
   type Entity,
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
+import { AIR_TYPES, GROUND_TYPES, isVehicleType } from '../../../catalog/vehicle-rigs.ts';
 import {
-  AIR_TYPES,
-  GROUND_TYPES,
   asleepOf,
   bodyOf,
-  isVehicleType,
   wrecked,
   Rest,
   Rig,
@@ -35,7 +33,7 @@ import {
   vehicleSteps,
   rigReport,
   worldStepped,
-} from '../../../vehicles/ecs-vehicles.ts';
+} from '../vehicle-physics.system.ts';
 import { VehicleId, entityOfVehicle, vehicleEntity } from './room-vehicles.entities.ts';
 import type { PhysicsWorld, Rapier, Solid } from '../../../engine/physics/physics-world.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
@@ -86,7 +84,7 @@ export interface HostedVehicle {
 }
 export interface HostUpdate {
   id: string;
-  /** What its rig reports besides the columns (src/vehicles/ecs-vehicles.ts `rigReport`). */
+  /** What its rig reports besides the columns (src/mechanics/vehicle/vehicle-physics.system.ts `rigReport`). */
   state: ReturnType<typeof rigReport>;
   destroyed: boolean;
 }

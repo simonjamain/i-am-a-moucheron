@@ -20,29 +20,30 @@ import {
   type Entity,
   type GameWorld,
   type System,
-} from '../engine/ecs/ecs.ts';
-import { Authority, Motion, SERVER, Transform } from '../engine/ecs/components.ts';
+} from '../../engine/ecs/ecs.ts';
+import { Authority, Motion, SERVER, Transform } from '../../engine/ecs/components.ts';
+import { PLANE_CRASH_IMPACT } from '../flight/plane.physics.ts';
+import { HELI_CRASH_IMPACT, HeliRig } from '../rotor/helicopter.physics.ts';
 import {
-  CASTOR_PHYSICS,
-  CastorRig,
-  type CastorState,
-} from '../elements/vehicles/castor/castor.physics.ts';
-import { TANK_PHYSICS, TankRig } from '../elements/vehicles/tank/tank.physics.ts';
-import { TRUCK_PHYSICS, TruckRig } from '../elements/vehicles/flak-truck/flak-truck.physics.ts';
-import { PLANE_CRASH_IMPACT, PLANE_TYPES, PlaneRig } from '../mechanics/flight/plane.physics.ts';
-import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig } from '../mechanics/rotor/helicopter.physics.ts';
-import { OFFICE_LAYOUT } from '../world/office/office-layout.rules.ts';
-import { outOfFlight } from '../mechanics/base/sky-passage.rules.ts';
+  bodiesOf,
+  isAir,
+  makeRig,
+  type RigState,
+  type VehicleRig,
+  type VehiclePose,
+} from '../../catalog/vehicle-rigs.ts';
+import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
+import { outOfFlight } from '../base/sky-passage.rules.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
-import { VEHICLES } from '../catalog/vehicles.ts';
-import { MAP } from '../common/scale.ts';
+import { VEHICLES } from '../../catalog/vehicles.ts';
+import { MAP } from '../../common/scale.ts';
 import {
   PhysicsWorld,
   toPhysics,
   toWorld,
   type Rapier,
   type Solid,
-} from '../engine/physics/physics-world.ts';
+} from '../../engine/physics/physics-world.ts';
 
 export const Drive = defineComponent('Drive', { forward: Float32Array, turn: Float32Array });
 /**
@@ -54,46 +55,13 @@ export const Rest = defineComponent('Rest', {
   frozen: Uint8Array,
   moved: Uint8Array,
 });
-/** The rigs of the ground vehicles, by type: the only place a type chooses its physics. */
-type GroundRig = CastorRig | TankRig | TruckRig;
-/** The physics rig of a vehicle the ECS simulates: ground or air. */
-export type VehicleRig = GroundRig | AirRig;
-const RIGS = {
-  castor: (RAPIER: Rapier, world: PhysicsWorld): GroundRig =>
-    new CastorRig(RAPIER, CASTOR_PHYSICS, world),
-  tank: (RAPIER: Rapier, world: PhysicsWorld): GroundRig =>
-    new TankRig(RAPIER, TANK_PHYSICS, world),
-  flaktruck: (RAPIER: Rapier, world: PhysicsWorld): GroundRig =>
-    new TruckRig(RAPIER, TRUCK_PHYSICS, world),
-} as const;
-export type GroundType = keyof typeof RIGS;
-export const GROUND_TYPES = Object.freeze(Object.keys(RIGS) as GroundType[]);
-export const isGroundType = (type: unknown): type is GroundType =>
-  typeof type === 'string' && Object.hasOwn(RIGS, type);
-/** Aircraft: their rigs only apply forces, and the engine puts them to sleep itself. */
-type AirRig = PlaneRig | HeliRig;
-export const AIR_TYPES: ReadonlySet<string> = new Set([...PLANE_TYPES, ...HELI_TYPES]);
-/** Every type the ECS simulates. */
-export const isVehicleType = (type: unknown): type is string =>
-  isGroundType(type) || AIR_TYPES.has(type as string);
-const makeRig = (type: string, RAPIER: Rapier, world: PhysicsWorld): GroundRig | AirRig =>
-  isGroundType(type)
-    ? RIGS[type](RAPIER, world)
-    : HELI_TYPES.has(type)
-      ? new HeliRig(RAPIER, type, world, true)
-      : new PlaneRig(RAPIER, type, world, true);
-const isAir = (rig: GroundRig | AirRig): rig is AirRig =>
-  rig instanceof PlaneRig || rig instanceof HeliRig;
-const bodiesOf = (rig: GroundRig | AirRig): RigidBody[] => (isAir(rig) ? [rig.body] : rig.bodies);
-/** The rig's state: pose and speeds, plus what a type adds (the truck's trailer angles). */
-type RigState = CastorState & Record<string, unknown>;
 /** The Rapier rig, its type and the state object it reads and writes (outside the arrays). */
 /**
  * A pilot's controls of an aircraft this side flies (pitch, roll, yaw; collective and aim for a
  * rotorcraft): with them the rig flies it, without them it idles, engine off.
  */
 export const Piloting = new Refs<Record<string, unknown>>();
-export const Rig = new Refs<{ rig: GroundRig | AirRig; type: string; state: RigState }>();
+export const Rig = new Refs<{ rig: VehicleRig; type: string; state: RigState }>();
 /** The main body of a vehicle (tests, debug view). */
 export const bodyOf = (vehicle: Entity): RigidBody | undefined => {
   const entry = Rig.get(vehicle);
@@ -208,7 +176,7 @@ export function rigVehicle(
 }
 
 /** The pose and speeds of the columns, in the rig's state form (hit points stay the game's). */
-export function poseOf(vehicle: Entity): Omit<CastorState, 'hp'> {
+export function poseOf(vehicle: Entity): VehiclePose {
   return {
     p: [Transform.px.get(vehicle), Transform.py.get(vehicle), Transform.pz.get(vehicle)],
     q: [
@@ -242,7 +210,7 @@ export function setOwner(_world: GameWorld, vehicle: Entity, owner: number): voi
 /** The recoil of a gun on a tank this side simulates: wakes it. */
 export function kickVehicle(_world: GameWorld, vehicle: Entity, aim: readonly number[]): void {
   const entry = Rig.get(vehicle);
-  if (!(entry?.rig instanceof TankRig)) return;
+  if (!entry || !('kick' in entry.rig)) return;
   entry.rig.kick(aim);
   Rest.frozen.set(vehicle, 0);
   Rest.calm.set(vehicle, 0);
@@ -278,7 +246,7 @@ export const owned = (world: GameWorld, me: number): Entity[] =>
  * pose; its own are dynamic again and their rigs apply engine, brakes and steering.
  */
 const IDLE = Object.freeze({ pitch: 0, roll: 0, yaw: 0 });
-const isAsleep = (rig: GroundRig | AirRig): boolean =>
+const isAsleep = (rig: VehicleRig): boolean =>
   isAir(rig) ? rig.asleep : rig.bodies.every((body) => body.isSleeping());
 /** Every body of the vehicle sleeps (a helicopter's rotor has stopped too). */
 export const asleepOf = (vehicle: Entity): boolean => {

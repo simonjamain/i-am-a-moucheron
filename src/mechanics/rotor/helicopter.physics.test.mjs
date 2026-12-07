@@ -7,7 +7,7 @@ import { VEHICLES } from '../../catalog/vehicles.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig, heliSpec } from './helicopter.physics.ts';
 import { EcsVehicleHost } from '../vehicle/server/parked-vehicles.system.ts';
-import { poseOf } from '../../vehicles/ecs-vehicles.ts';
+import { poseOf } from '../vehicle/vehicle-physics.system.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const metres = (value) => MAP.metres(value);

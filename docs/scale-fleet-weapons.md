@@ -166,7 +166,7 @@ Le canon anti-matériel construit depuis le Castor (sa recette,
 
 ## Vérifier
 
-- `src/vehicles/ecs-vehicles.test.mjs`, `src/mechanics/vehicle/client/fleet.view.test.mjs` : engins
+- `src/mechanics/vehicle/vehicle-physics.system.test.mjs`, `src/mechanics/vehicle/client/fleet.view.test.mjs` : engins
   du monde ECS et leur vue.
 - `src/mechanics/vehicle/server/parked-vehicles.system.test.mjs`, `src/app/server/plane-server.test.mjs` : engins
   laissés au serveur.

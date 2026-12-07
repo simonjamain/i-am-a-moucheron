@@ -7,7 +7,7 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, une mécaniq
   `src/engine/ecs/ecs-replication.ts` ;
 - les composants transverses `src/engine/ecs/components.ts` : `Transform`, `Motion`,
   `Authority` (et `SERVER`), plus leurs descripteurs de réplication `POSE` et `OWNER` ;
-- les engins sur Rapier, `src/vehicles/ecs-vehicles.ts` ; le serveur y simule tous les engins
+- les engins sur Rapier, `src/mechanics/vehicle/vehicle-physics.system.ts` ; le serveur y simule tous les engins
   sans pilote (`src/mechanics/vehicle/server/parked-vehicles.system.ts`) ;
 - le monde de chaque salle sur le serveur (`room.world`, `src/common/server/room.ts`) : son pas,
   fixe (1/30 s, `Game.advance` et l'horloge `FixedStep` de la salle),
@@ -221,7 +221,7 @@ Sources : [EnTT `entity.hpp`](https://raw.githubusercontent.com/skypjack/entt/ma
 
 ## Prototype : l'engin piloté
 
-`src/vehicles/ecs-vehicles.test.mjs` fait jouer un serveur, un conducteur et un spectateur autour
+`src/mechanics/vehicle/vehicle-physics.system.test.mjs` fait jouer un serveur, un conducteur et un spectateur autour
 d'un Castor sur son rig Rapier :
 
 1. sans conducteur, le serveur le simule et il se pose sur place ;
@@ -263,14 +263,14 @@ répliquée, l'interpolation des engins distants n'est pas reprise, un engin dis
 6. **Test** : `<sujet>.test.mjs` à côté du module, qui crée l'entité, fait tourner les systèmes
    et vérifie ce qu'on ne voit pas en jouant (réplication, autorité, repos).
 
-Exemple de référence : `src/vehicles/ecs-vehicles.ts` et `ecs-vehicles.test.mjs`.
+Exemple de référence : `src/mechanics/vehicle/vehicle-physics.system.ts` et `vehicle-physics.system.test.mjs`.
 
 ## Engins sans pilote : `src/mechanics/vehicle/server/parked-vehicles.system.ts`
 
 `EcsVehicleHost` tient, dans le monde de la salle, les engins que personne ne pilote (`sync`,
 `step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les types (`ECS_HOSTED`) : les engins
 terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une table par type
-(`RIGS`, `src/vehicles/ecs-vehicles.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un
+(`RIGS`, `src/mechanics/vehicle/vehicle-physics.system.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un
 seul monde Rapier :
 
 Un engin est une seule entité de la salle pour toute sa vie (`addVehicle` à l'achat,

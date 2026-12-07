@@ -1,5 +1,12 @@
 import { MODEL_DATA as FLAKTRUCK } from '../flak-truck.data.ts';
 import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
+import {
+  PIVOT_MODEL_Z,
+  TRAILER_WHEEL_MODEL_RADIUS,
+  WHEELBASE_MODEL,
+  WHEEL_MODEL_RADIUS,
+} from '../flak-truck.physics.ts';
+import type { SteeredWheels } from '../../../../mechanics/wheels/client/running-gear.view.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
 
@@ -12,8 +19,16 @@ export function makeFlakTruckModel(THREE: Three, scene: THREE.Object3D): THREE.G
     turrets: [gunMount(nodes.cannon, nodes.cannonGun, anchors.muzzle[0])],
     trailer: nodes.trailer,
     // Wheels (parts of the rig): the tractor's six, steered and spun, and the trailer's four.
-    truckWheels: [0, 1, 2, 3, 4, 5].map((wheelIndex) => nodes['wheel' + wheelIndex]),
-    trailerWheels: [0, 1, 2, 3].map((wheelIndex) => nodes['trailerWheel' + wheelIndex]),
+    steeredWheels: {
+      wheels: [0, 1, 2, 3, 4, 5].map((wheelIndex) => nodes['wheel' + wheelIndex]),
+      pivotZ: PIVOT_MODEL_Z,
+      wheelbase: WHEELBASE_MODEL,
+      radius: WHEEL_MODEL_RADIUS,
+      trailer: {
+        wheels: [0, 1, 2, 3].map((wheelIndex) => nodes['trailerWheel' + wheelIndex]),
+        radius: TRAILER_WHEEL_MODEL_RADIUS,
+      },
+    } satisfies SteeredWheels,
     prop: new THREE.Object3D(),
     wing: new THREE.Object3D(),
   };
