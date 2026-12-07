@@ -26,7 +26,28 @@ export const FLYING_CASTOR = {
   length: 9.1,
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.6,
   gear: 0.7 * ACTOR_UNIT,
-  helicopter: true,
+  // Its airframe, measured on the model's mesh islands: tandem rotors, two long skids.
+  helicopter: {
+    scale: 0.7, // FLYING_CASTOR_SCALE: the numbers below are in the mesh's own units
+    ground: -1,
+    gears: [
+      { x: -1.385, z: -3, share: 0.25, grip: 1 },
+      { x: 1.385, z: -3, share: 0.25, grip: 1 },
+      { x: -1.385, z: 0.8, share: 0.25, grip: 1 },
+      { x: 1.385, z: 0.8, share: 0.25, grip: 1 },
+    ],
+    com: [0, 0.5, -1.1],
+    boxes: [
+      { name: 'hull', half: [1.25, 1.1, 4], at: [0, 0.65, -0.35] },
+      { name: 'frontPylon', half: [0.4, 0.6, 0.4], at: [-0.05, 2.3, -2.35] },
+      { name: 'rearPylon', half: [0.45, 0.6, 0.5], at: [-0.05, 2.3, 2.5] },
+    ],
+    discs: [
+      { at: [-0.05, 3.1, -2.36], radius: 1.5 },
+      { at: [-0.03, 3.4, 2.58], radius: 1.5 },
+    ],
+    size: { span: 3.6, length: 9, height: 3.6 },
+  },
   support: true,
   builds: 'airdrop',
   maxHP: 200,

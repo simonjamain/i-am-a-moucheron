@@ -45,65 +45,12 @@ const DESCENT = 30;
 /** Keyboard turn rate (rad/s), see HELI.yawRate. */
 const YAW_RATE = 1.4;
 
-interface HeliGeometry {
-  /** Scale of the model in the game relative to the mesh data these numbers come from. */
-  scale?: number;
-  /** Height of the wheel or skid bottoms (model units). */
-  ground: number;
-  /** Springs: mount point at the wheel hub (model units), share of the weight. */
-  gears: readonly { x: number; z: number; share: number; grip: number }[];
-  com: readonly number[];
-  boxes: readonly { name: string; half: readonly number[]; at: readonly number[] }[];
-  /** Rotor discs (model units): centre and radius. */
-  discs: readonly { at: readonly number[]; radius: number }[];
-  size: { span: number; length: number; height: number };
-}
-// Measured on the models' mesh islands (scripts/split-vehicle-parts.mjs): model units, x to
-// the right, y up, the nose towards -z.
-export const HELI_GEOMETRY: Readonly<Record<string, HeliGeometry>> = {
-  // Attack helicopter: tricycle wheels (two mains under the cabin, one at the nose).
-  helicopter: {
-    ground: -1.1,
-    gears: [
-      { x: -0.8, z: -0.31, share: 0.4, grip: 1 },
-      { x: 0.8, z: -0.31, share: 0.4, grip: 1 },
-      { x: 0.03, z: -2.33, share: 0.2, grip: 0.15 },
-    ],
-    com: [0, 0, -0.714],
-    boxes: [
-      { name: 'cabin', half: [0.53, 0.8, 1.95], at: [0, 0.1, -1.33] },
-      { name: 'boom', half: [0.15, 0.38, 1.35], at: [0, 0.37, 1.95] },
-      { name: 'wingL', half: [0.75, 0.19, 0.29], at: [-1.14, 0.01, -0.21] },
-      { name: 'wingR', half: [0.75, 0.19, 0.29], at: [1.14, 0.01, -0.21] },
-    ],
-    discs: [{ at: [0.008, 0.99, -0.656], radius: 2.5 }],
-    size: { span: 5.1, length: 6.6, height: 2.5 },
-  },
-  // Flying Castor: tandem rotors, two long skids.
-  flyingcastor: {
-    scale: 0.7, // FLYING_CASTOR_SCALE: the numbers below are in the mesh's own units
-    ground: -1,
-    gears: [
-      { x: -1.385, z: -3, share: 0.25, grip: 1 },
-      { x: 1.385, z: -3, share: 0.25, grip: 1 },
-      { x: -1.385, z: 0.8, share: 0.25, grip: 1 },
-      { x: 1.385, z: 0.8, share: 0.25, grip: 1 },
-    ],
-    com: [0, 0.5, -1.1],
-    boxes: [
-      { name: 'hull', half: [1.25, 1.1, 4], at: [0, 0.65, -0.35] },
-      { name: 'frontPylon', half: [0.4, 0.6, 0.4], at: [-0.05, 2.3, -2.35] },
-      { name: 'rearPylon', half: [0.45, 0.6, 0.5], at: [-0.05, 2.3, 2.5] },
-    ],
-    discs: [
-      { at: [-0.05, 3.1, -2.36], radius: 1.5 },
-      { at: [-0.03, 3.4, 2.58], radius: 1.5 },
-    ],
-    size: { span: 3.6, length: 9, height: 3.6 },
-  },
-};
 /** The rotorcraft flown by the physics engine. */
-export const HELI_TYPES: ReadonlySet<string> = new Set(Object.keys(HELI_GEOMETRY));
+export const HELI_TYPES: ReadonlySet<string> = new Set(
+  Object.entries(VEHICLES as Readonly<Record<string, VehicleProfile>>)
+    .filter(([, profile]) => profile.helicopter)
+    .map(([type]) => type),
+);
 
 interface Gear {
   x: number;
@@ -128,7 +75,8 @@ const specs = new Map<string, HeliSpec>();
 export function heliSpec(type: string): HeliSpec {
   let spec = specs.get(type);
   if (spec) return spec;
-  const geometry = HELI_GEOMETRY[type];
+  const geometry = (VEHICLES as Readonly<Record<string, VehicleProfile | undefined>>)[type]
+    ?.helicopter;
   if (!geometry) throw Error('No helicopter physics for ' + type);
   const unit = MODEL_TO_REFERENCE * (geometry.scale ?? 1); // reference metres per unit of the numbers above
   const rest = 0.35 * -geometry.ground * unit,

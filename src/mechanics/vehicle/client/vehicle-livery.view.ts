@@ -1,6 +1,8 @@
 // Issue #106: no per-player or per-vehicle colour identity. Meshy models keep
 // their textures untouched; procedural models keep their original base colour,
 // on a private material so dirt can still tint it.
+import { VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
+import type { Nameplate } from '../livery.components.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../common/types.ts';
 
@@ -36,30 +38,7 @@ export function paintVehicle(
   model.userData.paint = paint;
   model.userData.baseColor = old;
 }
-/**
- * Where a vehicle's name plates sit, on both sides of its fuselage (model units): plate width,
- * distance from the axis, height, and position along the hull for each seat (`along`), else
- * `alongOthers`. Fuselage centre 0.31 high on the fighter, 0.5 on the bomber.
- */
-interface Nameplate {
-  width: number;
-  side: number;
-  height: number;
-  along: Readonly<Record<string, number>>;
-  alongOthers: number;
-}
 const NAMEPLATE: Nameplate = { width: 0.8, side: 0.34, height: 0.3, along: {}, alongOthers: 0.2 };
-const NAMEPLATES: Readonly<Partial<Record<string, Nameplate>>> = {
-  bomber: { width: 1.0, side: 0.46, height: 0.42, along: { pilot: -0.4 }, alongOthers: 1.4 },
-  medbomber: {
-    width: 1.35,
-    side: 0.665,
-    height: -0.12,
-    along: { pilot: -1.7, tail: 2.2, ventral: 1 },
-    alongOthers: 0,
-  },
-  lightfighter: { ...NAMEPLATE, side: 0.405, height: -0.12 },
-};
 
 export function updateInscriptions(
   THREE: Three,
@@ -82,7 +61,7 @@ export function updateInscriptions(
   }
   model.userData.inscriptionKey = key;
   const inscriptions: InscriptionMesh[] = (model.userData.inscriptions = []);
-  const plate = (Object.hasOwn(NAMEPLATES, vehicle.type) && NAMEPLATES[vehicle.type]) || NAMEPLATE;
+  const plate = VEHICLE_PROFILES[vehicle.type]?.livery?.nameplate ?? NAMEPLATE;
   for (const [seat, name] of names) {
     if (!name) continue;
     const canvas = canvasFactory();

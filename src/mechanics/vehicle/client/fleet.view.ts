@@ -126,13 +126,6 @@ export interface FleetFrame {
   };
 }
 
-/** The colour of a vehicle's livery (`paintVehicle`). */
-const LIVERY_COLOUR: Partial<Record<VehicleType, string>> = {
-  bomber: '#c5ba92',
-  medbomber: '#c5ba92',
-  interceptor: '#8eb7c6',
-  tank: '#8eb7c6',
-};
 const MAX_GAP_METRES = 30;
 /** Owner id of this client in its own world; every other vehicle is the server's (`SERVER`). */
 const ME = 1;
@@ -398,7 +391,7 @@ export class FleetView {
       THREE,
       model,
       vehicle.supplies?.sequence || 0,
-      LIVERY_COLOUR[vehicle.type] ?? '#e3ebc0',
+      VEHICLE_PROFILES[vehicle.type]?.livery?.colour ?? '#e3ebc0',
     );
     model.scale.setScalar(vehicleUnit(vehicle.type));
     model.userData.vehicleType = vehicle.type;

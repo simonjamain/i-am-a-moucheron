@@ -6,6 +6,16 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 // The original four-seat medium bomber, kept as a purchase.
 export const MEDIUM_BOMBER = {
   name: 'Bombardier moyen',
+  livery: {
+    colour: '#c5ba92',
+    nameplate: {
+      width: 1.35,
+      side: 0.665,
+      height: -0.12,
+      along: { pilot: -1.7, tail: 2.2, ventral: 1 },
+      alongOthers: 0,
+    },
+  },
   // B3 model (src/elements/vehicles/medium-bomber/client/medium-bomber.view.ts): pivots from medium-bomber.data.ts. The cockpit and the
   // tail and ventral glazings are part of the hull: their outline is the hull
   // clipped around the post, plus the post's own gun.
