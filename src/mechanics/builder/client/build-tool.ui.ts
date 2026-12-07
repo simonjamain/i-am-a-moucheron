@@ -752,7 +752,9 @@ export class GroundDefenseUI {
     defense: { structures?: readonly GroundStructure[] } | null | undefined,
   ): void {
     for (const structure of defense?.structures || []) {
-      if (structure.kind === 'antitank') {
+      const build = groundBuild(structure.kind);
+      if (!build?.traced && !build?.bait && !isTurret(structure.kind)) {
+        // A manned post.
         ctx.fillStyle = '#9eb9a0';
         ctx.fillRect(
           108 + structure.position![0] / 0.04,
@@ -768,7 +770,7 @@ export class GroundDefenseUI {
           5,
           5,
         );
-      } else if (structure.kind === 'sugar') {
+      } else if (build?.bait) {
         ctx.strokeStyle = '#e9d487bb';
         ctx.beginPath();
         ctx.ellipse(
@@ -782,8 +784,10 @@ export class GroundDefenseUI {
         );
         ctx.stroke();
       } else {
-        ctx.strokeStyle = structure.kind === 'sticky' ? '#dccda8' : '#bca17a';
-        ctx.lineWidth = structure.kind === 'sticky' ? 2 : 3;
+        // A wall stands out from a strip on the floor.
+        const wall = !!build?.blocksWalkers;
+        ctx.strokeStyle = wall ? '#bca17a' : '#dccda8';
+        ctx.lineWidth = wall ? 3 : 2;
         ctx.beginPath();
         ctx.moveTo(110 + structure.a![0] / 0.04, 110 + (structure.a![1] / 0.04) * 0.88);
         ctx.lineTo(110 + structure.b![0] / 0.04, 110 + (structure.b![1] / 0.04) * 0.88);

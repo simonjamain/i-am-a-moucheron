@@ -1,3 +1,4 @@
+import { blocksWalkers } from '../../catalog/ground-builds.ts';
 import { PORTALS, portalExit } from './routes.rules.ts';
 import { activeLayout } from '../../world/office/office-layouts.rules.ts';
 import { PheromoneTrails } from '../ground-walk/pheromone-trail.view.ts';
@@ -90,7 +91,7 @@ export class WaveForecastScene {
       command?.action === 'repair' ||
       (command?.action === 'remove' &&
         !snap.groundDefense.structures.some(
-          (structure) => structure.id === command!.id && structure.kind === 'barricade',
+          (structure) => structure.id === command!.id && blocksWalkers(structure.kind),
         ))
     )
       command = null;
@@ -125,7 +126,7 @@ export class WaveForecastScene {
       key,
       layout: activeLayout().id,
       groups: this.entrances,
-      walls: snap.groundDefense.structures.filter((structure) => structure.kind === 'barricade'),
+      walls: snap.groundDefense.structures.filter((structure) => blocksWalkers(structure.kind)),
       command: command || null,
     });
   }
