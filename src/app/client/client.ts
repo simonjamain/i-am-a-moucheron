@@ -7,6 +7,7 @@ import { equipGuns } from '../../mechanics/machine-gun/client/vehicle-guns.syste
 import { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import { createInput } from './input.ts';
 import { createFrame } from './client-schedule.ts';
+import { createControls } from './controls.ts';
 import { createConnection } from './connection.ts';
 import { createPurchase } from '../../mechanics/shop/client/purchase.frame.ts';
 import { createLife } from '../../mechanics/player/client/life.frame.ts';
@@ -32,8 +33,7 @@ import { prepareCreatureVat } from '../../mechanics/swarm/creature-batch.view.ts
 import { MIDGE_CREATURE } from '../../elements/creatures/midge/client/midge.view.ts';
 import { WALKERS } from '../../catalog/client/walker-batch.ts';
 import { FLYERS, FlyerBatch } from '../../catalog/client/flyer-batch.ts';
-import { SolidQuery } from '../../engine/physics/solid-query.ts';
-import { WalkerWorld } from '../../engine/physics/walker-world.ts';
+import { createWorldQueries } from '../../world/client/world-queries.physics.ts';
 import { heavyLane } from '../../mechanics/magazine/client/reload.hud.ts';
 import {
   installOfficeFog,
@@ -52,8 +52,6 @@ import { makePlacementGhosts } from '../../mechanics/builder/client/placement-gh
 import { TracerPool } from '../../mechanics/machine-gun/tracers.view.ts';
 import { MOBILE_FUSE } from '../../mechanics/turret/mobile-flak.rules.ts';
 import { InteractionTiming } from '../../common/interaction-timing.ts';
-import { followMoving } from '../../mechanics/chase-camera/camera-follow.rules.ts';
-import { clearEye } from '../../mechanics/chase-camera/camera-clearance.rules.ts';
 import {
   GROUND_VIEW_DISTANCE,
   GROUND_VIEW_PITCH,
@@ -81,8 +79,6 @@ import {
   isLayoutId,
 } from '../../world/office/office-layouts.rules.ts';
 import { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
-import { InsectHitboxes } from '../../mechanics/insect-hits/insect-hitboxes.rules.ts';
-import { ControlFocus } from '../../common/control-focus.ts';
 import { createRenderer } from '../../engine/render/renderer.ts';
 import { SelectionOutline } from '../../mechanics/seating/post-highlight.view.ts';
 import { renderInfo } from '../../engine/render/render-info.ts';
@@ -132,7 +128,6 @@ import type { ClientState } from './client-state.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
 import { pilotOf } from '../../mechanics/player/pilot.components.ts';
 import { buildsFrom } from '../../catalog/vehicles.ts';
-import { crewPostOf } from '../../mechanics/turret/client/crew-posts.rules.ts';
 // The game's state on this client: data for what changes (`ClientState`), accessors for the
 // rest. The modules moved out of this file receive it as their context (docs/code-structure.md).
 let flightStorage: Storage | undefined;
@@ -150,14 +145,7 @@ const state: Omit<ClientState, 'office'> = {
   ghost: new THREE.Object3D(),
   flightStorage,
   storedPlan: null,
-  solidWorld: null,
-  solidWorldSize: -1,
-  solidWorldFrame: -1,
   frameIndex: 0,
-  walkWorld: null,
-  walkWorldSize: -1,
-  walkWorldFrame: -1,
-  insectHitboxes: null,
   joined: false,
   id: '',
   snap: null,
@@ -550,70 +538,8 @@ function applyLayout(planId: string) {
   colliders.splice(0, colliders.length, ...game.office.colliders, ...purgatory.colliders);
   game.office.root.visible = !game.skyView;
 }
-// Nearest solid along a ray (unit direction), within `far`: the boxes (shell,
-// floor, constructions, and the pack props until the decor world is built), then
-// the props' real triangles (office.decor, see office-collision.physics.ts). Infinity
-// when nothing is hit. Purgatory boxes have no decor world.
-// The boxes live in a Rapier world (solid-query.ts), refreshed once a frame and whenever the
-// list changes length; the props' triangles are queried in the decor world.
-
-function solids() {
-  if (!game.rapier) return null;
-  if (!game.solidWorld) game.solidWorld = new SolidQuery(game.rapier);
-  if (game.solidWorldFrame !== game.frameIndex || game.solidWorldSize !== colliders.length) {
-    game.solidWorld.sync(colliders, game.office.decor);
-    game.solidWorldFrame = game.frameIndex;
-    game.solidWorldSize = colliders.length;
-  }
-  return game.solidWorld;
-}
-// Where people walk: the same solids and the decor's triangles for Rapier's character
-// controller (walker-world.ts), refreshed like the ray queries.
-
-function walkers() {
-  if (!game.walkWorld) game.walkWorld = new WalkerWorld(game.rapier!);
-  if (game.walkWorldFrame !== game.frameIndex || game.walkWorldSize !== colliders.length) {
-    game.walkWorld.sync(colliders, game.office.decor);
-    game.walkWorldFrame = game.frameIndex;
-    game.walkWorldSize = colliders.length;
-  }
-  return game.walkWorld;
-}
-const solidRayOrigin = [0, 0, 0],
-  solidRayDirection = [0, 0, 0];
-function solidRayHit(ray: THREE.Ray, far: number) {
-  ray.origin.toArray(solidRayOrigin);
-  ray.direction.toArray(solidRayDirection);
-  return solids()?.hit(solidRayOrigin, solidRayDirection, far) ?? null;
-}
-function solidRayDistance(ray: THREE.Ray, far: number) {
-  return solidRayHit(ray, far)?.distance ?? Infinity;
-}
-// Camera clearance (camera-clearance.rules.ts): the nearest solid between a followed point and
-// the wanted eye, in the office or in the purgatory.
-function castCamera() {
-  return (origin: THREE.Vector3Like, direction: THREE.Vector3Like, far: number) =>
-    solidRayDistance(
-      new THREE.Ray(
-        new THREE.Vector3(origin.x, origin.y, origin.z),
-        new THREE.Vector3(direction.x, direction.y, direction.z),
-      ),
-      far,
-    );
-}
-// Chase camera: follows the wanted eye (eased), but never ends behind a solid.
-function followClear(
-  target: THREE.Vector3Like,
-  wanted: THREE.Vector3Like,
-  velocity: THREE.Vector3,
-  deltaSeconds: number,
-) {
-  const cast = castCamera();
-  const eye = clearEye(target, wanted, cast);
-  followMoving(camera.position, eye, velocity, 10, deltaSeconds);
-  const safe = clearEye(target, camera.position, cast);
-  camera.position.set(safe.x, safe.y, safe.z);
-}
+const { solids, walkers, insectBoxes, solidRayHit, solidRayDistance, castCamera, followClear } =
+  createWorldQueries(game, colliders);
 const { aimPlacement, cancelPlacement, cameraPlacement, updatePlacement, beginPlacement } =
   createPlacementFrame(game);
 
@@ -621,14 +547,6 @@ game.me = vehicleModels.fighter();
 game.me.scale.setScalar(ACTOR_UNIT);
 game.me.visible = false;
 const trails: FlyingRound[] = [];
-// The insects' hit volumes (sphere for a midge, capsule for the others) in a Rapier world, moved
-// onto their models every frame (insect-hitboxes.rules.ts); only shots look at them.
-
-function insectBoxes() {
-  if (!game.insectHitboxes && game.rapier)
-    game.insectHitboxes = new InsectHitboxes(THREE, game.rapier);
-  return game.insectHitboxes;
-}
 const groundMotion = new GroundMotionTrack();
 // Prepare animation textures cooperatively before starting the main loop.
 // Awaiting microtasks alone would still freeze the loading screen.
@@ -775,24 +693,6 @@ const groundView: {
   x: 0,
   y: 0,
 };
-function groundActive() {
-  return (
-    game.joined &&
-    !game.spectating &&
-    ((localPlayer.onFoot && !localPlayer.vehicle) ||
-      localPlayer.turret >= 0 ||
-      !!localPlayer.respawnAt) &&
-    !sheetOpen('papers') &&
-    !$<HTMLDialogElement>('changelogDialog').open &&
-    !$<HTMLDialogElement>('waveCouncil').open &&
-    !sheetOpen('bedPanel') &&
-    !sheetOpen('purchasePanel') &&
-    $('flightSettingsPanel').classList.contains('hidden') &&
-    $('bank').classList.contains('hidden') &&
-    $('shop').classList.contains('hidden') &&
-    controlFocus.active
-  );
-}
 const {
   soulIntent,
   renderPurgatory,
@@ -850,70 +750,19 @@ const velocity = new THREE.Vector3(0, 0, 0),
 
 const mouseDirection = new THREE.Vector3(0, 0, -1),
   mouseCameraQ = new THREE.Quaternion();
-function resetMouseAim() {
-  mouseDirection.set(0, 0, -1).applyQuaternion(game.me.quaternion);
-  mouseCameraQ.copy(game.me.quaternion);
-  game.mousePrevious = null;
-}
-function clearControls() {
-  if (crewPostOf(localPlayer)?.sight === 'chin') Object.assign(turretAim, heliTurretAim);
-  gunSalvos.clear();
-  freeLook.yaw = 0;
-  freeLook.pitch = 0;
-  holdZoom.reset();
-  game.uiWeaponFire = false;
-  game.mouseFire = false;
-  localPlayer.shooting = false;
-  game.mousePrevious = null;
-  for (const key of Object.keys(keys)) keys[key] = false;
-  keyBindings.clear();
-}
 const keyBindings = new Map<string, string>(),
   freeLook = { yaw: 0, pitch: 0 };
-canvas.tabIndex = 0;
-const controlFocus = new ControlFocus({
-  canvas,
-  document,
-  allowed: () => canCapture(),
-  onChange: () => {
-    clearControls();
-    updateControlHUD();
-  },
-  onError: () =>
-    notify(
-      'Cliquez dans le décor pour capturer la souris. Si votre navigateur refuse, vérifiez ses autorisations.',
-      4,
-    ),
-});
-function releaseMouse() {
-  controlFocus.release();
-}
+const {
+  controlFocus,
+  canCapture,
+  groundActive,
+  resetMouseAim,
+  clearControls,
+  updateControlHUD,
+  releaseMouse,
+  captureMouse,
+} = createControls(game);
 const { placePurchased, sheetOpen, renderPlanPicker, openVipPass } = createPurchase(game);
-
-function canCapture() {
-  return (
-    game.joined &&
-    !game.spectating &&
-    !sheetOpen('papers') &&
-    !$<HTMLDialogElement>('changelogDialog').open &&
-    !$<HTMLDialogElement>('waveCouncil').open &&
-    $('shop').classList.contains('hidden') &&
-    $('flightSettingsPanel').classList.contains('hidden') &&
-    $('bank').classList.contains('hidden') &&
-    !sheetOpen('bedPanel') &&
-    !sheetOpen('purchasePanel')
-  );
-}
-function updateControlHUD() {
-  $('captureMouse').classList.remove('hidden');
-  $('captureMouse').textContent =
-    document.pointerLockElement === canvas ? 'Libérer la souris · Échap' : 'Capturer la souris';
-  $('flightKeys').textContent =
-    'Souris : direction · Clic : tir · Espace : bombes · C : regard libre · Maj/Ctrl : gaz · Échap : curseur';
-}
-async function captureMouse() {
-  if (canCapture()) await controlFocus.capture();
-}
 
 const { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle } = createHudFrame(game);
 
