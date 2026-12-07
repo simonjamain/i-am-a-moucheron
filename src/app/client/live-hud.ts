@@ -1,3 +1,4 @@
+import { groundBuild } from '../../catalog/ground-builds.ts';
 import { MAP } from '../../common/scale.ts';
 import { formatDistance } from '../../common/units.ts';
 import { vehicleMaxHP } from '../../catalog/vehicles.ts';
@@ -43,8 +44,6 @@ export interface ControlHintContext {
 
 // Single source of the bottom-left command help. Each context lists only the inputs
 // that client.ts really routes for the current role, seat, station or tool.
-const LINE_TOOLS = ['barricade', 'sticky'];
-const ORIENTED_TOOLS = ['sugar'];
 
 function buildingHints({
   mode = 'barricade',
@@ -61,7 +60,8 @@ function buildingHints({
       'Échap : quitter',
     ];
   const move = castor ? 'Z/S/Q/D : conduire' : 'ZQSD / flèches : marcher';
-  const line = LINE_TOOLS.includes(mode);
+  const build = groundBuild(mode),
+    line = !!build?.traced;
   const verb =
     mode === 'repair' ? 'réparer' : mode === 'remove' ? 'enlever' : line ? null : 'poser';
   return [
@@ -72,7 +72,7 @@ function buildingHints({
         ? 'Clic : ' + (anchored ? 'arrêter' : 'démarrer') + ' la dépose (1 $ / 20 cm)'
         : 'Clic : ' + (anchored ? 'poser la fin' : 'fixer le début')
       : 'Clic : ' + verb,
-    ORIENTED_TOOLS.includes(mode) && 'R : orienter',
+    !!build && !line && 'R : orienter',
     "G / clic molette : changer d'outil",
     'Échap : quitter',
   ];

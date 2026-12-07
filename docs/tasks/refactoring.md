@@ -120,7 +120,10 @@ travaillent de façon cadrée.
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
    `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par
    `RapidFire` ; armes, munitions et postes d'équipage des engins, magasins des
-   recettes et `crewPostOf` ; service payant, par composants et tables). Les plus nombreuses restantes,
+   recettes et `crewPostOf` ; service payant, par composants et tables ; comportement en
+   foule des insectes, par la partie `crowd` de leur recette ; murs, appâts et rubans, par
+   les traits de leur recette). Le directeur des vagues
+   nomme encore des espèces pour sa composition (`wave-preparation.rules.ts`). Les plus nombreuses restantes,
    `kind === 'enemy'`/`'player'` des corps qui marchent, touchent la file du purgatoire : elles
    se font avec des tags et se vérifient en jouant. Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
    `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore `Untyped` :

@@ -16,8 +16,29 @@ export interface WalkerTraits {
   /** Lanes a pack walks side by side in (display and hits only). */
   lanes: number;
 }
-/** An insect species: the statistics copied onto each enemy, and its walker traits if it walks. */
+/** How an insect behaves in a crowd, when it differs from a lone insect. */
+export interface CrowdTraits {
+  /**
+   * Moves in a tight flock: grouped by route, displaced by its flock, never pushing its
+   * neighbours aside; a shell hits it as a sphere of this radius (in its body sizes).
+   */
+  flock?: { readonly hitRadius: number };
+  /**
+   * The director draws it by swarms of this many: always on offer, never spread apart by its
+   * neighbours, too many for each kill to be announced.
+   */
+  swarm?: number;
+  /** Dodges erratically along its route, never pushing its neighbours aside. */
+  dodges?: true;
+  /** How much larger it looks to a proximity fuse (1 when absent). */
+  fuseReach?: number;
+}
+/**
+ * An insect species: the statistics copied onto each enemy, its walker traits if it walks,
+ * and its crowd traits.
+ */
 export interface SpeciesRecipe {
   species: SpeciesStats;
   walker?: WalkerTraits;
+  crowd?: CrowdTraits;
 }

@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { isTurret, turretSpec } from '../../catalog/turrets.ts';
 import { seatName } from '../../mechanics/seating/seat-names.rules.ts';
 import { ArrivalSignals } from '../../mechanics/magazine/reserve-feedback.rules.ts';
 import type { EnemyFrame, FallingCorpse } from '../../mechanics/swarm/client/enemy.frame.ts';
@@ -373,11 +374,12 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ) {
         // Gatling: rounds are released one by one by the frame loop at the
         // weapon's cadence, under one continuous sound loop (no sound per round).
+        const burst = isTurret(effect.turret) && turretSpec(effect.turret).exactCadence;
         if (
-          effect.turret !== 'gatling' ||
+          !burst ||
           !ctx.groundDefenseUI.turrets.noteBurst(effect.sentry, effect.shots, effect.target)
         )
-          ctx.sentryShotVisual(effect.sentry, effect.target, effect.p, effect.turret === 'gatling');
+          ctx.sentryShotVisual(effect.sentry, effect.target, effect.p, burst);
       }
       if (effect.kind === 'blast') {
         ctx.combatEffects.blast(

@@ -8,6 +8,7 @@
 //  - every collision volume of the room (walls, furniture, fans, built
 //    structures): wireframe edges over faintly tinted boxes.
 // The server stays authoritative (labCommand 'place' / 'clear-dummies').
+import { isTurret } from '../../catalog/turrets.ts';
 import type * as THREE from 'three/webgpu';
 import { DEBUG_ENEMY_TYPES } from '../../mechanics/waves/debug-enemies.rules.ts';
 import type { DebugEnemyKind } from '../../mechanics/waves/waves.rules.ts';
@@ -393,7 +394,7 @@ export class DebugTools {
     }
     for (const structure of list) {
       if (!structure.position) continue;
-      const sentry = structure.kind === 'sentry' || structure.kind === 'gatling',
+      const sentry = isTurret(structure.kind),
         radius = sentry ? this.options.sentryRange : structure.radius || 0,
         color = sentry ? 0xff8a3d : 0xe9d487,
         y = structure.y || 0;

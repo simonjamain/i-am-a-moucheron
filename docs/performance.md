@@ -67,7 +67,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 ## Nuées
 
 - `src/mechanics/waves/waves.rules.ts` calcule la position des moucherons directement depuis
-  identifiant, route et temps (`midgeDisplacement`), sans voisinage de groupe ;
+  identifiant, route et temps (`flockDisplacement`), sans voisinage de groupe ;
   les autres espèces gardent la grille de voisinage.
 - Les espèces sont dessinées en lots instanciés (`midge-batch.view.ts`,
   `flyer-batch.ts`, `walker-batch.ts`) avec des proxies logiques légers ; les

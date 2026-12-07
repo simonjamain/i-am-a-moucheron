@@ -53,4 +53,6 @@ export interface BuildableRecipe {
   /** Width of a traced strip (tape), in office metres. */
   readonly width?: number;
   readonly bait?: Bait;
+  /** Holds the small walkers that cross it a moment and slows the others. */
+  readonly sticky?: true;
 }

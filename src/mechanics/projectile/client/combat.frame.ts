@@ -28,6 +28,7 @@ import type {
 } from '../../heavy-gun/heavy-sim.system.ts';
 import { HEAVY } from '../../magazine/armament.rules.ts';
 import { INSECT_SCALE } from '../../../common/scale.ts';
+import { crowdOf } from '../../../catalog/species.ts';
 import { MAP } from '../../../common/scale.ts';
 import { RAPID_DCA_DAMAGE } from '../../../catalog/fixed-flak.ts';
 import * as THREE from 'three/webgpu';
@@ -216,7 +217,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
       ctx.localKills.add(enemy);
       ctx.fallEnemy(enemy);
       ctx.sound.play('confirm', point, { ref: 10, cooldown: 0.06, key: 'kill' });
-      if (profile.type !== 'midge') ctx.notify(profile.name + ' intercepté', 0.7);
+      if (!crowdOf(profile.type).swarm) ctx.notify(profile.name + ' intercepté', 0.7);
     } else ctx.sound.play('ricochet', point, { ref: 10 });
   }
   function remoteShotCount(

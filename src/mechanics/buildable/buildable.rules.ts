@@ -19,6 +19,7 @@ export interface GroundBuild {
   readonly blocksWalkers: boolean;
   readonly airdrop?: AirdropOffer;
   readonly bait?: Bait;
+  readonly sticky: boolean;
   /** Price of a point construction. */
   readonly cost?: number;
   /** The structures it makes, before their height is set. */
@@ -77,6 +78,7 @@ export function groundBuildOf(kind: string, recipe: BuildableRecipe): GroundBuil
     blocksWalkers,
     airdrop,
     bait: recipe.bait,
+    sticky: !!recipe.sticky,
     cost: recipe.cost,
     make: (start, end, id, angle) =>
       traced

@@ -178,7 +178,7 @@ export function damageBarricade(
 ): number | null {
   if (!Number.isFinite(damage) || damage <= 0) throw Error('Dégâts invalides.');
   const entity = indexOf(structureIndexes, world).get(id);
-  if (entity === undefined || Structure.get(entity)!.kind !== 'barricade') return null;
+  if (entity === undefined || !blocksWalkers(Structure.get(entity)!.kind)) return null;
   const hp = Durability.hp.get(entity);
   if (hp <= 0) return null;
   const left = Math.max(0, hp - damage);

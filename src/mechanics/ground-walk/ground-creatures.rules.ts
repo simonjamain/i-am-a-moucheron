@@ -8,7 +8,7 @@ import { enemyRoutePosition } from '../waves/routes.rules.ts';
 import { WALKER_TRAITS } from '../../catalog/species.ts';
 import { feedingPoint, groundGoal } from '../buildable/ground-defense.rules.ts';
 import type { GroundStructure } from '../buildable/ground-defense.rules.ts';
-import { groundBuild } from '../../catalog/ground-builds.ts';
+import { blocksWalkers, groundBuild } from '../../catalog/ground-builds.ts';
 import type { GroundFlow, GroundPoint } from './ground-navigation.rules.ts';
 import type { WaveEnemy } from '../waves/waves.rules.ts';
 import {
@@ -126,7 +126,7 @@ function closestWall(
 ): { item: Segment; distance: number } | undefined {
   return (
     structures.filter(
-      (structure) => structure.kind === 'barricade' && structure.hp! > 0,
+      (structure) => blocksWalkers(structure.kind) && structure.hp! > 0,
     ) as Segment[]
   )
     .map((wall) => ({ item: wall, distance: distanceToSegment(point, wall.a, wall.b) }))
@@ -148,8 +148,8 @@ export function advanceGroundWalker(
   const speed = enemy.travelSpeed ?? enemy.speedMps;
   if (!Number.isFinite(speed) || speed <= 0) throw Error('Invalid ground speed');
   const structures = world.structures;
-  const baits = structures.filter((structure) => structure.kind === 'sugar') as Bait[];
-  const tapes = structures.filter((structure) => structure.kind === 'sticky') as Tape[];
+  const baits = structures.filter((structure) => groundBuild(structure.kind)?.bait) as Bait[];
+  const tapes = structures.filter((structure) => groundBuild(structure.kind)?.sticky) as Tape[];
   const size = WALKER_TRAITS[enemy.type]?.body;
   if (!size) throw Error('Unsupported ground species');
   let remaining = deltaSeconds;

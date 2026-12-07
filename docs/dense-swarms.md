@@ -15,8 +15,8 @@ Le réglage de population de la salle (`scaleRoster`, `src/common/balance.ts`) a
 réduit l'effectif en le répartissant sur toute la composition.
 
 `wavePlan()` (`src/mechanics/waves/waves.rules.ts`) est un générateur déterministe de repli, utilisé quand
-aucun roster n'a encore été reçu ; il multiplie chaque moucheron source par
-`MIDGE_SWARM_MULTIPLIER` (5). `debugSwarmRoster()` construit des nuées exactes pour les
+aucun roster n'a encore été reçu ; il multiplie chaque tirage d'une espèce en essaim par la
+taille d'essaim de sa recette (`crowd.swarm`, 5 pour le moucheron). `debugSwarmRoster()` construit des nuées exactes pour les
 tests.
 
 ## Trajets
@@ -38,7 +38,7 @@ jeu absolu, sans historique d'images : tous les clients, y compris ceux qui arri
 en retard, voient la même nuée sans serveur temps réel dédié.
 
 - **Moucherons** (et bébés araignées) : décalage procédural autour de la route, tiré de
-  l'identifiant et de `routeSeed` (`midgeDisplacement`), avec une petite oscillation
+  l'identifiant et de `routeSeed` (`flockDisplacement`), avec une petite oscillation
   temporelle et une enveloppe qui s'annule à l'entrée et à l'arrivée. L'étendue dépend
   de la taille du groupe (`swarmSpread`, bornée à 20 fois le rayon de base en vol,
   8 au sol), pas l'agitation individuelle. Aucun moucheron ne dépend de ses voisins :

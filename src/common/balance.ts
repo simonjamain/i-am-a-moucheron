@@ -1,4 +1,4 @@
-import { assignMidgeSwarmSizes } from '../mechanics/waves/waves.rules.ts';
+import { assignFlockSizes } from '../mechanics/waves/waves.rules.ts';
 import type { WaveEnemy } from '../mechanics/waves/waves.rules.ts';
 
 /** One tunable room setting: its form label, validation grid and default value. */
@@ -174,7 +174,7 @@ export function scaleRoster<E extends WaveEnemy>(
       travelSpeed: source.travelSpeed * balance.enemySpeed,
     };
   });
-  return { budget: plan.budget, roster: assignMidgeSwarmSizes(roster) };
+  return { budget: plan.budget, roster: assignFlockSizes(roster) };
 }
 export function retimeRoster(roster: readonly WaveEnemy[], time: number, ratio: number): void {
   for (const enemy of roster) {
