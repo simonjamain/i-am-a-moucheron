@@ -6,11 +6,12 @@
 //  - « live » (ennemi réel): normal HP, speed and route to the bin. Walkers
 //    path-find from the floor below the aimed point; flyers fly straight to the
 //    nearest point of a vent's usual corridor, then follow it (routes.js).
+import { enemySizeFactor } from '../../catalog/species.ts';
 import { ENEMY_TYPES, assignFlockSizes, enemyTravelSpeed } from './waves.rules.ts';
 import { routeDuration } from './routes.rules.ts';
 import type { DebugEnemyKind, WaveEnemy } from './waves.rules.ts';
 import { GROUND_BOUNDS } from '../ground-walk/ground-navigation.rules.ts';
-import { GROUND_FOOT_DEPTH, INSECT_SCALE, enemySizeFactor } from '../../common/scale.ts';
+import { GROUND_FOOT_DEPTH, INSECT_SCALE } from '../../common/scale.ts';
 import type { EnemyType, Vec3 } from '../../common/types.ts';
 import { clamp } from '../../engine/clamp.ts';
 

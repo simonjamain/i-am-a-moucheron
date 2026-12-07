@@ -10,6 +10,10 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const FLYING_CASTOR = {
   ...REFERENCE_AIRFRAME,
   name: 'Castor volant',
+  // How its crew posts' forms name them.
+  paperwork: {
+    roles: { pilot: 'pilote du Castor volant', passenger: 'passager du Castor volant' },
+  },
   // Flying Castor: the cockpit in the nose; one cabin for the three passengers.
   posts: [
     seatPost('pilot', [0, 1, -2.2], 1.1, ['meshy-flying-castor-body'], 0.9),

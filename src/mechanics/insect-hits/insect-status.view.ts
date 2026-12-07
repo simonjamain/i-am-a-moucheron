@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import { enemySizeFactor } from '../../common/scale.ts';
+import { enemySizeFactor } from '../../catalog/species.ts';
 import type { Three } from '../../common/types.ts';
 
 type BasicMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;

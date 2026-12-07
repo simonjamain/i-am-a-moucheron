@@ -16,35 +16,38 @@ Domaine partagé (serveur et client) :
      correction rare ; la puissance est calculée, jamais saisie
      ([équilibrage](progression.md#unité-commune)) ;
    - `walker` pour un marcheur : gabarit (`body`), dégâts contre une barricade
-     (`attackDamage`), files côte à côte (`lanes`).
+     (`attackDamage`), files côte à côte (`lanes`) ;
+   - `crowd` pour un comportement de foule : nuée (`flock`), essaim (`swarm`), esquives
+     (`dodges`), portée apparente pour une fusée (`fuseReach`) ;
+   - `symbol` sur la prévision de vague, `sizeFactor` (taille du modèle et de la zone de tir),
+     `material` s'il n'est pas en chair (`flesh`).
 2. `src/mechanics/waves/waves.rules.ts` — vague d'apparition dans `ENEMY_UNLOCK_WAVE` (ordre des clés = ordre
    de tirage) ; coût du directeur historique dans `LEGACY_COST`. `EnemyType` est dérivé des
    clés de `SPECIES_RECIPES` (réexporté par `src/common/types.ts`) : rien à recopier. Lancer `npm run typecheck` et compléter
    chaque table `Record<EnemyType, …>` que `tsc` signale.
-3. `src/common/scale.ts` — facteur de taille dans `ENEMY_SIZE_FACTORS` (rendu et collisions).
-4. `src/mechanics/waves/server/wave-preparation.rules.ts` — taille de meute dans `PACKS` (espèce tirée).
+3. `src/mechanics/waves/server/wave-preparation.rules.ts` — taille de meute dans `PACKS` (espèce tirée).
 
 Rendu et interface :
 
-5. Modèle : `src/elements/creatures/<espèce>/client/<espèce>.view.ts` (+ `<espèce>.data.ts`
+4. Modèle : `src/elements/creatures/<espèce>/client/<espèce>.view.ts` (+ `<espèce>.data.ts`
    généré), puis entrée dans
    `WALKERS` (`src/catalog/client/walker-batch.ts`) ou `FLYERS` (`src/catalog/client/flyer-batch.ts`).
-6. `src/mechanics/waves/wave-forecast.view.ts` — symbole dans `speciesSymbols` ;
-   `src/mechanics/waves/debug-enemies.rules.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
-7. Vérifier les cas particuliers par nom d'espèce : `grep -n "'midge'\|'spiderling'" src server`.
-8. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
+5. `src/mechanics/waves/debug-enemies.rules.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
+6. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
 
 ## Nouveau véhicule
 
-Les règles de véhicule sont encore réparties par type (`type === 'flaktruck'`) ;
-la garde vérifie les tables, pas les cas particuliers. Partir d'un véhicule
-proche et chercher son identifiant : `grep -rn "'castor'" src server`.
+Ce qui distingue un engin vient de sa recette ; restent par type quelques textes (compte
+des munitions du HUD, `contracts.rules.ts`), des tables du catalogue (`src/catalog/`) et
+des mesures générées (`aircraft-geometry.data.ts`, `vehicle-anchors.data.ts`). Partir
+d'un véhicule proche et chercher son identifiant : `grep -rn "'castor'" src`.
 `VehicleType` (`src/catalog/vehicles.ts`) est dérivé des clés de `VEHICLES` : une table
 TypeScript `Record<VehicleType, …>` signale donc à `tsc` chaque entrée manquante,
 sans liste de types à recopier ailleurs.
 
 1. Sa recette, `src/elements/vehicles/<engin>/<engin>.recipe.ts` (`name`, `seats`,
-   dimensions, vol ou roulage, échelle, place de stationnement, magasins, postes d'équipage,
+   dimensions, vol ou roulage (`helicopter` : la cellule d'un hélicoptère), échelle, place de
+   stationnement, magasins, armes montées (`guns`), postes d'équipage, livrée, matériau,
    caméra de poursuite ; champs décrits par
    `VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`, vérifiés par
    `satisfies`), inscrite dans `VEHICLES` (`src/catalog/vehicles.ts`). Un nouveau poste
@@ -52,8 +55,9 @@ sans liste de types à recopier ailleurs.
 2. Son offre en boutique dans la même recette (`shop` : prix, description, hausse par exemplaire,
    plafond ; nom de la recette sauf `shop.name`). `SHOP` (`src/catalog/shop.ts`) la reprend,
    dans la colonne Aéronefs ou Véhicules au sol selon `ground`.
-3. `src/mechanics/paperwork/client/contracts.rules.ts` — contrats d'embarquement de chaque siège (`contractKey`,
-   tableau des rôles pour les sièges spécifiques).
+3. Formulaires d'embarquement : ceux du mitrailleur par défaut ; des formulaires propres à ses
+   postes avec `paperwork` dans sa recette (rôle signé par siège, paragraphe final), que
+   `src/mechanics/paperwork/client/contracts.rules.ts` décline.
 4. Armes et réserves : magasins de l'engin dans sa recette (`magazines`, que le typage rend
    obligatoire ; constructeurs dans `src/mechanics/magazine/magazine.components.ts`) ; `src/mechanics/magazine/armament.rules.ts` (nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
    `src/mechanics/heavy-gun/ordnance.components.ts`.

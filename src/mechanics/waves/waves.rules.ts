@@ -1,7 +1,7 @@
-import { MAP, INSECT_SCALE, enemySizeFactor, GROUND_FOOT_DEPTH } from '../../common/scale.ts';
+import { MAP, INSECT_SCALE, GROUND_FOOT_DEPTH } from '../../common/scale.ts';
 import type { Balance } from '../../common/balance.ts';
 import { powerTable } from '../swarm/enemy-power.rules.ts';
-import { SPECIES_RECIPES, WALKER_TRAITS, crowdOf } from '../../catalog/species.ts';
+import { SPECIES_RECIPES, WALKER_TRAITS, crowdOf, enemySizeFactor } from '../../catalog/species.ts';
 import type { SpeciesType } from '../../catalog/species.ts';
 import { enemyRoutePosition, routeDuration } from './routes.rules.ts';
 import type { RouteEnemy } from './routes.rules.ts';

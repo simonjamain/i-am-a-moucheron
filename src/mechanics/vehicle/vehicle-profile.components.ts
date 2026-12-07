@@ -3,6 +3,7 @@ import type { ShopOffer } from '../shop/shop.components.ts';
 import type { Magazine } from '../magazine/magazine.components.ts';
 import type { VehicleGunsSpec } from '../machine-gun/vehicle-guns.components.ts';
 import type { MaterialId } from '../projectile/materials.rules.ts';
+import type { CrewPaperwork } from '../paperwork/paperwork.components.ts';
 import type { Livery } from './livery.components.ts';
 import type { HeliGeometry } from '../rotor/rotorcraft.components.ts';
 import type { SeatPost } from '../seating/seat-posts.rules.ts';
@@ -48,6 +49,8 @@ export interface VehicleProfile extends FlightProfile {
   magazines: Readonly<Record<string, Magazine>>;
   /** What its crew seats change from the defaults of their seat (src/mechanics/turret/crew-post.components.ts). */
   crewPosts?: Readonly<Partial<Record<SeatName, Partial<CrewPost>>>>;
+  /** How its crew posts' forms name them, when they have their own. */
+  paperwork?: CrewPaperwork;
   /** Its paint and name plates, when not the defaults. */
   livery?: Livery;
   /** What a round hits on it (`hull` when absent). */

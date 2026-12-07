@@ -4,6 +4,7 @@
 // forces, see physics-debug.ts). Each button remembers its state in this browser.
 // In debug mode, the tools of debug-tools.ts are built here and drawn every frame too.
 import * as THREE from 'three/webgpu';
+import { SPECIES_SYMBOLS } from '../../catalog/species.ts';
 import type { Three } from '../../common/types.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { createOffice, OfficeCollider } from '../../world/office/office.view.ts';
@@ -17,7 +18,6 @@ import type { RoomAction } from '../../engine/net/room-command.ts';
 import type { EnemyType } from '../../common/types.ts';
 import { ENEMY_TYPES } from '../../mechanics/waves/waves.rules.ts';
 import { SENTRY } from '../../elements/defenses/sentry/sentry.recipe.ts';
-import { speciesSymbols } from '../../mechanics/waves/wave-forecast.view.ts';
 import { MAP } from '../../common/scale.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
 
@@ -72,7 +72,7 @@ export function createDebugViews(ctx: DebugViewsContext) {
     grounded: Object.fromEntries(
       Object.entries(ENEMY_TYPES).map(([type, enemy]) => [type, !!enemy.ground]),
     ) as Record<EnemyType, boolean>,
-    symbols: speciesSymbols,
+    symbols: SPECIES_SYMBOLS,
     sentryRange: SENTRY.range,
   });
   const physicsOverlay = new PhysicsOverlay(ctx.THREE, ctx.scene);

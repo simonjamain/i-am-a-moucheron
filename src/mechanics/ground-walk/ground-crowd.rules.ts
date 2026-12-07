@@ -1,4 +1,5 @@
-import { INSECT_SCALE, enemySizeFactor } from '../../common/scale.ts';
+import { enemySizeFactor } from '../../catalog/species.ts';
+import { INSECT_SCALE } from '../../common/scale.ts';
 import { Walk, WalkPose, advanceGroundWalker } from './ground-creatures.rules.ts';
 import type { GroundEnemy, GroundWorld } from './ground-creatures.rules.ts';
 import type { Vec2 } from '../../common/types.ts';

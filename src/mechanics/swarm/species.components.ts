@@ -42,6 +42,10 @@ export interface SpeciesRecipe {
   species: SpeciesStats;
   walker?: WalkerTraits;
   crowd?: CrowdTraits;
+  /** Its symbol on the wave forecast. */
+  symbol: string;
+  /** Size of its model and hit volume in the office, relative to the others' statistics. */
+  sizeFactor: number;
   /** What a round hits on it (`flesh` when absent). */
   material?: MaterialId;
 }

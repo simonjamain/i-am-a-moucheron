@@ -63,7 +63,7 @@ sans pattes ni ailes, testé comme la sphère ou la capsule qui le contient (`ca
 sphère. La phase de marche des terrestres avance avec la distance parcourue : les
 pieds restent plantés quelle que soit la vitesse reçue du serveur.
 
-**Tailles.** `ENEMY_SIZE_FACTORS` (`src/common/scale.ts`, lu par `enemySizeFactor()`) agrandit
+**Tailles.** Le `sizeFactor` de chaque recette (lu par `enemySizeFactor()`, `src/catalog/species.ts`) agrandit
 d'un même rapport le modèle, sa zone de tir et le rayon de collision des armes lourdes,
 identiques pour tous les joueurs ; PV, puissance et vitesse n'en dépendent pas. Ce sont
 des choix de lisibilité, pas des proportions biologiques. Au repos, ailes et pattes

@@ -12,4 +12,8 @@ export const SPIDERLING = Object.freeze({
   },
   walker: { body: 'small', lanes: 8 },
   crowd: { flock: { hitRadius: 1.2 } },
+  // Its symbol on the wave forecast.
+  symbol: '🕷',
+  // Office presentation and hit geometry factor (wave budget and HP stay independent).
+  sizeFactor: 5,
 } satisfies SpeciesRecipe);

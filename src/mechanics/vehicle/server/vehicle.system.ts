@@ -1,5 +1,6 @@
 // The room's vehicles on the server, as systems of its step (src/app/server/room-schedule.ts).
-import { MAP, enemySizeFactor } from '../../../common/scale.ts';
+import { enemySizeFactor } from '../../../catalog/species.ts';
+import { MAP } from '../../../common/scale.ts';
 import { EcsVehicleHost, isHostedVehicle, unhostVehicle } from './parked-vehicles.system.ts';
 import { collisionDamage } from '../../supply-point/vehicle-care.rules.ts';
 import { layoutSolids } from '../../../world/office/office-layouts.rules.ts';

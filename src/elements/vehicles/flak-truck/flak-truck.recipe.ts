@@ -4,6 +4,10 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 
 export const FLAK_TRUCK = {
   name: 'Anti-air mobile',
+  // How its crew posts' forms name them.
+  paperwork: {
+    roles: { pilot: 'conducteur de DCA mobile', cannon: 'tireur de DCA mobile' },
+  },
   // D2 anti-air truck: the cab, and the gun on its trailer.
   posts: [
     seatPost('pilot', [0, 0.9, -3], 0.8, ['meshy-flaktruck-body'], 0.9),

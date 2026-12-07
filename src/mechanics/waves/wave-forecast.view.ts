@@ -1,3 +1,4 @@
+import { SPECIES_SYMBOLS } from '../../catalog/species.ts';
 import { blocksWalkers } from '../../catalog/ground-builds.ts';
 import { PORTALS, portalExit } from './routes.rules.ts';
 import { activeLayout } from '../../world/office/office-layouts.rules.ts';
@@ -21,17 +22,6 @@ export interface ForecastSnapshot {
 }
 export type TextLabel = (text: string, color?: string, scale?: number) => THREE.Object3D;
 
-export const speciesSymbols: Readonly<Record<EnemyType, string>> = {
-  ant: '🐜',
-  roach: '🪳',
-  rat: '🐀',
-  spider: '🕷',
-  spiderling: '🕷',
-  midge: '🪰',
-  guard: '🐝',
-  brute: '🪲🛡',
-  mosquito: '🦟',
-};
 export const entranceLabel = (group: { ground?: boolean; portalIndex: number }): string =>
   (group.ground ? 'S' : 'A') + (group.portalIndex + 1);
 
@@ -136,7 +126,7 @@ export class WaveForecastScene {
     for (const group of groups) {
       const id = entranceLabel(group);
       if (!portals.has(id)) portals.set(id, { group, symbols: new Set() });
-      portals.get(id)!.symbols.add(speciesSymbols[group.type]);
+      portals.get(id)!.symbols.add(SPECIES_SYMBOLS[group.type]);
     }
     this.entrances = [];
     for (const [id, { group, symbols }] of portals) {

@@ -16,8 +16,8 @@
 //   equipment                   [{ x, y, z }] ground equipment (proximity fuse)
 //   guidance(projectile)        missile direction, or null when not guided
 //   missileLost(projectile)     true when the launching helicopter is gone
-import { MAP, enemySizeFactor, INSECT_SCALE } from '../../common/scale.ts';
-import { crowdOf } from '../../catalog/species.ts';
+import { MAP, INSECT_SCALE } from '../../common/scale.ts';
+import { crowdOf, enemySizeFactor } from '../../catalog/species.ts';
 import { AP_PIERCE_KEEP, HEAVY, HEAVY_BY_NAME, heavyDamage } from '../magazine/armament.rules.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { integrateOrdnance, segmentSphere } from './ordnance.components.ts';

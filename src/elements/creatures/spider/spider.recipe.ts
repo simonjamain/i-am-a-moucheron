@@ -11,4 +11,8 @@ export const SPIDER = Object.freeze({
     onDeath: { spawn: 'spiderling', count: 100 },
   },
   walker: { body: 'medium', attackDamage: 10, lanes: 2 },
+  // Its symbol on the wave forecast.
+  symbol: '🕷',
+  // Office presentation and hit geometry factor (wave budget and HP stay independent).
+  sizeFactor: 6,
 } satisfies SpeciesRecipe);

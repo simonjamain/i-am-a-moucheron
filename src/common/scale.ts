@@ -1,5 +1,3 @@
-import type { EnemyType } from './types.ts';
-
 export interface MapScale {
   readonly numerator: number;
   readonly denominator: number;
@@ -42,22 +40,6 @@ export const HUMAN_SCALE = MAP.metres(PERSON_HEIGHT / HUMANOID_UNITS);
  * world (issue #135 halved it; the purgatory's 0.24 units for a 2.46-unit person).
  */
 export const WALKER_RADIUS = (0.24 * PERSON_HEIGHT) / HUMANOID_UNITS;
-export const MIDGE_SIZE_FACTOR = 1.35 * 1.5 * 3;
-// Office presentation/hit geometry factors. Keep wave budget/HP independent.
-export const ENEMY_SIZE_FACTORS: Readonly<Record<EnemyType, number>> = Object.freeze({
-  ant: 6,
-  roach: 8,
-  midge: MIDGE_SIZE_FACTOR,
-  // Bee, beetle and mosquito: set from their in-game height (Meshy models at
-  // rest, wings included): 15, 17 and 12 mm in the office (version 318).
-  guard: 5.265,
-  brute: 3.559,
-  mosquito: 7.368,
-  rat: 8,
-  spider: 6,
-  spiderling: 5,
-});
-export const enemySizeFactor = (type: string): number => ENEMY_SIZE_FACTORS[type as EnemyType] ?? 1;
 export const GROUND_LEGS = Object.freeze({ y: -0.25, length: 0.65, thickness: 0.035, tilt: 0.3 });
 export const GROUND_FOOT_DEPTH =
   -GROUND_LEGS.y +
