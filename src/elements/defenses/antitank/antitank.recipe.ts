@@ -7,6 +7,9 @@ export const ANTITANK = Object.freeze({
   cost: 14,
   hp: 180,
   ammo: 50,
+  rounds: 'shells' as const,
+  // Taken nearly level: it fires at the ground.
+  post: { startPitch: 0.05 },
   interval: 1.8,
   // Server shell (HEAVY.antitank): faster and harder-hitting than the tank HE
   // shell, with a much smaller blast.

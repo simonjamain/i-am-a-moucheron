@@ -9,5 +9,6 @@ export const RAPID_FLAK = {
   clearance: 2.6,
   height: 3.4,
   rounds: 'bullets' as const,
+  post: { startPitch: 0.2 },
   reach: { entryMetres: 3, accessMetres: 3.4 },
 };

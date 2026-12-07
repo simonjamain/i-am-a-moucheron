@@ -105,8 +105,8 @@ travaillent de façon cadrée.
      `.entities.ts`, `.frame.ts`, `.sound.ts`, `.worker.ts` ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
-     qui remplace les tables par type (fait : l'aide des commandes et les panneaux des engins ;
-     reste `station-panels.hud.ts`) ;
+     qui remplace les tables par type (fait : aide des commandes et panneaux des engins et des
+     postes fixes) ;
    - les recettes des éléments remplacent les tables de contenu (`VEHICLES`,
      `GROUND_BUILDS`) ;
    - les trois dossiers qui choisissent encore par type (`src/vehicles/`, `src/defenses/`,
@@ -148,7 +148,7 @@ src/mechanics/
     client/  wheels.input.ts  wheels.hud.ts  wheels.view.ts (running-gear.ts)
   seating/         Castor et canon antichar : un poste manœuvré est un siège
     seating.components.ts  seating.commands.ts  seat-exchange.system.ts
-    client/  seating.input.ts  seating.hud.ts (boarding.frame.ts, manned-posts.hud.ts)
+    client/  seating.input.ts  seating.hud.ts (boarding.frame.ts)
   turret/          canon antichar, char, D2, DCA (manned-gun.rules.ts, post-aim.frame.ts)
   machine-gun/     Castor, chasseurs, char (magazine.components.ts, gunfire.frame.ts)
   heavy-gun/       canon antichar, char, D2, H2, bombes (HEAVY, ordnance.ts, heavy-sim.system.ts)

@@ -7,6 +7,7 @@ export const HEAVY_FLAK = {
   clearance: 4,
   height: 4.5,
   rounds: 'shells' as const,
+  post: { startPitch: 0.2, fuse: 'proximity' as const },
   // The heavy gun's crew circle stands outside its swept barrel (office/sortie.ts).
   reach: { entryMetres: 4.5, accessMetres: 5.2 },
 };

@@ -1,5 +1,5 @@
 import { MOBILE_FUSE } from '../../mechanics/turret/mobile-flak.rules.ts';
-import { stationPanel } from '../../mechanics/manned-gun/client/station-panels.hud.ts';
+import { stationPanel } from '../../mechanics/manned-gun/client/manned-gun.hud.ts';
 import { vehiclePanel } from '../../mechanics/vehicle/client/vehicle.hud.ts';
 import type { Shell } from '../../mechanics/magazine/armament.rules.ts';
 

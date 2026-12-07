@@ -3,6 +3,7 @@ import { formatDistance } from '../../common/units.ts';
 import { vehicleMaxHP } from '../../catalog/vehicles.ts';
 import { vehicleHints } from '../../mechanics/vehicle/client/vehicle.hud.ts';
 import { BUILD } from '../../mechanics/builder/client/builder.hud.ts';
+import { mannedGunHints } from '../../mechanics/manned-gun/client/manned-gun.hud.ts';
 import { GROUND_EXIT, type HintItem } from '../../mechanics/seating/client/seating.hud.ts';
 
 /** Ammunition stocks read by the HUD (absent kinds are not carried). */
@@ -44,12 +45,6 @@ export interface ControlHintContext {
 // that client.ts really routes for the current role, seat, station or tool.
 const LINE_TOOLS = ['barricade', 'sticky'];
 const ORIENTED_TOOLS = ['sugar'];
-const STATIONS: Readonly<Record<string, readonly string[]>> = {
-  dca: ['Clic : obus', 'Maj/Ctrl, [ ] ou molette : fusée'],
-  dcaRapid: ['Clic : balles'],
-  dcaHeavy: ['Clic : obus', 'Molette : proximité'],
-  antitank: ['Clic : obus anti-matériel'],
-};
 
 function buildingHints({
   mode = 'barricade',
@@ -113,13 +108,7 @@ export function controlHintItems({
     : ['Tab : vague', 'N : banque', 'Échap : curseur'];
   build = build && !heaven;
   let items: HintItem[];
-  if (station)
-    items = [
-      'Souris : viser',
-      ...(STATIONS[station] || STATIONS.dca),
-      'Clic droit : zoom',
-      GROUND_EXIT,
-    ];
+  if (station) items = [...mannedGunHints(station), 'Clic droit : zoom', GROUND_EXIT];
   else if (vehicle) items = vehicleHints(vehicle, seat, build);
   else if (dead)
     items = [
