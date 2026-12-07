@@ -134,7 +134,7 @@ export function createOrdnance({
     weapon,
     vehicle: vehicle.id,
     sequence: vehicle.supplies.sequence,
-    proximity: weapon === 'proximity' ? clampProximity(vehicle.proximity ?? 5) : undefined,
+    proximity: profile.proximity ? clampProximity(vehicle.proximity ?? 5) : undefined,
     radiusFactor: magazine(vehicle.type, weapon)?.blastFactor ?? 1,
     shooter,
     occupation: vehicle.copilot === shooter ? vehicle.missileOccupation : undefined,

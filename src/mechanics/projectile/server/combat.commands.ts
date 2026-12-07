@@ -13,7 +13,7 @@ import { crewOf, occupantOf, playerById } from '../../player/server/room-players
 import { has, type Entity } from '../../../engine/ecs/ecs.ts';
 import type { Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
-import { HEAVY, availableShell, canUseWeapon, gunOf } from '../../magazine/armament.rules.ts';
+import { HEAVY, HEAVY_BY_NAME, availableShell, canUseWeapon, gunOf } from '../../magazine/armament.rules.ts';
 import { PROJECTILES } from '../projectiles.rules.ts';
 import { RAPID_DCA_DAMAGE, isFixedDca } from '../../../catalog/fixed-flak.ts';
 import { ammoCapacity } from '../../magazine/logistics.rules.ts';
@@ -104,7 +104,7 @@ export const combatMethods = {
     const direction = body.direction || [0, 0, -1];
     requireGame(isVector(direction) && Math.hypot(...direction) > 0.5, 'Visée invalide.', 400);
     if (selected === 'rocket') vehicle.arm({ rocketSide: -(vehicle.armament.rocketSide || -1) });
-    if (selected === 'proximity') vehicle.arm({ proximity: clampProximity(body.proximity) });
+    if (HEAVY_BY_NAME[selected]?.proximity) vehicle.arm({ proximity: clampProximity(body.proximity) });
     vehicle.supplies.ammo[selected]--;
     vehicle.supplies.revision++;
     vehicle.arm({ lastHeavy: { ...vehicle.armament.lastHeavy, [lane]: this.now() } });

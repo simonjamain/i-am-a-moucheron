@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { firesBullets } from '../../../catalog/fixed-flak.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { AircraftFire } from '../aircraft-fire.rules.ts';
@@ -186,7 +187,7 @@ export function createGunfire(ctx: GunfireContext) {
           ? ctx.velocity
           : new THREE.Vector3().fromArray(ctx.localPlayer.vehicle.state.v),
       );
-    const shot = ctx.id + (launch?.weapon === 'dcaRapid' ? ':rapid:' : ':') + ++ctx.shotSequence;
+    const shot = ctx.id + (firesBullets(launch?.weapon) ? ':rapid:' : ':') + ++ctx.shotSequence;
     ctx.trails.push({
       tracer,
       velocity,
