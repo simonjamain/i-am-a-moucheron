@@ -1,7 +1,8 @@
 import { MODEL_DATA as TANK } from '../tank.data.ts';
 import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
-import { AXLE_PARTS } from '../tank-gear.view.ts';
-import { prepareBelts, prepareSuspension } from '../track-suspension.view.ts';
+import { AXLE_PARTS, TRACK_HALF } from '../tank-gear.view.ts';
+import { prepareBelts, prepareSuspension, updateSuspension } from '../track-suspension.view.ts';
+import type { SolidProbe } from '../../../../engine/physics/solid-query.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
 
@@ -28,11 +29,13 @@ export function makeTankModel(THREE: Three, scene: THREE.Object3D): THREE.Group 
   // Deformable tracks: own, finely cut belt geometry, and wheels that ride the terrain.
   const tracks = [nodes.trackL, nodes.trackR];
   prepareBelts(THREE, tracks);
+  const suspension = prepareSuspension(nodes, AXLE_PARTS);
   model.userData = {
     preserveTexture: true,
     runningGear: gear,
-    tracks,
-    suspension: prepareSuspension(nodes, AXLE_PARTS),
+    // The tracks and road wheels follow the terrain under them.
+    rideTerrain: (solids: SolidProbe | null, deltaSeconds: number) =>
+      updateSuspension(model, suspension, tracks, solids, TRACK_HALF, deltaSeconds),
     turrets: [main, top],
     pilotMuzzles: anchors.hullGun,
     prop: new THREE.Object3D(),

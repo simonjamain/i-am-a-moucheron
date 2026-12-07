@@ -1,6 +1,6 @@
 // The room's vehicles as entities of a client ECS world (docs/ecs.md): one entity per vehicle
 // of the snapshot, with its model and what its model has (rotors, propellers, wheels…) as
-// components. Every vehicle has its rig in the world's Rapier world (src/vehicles/ecs-vehicles.ts):
+// components. Every vehicle has its rig in the world's Rapier world (src/mechanics/vehicle/vehicle-physics.system.ts):
 // the one this client pilots is owned by this side and simulated (`drive`); every other one
 // follows the pose it receives (`Follower`) as a kinematic body the driven one collides with.
 import { Model } from '../../../engine/render/model-component.ts';
@@ -24,7 +24,6 @@ import {
   Rig,
   despawnVehicle,
   driveRigs,
-  isGroundType,
   kickVehicle,
   physicsWorld,
   rigVehicle,
@@ -33,8 +32,8 @@ import {
   stepWorld,
   usePhysics,
   type Side,
-  type VehicleRig,
-} from '../../../vehicles/ecs-vehicles.ts';
+} from '../vehicle-physics.system.ts';
+import { isGroundType, type VehicleRig } from '../../../catalog/vehicle-rigs.ts';
 import { PoseSmoother } from '../../../engine/net/pose-smoother.ts';
 import { MAP } from '../../../common/scale.ts';
 import type { Three } from '../../../common/types.ts';
@@ -43,7 +42,7 @@ import { PLANE_TYPES, planeSpec } from '../../flight/plane.physics.ts';
 import { parkedCompression, poseWheels } from '../../flight/aircraft-wheels.view.ts';
 import { damageRatio } from '../../durability/engine-smoke.view.ts';
 import { paintVehicle, updateInscriptions } from './vehicle-livery.view.ts';
-import { animateRunningGear } from '../../../vehicles/client/running-gear.ts';
+import { animateRunningGear } from '../../wheels/client/running-gear.view.ts';
 import type { SolidProbe } from '../../../engine/physics/solid-query.ts';
 import { addScaled } from '../../../engine/vector.ts';
 

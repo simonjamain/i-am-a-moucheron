@@ -5,7 +5,7 @@ import { Game } from '../../../app/server/game.ts';
 import { loadServerPhysics } from '../../../world/office/server/office.physics.ts';
 import { EcsVehicleHost, ECS_HOSTED, isHostedVehicle } from './parked-vehicles.system.ts';
 import { alive, has } from '../../../engine/ecs/ecs.ts';
-import { Rig, poseOf } from '../../../vehicles/ecs-vehicles.ts';
+import { Rig, poseOf } from '../vehicle-physics.system.ts';
 import { loadRapier, toPhysics } from '../../../engine/physics/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../../../catalog/vehicles.ts';
 import { MAP } from '../../../common/scale.ts';

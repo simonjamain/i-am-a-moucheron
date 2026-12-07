@@ -17,7 +17,7 @@ import {
 } from '../../../engine/ecs/ecs.ts';
 import { Motion, Transform } from '../../../engine/ecs/components.ts';
 import { Durability } from '../../../common/server/components.ts';
-import { spawnVehicle, type Pose } from '../../../vehicles/ecs-vehicles.ts';
+import { spawnVehicle, type Pose } from '../vehicle-physics.system.ts';
 import { VEHICLES, vehicleMaxHP, type VehicleType } from '../../../catalog/vehicles.ts';
 import { fullAmmo, type AmmoLoad } from '../../magazine/logistics.rules.ts';
 import type {

@@ -1,27 +1,29 @@
-// The running gear of a vehicle model, from how it moves (src/app/client/client.ts passes the
-// driven vehicle's own speed or the received one): truck and trailer wheels, tank tracks and
-// suspension, Castor wheels. Rendering only.
+// The running gear of a vehicle model, from how it moves (the fleet view passes the driven
+// vehicle's own speed or the received one): steered wheels and a trailer's, tracks riding the
+// terrain, skid-steered wheels. Each model hands over its parts and their measures in its
+// userData. Rendering only.
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
-import type { SolidProbe } from '../../engine/physics/solid-query.ts';
-import { ACTOR_UNIT } from '../../common/scale.ts';
-import { VEHICLES, vehicleUnit } from '../../catalog/vehicles.ts';
-import { updateSuspension } from '../../elements/vehicles/tank/track-suspension.view.ts';
-import { TRACK_HALF } from '../../elements/vehicles/tank/tank-gear.view.ts';
-import {
-  PIVOT_MODEL_Z as TRUCK_STEER_PIVOT,
-  WHEELBASE_MODEL as TRUCK_WHEELBASE,
-  TRAILER_WHEEL_MODEL_RADIUS as TRAILER_WHEEL_RADIUS,
-  WHEEL_MODEL_RADIUS as TRUCK_WHEEL_RADIUS,
-} from '../../elements/vehicles/flak-truck/flak-truck.physics.ts';
+import type { Three } from '../../../common/types.ts';
+import type { SolidProbe } from '../../../engine/physics/solid-query.ts';
+import { ACTOR_UNIT } from '../../../common/scale.ts';
+import { VEHICLES, vehicleUnit } from '../../../catalog/vehicles.ts';
 import {
   animateCastorWheels,
   animateDrivenWheels,
   animateRollingWheels,
   animateTrackedWheels,
   trackGroundMotion,
-} from '../../mechanics/wheels/wheel-kinematics.rules.ts';
+} from '../wheel-kinematics.rules.ts';
 
+/** Steered wheels (the truck's), with a towed trailer's: model units, as its model sets them. */
+export interface SteeredWheels {
+  wheels: THREE.Object3D[];
+  /** Model z of the steering pivot, wheelbase and wheel radius. */
+  pivotZ: number;
+  wheelbase: number;
+  radius: number;
+  trailer?: { wheels: THREE.Object3D[]; radius: number };
+}
 export interface GearMotion {
   velocity: THREE.Vector3;
   /** Front wheel lock of a steered vehicle (the truck). */
@@ -41,7 +43,8 @@ export function animateRunningGear(
 ): void {
   if (model.userData.trailer)
     model.userData.trailer.rotation.set(motion.trailerPitch, motion.trailerAngle, 0, 'YXZ');
-  if (model.userData.truckWheels) {
+  const steered: SteeredWheels | undefined = model.userData.steeredWheels;
+  if (steered) {
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion);
     const ground = trackGroundMotion(
       (model.userData.wheelMemory ??= {}),
@@ -50,35 +53,25 @@ export function animateRunningGear(
       deltaSeconds,
     );
     animateDrivenWheels(
-      model.userData.truckWheels,
-      {
-        steer: motion.steer,
-        ...ground,
-      },
+      steered.wheels,
+      { steer: motion.steer, ...ground },
       {
         scale: ACTOR_UNIT,
-        pivotZ: TRUCK_STEER_PIVOT,
-        wheelbase: TRUCK_WHEELBASE,
-        radius: TRUCK_WHEEL_RADIUS,
+        pivotZ: steered.pivotZ,
+        wheelbase: steered.wheelbase,
+        radius: steered.radius,
       },
       deltaSeconds,
     );
-    animateRollingWheels(
-      model.userData.trailerWheels,
-      ground.forwardSpeed * Math.cos(motion.trailerAngle),
-      { scale: ACTOR_UNIT, radius: TRAILER_WHEEL_RADIUS },
-      deltaSeconds,
-    );
+    if (steered.trailer)
+      animateRollingWheels(
+        steered.trailer.wheels,
+        ground.forwardSpeed * Math.cos(motion.trailerAngle),
+        { scale: ACTOR_UNIT, radius: steered.trailer.radius },
+        deltaSeconds,
+      );
   }
-  if (model.userData.suspension)
-    updateSuspension(
-      model,
-      model.userData.suspension,
-      model.userData.tracks,
-      solids,
-      TRACK_HALF,
-      deltaSeconds,
-    );
+  model.userData.rideTerrain?.(solids, deltaSeconds);
   if (model.userData.runningGear) {
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion);
     animateTrackedWheels(

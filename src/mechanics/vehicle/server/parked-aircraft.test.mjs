@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { MAP } from '../../../common/scale.ts';
 import { loadRapier } from '../../../engine/physics/physics-world.ts';
 import { EcsVehicleHost, isHosted } from './parked-vehicles.system.ts';
-import { AIR_TYPES, poseOf } from '../../../vehicles/ecs-vehicles.ts';
+import { poseOf } from '../vehicle-physics.system.ts';
+import { AIR_TYPES } from '../../../catalog/vehicle-rigs.ts';
 import { PLANE_TYPES } from '../../flight/plane.physics.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
 

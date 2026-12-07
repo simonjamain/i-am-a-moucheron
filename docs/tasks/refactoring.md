@@ -112,8 +112,8 @@ travaillent de façon cadrée.
      offre `build` ; reste `VEHICLES`) ;
    - les dossiers qui choisissent encore par type se découpent en mécaniques, puis
      disparaissent (fait : le dossier des défenses, réparti entre `buildable`, `builder`,
-     `ground-walk`, `manned-gun` et `auto-turret`, et celui des créatures, dans `swarm` ; reste
-     `src/vehicles/`) ; une mécanique cesse
+     `ground-walk`, `manned-gun` et `auto-turret`, celui des créatures, dans `swarm`, et la physique et le train roulant des
+     engins, dans `vehicle` et `wheels` ; reste `src/vehicles/client/vehicle-frame.ts`) ; une mécanique cesse
      d'importer `catalog/` et les modules `.frame.ts` deviennent des systèmes.
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
@@ -148,7 +148,7 @@ Exemple, le Castor et le canon antichar (fichier actuel entre parenthèses) :
 src/mechanics/
   wheels/          Castor et D2 (castor.physics.ts, wheel-kinematics.rules.ts, flak-truck.physics.ts)
     wheels.components.ts  wheels.rules.ts  wheel-drive.system.ts
-    client/  wheels.input.ts  wheels.hud.ts  wheels.view.ts (running-gear.ts)
+    client/  wheels.input.ts  wheels.hud.ts  wheels.view.ts (running-gear.view.ts)
   seating/         Castor et canon antichar : un poste manœuvré est un siège
     seating.components.ts  seating.commands.ts  seat-exchange.system.ts
     client/  seating.input.ts  seating.hud.ts (boarding.frame.ts)

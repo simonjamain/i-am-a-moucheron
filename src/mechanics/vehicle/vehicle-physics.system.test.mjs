@@ -1,17 +1,17 @@
-// Prototype of a driven vehicle in the ECS (src/vehicles/ecs-vehicles.ts, src/engine/ecs/ecs-replication.ts): one
+// Prototype of a driven vehicle in the ECS (src/mechanics/vehicle/vehicle-physics.system.ts, src/engine/ecs/ecs-replication.ts): one
 // server, a driver and a spectator. The server simulates the Castor while nobody drives it;
 // boarding hands the authority to the driver, who simulates it and sends its pose back;
 // leaving hands it back, engine off, with its speed. Replication sends differences from the acknowledged state,
 // so a lost packet is repaired by the next one. Each side has one Rapier world with its decor:
 // its own vehicles meet the others (kinematic at their received pose) and the decor.
-import { Authority, Motion, OWNER, POSE, SERVER, Transform } from '../engine/ecs/components.ts';
+import { Authority, Motion, OWNER, POSE, SERVER, Transform } from '../../engine/ecs/components.ts';
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
-import { MAP } from '../common/scale.ts';
-import { loadRapier } from '../engine/physics/physics-world.ts';
-import { VEHICLES } from '../catalog/vehicles.ts';
-import { NetIds, createGameWorld, spawn } from '../engine/ecs/ecs.ts';
-import { DeltaSender, applyDelta } from '../engine/ecs/ecs-replication.ts';
+import { MAP } from '../../common/scale.ts';
+import { loadRapier } from '../../engine/physics/physics-world.ts';
+import { VEHICLES } from '../../catalog/vehicles.ts';
+import { NetIds, createGameWorld, spawn } from '../../engine/ecs/ecs.ts';
+import { DeltaSender, applyDelta } from '../../engine/ecs/ecs-replication.ts';
 import {
   Rest,
   Drive,
@@ -21,7 +21,7 @@ import {
   spawnVehicle,
   usePhysics,
   vehicleSchedule,
-} from './ecs-vehicles.ts';
+} from './vehicle-physics.system.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const DT = 1 / 60;
