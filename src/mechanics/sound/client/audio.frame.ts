@@ -191,9 +191,9 @@ export function createAudioFrame(ctx: AudioFrameContext) {
             rate: source.rate,
           });
       }
-      for (const gun of ctx.groundDefenseUI.gatlingSounds(activeCamera.position)) {
+      for (const gun of ctx.groundDefenseUI.turrets.sounds(activeCamera.position)) {
         keep.add(gun.key);
-        ctx.sound.loop(gun.key, 'gatling', gun.position, {
+        ctx.sound.loop(gun.key, gun.sound, gun.position, {
           rate: gun.rate,
           level: gun.level,
           ref: 10,

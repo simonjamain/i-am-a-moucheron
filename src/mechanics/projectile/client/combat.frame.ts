@@ -248,7 +248,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     fallback: readonly number[] | undefined,
     silent: boolean,
   ) {
-    const shot = ctx.groundDefenseUI.sentryShot(sentry, target);
+    const shot = ctx.groundDefenseUI.turrets.shot(sentry, target);
     const origin = shot?.position ?? (fallback && new THREE.Vector3().fromArray(fallback));
     const aim = target ?? fallback;
     const direction =

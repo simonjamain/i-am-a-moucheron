@@ -6,6 +6,7 @@ import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
 import type { MeshyTexturedData } from '../../../../engine/render/meshy-texture.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three, Vec3 } from '../../../../common/types.ts';
+import type { TurretRig } from '../../../../mechanics/auto-turret/client/turret-rig.view.ts';
 
 // Approved G1 Castor T-01: four independent Meshy textured modules, preserved UVs.
 // Original meshes use different front axes; normalize them at the assembly pivots.
@@ -17,42 +18,6 @@ export const SENTRY_MAX_ELEVATION = Math.PI / 2;
 export const SENTRY_SCALE = 0.22;
 // Elevation pivot height (yaw 14 mm + pitch 22 mm unscaled), in office metres.
 export const SENTRY_MUZZLE_HEIGHT = 0.036 * SENTRY_SCALE;
-
-export interface ElevationLimits {
-  readonly min: number;
-  readonly max: number;
-}
-const T01_LIMITS: ElevationLimits = Object.freeze({
-  min: SENTRY_MIN_ELEVATION,
-  max: SENTRY_MAX_ELEVATION,
-});
-
-export function sentryAimAngles(
-  origin: readonly number[],
-  target: readonly number[],
-  limits: ElevationLimits = T01_LIMITS,
-): { yaw: number; pitch: number } {
-  if (
-    !Array.isArray(origin) ||
-    !Array.isArray(target) ||
-    origin.length !== 3 ||
-    target.length !== 3 ||
-    !origin.every(Number.isFinite) ||
-    !target.every(Number.isFinite)
-  )
-    throw new Error('Sentry aim requires finite 3D positions');
-  const dx = target[0] - origin[0];
-  const dy = target[1] - origin[1];
-  const dz = target[2] - origin[2];
-  // The assembled cannon points along local -Z at zero elevation.
-  const yaw = Math.atan2(-dx, -dz);
-  const pitch = Math.max(limits.min, Math.min(limits.max, Math.atan2(dy, Math.hypot(dx, dz))));
-  return { yaw, pitch };
-}
-
-export function sentryAngleDelta(from: number, to: number): number {
-  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
-}
 
 // Geometry + materials are shared by all T-01 instances, but these groups and
 // their animated pivots are distinct for each installed sentry.
@@ -80,13 +45,8 @@ function addMeshy(
   return mesh;
 }
 
-export interface SentryModel {
-  group: THREE.Group;
-  yaw: THREE.Group;
-  pitch: THREE.Group;
+export interface SentryModel extends TurretRig {
   radar: THREE.Group;
-  lens: THREE.Mesh;
-  muzzle: THREE.Group;
 }
 
 export function createSentryModel(THREE: Three): SentryModel {
@@ -137,5 +97,16 @@ export function createSentryModel(THREE: Three): SentryModel {
   led.name = 'temoin-munitions';
   led.position.set(0.005, -0.003, -0.01);
   radar.add(led);
-  return { group, yaw, pitch, radar, lens: led, muzzle };
+  return {
+    group,
+    yaw,
+    pitch,
+    radar,
+    lens: led,
+    muzzle,
+    pivotHeight: SENTRY_MUZZLE_HEIGHT,
+    limits: { min: SENTRY_MIN_ELEVATION, max: SENTRY_MAX_ELEVATION },
+    recoilDecay: 18,
+    recoilTravel: 0.003,
+  };
 }
