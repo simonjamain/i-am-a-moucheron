@@ -25,7 +25,12 @@ import type { PlanarPoint } from '../../base/sky-passage.rules.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
 import type { CastorBuilder } from '../../builder/client/build-tool.ui.ts';
 import { crewPostOf } from '../../turret/client/crew-posts.rules.ts';
-import { vehicleMaxHP } from '../../../catalog/vehicles.ts';
+import {
+  VEHICLE_PROFILES,
+  VEHICLES,
+  isRotorcraft,
+  vehicleMaxHP,
+} from '../../../catalog/vehicles.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { FLAK } from '../../../common/scale.ts';
@@ -34,11 +39,9 @@ import { GROUND_VIEW_PITCH } from '../../walking/personal-aim.rules.ts';
 import { MAP } from '../../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../../world/office/office-layout.rules.ts';
 import { triggerMagazine } from '../../magazine/armament.rules.ts';
-import { SEAT_POSTS } from '../seat-posts.rules.ts';
 import { SHOP } from '../../../catalog/shop.ts';
 import * as THREE from 'three/webgpu';
 import { TRACER_COLOR } from '../../machine-gun/tracers.view.ts';
-import { VEHICLES } from '../../../catalog/vehicles.ts';
 import { WALK_WORLDS } from '../../../common/scale.ts';
 import { aircraftBay } from '../../base/base.rules.ts';
 import { airdropSurface } from '../../delivery/airdrop.rules.ts';
@@ -52,7 +55,6 @@ import { freeSeat } from '../seat-posts.rules.ts';
 import { headingOf } from '../../delivery/airdrop.rules.ts';
 import { isFixedDca } from '../../../catalog/fixed-flak.ts';
 import { isFortification } from '../../../catalog/fortifications.ts';
-import { isRotorcraft } from '../../../catalog/vehicles.ts';
 import { shoulderCamera } from '../../walking/personal-aim.rules.ts';
 import { skyPassage } from '../../base/sky-passage.rules.ts';
 import { stationAccess } from '../../base/sortie.rules.ts';
@@ -579,7 +581,7 @@ export function createBoarding(ctx: BoardingContext) {
       return true;
     }
     const { vehicle } = aimed;
-    const post = SEAT_POSTS[vehicle.type].find((post) => post.seats[0] === aimed.seat);
+    const post = VEHICLE_PROFILES[vehicle.type].posts!.find((post) => post.seats[0] === aimed.seat);
     const seat = post && freeSeat(post, vehicle.seats);
     if (!seat) return false;
     chooseVehicle(vehicle, seat);

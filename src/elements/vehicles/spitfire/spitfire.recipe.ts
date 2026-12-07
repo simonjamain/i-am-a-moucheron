@@ -1,3 +1,4 @@
+import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { noseGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
@@ -5,6 +6,7 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const SPITFIRE = {
   ...REFERENCE_AIRFRAME,
   name: 'Spitfire',
+  posts: [seatPost('pilot', [0, 0.5, -0.5], 0.6, ['meshy-spitfire-body'], 0.7)],
   guns: { salvo: true },
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 1.75,
   thrust: 70,

@@ -2,6 +2,10 @@
 import type { ShopOffer } from '../shop/shop.components.ts';
 import type { Magazine } from '../magazine/magazine.components.ts';
 import type { VehicleGunsSpec } from '../machine-gun/vehicle-guns.components.ts';
+import type { MaterialId } from '../projectile/materials.rules.ts';
+import type { Livery } from './livery.components.ts';
+import type { HeliGeometry } from '../rotor/rotorcraft.components.ts';
+import type { SeatPost } from '../seating/seat-posts.rules.ts';
 import type { CrewPost } from '../turret/crew-post.components.ts';
 
 /** Crew seats; display names in SEAT_NAMES. */
@@ -44,6 +48,12 @@ export interface VehicleProfile extends FlightProfile {
   magazines: Readonly<Record<string, Magazine>>;
   /** What its crew seats change from the defaults of their seat (src/mechanics/turret/crew-post.components.ts). */
   crewPosts?: Readonly<Partial<Record<SeatName, Partial<CrewPost>>>>;
+  /** Its paint and name plates, when not the defaults. */
+  livery?: Livery;
+  /** What a round hits on it (`hull` when absent). */
+  material?: MaterialId;
+  /** The posts aimed at to board it (src/mechanics/seating/seat-posts.rules.ts). */
+  posts?: readonly SeatPost[];
   /** How its guns are mounted beyond its magazines: crewed turrets, the pilot's aim, salvos. */
   guns?: VehicleGunsSpec;
   /** Sounds its siren as it dives, when crewed (the Stuka). */
@@ -62,8 +72,8 @@ export interface VehicleProfile extends FlightProfile {
   ground?: boolean;
   /** Tractor + trailer (trailerAngle in motion). */
   articulated?: boolean;
-  /** Rotorcraft flight model (collective, rotorPower). */
-  helicopter?: boolean;
+  /** Rotorcraft flight model (collective, rotorPower), on this airframe. */
+  helicopter?: HeliGeometry;
   /** Mobile support sphere: healing, resupply, repair. */
   support?: boolean;
   /**

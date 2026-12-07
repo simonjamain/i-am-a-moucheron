@@ -89,8 +89,9 @@ projectile ricoche ; au-dessus, il touche normalement.
 | `carapace` |       12° | le scarabée (`insectMaterial`)                 |
 | `flesh`    |        0° | les autres insectes et les joueurs             |
 
-Un nouveau matériau (papier, bois, verre…) s'ajoute à `MATERIALS` puis s'affecte à des
-objets, sans toucher à la balistique.
+Un engin ou un insecte qui n'est pas en `hull` ou en `flesh` le dit dans sa recette
+(`material`). Un nouveau matériau (papier, bois, verre…) s'ajoute à `MATERIALS` puis
+s'affecte à des objets, sans toucher à la balistique.
 
 Les obus `he` et `ap` ricochent aussi, dans `stepHeavy` (`src/mechanics/heavy-gun/heavy-sim.system.ts`) : sol,
 boîtes et triangles du décor, coques (normale du centre vers l'impact) et insectes. À

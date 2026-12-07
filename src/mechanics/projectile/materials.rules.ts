@@ -5,8 +5,9 @@
  * The list is closed and small on purpose: new materials (paper, wood, metal, glass...) are
  * added here and assigned to props without touching the ballistics. See docs/projectiles.md.
  */
-import type { VehicleType } from '../../catalog/vehicles.ts';
-import type { EnemyType } from '../waves/waves.rules.ts';
+import { VEHICLE_PROFILES } from '../../catalog/vehicles.ts';
+import { SPECIES_RECIPES } from '../../catalog/species.ts';
+import type { SpeciesRecipe } from '../swarm/species.components.ts';
 
 export interface Material {
   readonly ricochetMaxAngle: number;
@@ -28,19 +29,13 @@ export const MATERIALS = Object.freeze({
 
 export type MaterialId = keyof typeof MATERIALS;
 
-/** Vehicles not listed are `hull`: only the tank is armoured. */
-const VEHICLE_MATERIALS: Readonly<Partial<Record<VehicleType, MaterialId>>> = { tank: 'armor' };
-/** Insects not listed are `flesh`: only the beetle ("brute" in the waves) carries a carapace. */
-const INSECT_MATERIALS: Readonly<Partial<Record<EnemyType, MaterialId>>> = { brute: 'carapace' };
-
-const listed = (
-  table: Readonly<Partial<Record<string, MaterialId>>>,
-  type: string | undefined,
-): MaterialId | undefined =>
-  type !== undefined && Object.hasOwn(table, type) ? table[type] : undefined;
-
+/** A vehicle's material, from its recipe: `hull` unless it says otherwise (the tank's armour). */
 export const vehicleMaterial = (type: string | undefined): MaterialId =>
-  listed(VEHICLE_MATERIALS, type) ?? 'hull';
+  (type !== undefined && VEHICLE_PROFILES[type]?.material) || 'hull';
 
+/** An insect's material, from its recipe: `flesh` unless it says otherwise (the beetle's carapace). */
 export const insectMaterial = (type: string | undefined): MaterialId =>
-  listed(INSECT_MATERIALS, type) ?? 'flesh';
+  (type !== undefined &&
+    Object.hasOwn(SPECIES_RECIPES, type) &&
+    (SPECIES_RECIPES[type as keyof typeof SPECIES_RECIPES] as SpeciesRecipe).material) ||
+  'flesh';

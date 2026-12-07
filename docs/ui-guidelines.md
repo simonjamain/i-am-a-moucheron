@@ -116,7 +116,7 @@ rond au sol : seul un objet réel est interactif, et l’engin s’aborde par to
 - Les **installations** suivent le même principe : DCA fixes, canon anti-matériel et lits
   s’utilisent en les visant ; l’objet entier prend le contour.
 
-En jeu sur **tous les engins** : postes et zones de visée dans `src/mechanics/seating/seat-posts.rules.ts` (un poste
+En jeu sur **tous les engins** : postes et zones de visée dans la recette de chaque engin (`posts`, `src/mechanics/seating/seat-posts.rules.ts` ; un poste
 par siège, posé sur la vraie pièce : verrière, trappe du conducteur, tourelle ; la cabine du
 Castor volant donne la première des trois places passagers libre), contour dans
 `src/mechanics/seating/post-highlight.view.ts`. Le rayon retient d’abord la pièce réellement touchée (la

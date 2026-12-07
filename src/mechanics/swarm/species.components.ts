@@ -1,4 +1,5 @@
 // What every insect species' recipe declares.
+import type { MaterialId } from '../projectile/materials.rules.ts';
 import type { PowerStats } from './enemy-power.rules.ts';
 
 /** Statistics typed in per species; `power` is derived (see ENEMY_TYPES). */
@@ -41,4 +42,6 @@ export interface SpeciesRecipe {
   species: SpeciesStats;
   walker?: WalkerTraits;
   crowd?: CrowdTraits;
+  /** What a round hits on it (`flesh` when absent). */
+  material?: MaterialId;
 }

@@ -22,7 +22,12 @@ export interface SeatPost {
   outline: { meshes: readonly string[]; clipRadius?: number };
 }
 
-const post = (
+/**
+ * A post of a vehicle's recipe (`posts`), placed on its model's real part (cockpit glazing,
+ * turret, hatch), checked on side, top and three-quarter renders; nose towards -Z. A cockpit
+ * that is part of the hull is outlined as the hull clipped around the post.
+ */
+export const seatPost = (
   seats: string | readonly string[],
   local: readonly [number, number, number],
   radius: number,
@@ -35,79 +40,6 @@ const post = (
     radius,
     outline: clipRadius ? { meshes, clipRadius } : { meshes },
   });
-
-// Posts placed on each model's real parts (cockpit glazing, turret, hatch), checked on
-// side, top and three-quarter renders. Nose towards -Z. A cockpit that is part of the
-// hull is outlined as the hull clipped around the post.
-export const SEAT_POSTS: Readonly<Record<string, readonly SeatPost[]>> = Object.freeze({
-  // Biplane fighter: open cockpit behind the upper wing.
-  fighter: [post('pilot', [0, 0.35, -0.45], 0.65, ['meshy-biplane-body'], 0.7)],
-  // M1 light fighter: glazed cabin under the high wing.
-  lightfighter: [post('pilot', [0, 0.35, -1.1], 0.65, ['meshy-m1-body'], 0.75)],
-  spitfire: [post('pilot', [0, 0.5, -0.5], 0.6, ['meshy-spitfire-body'], 0.7)],
-  // Stuka: long greenhouse canopy.
-  interceptor: [post('pilot', [0, 1.2, -0.75], 0.95, ['meshy-stuka-body'], 1)],
-  // Biplane bomber: pilot's open cockpit, dorsal gun ring behind it.
-  bomber: [
-    post('pilot', [0, 1.2, -1.7], 0.95, ['meshy-biplane-bomber-body'], 0.95),
-    post(
-      'dorsal',
-      [0, 1.4, 0.8],
-      0.9,
-      ['meshy-biplane-bomber-body', 'meshy-biplane-bomber-dorsalGun'],
-      0.7,
-    ),
-  ],
-  // B3 model (src/elements/vehicles/medium-bomber/client/medium-bomber.view.ts): pivots from medium-bomber.data.ts. The cockpit and the
-  // tail and ventral glazings are part of the hull: their outline is the hull
-  // clipped around the post, plus the post's own gun.
-  medbomber: [
-    post('pilot', [0, 0.75, -3.4], 1.15, ['meshy-b3-body'], 1.4),
-    post('dorsal', [0.0029, 1.25, -0.5471], 0.9, ['meshy-b3-dorsal', 'meshy-b3-dorsalGun']),
-    post('tail', [0.0485, 0.7328, 4.3], 0.9, ['meshy-b3-body', 'meshy-b3-tailGun'], 0.8),
-    post('ventral', [0.0177, -0.95, 0.95], 0.9, ['meshy-b3-body', 'meshy-b3-ventralGun'], 0.72),
-  ],
-  // T3 tank: driver's hatch on the glacis, the turret, the machine gun on its roof.
-  tank: [
-    post('pilot', [0, 0.45, -1.25], 0.8, ['meshy-tank-body'], 0.6),
-    post('cannon', [0, 0.85, 0.35], 0.75, [
-      'meshy-tank-cannon',
-      'meshy-tank-cannonGun',
-      'meshy-tank-cannonBarrel',
-    ]),
-    post('top', [-0.28, 1.35, 0.15], 0.35, ['meshy-tank-top', 'meshy-tank-topGun']),
-  ],
-  // H2 helicopter: tandem cockpit, gunner (copilot) in front and below the pilot.
-  helicopter: [
-    post('pilot', [0, 0.5, -1.3], 0.75, ['meshy-h2-body'], 0.65),
-    post('copilot', [0, 0.15, -2.4], 0.75, ['meshy-h2-body'], 0.65),
-  ],
-  // D2 anti-air truck: the cab, and the gun on its trailer.
-  flaktruck: [
-    post('pilot', [0, 0.9, -3], 0.8, ['meshy-flaktruck-body'], 0.9),
-    post('cannon', [0, 1.1, 3], 0.9, ['meshy-flaktruck-cannon', 'meshy-flaktruck-cannonGun']),
-  ],
-  // Castor: a single seat in a cab as wide as the truck; the whole truck is its post.
-  castor: [
-    post('pilot', [0, 1.1, 0], 3.2, [
-      'meshy-castor-body',
-      'meshy-castor-turret',
-      'meshy-castor-gun',
-      ...[0, 1, 2, 3, 4, 5].map((wheelIndex) => 'meshy-castor-wheel' + wheelIndex),
-    ]),
-  ],
-  // Flying Castor: the cockpit in the nose; one cabin for the three passengers.
-  flyingcastor: [
-    post('pilot', [0, 1, -2.2], 1.1, ['meshy-flying-castor-body'], 0.9),
-    post(
-      ['passenger1', 'passenger2', 'passenger3'],
-      [0, 0.9, 0.4],
-      1.1,
-      ['meshy-flying-castor-body'],
-      1.3,
-    ),
-  ],
-});
 
 /** Reach of a vehicle's posts, in reference metres from its centre. */
 export const postReach = (profile: { span: number; length: number }): number =>

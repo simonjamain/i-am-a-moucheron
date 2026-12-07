@@ -1,3 +1,4 @@
+import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import {
   NOSE_GUN_INTERVAL_SECONDS,
@@ -11,6 +12,8 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const FIGHTER = {
   ...REFERENCE_AIRFRAME,
   name: 'Chasseur biplan',
+  // Biplane fighter: open cockpit behind the upper wing.
+  posts: [seatPost('pilot', [0, 0.35, -0.45], 0.65, ['meshy-biplane-body'], 0.7)],
   approvedFlight: true,
   leftDoor: true,
   length: 8.2,
