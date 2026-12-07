@@ -1,9 +1,11 @@
 import { fundLedger } from '../../paperwork/client/paper-form.ui.ts';
 import { BedUI } from '../../bed/client/bed.ui.ts';
-import { SHOP, shopPrice, purchaseCount } from '../shop.rules.ts';
+import { shopPrice, purchaseCount } from '../shop.rules.ts';
+import { SHOP } from '../../../catalog/shop.ts';
 import { purchaseMotives } from '../../paperwork/client/paper-form.ui.ts';
 import type { BedSelf, BedSnapshot } from '../../bed/client/bed.ui.ts';
-import type { PriceBalance, PurchaseSnapshot, ShopKey } from '../shop.rules.ts';
+import type { PriceBalance, PurchaseSnapshot } from '../shop.rules.ts';
+import type { ShopKey } from '../../../catalog/shop.ts';
 import type { ClauseRule } from '../../paperwork/client/paper-form.ui.ts';
 // Workshop order on the same paper document as the bed contract (BedUI): motive,
 // common-fund ledger, signature, stamp. Each order draws its motives; « convenance

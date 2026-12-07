@@ -14,4 +14,9 @@ export const INTERCEPTOR = {
   padOffset: 18,
   hullHalfWidth: 1.3,
   magazines: { pilot: noseGun(), bomb: { seat: 'pilot', rounds: 6 } },
+  shop: {
+    name: 'Stuka d’attaque au sol',
+    cost: 25,
+    description: 'Un exemplaire avec 6 bombes ; remplacement payant après destruction.',
+  },
 } satisfies VehicleProfile;

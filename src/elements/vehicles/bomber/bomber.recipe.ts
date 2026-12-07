@@ -21,4 +21,9 @@ export const BOMBER = {
     dorsal: gunner('dorsal'),
     bomb: { seat: 'pilot', rounds: 30, blastFactor: 2, intervalFactor: 2 },
   },
+  shop: {
+    name: 'Bombardier biplan supplémentaire',
+    cost: 5,
+    description: 'Pilote et mitrailleur, 30 bombes ; achat à poser.',
+  },
 } satisfies VehicleProfile;

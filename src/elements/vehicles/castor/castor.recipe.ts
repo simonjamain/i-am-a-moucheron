@@ -21,4 +21,9 @@ export const CASTOR = {
   builds: 'rear',
   magazines: { pilot: { ...machineGun('pilot', 0.16, { projectile: 'castorGun' }), rounds: 500 } },
   chaseCamera: { height: 6, distance: 11 },
+  shop: {
+    cost: 15,
+    description:
+      'Camion monoplace rapide avec mitrailleuse et ravitaillement mobile dans un rayon de 50 cm.',
+  },
 } satisfies VehicleProfile;

@@ -21,4 +21,9 @@ export const FIGHTER = {
   hullHalfWidth: 0.9,
   // The biplane fighter fires half as fast.
   magazines: { pilot: noseGun(2 * NOSE_GUN_INTERVAL_SECONDS) },
+  shop: {
+    name: 'Chasseur biplan supplémentaire',
+    cost: 5,
+    description: 'Achat à poser, en plus de la réserve gratuite.',
+  },
 } satisfies VehicleProfile;

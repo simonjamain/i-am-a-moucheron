@@ -42,4 +42,8 @@ export const TANK = {
     },
     top: { pitch: { min: -0.65, max: 1.2 } },
   },
+  shop: {
+    cost: 5,
+    description: 'Un exemplaire, trois postes indépendants ; toutes munitions limitées.',
+  },
 } satisfies VehicleProfile;

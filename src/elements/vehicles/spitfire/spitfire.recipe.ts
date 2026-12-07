@@ -16,4 +16,9 @@ export const SPITFIRE = {
   padOffset: 34,
   hullHalfWidth: 0.9,
   magazines: { pilot: { ...noseGun(), rounds: 1000 } },
+  shop: {
+    cost: 75,
+    description:
+      'Six mitrailleuses, 1 000 balles au total ; vitesse +75 %, rotation +45 %. Sans bombes.',
+  },
 } satisfies VehicleProfile;

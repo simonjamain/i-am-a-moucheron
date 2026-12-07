@@ -11,4 +11,8 @@ export const LIGHT_FIGHTER = {
   padOffset: -14,
   hullHalfWidth: 0.9,
   magazines: { pilot: noseGun() },
+  shop: {
+    cost: 15,
+    description: 'Monoplace rapide, deux mitrailleuses de nez ; achat à poser.',
+  },
 } satisfies VehicleProfile;

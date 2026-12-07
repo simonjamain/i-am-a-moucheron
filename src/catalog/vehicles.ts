@@ -1,3 +1,4 @@
+import type { ShopOffer } from '../mechanics/shop/shop.components.ts';
 import { BOMBER } from '../elements/vehicles/bomber/bomber.recipe.ts';
 import { CASTOR } from '../elements/vehicles/castor/castor.recipe.ts';
 import { FIGHTER } from '../elements/vehicles/fighter/fighter.recipe.ts';
@@ -77,6 +78,8 @@ export interface VehicleProfile extends FlightProfile {
   maxHP?: number;
   /** The pilot gets in and out on the left (`SEAT_DOORS` puts it on the right). */
   leftDoor?: true;
+  /** How the shop sells it. */
+  shop?: ShopOffer;
   /** Size of its model relative to the others' (1 by default; see `vehicleUnit`). */
   scale?: number;
   /** Its parking spot along the deck, in actor units east of the base origin. */

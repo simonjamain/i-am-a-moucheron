@@ -16,7 +16,8 @@ import {
 } from '../../../engine/ecs/ecs.ts';
 import { Durability, Magazine } from '../../../common/server/components.ts';
 import { FIXED_DCA, isFixedDca, firesBullets } from '../../../catalog/fixed-flak.ts';
-import { SHOP, type EquipmentStation } from '../../shop/shop.rules.ts';
+import { type EquipmentStation } from '../../shop/shop.rules.ts';
+import { SHOP } from '../../../catalog/shop.ts';
 import type { ServicedInstallation } from '../../supply-point/paid-service.rules.ts';
 
 /** What a station is and where (its hit points and rounds are components): never changed in place. */

@@ -85,8 +85,8 @@ de leur espèce ([revenus](economy.md#revenus)). L’âme d’une araignée pond
 puissance descendance comprise, puis chaque âme de bébé paie la sienne ; l’âme d’un
 colosse paie la puissance de base de son espèce. La monnaie appartient à la salle.
 
-Les prix viennent de `SHOP` (`src/mechanics/shop/shop.rules.ts` : prix de base, hausse par exemplaire
-`priceStep`, plafond `priceCap`) et de `shopPrice`, partagés par l’affichage et le serveur ; la
+Les prix viennent de l'offre `shop` de chaque recette, réunies dans `SHOP`
+(`src/catalog/shop.ts` : prix de base, hausse par exemplaire `priceStep`, plafond `priceCap`) et de `shopPrice`, partagés par l’affichage et le serveur ; la
 colonne du magasin est dans `src/mechanics/shop/shop-catalog.rules.ts`.
 
 | Achat                            | Prix                                   |

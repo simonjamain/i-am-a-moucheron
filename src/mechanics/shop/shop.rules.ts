@@ -1,6 +1,9 @@
 import type { FootprintQuery } from '../../engine/physics/solid-query.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { FIXED_DCA } from '../../catalog/fixed-flak.ts';
+import { equipmentFootprint } from '../../catalog/equipment.ts';
+import { SHOP, type ShopItem, type ShopKey } from '../../catalog/shop.ts';
+import type { PlacementFootprint } from './shop.components.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import type { VehicleProfile } from '../../catalog/vehicles.ts';
@@ -16,7 +19,6 @@ export const PLACEMENT_PREVIEW_FRACTION = 0.97;
  */
 export const PLACEMENT_SLACK = MAP.metres(0.5);
 
-/** A shop entry: a vehicle bought to place, or a fixed installation. */
 /** A fixed gun or installation of the base, by its slot in the room's equipment. */
 export interface EquipmentStation {
   x: number;
@@ -31,131 +33,6 @@ export interface EquipmentStation {
   hp?: number;
   maxHp?: number;
 }
-export interface ShopItem {
-  name: string;
-  cost: number;
-  kind: 'vehicle' | 'placement';
-  description: string;
-  /** Dollars added to the price by each one already bought or installed. */
-  priceStep?: number;
-  /** The most it ever costs. */
-  priceCap?: number;
-}
-export const SHOP = Object.freeze({
-  fighter: {
-    name: 'Chasseur biplan supplémentaire',
-    cost: 5,
-    kind: 'vehicle',
-    description: 'Achat à poser, en plus de la réserve gratuite.',
-  },
-  bomber: {
-    name: 'Bombardier biplan supplémentaire',
-    cost: 5,
-    kind: 'vehicle',
-    description: 'Pilote et mitrailleur, 30 bombes ; achat à poser.',
-  },
-  lightfighter: {
-    name: 'Chasseur léger',
-    cost: 15,
-    kind: 'vehicle',
-    description: 'Monoplace rapide, deux mitrailleuses de nez ; achat à poser.',
-  },
-  medbomber: {
-    name: 'Bombardier moyen',
-    cost: 15,
-    kind: 'vehicle',
-    description: 'Pilote et trois mitrailleurs, 50 bombes ; achat à poser.',
-  },
-  bed: {
-    name: 'Lit de réapparition',
-    cost: 15,
-    kind: 'placement',
-    priceStep: 2,
-    description: 'Signez un contrat personnel au lit pour choisir votre retour après purgatoire.',
-  },
-  refuel: {
-    name: 'Station de ravitaillement',
-    cost: 20,
-    kind: 'placement',
-    priceStep: 2,
-    description:
-      'Répare et recharge automatiquement les véhicules proches, même en mouvement, contre paiement.',
-  },
-  radar: {
-    name: 'Radar',
-    cost: 10,
-    kind: 'placement',
-    priceStep: 2,
-    description: 'Révèle les ennemis dans un cylindre de rayon 2 m sur la carte.',
-  },
-  dca: {
-    name: 'Flak léger',
-    cost: 5,
-    kind: 'placement',
-    priceStep: 2,
-    priceCap: 40,
-    description:
-      'Canon fixe avec réserve de 120 obus, rechargeable automatiquement à proximité d’une station ou d’un Castor.',
-  },
-  dcaRapid: {
-    name: 'DCA haute cadence',
-    cost: 50,
-    kind: 'placement',
-    description: 'Quatre mitrailleuses du Spitfire en alternance, 1 000 balles partagées.',
-  },
-  dcaHeavy: {
-    name: 'Flak lourd',
-    cost: 30,
-    kind: 'placement',
-    description: 'Gros canon à fusée de proximité, un obus par seconde.',
-  },
-  interceptor: {
-    name: 'Stuka d’attaque au sol',
-    cost: 25,
-    kind: 'vehicle',
-    description: 'Un exemplaire avec 6 bombes ; remplacement payant après destruction.',
-  },
-  spitfire: {
-    name: 'Spitfire',
-    cost: 75,
-    kind: 'vehicle',
-    description:
-      'Six mitrailleuses, 1 000 balles au total ; vitesse +75 %, rotation +45 %. Sans bombes.',
-  },
-  helicopter: {
-    name: 'Hélicoptère d’attaque au sol',
-    cost: 50,
-    kind: 'vehicle',
-    description: 'Deux postes, 200 PV, stationnaire assisté, 30 roquettes et 10 missiles guidés.',
-  },
-  flaktruck: {
-    name: 'Anti-air mobile',
-    cost: 15,
-    kind: 'vehicle',
-    description: 'Conducteur et canon de proximité, 100 obus ; fusée 0,5–20 m, armée à 0,3 s.',
-  },
-  tank: {
-    name: 'Char moyen',
-    cost: 5,
-    kind: 'vehicle',
-    description: 'Un exemplaire, trois postes indépendants ; toutes munitions limitées.',
-  },
-  castor: {
-    name: 'Castor',
-    cost: 15,
-    kind: 'vehicle',
-    description:
-      'Camion monoplace rapide avec mitrailleuse et ravitaillement mobile dans un rayon de 50 cm.',
-  },
-  flyingcastor: {
-    name: 'Castor volant',
-    cost: 35,
-    kind: 'vehicle',
-    description:
-      'Hélicoptère de soutien : un pilote et trois passagers, largue les constructions du Castor sauf les murs ; ravitaillement mobile 50 cm.',
-  },
-} satisfies Record<string, ShopItem>);
-export type ShopKey = keyof typeof SHOP;
 const SHOP_BY_KEY: Readonly<Record<string, ShopItem | undefined>> = SHOP;
 const VEHICLE_BY_KEY: Readonly<Record<string, VehicleProfile | undefined>> = VEHICLES;
 const FIXED_DCA_BY_KEY: Readonly<
@@ -206,30 +83,17 @@ export interface PlacementGround {
   /** True when nothing stands in the headroom above `y`. */
   clear(query: FootprintQuery, y: number): boolean;
 }
-/** Room an item takes where it stands (metres): half sizes, headroom, spacing from others. */
-interface PlacementFootprint {
-  readonly halfX: number;
-  readonly halfZ: number;
-  readonly height: number;
-  /** Distance kept from any other item, both ways; else the anti-aircraft spacing. */
-  readonly spacing?: number;
-  /** Rests on the highest contact under it (vehicles on uneven decor). */
-  readonly rugged?: true;
-}
-const FOOTPRINTS: Readonly<Record<string, PlacementFootprint>> = Object.freeze({
-  refuel: { halfX: 6.1, halfZ: 3.7, height: 6.3, spacing: 6.3 },
-  bed: { halfX: 3, halfZ: 2.1, height: 3.2 },
-});
 // The spacing two items keep: the placed item's own, else the other's, if either has one.
 const spacing = (kind: string, other: string | undefined): number | undefined =>
-  FOOTPRINTS[kind]?.spacing ?? (other === undefined ? undefined : FOOTPRINTS[other]?.spacing);
+  equipmentFootprint(kind)?.spacing ??
+  (other === undefined ? undefined : equipmentFootprint(other)?.spacing);
 function placementFootprint(kind: string): PlacementFootprint {
   const profile = VEHICLE_BY_KEY[kind];
   if (profile)
     return { halfX: profile.span / 2 + 1, halfZ: profile.length / 2 + 1, height: 4, rugged: true };
   const dca = FIXED_DCA_BY_KEY[kind];
   return (
-    FOOTPRINTS[kind] ?? {
+    equipmentFootprint(kind) ?? {
       halfX: dca?.clearance ?? 2.1,
       halfZ: dca?.clearance ?? 1.5,
       height: dca?.height ?? 3.2,

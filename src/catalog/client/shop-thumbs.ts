@@ -2,7 +2,7 @@
 // the real in-game vehicle and service-station models.
 import { createVehicleModels } from './vehicle-models.ts';
 import { frontOnPlusZ, stationModel } from './station-models.ts';
-import { SHOP } from '../../mechanics/shop/shop.rules.ts';
+import { SHOP } from '../shop.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 

@@ -2,6 +2,11 @@ import { FIXED_DCA_AMMO } from '../../../mechanics/manned-gun/ground-ammo.rules.
 
 // The heavy anti-aircraft gun: big shells, one a second.
 export const HEAVY_FLAK = {
+  name: 'Flak lourd',
+  shop: {
+    cost: 30,
+    description: 'Gros canon à fusée de proximité, un obus par seconde.',
+  },
   ammo: FIXED_DCA_AMMO,
   interval: 1,
   clearance: 4,
