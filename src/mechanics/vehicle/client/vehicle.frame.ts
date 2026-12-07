@@ -1,67 +1,58 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import { createVehicleGuns } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
-import type { Untyped } from '../../common/types.ts';
-import type { SeatRequest } from '../../mechanics/vehicle/room-vehicle.components.ts';
-import type { WalkBody } from '../../mechanics/walking/walk-arena.components.ts';
-import type { CombatFrame } from '../../mechanics/projectile/client/combat.frame.ts';
-import type { HeavyWeapons } from '../../mechanics/heavy-gun/client/heavy-weapons.frame.ts';
-import type { Boarding } from '../../mechanics/seating/client/boarding.frame.ts';
-import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
-import type { FireBullet } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
-import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
-import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.ts';
-import type { AircraftFire } from '../../mechanics/machine-gun/aircraft-fire.rules.ts';
-import type { CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
-import type { ControlFocus } from '../../common/control-focus.ts';
-import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import type { ServiceZones } from '../../mechanics/supply-point/service-zones.view.ts';
-import type { ServerClock } from '../../engine/net/server-clock.ts';
-import type { SolidQuery } from '../../engine/physics/solid-query.ts';
-import type { GameSound } from '../../mechanics/sound/client/game-sound.sound.ts';
-import type { AirRibbons } from '../../mechanics/flight/air-ribbons.view.ts';
-import type { EngineSmoke } from '../../mechanics/durability/engine-smoke.view.ts';
-import type {
-  FleetView,
-  Received,
-  SnapshotVehicle,
-} from '../../mechanics/vehicle/client/fleet.view.ts';
-import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
-import { ACTOR_UNIT } from '../../common/scale.ts';
-import { HEAVY, gunOf } from '../../mechanics/magazine/armament.rules.ts';
-import { HOWITZER } from '../../elements/defenses/antitank/client/antitank.view.ts';
-import { MAP } from '../../common/scale.ts';
-import { seatName } from '../../catalog/vehicles.ts';
-import type { HeavyProjectile } from '../../mechanics/heavy-gun/heavy-sim.system.ts';
+import { createVehicleGuns } from '../../machine-gun/client/vehicle-guns.system.ts';
+import type { Untyped } from '../../../common/types.ts';
+import type { SeatRequest } from '../room-vehicle.components.ts';
+import type { WalkBody } from '../../walking/walk-arena.components.ts';
+import type { CombatFrame } from '../../projectile/client/combat.frame.ts';
+import type { HeavyWeapons } from '../../heavy-gun/client/heavy-weapons.frame.ts';
+import type { Boarding } from '../../seating/client/boarding.frame.ts';
+import type { EquipmentStation } from '../../shop/shop.rules.ts';
+import type { FireBullet } from '../../machine-gun/client/gunfire.frame.ts';
+import type { RoomAction, RoomApi } from '../../../engine/net/room-command.ts';
+import type { LocalMotion } from '../../seating/client/boarding.frame.ts';
+import type { AircraftFire } from '../../machine-gun/aircraft-fire.rules.ts';
+import type { CombatEffects } from '../../heavy-gun/blast.rules.ts';
+import type { ControlFocus } from '../../../common/control-focus.ts';
+import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
+import type { ServiceZones } from '../../supply-point/service-zones.view.ts';
+import type { ServerClock } from '../../../engine/net/server-clock.ts';
+import type { SolidQuery } from '../../../engine/physics/solid-query.ts';
+import type { GameSound } from '../../sound/client/game-sound.sound.ts';
+import type { AirRibbons } from '../../flight/air-ribbons.view.ts';
+import type { EngineSmoke } from '../../durability/engine-smoke.view.ts';
+import type { FleetView, Received, SnapshotVehicle } from './fleet.view.ts';
+import type { LocalPlayer } from '../../player/local-player.components.ts';
+import { ACTOR_UNIT } from '../../../common/scale.ts';
+import { gunOf } from '../../magazine/armament.rules.ts';
+import { MAP } from '../../../common/scale.ts';
+import { seatName } from '../../../catalog/vehicles.ts';
+import type { HeavyProjectile } from '../../heavy-gun/heavy-sim.system.ts';
 import * as THREE from 'three/webgpu';
-import { TRACER_COLOR } from '../../mechanics/machine-gun/tracers.view.ts';
-import { crewPost } from '../../mechanics/turret/client/crew-posts.rules.ts';
+import { createMannedGunFrame } from '../../manned-gun/client/manned-gun.frame.ts';
+import { TRACER_COLOR } from '../../machine-gun/tracers.view.ts';
+import { crewPost } from '../../turret/client/crew-posts.rules.ts';
 
 /** Cadence a post without a machine gun keeps its (idle) clock at. */
 const GUNNER_INTERVAL = 0.09;
-import { VEHICLES } from '../../catalog/vehicles.ts';
-import { advanceAutomaticFire } from '../../mechanics/machine-gun/salvos.rules.ts';
-import { advanceFuse } from '../../mechanics/heavy-gun/fuse.input.ts';
-import { aimGun } from '../../mechanics/base/sortie.rules.ts';
-import { applyGunRecoil } from '../../mechanics/heavy-gun/tank-recoil.view.ts';
-import { availableShell } from '../../mechanics/magazine/armament.rules.ts';
-import { formatDistance } from '../../common/units.ts';
-import { gunnerView } from '../../mechanics/base/sortie.rules.ts';
-import { headingOf } from '../../mechanics/delivery/airdrop.rules.ts';
-import { firesBullets } from '../../catalog/fixed-flak.ts';
-import { GUN_MUZZLES } from '../../catalog/gun-muzzles.ts';
-import { isFixedDca } from '../../catalog/fixed-flak.ts';
-import { isPassengerSeat } from '../../catalog/vehicles.ts';
-import { positionHeavyFlakSight } from '../../elements/defenses/heavy-flak/client/heavy-flak.view.ts';
-import { rangeReadout } from '../../mechanics/heavy-gun/fuse.input.ts';
-import { serviceZoneList } from '../../mechanics/supply-point/service-zones.view.ts';
-import { spreadDirection } from '../../mechanics/heavy-gun/blast.rules.ts';
-import { stepHeliAim } from '../../mechanics/rotor/helicopter.rules.ts';
-import { tankSight } from '../../mechanics/turret/tank-sight.rules.ts';
-import { pilotOf } from '../../mechanics/player/pilot.components.ts';
-import { fuseOf } from '../../mechanics/manned-gun/manned-gun.rules.ts';
-import { roundsLabel } from '../../mechanics/manned-gun/client/manned-gun.hud.ts';
-import { mannedGun } from '../../mechanics/manned-gun/manned-gun.rules.ts';
-import { chaseCameraOf } from '../../mechanics/chase-camera/client/chase-camera.rules.ts';
+import { VEHICLES } from '../../../catalog/vehicles.ts';
+import { advanceAutomaticFire } from '../../machine-gun/salvos.rules.ts';
+import { aimGun } from '../../base/sortie.rules.ts';
+import { applyGunRecoil } from '../../heavy-gun/tank-recoil.view.ts';
+import { availableShell } from '../../magazine/armament.rules.ts';
+import { formatDistance } from '../../../common/units.ts';
+import { gunnerView } from '../../base/sortie.rules.ts';
+import { headingOf } from '../../delivery/airdrop.rules.ts';
+import { isPassengerSeat } from '../../../catalog/vehicles.ts';
+import { rangeReadout } from '../../heavy-gun/fuse.input.ts';
+import { serviceZoneList } from '../../supply-point/service-zones.view.ts';
+import { spreadDirection } from '../../heavy-gun/blast.rules.ts';
+import { stepHeliAim } from '../../rotor/helicopter.rules.ts';
+import { tankSight } from '../../turret/tank-sight.rules.ts';
+import { pilotOf } from '../../player/pilot.components.ts';
+import { fuseOf } from '../../manned-gun/manned-gun.rules.ts';
+import { roundsLabel } from '../../manned-gun/client/manned-gun.hud.ts';
+import { mannedGun } from '../../manned-gun/manned-gun.rules.ts';
+import { chaseCameraOf } from '../../chase-camera/client/chase-camera.rules.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface VehicleFrameContext {
@@ -163,6 +154,7 @@ export interface VehicleFrameContext {
 }
 
 export function createVehicleFrame(ctx: VehicleFrameContext) {
+  const { updateStations } = createMannedGunFrame(ctx);
   // Turrets, recoil and the rounds others fire from the room's vehicles.
   const vehicleGuns = createVehicleGuns(THREE);
   function updateVehicles(deltaSeconds: number) {
@@ -351,154 +343,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       for (let shot = 0; shot < burst.shots; shot++)
         ctx.bullet(view.muzzle, spreadDirection(THREE, direction), TRACER_COLOR, true);
     }
-    for (let index = 0; index < ctx.turrets.length; index++) {
-      const gun = ctx.turrets[index];
-      if (!gun) continue;
-      const station = ctx.stations[index],
-        occupant = ctx.snap?.pilots.find(
-          (pilot) =>
-            pilot.life === 'alive' && pilot.mode === 'turret' && pilot.state.turret === index,
-        );
-      const heavyDca = station.kind === 'dcaHeavy';
-      const self = index === ctx.localPlayer.turret;
-      gun.userData.person.visible = !!occupant && isFixedDca(station.kind) && !(self && heavyDca);
-      if (occupant && gun.userData.person.visible) {
-        ctx.wearAppearance(gun.userData.person, occupant.id);
-        gun.userData.person.userData.animate?.(deltaSeconds, { seated: true });
-      }
-      const howitzer = gun.userData.howitzer;
-      howitzer?.tick(deltaSeconds); // recoil keeps returning to battery after the gunner leaves
-      if (!self && !occupant) {
-        gun.userData.rapidCooldown = 0;
-        gun.userData.rapidQueue?.clear();
-        continue;
-      }
-      const motion = self ? null : ctx.remoteMotion(occupant);
-      let direction = self
-        ? ctx.turretDirection()
-        : new THREE.Vector3().fromArray(motion.turretDirection || [0, 0.3, -1]).normalize();
-      // Issue #113: the howitzer slews at its traverse/elevation rates and fires
-      // where its barrel really points; other guns follow the aim directly.
-      if (howitzer) direction = howitzer.aim(deltaSeconds, direction, gun.quaternion);
-      else {
-        gun.userData.yaw.userData.pitch = gun.userData.pitch;
-        aimGun(THREE, gun.userData.yaw, direction, gun.quaternion);
-      }
-      gun.updateWorldMatrix(true, true);
-      const muzzleNode = gun.userData.muzzles[gun.userData.barrel % gun.userData.muzzles.length];
-      const muzzle = muzzleNode.getWorldPosition(new THREE.Vector3());
-      const interval =
-        (mannedGun(station.kind)?.interval ?? 0) / (ctx.snap?.balance?.fireRate ?? 1);
-      if (self) {
-        if (ctx.controlFocus.active) {
-          if (fuseOf(station.kind) === 'time')
-            ctx.localPlayer.flakRange = advanceFuse(
-              ctx.localPlayer.flakRange,
-              ctx.keys,
-              deltaSeconds,
-            );
-          ctx.turretAim.pitch = ctx.clampTurretPitch(
-            ctx.turretAim.pitch,
-            howitzer ? HOWITZER.minPitch : -0.1,
-            howitzer ? HOWITZER.maxPitch : 1.35,
-          );
-        }
-        ctx.camera.up.set(0, 1, 0);
-        if (howitzer) {
-          // Gunner's view from behind the breech, looking where the crew aims.
-          const aim = ctx.turretDirection(),
-            back = new THREE.Vector3(aim.x, 0, aim.z).normalize();
-          ctx.camera.position
-            .set(station.x, station.y + MAP.metres(2.6), station.z)
-            .addScaledVector(back, -MAP.metres(4.5));
-          ctx.camera.lookAt(ctx.camera.position.clone().addScaledVector(aim, MAP.metres(100)));
-        } else if (heavyDca) {
-          positionHeavyFlakSight(THREE, ctx.camera, gun);
-        } else {
-          ctx.camera.position.set(station.x, station.y + MAP.metres(5), station.z);
-          if (isFixedDca(station.kind))
-            gun.userData.pitch.getWorldQuaternion(ctx.camera.quaternion);
-          else
-            ctx.camera.lookAt(
-              ctx.camera.position.clone().addScaledVector(direction, MAP.metres(100)),
-            );
-        }
-        ctx.localPlayer.shooting =
-          ((ctx.controlFocus.active && ctx.mouseFire) || ctx.uiWeaponFire) &&
-          (station.ammo ?? 0) >= 1;
-        if (firesBullets(station.kind)) {
-          ctx.fireRapidDca(
-            station,
-            gun,
-            direction,
-            deltaSeconds,
-            interval,
-            ctx.localPlayer.shooting,
-            true,
-          );
-        } else if (ctx.localPlayer.shooting && performance.now() > gun.userData.shotAt) {
-          gun.userData.shotAt = performance.now() + interval * 1000;
-          gun.userData.barrel++;
-          const incarnation = pilotOf(ctx.snap, ctx.id)?.incarnation;
-          if (howitzer || heavyDca) {
-            howitzer?.fire();
-            const weapon = heavyDca ? 'dcaHeavy' : 'antitank';
-            ctx.combatEffects.muzzle(muzzle, direction, muzzleNode);
-            ctx.sound.play('flak', muzzle, { ref: 35 });
-            const shot = ctx.id + ':' + weapon + ':' + ++ctx.shotSequence,
-              aim = direction.clone().normalize().toArray(),
-              launchAt = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
-            ctx.launchLocal({
-              shot,
-              weapon,
-              vehicle: null,
-              station: index,
-              shooter: ctx.id,
-              p: GUN_MUZZLES[weapon](station, aim),
-              ...(heavyDca ? { proximity: ctx.localPlayer.mobileProximity } : {}),
-              v: aim.map((component) => component * HEAVY[weapon].speed),
-              age: 0,
-              at: launchAt,
-              updated: launchAt,
-              wave: ctx.snap?.wave ?? 0,
-              radiusFactor: 1,
-              bonus: 1,
-            });
-            ctx
-              .api(heavyDca ? 'heavy-dca-fire' : 'antitank-fire', {
-                station: index,
-                shot,
-                incarnation,
-                direction: aim,
-                ...(heavyDca ? { proximity: ctx.localPlayer.mobileProximity } : {}),
-              })
-              .then((reply) => ctx.accept(reply))
-              .catch((error: Error) => {
-                ctx.localShots.delete(shot);
-                ctx.notify(error.message, 2);
-              });
-          } else {
-            const shot = ctx.bullet(muzzle, direction, TRACER_COLOR, true, true, muzzleNode);
-            if (shot) ctx.action('fixed-dca-fire', { station: index, shot, incarnation });
-          }
-        }
-      } else if (firesBullets(station.kind)) {
-        ctx.fireRapidDca(station, gun, direction, deltaSeconds, interval, motion.fire, false);
-      } else if (
-        motion.fire &&
-        (station.ammo ?? 0) >= 1 &&
-        performance.now() > gun.userData.shotAt
-      ) {
-        gun.userData.shotAt = performance.now() + interval * 1000;
-        gun.userData.barrel++;
-        if (howitzer || heavyDca) {
-          // The shell itself arrives with the recorded launch.
-          howitzer?.fire();
-          ctx.combatEffects.muzzle(muzzle, direction, muzzleNode);
-          ctx.sound.play('flak', muzzle, { ref: 35 });
-        } else ctx.bullet(muzzle, direction, TRACER_COLOR, false, true, muzzleNode);
-      }
-    }
+    updateStations(deltaSeconds);
   }
   /** A snapshot vehicle with the motion it is shown with: its pilot's relayed motion, or the server's state. */
   function receivedOf(vehicle: SnapshotVehicle): Received {

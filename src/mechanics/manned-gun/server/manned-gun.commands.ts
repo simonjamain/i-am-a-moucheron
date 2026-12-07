@@ -4,7 +4,8 @@ import { isInteger, type Received } from '../../../engine/net/received.ts';
 import type { Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
 import { FIXED_DCA } from '../../../catalog/fixed-flak.ts';
-import { GUN_MUZZLES } from '../../../catalog/gun-muzzles.ts';
+import { GUN_MUZZLES, firesServerShells } from '../../../catalog/gun-muzzles.ts';
+import { fuseOf } from '../manned-gun.rules.ts';
 import { HEAVY } from '../../magazine/armament.rules.ts';
 import { clampProximity } from '../../turret/mobile-flak.rules.ts';
 import {
@@ -67,15 +68,9 @@ export const mannedGunMethods = {
     RapidFire.lastShotAt.set(gun, now);
     return { accepted, ammo: Magazine.ammo.get(gun), at: now };
   },
-  // Issue #113: the anti-materiel howitzer fires a server-simulated shell, like
-  // the tank cannon, from its real muzzle along the barrel direction.
-  fixedShellFire(
-    this: MannedGunRules,
-    room: Room,
-    player: Pilot,
-    body: Received,
-    weapon: 'antitank' | 'dcaHeavy',
-  ) {
+  // Issue #113: a fixed heavy gun (anti-materiel howitzer, heavy flak) fires a server-simulated
+  // shell, like the tank cannon, from its real muzzle along the barrel direction.
+  fixedShellFire(this: MannedGunRules, room: Room, player: Pilot, body: Received) {
     const gun = stationOf(room.world, body.station);
     requireGame(
       player.life === 'alive' &&
@@ -83,11 +78,12 @@ export const mannedGunMethods = {
         isInteger(body.station) &&
         player.state.turret === body.station &&
         gun !== undefined &&
-        gun.kind === weapon &&
-        (weapon !== 'antitank' || (gun.hp ?? 0) > 0) &&
+        firesServerShells(gun.kind) &&
+        (gun.hp === undefined || gun.hp > 0) &&
         player.incarnation === body.incarnation,
       'Occupez ce canon lourd pour tirer.',
     );
+    const weapon = gun.kind;
     requireGame(
       typeof body.shot === 'string' && body.shot.length > 0 && body.shot.length <= 120,
       'Identifiant de tir invalide.',
@@ -123,7 +119,7 @@ export const mannedGunMethods = {
       station: body.station,
       shooter: player.id,
       p: GUN_MUZZLES[weapon](gun, unitDirection),
-      ...(weapon === 'dcaHeavy' ? { proximity: clampProximity(body.proximity) } : {}),
+      ...(fuseOf(weapon) === 'proximity' ? { proximity: clampProximity(body.proximity) } : {}),
       v: unitDirection.map((component: number) => component * profile.speed),
       age: 0,
       at: this.now(),

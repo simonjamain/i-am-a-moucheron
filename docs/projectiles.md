@@ -111,7 +111,7 @@ fois (identifiants de tir idempotents). Voir [confiance envers les clients](trus
   `friendly-hit`.
 - **Armes lourdes** (`src/mechanics/heavy-gun/heavy-sim.system.ts`, partagé par tous les clients) : le tireur crée
   le projectile dès l'appui depuis la bouche affichée et envoie `heavy-fire`
-  (`antitank-fire` / `heavy-dca-fire` pour les canons fixes) ; le serveur débite le
+  (`fixed-shell-fire` pour les canons fixes) ; le serveur débite le
   stock et enregistre le départ. Le tireur envoie ensuite `heavy-impact` avec les dégâts
   par ennemi, coque et joueur, ou avec `fizzle: true` pour une fin sans explosion. Le serveur
   oublie un départ sans rapport 3 s après sa fin de vie (`IMPACT_GRACE_MS`) et garde au

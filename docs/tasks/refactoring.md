@@ -112,8 +112,8 @@ travaillent de façon cadrée.
      offre `build` ; reste `VEHICLES`) ;
    - les dossiers qui choisissent encore par type se découpent en mécaniques, puis
      disparaissent (fait : le dossier des défenses, réparti entre `buildable`, `builder`,
-     `ground-walk`, `manned-gun` et `auto-turret`, celui des créatures, dans `swarm`, et la physique et le train roulant des
-     engins, dans `vehicle` et `wheels` ; reste `src/vehicles/client/vehicle-frame.ts`) ; une mécanique cesse
+     `ground-walk`, `manned-gun` et `auto-turret`, celui des créatures, dans `swarm`, et celui des engins, entre `vehicle`, `wheels` et
+     `manned-gun`) ; une mécanique cesse
      d'importer `catalog/` et les modules `.frame.ts` deviennent des systèmes.
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,

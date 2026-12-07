@@ -2,7 +2,7 @@
 import { createFpsCounter } from '../../engine/render/fps-counter.ts';
 import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
 import type { PurgatoryPost } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';
-import type { VehicleFrame } from '../../vehicles/client/vehicle-frame.ts';
+import type { VehicleFrame } from '../../mechanics/vehicle/client/vehicle.frame.ts';
 import type { DeathSequence } from '../../mechanics/player/client/death-sequence.frame.ts';
 import type { BaseWorld } from '../../mechanics/base/client/base-world.frame.ts';
 import type { PilotStep } from '../../mechanics/vehicle/client/pilot.frame.ts';
