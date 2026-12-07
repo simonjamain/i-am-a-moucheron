@@ -85,8 +85,8 @@ export const buildableMethods = {
       }
     } else if (castor) {
       requireGame(
-        vehicle.state.landed && Math.abs(vehicle.state.p[1] - VEHICLES.castor.gear) < 0.025,
-        'Le Castor doit rouler sur le sol du bureau.',
+        vehicle.state.landed && Math.abs(vehicle.state.p[1] - VEHICLES[vehicle.type].gear) < 0.025,
+        VEHICLES[vehicle.type].name + ' doit rouler sur le sol du bureau.',
       );
       position = { x: vehicle.state.p[0], z: vehicle.state.p[2] };
       if (request.action === 'build' && Array.isArray(request.b) && request.b.length === 2)

@@ -15,6 +15,7 @@ export const FIGHTER = {
   // Biplane fighter: open cockpit behind the upper wing.
   posts: [seatPost('pilot', [0, 0.35, -0.45], 0.65, ['meshy-biplane-body'], 0.7)],
   approvedFlight: true,
+  starter: true,
   leftDoor: true,
   length: 8.2,
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.75,

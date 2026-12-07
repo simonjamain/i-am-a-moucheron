@@ -37,8 +37,8 @@ Rendu et interface :
 
 ## Nouveau véhicule
 
-Ce qui distingue un engin vient de sa recette ; restent par type quelques textes (compte
-des munitions du HUD, `contracts.rules.ts`), des tables du catalogue (`src/catalog/`) et
+Ce qui distingue un engin vient de sa recette ; restent par type des tables du catalogue
+(`src/catalog/`) et
 des mesures générées (`aircraft-geometry.data.ts`, `vehicle-anchors.data.ts`). Partir
 d'un véhicule proche et chercher son identifiant : `grep -rn "'castor'" src`.
 `VehicleType` (`src/catalog/vehicles.ts`) est dérivé des clés de `VEHICLES` : une table
@@ -52,7 +52,8 @@ sans liste de types à recopier ailleurs.
    `VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`, vérifiés par
    `satisfies`), inscrite dans `VEHICLES` (`src/catalog/vehicles.ts`). Un nouveau poste
    s'ajoute à `SeatName` et à `SEAT_NAMES` (`src/mechanics/seating/seat-names.rules.ts`).
-2. Son offre en boutique dans la même recette (`shop` : prix, description, hausse par exemplaire,
+2. Son offre en boutique dans la même recette (`starter` : gratuit, gardé prêt sur son
+   emplacement ; sinon `shop` : prix, description, hausse par exemplaire,
    plafond ; nom de la recette sauf `shop.name`). `SHOP` (`src/catalog/shop.ts`) la reprend,
    dans la colonne Aéronefs ou Véhicules au sol selon `ground`.
 3. Formulaires d'embarquement : ceux du mitrailleur par défaut ; des formulaires propres à ses

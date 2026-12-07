@@ -1,20 +1,15 @@
 import { groundBuild } from '../../catalog/ground-builds.ts';
 import { MAP } from '../../common/scale.ts';
 import { formatDistance } from '../../common/units.ts';
-import { vehicleMaxHP } from '../../catalog/vehicles.ts';
+import { VEHICLE_PROFILES, vehicleMaxHP } from '../../catalog/vehicles.ts';
+import { HEAVY_BY_NAME, magazinesOf } from '../../mechanics/magazine/armament.rules.ts';
 import { vehicleHints } from '../../mechanics/vehicle/client/vehicle.hud.ts';
 import { BUILD } from '../../mechanics/builder/client/builder.hud.ts';
 import { mannedGunHints } from '../../mechanics/manned-gun/client/manned-gun.hud.ts';
 import { GROUND_EXIT, type HintItem } from '../../mechanics/seating/client/seating.hud.ts';
 
 /** Ammunition stocks read by the HUD (absent kinds are not carried). */
-export interface HudAmmo {
-  bomb?: number;
-  rocket?: number;
-  copilot?: number;
-  missile?: number;
-  proximity?: number;
-}
+export type HudAmmo = Readonly<Partial<Record<string, number>>>;
 /** The vehicle fields read by the HUD (a room vehicle or snapshot entry). */
 export interface HudVehicle {
   type: string;
@@ -166,40 +161,45 @@ export function cursorStats({
 export interface CursorAmmoInput {
   vehicle: HudVehicle;
   seat: string | null | undefined;
+  /** The magazine the seat's trigger currently fires, and what is left in it on this client. */
+  ammoKey?: string;
   ammo?: number | null;
   proximity?: number;
   guiding?: boolean;
 }
+/**
+ * The ammunition beside the crosshair: each magazine of the seat (machine gun first), or the
+ * seat's role when it fires nothing.
+ */
 export function cursorAmmoText({
   vehicle,
   seat,
+  ammoKey,
   ammo,
   proximity = 5,
   guiding = false,
 }: CursorAmmoInput): string {
   const count = (value: number | null | undefined): number => Math.max(0, Math.floor(value || 0));
   const stock: HudAmmo = vehicle.supplies?.ammo || {};
-  const fuel = ''; // Dedicated percentage gauge beside the crosshair.
-  if (vehicle.type === 'flyingcastor') return seat === 'pilot' ? 'Pilote' : 'Passager';
-  if (vehicle.type === 'helicopter')
+  const loads = Object.entries(magazinesOf(vehicle.type))
+    .filter(([, load]) => load?.seat === seat)
+    .sort(([, first], [, second]) => Number(!first?.gun) - Number(!second?.gun));
+  if (!loads.length)
+    return seat !== 'pilot'
+      ? 'Passager'
+      : VEHICLE_PROFILES[vehicle.type]?.ground
+        ? 'Conducteur'
+        : 'Pilote';
+  const lines = loads.map(([key, load]) => {
+    const rounds = count(key === ammoKey ? ammo : stock[key]);
+    if (load?.gun) return rounds + ' balles';
+    const weapon = HEAVY_BY_NAME[key];
     return (
-      (seat === 'pilot'
-        ? count(stock.rocket) + ' roquettes'
-        : count(stock.copilot) +
-          ' balles · ' +
-          count(stock.missile) +
-          ' missiles' +
-          (guiding ? ' · GUIDAGE' : '')) + fuel
+      rounds +
+      ' ' +
+      (weapon?.name ?? key) +
+      (weapon?.proximity ? ' · ' + formatDistance(MAP.metres(proximity)) : '')
     );
-  if (vehicle.type === 'flaktruck')
-    return (
-      (seat === 'cannon'
-        ? count(stock.proximity) + ' obus · ' + formatDistance(MAP.metres(proximity))
-        : 'Conducteur') + fuel
-    );
-  return (
-    count(ammo) +
-    ' balles' +
-    (seat === 'pilot' && stock.bomb !== undefined ? ' · ' + count(stock.bomb) + ' bombes' : '')
-  );
+  });
+  return [...lines, ...(guiding ? ['GUIDAGE'] : [])].join(' · ');
 }
