@@ -3,6 +3,10 @@ import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
 import { GATLING } from '../gatling.recipe.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
+import type {
+  SpinState,
+  TurretRig,
+} from '../../../../mechanics/auto-turret/client/turret-rig.view.ts';
 
 // Gatling auto-turret: one Meshy atlas split into four rigid pieces (fixed tripod, head,
 // bundle base ring, spinning barrel bundle); the whole upper unit tilts. See docs/gatling-turret.md.
@@ -22,13 +26,10 @@ const PIVOT = MODEL_DATA.parts.find((part) => part.part === 'rotor')!.pivot as [
 export const GATLING_MUZZLE_HEIGHT = PIVOT[1] * GATLING_SCALE;
 // One shot per barrel per turn: the bundle turns at rate / barrels revolutions/s.
 export const GATLING_MAX_SPIN = (2 * Math.PI * (1000 / GATLING.intervalMs)) / ROTOR.barrels;
+// Local pitch-pivot kick of one round, in model units (T-01: 0.003).
+const GATLING_RECOIL = 0.014;
 const SPIN_UP_SECONDS = 0.35;
 const SPIN_DOWN_SECONDS = 1.1;
-
-export interface SpinState {
-  angle: number;
-  speed: number;
-}
 
 // Rotor inertia: winds up while firing, coasts down afterwards.
 export function stepGatlingSpin(
@@ -77,22 +78,9 @@ function addPart(THREE: Three, resource: PartResource, parent: THREE.Object3D, n
   return mesh;
 }
 
-export interface GatlingModel {
-  group: THREE.Group;
-  yaw: THREE.Group;
-  /** Elevation of the whole upper unit (head, ring, bundle) about the turntable top. */
-  pitch: THREE.Group;
-  /** Barrel assembly (ring + bundle) at the housing opening: carries the recoil. */
-  barrel: THREE.Group;
-  spin: THREE.Group;
-  barrels: THREE.Group[];
-  lens: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-  muzzle: THREE.Group;
-  kind: 'gatling';
-  spinState: SpinState;
-}
-
-export function createGatlingModel(THREE: Three): GatlingModel {
+// Its pitch tilts the whole upper unit (head, ring, bundle) about the turntable top; the
+// recoil kicks the barrel assembly (ring + bundle) at the housing opening.
+export function createGatlingModel(THREE: Three): TurretRig {
   const resources = Object.fromEntries(
     texturedMeshyParts(THREE, MODEL_DATA).map((resolved) => [resolved.part.part, resolved]),
   ) as Record<string, PartResource>;
@@ -152,12 +140,22 @@ export function createGatlingModel(THREE: Three): GatlingModel {
     group,
     yaw,
     pitch,
-    barrel,
-    spin,
-    barrels,
     lens: led,
     muzzle,
-    kind: 'gatling',
-    spinState: { angle: 0, speed: 0 },
+    pivotHeight: GATLING_MUZZLE_HEIGHT,
+    limits: { min: GATLING_MIN_ELEVATION, max: GATLING_MAX_ELEVATION },
+    recoilDecay: 30,
+    recoilTravel: GATLING_RECOIL,
+    rotor: {
+      spin,
+      barrels,
+      kick: barrel,
+      state: { angle: 0, speed: 0 },
+      maxSpin: GATLING_MAX_SPIN,
+      intervalMs: GATLING.intervalMs,
+      step: stepGatlingSpin,
+      firingBarrel,
+      sound: 'gatling' as const,
+    },
   };
 }

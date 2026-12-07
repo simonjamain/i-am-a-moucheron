@@ -50,8 +50,8 @@ pas touchée une seconde fois dans le même tick.
 
 Le serveur publie **un effet `sentry-shot` par tourelle et par tick**, avec
 `turret: 'gatling'` et `shots` (1 à 3) ; la T-01 garde un effet par tir. Le client étale
-les tirs à la cadence de l'arme (`noteGatlingBurst` / `takeGatlingShots`,
-`src/defenses/client/ground-defense-ui.ts`, au plus deux par image) : un traceur et un éclair par tir,
+les tirs à la cadence de l'arme (`noteBurst` / `takeShots` de `TurretRigs`,
+`src/mechanics/auto-turret/client/turret-rig.view.ts`, au plus deux par image) : un traceur et un éclair par tir,
 depuis le canon du haut du faisceau, sans son par tir.
 
 ## Son continu
@@ -59,7 +59,7 @@ depuis le canon du haut du faisceau, sans son par tir.
 Une boucle de 1 s sans couture (douze impulsions, `gatling` dans
 `src/mechanics/sound/client/synth.sound.ts`) joue pendant le feu ; sa hauteur et sa cadence suivent la
 vitesse du faisceau. Seules les trois Gatling les plus proches de l'auditeur ont une
-voix (`gatlingSounds`). Voir [audio](audio.md).
+voix (`sounds` de `TurretRigs`). Voir [audio](audio.md).
 
 ## Modèle Meshy et animation
 
@@ -100,6 +100,10 @@ les six `bouche-barillet-*`). Le recul ne déplace que `ensemble-canons`.
 - Le faisceau tourne à 2 tours/s à plein régime (un tir par canon et par tour), monte en
   régime en 0,35 s et ralentit en 1,1 s après le dernier tir (`stepGatlingSpin`). Il ne
   tourne que lorsque des tirs partent.
+
+Le modèle remet son gréement (`TurretRig` : pivot, débattement, recul, rotor) à la mécanique
+`auto-turret` (`src/mechanics/auto-turret/client/turret-rig.view.ts`), qui anime de la même
+façon la T-01 et la Gatling : visée, recul, rotation du faisceau, témoin de munitions.
 
 ## Vérifier
 

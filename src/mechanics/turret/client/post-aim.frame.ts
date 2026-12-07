@@ -117,7 +117,7 @@ export function createPostAim(ctx: PostAimContext) {
         if (hit && (!next || hit.distance < next.distance)) next = { ...hit, station: index };
       }
       for (const station of ctx.snap?.groundDefense?.structures || []) {
-        const model = ctx.groundDefenseUI.sentries.get(String(station.id))?.container;
+        const model = ctx.groundDefenseUI.turrets.containerOf(station.id);
         if (!model || !isTurret(station.kind) || !upgradeInReach(station, position)) continue;
         const sphere = ctx.stationSphere(model);
         const hit = pickPost(origin, direction, [

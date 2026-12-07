@@ -375,7 +375,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         // weapon's cadence, under one continuous sound loop (no sound per round).
         if (
           effect.turret !== 'gatling' ||
-          !ctx.groundDefenseUI.noteGatlingBurst(effect.sentry, effect.shots, effect.target)
+          !ctx.groundDefenseUI.turrets.noteBurst(effect.sentry, effect.shots, effect.target)
         )
           ctx.sentryShotVisual(effect.sentry, effect.target, effect.p, effect.turret === 'gatling');
       }

@@ -546,7 +546,7 @@ export function createBoarding(ctx: BoardingContext) {
   }
   function postHighlight(key: string): PostHighlight | null | undefined {
     if (key.startsWith('turret:'))
-      return ctx.groundDefenseUI.sentries.get(key.slice(7))?.container.userData.highlight;
+      return ctx.groundDefenseUI.turrets.containerOf(key.slice(7))?.userData.highlight;
     if (!key.startsWith('station:')) return ctx.postHighlights.get(key);
     const [, index, slot] = key.split(':');
     const gun = ctx.turrets[+index];

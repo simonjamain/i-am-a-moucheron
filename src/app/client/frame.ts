@@ -178,7 +178,7 @@ export function createFrame(ctx: FrameContext) {
     }
     ctx.groundDefenseUI.update();
     if (!ctx.localPlayer.respawnAt)
-      for (const round of ctx.groundDefenseUI.takeGatlingShots())
+      for (const round of ctx.groundDefenseUI.turrets.takeShots())
         ctx.sentryShotVisual(round.id, round.target, undefined, true);
     ctx.forecastScene.update(
       ctx.snap,

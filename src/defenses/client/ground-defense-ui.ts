@@ -14,23 +14,7 @@ import { GROUND_BUILDS, groundBuild } from '../../catalog/ground-builds.ts';
 import { tracedLength, tracedPrice } from '../../mechanics/buildable/buildable.rules.ts';
 import type { TracedOffer } from '../../mechanics/buildable/buildable.components.ts';
 import { BRICK_PITCH } from '../../elements/defenses/barricade/client/barricade.view.ts';
-import {
-  sentryAimAngles,
-  sentryAngleDelta,
-  SENTRY_MUZZLE_HEIGHT,
-  SENTRY_MIN_ELEVATION,
-  SENTRY_MAX_ELEVATION,
-} from '../../elements/defenses/sentry/client/sentry.view.ts';
-import {
-  GATLING_MIN_ELEVATION,
-  GATLING_MAX_ELEVATION,
-  GATLING_MUZZLE_HEIGHT,
-  GATLING_MAX_SPIN,
-  stepGatlingSpin,
-  firingBarrel,
-} from '../../elements/defenses/gatling/client/gatling.view.ts';
 import { isTurret } from '../../catalog/turrets.ts';
-import { GATLING } from '../../elements/defenses/gatling/gatling.recipe.ts';
 import { isFortification } from '../../catalog/fortifications.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
@@ -44,7 +28,7 @@ import type { PlacementPreview } from '../../mechanics/builder/ground-placement.
 import type { GroundModelStructure } from '../../catalog/client/ground-models.ts';
 import type { WallStructure } from '../../elements/defenses/barricade/barricade.rules.ts';
 import type { Delivery } from '../../mechanics/delivery/delivery.components.ts';
-import type { SpinState } from '../../elements/defenses/gatling/client/gatling.view.ts';
+import { TurretRigs, type TurretRig } from '../../mechanics/auto-turret/client/turret-rig.view.ts';
 import { addScaled } from '../../engine/vector.ts';
 
 /** The DOM calls made here; tests pass a small fake document. */
@@ -117,28 +101,6 @@ interface FortificationPose {
   z: number;
   angle: number;
 }
-/** An articulated turret (T-01 sentry or Gatling) kept alive across rebuilds. */
-interface TurretView {
-  kind: string;
-  container: THREE.Group;
-  yaw: THREE.Group;
-  pitch: THREE.Group;
-  lens: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  muzzle: THREE.Group;
-  /** Gatling only. */
-  barrel?: THREE.Group;
-  spin?: THREE.Group;
-  barrels?: THREE.Group[];
-  spinState?: SpinState;
-  targetYaw: number;
-  targetPitch: number;
-  recoil?: number;
-  basePitchZ?: number;
-  queued?: number;
-  queuedTarget?: readonly number[];
-  nextShotAt?: number;
-  fireUntil?: number;
-}
 /** A falling drop as `deliveryHeightAt` reads it (`fromY` stands for `y`, `item` unused). */
 type FallingDrop = GroundDrop & Delivery;
 /** The traversed object fields `dispose` reads. */
@@ -148,14 +110,6 @@ interface DisposablePart {
   dispose?: () => void;
   geometry?: { userData?: { shared?: unknown }; dispose(): void };
   material?: { userData?: { sharedMaterial?: unknown }; dispose(): void };
-}
-/** One continuous Gatling gunfire loop. */
-interface GatlingSound {
-  key: string;
-  position: AimPoint;
-  rate: number;
-  level: number;
-  distance: number;
 }
 interface GroundDefenseUIOptions {
   THREE: Three;
@@ -175,27 +129,6 @@ interface GroundDefenseUIOptions {
   serverNow?: () => number;
 }
 
-// Local pitch-pivot kick of one Gatling round, in model units (T-01: 0.003).
-const GATLING_RECOIL = 0.014;
-// Barrel pivot height, elevation limits and recoil of each turret model.
-const TURRET_GEOMETRY = {
-  sentry: {
-    height: SENTRY_MUZZLE_HEIGHT,
-    limits: { min: SENTRY_MIN_ELEVATION, max: SENTRY_MAX_ELEVATION },
-    recoilDecay: 18,
-    recoilTravel: 0.003,
-  },
-  gatling: {
-    height: GATLING_MUZZLE_HEIGHT,
-    limits: { min: GATLING_MIN_ELEVATION, max: GATLING_MAX_ELEVATION },
-    recoilDecay: 30,
-    recoilTravel: GATLING_RECOIL,
-  },
-};
-const turretGeometry = (kind: string) =>
-  TURRET_GEOMETRY[kind as keyof typeof TURRET_GEOMETRY] ?? TURRET_GEOMETRY.sentry;
-// A Gatling keeps spinning (and its sound running) this long after its last round.
-const GATLING_TAIL_MS = 250;
 // One LEGO brick of the wall model (brick-wall.js), and the trail section bounds.
 export { BRICK_PITCH };
 export const TRAIL_MIN = 0.01;
@@ -238,8 +171,8 @@ export class GroundDefenseUI {
   mode: string;
   key: string;
   models: THREE.Group;
-  sentries: Map<string, TurretView>;
-  lastSentryFrame: number;
+  /** The automatic turrets standing in the room, animated. */
+  turrets: TurretRigs;
   tools: [string, string][];
   wheel: HTMLElement;
   dot: HTMLElement;
@@ -297,8 +230,7 @@ export class GroundDefenseUI {
     this.mode = 'barricade';
     this.key = '';
     this.models = new THREE.Group();
-    this.sentries = new Map();
-    this.lastSentryFrame = 0;
+    this.turrets = new TurretRigs(THREE);
     scene.add(this.models);
     // Issue #135: no HUD "Défense" button or tool panel; the G / middle-click
     // wheel is the tool selector (and the only entry into building mode).
@@ -554,14 +486,15 @@ export class GroundDefenseUI {
     if (key !== this.key) {
       if (this.roomKey !== [snap?.code, snap?.base?.epoch].join(':')) {
         this.cancel();
-        this.sentries.clear();
-        this.lastSentryFrame = 0;
+        this.turrets.clear();
       }
       this.roomKey = [snap?.code, snap?.base?.epoch].join(':');
       this.key = key;
       this.rebuild(snap?.groundDefense?.structures || []);
     }
-    this.updateSentryAim(snap);
+    this.turrets.update(
+      (snap?.groundDefense?.structures || []).filter((structure) => isTurret(structure.kind)),
+    );
     this.renderDrops(snap);
     this.preview.visible = false;
     this.dropLine.visible = false;
@@ -790,148 +723,6 @@ export class GroundDefenseUI {
     return tracedPrice(groundBuild(this.mode)!.traced!, length);
   }
 
-  updateSentryAim(snap: UISnapshot | null | undefined): void {
-    const now = performance.now();
-    const deltaSeconds = this.lastSentryFrame
-      ? Math.min(0.1, (now - this.lastSentryFrame) / 1000)
-      : 1 / 60;
-    this.lastSentryFrame = now;
-    const weight = 1 - Math.exp(-12 * Math.max(0, deltaSeconds));
-    for (const structure of snap?.groundDefense?.structures || []) {
-      if (!isTurret(structure.kind)) continue;
-      const model = this.sentries.get(String(structure.id));
-      if (!model) continue;
-      const { height, limits, recoilDecay, recoilTravel } = turretGeometry(model.kind);
-      if (
-        structure.hp! > 0 &&
-        Array.isArray(structure.aimTarget) &&
-        structure.aimTarget.length === 3 &&
-        structure.aimTarget.every(Number.isFinite)
-      ) {
-        const { yaw, pitch } = sentryAimAngles(
-          [structure.position![0], (structure.y || 0) + height, structure.position![1]],
-          structure.aimTarget,
-          limits,
-        );
-        model.targetYaw = yaw - (structure.angle || 0);
-        model.targetPitch = pitch;
-      }
-      model.yaw.rotation.y += sentryAngleDelta(model.yaw.rotation.y, model.targetYaw) * weight;
-      // Short barrel recoil after each authoritative shot (issue #108).
-      model.recoil = (model.recoil || 0) * Math.exp(-recoilDecay * Math.max(0, deltaSeconds));
-      // The Gatling kicks its barrel assembly only; the whole head tilts with `pitch`.
-      const kick = model.barrel || model.pitch;
-      kick.position.z = (model.basePitchZ ??= kick.position.z) + model.recoil * recoilTravel;
-      model.pitch.rotation.x += (model.targetPitch - model.pitch.rotation.x) * weight;
-      if (model.spinState) {
-        // The whole bundle (barrels and collars) turns about the central axis;
-        // it only winds up while rounds are really leaving the turret.
-        stepGatlingSpin(
-          model.spinState,
-          deltaSeconds,
-          structure.hp! > 0 && now < (model.fireUntil || 0),
-        );
-        model.spin!.rotation.z = model.spinState.angle;
-      }
-      model.lens.material.color.set(structure.ammo! > 0 ? '#1ecbd9' : '#87574c');
-    }
-  }
-  // A Gatling effect from the server carries `shots` rounds for the last 250 ms:
-  // they are released one by one at the weapon's cadence (see takeGatlingShots).
-  noteGatlingBurst(
-    id: string | number,
-    shots = 1,
-    target: readonly number[] | null = null,
-    now = performance.now(),
-  ): boolean {
-    const model = this.sentries.get(String(id));
-    if (!model?.spinState) return false;
-    model.queued = Math.min(6, (model.queued || 0) + Math.max(1, shots));
-    if (target) model.queuedTarget = target;
-    model.nextShotAt = Math.max(model.nextShotAt || 0, now);
-    model.fireUntil = Math.max(
-      model.fireUntil || 0,
-      now + model.queued * GATLING.intervalMs + GATLING_TAIL_MS,
-    );
-    return true;
-  }
-  // Rounds due now: [{ id, target }]. At most two per call so a stalled frame never dumps a burst.
-  takeGatlingShots(now = performance.now()): { id: string; target?: readonly number[] }[] {
-    const due: { id: string; target?: readonly number[] }[] = [];
-    for (const [id, model] of this.sentries) {
-      if (!model.spinState || !model.queued) continue;
-      let taken = 0;
-      while (model.queued > 0 && now >= model.nextShotAt! && taken < 2) {
-        model.queued--;
-        taken++;
-        due.push({ id, target: model.queuedTarget });
-        model.nextShotAt! += GATLING.intervalMs;
-      }
-      if (now - model.nextShotAt! > 300) model.nextShotAt = now;
-    }
-    return due;
-  }
-  // Continuous gunfire loops: one per firing Gatling (the three nearest to the
-  // listener), pitched and cadenced by the rotor speed, instead of a sound per round.
-  gatlingSounds(
-    listener: AimPoint | null | undefined,
-    now = performance.now(),
-    limit = 3,
-  ): GatlingSound[] {
-    const sounds: GatlingSound[] = [];
-    for (const [id, model] of this.sentries) {
-      if (!model.spinState || !(now < (model.fireUntil || 0))) continue;
-      const containerPosition = model.container.position;
-      const position = {
-        x: containerPosition.x,
-        y: containerPosition.y + GATLING_MUZZLE_HEIGHT,
-        z: containerPosition.z,
-      };
-      const spin = Math.min(1, model.spinState.speed / GATLING_MAX_SPIN);
-      sounds.push({
-        key: 'gatling-' + id,
-        position,
-        rate: 0.55 + 0.45 * spin,
-        level: 0.5 + 0.5 * spin,
-        distance: listener
-          ? Math.hypot(position.x - listener.x, position.y - listener.y, position.z - listener.z)
-          : 0,
-      });
-    }
-    return sounds.sort((first, second) => first.distance - second.distance).slice(0, limit);
-  }
-  // World position and direction of a turret's real muzzle, and recoil kick.
-  sentryShot(
-    id: string | number,
-    target?: readonly number[] | null,
-  ): { position: THREE.Vector3; direction: THREE.Vector3 } | null {
-    const model = this.sentries.get(String(id));
-    if (!model?.muzzle) return null;
-    const THREE = this.THREE;
-    // A rotary gun (a barrel bundle that spins) stacks its recoil and fires from its top barrel.
-    const rotary = model.spinState;
-    const { height, limits } = turretGeometry(model.kind);
-    if (target) {
-      // Snap toward the server's target so the tracer leaves along the barrel.
-      const origin = model.container.position;
-      const angles = sentryAimAngles([origin.x, origin.y + height, origin.z], target, limits);
-      if (angles) {
-        model.targetYaw = angles.yaw - (model.container.rotation.y || 0);
-        model.targetPitch = angles.pitch;
-      }
-    }
-    model.recoil = rotary ? Math.min(1, (model.recoil || 0) + 0.6) : 1;
-    model.container.updateMatrixWorld(true);
-    // Each Gatling round leaves from the barrel that is at the top of the bundle.
-    const node = rotary ? model.barrels![firingBarrel(rotary.angle)] || model.muzzle : model.muzzle;
-    const position = node.getWorldPosition(new THREE.Vector3());
-    const direction = target
-      ? new THREE.Vector3().fromArray(target).sub(position).normalize()
-      : new THREE.Vector3(0, 0, -1).applyQuaternion(
-          model.muzzle.getWorldQuaternion(new THREE.Quaternion()),
-        );
-    return { position, direction };
-  }
   static dispose(model: THREE.Object3D): void {
     model.traverse((part: DisposablePart) => {
       // Meshy T-01 / howitzer geometry and atlases are shared by every copy.
@@ -945,24 +736,7 @@ export class GroundDefenseUI {
   rebuild(structures: GroundStructure[]): void {
     // Keep articulated sentries alive across shot/ammo revisions. Rebuilding
     // dozens of meshes and resetting their pivots every 500 ms is expensive.
-    const retained = new Map<string, TurretView>();
-    for (const structure of structures) {
-      if (!isTurret(structure.kind)) continue;
-      const existing = this.sentries.get(String(structure.id));
-      // An upgraded turret changes model: it is rebuilt below.
-      if (!existing || existing.kind !== structure.kind) continue;
-      existing.container.position.set(
-        structure.position![0],
-        structure.y || 0,
-        structure.position![1],
-      );
-      existing.container.rotation.y = structure.angle || 0;
-      retained.set(String(structure.id), existing);
-    }
-    const keep = new Set<THREE.Object3D>(
-      [...retained.values()].map((retainedModel) => retainedModel.container),
-    );
-    this.sentries = retained;
+    const keep = this.turrets.retain(structures.filter((structure) => isTurret(structure.kind)));
     for (const child of [...this.models.children]) {
       if (keep.has(child)) continue;
       this.models.remove(child);
@@ -975,17 +749,11 @@ export class GroundDefenseUI {
     ]) {
       // Occupied fortifications are already rendered with their articulated gun and operator.
       if (isFortification(structure.kind)) continue;
-      if (isTurret(structure.kind) && this.sentries.has(String(structure.id))) continue;
+      if (isTurret(structure.kind) && this.turrets.has(structure.id)) continue;
       const group = createGroundModel(THREE, structure as unknown as GroundModelStructure);
       group.position.y += structure.y || 0; // dropped on furniture by a Castor volant
       if (group.userData.sentry)
-        this.sentries.set(String(structure.id), {
-          ...group.userData.sentry,
-          kind: structure.kind,
-          container: group,
-          targetYaw: 0,
-          targetPitch: 0,
-        });
+        this.turrets.adopt(structure.id, structure.kind, group, group.userData.sentry as TurretRig);
       this.models.add(group);
     }
   }
