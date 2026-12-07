@@ -21,4 +21,8 @@ export const FLAK_TRUCK = {
   crewPosts: {
     cannon: { sight: 'scope', heavyGun: true, sightOnBarrel: true, antiAir: true },
   },
+  shop: {
+    cost: 15,
+    description: 'Conducteur et canon de proximité, 100 obus ; fusée 0,5–20 m, armée à 0,3 s.',
+  },
 } satisfies VehicleProfile;

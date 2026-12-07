@@ -17,7 +17,8 @@ import {
 } from '../../station/server/stations.entities.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../../world/office/office-layout.rules.ts';
-import { SHOP, purchaseCount, shopPrice } from '../shop.rules.ts';
+import { purchaseCount, shopPrice } from '../shop.rules.ts';
+import { SHOP } from '../../../catalog/shop.ts';
 import { baseStart, leaveDeck, baseWorld } from '../../base/base.rules.ts';
 import { bedSpawn } from '../../bed/bed.rules.ts';
 import { deliveryStart } from '../../delivery/delivery.components.ts';

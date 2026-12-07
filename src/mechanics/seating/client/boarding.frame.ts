@@ -34,7 +34,7 @@ import { OFFICE_LAYOUT } from '../../../world/office/office-layout.rules.ts';
 import { seatName } from '../../../catalog/vehicles.ts';
 import { triggerMagazine } from '../../magazine/armament.rules.ts';
 import { SEAT_POSTS } from '../seat-posts.rules.ts';
-import { SHOP } from '../../shop/shop.rules.ts';
+import { SHOP } from '../../../catalog/shop.ts';
 import * as THREE from 'three/webgpu';
 import { TRACER_COLOR } from '../../machine-gun/tracers.view.ts';
 import { VEHICLES, type VehicleProfile } from '../../../catalog/vehicles.ts';

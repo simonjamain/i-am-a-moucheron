@@ -31,8 +31,8 @@ métrique.
 ## Véhicules
 
 Profils dans la recette de chaque engin (`src/elements/vehicles/<engin>/<engin>.recipe.ts`),
-réunis dans `VEHICLES` (`src/catalog/vehicles.ts`), prix dans `SHOP` (`src/mechanics/shop/shop.rules.ts`), colonnes
-de l'atelier dans `src/mechanics/shop/shop-catalog.rules.ts`. Vitesses maximales en m/s de référence ; PV de
+réunis dans `VEHICLES` (`src/catalog/vehicles.ts`), prix dans leur offre `shop`, que `SHOP` (`src/catalog/shop.ts`)
+réunit. Vitesses maximales en m/s de référence ; PV de
 coque 100 sauf mention.
 
 | Clé            | Nom                  | Prix | Postes                                              | Vitesse max | Armement                             |

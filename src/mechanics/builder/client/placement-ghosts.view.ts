@@ -1,7 +1,7 @@
 // The placement ghosts: a translucent copy of everything that can be placed (fixed AA,
 // installations, vehicles), hidden until a placement shows one (placement.frame.ts).
 import * as THREE from 'three/webgpu';
-import { SHOP } from '../../shop/shop.rules.ts';
+import { SHOP } from '../../../catalog/shop.ts';
 import { stationModel } from '../../../catalog/client/station-models.ts';
 import { VEHICLES, vehicleUnit } from '../../../catalog/vehicles.ts';
 import type { VehicleModelMaker } from '../../../catalog/client/vehicle-models.ts';

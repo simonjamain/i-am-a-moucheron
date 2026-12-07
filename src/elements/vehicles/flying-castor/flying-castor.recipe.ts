@@ -21,4 +21,9 @@ export const FLYING_CASTOR = {
   // An unarmed transport.
   magazines: {},
   chaseCamera: { height: 7, distance: 21 },
+  shop: {
+    cost: 35,
+    description:
+      'Hélicoptère de soutien : un pilote et trois passagers, largue les constructions du Castor sauf les murs ; ravitaillement mobile 50 cm.',
+  },
 } satisfies VehicleProfile;

@@ -23,4 +23,8 @@ export const HELICOPTER = {
   crewPosts: {
     copilot: { pitch: { min: HELI.minPitch, max: HELI.maxPitch }, sight: 'chin', missile: true },
   },
+  shop: {
+    cost: 50,
+    description: 'Deux postes, 200 PV, stationnaire assisté, 30 roquettes et 10 missiles guidés.',
+  },
 } satisfies VehicleProfile;

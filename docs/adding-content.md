@@ -48,19 +48,19 @@ sans liste de types à recopier ailleurs.
    caméra de poursuite ; champs décrits par
    `VehicleProfile`, vérifiés par `satisfies`), inscrite dans `VEHICLES`
    (`src/catalog/vehicles.ts`). Un nouveau poste s'ajoute à `SeatName` et `SEAT_NAMES`.
-2. `src/mechanics/shop/shop.rules.ts` — article `SHOP` de `kind: 'vehicle'` (prix, description ; forme
-   `ShopItem` vérifiée par `satisfies`, clés exportées en `ShopKey`).
-3. `src/mechanics/shop/shop-catalog.rules.ts` — colonne dans `SHOP_CATEGORIES`.
-4. `src/mechanics/paperwork/client/contracts.rules.ts` — contrats d'embarquement de chaque siège (`contractKey`,
+2. Son offre en boutique dans la même recette (`shop` : prix, description, hausse par exemplaire,
+   plafond ; nom de la recette sauf `shop.name`). `SHOP` (`src/catalog/shop.ts`) la reprend,
+   dans la colonne Aéronefs ou Véhicules au sol selon `ground`.
+3. `src/mechanics/paperwork/client/contracts.rules.ts` — contrats d'embarquement de chaque siège (`contractKey`,
    tableau des rôles pour les sièges spécifiques).
-5. Armes et réserves : magasins de l'engin dans sa recette (`magazines`, que le typage rend
+4. Armes et réserves : magasins de l'engin dans sa recette (`magazines`, que le typage rend
    obligatoire ; constructeurs dans `src/mechanics/magazine/magazine.components.ts`) ; `src/mechanics/magazine/armament.rules.ts` (nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
    `src/mechanics/heavy-gun/ordnance.components.ts`.
-6. Rendu et HUD : le modèle dans `src/elements/vehicles/<engin>/client/<engin>.view.ts`,
+5. Rendu et HUD : le modèle dans `src/elements/vehicles/<engin>/client/<engin>.view.ts`,
    ses données Meshy à côté (`<engin>.data.ts`), inscrit dans `src/catalog/client/vehicle-models.ts`,
    `src/catalog/client/shop-thumbs.ts` ; l'aide des commandes et le panneau d'équipement se
    déduisent de la recette ;
    postes visables de chaque siège dans `src/mechanics/seating/seat-posts.rules.ts` (un poste par siège).
-7. Autorité : la commande du serveur (`src/mechanics/projectile/server/combat.commands.ts`,
+6. Autorité : la commande du serveur (`src/mechanics/projectile/server/combat.commands.ts`,
    `src/defenses/server/ground-methods.ts`) pour toute arme lourde ou règle simulée au serveur.
-8. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
+7. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

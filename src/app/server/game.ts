@@ -73,7 +73,8 @@ import {
   type BodyReport,
 } from '../../mechanics/walking/walk-arena.components.ts';
 import { queueView } from '../../mechanics/purgatory-queue/purgatory-queue.rules.ts';
-import { SHOP, initialStation } from '../../mechanics/shop/shop.rules.ts';
+import { initialStation } from '../../mechanics/shop/shop.rules.ts';
+import { SHOP } from '../../catalog/shop.ts';
 import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot-wire.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 

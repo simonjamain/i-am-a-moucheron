@@ -107,8 +107,8 @@ travaillent de façon cadrée.
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
      qui remplace les tables par type (fait : aide des commandes et panneaux des engins et des
      postes fixes) ;
-   - les recettes des éléments remplacent les tables de contenu (`VEHICLES`,
-     `GROUND_BUILDS`) ;
+   - les recettes des éléments remplacent les tables de contenu (fait : la boutique, `SHOP`,
+     réunit l'offre `shop` des recettes ; restent `VEHICLES`, `GROUND_BUILDS`) ;
    - les trois dossiers qui choisissent encore par type (`src/vehicles/`, `src/defenses/`,
      `src/creatures/`) se découpent en mécaniques, puis disparaissent ; une mécanique cesse
      d'importer `catalog/` et les modules `.frame.ts` deviennent des systèmes.

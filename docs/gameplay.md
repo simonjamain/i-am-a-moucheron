@@ -2,7 +2,7 @@
 
 Vue d’ensemble des règles et du parcours joueur. Chaque section renvoie à la
 référence détaillée de son sujet ; les touches sont dans [commandes](controls.md).
-Valeurs par défaut de la room : `src/common/balance.ts` ; catalogue et prix : `src/mechanics/shop/shop.rules.ts`.
+Valeurs par défaut de la room : `src/common/balance.ts` ; catalogue et prix : offre `shop` de chaque recette, réunies par `src/catalog/shop.ts`.
 
 ## Principe
 
@@ -28,7 +28,7 @@ numéro de version, en haut à gauche, ouvre les [Nouveautés](changelog.md). Le
 lien d’invitation est l’adresse avec `?room=`. Le [plan du bureau](office-layouts.md)
 est choisi à la création de la room. Le son démarre à la première interaction.
 
-Noms affichés en jeu (recettes de `src/elements/vehicles/`, `src/elements/defenses/`, `src/mechanics/shop/shop.rules.ts`) :
+Noms affichés en jeu (recettes de `src/elements/vehicles/`, `src/elements/defenses/`, `src/elements/equipment/`) :
 **Chasseur biplan**, **Bombardier biplan**, **Chasseur léger**, **Bombardier moyen**,
 **Stuka d’attaque au sol**, **Spitfire**, **Hélicoptère d’attaque au sol**, **Castor
 volant**, **Char moyen**, **Castor**, **Anti-air mobile**, **Flak léger**, **DCA haute
@@ -107,8 +107,8 @@ et se posent si vitesse, descente et attitude le permettent. Détails :
 ## Achats et pose
 
 L’atelier (P) range ses cartes en trois colonnes, Aéronefs, Véhicules au sol et
-Installations, du moins cher au plus cher (`src/mechanics/shop/shop-catalog.rules.ts`, colonne
-« Autres » pour un article non classé). Chaque carte affiche une vignette rendue
+Installations, du moins cher au plus cher (`src/mechanics/shop/shop-catalog.rules.ts`, d'après la
+catégorie de chaque article : engin au sol, aéronef ou installation). Chaque carte affiche une vignette rendue
 depuis le vrai modèle (`src/catalog/client/shop-thumbs.ts`), le nom et le prix. Un clic ouvre le
 bon de commande ; signé, il est payé par la caisse commune puis ouvre l’aperçu de
 pose. Prix et paliers : [revenus et prix](progression.md#revenus-et-prix) ; règles des

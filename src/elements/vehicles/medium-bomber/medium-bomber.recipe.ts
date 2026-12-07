@@ -22,4 +22,8 @@ export const MEDIUM_BOMBER = {
     ventral: gunner('ventral'),
     bomb: { seat: 'pilot', rounds: 50, blastFactor: 2 },
   },
+  shop: {
+    cost: 15,
+    description: 'Pilote et trois mitrailleurs, 50 bombes ; achat à poser.',
+  },
 } satisfies VehicleProfile;
