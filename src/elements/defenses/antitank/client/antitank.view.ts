@@ -138,6 +138,9 @@ export function createHowitzer(THREE: Three) {
   const local = new THREE.Vector3(),
     inverse = new THREE.Quaternion();
   const howitzer = {
+    // Its elevation limits, for the gunner's aim.
+    minPitch: HOWITZER.minPitch,
+    maxPitch: HOWITZER.maxPitch,
     yaw,
     pitch,
     muzzle,

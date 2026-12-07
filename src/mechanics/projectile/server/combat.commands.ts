@@ -327,7 +327,7 @@ export const combatMethods = {
         player.incarnation === body.incarnation,
       'Occupez ce poste pour tirer.',
     );
-    // The heavy gun fires server shells only (antitank-fire), never client rounds.
+    // The heavy gun fires server shells only (fixed-shell-fire), never client rounds.
     requireGame(!['antitank', 'dcaHeavy'].includes(gun.kind), 'Le canon lourd tire des obus.');
     // A gun that fires in bursts (RapidFire) reports them in batches.
     const gunEntity = stationAt(room.world, body.station)!;

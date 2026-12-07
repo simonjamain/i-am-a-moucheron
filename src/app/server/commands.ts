@@ -66,11 +66,8 @@ export const COMMANDS = {
     const result = game.fixedDcaFire(room, player, body);
     if (result) return { reply: result };
   },
-  'antitank-fire'(game, room, player, body) {
-    game.fixedShellFire(room, player, body, 'antitank');
-  },
-  'heavy-dca-fire'(game, room, player, body) {
-    game.fixedShellFire(room, player, body, 'dcaHeavy');
+  'fixed-shell-fire'(game, room, player, body) {
+    game.fixedShellFire(room, player, body);
   },
   start(game, room, player, body) {
     if (!room.mission_started && !body.preparation) {

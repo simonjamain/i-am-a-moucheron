@@ -17,7 +17,7 @@ import { createPostAim } from '../../mechanics/turret/client/post-aim.frame.ts';
 import { createBaseWorld } from '../../mechanics/base/client/base-world.frame.ts';
 import { createAudioFrame } from '../../mechanics/sound/client/audio.frame.ts';
 import { createSnapshotAccept } from './accept-snapshot.ts';
-import { createVehicleFrame } from '../../vehicles/client/vehicle-frame.ts';
+import { createVehicleFrame } from '../../mechanics/vehicle/client/vehicle.frame.ts';
 import { createPlacementFrame } from '../../mechanics/builder/client/placement.frame.ts';
 import { createEconomyFrame } from '../../mechanics/shop/client/economy.frame.ts';
 import { createPurgatoryFrame } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';

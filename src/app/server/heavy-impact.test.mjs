@@ -40,7 +40,7 @@ const command = (pilot, path, body) => {
   return game.command('HEAVY', pilot.id, path, body);
 };
 const fire = (shot) =>
-  command(shooter, 'antitank-fire', {
+  command(shooter, 'fixed-shell-fire', {
     station: 0,
     shot,
     incarnation: shooter.incarnation,
@@ -182,7 +182,7 @@ const shooter2 = playerById(room.world, game.join({ code: 'HEAVY', name: 'Second
 shooter2.mode = 'turret';
 shooter2.state.turret = 0;
 const fire2 = (shot) =>
-  command(shooter2, 'antitank-fire', {
+  command(shooter2, 'fixed-shell-fire', {
     station: 0,
     shot,
     incarnation: shooter2.incarnation,
