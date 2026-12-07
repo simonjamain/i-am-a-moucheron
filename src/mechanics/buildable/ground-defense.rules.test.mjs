@@ -1,10 +1,10 @@
 // What a build order costs and makes, as the server judges it (no world: a plain ledger).
 import assert from 'node:assert/strict';
-import { groundCommand } from './ground-defense-state.ts';
-import { HALF_BRICK, WALL_SEGMENT } from '../elements/defenses/barricade/barricade.rules.ts';
-import { BARRICADE } from '../elements/defenses/barricade/barricade.recipe.ts';
-import { SUGAR } from '../elements/defenses/sugar/sugar.recipe.ts';
-import { FORTIFICATIONS } from '../catalog/fortifications.ts';
+import { groundCommand } from './ground-defense.rules.ts';
+import { HALF_BRICK, WALL_SEGMENT } from '../../elements/defenses/barricade/barricade.rules.ts';
+import { BARRICADE } from '../../elements/defenses/barricade/barricade.recipe.ts';
+import { SUGAR } from '../../elements/defenses/sugar/sugar.recipe.ts';
+import { FORTIFICATIONS } from '../../catalog/fortifications.ts';
 
 const empty = { structures: [], nextId: 0 };
 const castor = { castor: true };

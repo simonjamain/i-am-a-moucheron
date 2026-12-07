@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Game } from '../app/server/game.ts';
 import { VEHICLES } from './vehicles.ts';
-import { newGroundDefense, groundCommand } from '../defenses/ground-defense-state.ts';
+import { newGroundDefense, groundCommand } from '../mechanics/buildable/ground-defense.rules.ts';
 import { SENTRY } from '../elements/defenses/sentry/sentry.recipe.ts';
 import { createGameWorld } from '../engine/ecs/ecs.ts';
 import {

@@ -83,7 +83,7 @@ dès que le monde du décor existe.
 
 ## Restent sur les boîtes
 
-- Routes des insectes et navigation au sol (`route-navigation.rules.ts`, `ground-defense.ts`,
+- Routes des insectes et navigation au sol (`route-navigation.rules.ts`, `ground-navigation.rules.ts`,
   `ground-creatures.rules.ts`) : [insectes et Rapier](insects-rapier.md).
 
 ## Affichage

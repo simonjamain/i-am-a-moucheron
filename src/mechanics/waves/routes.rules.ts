@@ -1,5 +1,5 @@
 import { floorPath, blockedSegment } from './route-navigation.rules.ts';
-import { staticGroundFlow } from '../../defenses/ground-defense.ts';
+import { staticGroundFlow } from '../ground-walk/ground-navigation.rules.ts';
 import { activeLayout } from '../../world/office/office-layouts.rules.ts';
 import { distance, lerp } from '../../engine/vector.ts';
 

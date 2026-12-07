@@ -62,5 +62,5 @@ sans liste de types à recopier ailleurs.
    déduisent de la recette ;
    postes visables de chaque siège dans `src/mechanics/seating/seat-posts.rules.ts` (un poste par siège).
 6. Autorité : la commande du serveur (`src/mechanics/projectile/server/combat.commands.ts`,
-   `src/defenses/server/ground-methods.ts`) pour toute arme lourde ou règle simulée au serveur.
+   `src/mechanics/buildable/server/buildable.commands.ts`) pour toute arme lourde ou règle simulée au serveur.
 7. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

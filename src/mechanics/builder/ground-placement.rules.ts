@@ -1,13 +1,13 @@
-import { GROUND_BOUNDS, groundCommand } from '../../defenses/ground-defense-state.ts';
+import { GROUND_BOUNDS, groundCommand } from '../buildable/ground-defense.rules.ts';
 import { groundBuild } from '../../catalog/ground-builds.ts';
 import type {
   GroundCommand,
   GroundDefenseSnapshot,
   GroundLedger,
   GroundStructure,
-} from '../../defenses/ground-defense-state.ts';
-import { distanceToSegment } from '../../defenses/ground-defense.ts';
-import type { GroundPoint } from '../../defenses/ground-defense.ts';
+} from '../buildable/ground-defense.rules.ts';
+import { distanceToSegment } from '../ground-walk/ground-navigation.rules.ts';
+import type { GroundPoint } from '../ground-walk/ground-navigation.rules.ts';
 import { airdropCommand } from '../delivery/airdrop.rules.ts';
 
 /** What a preview shows: the aimed point, the command it would send, its price or why not. */

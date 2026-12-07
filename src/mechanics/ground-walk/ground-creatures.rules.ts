@@ -3,13 +3,13 @@ import {
   distanceToSegment,
   finishMeal,
   stickyTraversal,
-} from '../../defenses/ground-defense.ts';
+} from './ground-navigation.rules.ts';
 import { enemyRoutePosition } from '../waves/routes.rules.ts';
 import { WALKER_TRAITS } from '../../catalog/species.ts';
-import { feedingPoint, groundGoal } from '../../defenses/ground-defense-state.ts';
-import type { GroundStructure } from '../../defenses/ground-defense-state.ts';
+import { feedingPoint, groundGoal } from '../buildable/ground-defense.rules.ts';
+import type { GroundStructure } from '../buildable/ground-defense.rules.ts';
 import { groundBuild } from '../../catalog/ground-builds.ts';
-import type { GroundFlow, GroundPoint } from '../../defenses/ground-defense.ts';
+import type { GroundFlow, GroundPoint } from './ground-navigation.rules.ts';
 import type { WaveEnemy } from '../waves/waves.rules.ts';
 import {
   Refs,

@@ -38,8 +38,8 @@ import type {
   GroundDefenseSnapshot,
   GroundDrop,
   GroundStructure,
-} from '../ground-defense-state.ts';
-import type { GroundPoint } from '../ground-defense.ts';
+} from '../../mechanics/buildable/ground-defense.rules.ts';
+import type { GroundPoint } from '../../mechanics/ground-walk/ground-navigation.rules.ts';
 import type { PlacementPreview } from '../../mechanics/builder/ground-placement.rules.ts';
 import type { GroundModelStructure } from '../../catalog/client/ground-models.ts';
 import type { WallStructure } from '../../elements/defenses/barricade/barricade.rules.ts';

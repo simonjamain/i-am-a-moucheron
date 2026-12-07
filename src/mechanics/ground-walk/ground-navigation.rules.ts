@@ -1,5 +1,5 @@
-import { activeLayout, layoutSolids } from '../world/office/office-layouts.rules.ts';
-import type { Collider } from '../engine/physics/oriented-collider.ts';
+import { activeLayout, layoutSolids } from '../../world/office/office-layouts.rules.ts';
+import type { Collider } from '../../engine/physics/oriented-collider.ts';
 
 /** Horizontal floor point [x, z] in office metres (tuple or plain array). */
 export type GroundPoint = readonly number[];

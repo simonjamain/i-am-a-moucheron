@@ -10,7 +10,7 @@ import {
   floorStructures,
   groundFlow,
   type GroundStructure,
-} from '../../../defenses/ground-defense-state.ts';
+} from '../../buildable/ground-defense.rules.ts';
 import { damageBarricade, structureList } from '../../buildable/server/structures.entities.ts';
 import type { RoomSystem } from '../../../common/server/room.ts';
 import type { GroundPose, WavePlan } from '../../waves/waves.rules.ts';

@@ -48,8 +48,7 @@ import { formatDistance } from '../../common/units.ts';
 import { gunnerView } from '../../mechanics/base/sortie.rules.ts';
 import { headingOf } from '../../mechanics/delivery/airdrop.rules.ts';
 import { firesBullets } from '../../catalog/fixed-flak.ts';
-import { heavyDcaMuzzle } from '../../elements/defenses/heavy-flak/heavy-flak.rules.ts';
-import { howitzerMuzzle } from '../../elements/defenses/antitank/howitzer.rules.ts';
+import { GUN_MUZZLES } from '../../catalog/gun-muzzles.ts';
 import { isFixedDca } from '../../catalog/fixed-flak.ts';
 import { isPassengerSeat } from '../../catalog/vehicles.ts';
 import { positionHeavyFlakSight } from '../../elements/defenses/heavy-flak/client/heavy-flak.view.ts';
@@ -455,7 +454,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
               vehicle: null,
               station: index,
               shooter: ctx.id,
-              p: heavyDca ? heavyDcaMuzzle(station, aim) : howitzerMuzzle(station, aim),
+              p: GUN_MUZZLES[weapon](station, aim),
               ...(heavyDca ? { proximity: ctx.localPlayer.mobileProximity } : {}),
               v: aim.map((component) => component * HEAVY[weapon].speed),
               age: 0,

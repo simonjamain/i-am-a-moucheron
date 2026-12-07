@@ -9,7 +9,7 @@
 import { ENEMY_TYPES, assignMidgeSwarmSizes, enemyTravelSpeed } from './waves.rules.ts';
 import { routeDuration } from './routes.rules.ts';
 import type { DebugEnemyKind, WaveEnemy } from './waves.rules.ts';
-import { GROUND_BOUNDS } from '../../defenses/ground-defense.ts';
+import { GROUND_BOUNDS } from '../ground-walk/ground-navigation.rules.ts';
 import { GROUND_FOOT_DEPTH, INSECT_SCALE, enemySizeFactor } from '../../common/scale.ts';
 import type { EnemyType, Vec3 } from '../../common/types.ts';
 import { clamp } from '../../engine/clamp.ts';

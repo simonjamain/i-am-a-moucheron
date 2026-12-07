@@ -3,7 +3,7 @@ import { activeLayout } from '../../world/office/office-layouts.rules.ts';
 import { PheromoneTrails } from '../ground-walk/pheromone-trail.view.ts';
 import type * as THREE from 'three/webgpu';
 import type { EnemyType, Three } from '../../common/types.ts';
-import type { GroundStructure } from '../../defenses/ground-defense-state.ts';
+import type { GroundStructure } from '../buildable/ground-defense.rules.ts';
 import type { PlacementPreview } from '../builder/ground-placement.rules.ts';
 import type { PredictedGroundPath } from './wave-ground-paths.rules.ts';
 
