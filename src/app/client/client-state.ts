@@ -12,9 +12,6 @@ import type { Arena } from '../../mechanics/walking/walk-arena.components.ts';
 import type { AimedPost } from '../../mechanics/turret/client/post-aim.frame.ts';
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
 import type * as THREE from 'three/webgpu';
-import type { SolidQuery } from '../../engine/physics/solid-query.ts';
-import type { WalkerWorld } from '../../engine/physics/walker-world.ts';
-import type { InsectHitboxes } from '../../mechanics/insect-hits/insect-hitboxes.rules.ts';
 import type { SkyTargets } from '../../mechanics/projectile/sky-targets.rules.ts';
 import type { ShopThumbnails } from '../../catalog/client/shop-thumbs.ts';
 import type { UdpClient } from '../../engine/net/udp-client.ts';
@@ -32,14 +29,7 @@ export interface ClientState {
   // Scene and physics
   office: ReturnType<typeof createOffice>;
   rapier: typeof import('@dimforge/rapier3d-compat') | null;
-  solidWorld: SolidQuery | null;
-  solidWorldSize: number;
-  solidWorldFrame: number;
   frameIndex: number;
-  walkWorld: WalkerWorld | null;
-  walkWorldSize: number;
-  walkWorldFrame: number;
-  insectHitboxes: InsectHitboxes | null;
   skyTargets: SkyTargets | null;
   skyTargetsFrame: number;
   frameTargets: CombatTarget[] | null;

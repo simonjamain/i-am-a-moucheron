@@ -25,7 +25,7 @@ voulu, tant que l’information vitale reste accessible quand on en a besoin.
 
 Seul le **viseur** est permanent. Tout le reste doit justifier sa présence à l’écran.
 
-Exception demandée : le **compteur d’images par seconde**, en haut à droite, outil de diagnostic. Il est dessiné dans le canvas du jeu (`src/engine/render/fps-counter.ts`), pas dans le HTML, discret (texte papier sur fond sombre translucide).
+Exception demandée : le **compteur d’images par seconde**, en haut à droite, outil de diagnostic. Il donne aussi la charge du processeur : le temps que le fil principal passe à calculer une image, en pourcentage d’une image à 60 Hz (1/60 s), moyenné sur une demi-seconde ; le travail de la carte graphique n’y est pas compté. Il est dessiné dans le canvas du jeu (`src/engine/render/fps-counter.ts`), pas dans le HTML, discret (texte papier sur fond sombre translucide).
 
 ### Pistes par information
 

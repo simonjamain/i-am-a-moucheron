@@ -434,7 +434,6 @@ const instanceBatches: ClientSystem = (_world, _deltaSeconds, { game, now }) => 
  * chooses whether the office or Saint Pierre's sky is drawn (src/mechanics/base/sky-passage.rules.ts).
  */
 function createDraw(): ClientSystem {
-  const fpsCounter = createFpsCounter(THREE);
   return (_world, deltaSeconds, { game }) => {
     const dead = isDeadSoul(game);
     const view =
@@ -460,7 +459,6 @@ function createDraw(): ClientSystem {
     // Outline of the aimed post, over the office frame only (src/mechanics/seating/post-highlight.view.ts).
     if (!game.spectating && !game.localPlayer.respawnAt)
       game.postSelection.render(game.scene, game.camera);
-    fpsCounter.draw(game.renderer, deltaSeconds);
   };
 }
 
@@ -492,12 +490,16 @@ export function createClientSchedule(): Schedule<ClientTick> {
 /** The browser's frame loop: each animation frame runs the client schedule once. */
 export function createFrame(game: FrameContext) {
   const schedule = createClientSchedule();
+  // Frames per second and the main thread's share of a 60 Hz frame, over the image.
+  const fpsCounter = createFpsCounter(THREE);
   function frame(now: number) {
+    const started = performance.now();
     requestAnimationFrame(frame);
     game.frameIndex++;
     const deltaSeconds = Math.min(Math.max(0, (now - game.lastFrameAt) / 1000), 0.25);
     game.lastFrameAt = now;
     schedule.run(game.clientWorld, deltaSeconds, { game, now });
+    fpsCounter.draw(game.renderer, deltaSeconds, (performance.now() - started) / 1000);
   }
   return { frame };
 }
