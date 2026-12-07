@@ -105,6 +105,14 @@ est l'hôte). Les âmes de la file de Saint Pierre y reçoivent leur modèle
 (`src/mechanics/purgatory-queue/client/souls.view.ts`) : marcheur ou insecte, avec deux jeux de systèmes selon
 que le joueur est dans le purgatoire ou le regarde de dehors. Le reste (combat à pied,
 protocole, reste de l'état des salles du serveur) est encore l'ancien code.
+Chaque image du client est un `Schedule` (`createClientSchedule`,
+`src/app/client/client-schedule.ts`) sur ce monde, dans l'ordre des phases : entrées (zoom,
+outil de construction, caméra à la souris), simulation (salves, ce que bougent la salle et les
+autres joueurs, projectiles, marcheurs), physique (l'engin piloté en pas fixes de 1/120 s,
+montré entre ses deux derniers pas ; l'âme du joueur mort), synchronisation (position du
+joueur, caméras, ce qu'il vise), rendu (effets, HUD, lots d'instances, image, son). Ses
+systèmes reçoivent `{ game, now }` ; la plupart appellent encore les fonctions des modules
+`.frame.ts` que `client.ts` crée.
 Chaque étape du pas d'une salle est déjà un système de sa mécanique (`src/mechanics/<mécanique>/server/`),
 mais la plupart lisent et écrivent encore les enregistrements de la salle plutôt que des
 entités.
