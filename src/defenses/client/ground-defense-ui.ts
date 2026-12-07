@@ -10,7 +10,9 @@ import {
   airdropPlacement,
 } from '../../mechanics/builder/ground-placement.rules.ts';
 import { deliveryHeightAt } from '../../mechanics/delivery/delivery.components.ts';
-import { groundBuild, tracedPrice } from '../ground-defense-state.ts';
+import { GROUND_BUILDS, groundBuild } from '../../catalog/ground-builds.ts';
+import { tracedLength, tracedPrice } from '../../mechanics/buildable/buildable.rules.ts';
+import type { TracedOffer } from '../../mechanics/buildable/buildable.components.ts';
 import { BRICK_PITCH } from '../../elements/defenses/barricade/client/barricade.view.ts';
 import {
   sentryAimAngles,
@@ -201,6 +203,16 @@ export const TRAIL_MAX = 0.25;
 export const trailBricks = (length: number): number =>
   Math.floor(Math.max(0, length) / BRICK_PITCH);
 
+/** A traced construction's rate as the status line shows it: « 0,25 $ / 48 mm ». */
+function sectionRate(traced: TracedOffer): string {
+  const price = String(traced.sectionPrice).replace('.', ',');
+  const length =
+    traced.section < 0.1
+      ? Math.round(traced.section * 1000) + ' mm'
+      : Math.round(traced.section * 100) + ' cm';
+  return price + ' $ / ' + length;
+}
+
 export class GroundDefenseUI {
   serverNow: () => number;
   drops: Map<string, THREE.Object3D>;
@@ -291,13 +303,9 @@ export class GroundDefenseUI {
     // Issue #135: no HUD "Défense" button or tool panel; the G / middle-click
     // wheel is the tool selector (and the only entry into building mode).
     this.tools = [
-      ['barricade', 'Barricade'],
-      ['sugar', 'Sucre'],
-      ['sticky', 'Ruban'],
+      ...Object.entries(GROUND_BUILDS).map(([kind, build]): [string, string] => [kind, build.name]),
       ['repair', 'Réparer'],
       ['remove', 'Enlever'],
-      ['sentry', 'Tourelle auto'],
-      ['antitank', 'Canon anti-matériel'],
     ];
     this.wheel = document.createElement('div');
     this.wheel.style.cssText =
@@ -468,7 +476,7 @@ export class GroundDefenseUI {
     this.previewModel.clear();
     const raw = Math.hypot(castor.rear[0] - from[0], castor.rear[1] - from[1]);
     const traced = groundBuild(this.mode)!.traced!;
-    const distance = traced.snap(raw);
+    const distance = tracedLength(traced, raw);
     if (
       distance < (traced.minimum?.length ?? TRAIL_MIN) ||
       distance > TRAIL_MAX ||
@@ -567,13 +575,14 @@ export class GroundDefenseUI {
       this.candidate = null;
       this.status.disabled = false;
       const laid = this.showTrail(castor);
+      const traced = groundBuild(this.mode)!.traced!;
       this.status.textContent =
         'Castor · ' +
-        (this.mode === 'sticky' ? 'ruban' : 'mur LEGO') +
+        traced.trailName +
         ' en continu · ' +
         laid.toFixed(2).replace('.', ',') +
         ' $ en cours · ' +
-        (this.mode === 'barricade' ? '0,25 $ / 48 mm' : '1 $ / 20 cm') +
+        sectionRate(traced) +
         ' au prorata · Cliquez pour arrêter';
       this.advanceTrail();
       return;
@@ -589,7 +598,10 @@ export class GroundDefenseUI {
       const end = addScaled(start, heading, WALL_SEGMENT);
       this.candidate = { center: start, startOnly: true };
       this.status.disabled = this.busy;
-      this.status.textContent = 'Castor · Clic pour commencer · 0,25 $ / 48 mm · Échap : quitter';
+      this.status.textContent =
+        'Castor · Clic pour commencer · ' +
+        sectionRate(groundBuild('barricade')!.traced!) +
+        ' · Échap : quitter';
       this.previewModel.show(
         'castor-wall-start',
         () =>

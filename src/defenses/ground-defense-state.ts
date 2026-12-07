@@ -1,26 +1,12 @@
-import {
-  WALL_SEGMENT,
-  WALL_SEGMENT_PRICE,
-  HALF_BRICK,
-  wallLength,
-} from '../elements/defenses/barricade/barricade.rules.ts';
-import { SENTRY } from '../elements/defenses/sentry/sentry.recipe.ts';
-import {
-  BUYABLE_TURRETS,
-  isTurret,
-  turretSpec,
-  upgradesOf,
-  upgradeCost,
-} from '../catalog/turrets.ts';
+import { isTurret, turretSpec, upgradesOf, upgradeCost } from '../catalog/turrets.ts';
 import type { TurretKind } from '../catalog/turrets.ts';
 import { FORTIFICATIONS, isFortification } from '../catalog/fortifications.ts';
-import type { FortificationKind } from '../catalog/fortifications.ts';
+import { groundBuild, blocksWalkers } from '../catalog/ground-builds.ts';
+import { tracedLength, tracedPrice } from '../mechanics/buildable/buildable.rules.ts';
 import { onFloor, levelOf, FLOOR_LEVEL } from '../mechanics/delivery/airdrop.rules.ts';
 import {
-  splitBarricade,
   buildGroundFlow,
   distanceToSegment,
-  STICKY_WIDTH,
   GROUND_BOUNDS,
   groundGoal,
   GROUND_CELL,
@@ -122,12 +108,6 @@ export interface GroundTransaction {
 }
 
 export const GROUND_LIMIT = 512;
-export const GROUND_BAIT_TYPES = Object.freeze({
-  sugar: { radius: 0.15, cost: 3, mealSeconds: 4 },
-});
-export const GROUND_WALL_HP = 100;
-export const GROUND_WALL_COST_PER_SEGMENT = WALL_SEGMENT_PRICE;
-export const GROUND_STICKY_COST_PER_20CM = 1;
 export function feedingPoint(bait: { angle?: number; position: GroundPoint }): number[] {
   const angle = bait.angle || 0;
   return [bait.position[0] + Math.sin(angle) * 0.024, bait.position[1] + Math.cos(angle) * 0.024];
@@ -160,13 +140,11 @@ function fail(message: string): never {
   throw new Error(message);
 }
 // Structures that block ground movement (and that ground insects may break).
-export const BLOCKING_KINDS = Object.freeze(['barricade']);
 export function navigationStructures(
   structures: readonly GroundStructure[] = [],
 ): GroundStructure[] {
   return structures.filter(
-    (structure) =>
-      BLOCKING_KINDS.includes(structure.kind) && structure.hp! > 0 && onFloor(structure),
+    (structure) => blocksWalkers(structure.kind) && structure.hp! > 0 && onFloor(structure),
   );
 }
 // What floor walkers meet (walls, tape, sugar): never constructions on furniture.
@@ -176,12 +154,9 @@ export const floorStructures = (structures: readonly GroundStructure[] = []): Gr
 export function previewStructures(
   command: { kind?: unknown; a?: GroundPoint; b?: GroundPoint } | null | undefined,
 ) {
-  if (command?.kind === 'barricade' && command.a && command.b)
-    return splitBarricade(command.a, command.b, 'preview').map((piece) => ({
-      ...piece,
-      kind: 'barricade',
-      hp: GROUND_WALL_HP,
-    }));
+  const build = groundBuild(command?.kind);
+  if (build?.blocksWalkers && command?.a && command.b)
+    return build.make([...command.a], [...command.b], 'preview', 0);
   return [];
 }
 export function groundFlow(
@@ -196,132 +171,6 @@ export function groundFlow(
     barricades: navigationStructures(state.structures) as { a: GroundPoint; b: GroundPoint }[],
     staticObstacles: groundStaticObstacles(),
   });
-}
-/** A construction drawn from one end to the other, priced by the length it covers. */
-export interface TracedBuild {
-  /** Length of one priced section (a wall segment, 20 cm of tape). */
-  readonly section: number;
-  readonly sectionPrice: number;
-  /** The length really built for a drawn one (walls snap to half bricks). */
-  readonly snap: (length: number) => number;
-  /** Shortest length, and the refusal below it. */
-  readonly minimum?: { readonly length: number; readonly refusal: string };
-}
-/** Built from the Castor only; at most `max` of the kinds `counted` stand in a room. */
-export interface CastorBuild {
-  readonly max: number;
-  readonly counted: (kind: string) => boolean;
-  readonly away: string;
-  readonly full: string;
-}
-/**
- * How one kind a player may build is set down, priced and made. The rules below and the
- * build tool (src/defenses/client/ground-defense-ui.ts) read it.
- */
-export interface GroundBuild {
-  /** Drawn from one end to the other (wall, tape); else set down at one point. */
-  readonly traced?: TracedBuild;
-  readonly castor?: CastorBuild;
-  /** Price of a point construction. */
-  readonly cost?: number;
-  /** The structures it makes, before their height is set; throws a refusal. */
-  readonly make: (start: number[], end: number[], id: string, angle: number) => GroundStructure[];
-}
-const pointBuild = (
-  kind: string,
-  cost: number,
-  fields: Partial<GroundStructure>,
-  castor?: CastorBuild,
-): GroundBuild => ({
-  cost,
-  castor,
-  make: (start, _end, id, angle) => [{ id, kind, position: [...start], angle, ...fields }],
-});
-const turretBuild = (kind: TurretKind): GroundBuild => {
-  const spec = turretSpec(kind);
-  return pointBuild(
-    kind,
-    spec.cost,
-    { hp: spec.hp, maxHp: spec.hp, ammo: spec.ammo },
-    {
-      max: SENTRY.maxPerRoom,
-      counted: isTurret,
-      away: 'Cette tourelle se construit depuis le Castor.',
-      full: 'Nombre maximal de tourelles atteint.',
-    },
-  );
-};
-const fortificationBuild = (kind: FortificationKind): GroundBuild => {
-  const spec = FORTIFICATIONS[kind];
-  return pointBuild(
-    kind,
-    spec.cost,
-    { hp: spec.hp, maxHp: spec.hp, ammo: spec.ammo },
-    {
-      max: spec.maxPerRoom,
-      counted: (other) => other === kind,
-      away: 'Cette défense occupable se construit depuis le Castor.',
-      full: 'Nombre maximal de défenses occupables atteint.',
-    },
-  );
-};
-const sugar = pointBuild('sugar', GROUND_BAIT_TYPES.sugar.cost, {
-  type: 'sugar',
-  radius: GROUND_BAIT_TYPES.sugar.radius,
-});
-// Walls: $0.25/48 mm after half-brick snapping. Tape: $1/20 cm. Both keep cent precision and
-// never round up to a full section.
-export const GROUND_BUILDS: Readonly<Record<string, GroundBuild>> = Object.freeze({
-  barricade: {
-    traced: {
-      section: WALL_SEGMENT,
-      sectionPrice: GROUND_WALL_COST_PER_SEGMENT,
-      snap: wallLength,
-      minimum: { length: HALF_BRICK, refusal: 'Tracez au moins une demi-brique (12 mm).' },
-    },
-    make: (start, end, id) =>
-      splitBarricade(start, end, id).map((piece) => ({
-        ...piece,
-        kind: 'barricade',
-        hp: GROUND_WALL_HP,
-        maxHp: GROUND_WALL_HP,
-      })),
-  },
-  sticky: {
-    traced: {
-      section: 0.2,
-      sectionPrice: GROUND_STICKY_COST_PER_20CM,
-      snap: (length: number) => length,
-    },
-    make: (start, end, id) => [
-      { id, kind: 'sticky', a: [...start], b: [...end], width: STICKY_WIDTH },
-    ],
-  },
-  sugar: {
-    ...sugar,
-    make: (start, end, id, angle) => {
-      const items = sugar.make(start, end, id, angle);
-      if (!finitePoint(feedingPoint(items[0] as { position: number[] })))
-        fail('Les cristaux dépassent du bureau.');
-      return items;
-    },
-  },
-  ...Object.fromEntries(BUYABLE_TURRETS.map((kind) => [kind, turretBuild(kind)])),
-  ...Object.fromEntries(
-    (Object.keys(FORTIFICATIONS) as FortificationKind[]).map((kind) => [
-      kind,
-      fortificationBuild(kind),
-    ]),
-  ),
-});
-export const groundBuild = (kind: unknown): GroundBuild | undefined =>
-  typeof kind === 'string' && Object.hasOwn(GROUND_BUILDS, kind) ? GROUND_BUILDS[kind] : undefined;
-/** Price of a traced construction over `length`, snapped as it would be built. */
-export function tracedPrice(traced: TracedBuild, length: number): number {
-  return Math.max(
-    0.01,
-    Math.round((traced.snap(length) / traced.section) * traced.sectionPrice * 100) / 100,
-  );
 }
 /** Ground radius a standing construction keeps clear around it; none for walls and tape. */
 function footprintOf(kind: string): number | undefined {
@@ -352,8 +201,10 @@ export function groundCommand(
     const { traced, castor } = build;
     if (castor) {
       if (!access.castor) fail(castor.away);
+      const counted = [command.kind, ...(castor.sharedWith ?? [])];
       if (
-        ledger.structures.filter((structure) => castor.counted(structure.kind)).length >= castor.max
+        ledger.structures.filter((structure) => counted.includes(structure.kind)).length >=
+        castor.max
       )
         fail(castor.full);
     }
@@ -363,7 +214,7 @@ export function groundCommand(
       fail('Construisez à proximité de votre personnage.');
     if (traced) {
       const requested = length(start, end),
-        span = traced.snap(requested);
+        span = tracedLength(traced, requested);
       if (traced.minimum && span < traced.minimum.length) fail(traced.minimum.refusal);
       if (span !== requested)
         end = start.map(
@@ -377,6 +228,12 @@ export function groundCommand(
     const level = Number.isFinite(access.y) && access.y! > FLOOR_LEVEL ? access.y! : 0;
     const angle = Number.isFinite(command.angle) ? (command.angle as number) % (2 * Math.PI) : 0;
     const items = build.make(start, end, String(ledger.nextId + 1), angle);
+    // A bait is eaten in front of it: that spot stays on the floor.
+    if (
+      build.bait &&
+      items.some((item) => !finitePoint(feedingPoint(item as { position: number[] })))
+    )
+      fail('Les cristaux dépassent du bureau.');
     if (ledger.structures.length + items.length > GROUND_LIMIT)
       fail('Trop de constructions dans la salle.');
     if (dollars + 1e-8 < price) fail('Caisse commune insuffisante.');
@@ -398,7 +255,7 @@ export function groundCommand(
               footprint
             );
           // Walls block new constructions along their length.
-          if (!BLOCKING_KINDS.includes(existing.kind) || existing.hp! <= 0) return false;
+          if (!blocksWalkers(existing.kind) || existing.hp! <= 0) return false;
           if (!item.position) {
             const joins = [item.a!, item.b!].some((itemEnd) =>
               [existing.a!, existing.b!].some((existingEnd) => length(itemEnd, existingEnd) < 1e-7),

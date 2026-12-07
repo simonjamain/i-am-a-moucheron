@@ -4,7 +4,6 @@ export const BRICK_PITCH = 0.024;
 export const HALF_BRICK = BRICK_PITCH / 2;
 export const WALL_SEGMENT = BRICK_PITCH * 2;
 export const WALL_ROWS = 2;
-export const WALL_SEGMENT_PRICE = 0.25;
 export function wallLength(distance: number): number {
   return Math.floor((Math.max(0, distance) + 1e-9) / HALF_BRICK) * HALF_BRICK;
 }

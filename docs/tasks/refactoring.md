@@ -108,7 +108,8 @@ travaillent de façon cadrée.
      qui remplace les tables par type (fait : aide des commandes et panneaux des engins et des
      postes fixes) ;
    - les recettes des éléments remplacent les tables de contenu (fait : la boutique, `SHOP`,
-     réunit l'offre `shop` des recettes ; restent `VEHICLES`, `GROUND_BUILDS`) ;
+     réunit l'offre `shop` des recettes ; les constructions au sol, `GROUND_BUILDS`, leur
+     offre `build` ; reste `VEHICLES`) ;
    - les trois dossiers qui choisissent encore par type (`src/vehicles/`, `src/defenses/`,
      `src/creatures/`) se découpent en mécaniques, puis disparaissent ; une mécanique cesse
      d'importer `catalog/` et les modules `.frame.ts` deviennent des systèmes.
@@ -154,7 +155,7 @@ src/mechanics/
   heavy-gun/       canon antichar, char, D2, H2, bombes (HEAVY, ordnance.ts, heavy-sim.system.ts)
   magazine/        réserves et recharge (armament.rules.ts, ground-ammo.rules.ts, reload.hud.ts)
   builder/         Castor : construire (ground-defense-state.ts, placement-*.ts)
-  buildable/       canon antichar : coût, emprise, pose, chute (GROUND_BUILDS, structures.entities.ts)
+  buildable/       barricade, ruban, sucre, tourelles, canon antichar : offre de construction, pose, chute (buildable.rules.ts, structures.entities.ts)
   supply-point/    Castor et postes : ravitaille et répare (service-zones.view.ts, paid-service.rules.ts)
   durability/  fuel/  chase-camera/
 src/elements/

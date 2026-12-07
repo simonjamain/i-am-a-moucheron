@@ -89,18 +89,19 @@ sert lui-même.
 Les constructions de la roue (à pied, au Castor ou en largage du Castor volant) sont
 débitées à la commande par `groundCommand` (`src/defenses/ground-defense-state.ts`). Ce
 qu'est chaque construction (tracée ou posée, depuis le Castor ou non, prix, pièces créées)
-est dans sa table `GROUND_BUILDS`, que lit aussi l'outil de construction ; les longueurs
-suivent `tracedPrice` au centime près.
+est dans sa recette (`build`, décrit par `src/mechanics/buildable/buildable.components.ts`) ;
+`GROUND_BUILDS` (`src/catalog/ground-builds.ts`) les réunit dans l'ordre de la roue, que
+lit aussi l'outil de construction ; les longueurs suivent `tracedPrice` au centime près.
 
-| Construction              | Prix                                               |
-| ------------------------- | -------------------------------------------------- |
-| Mur de briques            | 0,25 $ par tronçon de 48 mm (`WALL_SEGMENT_PRICE`) |
-| Ruban collant             | 1 $ par 20 cm                                      |
-| Sucre                     | 3 $                                                |
-| Tourelle automatique T-01 | 5 $                                                |
-| Canon anti-matériel       | 14 $                                               |
-| Gatling (amélioration)    | 25 $                                               |
-| Réparer / enlever         | 1 $ (remise à neuf complète) / gratuit             |
+| Construction              | Prix                                   |
+| ------------------------- | -------------------------------------- |
+| Mur de briques            | 0,25 $ par tronçon de 48 mm            |
+| Ruban collant             | 1 $ par 20 cm                          |
+| Sucre                     | 3 $                                    |
+| Tourelle automatique T-01 | 5 $                                    |
+| Canon anti-matériel       | 14 $                                   |
+| Gatling (amélioration)    | 25 $                                   |
+| Réparer / enlever         | 1 $ (remise à neuf complète) / gratuit |
 
 Mur (`src/elements/defenses/barricade/barricade.rules.ts`) : briques de 24 mm (demi-brique 12 mm), deux rangées
 décalées. La longueur validée est arrondie vers le bas au pas de 12 mm ; une portion

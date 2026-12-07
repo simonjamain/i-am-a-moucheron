@@ -18,8 +18,6 @@ export interface TurretSpec {
   readonly exactCadence: boolean;
   /** The kinds it can be refitted into (a paper form, docs/gatling-turret.md); empty for a leaf. */
   readonly upgrades: readonly TurretKind[];
-  /** Sold at the Castor (the others are only reached by refitting). */
-  readonly buyable?: boolean;
 }
 export const TURRET_KINDS: readonly TurretKind[] = Object.freeze(['sentry', 'gatling']);
 export const isTurret = (kind: unknown): kind is TurretKind =>
@@ -29,13 +27,6 @@ export const TURRET_SPECS: Readonly<Record<TurretKind, TurretSpec>> = {
   gatling: GATLING,
 };
 export const turretSpec = (kind: TurretKind): TurretSpec => TURRET_SPECS[kind];
-
-/** Turret kinds sold at the Castor (the others are only reached by refitting). */
-export const BUYABLE_TURRETS: readonly TurretKind[] = Object.freeze(
-  TURRET_KINDS.filter((kind) => TURRET_SPECS[kind].buyable),
-);
-export const isBuyableTurret = (kind: unknown): boolean =>
-  BUYABLE_TURRETS.includes(kind as TurretKind);
 /** Variants a turret of this kind can become (empty: nothing left to upgrade). */
 export const upgradesOf = (kind: unknown): readonly TurretKind[] =>
   isTurret(kind) ? TURRET_SPECS[kind].upgrades : [];

@@ -14,8 +14,8 @@ import {
   type Entity,
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
+import { blocksWalkers } from '../../../catalog/ground-builds.ts';
 import {
-  BLOCKING_KINDS,
   groundCommand,
   type GroundChange,
   type GroundDefenseSnapshot,
@@ -145,7 +145,7 @@ export function applyGroundChange(
     for (const item of change.items) build(world, item);
     defense.nextId++;
     const [first] = change.items;
-    if (BLOCKING_KINDS.includes(first.kind) && !first.y) defense.navigationRevision++;
+    if (blocksWalkers(first.kind) && !first.y) defense.navigationRevision++;
     return;
   }
   const index = indexOf(structureIndexes, world);
@@ -160,7 +160,7 @@ export function applyGroundChange(
   } else if (change.action === 'repair') {
     Durability.hp.set(entity, Durability.maxHp.get(entity));
   } else {
-    if (BLOCKING_KINDS.includes(Structure.get(entity)!.kind)) defense.navigationRevision++;
+    if (blocksWalkers(Structure.get(entity)!.kind)) defense.navigationRevision++;
     Structure.set(entity, undefined);
     index.delete(change.id);
     despawn(world, entity);
