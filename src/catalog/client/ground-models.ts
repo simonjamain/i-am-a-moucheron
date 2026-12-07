@@ -1,4 +1,5 @@
-import { splitBarricade } from '../../defenses/ground-defense.ts';
+import { tracePieces } from '../../mechanics/buildable/buildable.rules.ts';
+import { BARRICADE } from '../../elements/defenses/barricade/barricade.recipe.ts';
 import { createBrickWall } from '../../elements/defenses/barricade/client/barricade.view.ts';
 import { createSentryModel } from '../../elements/defenses/sentry/client/sentry.view.ts';
 import { createGatlingModel } from '../../elements/defenses/gatling/client/gatling.view.ts';
@@ -86,9 +87,9 @@ const GROUND_MODELS: Readonly<Record<string, ModelMaker>> = {
   barricade: (THREE, structure, group) => {
     for (const segment of structure.wholeWall
       ? [structure]
-      : splitBarricade(structure.a, structure.b, structure.id || 'preview'))
+      : tracePieces(BARRICADE.build.traced, structure.a, structure.b, structure.id || 'preview'))
       group.add(
-        // splitBarricade returns plain number[] endpoints; brick walls read [x, z].
+        // tracePieces returns plain number[] endpoints; brick walls read [x, z].
         createBrickWall(THREE, { ...segment, hp: structure.hp } as WallEnds),
       );
   },

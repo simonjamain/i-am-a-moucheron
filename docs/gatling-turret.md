@@ -21,8 +21,8 @@ débite son prix (25 $ pour la Gatling), **répare** la tourelle et **remplit** 
 munitions au maximum de la variante. Une tourelle au dernier stade n'est plus cernée ni
 interactive. Chaque tourelle a sa recette (`src/elements/defenses/sentry/sentry.recipe.ts`,
 `src/elements/defenses/gatling/gatling.recipe.ts`) : nom, réglages, variantes vers
-lesquelles elle évolue (`upgrades`) ; seules les recettes `buyable` sont vendues
-(`BUYABLE_TURRETS`). Ajouter une variante : sa recette, son type de tourelle, et son nom
+lesquelles elle évolue (`upgrades`) ; seules les recettes qui ont une offre de construction
+(`build`) sont vendues au Castor. Ajouter une variante : sa recette, son type de tourelle, et son nom
 dans les `upgrades` de la tourelle d'origine ; le formulaire suit.
 
 ## Règles

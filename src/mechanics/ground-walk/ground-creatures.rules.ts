@@ -6,12 +6,9 @@ import {
 } from '../../defenses/ground-defense.ts';
 import { enemyRoutePosition } from '../waves/routes.rules.ts';
 import { WALKER_TRAITS } from '../../catalog/species.ts';
-import {
-  feedingPoint,
-  GROUND_BAIT_TYPES,
-  groundGoal,
-} from '../../defenses/ground-defense-state.ts';
+import { feedingPoint, groundGoal } from '../../defenses/ground-defense-state.ts';
 import type { GroundStructure } from '../../defenses/ground-defense-state.ts';
+import { groundBuild } from '../../catalog/ground-builds.ts';
 import type { GroundFlow, GroundPoint } from '../../defenses/ground-defense.ts';
 import type { WaveEnemy } from '../waves/waves.rules.ts';
 import {
@@ -190,10 +187,7 @@ export function advanceGroundWalker(
     const goal = bait ? feedingPoint(bait) : groundGoal();
     if (dist(position, goal) < (bait ? 0.003 : 0.025)) {
       if (bait) {
-        Walk.eatingUntil.set(
-          walker,
-          time + (GROUND_BAIT_TYPES[bait.type as keyof typeof GROUND_BAIT_TYPES]?.mealSeconds ?? 4),
-        );
+        Walk.eatingUntil.set(walker, time + (groundBuild(bait.type)?.bait?.mealSeconds ?? 4));
         continue;
       }
       Walk.arrived.set(walker, 1);

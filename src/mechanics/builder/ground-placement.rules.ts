@@ -1,4 +1,5 @@
-import { GROUND_BOUNDS, groundBuild, groundCommand } from '../../defenses/ground-defense-state.ts';
+import { GROUND_BOUNDS, groundCommand } from '../../defenses/ground-defense-state.ts';
+import { groundBuild } from '../../catalog/ground-builds.ts';
 import type {
   GroundCommand,
   GroundDefenseSnapshot,

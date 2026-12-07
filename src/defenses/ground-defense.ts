@@ -1,7 +1,5 @@
-import { WALL_SEGMENT, wallLength } from '../elements/defenses/barricade/barricade.rules.ts';
 import { activeLayout, layoutSolids } from '../world/office/office-layouts.rules.ts';
 import type { Collider } from '../engine/physics/oriented-collider.ts';
-import { lerp } from '../engine/vector.ts';
 
 /** Horizontal floor point [x, z] in office metres (tuple or plain array). */
 export type GroundPoint = readonly number[];
@@ -56,29 +54,6 @@ export function groundStaticObstacles(): Collider[] {
       )),
     );
   return list;
-}
-export const MAX_BARRICADE_SEGMENT = WALL_SEGMENT;
-export const STICKY_WIDTH = 0.03;
-
-export function splitBarricade(
-  start: GroundPoint,
-  end: GroundPoint,
-  id: string | number,
-): { id: string; a: number[]; b: number[] }[] {
-  if (![...start, ...end].every(Number.isFinite)) throw Error('Invalid barricade endpoints');
-  const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
-  if (distance <= 0) throw Error('Empty barricade');
-  const span = wallLength(distance);
-  const count = Math.ceil((span - 1e-9) / MAX_BARRICADE_SEGMENT);
-  return Array.from({ length: count }, (_, segmentIndex) => {
-    const from = segmentIndex * MAX_BARRICADE_SEGMENT;
-    const to = Math.min(span, from + MAX_BARRICADE_SEGMENT);
-    return {
-      id: id + ':' + segmentIndex,
-      a: lerp(start, end, from / distance),
-      b: lerp(start, end, to / distance),
-    };
-  });
 }
 export function distanceToSegment(
   point: GroundPoint,

@@ -1,3 +1,5 @@
+import type { BuildableRecipe } from '../../../mechanics/buildable/buildable.components.ts';
+
 // The anti-materiel gun: a manned engineer structure, built from a Castor (docs/gameplay.md,
 // « Défenses terrestres »).
 export const ANTITANK = Object.freeze({
@@ -14,7 +16,6 @@ export const ANTITANK = Object.freeze({
   // Server shell (HEAVY.antitank): faster and harder-hitting than the tank HE
   // shell, with a much smaller blast.
   damage: 800,
-  maxPerRoom: 8,
   // Map-unit radius swept by the player-scale howitzer (muzzle 3.4 m from the
   // axle, #113): placement spacing and collision box.
   footprint: 0.0105,
@@ -22,4 +23,11 @@ export const ANTITANK = Object.freeze({
   colliderHeight: 2.2,
   // Its crew circle stands just outside the 3.4 m swept around the axle (office/sortie.ts).
   reach: { entryMetres: 4.5, accessMetres: 6 },
-});
+  build: {
+    castor: {
+      max: 8,
+      away: 'Cette défense occupable se construit depuis le Castor.',
+      full: 'Nombre maximal de défenses occupables atteint.',
+    },
+  },
+}) satisfies BuildableRecipe;
