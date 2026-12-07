@@ -126,8 +126,11 @@ travaillent de façon cadrée.
    armes montées, postes d'embarquement, livrée, matériau et cellule des hélicoptères, champs
    `guns`, `posts`, `livery`, `material` et `helicopter` de leur recette ; matériau, taille et symbole des insectes, avions, vol approuvé, sirène de piqué, visée de départ
    des postes, formulaires d'embarquement (`paperwork`), compte des munitions du HUD, lu dans
-   les magasins). Le directeur des vagues
-   nomme encore des espèces pour sa composition (`wave-preparation.rules.ts`). Les plus nombreuses restantes,
+   les magasins ; engins de départ, `starter`). Nomment encore un élément : le directeur des
+   vagues pour sa composition (`wave-preparation.rules.ts`, `waves.rules.ts`), la liste des
+   insectes de débogage, et les points mesurés d'un modèle (`VEHICLE_ANCHORS.tank`,
+   `.flaktruck`, `.helicopter`) dans la visée du char, la DCA mobile et les armes de
+   l'hélicoptère. Les plus nombreuses restantes,
    `kind === 'enemy'`/`'player'` des corps qui marchent, touchent la file du purgatoire : elles
    se font avec des tags et se vérifient en jouant. Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
    `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore `Untyped` :

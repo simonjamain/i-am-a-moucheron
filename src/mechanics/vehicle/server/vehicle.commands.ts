@@ -198,7 +198,7 @@ export const vehicleMethods = {
     requireGame(typeof kind === 'string' && build, 'Construction inconnue.');
     requireGame(build.airdrop, notDropped(build));
     const [x, y, z] = vehicle.state.p;
-    const fromY = y - VEHICLES.flyingcastor.gear;
+    const fromY = y - VEHICLES[vehicle.type].gear;
     const command = airdropCommand(
       kind,
       { x, z, yaw: headingOf(vehicle.state.q) },

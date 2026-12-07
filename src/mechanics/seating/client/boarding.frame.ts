@@ -505,7 +505,10 @@ export function createBoarding(ctx: BoardingContext) {
       ctx.solids(),
       ctx.me.position.x,
       ctx.me.position.z,
-      Math.max(0, ctx.me.position.y - VEHICLES.flyingcastor.gear),
+      Math.max(
+        0,
+        ctx.me.position.y - (VEHICLE_PROFILES[ctx.localPlayer.vehicle?.type ?? '']?.gear ?? 0),
+      ),
     );
     const eye = new THREE.Vector3(
       ctx.me.position.x,
