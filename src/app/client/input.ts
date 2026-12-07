@@ -45,7 +45,7 @@ import { rotateMouseAim } from '../../mechanics/flight/mouse-flight.rules.ts';
 import { toggleParachute } from '../../mechanics/projectile/ballistics.rules.ts';
 import { zoomAirView } from '../../mechanics/delivery/airdrop.rules.ts';
 import { zoomTopView } from '../../elements/vehicles/castor/castor-top-view.view.ts';
-import { mannedPost } from '../../mechanics/manned-gun/client/manned-posts.hud.ts';
+import { fuseOf } from '../../mechanics/manned-gun/manned-gun.rules.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface InputContext {
@@ -297,7 +297,7 @@ export function createInput(ctx: InputContext) {
       return;
     }
     if (
-      (mannedPost(ctx.stations[ctx.localPlayer.turret]?.kind).proximityFuse ||
+      (fuseOf(ctx.stations[ctx.localPlayer.turret]?.kind) === 'proximity' ||
         crewPostOf(ctx.localPlayer)?.antiAir) &&
       ctx.controlFocus.active &&
       ctx.canCapture()
@@ -308,10 +308,7 @@ export function createInput(ctx: InputContext) {
       );
       return;
     }
-    if (
-      mannedPost(ctx.stations[ctx.localPlayer.turret]?.kind).timeFuse &&
-      ctx.controlFocus.active
-    ) {
+    if (fuseOf(ctx.stations[ctx.localPlayer.turret]?.kind) === 'time' && ctx.controlFocus.active) {
       event.preventDefault();
       ctx.localPlayer.flakRange = fuseRange(
         ctx.localPlayer.flakRange - Math.sign(event.deltaY) * FLAK.step,
@@ -597,7 +594,7 @@ export function createInput(ctx: InputContext) {
     ctx.keys[code] = true;
 
     if (
-      mannedPost(ctx.stations[ctx.localPlayer.turret]?.kind).timeFuse &&
+      fuseOf(ctx.stations[ctx.localPlayer.turret]?.kind) === 'time' &&
       ['BracketLeft', 'BracketRight'].includes(code)
     ) {
       ctx.localPlayer.flakRange = fuseRange(

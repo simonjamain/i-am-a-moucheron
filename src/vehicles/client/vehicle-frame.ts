@@ -59,7 +59,8 @@ import { spreadDirection } from '../../mechanics/heavy-gun/blast.rules.ts';
 import { stepHeliAim } from '../../mechanics/rotor/helicopter.rules.ts';
 import { tankSight } from '../../mechanics/turret/tank-sight.rules.ts';
 import { pilotOf } from '../../mechanics/player/pilot.components.ts';
-import { mannedPost } from '../../mechanics/manned-gun/client/manned-posts.hud.ts';
+import { fuseOf } from '../../mechanics/manned-gun/manned-gun.rules.ts';
+import { roundsLabel } from '../../mechanics/manned-gun/client/manned-gun.hud.ts';
 import { mannedGun } from '../../mechanics/manned-gun/manned-gun.rules.ts';
 import { chaseCameraOf } from '../../mechanics/chase-camera/client/chase-camera.rules.ts';
 
@@ -194,8 +195,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       .$('flakControls')
       .classList.toggle(
         'hidden',
-        ctx.localPlayer.turret < 0 ||
-          !mannedPost(ctx.stations[ctx.localPlayer.turret]?.kind).timeFuse,
+        ctx.localPlayer.turret < 0 || fuseOf(ctx.stations[ctx.localPlayer.turret]?.kind) !== 'time',
       );
     ctx.$('fuseDistance').textContent =
       formatDistance(MAP.metres(rangeReadout(ctx.localPlayer.flakRange).metres)) +
@@ -207,7 +207,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         ' · ' +
         Math.round(occupiedStation.hp ?? ctx.localPlayer.hp) +
         ' PV · ' +
-        mannedPost(occupiedStation.kind).rounds +
+        roundsLabel(occupiedStation.kind) +
         ' ' +
         Math.floor(occupiedStation.ammo ?? 0) +
         '/' +
@@ -392,7 +392,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         (mannedGun(station.kind)?.interval ?? 0) / (ctx.snap?.balance?.fireRate ?? 1);
       if (self) {
         if (ctx.controlFocus.active) {
-          if (mannedPost(station.kind).timeFuse)
+          if (fuseOf(station.kind) === 'time')
             ctx.localPlayer.flakRange = advanceFuse(
               ctx.localPlayer.flakRange,
               ctx.keys,

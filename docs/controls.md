@@ -123,7 +123,10 @@ constructeur, sièges). Les deux rails d'équipement (`vehiclePanel`, même modu
 `src/app/client/hud.ts`) aussi : à gauche le déplacement du siège (conduite, vol, rotor) ou, à
 défaut, passager ou visée ; à droite ses armes et outils, celles du clic d'abord, les autres
 une par ligne (canon et obus chargés, armes lourdes et leur recharge, mitrailleuse, soutien).
-Un nouvel engin n'a donc ni aide ni panneau à écrire. Chaque contexte
+Un nouvel engin n'a donc ni aide ni panneau à écrire. Un poste fixe (DCA, canon anti-matériel) décrit dans sa
+recette ce qu'il tire (`rounds`) et son poste (`post` : inclinaison de départ, fusée réglée par
+le joueur) ; son aide, ses rails et le message à la prise du poste s'en déduisent
+(`src/mechanics/manned-gun/client/manned-gun.hud.ts`). Chaque contexte
 ne liste que les entrées réellement routées ; postes fixes et véhicules terrestres n’affichent ni
 parachute ni saut.
 

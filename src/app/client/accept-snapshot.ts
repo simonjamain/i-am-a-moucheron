@@ -44,7 +44,8 @@ import { seatName } from '../../catalog/vehicles.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { insectScale } from '../../mechanics/insect-hits/insect-status.view.ts';
-import { mannedPost } from '../../mechanics/manned-gun/client/manned-posts.hud.ts';
+import { mannedGun } from '../../mechanics/manned-gun/manned-gun.rules.ts';
+import { mannedGunHints } from '../../mechanics/manned-gun/client/manned-gun.hud.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface SnapshotAcceptContext {
@@ -330,11 +331,10 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         ctx.groundView.scene = '';
         ctx.sound.play('board', ctx.camera.position, { ref: 8 });
         ctx.turretAim.yaw = 0;
-        const station = ctx.stations[ctx.localPlayer.turret],
-          post = mannedPost(station?.kind);
-        ctx.turretAim.pitch = post.startPitch;
+        const station = ctx.stations[ctx.localPlayer.turret];
+        ctx.turretAim.pitch = mannedGun(station?.kind)?.post.startPitch ?? 0.2;
         ctx.notify(
-          (post.title ?? ctx.stationLabel(station)) + ' · ' + post.controls + ' · F : sortir',
+          [ctx.stationLabel(station), ...mannedGunHints(station?.kind), 'F : sortir'].join(' · '),
           4,
         );
       }

@@ -8,5 +8,6 @@ export const LIGHT_FLAK = {
   clearance: 2.6,
   height: 3.2,
   rounds: 'shells' as const,
+  post: { startPitch: 0.2, fuse: 'time' as const },
   reach: { entryMetres: 3, accessMetres: 3.4 },
 };

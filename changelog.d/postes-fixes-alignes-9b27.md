@@ -1,0 +1,1 @@
+Aux postes fixes (DCA, canon anti-matériel), l'aide et le panneau suivent le même modèle que les engins : « Souris : viser », la fusée si on la règle, « Clic : obus » ou « Clic : balles » ; à droite les munitions et « Prêt / Recharge ».
