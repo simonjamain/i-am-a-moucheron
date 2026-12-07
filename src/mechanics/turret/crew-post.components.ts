@@ -7,6 +7,8 @@ export interface CrewPost {
   mount: number;
   /** Elevation limits of the aim (rad). */
   pitch: { min: number; max: number };
+  /** Where the gun points when the player takes the seat (rad; yaw π looks backward). */
+  rest: { yaw: number; pitch: number };
   /**
    * The view: over the gun (`gunner`), from under the belly (`belly`), through the heavy
    * gun's scope with the hull in view (`scope`), or the helicopter's chin turret (`chin`).

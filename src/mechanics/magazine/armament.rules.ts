@@ -15,13 +15,17 @@ export interface HeavyWeapon {
   lifetime: number;
   /** Its shot kicks the vehicle that fires it back (the tank's shells). */
   kicksHull?: true;
+  /** Bursts by proximity fuse near an insect, instead of only on impact. */
+  proximity?: true;
+  /** Its blast is narrower than a large insect: the target it strikes takes the full charge. */
+  direct?: true;
 }
 /** A heavy weapon: its own rate of fire on top of its projectile type (src/mechanics/projectile/projectiles.rules.ts). */
 const heavy = (
   id: ProjectileId,
   name: string,
   interval: number,
-  traits: Pick<HeavyWeapon, 'kicksHull'> = {},
+  traits: Pick<HeavyWeapon, 'kicksHull' | 'proximity' | 'direct'> = {},
 ): HeavyWeapon => {
   const projectile = PROJECTILES[id];
   return {
@@ -39,14 +43,14 @@ export const HEAVY = Object.freeze({
   rocket: heavy('rocket', 'roquettes', 0.3),
   missile: heavy('missile', 'missile guidé', 0),
   // Mobile AA shell: same blast as the fixed light flak, only the rate differs.
-  proximity: heavy('proximity', 'obus', 0.8),
-  dcaHeavy: heavy('dcaHeavy', 'obus', 1),
+  proximity: heavy('proximity', 'obus', 0.8, { proximity: true }),
+  dcaHeavy: heavy('dcaHeavy', 'obus', 1, { proximity: true }),
   bomb: heavy('bomb', 'bombes', 0.5),
   he: heavy('he', 'obus HE', 2, { kicksHull: true }),
   ap: heavy('ap', 'obus AP', 2, { kicksHull: true }),
   // Fixed anti-materiel howitzer (#113): ballistic like the tank shells, faster
   // than both, more damage than HE on a small 5 m blast.
-  antitank: heavy('antitank', 'obus', 1.8),
+  antitank: heavy('antitank', 'obus', 1.8, { direct: true }),
 } satisfies Record<string, HeavyWeapon>);
 export type HeavyKind = keyof typeof HEAVY;
 export const HEAVY_BY_NAME: Readonly<Record<string, HeavyWeapon | undefined>> = HEAVY;

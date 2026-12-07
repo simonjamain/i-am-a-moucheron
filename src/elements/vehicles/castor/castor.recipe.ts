@@ -5,6 +5,7 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 // Fast single-seat construction and resupply truck; Meshy art follows later.
 export const CASTOR = {
   name: 'Castor',
+  guns: { pilotAim: 'turret', pilotTurret: true },
   seats: ['pilot'],
   span: 6,
   length: 9,

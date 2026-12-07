@@ -18,7 +18,7 @@
 //   missileLost(projectile)     true when the launching helicopter is gone
 import { MAP, enemySizeFactor, INSECT_SCALE } from '../../common/scale.ts';
 import { crowdOf } from '../../catalog/species.ts';
-import { AP_PIERCE_KEEP, HEAVY, heavyDamage } from '../magazine/armament.rules.ts';
+import { AP_PIERCE_KEEP, HEAVY, HEAVY_BY_NAME, heavyDamage } from '../magazine/armament.rules.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { integrateOrdnance, segmentSphere } from './ordnance.components.ts';
 import { add, addScaled, dot, lerp, normalize, scale, subtract } from '../../engine/vector.ts';
@@ -146,8 +146,7 @@ export function stepHeavy(
   world: HeavyWorld,
 ): HeavyImpactPoint | null {
   if (projectile.done) return null;
-  if (projectile.weapon === 'proximity' || projectile.weapon === 'dcaHeavy')
-    return stepProximity(projectile, end, world);
+  if (HEAVY_BY_NAME[projectile.weapon]?.proximity) return stepProximity(projectile, end, world);
   // A missile dies with its helicopter.
   if (projectile.weapon === 'missile' && world.missileLost?.(projectile)) {
     projectile.done = true;
@@ -521,7 +520,7 @@ export function heavyImpact(
   };
   // The heavy gun's small blast is narrower than a large insect: the target it
   // strikes takes the full charge, the blast only reaches the others.
-  const direct = weapon === 'antitank';
+  const direct = !!HEAVY_BY_NAME[weapon]?.direct;
   if (direct && hit.enemy !== undefined) enemy(hit.enemy, profile.damage * projectile.bonus!);
   if (direct && hit.vehicle)
     report.vehicles.push([hit.vehicle, profile.damage * projectile.bonus!]);

@@ -7,6 +7,7 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const HELICOPTER = {
   ...REFERENCE_AIRFRAME,
   name: 'Hélicoptère d’attaque au sol',
+  guns: { turrets: [{ seat: 'copilot' }] },
   seats: ['pilot', 'copilot'],
   span: 16,
   length: 14,
@@ -21,7 +22,12 @@ export const HELICOPTER = {
     copilot: { ...machineGun('copilot', HELI.gunInterval), rounds: 1000 },
   },
   crewPosts: {
-    copilot: { pitch: { min: HELI.minPitch, max: HELI.maxPitch }, sight: 'chin', missile: true },
+    copilot: {
+      pitch: { min: HELI.minPitch, max: HELI.maxPitch },
+      rest: { yaw: 0, pitch: -0.1 },
+      sight: 'chin',
+      missile: true,
+    },
   },
   shop: {
     cost: 50,

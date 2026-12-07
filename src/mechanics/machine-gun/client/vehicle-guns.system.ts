@@ -1,9 +1,8 @@
 // The guns of the room's vehicles on a client (docs/ecs.md): what a vehicle type carries is
-// data (`VEHICLE_GUNS`), given to its entity as components when it appears
+// data (the `guns` of its recipe), given to its entity as components when it appears
 // (src/mechanics/vehicle/client/fleet.view.ts); the systems below aim the turrets and replay the rounds
 // the other players fire, without asking a vehicle its type.
 import type * as THREE from 'three/webgpu';
-import type { SeatName } from '../../vehicle/vehicle-profile.components.ts';
 import {
   Refs,
   defineTag,
@@ -13,7 +12,8 @@ import {
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
 import type { Three } from '../../../common/types.ts';
-import type { VehicleType } from '../../../catalog/vehicles.ts';
+import { VEHICLE_PROFILES, type VehicleType } from '../../../catalog/vehicles.ts';
+import type { CrewTurret, PilotAim, VehicleGunsSpec } from '../vehicle-guns.components.ts';
 import { gunOf, triggerMagazine } from '../../magazine/armament.rules.ts';
 import { aimGun } from '../../base/sortie.rules.ts';
 import { applyGunRecoil } from '../../heavy-gun/tank-recoil.view.ts';
@@ -22,49 +22,6 @@ import { nearestWeaponMuzzle, nextPilotMuzzle } from '../muzzle.view.ts';
 import { GunSalvos } from '../salvos.rules.ts';
 import { Model } from '../../../engine/render/model-component.ts';
 import { Snapshot, type Received, type VehicleMotion } from '../../vehicle/client/fleet.view.ts';
-
-/** A turret crewed from a seat; its index is the model's turret of the same rank. */
-interface CrewTurret {
-  seat: SeatName;
-  /** Fires from the coaxial muzzle of its mount (the tank's cannon seat). */
-  coaxial?: boolean;
-}
-/** How the pilot's gun points: the pilot's turret, the tank's hull gun, or the nose. */
-export type PilotAim = 'turret' | 'hullTurret' | 'nose';
-/**
- * What a vehicle's model carries beyond its magazines: the turrets its crew aims, how the
- * pilot's gun points, and how they fire. The guns themselves (supply key, rate) are the seats'
- * machine guns in the vehicle's magazines (`magazines` of its recipe, read by src/mechanics/magazine/armament.rules.ts).
- */
-interface VehicleGunsSpec {
-  turrets?: readonly CrewTurret[];
-  /** How the pilot's gun points (`nose` by default). */
-  pilotAim?: PilotAim;
-  /** The pilot's guns fire six-gun salvos on a cadence of their own (the Spitfire). */
-  salvo?: boolean;
-  /** The pilot aims the first turret (the Castor). */
-  pilotTurret?: boolean;
-  /** The first turret's barrel recoils on its shots (the tank). */
-  recoil?: boolean;
-}
-
-export const VEHICLE_GUNS: Readonly<Record<VehicleType, VehicleGunsSpec>> = {
-  fighter: {},
-  lightfighter: {},
-  interceptor: {},
-  spitfire: { salvo: true },
-  bomber: { turrets: [{ seat: 'dorsal' }] },
-  medbomber: { turrets: [{ seat: 'dorsal' }, { seat: 'tail' }, { seat: 'ventral' }] },
-  helicopter: { turrets: [{ seat: 'copilot' }] },
-  flaktruck: { turrets: [{ seat: 'cannon' }] },
-  tank: {
-    turrets: [{ seat: 'cannon', coaxial: true }, { seat: 'top' }],
-    pilotAim: 'hullTurret',
-    recoil: true,
-  },
-  castor: { pilotAim: 'turret', pilotTurret: true },
-  flyingcastor: {},
-};
 
 /** The machine gun a seat fires: its supply key and rate (none for a seat without one). */
 interface SeatGun {
@@ -77,14 +34,13 @@ const seatGun = (type: string, seat: string): SeatGun | undefined => {
   return gun && { ammo, intervalSeconds: gun.intervalSeconds };
 };
 
-const GUNS_BY_TYPE: Readonly<Record<string, VehicleGunsSpec | undefined>> = VEHICLE_GUNS;
-
-/** How the pilot's gun of a vehicle type points (`nose` when it has none). */
+const NO_GUNS: VehicleGunsSpec = Object.freeze({});
+/** What a vehicle type's model carries beyond its magazines (its recipe's `guns`). */
+const gunsOf = (type: string | undefined): VehicleGunsSpec =>
+  (type !== undefined && VEHICLE_PROFILES[type]?.guns) || NO_GUNS;
 /** Whether the pilot's guns of this vehicle type fire salvos (`VehicleGunsSpec.salvo`). */
-export const firesSalvos = (type: string | undefined): boolean =>
-  type !== undefined && !!GUNS_BY_TYPE[type]?.salvo;
-export const pilotAim = (type: string | undefined): PilotAim =>
-  (type === undefined ? undefined : GUNS_BY_TYPE[type]?.pilotAim) ?? 'nose';
+export const firesSalvos = (type: string | undefined): boolean => !!gunsOf(type).salvo;
+export const pilotAim = (type: string | undefined): PilotAim => gunsOf(type).pilotAim ?? 'nose';
 
 /** Where a pilot's gun points: along `direction` (a turret), within the hull gun's arc, or the nose. */
 export const aimPilotGun = (
@@ -124,7 +80,7 @@ export function equipGuns(
   type: VehicleType,
   model: THREE.Object3D,
 ): void {
-  const spec = VEHICLE_GUNS[type];
+  const spec = gunsOf(type);
   const mounts: THREE.Object3D[] = model.userData.turrets ?? [];
   if (spec.turrets?.length) {
     Turrets.set(

@@ -16,9 +16,8 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { MAP } from '../../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../walking/arena-frame.rules.ts';
 import * as THREE from 'three/webgpu';
-import { VEHICLES } from '../../../catalog/vehicles.ts';
+import { VEHICLES, VEHICLE_PROFILES, isRotorcraft } from '../../../catalog/vehicles.ts';
 import { diveIntensity } from '../../heavy-gun/blast.rules.ts';
-import { isRotorcraft } from '../../../catalog/vehicles.ts';
 import { swarmAudioGroups } from './swarm.sound.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
@@ -147,7 +146,7 @@ export function createAudioFrame(ctx: AudioFrameContext) {
           forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion),
           speed = new THREE.Vector3().fromArray(state.v).length() / MAP.ratio,
           intensity = diveIntensity(speed, forward.y, VEHICLES[vehicle.type].maxSpeed);
-        if (vehicle.type === 'interceptor' && vehicle.seats.length && intensity > 0.01) {
+        if (VEHICLE_PROFILES[vehicle.type]?.diveSiren && vehicle.seats.length && intensity > 0.01) {
           const key = 'dive-' + vehicle.id;
           keep.add(key);
           ctx.sound.loop(key, 'dive', model.position, {

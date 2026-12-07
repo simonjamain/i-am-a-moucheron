@@ -3,6 +3,7 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 
 export const FLAK_TRUCK = {
   name: 'Anti-air mobile',
+  guns: { turrets: [{ seat: 'cannon' }] },
   seats: ['pilot', 'cannon'],
   span: 5,
   length: 16,

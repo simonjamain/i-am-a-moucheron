@@ -6,6 +6,9 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 // the B3 it replaced; the bomb bay holds fewer bombs, dropped half as fast.
 export const BOMBER = {
   name: 'Bombardier biplan',
+  guns: { turrets: [{ seat: 'dorsal' }] },
+  // Its rear gunner starts looking backward, like a tail gunner.
+  crewPosts: { dorsal: { rest: { yaw: Math.PI, pitch: 0.15 } } },
   seats: ['pilot', 'dorsal'],
   span: 21,
   length: 15.9,

@@ -1,7 +1,6 @@
 export { segmentBox } from '../../engine/physics/swept-geometry.ts';
-import { heliWeaponOrigin } from '../rotor/helicopter.rules.ts';
-import { mobileBarrelOrigin, clampProximity } from '../turret/mobile-flak.rules.ts';
-import { tankBarrelOrigin } from '../turret/tank-sight.rules.ts';
+import { clampProximity } from '../turret/mobile-flak.rules.ts';
+import { vehicleMuzzle } from '../../catalog/gun-muzzles.ts';
 import { MAP } from '../../common/scale.ts';
 import { add, addScaled, distance, dot, normalize, scale, subtract } from '../../engine/vector.ts';
 import type { Vector } from '../../engine/vector.ts';
@@ -122,11 +121,7 @@ export function createOrdnance({
   const position =
     weapon === 'bomb'
       ? add(vehicle.state.p, [0, -MAP.metres(1.5), 0])
-      : vehicle.type === 'helicopter'
-        ? heliWeaponOrigin(vehicle, weapon, vehicle.rocketSide || 1)
-        : vehicle.type === 'flaktruck'
-          ? mobileBarrelOrigin(vehicle, aim)
-          : tankBarrelOrigin(vehicle, aim);
+      : vehicleMuzzle(vehicle.type)(vehicle, weapon, aim);
   const velocity =
     weapon === 'bomb' ? [...vehicle.state.v] : addScaled(vehicle.state.v, aim, profile.speed);
   return {
@@ -134,7 +129,7 @@ export function createOrdnance({
     weapon,
     vehicle: vehicle.id,
     sequence: vehicle.supplies.sequence,
-    proximity: weapon === 'proximity' ? clampProximity(vehicle.proximity ?? 5) : undefined,
+    proximity: profile.proximity ? clampProximity(vehicle.proximity ?? 5) : undefined,
     radiusFactor: magazine(vehicle.type, weapon)?.blastFactor ?? 1,
     shooter,
     occupation: vehicle.copilot === shooter ? vehicle.missileOccupation : undefined,

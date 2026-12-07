@@ -9,11 +9,17 @@ export type { CrewPost } from '../crew-post.components.ts';
 const GUNNER: CrewPost = {
   mount: 0,
   pitch: { min: -0.05, max: 1.2 },
+  rest: { yaw: 0, pitch: 0.15 },
   sight: 'gunner',
 };
 const SEATS: Readonly<Record<string, Partial<CrewPost>>> = {
-  ventral: { mount: 2, pitch: { min: -1.5, max: -0.05 }, sight: 'belly' },
-  tail: { mount: 1 },
+  ventral: {
+    mount: 2,
+    pitch: { min: -1.5, max: -0.05 },
+    rest: { yaw: 0, pitch: -0.65 },
+    sight: 'belly',
+  },
+  tail: { mount: 1, rest: { yaw: Math.PI, pitch: 0.15 } },
   top: { mount: 1 },
 };
 

@@ -8,6 +8,11 @@ const SCALE = 1.2;
 
 export const TANK = {
   name: 'Char moyen',
+  guns: {
+    turrets: [{ seat: 'cannon', coaxial: true }, { seat: 'top' }],
+    pilotAim: 'hullTurret',
+    recoil: true,
+  },
   seats: ['pilot', 'cannon', 'top'],
   scale: SCALE,
   span: 6 * SCALE,
