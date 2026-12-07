@@ -1,18 +1,18 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-// The ground construction tool (ground-defense-ui.ts) wired to the game: built on foot
+// The ground construction tool (build-tool.ui.ts) wired to the game: built on foot
 // within reach of the body, or from the Castor's crane (aimed from its top view when on).
 import * as THREE from 'three/webgpu';
-import { GroundDefenseUI } from './ground-defense-ui.ts';
-import type { CastorBuilder } from './ground-defense-ui.ts';
-import { makeAntitankStation } from '../../elements/defenses/antitank/client/antitank.view.ts';
-import { topViewRay } from '../../elements/vehicles/castor/castor-top-view.view.ts';
-import type { TopCursor } from '../../elements/vehicles/castor/castor-top-view.view.ts';
-import { baseWorld } from '../../mechanics/base/base.rules.ts';
-import type { OwnBodyReport, WalkBody } from '../../mechanics/walking/walk-arena.components.ts';
-import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import type { RoomAction } from '../../engine/net/room-command.ts';
-import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
-import type { PlacementFrame } from '../../mechanics/builder/client/placement.frame.ts';
+import { GroundDefenseUI } from './build-tool.ui.ts';
+import type { CastorBuilder } from './build-tool.ui.ts';
+import { stationModel } from '../../../catalog/client/station-models.ts';
+import { topViewRay } from './top-view.view.ts';
+import type { TopCursor } from './top-view.view.ts';
+import { baseWorld } from '../../base/base.rules.ts';
+import type { OwnBodyReport, WalkBody } from '../../walking/walk-arena.components.ts';
+import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
+import type { RoomAction } from '../../../engine/net/room-command.ts';
+import type { LocalPlayer } from '../../player/local-player.components.ts';
+import type { PlacementFrame } from './placement.frame.ts';
 
 /** How far a construction can be aimed from the body or the crane. */
 const BUILD_REACH = 0.24;
@@ -64,7 +64,7 @@ export function createGroundDefenseControls(ctx: GroundDefenseControlsContext) {
       return base && { ...base, ...baseWorld(base) };
     },
     builder: ctx.castorBuilder,
-    fortificationModel: (station) => makeAntitankStation(THREE, station),
+    fortificationModel: (station) => stationModel(THREE, station),
     serverNow: () => Date.now() + ctx.clockOffset,
     enabled: () => ctx.canCapture() && !ctx.placingEquipment,
     captureMouse: ctx.captureMouse,

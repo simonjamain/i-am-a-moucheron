@@ -29,5 +29,6 @@ export const ANTITANK = Object.freeze({
       away: 'Cette défense occupable se construit depuis le Castor.',
       full: 'Nombre maximal de défenses occupables atteint.',
     },
+    airdrop: {},
   },
 }) satisfies BuildableRecipe;

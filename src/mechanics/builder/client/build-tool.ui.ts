@@ -1,35 +1,25 @@
-import {
-  WALL_SEGMENT,
-  HALF_BRICK,
-  wallVisualRuns,
-} from '../../elements/defenses/barricade/barricade.rules.ts';
-import { createGroundModel } from '../../catalog/client/ground-models.ts';
-import { ModelPreview } from '../../engine/render/model-preview.ts';
-import {
-  groundPlacement,
-  airdropPlacement,
-} from '../../mechanics/builder/ground-placement.rules.ts';
-import { deliveryHeightAt } from '../../mechanics/delivery/delivery.components.ts';
-import { GROUND_BUILDS, groundBuild } from '../../catalog/ground-builds.ts';
-import { tracedLength, tracedPrice } from '../../mechanics/buildable/buildable.rules.ts';
-import type { TracedOffer } from '../../mechanics/buildable/buildable.components.ts';
-import { BRICK_PITCH } from '../../elements/defenses/barricade/client/barricade.view.ts';
-import { isTurret } from '../../catalog/turrets.ts';
-import { isFortification } from '../../catalog/fortifications.ts';
+import { createGroundModel, drawnStructures } from '../../../catalog/client/ground-models.ts';
+import { ModelPreview } from '../../../engine/render/model-preview.ts';
+import { groundPlacement, airdropPlacement } from '../ground-placement.rules.ts';
+import { deliveryHeightAt } from '../../delivery/delivery.components.ts';
+import { GROUND_BUILDS, groundBuild } from '../../../catalog/ground-builds.ts';
+import { notDropped, tracedLength, tracedPrice } from '../../buildable/buildable.rules.ts';
+import type { TracedOffer } from '../../buildable/buildable.components.ts';
+import { isTurret } from '../../../catalog/turrets.ts';
+import { isFortification } from '../../../catalog/fortifications.ts';
 import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { Three } from '../../../common/types.ts';
 import type {
   GroundDefenseSnapshot,
   GroundDrop,
   GroundStructure,
-} from '../../mechanics/buildable/ground-defense.rules.ts';
-import type { GroundPoint } from '../../mechanics/ground-walk/ground-navigation.rules.ts';
-import type { PlacementPreview } from '../../mechanics/builder/ground-placement.rules.ts';
-import type { GroundModelStructure } from '../../catalog/client/ground-models.ts';
-import type { WallStructure } from '../../elements/defenses/barricade/barricade.rules.ts';
-import type { Delivery } from '../../mechanics/delivery/delivery.components.ts';
-import { TurretRigs, type TurretRig } from '../../mechanics/auto-turret/client/turret-rig.view.ts';
-import { addScaled } from '../../engine/vector.ts';
+} from '../../buildable/ground-defense.rules.ts';
+import type { GroundPoint } from '../../ground-walk/ground-navigation.rules.ts';
+import type { PlacementPreview } from '../ground-placement.rules.ts';
+import type { GroundModelStructure } from '../../../catalog/client/ground-models.ts';
+import type { Delivery } from '../../delivery/delivery.components.ts';
+import { TurretRigs, type TurretRig } from '../../auto-turret/client/turret-rig.view.ts';
+import { addScaled } from '../../../engine/vector.ts';
 
 /** The DOM calls made here; tests pass a small fake document. */
 interface UIDocument {
@@ -130,11 +120,11 @@ interface GroundDefenseUIOptions {
 }
 
 // One LEGO brick of the wall model (brick-wall.js), and the trail section bounds.
-export { BRICK_PITCH };
 export const TRAIL_MIN = 0.01;
 export const TRAIL_MAX = 0.25;
-export const trailBricks = (length: number): number =>
-  Math.floor(Math.max(0, length) / BRICK_PITCH);
+// A trail without its own snap grows its preview by this step, so that the model is only
+// rebuilt when it lengthens by one more step.
+const TRAIL_PREVIEW_STEP = 0.024;
 
 /** A traced construction's rate as the status line shows it: « 0,25 $ / 48 mm ». */
 function sectionRate(traced: TracedOffer): string {
@@ -344,8 +334,9 @@ export class GroundDefenseUI {
   }
   // Enter building mode with one tool (Castor defenses: from its driving seat).
   selectTool(kind: string): boolean {
-    if (kind === 'barricade' && this.builder()?.air) {
-      this.notify('Le Castor volant ne largue pas de mur LEGO.', 3);
+    const build = groundBuild(kind);
+    if (build && !build.airdrop && this.builder()?.air) {
+      this.notify(notDropped(build), 3);
       return false;
     }
     if (groundBuild(kind)?.castor && !this.builder()) {
@@ -525,24 +516,25 @@ export class GroundDefenseUI {
       this.updateAirdrop(builder, snap!);
       return;
     }
-    if (builder?.grounded && builder.y < 0.025 && this.mode === 'barricade' && !this.trailAnchor) {
+    const traced = groundBuild(this.mode)?.traced;
+    if (builder?.grounded && builder.y < 0.025 && traced && !this.trailAnchor) {
+      // The trail starts at the truck's rear: its first section is shown there.
       const start = builder.rear;
       const heading = builder.direction || [0, 1];
-      const end = addScaled(start, heading, WALL_SEGMENT);
+      const first = traced.pieceLength ?? TRAIL_PREVIEW_STEP;
+      const end = addScaled(start, heading, first);
       this.candidate = { center: start, startOnly: true };
       this.status.disabled = this.busy;
       this.status.textContent =
-        'Castor · Clic pour commencer · ' +
-        sectionRate(groundBuild('barricade')!.traced!) +
-        ' · Échap : quitter';
+        'Castor · Clic pour commencer · ' + sectionRate(traced) + ' · Échap : quitter';
       this.previewModel.show(
-        'castor-wall-start',
+        'castor-trail-start:' + this.mode,
         () =>
           createGroundModel(this.THREE, {
-            kind: 'barricade',
+            kind: this.mode,
             hp: 100,
-            a: [-WALL_SEGMENT / 2, 0],
-            b: [WALL_SEGMENT / 2, 0],
+            a: [-first / 2, 0],
+            b: [first / 2, 0],
           } as GroundModelStructure),
         {
           x: (start[0] + end[0]) / 2,
@@ -697,13 +689,14 @@ export class GroundDefenseUI {
     const anchor = this.trailAnchor!,
       rear = castor.rear;
     const length = Math.min(TRAIL_MAX, Math.hypot(rear[0] - anchor[0], rear[1] - anchor[1]));
-    const bricks =
-      this.mode === 'barricade' ? Math.floor((length + 1e-9) / HALF_BRICK) : trailBricks(length);
+    const traced = groundBuild(this.mode)!.traced!;
+    const step = traced.snapStep ?? TRAIL_PREVIEW_STEP;
+    const bricks = Math.floor((length + 1e-9) / step);
     if (!bricks) {
       this.preview.visible = false;
       return 0;
     }
-    const shown = bricks * (this.mode === 'barricade' ? HALF_BRICK : BRICK_PITCH);
+    const shown = bricks * step;
     const angle = Math.atan2(rear[1] - anchor[1], rear[0] - anchor[0]);
     const end = [anchor[0] + Math.cos(angle) * shown, anchor[1] + Math.sin(angle) * shown];
     this.previewModel.show(
@@ -720,7 +713,7 @@ export class GroundDefenseUI {
       { x: (anchor[0] + end[0]) / 2, y: 0, z: (anchor[1] + end[1]) / 2, angle: -angle },
       true,
     );
-    return tracedPrice(groundBuild(this.mode)!.traced!, length);
+    return tracedPrice(traced, length);
   }
 
   static dispose(model: THREE.Object3D): void {
@@ -743,10 +736,7 @@ export class GroundDefenseUI {
       GroundDefenseUI.dispose(child);
     }
     const THREE = this.THREE;
-    for (const structure of [
-      ...structures.filter((structure) => structure.kind !== 'barricade'),
-      ...wallVisualRuns(structures as (GroundStructure & WallStructure)[]),
-    ]) {
+    for (const structure of drawnStructures(structures)) {
       // Occupied fortifications are already rendered with their articulated gun and operator.
       if (isFortification(structure.kind)) continue;
       if (isTurret(structure.kind) && this.turrets.has(structure.id)) continue;

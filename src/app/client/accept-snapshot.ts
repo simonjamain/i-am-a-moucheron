@@ -20,7 +20,7 @@ import type { BloodEffects } from '../../mechanics/insect-hits/blood-effects.vie
 import type { GroundMotionTrack } from '../../mechanics/ground-walk/ground-motion.rules.ts';
 import type { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
 import type { InsectStatus } from '../../mechanics/insect-hits/insect-status.view.ts';
-import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
 import type { UpgradeUI } from '../../mechanics/auto-turret/client/upgrade.ui.ts';
 import type { BankUI } from '../../mechanics/bank/client/bank.ui.ts';
 import type { BedUI } from '../../mechanics/bed/client/bed.ui.ts';

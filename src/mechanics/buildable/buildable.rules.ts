@@ -1,6 +1,12 @@
 import { lerp } from '../../engine/vector.ts';
 import type { GroundStructure } from './ground-defense.rules.ts';
-import type { Bait, BuildableRecipe, CastorLimit, TracedOffer } from './buildable.components.ts';
+import type {
+  AirdropOffer,
+  Bait,
+  BuildableRecipe,
+  CastorLimit,
+  TracedOffer,
+} from './buildable.components.ts';
 
 /**
  * How one kind a player may build is set down, priced and made, from its recipe. The ground
@@ -11,6 +17,7 @@ export interface GroundBuild {
   readonly traced?: TracedOffer;
   readonly castor?: CastorLimit;
   readonly blocksWalkers: boolean;
+  readonly airdrop?: AirdropOffer;
   readonly bait?: Bait;
   /** Price of a point construction. */
   readonly cost?: number;
@@ -56,7 +63,7 @@ export function tracePieces(
 }
 /** A recipe's build offer as the rules use it; each piece carries the recipe's components. */
 export function groundBuildOf(kind: string, recipe: BuildableRecipe): GroundBuild {
-  const { traced, castor, blocksWalkers = false } = recipe.build;
+  const { traced, castor, blocksWalkers = false, airdrop } = recipe.build;
   const components: Partial<GroundStructure> = {
     ...(recipe.hp !== undefined ? { hp: recipe.hp, maxHp: recipe.hp } : {}),
     ...(recipe.ammo !== undefined ? { ammo: recipe.ammo } : {}),
@@ -68,6 +75,7 @@ export function groundBuildOf(kind: string, recipe: BuildableRecipe): GroundBuil
     traced,
     castor,
     blocksWalkers,
+    airdrop,
     bait: recipe.bait,
     cost: recipe.cost,
     make: (start, end, id, angle) =>
@@ -76,3 +84,8 @@ export function groundBuildOf(kind: string, recipe: BuildableRecipe): GroundBuil
         : [{ id, kind, position: [...start], angle, ...components }],
   };
 }
+/** The refusal for a construction the Castor volant does not drop. */
+export const notDropped = (build: GroundBuild): string =>
+  'Le Castor volant ne largue pas de ' +
+  (build.traced?.trailName ?? build.name.toLowerCase()) +
+  '.';

@@ -8,11 +8,11 @@ import type { Arena } from '../../mechanics/walking/walk-arena.components.ts';
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
 import type { JoinReply } from '../../common/room-snapshot.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
-import type { TopCursor } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import type { TopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.ts';
 import type { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
-import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
 import type { UdpClient } from '../../engine/net/udp-client.ts';
 import type { GameSound } from '../../mechanics/sound/client/game-sound.sound.ts';
 import type { FlightTuningUI } from '../../mechanics/flight/client/flight-tuning.ui.ts';
@@ -39,12 +39,12 @@ import { gameKey } from '../../common/control-focus.ts';
 import { jumpWalker } from '../../mechanics/walking/walker-fall.rules.ts';
 import { lookDelta } from '../../common/control-focus.ts';
 import { lookScale } from '../../common/control-focus.ts';
-import { moveTopCursor } from '../../elements/vehicles/castor/castor-top-view.view.ts';
-import { resetTopCursor } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import { moveTopCursor } from '../../mechanics/builder/client/top-view.view.ts';
+import { resetTopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import { rotateMouseAim } from '../../mechanics/flight/mouse-flight.rules.ts';
 import { toggleParachute } from '../../mechanics/projectile/ballistics.rules.ts';
 import { zoomAirView } from '../../mechanics/delivery/airdrop.rules.ts';
-import { zoomTopView } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import { zoomTopView } from '../../mechanics/builder/client/top-view.view.ts';
 import { fuseOf } from '../../mechanics/manned-gun/manned-gun.rules.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
@@ -433,7 +433,7 @@ export function createInput(ctx: InputContext) {
         event.preventDefault();
       return;
     }
-    // Build tools: the click places (src/defenses/client/ground-defense-ui.ts); R orients, except from
+    // Build tools: the click places (src/mechanics/builder/client/build-tool.ui.ts); R orients, except from
     // the Castor volant, whose drops follow the helicopter's heading.
     if (ctx.groundDefenseUI.active && ctx.canCapture() && interactionKey === 'KeyR') {
       event.preventDefault();

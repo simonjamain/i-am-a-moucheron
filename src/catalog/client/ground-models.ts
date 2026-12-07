@@ -8,7 +8,10 @@ import type { TurretKind } from '../turrets.ts';
 const TURRET_MODELS: Readonly<
   Record<TurretKind, typeof createSentryModel | typeof createGatlingModel>
 > = { sentry: createSentryModel, gatling: createGatlingModel };
-import type { WallStructure } from '../../elements/defenses/barricade/barricade.rules.ts';
+import {
+  wallVisualRuns,
+  type WallStructure,
+} from '../../elements/defenses/barricade/barricade.rules.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three, Vec2 } from '../../common/types.ts';
 
@@ -120,4 +123,12 @@ export function createGroundModel(THREE: Three, structure: GroundModelStructure)
   const group = new THREE.Group();
   GROUND_MODELS[structure.kind]?.(THREE, structure, group);
   return group;
+}
+
+/** What is drawn for the standing structures: wall pieces in a line are drawn as one run. */
+export function drawnStructures<S extends { kind: string }>(structures: readonly S[]): S[] {
+  return [
+    ...structures.filter((structure) => structure.kind !== 'barricade'),
+    ...(wallVisualRuns(structures as unknown as (S & WallStructure)[]) as unknown as S[]),
+  ];
 }

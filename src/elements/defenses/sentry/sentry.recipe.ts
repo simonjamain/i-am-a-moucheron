@@ -25,5 +25,6 @@ export const SENTRY = Object.freeze({
       away: 'Cette tourelle se construit depuis le Castor.',
       full: 'Nombre maximal de tourelles atteint.',
     },
+    airdrop: {},
   },
 }) satisfies TurretSpec & BuildableRecipe;

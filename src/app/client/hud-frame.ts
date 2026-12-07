@@ -4,13 +4,13 @@ import type { WalkBody } from '../../mechanics/walking/walk-arena.components.ts'
 import type { Boarding } from '../../mechanics/seating/client/boarding.frame.ts';
 import type { HeavyWeapons } from '../../mechanics/heavy-gun/client/heavy-weapons.frame.ts';
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
-import type { TopCursor } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import type { TopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import type { OfficeCollider } from '../../world/office/office.view.ts';
-import type { CastorBuilder } from '../../defenses/client/ground-defense-ui.ts';
+import type { CastorBuilder } from '../../mechanics/builder/client/build-tool.ui.ts';
 import type { AircraftFire } from '../../mechanics/machine-gun/aircraft-fire.rules.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
+import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
 import type { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import type { ContextHUD } from './hud.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';

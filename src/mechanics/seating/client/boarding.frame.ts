@@ -14,14 +14,14 @@ import type { XYZ } from '../../../common/types.ts';
 import type { WorldPoint } from '../../base/sky-passage.rules.ts';
 import type { VehicleRecord } from '../../vehicle/room-vehicle.components.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
-import type { GroundDefenseUI } from '../../../defenses/client/ground-defense-ui.ts';
+import type { GroundDefenseUI } from '../../builder/client/build-tool.ui.ts';
 import type { UpgradeUI } from '../../auto-turret/client/upgrade.ui.ts';
 import type { BedUI } from '../../bed/client/bed.ui.ts';
 import type { SolidQuery } from '../../../engine/physics/solid-query.ts';
 import type { createOffice } from '../../../world/office/office.view.ts';
 import type { PlanarPoint } from '../../base/sky-passage.rules.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
-import type { CastorBuilder } from '../../../defenses/client/ground-defense-ui.ts';
+import type { CastorBuilder } from '../../builder/client/build-tool.ui.ts';
 import { crewPostOf } from '../../turret/client/crew-posts.rules.ts';
 import { vehicleMaxHP } from '../../../catalog/vehicles.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).

@@ -6,12 +6,9 @@ import { servicedStations } from '../../station/server/stations.entities.ts';
 import type { Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
 import { ACTOR_UNIT, MAP } from '../../../common/scale.ts';
-import {
-  AIRDROP_KINDS,
-  airdropCommand,
-  airdropSurface,
-  headingOf,
-} from '../../delivery/airdrop.rules.ts';
+import { groundBuild } from '../../../catalog/ground-builds.ts';
+import { notDropped } from '../../buildable/buildable.rules.ts';
+import { airdropCommand, airdropSurface, headingOf } from '../../delivery/airdrop.rules.ts';
 import { FUEL_SECONDS, burnFuel, fullAmmo } from '../../magazine/logistics.rules.ts';
 import { OFFICE_LAYOUT } from '../../../world/office/office-layout.rules.ts';
 import {
@@ -196,13 +193,16 @@ export const vehicleMethods = {
   // Castor volant drop: paid now, validated on a copy, built when it lands on
   // the first surface below the helicopter (refunded if the spot got taken).
   airdrop(this: VehicleRules, room: Room, vehicle: RoomVehicle, kind: unknown) {
-    requireGame(
-      typeof kind === 'string' && AIRDROP_KINDS.includes(kind),
-      'Le Castor volant ne largue pas de mur LEGO.',
-    );
+    const build = groundBuild(kind);
+    requireGame(typeof kind === 'string' && build, 'Construction inconnue.');
+    requireGame(build.airdrop, notDropped(build));
     const [x, y, z] = vehicle.state.p;
     const fromY = y - VEHICLES.flyingcastor.gear;
-    const command = airdropCommand(kind, { x, z, yaw: headingOf(vehicle.state.q) });
+    const command = airdropCommand(
+      kind,
+      { x, z, yaw: headingOf(vehicle.state.q) },
+      build.airdrop.stripMetres,
+    );
     const landingY = airdropSurface(groundFor(room.layout, this.solids), x, z, Math.max(0, fromY));
     let transaction: GroundTransaction | undefined;
     try {

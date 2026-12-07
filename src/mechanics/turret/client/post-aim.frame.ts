@@ -4,7 +4,7 @@ import type { WalkBody } from '../../walking/walk-arena.components.ts';
 import type { Boarding } from '../../seating/client/boarding.frame.ts';
 import type { EquipmentStation } from '../../shop/shop.rules.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
-import type { GroundDefenseUI } from '../../../defenses/client/ground-defense-ui.ts';
+import type { GroundDefenseUI } from '../../builder/client/build-tool.ui.ts';
 import type { SelectionOutline } from '../../seating/post-highlight.view.ts';
 import type { FleetView } from '../../vehicle/client/fleet.view.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';

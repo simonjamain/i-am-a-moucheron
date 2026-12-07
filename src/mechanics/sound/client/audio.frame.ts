@@ -7,7 +7,7 @@ import type { GameWorld } from '../../../engine/ecs/ecs.ts';
 import type { LocalMotion } from '../../seating/client/boarding.frame.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { XYZ } from '../../../common/types.ts';
-import type { GroundDefenseUI } from '../../../defenses/client/ground-defense-ui.ts';
+import type { GroundDefenseUI } from '../../builder/client/build-tool.ui.ts';
 import type { AirRibbons } from '../../flight/air-ribbons.view.ts';
 import type { FleetView } from '../../vehicle/client/fleet.view.ts';
 import type { GameSound } from './game-sound.sound.ts';

@@ -111,9 +111,9 @@ travaillent de façon cadrée.
      réunit l'offre `shop` des recettes ; les constructions au sol, `GROUND_BUILDS`, leur
      offre `build` ; reste `VEHICLES`) ;
    - les dossiers qui choisissent encore par type se découpent en mécaniques, puis
-     disparaissent (fait : les règles et commandes de `src/defenses/`, réparties entre
-     `buildable`, `ground-walk` et `manned-gun` ; restent l'outil de construction,
-     `src/defenses/client/`, puis `src/vehicles/` et `src/creatures/`) ; une mécanique cesse
+     disparaissent (fait : l'ancien dossier des défenses, réparti entre `buildable`, `builder`,
+     `ground-walk`, `manned-gun` et `auto-turret` ; restent `src/vehicles/` et
+     `src/creatures/`) ; une mécanique cesse
      d'importer `catalog/` et les modules `.frame.ts` deviennent des systèmes.
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
@@ -156,14 +156,14 @@ src/mechanics/
   machine-gun/     Castor, chasseurs, char (magazine.components.ts, gunfire.frame.ts)
   heavy-gun/       canon antichar, char, D2, H2, bombes (HEAVY, ordnance.ts, heavy-sim.system.ts)
   magazine/        réserves et recharge (armament.rules.ts, ground-ammo.rules.ts, reload.hud.ts)
-  builder/         Castor : construire (ground-defense-ui.ts, placement-*.ts)
+  builder/         Castor : construire (build-tool.ui.ts, placement-*.ts)
   buildable/       barricade, ruban, sucre, tourelles, canon antichar : offre de construction, pose, chute (buildable.rules.ts, ground-defense.rules.ts, structures.entities.ts)
   supply-point/    Castor et postes : ravitaille et répare (service-zones.view.ts, paid-service.rules.ts)
   durability/  fuel/  chase-camera/
 src/elements/
   vehicles/castor/
     castor.recipe.ts
-    client/  castor.view.ts  castor.data.ts  castor-top-view.view.ts
+    client/  castor.view.ts  castor.data.ts  top-view.view.ts
   defenses/antitank/
     antitank.recipe.ts  howitzer.rules.ts
     client/  antitank.view.ts  antitank.data.ts

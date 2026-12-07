@@ -1,13 +1,10 @@
 import type { SolidProbe } from '../../engine/physics/solid-query.ts';
 import type { Vec2 } from '../../common/types.ts';
 
-// Castor volant airdrops (shared by the server and the client preview). Every
-// Castor construction except the LEGO wall is dropped straight below the
-// helicopter, turned like it, and falls like the other purchases dropped in
-// flight (delivery.js) before it is built on the first surface below (floor or
-// furniture).
-export const AIRDROP_KINDS = Object.freeze(['sugar', 'sticky', 'sentry', 'antitank']);
-export const AIRDROP_TAPE = 0.1; // one 10 cm piece of tape per drop
+// Castor volant airdrops (shared by the server and the client preview). The constructions whose
+// recipe offers it (`build.airdrop`) are dropped straight below the helicopter, turned like
+// it, and fall like the other purchases dropped in flight (delivery.js) before they are built
+// on the first surface below (floor or furniture).
 // Structures higher than this stand on furniture: floor walkers ignore them.
 export const FLOOR_LEVEL = 0.01;
 /** Anything with an optional height above the floor (structures, drops). */
@@ -47,9 +44,11 @@ export interface AirdropCommand {
 export function airdropCommand(
   kind: string,
   { x, z, yaw }: { x: number; z: number; yaw: number },
+  /** A traced construction is dropped as one strip this long. */
+  stripMetres?: number,
 ): AirdropCommand {
-  if (kind === 'sticky') {
-    const half = AIRDROP_TAPE / 2,
+  if (stripMetres) {
+    const half = stripMetres / 2,
       dx = -Math.sin(yaw) * half,
       dz = -Math.cos(yaw) * half;
     return { action: 'build', kind, a: [x + dx, z + dz], b: [x - dx, z - dz] };
