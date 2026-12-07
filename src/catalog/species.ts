@@ -9,7 +9,7 @@ import { RAT } from '../elements/creatures/rat/rat.recipe.ts';
 import { SPIDER } from '../elements/creatures/spider/spider.recipe.ts';
 import { SPIDERLING } from '../elements/creatures/spiderling/spiderling.recipe.ts';
 import { BEETLE } from '../elements/creatures/beetle/beetle.recipe.ts';
-import type { WalkerTraits } from '../mechanics/swarm/species.components.ts';
+import type { CrowdTraits, WalkerTraits } from '../mechanics/swarm/species.components.ts';
 
 export const SPECIES_RECIPES = Object.freeze({
   ant: ANT,
@@ -32,3 +32,10 @@ export const WALKER_TRAITS: Readonly<Partial<Record<SpeciesType, WalkerTraits>>>
     ),
   ),
 );
+
+const NO_CROWD_TRAITS: CrowdTraits = Object.freeze({});
+/** A species' crowd traits (none for an unknown type or a lone insect). */
+export const crowdOf = (type: string): CrowdTraits =>
+  (Object.hasOwn(SPECIES_RECIPES, type) &&
+    (SPECIES_RECIPES[type as SpeciesType] as { crowd?: CrowdTraits }).crowd) ||
+  NO_CROWD_TRAITS;

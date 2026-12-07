@@ -16,7 +16,8 @@
 //   equipment                   [{ x, y, z }] ground equipment (proximity fuse)
 //   guidance(projectile)        missile direction, or null when not guided
 //   missileLost(projectile)     true when the launching helicopter is gone
-import { MAP, enemySizeFactor, INSECT_SCALE, MIDGE_SPHERE_RADIUS } from '../../common/scale.ts';
+import { MAP, enemySizeFactor, INSECT_SCALE } from '../../common/scale.ts';
+import { crowdOf } from '../../catalog/species.ts';
 import { AP_PIERCE_KEEP, HEAVY, heavyDamage } from '../magazine/armament.rules.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { integrateOrdnance, segmentSphere } from './ordnance.components.ts';
@@ -130,11 +131,9 @@ export interface HeavyReport {
 }
 
 function enemyRadius(enemy: { type: string; size: number }): number {
-  return enemy.type === 'midge' || enemy.type === 'spiderling'
-    ? INSECT_SCALE *
-        enemy.size *
-        enemySizeFactor(enemy.type) *
-        (enemy.type === 'midge' ? MIDGE_SPHERE_RADIUS : 1.2)
+  const { flock } = crowdOf(enemy.type);
+  return flock
+    ? INSECT_SCALE * enemy.size * enemySizeFactor(enemy.type) * flock.hitRadius
     : MAP.metres(enemy.size * 0.7 * enemySizeFactor(enemy.type));
 }
 
@@ -437,7 +436,7 @@ function stepProximity(
             world.roster[enemyIndex]!.size *
               0.7 *
               (enemySizeFactor(world.roster[enemyIndex]!.type) *
-                (world.roster[enemyIndex]!.type === 'midge' ? 1.2 : 1)),
+                (crowdOf(world.roster[enemyIndex]!.type).fuseReach ?? 1)),
           ),
           false,
           previousFrames[enemyIndex]?.p || frame.p,

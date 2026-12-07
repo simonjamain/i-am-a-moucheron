@@ -11,4 +11,5 @@ export const SPIDERLING = Object.freeze({
     offspringOnly: true,
   },
   walker: { body: 'small', lanes: 8 },
+  crowd: { flock: { hitRadius: 1.2 } },
 } satisfies SpeciesRecipe);

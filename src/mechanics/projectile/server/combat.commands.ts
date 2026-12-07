@@ -40,7 +40,7 @@ import {
   swarmFrame,
   spawnOffspring,
   MAX_OFFSPRING_ROSTER,
-  assignMidgeSwarmSizes,
+  assignFlockSizes,
 } from '../../waves/waves.rules.ts';
 import { groundPoses } from '../../ground-walk/server/ground-walk.entities.ts';
 
@@ -403,7 +403,7 @@ export const combatMethods = {
         );
         if (children.length) {
           plan.roster.push(...children);
-          assignMidgeSwarmSizes(plan.roster);
+          assignFlockSizes(plan.roster);
           room.rosterRevision++;
         }
       }

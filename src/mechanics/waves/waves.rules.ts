@@ -1,7 +1,7 @@
 import { MAP, INSECT_SCALE, enemySizeFactor, GROUND_FOOT_DEPTH } from '../../common/scale.ts';
 import type { Balance } from '../../common/balance.ts';
 import { powerTable } from '../swarm/enemy-power.rules.ts';
-import { SPECIES_RECIPES, WALKER_TRAITS } from '../../catalog/species.ts';
+import { SPECIES_RECIPES, WALKER_TRAITS, crowdOf } from '../../catalog/species.ts';
 import type { SpeciesType } from '../../catalog/species.ts';
 import { enemyRoutePosition, routeDuration } from './routes.rules.ts';
 import type { RouteEnemy } from './routes.rules.ts';
@@ -167,18 +167,21 @@ export function debugSwarmRoster(
       roster.push(enemy);
     }
   }
-  return assignMidgeSwarmSizes(roster);
+  return assignFlockSizes(roster);
 }
-export const MIDGE_SWARM_MULTIPLIER = 5;
-export const MAX_WAVE_POPULATION = 180 * MIDGE_SWARM_MULTIPLIER;
+// The director's 180 draws, each a whole swarm at most.
+const LARGEST_SWARM = Math.max(
+  1,
+  ...Object.keys(SPECIES_RECIPES).map((type) => crowdOf(type).swarm ?? 1),
+);
+export const MAX_WAVE_POPULATION = 180 * LARGEST_SWARM;
 export const MAX_OFFSPRING_ROSTER = 20000;
 
 // Stable flock size is metadata on the roster, not the live neighbour count.
-// The debug group may mix flying species, whereas director swarms group midges.
-export function assignMidgeSwarmSizes<E extends WaveEnemy>(roster: E[]): E[] {
+// The debug group may mix flying species, whereas director swarms group one flocking species.
+export function assignFlockSizes<E extends WaveEnemy>(roster: E[]): E[] {
   const sizes = new Map<string, number>();
-  const eligible = (enemy: E) =>
-    enemy.type === 'midge' || enemy.type === 'spiderling' || enemy.debugFlock;
+  const eligible = (enemy: E) => !!crowdOf(enemy.type).flock || enemy.debugFlock;
   const key = (enemy: E) =>
     [
       enemy.routeSeed || 1,
@@ -195,21 +198,19 @@ export function assignMidgeSwarmSizes<E extends WaveEnemy>(roster: E[]): E[] {
   for (const enemy of roster) if (eligible(enemy)) enemy.swarmSize = sizes.get(key(enemy));
   return roster;
 }
-// Keep the director's composition and timetable, densify only the midge groups.
-export function expandMidgeSwarms(roster: readonly WaveEnemy[]): WaveEnemy[] {
-  return assignMidgeSwarmSizes(
+// Keep the director's composition and timetable, densify only the swarming species.
+export function expandSwarms(roster: readonly WaveEnemy[]): WaveEnemy[] {
+  return assignFlockSizes(
     roster
-      .flatMap((enemy) =>
-        Array.from(
-          { length: enemy.type === 'midge' ? MIDGE_SWARM_MULTIPLIER : 1 },
-          (_, member) => ({
-            ...enemy,
-            sourceId: enemy.id,
-            spawn: enemy.spawn + member * 0.07,
-            phase: enemy.phase + (member * Math.PI * 2) / MIDGE_SWARM_MULTIPLIER,
-          }),
-        ),
-      )
+      .flatMap((enemy) => {
+        const members = crowdOf(enemy.type).swarm ?? 1;
+        return Array.from({ length: members }, (_, member) => ({
+          ...enemy,
+          sourceId: enemy.id,
+          spawn: enemy.spawn + member * 0.07,
+          phase: enemy.phase + (member * Math.PI * 2) / members,
+        }));
+      })
       .map((enemy, id) => ({ ...enemy, id })),
   );
 }
@@ -272,7 +273,7 @@ export function wavePlan(room: string, wave: number, started = 0): WavePlan {
       ([name, species]) =>
         !species.offspringOnly &&
         LEGACY_COST[name] <= remaining &&
-        (name === 'midge' ||
+        (!!crowdOf(name).swarm ||
           (wave >= unlock[name]! &&
             (LEGACY_COST[name] === 1 ||
               ((counts[name] || 0) < 1 + Math.floor((wave - unlock[name]!) / 3) &&
@@ -314,7 +315,7 @@ export function wavePlan(room: string, wave: number, started = 0): WavePlan {
     enemy.travelSpeed = enemyTravelSpeed(enemy);
     enemy.duration = enemy.entryHold + routeDuration(enemy);
   }
-  const result = { budget: waveBudget(wave), roster: expandMidgeSwarms(roster) };
+  const result = { budget: waveBudget(wave), roster: expandSwarms(roster) };
   if (waveCache.size > 32) waveCache.delete(waveCache.keys().next().value!);
   waveCache.set(key, result);
   return result;
@@ -361,7 +362,7 @@ export function spawnOffspring(
     child.duration = child.entryHold + routeDuration(child);
     return child;
   });
-  return assignMidgeSwarmSizes(children);
+  return assignFlockSizes(children);
 }
 export type EntryStatus = 'pending' | 'arrived' | 'entry' | 'in-flight';
 export function entryStatus(
@@ -450,7 +451,7 @@ export function groundLaneDisplacement(
     along = offset + ((lanes - 1) / 2) * spacing * (1 - spread);
   return [direction[1] * sign * along, -direction[0] * sign * along];
 }
-export function midgeDisplacement(
+export function flockDisplacement(
   enemy: { id?: number; routeSeed?: number; ground?: boolean; swarmSize?: number },
   time: number,
   envelope = 1,
@@ -549,12 +550,13 @@ export function swarmFrame(
           amplitude *
           (Math.sin(time * (0.75 + axis * 0.17) + phase + axis * 2) * 0.65 +
             Math.sin(time * 0.23 + phase * 2 + axis) * 0.35);
-    if (enemy.type === 'midge' || enemy.type === 'spiderling' || enemy.debugFlock) {
-      const offset = midgeDisplacement(enemy, time, flockEnvelope);
+    const crowd = crowdOf(enemy.type);
+    if (crowd.flock || enemy.debugFlock) {
+      const offset = flockDisplacement(enemy, time, flockEnvelope);
       for (let axis = 0; axis < 3; axis++)
         if (!enemy.ground || axis !== 1) position[axis] += offset[axis];
     }
-    if (enemy.type === 'mosquito') {
+    if (crowd.dodges) {
       // Local dodges remain erratic without dominating the travel speed.
       position[0] += MAP.metres(5) * envelope * Math.sin(time * 2.4 + phase * 3);
       position[1] += MAP.metres(3) * envelope * Math.sin(time * 1.9 + phase * 2);
@@ -570,7 +572,8 @@ export function swarmFrame(
   for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
     if (
       !samples[sampleIndex] ||
-      ['midge', 'spiderling', 'mosquito'].includes(roster[sampleIndex].type) ||
+      crowdOf(roster[sampleIndex].type).flock ||
+      crowdOf(roster[sampleIndex].type).dodges ||
       roster[sampleIndex].debugFlock
     )
       continue;
@@ -582,7 +585,7 @@ export function swarmFrame(
     if (!sample) return null;
     if (
       sample.authoritative ||
-      roster[sampleIndex].type === 'midge' ||
+      crowdOf(roster[sampleIndex].type).swarm ||
       roster[sampleIndex].debugFlock
     )
       return { p: sample.p, dir: sample.dir };
