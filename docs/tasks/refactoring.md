@@ -111,9 +111,9 @@ travaillent de façon cadrée.
      réunit l'offre `shop` des recettes ; les constructions au sol, `GROUND_BUILDS`, leur
      offre `build` ; reste `VEHICLES`) ;
    - les dossiers qui choisissent encore par type se découpent en mécaniques, puis
-     disparaissent (fait : l'ancien dossier des défenses, réparti entre `buildable`, `builder`,
-     `ground-walk`, `manned-gun` et `auto-turret` ; restent `src/vehicles/` et
-     `src/creatures/`) ; une mécanique cesse
+     disparaissent (fait : le dossier des défenses, réparti entre `buildable`, `builder`,
+     `ground-walk`, `manned-gun` et `auto-turret`, et celui des créatures, dans `swarm` ; reste
+     `src/vehicles/`) ; une mécanique cesse
      d'importer `catalog/` et les modules `.frame.ts` deviennent des systèmes.
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,

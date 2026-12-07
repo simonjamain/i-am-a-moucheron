@@ -9,7 +9,7 @@ import type { GroundMotionTrack } from '../../ground-walk/ground-motion.rules.ts
 import type { InsectHitboxes } from '../../insect-hits/insect-hitboxes.rules.ts';
 import type { InsectStatus } from '../../insect-hits/insect-status.view.ts';
 import type { WalkerBatch } from '../../../catalog/client/walker-batch.ts';
-import type { SwarmView } from '../../../creatures/client/swarm-view.ts';
+import type { SwarmView } from './swarm.view.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
 import { INSECT_SCALE } from '../../../common/scale.ts';
 import { MAP } from '../../../common/scale.ts';

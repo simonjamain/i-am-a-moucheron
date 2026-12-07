@@ -9,7 +9,7 @@ import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { createOffice, OfficeCollider } from '../../world/office/office.view.ts';
 import type { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import type { InsectHitboxes } from '../../mechanics/insect-hits/insect-hitboxes.rules.ts';
-import type { SwarmView } from '../../creatures/client/swarm-view.ts';
+import type { SwarmView } from '../../mechanics/swarm/client/swarm.view.ts';
 import type { WaveEnemy } from '../../mechanics/waves/waves.rules.ts';
 import { DebugTools } from './debug-tools.ts';
 import type { PlacementFrame } from '../../mechanics/builder/client/placement.frame.ts';
