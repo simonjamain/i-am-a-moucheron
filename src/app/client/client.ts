@@ -42,7 +42,7 @@ import {
 } from '../../world/office/office-fog.view.ts';
 import { createWaveLaunch } from '../../mechanics/waves/client/wave-launch.frame.ts';
 import { WaveForecastScene } from '../../mechanics/waves/wave-forecast.view.ts';
-import { createGroundDefenseControls } from '../../defenses/client/ground-defense-controls.ts';
+import { createGroundDefenseControls } from '../../mechanics/builder/client/build-tool-setup.ui.ts';
 import { GroundMotionTrack } from '../../mechanics/ground-walk/ground-motion.rules.ts';
 import { LabUI } from './lab-ui.ts';
 import { createDebugViews } from './debug-views.ts';
@@ -118,10 +118,7 @@ import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { ServiceZones } from '../../mechanics/supply-point/service-zones.view.ts';
 import { EngineSmoke } from '../../mechanics/durability/engine-smoke.view.ts';
 import { AirRibbons } from '../../mechanics/flight/air-ribbons.view.ts';
-import {
-  resetTopCursor,
-  TOP_VIEW_HEIGHT,
-} from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import { resetTopCursor, TOP_VIEW_HEIGHT } from '../../mechanics/builder/client/top-view.view.ts';
 import { CrashEffects } from '../../mechanics/durability/crash-effects.view.ts';
 import * as THREE from 'three/webgpu';
 import { loadFlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';

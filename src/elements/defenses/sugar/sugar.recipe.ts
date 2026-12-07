@@ -5,5 +5,5 @@ export const SUGAR = Object.freeze({
   name: 'Sucre',
   cost: 3,
   bait: { radius: 0.15, mealSeconds: 4 },
-  build: {},
+  build: { airdrop: {} },
 }) satisfies BuildableRecipe;

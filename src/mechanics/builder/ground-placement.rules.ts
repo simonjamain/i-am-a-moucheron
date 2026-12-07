@@ -1,5 +1,6 @@
 import { GROUND_BOUNDS, groundCommand } from '../buildable/ground-defense.rules.ts';
 import { groundBuild } from '../../catalog/ground-builds.ts';
+import { notDropped } from '../buildable/buildable.rules.ts';
 import type {
   GroundCommand,
   GroundDefenseSnapshot,
@@ -66,14 +67,15 @@ export function airdropPlacement({
   const { x, z, yaw, landingY } = builder || {};
   if (![x, z, yaw, landingY].every(Number.isFinite)) return { error: 'Position inconnue.' };
   const center: [number, number] = [x!, z!];
-  if (mode === 'barricade') return { center, error: 'Le Castor volant ne largue pas de mur LEGO.' };
+  const build = groundBuild(mode);
+  if (build && !build.airdrop) return { center, error: notDropped(build) };
   let command: GroundCommand,
     target: GroundStructure | null | undefined = null;
   if (mode === 'repair' || mode === 'remove') {
     target = nearestStructure(defense, center, AIRDROP_TARGET_RANGE);
     if (!target) return { center, error: 'Survolez une construction (10 cm).' };
     command = { action: mode, id: target.id };
-  } else command = airdropCommand(mode, { x: x!, z: z!, yaw: yaw! });
+  } else command = airdropCommand(mode, { x: x!, z: z!, yaw: yaw! }, build?.airdrop?.stripMetres);
   try {
     const result = groundCommand(trialLedger(defense), command, center, dollars, {
       castor: true,
@@ -131,11 +133,7 @@ export function groundPlacement({
     command = { action: mode, id: target.id };
   } else if (build && !build.traced)
     command = { action: 'build', kind: mode, a: center, angle: rotation };
-  else
-    command =
-      mode === 'barricade'
-        ? { action: 'build', kind: mode, a: anchor, b: center }
-        : { action: 'build', kind: mode, a: center, b: anchor };
+  else command = { action: 'build', kind: mode, a: anchor, b: center };
 
   try {
     const result = groundCommand(trialLedger(defense), command, [foot.x, foot.z], dollars, {

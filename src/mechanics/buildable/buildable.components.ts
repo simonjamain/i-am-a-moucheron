@@ -21,6 +21,11 @@ export interface CastorLimit {
   /** The refusal once `max` stand. */
   readonly full: string;
 }
+/** Dropped by the Castor volant below it, turned like it. */
+export interface AirdropOffer {
+  /** A traced construction is dropped as one strip this long, in office metres. */
+  readonly stripMetres?: number;
+}
 /** How players set an element down on the floor or on furniture. */
 export interface BuildOffer {
   /** Drawn from one end to the other; else set down at one point, for the recipe's `cost`. */
@@ -28,6 +33,8 @@ export interface BuildOffer {
   readonly castor?: CastorLimit;
   /** Ground insects cannot cross it, and recompute their paths when it stands or falls. */
   readonly blocksWalkers?: boolean;
+  /** The Castor volant drops it; else it is not dropped. */
+  readonly airdrop?: AirdropOffer;
 }
 /** A bait ground insects walk to and eat at. */
 export interface Bait {

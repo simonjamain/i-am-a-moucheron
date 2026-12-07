@@ -168,7 +168,7 @@ banque, ni atelier, ni construction.
 ## Défenses terrestres
 
 À pied au sol du bureau ou au volant du Castor, maintenir **G** (ou le clic molette)
-ouvre la roue de construction (`src/defenses/client/ground-defense-ui.ts`) : barricade, sucre,
+ouvre la roue de construction (`src/mechanics/builder/client/build-tool.ui.ts`) : barricade, sucre,
 ruban, réparer, enlever, tourelle auto, canon anti-matériel. L’aperçu suit le point
 visé par la caméra ; une paroi ou un point hors de portée refuse la pose. Prix :
 [constructions](economy.md#constructions-au-tronçon).
@@ -214,15 +214,15 @@ celle du [bestiaire](enemy-bestiary.md). Sucre et ruban gardent leurs pauses.
 ## Castor et Castor volant
 
 **Castor** : camion à six roues sur [physique Rapier](physics-engine.md), MG légère,
-soutien 50 cm. **V** bascule la vue de dessus (`src/elements/vehicles/castor/castor-top-view.view.ts`) : nord en
+soutien 50 cm. **V** bascule la vue de dessus (`src/mechanics/builder/client/top-view.view.ts`) : nord en
 haut, viseur au sol à la souris pour construire et tirer, molette pour la hauteur.
 Les roues suivent la vitesse du sol de leur côté (`src/mechanics/wheels/wheel-kinematics.rules.ts`). Modèle :
 [flotte Meshy](models.md#castor-volant), briques : [pipeline d’assets](asset-pipeline.md).
 
 **Castor volant** : hélicoptère logistique à rotors en tandem, sans arme, 200 PV,
 pilotage de l’hélicoptère d’attaque ([physique](heli-physics.md)). Tous les occupants
-ouvrent la roue et **larguent** sucre, ruban (10 cm, `AIRDROP_TAPE`), tourelle ou
-canon, à la verticale de l’appareil et selon son cap (`AIRDROP_KINDS`,
+ouvrent la roue et **larguent** sucre, ruban (10 cm), tourelle ou canon, à la verticale
+de l’appareil et selon son cap (offre `airdrop` de leur recette,
 `src/mechanics/delivery/airdrop.rules.ts`) ; l’objet tombe à 1/3 m/s et se construit sur la première surface
 rencontrée, prix remboursé si la place a été prise. **V** donne à chaque occupant la
 vue verticale du point de largage.
