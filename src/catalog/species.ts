@@ -39,3 +39,13 @@ export const crowdOf = (type: string): CrowdTraits =>
   (Object.hasOwn(SPECIES_RECIPES, type) &&
     (SPECIES_RECIPES[type as SpeciesType] as { crowd?: CrowdTraits }).crowd) ||
   NO_CROWD_TRAITS;
+
+/** Size of a species' model and hit volume in the office (its recipe's `sizeFactor`; 1 if unknown). */
+export const enemySizeFactor = (type: string): number =>
+  Object.hasOwn(SPECIES_RECIPES, type) ? SPECIES_RECIPES[type as SpeciesType].sizeFactor : 1;
+/** Each species' symbol on the wave forecast. */
+export const SPECIES_SYMBOLS: Readonly<Record<SpeciesType, string>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(SPECIES_RECIPES).map(([type, recipe]) => [type, recipe.symbol]),
+  ) as Record<SpeciesType, string>,
+);

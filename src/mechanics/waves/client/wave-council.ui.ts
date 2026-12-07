@@ -1,5 +1,6 @@
+import { SPECIES_SYMBOLS } from '../../../catalog/species.ts';
 import { ENEMY_TYPES } from '../waves.rules.ts';
-import { speciesSymbols, entranceLabel } from '../wave-forecast.view.ts';
+import { entranceLabel } from '../wave-forecast.view.ts';
 import type { ForecastGroup } from '../wave-forecast.view.ts';
 
 /** One announced group of the next wave (`src/mechanics/waves/server/wave-preparation.rules.ts`). */
@@ -128,7 +129,7 @@ export class WaveCouncilUI {
           col.append(
             this.element(
               'span',
-              speciesSymbols[group.type] +
+              SPECIES_SYMBOLS[group.type] +
                 ' ' +
                 ENEMY_TYPES[group.type].name +
                 ' ×' +

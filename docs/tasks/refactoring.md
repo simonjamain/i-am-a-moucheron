@@ -124,7 +124,7 @@ travaillent de façon cadrée.
    foule des insectes, par la partie `crowd` de leur recette ; murs, appâts et rubans, par
    les traits de leur recette ; armes lourdes : fusée de proximité et charge directe ; engins :
    armes montées, postes d'embarquement, livrée, matériau et cellule des hélicoptères, champs
-   `guns`, `posts`, `livery`, `material` et `helicopter` de leur recette ; matériau des insectes, avions, vol approuvé, sirène de piqué, visée de départ
+   `guns`, `posts`, `livery`, `material` et `helicopter` de leur recette ; matériau, taille et symbole des insectes, avions, vol approuvé, sirène de piqué, visée de départ
    des postes). Restent des textes par engin : le compte des munitions du HUD et les
    formulaires (`contracts.rules.ts`). Le directeur des vagues
    nomme encore des espèces pour sa composition (`wave-preparation.rules.ts`). Les plus nombreuses restantes,
