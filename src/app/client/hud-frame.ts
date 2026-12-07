@@ -285,21 +285,21 @@ export function createHudFrame(ctx: HudFrameContext) {
             shell: ctx.localPlayer.selectedShell,
             range: ctx.localPlayer.flakRange,
             proximity: ctx.localPlayer.mobileProximity,
+            rounds: (magazine: string) =>
+              ctx.localPlayer.vehicle
+                ? ctx.aircraftFire.available(
+                    ctx.localPlayer.vehicle.id,
+                    ctx.localPlayer.seat ?? '',
+                    ctx.localPlayer.vehicle.supplies,
+                    magazine,
+                  )
+                : 0,
+            heavyReady: (weapon: string) =>
+              !ctx.localPlayer.vehicle ||
+              ctx.reloadNow() >= ctx.nextHeavyTime(ctx.localPlayer.vehicle, weapon),
             ready:
-              ctx.localPlayer.turret >= 0
-                ? performance.now() >= (ctx.turrets[ctx.localPlayer.turret]?.userData.shotAt ?? 0)
-                : !ctx.localPlayer.vehicle ||
-                  ctx.reloadNow() >=
-                    ctx.nextHeavyTime(
-                      ctx.localPlayer.vehicle,
-                      ctx.localPlayer.vehicle.type === 'tank'
-                        ? ctx.localPlayer.selectedShell
-                        : ctx.currentAmmoKey() === 'rocket'
-                          ? 'rocket'
-                          : ctx.currentAmmoKey() === 'missile'
-                            ? 'missile'
-                            : 'bomb',
-                    ),
+              ctx.localPlayer.turret < 0 ||
+              performance.now() >= (ctx.turrets[ctx.localPlayer.turret]?.userData.shotAt ?? 0),
             stall: !ctx.$('stallWarning').classList.contains('hidden'),
           })
         : null;

@@ -119,7 +119,11 @@ fixe occupé, état à pied, en chute, en observation ou dans le ciel, disponibi
 de la construction, roue ouverte et outil actif. L'aide d'un engin, par place, se déduit de sa recette
 (`vehicleHints`, `src/mechanics/vehicle/client/vehicle.hud.ts`) : chaque mécanique y ajoute ses
 lignes (`<mécanique>.hud.ts` : conduite, vol, rotor, visée, armes lourdes, mitrailleuse,
-constructeur, sièges). Un nouvel engin n'a donc pas d'aide à écrire. Chaque contexte
+constructeur, sièges). Les deux rails d'équipement (`vehiclePanel`, même module, affichés par
+`src/app/client/hud.ts`) aussi : à gauche le déplacement du siège (conduite, vol, rotor) ou, à
+défaut, passager ou visée ; à droite ses armes et outils, celles du clic d'abord, les autres
+une par ligne (canon et obus chargés, armes lourdes et leur recharge, mitrailleuse, soutien).
+Un nouvel engin n'a donc ni aide ni panneau à écrire. Chaque contexte
 ne liste que les entrées réellement routées ; postes fixes et véhicules terrestres n’affichent ni
 parachute ni saut.
 
