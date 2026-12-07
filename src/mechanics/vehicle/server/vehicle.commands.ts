@@ -7,6 +7,7 @@ import type { Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
 import { ACTOR_UNIT, MAP } from '../../../common/scale.ts';
 import { groundBuild } from '../../../catalog/ground-builds.ts';
+import { STARTER_TYPES } from '../../../catalog/vehicles.ts';
 import { notDropped } from '../../buildable/buildable.rules.ts';
 import { airdropCommand, airdropSurface, headingOf } from '../../delivery/airdrop.rules.ts';
 import { FUEL_SECONDS, burnFuel, fullAmmo } from '../../magazine/logistics.rules.ts';
@@ -86,7 +87,7 @@ export const vehicleMethods = {
         vehicle.flown = true;
     for (const vehicle of roomVehicles(room.world))
       if (vehicle.origin === 'starter') used[vehicle.type] = vehicle.flown;
-    for (const type of ['fighter', 'bomber', 'tank'])
+    for (const type of STARTER_TYPES)
       if (
         ![...roomVehicles(room.world)].some(
           (vehicle: RoomVehicle) =>

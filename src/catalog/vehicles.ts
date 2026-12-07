@@ -45,6 +45,10 @@ export const isSeatOf = (type: string, seat: unknown): seat is SeatName =>
   (PROFILES[type]?.seats as readonly string[] | undefined)?.includes(seat) === true;
 /** The fleet as a plain table of profiles: optional fields (`ground`, `maxHP`…) readable on any. */
 export const VEHICLE_PROFILES: Readonly<Record<string, VehicleProfile>> = VEHICLES;
+/** The free vehicles the room keeps ready on their pads (`starter` in their recipe). */
+export const STARTER_TYPES = (Object.keys(VEHICLES) as VehicleType[]).filter(
+  (type) => PROFILES[type]?.starter,
+);
 
 // Rotorcraft flight (H2 and Castor volant) and mobile support (both Castor).
 export const isRotorcraft = (type: string | undefined): boolean =>

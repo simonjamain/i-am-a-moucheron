@@ -399,6 +399,7 @@ export function createHudFrame(ctx: HudFrameContext) {
       ctx.$('cursorAmmo').textContent = cursorAmmoText({
         vehicle,
         seat: ctx.localPlayer.seat,
+        ammoKey: ctx.currentAmmoKey(),
         ammo: stats.ammo,
         proximity: ctx.localPlayer.mobileProximity,
         guiding: !!ctx.activeMissile(),

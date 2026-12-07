@@ -61,6 +61,8 @@ export interface VehicleProfile extends FlightProfile {
   guns?: VehicleGunsSpec;
   /** Sounds its siren as it dives, when crewed (the Stuka). */
   diveSiren?: true;
+  /** Free: the room keeps one ready on its pad, replaced when used or lost. */
+  starter?: true;
   /** Where the chase camera sits behind it, in actor units, when not the default. */
   chaseCamera?: Readonly<{ height: number; distance: number }>;
   span: number;

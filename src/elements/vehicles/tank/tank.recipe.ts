@@ -36,6 +36,7 @@ export const TANK = {
     recoil: true,
   },
   seats: ['pilot', 'cannon', 'top'],
+  starter: true,
   scale: SCALE,
   span: 6 * SCALE,
   length: 8 * SCALE,

@@ -41,7 +41,7 @@ const heavy = (
 };
 export const HEAVY = Object.freeze({
   rocket: heavy('rocket', 'roquettes', 0.3),
-  missile: heavy('missile', 'missile guidé', 0),
+  missile: heavy('missile', 'missiles guidés', 0),
   // Mobile AA shell: same blast as the fixed light flak, only the rate differs.
   proximity: heavy('proximity', 'obus', 0.8, { proximity: true }),
   dcaHeavy: heavy('dcaHeavy', 'obus', 1, { proximity: true }),

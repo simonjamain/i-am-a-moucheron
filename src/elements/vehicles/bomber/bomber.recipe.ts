@@ -26,6 +26,7 @@ export const BOMBER = {
   // Its rear gunner starts looking backward, like a tail gunner.
   crewPosts: { dorsal: { rest: { yaw: Math.PI, pitch: 0.15 } } },
   seats: ['pilot', 'dorsal'],
+  starter: true,
   span: 21,
   length: 15.9,
   maxSpeed: 52.5,

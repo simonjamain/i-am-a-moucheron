@@ -125,8 +125,8 @@ travaillent de façon cadrée.
    les traits de leur recette ; armes lourdes : fusée de proximité et charge directe ; engins :
    armes montées, postes d'embarquement, livrée, matériau et cellule des hélicoptères, champs
    `guns`, `posts`, `livery`, `material` et `helicopter` de leur recette ; matériau, taille et symbole des insectes, avions, vol approuvé, sirène de piqué, visée de départ
-   des postes, formulaires d'embarquement (`paperwork`)). Reste un texte par engin : le compte
-   des munitions du HUD. Le directeur des vagues
+   des postes, formulaires d'embarquement (`paperwork`), compte des munitions du HUD, lu dans
+   les magasins). Le directeur des vagues
    nomme encore des espèces pour sa composition (`wave-preparation.rules.ts`). Les plus nombreuses restantes,
    `kind === 'enemy'`/`'player'` des corps qui marchent, touchent la file du purgatoire : elles
    se font avec des tags et se vérifient en jouant. Restent ouverts les enregistrements que l'étape 2 refait : `PilotState`,
