@@ -3,10 +3,9 @@
 Architecture cible du jeu : tout le jeu passe dans un seul modèle, une mécanique à la fois
 ([chantier](tasks/refactoring.md)). Existent aujourd'hui :
 
-- le noyau `src/engine/ecs/ecs.ts` (sur bitECS) et la réplication par deltas acquittés
-  `src/engine/ecs/ecs-replication.ts` ;
+- le noyau `src/engine/ecs/ecs.ts` (sur bitECS) ;
 - les composants transverses `src/engine/ecs/components.ts` : `Transform`, `Motion`,
-  `Authority` (et `SERVER`), plus leurs descripteurs de réplication `POSE` et `OWNER` ;
+  `Authority` (et `SERVER`) ;
 - les engins sur Rapier, `src/mechanics/vehicle/vehicle-physics.system.ts` ; le serveur y simule tous les engins
   sans pilote (`src/mechanics/vehicle/server/parked-vehicles.system.ts`) ;
 - le monde de chaque salle sur le serveur (`room.world`, `src/common/server/room.ts`) : son pas,
@@ -190,18 +189,19 @@ un modèle de données sur lequel les traiter.
    dans `src/` ; le rendu et les entrées restent côté client, la salle et l'argent côté
    serveur. Aucun anti-triche ([confiance](trust-model.md)) : le serveur applique la pose que
    lui envoie le propriétaire d'un engin.
-9. **Réplication par deltas contre l'état acquitté** (`DeltaSender`, `applyDelta`) : chaque
-   paquet porte les champs qui diffèrent de ce que le destinataire a acquitté ; un paquet
-   perdu est réparé par le suivant, un état acquitté et inchangé donne un paquet vide (6
-   octets). Le format déclare chaque champ : flottant 32 bits, entier 32 bits ou valeur de
-   [-1, 1] sur 16 bits (quaternions). La sérialisation de bitECS n'est pas utilisée : son mode
-   différentiel compare avec l'envoi précédent et non avec l'état acquitté, et coûte 13 octets
-   pour un seul flottant modifié (mesuré).
-   Pour le relais partagé des mouvements, que le serveur encode une fois pour toute la salle,
-   des deltas acquittés par destinataire coûteraient un encodage par client et des accusés :
-   le relais envoie plutôt des deltas contre une image clé périodique (`src/engine/net/motion-relay.ts`,
-   [mouvements](udp-server.md#mouvements)), cumulatifs et sans accusé. `DeltaSender` reste pour
-   une réplication propre à un destinataire.
+9. **Un seul relais des mouvements, commun à la salle** (`src/engine/net/motion-relay.ts`,
+   [mouvements](udp-server.md#mouvements)) : le serveur encode une fois par salle un lot que
+   tous ses joueurs reçoivent. Chaque état part entier comme image clé au plus une fois par
+   seconde, sinon comme les champs qui diffèrent de cette image clé, avec leur valeur entière
+   (pas un écart) : un paquet perdu ne coûte rien, le suivant suffit, sans accusé de
+   réception. Mesuré : un pilote passe d'environ 150 à 80 octets par envoi, un joueur à pied
+   de 210 à 60. Des deltas contre l'état acquitté par chaque destinataire ont été écartés : un
+   encodage par joueur et des accusés pour des paquets à peine plus petits, puisqu'un corps en
+   mouvement change de pose et de vitesses à chaque envoi ; leur seul vrai gain, n'envoyer à
+   chacun que ce qui le concerne, ne sert pas dans une salle où tout le monde voit tout le
+   monde. Ce qui bouge passera par ce relais, rendu générique, plutôt que par un second
+   mécanisme. La sérialisation de bitECS n'est pas utilisée : son mode différentiel compare
+   avec l'envoi précédent et coûte 13 octets pour un seul flottant modifié (mesuré).
 
 ## Identifiants
 
@@ -266,8 +266,8 @@ répliquée, l'interpolation des engins distants n'est pas reprise, un engin dis
    Réutiliser ceux qui existent ; un nouveau système ne porte qu'un comportement nouveau. Un
    type ne se distingue jamais par `if (type === …)` dans un système : par ses composants et
    leurs réglages, posés par sa recette.
-5. **Réseau** : déclarer les champs répliqués (`Replicated[]`, comme `POSE`) ; l'entité ne
-   bouge que chez son propriétaire (`Authority.owner`).
+5. **Réseau** : l'entité ne bouge que chez son propriétaire (`Authority.owner`), qui envoie
+   sa pose par le relais des mouvements.
 6. **Test** : `<sujet>.test.mjs` à côté du module, qui crée l'entité, fait tourner les systèmes
    et vérifie ce qu'on ne voit pas en jouant (réplication, autorité, repos).
 
@@ -318,5 +318,7 @@ tranche qu'elle migre. Étapes restantes et ordre : [note du chantier](tasks/ref
 
 - Ordre fin des systèmes au-delà des phases, et détection de changements (concepts Flecs à
   vérifier).
-- Cadence et priorité par intérêt de la réplication ; regroupement avec `motion-wire.ts`.
+- Relais des mouvements générique : des champs de composants typés (flottant 32 bits, valeur
+  de [-1, 1] sur 16 bits pour les quaternions) écrits droit dans les colonnes à la réception,
+  au lieu d'objets reconstruits ; à voir avec les mesures de performance.
 - Réutilisation différée des emplacements, selon les mesures.

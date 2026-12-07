@@ -1,17 +1,16 @@
-// Prototype of a driven vehicle in the ECS (src/mechanics/vehicle/vehicle-physics.system.ts, src/engine/ecs/ecs-replication.ts): one
-// server, a driver and a spectator. The server simulates the Castor while nobody drives it;
-// boarding hands the authority to the driver, who simulates it and sends its pose back;
-// leaving hands it back, engine off, with its speed. Replication sends differences from the acknowledged state,
-// so a lost packet is repaired by the next one. Each side has one Rapier world with its decor:
-// its own vehicles meet the others (kinematic at their received pose) and the decor.
-import { Authority, Motion, OWNER, POSE, SERVER, Transform } from '../../engine/ecs/components.ts';
+// A driven vehicle in the ECS (src/mechanics/vehicle/vehicle-physics.system.ts): one server, a
+// driver and a spectator. The server simulates the Castor while nobody drives it; boarding hands
+// the authority to the driver, who simulates it and sends its pose back; leaving hands it back,
+// engine off, with its speed. A delivery copies the sender's pose, speeds and owner onto the
+// receiver's copy (the transport is not this test's subject). Each side has one Rapier world
+// with its decor: its own vehicles meet the others (kinematic at their received pose) and the decor.
+import { Authority, Motion, SERVER, Transform } from '../../engine/ecs/components.ts';
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { MAP } from '../../common/scale.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { NetIds, createGameWorld, spawn } from '../../engine/ecs/ecs.ts';
-import { DeltaSender, applyDelta } from '../../engine/ecs/ecs-replication.ts';
 import {
   Rest,
   Drive,
@@ -25,7 +24,17 @@ import {
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const DT = 1 / 60;
-const FIELDS = [...POSE, ...OWNER];
+/** What a side sends of a moving body: pose and speeds. */
+const POSE = [
+  ...['px', 'py', 'pz', 'qx', 'qy', 'qz', 'qw'].map((axis) => Transform[axis]),
+  ...['vx', 'vy', 'vz'].map((axis) => Motion[axis]),
+];
+/** What the server sends: the pose and the owner. */
+const FIELDS = [...POSE, Authority.owner];
+/** Delivers `fields` of `from` to the receiver's copy of it. */
+const copyFields = (fields, from, to) => {
+  for (const field of fields) field.set(to, field.get(from));
+};
 const schedule = vehicleSchedule();
 const run = (world, side, seconds) => {
   for (let time = 0; time < seconds; time += DT) schedule.run(world, DT, side);
@@ -68,38 +77,20 @@ run(serverWorld, server, 2);
 const parked = pos(vehicle);
 assert.ok(metres(dist(parked, [0, 0, 0])) < 0.1, 'settled in place');
 
-// 2. Replication towards the driver and a spectator: everything first, then nothing.
+// 2. The server sends the vehicle to the driver and a spectator: each makes its copy.
 const driver = client(true),
   spectator = client(false);
-const toDriver = new DeltaSender(FIELDS),
-  toSpectator = new DeltaSender(FIELDS);
-const send = (sender, to) => {
-  const { seq, bytes } = sender.encode([{ net: vehicle, entity: vehicle }]);
-  return { seq, bytes, deliver: () => applyDelta(bytes, FIELDS, to.ids, to.local) };
-};
-for (const [sender, to] of [
-  [toDriver, driver],
-  [toSpectator, spectator],
-]) {
-  const first = send(sender, to);
-  sender.ack(first.deliver().seq);
+const send = (to) => copyFields(FIELDS, vehicle, to.ids.local(vehicle) ?? to.local(vehicle));
+for (const to of [driver, spectator]) {
+  send(to);
   close(pos(to.ids.local(vehicle)), parked, 'the copy has the pose');
-  const again = send(sender, to);
-  assert.equal(again.bytes.byteLength, 6, 'acknowledged and unchanged: an empty packet');
 }
 
-// 3. Boarding: the server hands the vehicle to the driver (`setOwner`). The packet carrying it is lost;
-// the next one carries the change again, until it is acknowledged.
+// 3. Boarding: the server hands the vehicle to the driver (`setOwner`), and the driver learns it.
 setOwner(serverWorld, vehicle, player);
-const lost = send(toDriver, driver);
-assert.ok(lost.bytes.byteLength > 6, 'the owner change is sent');
-const repaired = send(toDriver, driver);
-assert.ok(repaired.bytes.byteLength > 6, 'not acknowledged: sent again');
-toDriver.ack(repaired.deliver().seq);
+send(driver);
 const mine = driver.ids.local(vehicle);
 assert.equal(Authority.owner.get(mine), player, 'the driver knows the vehicle is its own');
-assert.equal(send(toDriver, driver).bytes.byteLength, 6);
-assert.equal(toDriver.unacknowledged, 0, 'the lost packet is no longer awaited');
 
 // 4. The driver simulates it (it starts from the replicated pose); the server no longer does.
 const side = { me: player };
@@ -125,18 +116,9 @@ assert.ok(metres(dist(driven, parked)) > 1, `driven ${metres(dist(driven, parked
 close(pos(vehicle), parked, 'the server did not move it meanwhile');
 
 // 5. The driver sends its pose; the server applies what the owner of a vehicle sends.
-const toServer = new DeltaSender(POSE);
-const serverIds = new NetIds();
-serverIds.bind(vehicle, vehicle);
-const upload = toServer.encode(
-  owned(driver.world, player).map((entity) => ({ net: vehicle, entity })),
-);
+assert.deepEqual(owned(driver.world, player), [mine]);
 assert.equal(Authority.owner.get(vehicle), player);
-toServer.ack(
-  applyDelta(upload.bytes, POSE, serverIds, () => {
-    throw Error('the server knows its vehicles');
-  }).seq,
-);
+copyFields(POSE, mine, vehicle);
 close(pos(vehicle), driven, 'the server has the driver’s pose');
 
 // 6. Leaving a stopped vehicle: it goes back to the server and stays where it was left.
@@ -148,18 +130,13 @@ assert.ok(
   metres(dist(left, driven)) < 0.6,
   `stays where it was left (${metres(dist(left, driven))} m)`,
 );
-toDriver.ack(send(toDriver, driver).deliver().seq);
+send(driver);
 assert.equal(Authority.owner.get(mine), SERVER, 'the driver learns it is no longer its own');
 assert.deepEqual(owned(driver.world, player), [], 'and stops simulating it');
 
-// 7. The spectator (no Rapier) only receives: the latest pose, about 44 bytes for one vehicle.
-const view = send(toSpectator, spectator);
-toSpectator.ack(view.deliver().seq);
+// 7. The spectator (no Rapier) only receives: the latest pose.
+send(spectator);
 close(pos(spectator.ids.local(vehicle)), left, 'the spectator sees where it stands');
-assert.ok(
-  view.bytes.byteLength <= 6 + 6 + 3 * 4 + 4 * 2 + 3 * 4 + 4,
-  `${view.bytes.byteLength} bytes`,
-);
 
 // 7b. Leaving a moving vehicle: it carries its speed (the game's rule), brakes on, engine off;
 // once calm it reports no motion and is put to sleep.
