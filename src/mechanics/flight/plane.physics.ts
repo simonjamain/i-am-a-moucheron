@@ -184,12 +184,14 @@ export interface PlaneSpec {
   /** Main wheel radius (model units), to spin them. */
   wheelRadius: number;
 }
-// Fighter: the values the pilot flew and approved; the others derive theirs from their top
-// speed (stall at a third of it) with the same lift, drag and thrust law.
-const FIGHTER_GEAR = { rest: 1.2, sag: 0.14 };
-const TYPES = ['fighter', 'bomber', 'lightfighter', 'medbomber', 'interceptor', 'spitfire'];
-/** The aircraft flown by the physics engine (the helicopters keep their own step). */
-export const PLANE_TYPES: ReadonlySet<string> = new Set(TYPES);
+// The fighter's gear, as flown and approved with PLANE_PARAMS (`approvedFlight`).
+const APPROVED_GEAR = { rest: 1.2, sag: 0.14 };
+/** The aircraft flown by the physics engine: neither rolling nor rotorcraft (those keep their own step). */
+export const PLANE_TYPES: ReadonlySet<string> = new Set(
+  Object.entries(VEHICLES as Readonly<Record<string, VehicleProfile>>)
+    .filter(([, profile]) => !profile.ground && !profile.helicopter)
+    .map(([type]) => type),
+);
 const specs = new Map<string, PlaneSpec>();
 export function planeSpec(type: string): PlaneSpec {
   let spec = specs.get(type);
@@ -198,9 +200,9 @@ export function planeSpec(type: string): PlaneSpec {
     profile = (VEHICLES as unknown as Record<string, VehicleProfile | undefined>)[type];
   if (!geometry || !profile) throw Error('No plane physics for ' + type);
   const ground = geometry.ground,
-    fixed = type === 'fighter';
-  const rest = fixed ? FIGHTER_GEAR.rest : 0.615 * -ground * MODEL_TO_REFERENCE,
-    sag = fixed ? FIGHTER_GEAR.sag : 0.0718 * -ground * MODEL_TO_REFERENCE;
+    fixed = !!profile.approvedFlight;
+  const rest = fixed ? APPROVED_GEAR.rest : 0.615 * -ground * MODEL_TO_REFERENCE,
+    sag = fixed ? APPROVED_GEAR.sag : 0.0718 * -ground * MODEL_TO_REFERENCE;
   const [left, right] = geometry.wheels;
   const x = (Math.abs(left.x) + Math.abs(right.x)) / 2,
     z = (left.z + right.z) / 2;

@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { firesSalvos } from './vehicle-guns.system.ts';
 import { firesBullets } from '../../../catalog/fixed-flak.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
@@ -218,22 +219,19 @@ export function createGunfire(ctx: GunfireContext) {
     oldest.tracer.userData.dispose();
   }
   function shoot(forward: THREE.Vector3) {
-    if (ctx.localPlayer.vehicle?.type === 'spitfire') {
+    const vehicle = ctx.localPlayer.vehicle;
+    if (vehicle && firesSalvos(vehicle.type)) {
       const count = Math.min(
         6,
         ctx.aircraftFire.available(
-          ctx.localPlayer.vehicle.id,
+          vehicle.id,
           ctx.localPlayer.seat ?? '',
-          ctx.localPlayer.vehicle.supplies,
+          vehicle.supplies,
           ctx.currentAmmoKey(),
         ),
       );
       if (count)
-        ctx.gunSalvos.enqueue(
-          ctx.localPlayer.vehicle.id + ':' + ctx.localPlayer.seat,
-          performance.now(),
-          count,
-        );
+        ctx.gunSalvos.enqueue(vehicle.id + ':' + ctx.localPlayer.seat, performance.now(), count);
       return;
     }
     const muzzle = nextPilotMuzzle(THREE, ctx.me);

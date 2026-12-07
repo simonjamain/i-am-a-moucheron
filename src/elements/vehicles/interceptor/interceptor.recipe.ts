@@ -5,6 +5,7 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const INTERCEPTOR = {
   ...REFERENCE_AIRFRAME,
   name: 'Stuka — attaque au sol',
+  diveSiren: true,
   maxSpeed: 54,
   thrust: 9,
   drag: 0.0044,

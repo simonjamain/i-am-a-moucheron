@@ -146,8 +146,7 @@ export function stepHeavy(
   world: HeavyWorld,
 ): HeavyImpactPoint | null {
   if (projectile.done) return null;
-  if (HEAVY_BY_NAME[projectile.weapon]?.proximity)
-    return stepProximity(projectile, end, world);
+  if (HEAVY_BY_NAME[projectile.weapon]?.proximity) return stepProximity(projectile, end, world);
   // A missile dies with its helicopter.
   if (projectile.weapon === 'missile' && world.missileLost?.(projectile)) {
     projectile.done = true;

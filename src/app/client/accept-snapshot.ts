@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { crewPost } from '../../mechanics/turret/client/crew-posts.rules.ts';
 import { isTurret, turretSpec } from '../../catalog/turrets.ts';
 import { seatName } from '../../mechanics/seating/seat-names.rules.ts';
 import { ArrivalSignals } from '../../mechanics/magazine/reserve-feedback.rules.ts';
@@ -294,18 +295,10 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
           ctx.localPlayer.airViewOn = false;
           ctx.boardingOpen = false;
           ctx.groundView.scene = '';
-          // The biplane bomber's rear gunner starts looking backward, like the tail gunner.
-          ctx.turretAim.yaw =
-            ctx.localPlayer.seat === 'tail' ||
-            (ctx.localPlayer.vehicle.type === 'bomber' && ctx.localPlayer.seat === 'dorsal')
-              ? Math.PI
-              : 0;
-          ctx.turretAim.pitch =
-            ctx.localPlayer.seat === 'ventral'
-              ? -0.65
-              : ctx.localPlayer.vehicle.type === 'helicopter'
-                ? -0.1
-                : 0.15;
+          // The gun starts where the seat's post rests (a rear gunner looks backward).
+          const { rest } = crewPost(ctx.localPlayer.vehicle.type, ctx.localPlayer.seat ?? '');
+          ctx.turretAim.yaw = rest.yaw;
+          ctx.turretAim.pitch = rest.pitch;
           Object.assign(ctx.heliTurretAim, ctx.turretAim);
           ctx.localPlayer.missilePressed = false;
           ctx.resetMouseAim();

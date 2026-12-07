@@ -5,6 +5,7 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 // The original four-seat medium bomber, kept as a purchase.
 export const MEDIUM_BOMBER = {
   name: 'Bombardier moyen',
+  guns: { turrets: [{ seat: 'dorsal' }, { seat: 'tail' }, { seat: 'ventral' }] },
   seats: ['pilot', 'dorsal', 'tail', 'ventral'],
   span: 21,
   length: 14,

@@ -11,6 +11,7 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const FIGHTER = {
   ...REFERENCE_AIRFRAME,
   name: 'Chasseur biplan',
+  approvedFlight: true,
   leftDoor: true,
   length: 8.2,
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.75,

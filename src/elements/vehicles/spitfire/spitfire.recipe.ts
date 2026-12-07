@@ -5,6 +5,7 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const SPITFIRE = {
   ...REFERENCE_AIRFRAME,
   name: 'Spitfire',
+  guns: { salvo: true },
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 1.75,
   thrust: 70,
   // Lifts and turns at a modest speed: stall at 20 % of the top speed (it was 32 %), a quicker stick.

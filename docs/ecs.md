@@ -91,7 +91,7 @@ serveur à la descente) et y est simulé ; un aéronef reçoit les commandes de 
 modèle (`Model`), dernier état reçu (`Snapshot`), pose suivie et lissée (`Follower`, absent sur
 l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
 `ParkedWheels`, `SmokesWhenDamaged`, `WingRibbons`) décide des systèmes qui l'animent. Les
-armes viennent d'une table par type (`VEHICLE_GUNS`, `src/mechanics/machine-gun/client/vehicle-guns.system.ts` : tourelles, visée du pilote ; munition et cadence de chaque mitrailleuse lues dans les magasins de sa recette, `magazines`),
+armes viennent de sa recette (`guns`, de type `VehicleGunsSpec`, `src/mechanics/machine-gun/vehicle-guns.components.ts` : tourelles, visée du pilote, salves ; munition et cadence de chaque mitrailleuse lues dans ses magasins, `magazines`),
 donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `GunRecoil`,
 `AnimatedGun`) : les systèmes visent et rejouent les tirs des autres joueurs sans demander son
 type à l'engin ; la visée de l'arme du pilote, locale ou rejouée, en vient aussi (`pilotAim`,

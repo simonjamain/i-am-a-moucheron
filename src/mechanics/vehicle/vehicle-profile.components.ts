@@ -1,6 +1,7 @@
 // What every vehicle recipe declares: its seats, weapons, measures and flight tuning.
 import type { ShopOffer } from '../shop/shop.components.ts';
 import type { Magazine } from '../magazine/magazine.components.ts';
+import type { VehicleGunsSpec } from '../machine-gun/vehicle-guns.components.ts';
 import type { CrewPost } from '../turret/crew-post.components.ts';
 
 /** Crew seats; display names in SEAT_NAMES. */
@@ -26,6 +27,11 @@ export interface FlightProfile {
   drag?: number;
   thrust?: number;
   maxSpeed?: number;
+  /**
+   * Flies on the plane physics' own parameters and gear, as the pilot flew and approved them
+   * (the biplane fighter); the other planes derive theirs from their top speed and model.
+   */
+  approvedFlight?: true;
 }
 /**
  * Static vehicle profile. Linear sizes in reference metres (span, length), gear
@@ -38,6 +44,10 @@ export interface VehicleProfile extends FlightProfile {
   magazines: Readonly<Record<string, Magazine>>;
   /** What its crew seats change from the defaults of their seat (src/mechanics/turret/crew-post.components.ts). */
   crewPosts?: Readonly<Partial<Record<SeatName, Partial<CrewPost>>>>;
+  /** How its guns are mounted beyond its magazines: crewed turrets, the pilot's aim, salvos. */
+  guns?: VehicleGunsSpec;
+  /** Sounds its siren as it dives, when crewed (the Stuka). */
+  diveSiren?: true;
   /** Where the chase camera sits behind it, in actor units, when not the default. */
   chaseCamera?: Readonly<{ height: number; distance: number }>;
   span: number;
