@@ -1,12 +1,9 @@
 import { MAP } from '../../common/scale.ts';
 import { formatDistance } from '../../common/units.ts';
 import { vehicleMaxHP } from '../../catalog/vehicles.ts';
-import {
-  BUILD,
-  GROUND_EXIT,
-  vehicleHints,
-  type HintItem,
-} from '../../mechanics/seating/client/control-hints.hud.ts';
+import { vehicleHints } from '../../mechanics/vehicle/client/vehicle.hud.ts';
+import { BUILD } from '../../mechanics/builder/client/builder.hud.ts';
+import { GROUND_EXIT, type HintItem } from '../../mechanics/seating/client/seating.hud.ts';
 
 /** Ammunition stocks read by the HUD (absent kinds are not carried). */
 export interface HudAmmo {
@@ -63,7 +60,7 @@ function buildingHints({
   // Castor volant: drops straight below, turned like the helicopter.
   if (air)
     return [
-      'V : vue verticale · A/E : tourner',
+      'V : vue de dessus · A/E : tourner',
       'Clic : ' + (mode === 'repair' ? 'réparer' : mode === 'remove' ? 'enlever' : 'larguer'),
       "G / clic molette : changer d'outil",
       'Échap : quitter',
