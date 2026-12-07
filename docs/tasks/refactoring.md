@@ -86,10 +86,11 @@ travaillent de façon cadrée.
    joueurs). Ensuite :
    - le mouvement d'un joueur en colonnes : son état rapporté (`state`) ne recopie plus la
      pose de l'engin qu'il pilote, qui n'est que celle de l'engin ;
-   - ce qui bouge en colonnes envoyées en binaire par deltas acquittés
-     (`src/engine/ecs/ecs-replication.ts`), qui remplace le relais binaire fait main du
-     mouvement des joueurs (`src/engine/net/motion-wire.ts`) : un seul mécanisme ; les
-     événements rares (construction, tir, livraison) en JSON fiable.
+   - ce qui bouge passe par le relais commun des mouvements (`src/engine/net/motion-relay.ts`,
+     un lot par salle, deltas contre une image clé), rendu générique pour d'autres entités
+     que les joueurs ; les événements rares (construction, tir, livraison) en JSON fiable.
+     Décision de l'utilisateur : pas de paquet par destinataire ni d'accusés (raisons et
+     mesures : [ECS](../ecs.md), point 9) ; le prototype de deltas acquittés est supprimé.
      Ces deux points changent ce que les joueurs voient bouger : ils se vérifient en jouant, avec
      l'utilisateur. L'étape 3 avance en attendant.
 3. **Mécaniques et éléments.** Le jeu se range en mécaniques partagées et en éléments minces
