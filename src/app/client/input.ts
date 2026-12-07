@@ -454,7 +454,7 @@ export function createInput(ctx: InputContext) {
       if (!ctx.localPlayer.airViewOn) ctx.resetMouseAim();
       ctx.notify(
         ctx.localPlayer.airViewOn
-          ? 'Vue verticale · ' +
+          ? 'Vue de dessus · ' +
               (ctx.localPlayer.seat === 'pilot'
                 ? 'pilotage au clavier, A/E : tourner'
                 : 'largage sous l’appareil')

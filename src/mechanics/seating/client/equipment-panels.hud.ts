@@ -33,7 +33,7 @@ const fuelLine = (fuel: number): string => `Carburant ${Math.ceil(fuel)} s`;
 
 const flyingCastor = ({ seat, speed, health, fuel }: VehiclePanelContext): VehiclePanel => ({
   left: [seat === 'pilot' ? 'PILOTE' : 'PASSAGER', formatSpeed(speed), health, fuelLine(fuel)],
-  right: ['SOUTIEN', 'Ravitaillement 50 cm', 'G : larguer', 'V : vue verticale'],
+  right: ['SOUTIEN', 'Ravitaillement 50 cm', 'G : construire', 'V : vue de dessus'],
 });
 
 const driving = ({ seat, speed, health, fuel }: VehiclePanelContext): string[] => [

@@ -5,6 +5,8 @@ import type { MachineGun, Magazine } from './magazine.components.ts';
 export type { MachineGun, Magazine } from './magazine.components.ts';
 /** A heavy (explosive or armour-piercing) weapon; distances in map units. */
 export interface HeavyWeapon {
+  /** What the player fires, as the command help names it. */
+  name: string;
   interval: number;
   damage: number;
   edge: number;
@@ -17,12 +19,14 @@ export interface HeavyWeapon {
 /** A heavy weapon: its own rate of fire on top of its projectile type (src/mechanics/projectile/projectiles.rules.ts). */
 const heavy = (
   id: ProjectileId,
+  name: string,
   interval: number,
   traits: Pick<HeavyWeapon, 'kicksHull'> = {},
 ): HeavyWeapon => {
   const projectile = PROJECTILES[id];
   return {
     ...traits,
+    name,
     interval,
     damage: projectile.damage,
     edge: projectile.edge,
@@ -32,20 +36,20 @@ const heavy = (
   };
 };
 export const HEAVY = Object.freeze({
-  rocket: heavy('rocket', 0.3),
-  missile: heavy('missile', 0),
+  rocket: heavy('rocket', 'roquettes', 0.3),
+  missile: heavy('missile', 'missile guidé', 0),
   // Mobile AA shell: same blast as the fixed light flak, only the rate differs.
-  proximity: heavy('proximity', 0.8),
-  dcaHeavy: heavy('dcaHeavy', 1),
-  bomb: heavy('bomb', 0.5),
-  he: heavy('he', 2, { kicksHull: true }),
-  ap: heavy('ap', 2, { kicksHull: true }),
+  proximity: heavy('proximity', 'obus', 0.8),
+  dcaHeavy: heavy('dcaHeavy', 'obus', 1),
+  bomb: heavy('bomb', 'bombes', 0.5),
+  he: heavy('he', 'obus HE', 2, { kicksHull: true }),
+  ap: heavy('ap', 'obus AP', 2, { kicksHull: true }),
   // Fixed anti-materiel howitzer (#113): ballistic like the tank shells, faster
   // than both, more damage than HE on a small 5 m blast.
-  antitank: heavy('antitank', 1.8),
+  antitank: heavy('antitank', 'obus', 1.8),
 } satisfies Record<string, HeavyWeapon>);
 export type HeavyKind = keyof typeof HEAVY;
-const HEAVY_BY_NAME: Readonly<Record<string, HeavyWeapon | undefined>> = HEAVY;
+export const HEAVY_BY_NAME: Readonly<Record<string, HeavyWeapon | undefined>> = HEAVY;
 /** Share of its damage the armour-piercing shell keeps after each enemy it crosses. */
 export const AP_PIERCE_KEEP = 0.8;
 

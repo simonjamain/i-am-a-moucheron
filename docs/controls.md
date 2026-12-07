@@ -23,10 +23,10 @@ Chaque entrée garde un seul sens ; le contexte change seulement ce sur quoi ell
 | Espace              | Action secondaire            | sauter ou parachute à pied ; bombes (pilotes), coaxiale (canonnier du char), missile guidé (copilote du H2)      |
 | Maj / Ctrl          | Plus / moins                 | gaz, montée / descente, fusée de la DCA fixe                                                                     |
 | R                   | Changer, tourner             | obus HE ↔ AP du char ; tourner sucre, tourelle ou canon avant la pose                                            |
-| A / E               | Lacet                        | gouverne de direction ; rotation du Castor volant en vue verticale                                               |
+| A / E               | Lacet                        | gouverne de direction ; rotation du Castor volant en vue de dessus                                               |
 | F                   | Sortir                       | quitter tout siège ou poste ; sauter en vol                                                                      |
 | C maintenu          | Regard libre                 | avion, pilote du H2, canonnier du char                                                                           |
-| V                   | Changer de vue               | vue de dessus du Castor, vue verticale du Castor volant                                                          |
+| V                   | Changer de vue               | vue de dessus du Castor et du Castor volant                                                                      |
 | Tab                 | Fenêtre de vague             | partout, quand le bandeau de vague est affiché                                                                   |
 | 1–7                 | Changer de poste             | contrat ou échange signé                                                                                         |
 | G / clic molette    | Roue de construction         | à pied, conducteur du Castor, occupants du Castor volant                                                         |
@@ -47,14 +47,14 @@ les raccourcis. Il n’existe pas de touche d’interaction : E n’est que le l
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | À pied (bureau, purgatoire) | ZQSD + souris ; Espace au sol : saut ; Espace en chute : ouvrir / replier le parachute ; molette : distance de caméra ; clic : poste visé                                       |
 | Avion, pilote               | souris : cap ; Z/S tangage, Q/D roulis, A/E lacet ; Maj/Ctrl ou molette : gaz ; clic : MG (sauf bombardiers) ; Espace maintenu : bombes                                         |
-| Avion, mitrailleur          | souris : tourelle ; clic : MG                                                                                                                                                   |
+| Avion, mitrailleur          | souris : viser ; clic : MG                                                                                                                                                      |
 | Hélicoptère, pilote         | souris : inclinaison ; Z/S tangage, Q/D roulis ; Maj monter, Ctrl descendre ; relâcher : retour au stationnaire ; clic maintenu : roquettes ; C : regard libre (sans roquettes) |
 | Hélicoptère, copilote       | souris : viser ; clic : MG ; Espace : missile guidé, second appui : détonation ; MG et missile ensemble                                                                         |
-| Castor volant, pilote       | comme le pilote d’hélicoptère ; V : vue verticale, pilotage au clavier seul, A/E pour tourner ; G : larguer                                                                     |
-| Castor volant, passager     | souris : regarder ; V : vue verticale ; G puis clic : larguer                                                                                                                   |
+| Castor volant, pilote       | comme le pilote d’hélicoptère ; V : vue de dessus, pilotage au clavier seul, A/E pour tourner ; G : construire                                                                  |
+| Castor volant, passager     | souris : regarder ; V : vue de dessus ; G puis clic : larguer                                                                                                                   |
 | Char, pilote                | Z/S avancer / reculer, Q/D tourner ; souris : MG avant dans un cône de ±15° (`HULL_GUN_CONE`) ; clic : MG                                                                       |
-| Char, canonnier             | souris : tourelle ; clic : canon ; Espace : coaxiale ; R : HE ↔ AP ; C maintenu : observer à la troisième personne, armes suspendues                                            |
-| Char, tireur supérieur      | souris : tourelle ; clic : MG                                                                                                                                                   |
+| Char, canonnier             | souris : viser ; clic : canon ; Espace : coaxiale ; R : HE ↔ AP ; C maintenu : observer à la troisième personne, armes suspendues                                               |
+| Char, tireur supérieur      | souris : viser ; clic : MG                                                                                                                                                      |
 | Castor                      | Z/S, Q/D ; souris + clic : MG ; V : vue de dessus (viseur au sol, molette : hauteur) ; G : construire                                                                           |
 | Anti-air mobile             | conducteur : Z/S, Q/D ; canonnier : souris, clic : obus, molette : fusée de proximité 0,5–20 m (`MOBILE_FUSE`)                                                                  |
 | Flak léger                  | clic : obus ; Maj/Ctrl maintenus : fusée en continu ; [ ] ou molette : pas de 25 m (`FLAK.step`)                                                                                |
@@ -116,8 +116,10 @@ libre. `ControlFocus` (`src/common/control-focus.ts`) porte ce cycle.
 `controlHintItems()` (`src/app/client/live-hud.ts`) est la source unique de l’aide affichée en
 bas à gauche (`#commandHelp`). `client.ts` lui transmet véhicule et siège, poste
 fixe occupé, état à pied, en chute, en observation ou dans le ciel, disponibilité
-de la construction, roue ouverte et outil actif. L'aide de chaque engin, par place, vient
-d'une table par type (`vehicleHints`, `src/mechanics/seating/client/control-hints.hud.ts`). Chaque contexte
+de la construction, roue ouverte et outil actif. L'aide d'un engin, par place, se déduit de sa recette
+(`vehicleHints`, `src/mechanics/vehicle/client/vehicle.hud.ts`) : chaque mécanique y ajoute ses
+lignes (`<mécanique>.hud.ts` : conduite, vol, rotor, visée, armes lourdes, mitrailleuse,
+constructeur, sièges). Un nouvel engin n'a donc pas d'aide à écrire. Chaque contexte
 ne liste que les entrées réellement routées ; postes fixes et véhicules terrestres n’affichent ni
 parachute ni saut.
 
