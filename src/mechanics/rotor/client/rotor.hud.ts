@@ -1,5 +1,13 @@
-// The rotorcraft's part of the command help: flying, from the pilot's seat.
-import type { HintItem, SeatHudContext } from '../../seating/client/seating.hud.ts';
+// The rotorcraft's part of the HUD: flying, from the pilot's seat.
+import { formatDistance, formatSpeed } from '../../../common/units.ts';
+import {
+  conditionLine,
+  fuelLine,
+  type HintItem,
+  type Rail,
+  type SeatHudContext,
+  type SeatReadings,
+} from '../../seating/client/seating.hud.ts';
 
 export const rotorHints = ({ profile, seat }: SeatHudContext): HintItem[] =>
   seat === 'pilot' && profile.helicopter
@@ -13,3 +21,17 @@ export const rotorHints = ({ profile, seat }: SeatHudContext): HintItem[] =>
         'C : regard libre',
       ]
     : [];
+
+/** The pilot's rail: speed and altitude. */
+export const rotorRail = (
+  { profile, seat }: SeatHudContext,
+  readings: SeatReadings,
+): Rail | null =>
+  seat === 'pilot' && profile.helicopter
+    ? [
+        'VOL',
+        formatSpeed(readings.speed),
+        `Altitude ${formatDistance(readings.altitude)}`,
+        `${fuelLine(readings)} · ${conditionLine(readings)}`,
+      ]
+    : null;

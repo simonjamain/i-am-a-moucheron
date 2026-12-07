@@ -58,8 +58,8 @@ sans liste de types à recopier ailleurs.
    `src/mechanics/heavy-gun/ordnance.components.ts`.
 6. Rendu et HUD : le modèle dans `src/elements/vehicles/<engin>/client/<engin>.view.ts`,
    ses données Meshy à côté (`<engin>.data.ts`), inscrit dans `src/catalog/client/vehicle-models.ts`,
-   `src/mechanics/seating/client/equipment-panels.hud.ts` (panneau d'équipement, obligatoire par
-   le typage ; l'aide des commandes se déduit de la recette), `src/catalog/client/shop-thumbs.ts` ;
+   `src/catalog/client/shop-thumbs.ts` ; l'aide des commandes et le panneau d'équipement se
+   déduisent de la recette ;
    postes visables de chaque siège dans `src/mechanics/seating/seat-posts.rules.ts` (un poste par siège).
 7. Autorité : la commande du serveur (`src/mechanics/projectile/server/combat.commands.ts`,
    `src/defenses/server/ground-methods.ts`) pour toute arme lourde ou règle simulée au serveur.

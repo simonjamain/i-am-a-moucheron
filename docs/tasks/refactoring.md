@@ -105,8 +105,8 @@ travaillent de façon cadrée.
      `.entities.ts`, `.frame.ts`, `.sound.ts`, `.worker.ts` ;
    - une mécanique par PR, en commençant par celles des exemples (`wheels`, `seating`,
      `turret`, armes, `builder`, `buildable`, `supply-point`) ; chacune apporte sa part du HUD,
-     qui remplace les tables par type (fait : l'aide des commandes ; restent `equipment-panels.hud.ts`,
-     `station-panels.hud.ts`) ;
+     qui remplace les tables par type (fait : l'aide des commandes et les panneaux des engins ;
+     reste `station-panels.hud.ts`) ;
    - les recettes des éléments remplacent les tables de contenu (`VEHICLES`,
      `GROUND_BUILDS`) ;
    - les trois dossiers qui choisissent encore par type (`src/vehicles/`, `src/defenses/`,

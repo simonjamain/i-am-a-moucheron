@@ -1,7 +1,10 @@
-// The seating mechanic's part of a vehicle's command help (src/mechanics/vehicle/client/vehicle.hud.ts):
-// zoom, the other posts, and how to get out. Also what every mechanic's part reads.
-import type { VehicleProfile } from '../../../catalog/vehicles.ts';
+// The seating mechanic's part of a vehicle's HUD (src/mechanics/vehicle/client/vehicle.hud.ts):
+// zoom, the other posts and how to get out in the command help, the passenger's and the
+// gunner's rail. Also what every mechanic's part reads.
+import { isPassengerSeat, type VehicleProfile } from '../../../catalog/vehicles.ts';
+import { formatSpeed } from '../../../common/units.ts';
 import type { CrewPost } from '../../turret/crew-post.components.ts';
+import type { Shell } from '../../magazine/armament.rules.ts';
 
 /** One line of help; `false` and `null` lines are left out. */
 export type HintItem = string | false | null;
@@ -23,3 +26,53 @@ export const seatingHints = ({ profile }: SeatHudContext): HintItem[] => [
   profile.seats.length > 1 && `1–${profile.seats.length} : postes (contrats)`,
   profile.ground ? GROUND_EXIT : AIR_EXIT,
 ];
+
+/** What the player's seat reads this frame, for the equipment rails. */
+export interface SeatReadings {
+  speed: number;
+  altitude: number;
+  /** Throttle, 0 to 1. */
+  gas: number;
+  fuelSeconds: number;
+  stall: boolean;
+  health: string;
+  servicing: boolean;
+  shell: Shell;
+  /** The mobile flak's proximity fuse, in reference metres. */
+  proximityReferenceMetres: number;
+  /** Rounds left in a magazine, shots not yet reported by this client deducted. */
+  rounds(magazine: string): number;
+  /** The heavy weapon can fire again. */
+  ready(weapon: string): boolean;
+}
+/** One HUD rail: its label, its summary, then the rows shown while it is expanded. */
+export type Rail = string[];
+/** One weapon (or tool) of the seat, for the right rail. */
+export interface WeaponReadout {
+  name: string;
+  /** What is left: rounds, or the loaded shell. */
+  left: string;
+  details?: string[];
+  /** Fired by the click: listed before the weapons on other keys. */
+  onClick: boolean;
+  /** A change of this value opens the rail's details (the loaded shell). */
+  focus?: string;
+}
+
+export const fuelLine = ({ fuelSeconds }: SeatReadings): string =>
+  `Carburant ${Math.ceil(fuelSeconds)} s`;
+/** The vehicle's state: being serviced, or its hull points. */
+export const conditionLine = ({ servicing, health }: SeatReadings): string =>
+  servicing ? 'Ravitaillement en cours' : health;
+
+/** The rail of a seat that does not drive: a passenger's or a gunner's. */
+export function seatRail({ seat }: SeatHudContext, readings: SeatReadings): Rail | null {
+  if (seat === 'pilot') return null;
+  return isPassengerSeat(seat)
+    ? [
+        'PASSAGER',
+        formatSpeed(readings.speed),
+        `${fuelLine(readings)} · ${conditionLine(readings)}`,
+      ]
+    : ['VISÉE', conditionLine(readings)];
+}

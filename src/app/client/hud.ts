@@ -1,6 +1,6 @@
 import { MOBILE_FUSE } from '../../mechanics/turret/mobile-flak.rules.ts';
 import { stationPanel } from '../../mechanics/manned-gun/client/station-panels.hud.ts';
-import { vehiclePanel } from '../../mechanics/seating/client/equipment-panels.hud.ts';
+import { vehiclePanel } from '../../mechanics/vehicle/client/vehicle.hud.ts';
 import type { Shell } from '../../mechanics/magazine/armament.rules.ts';
 
 /** The vehicle fields read by the equipment HUD (a room vehicle or snapshot entry). */
@@ -23,6 +23,10 @@ export interface EquipmentOptions {
   gas?: number;
   fuel?: number;
   ammo?: number;
+  /** Rounds left in one of the vehicle's magazines, as this client predicts them. */
+  rounds?: (magazine: string) => number;
+  /** The vehicle's heavy weapon can fire again. */
+  heavyReady?: (weapon: string) => boolean;
   shell?: Shell;
   range?: number;
   proximity?: number;
@@ -36,6 +40,8 @@ export interface EquipmentModel {
   right: string[];
   readout?: { metres: number; fraction: number };
   alert?: string;
+  /** A change of this value opens the details (the loaded shell). */
+  focus?: string;
 }
 type Side = 'left' | 'right';
 interface Rail {
@@ -57,7 +63,8 @@ function equipmentModel({
   altitude = 0,
   gas = 0,
   fuel = 0,
-  ammo = 0,
+  rounds = () => 0,
+  heavyReady = () => true,
   shell = 'he',
   range = 300,
   proximity = MOBILE_FUSE.initial,
@@ -69,23 +76,20 @@ function equipmentModel({
   if (turret)
     return stationPanel(station, { rounds: stationAmmo, ready, range, proximity, health });
   if (!vehicle) return null; // unreachable: no vehicle implies a turret
-  return {
-    scope: vehicle.id + ':' + seat,
-    ...vehiclePanel(vehicle.type, {
-      seat,
-      speed,
-      altitude,
-      gas,
-      fuel,
-      ammo,
-      shell,
-      ready,
-      stall,
-      health,
-      supplies: vehicle.supplies?.ammo || {},
-      servicing: !!vehicle.supplies?.servicing,
-    }),
-  };
+  const panel = vehiclePanel(vehicle.type, seat, {
+    speed,
+    altitude,
+    gas,
+    fuelSeconds: fuel,
+    stall,
+    health,
+    servicing: !!vehicle.supplies?.servicing,
+    shell,
+    proximityReferenceMetres: proximity,
+    rounds,
+    ready: heavyReady,
+  });
+  return panel && { scope: vehicle.id + ':' + seat, ...panel };
 }
 
 export function equipmentHUD(options: EquipmentOptions): EquipmentModel | null {
@@ -131,7 +135,7 @@ export class ContextHUD {
       model.scope,
       model.left[0],
       model.right[0],
-      model.scope.endsWith(':cannon') ? model.left[1] : null,
+      model.focus ?? null,
       model.readout?.metres,
       model.alert,
     ]);

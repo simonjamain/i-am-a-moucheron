@@ -1,8 +1,19 @@
-// The airplanes' part of the command help: flying, from the pilot's seat.
-import type { HintItem, SeatHudContext } from '../../seating/client/seating.hud.ts';
+// The airplanes' part of the HUD: flying, from the pilot's seat.
+import { formatDistance, formatSpeed } from '../../../common/units.ts';
+import {
+  conditionLine,
+  fuelLine,
+  type HintItem,
+  type Rail,
+  type SeatHudContext,
+  type SeatReadings,
+} from '../../seating/client/seating.hud.ts';
 
-export const flightHints = ({ profile, seat }: SeatHudContext): HintItem[] =>
-  seat === 'pilot' && !profile.ground && !profile.helicopter
+const flies = ({ profile, seat }: SeatHudContext): boolean =>
+  seat === 'pilot' && !profile.ground && !profile.helicopter;
+
+export const flightHints = (context: SeatHudContext): HintItem[] =>
+  flies(context)
     ? [
         'Souris : cap',
         'Z/S : tangage',
@@ -12,3 +23,14 @@ export const flightHints = ({ profile, seat }: SeatHudContext): HintItem[] =>
         'C : regard libre',
       ]
     : [];
+
+/** The pilot's rail: speed, altitude, throttle, and the stall. */
+export const flightRail = (context: SeatHudContext, readings: SeatReadings): Rail | null =>
+  flies(context)
+    ? [
+        'VOL',
+        formatSpeed(readings.speed),
+        `Altitude ${formatDistance(readings.altitude)} · Gaz ${Math.round(readings.gas * 100)} %`,
+        `${fuelLine(readings)} · ${readings.stall ? 'DÉCROCHAGE' : conditionLine(readings)}`,
+      ]
+    : null;
