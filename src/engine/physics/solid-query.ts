@@ -26,7 +26,7 @@ export interface FootprintQuery {
   rugged?: boolean;
 }
 
-/** The props' collision world as a SolidQuery sees it (the office's, office-collision.ts). */
+/** The props' collision world as a SolidQuery sees it (the office's, office-collision.physics.ts). */
 export interface DecorProbe {
   /** Closest hit of a ray (unit direction) within `far`, or null. */
   raycast(
@@ -46,11 +46,11 @@ export interface DecorProbe {
  * Ray queries against the game's box solids (shell, floor, constructions, vehicles' vacant
  * hulls, purgatory) in a Rapier world, so bullets, camera clearance and line-of-sight tests
  * use the engine's own acceleration structure instead of testing every box. The pack props
- * are queried on their real triangles in the decor world (office-collision.ts) once it is
+ * are queried on their real triangles in the decor world (office-collision.physics.ts) once it is
  * given to `sync`, which then leaves their boxes out.
  */
 const DOWN = [0, -1, 0];
-// Placement support (game metres, as in office-collision.ts): corner rays start SUPPORT_RISE above
+// Placement support (game metres, as in office-collision.physics.ts): corner rays start SUPPORT_RISE above
 // the centre's top and must come back within SUPPORT_LEVEL; headroom starts HEADROOM_GAP above.
 const SUPPORT_RISE = 0.01;
 const SUPPORT_LEVEL = 0.002;

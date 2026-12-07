@@ -1,5 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { LocalMotion } from '../../vehicles/client/boarding.ts';
+import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.ts';
 import type { JoinReply, RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { RoomCommandError } from '../../engine/net/room-command.ts';
 import type { UdpClientOptions } from '../../engine/net/udp-client.ts';

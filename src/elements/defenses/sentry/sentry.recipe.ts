@@ -1,5 +1,5 @@
-import { AUTO_TURRET_RANGE } from '../../../defenses/auto-turret.ts';
-import type { TurretKind, TurretSpec } from '../../../defenses/ground-sentry.ts';
+import { AUTO_TURRET_RANGE } from '../../../mechanics/auto-turret/auto-turret.rules.ts';
+import type { TurretKind, TurretSpec } from '../../../catalog/turrets.ts';
 
 // The T-01 automatic turret, server-owned: each accepted round costs one cartridge. Sold at the
 // Castor, it can be refitted into a Gatling.

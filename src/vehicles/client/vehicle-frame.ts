@@ -1,63 +1,67 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import { createVehicleGuns } from '../../combat/client/vehicle-guns.ts';
+import { createVehicleGuns } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
 import type { Untyped } from '../../common/types.ts';
-import type { SeatRequest } from '../room-vehicle.ts';
-import type { WalkBody } from '../../office/walk-arena.ts';
-import type { CombatFrame } from '../../combat/client/combat-frame.ts';
-import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
-import type { Boarding } from './boarding.ts';
-import type { EquipmentStation } from '../../economy/equipment.ts';
-import type { FireBullet } from '../../combat/client/gunfire.ts';
+import type { SeatRequest } from '../../mechanics/vehicle/room-vehicle.components.ts';
+import type { WalkBody } from '../../mechanics/walking/walk-arena.components.ts';
+import type { CombatFrame } from '../../mechanics/projectile/client/combat.frame.ts';
+import type { HeavyWeapons } from '../../mechanics/heavy-gun/client/heavy-weapons.frame.ts';
+import type { Boarding } from '../../mechanics/seating/client/boarding.frame.ts';
+import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
+import type { FireBullet } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
-import type { LocalMotion } from './boarding.ts';
-import type { AircraftFire } from '../../combat/aircraft-fire.ts';
-import type { CombatEffects } from '../../combat/combat.ts';
+import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.ts';
+import type { AircraftFire } from '../../mechanics/machine-gun/aircraft-fire.rules.ts';
+import type { CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import type { ServiceZones } from '../../economy/service-zones.ts';
+import type { ServiceZones } from '../../mechanics/supply-point/service-zones.view.ts';
 import type { ServerClock } from '../../engine/net/server-clock.ts';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
-import type { GameSound } from '../../sound/client/game-sound.ts';
-import type { AirRibbons } from '../air-ribbons.ts';
-import type { EngineSmoke } from '../engine-smoke.ts';
-import type { FleetView, Received, SnapshotVehicle } from './fleet-view.ts';
-import type { LocalPlayer } from '../../player/local-player.ts';
+import type { GameSound } from '../../mechanics/sound/client/game-sound.sound.ts';
+import type { AirRibbons } from '../../mechanics/flight/air-ribbons.view.ts';
+import type { EngineSmoke } from '../../mechanics/durability/engine-smoke.view.ts';
+import type {
+  FleetView,
+  Received,
+  SnapshotVehicle,
+} from '../../mechanics/vehicle/client/fleet.view.ts';
+import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { HEAVY, gunOf } from '../../combat/armament.ts';
+import { HEAVY, gunOf } from '../../mechanics/magazine/armament.rules.ts';
 import { HOWITZER } from '../../elements/defenses/antitank/client/antitank.view.ts';
 import { MAP } from '../../common/scale.ts';
-import { seatName } from '../fleet.ts';
-import type { HeavyProjectile } from '../../combat/heavy-sim.ts';
+import { seatName } from '../../catalog/vehicles.ts';
+import type { HeavyProjectile } from '../../mechanics/heavy-gun/heavy-sim.system.ts';
 import * as THREE from 'three/webgpu';
-import { TRACER_COLOR } from '../../combat/tracers.ts';
-import { crewPost } from '../../combat/client/crew-posts.ts';
+import { TRACER_COLOR } from '../../mechanics/machine-gun/tracers.view.ts';
+import { crewPost } from '../../mechanics/turret/client/crew-posts.rules.ts';
 
 /** Cadence a post without a machine gun keeps its (idle) clock at. */
 const GUNNER_INTERVAL = 0.09;
-import { VEHICLES } from '../fleet.ts';
-import { advanceAutomaticFire } from '../../combat/salvos.ts';
-import { advanceFuse } from '../../combat/equipment-controls.ts';
-import { aimGun } from '../../office/sortie.ts';
-import { applyGunRecoil } from '../tank-recoil.ts';
-import { availableShell } from '../../combat/armament.ts';
+import { VEHICLES } from '../../catalog/vehicles.ts';
+import { advanceAutomaticFire } from '../../mechanics/machine-gun/salvos.rules.ts';
+import { advanceFuse } from '../../mechanics/heavy-gun/fuse.input.ts';
+import { aimGun } from '../../mechanics/base/sortie.rules.ts';
+import { applyGunRecoil } from '../../mechanics/heavy-gun/tank-recoil.view.ts';
+import { availableShell } from '../../mechanics/magazine/armament.rules.ts';
 import { formatDistance } from '../../common/units.ts';
-import { gunnerView } from '../../office/sortie.ts';
-import { headingOf } from '../../economy/airdrop.ts';
-import { firesBullets } from '../../defenses/fixed-dca.ts';
+import { gunnerView } from '../../mechanics/base/sortie.rules.ts';
+import { headingOf } from '../../mechanics/delivery/airdrop.rules.ts';
+import { firesBullets } from '../../catalog/fixed-flak.ts';
 import { heavyDcaMuzzle } from '../../elements/defenses/heavy-flak/heavy-flak.rules.ts';
 import { howitzerMuzzle } from '../../elements/defenses/antitank/howitzer.rules.ts';
-import { isFixedDca } from '../../defenses/fixed-dca.ts';
-import { isPassengerSeat } from '../fleet.ts';
+import { isFixedDca } from '../../catalog/fixed-flak.ts';
+import { isPassengerSeat } from '../../catalog/vehicles.ts';
 import { positionHeavyFlakSight } from '../../elements/defenses/heavy-flak/client/heavy-flak.view.ts';
-import { rangeReadout } from '../../combat/equipment-controls.ts';
-import { serviceZoneList } from '../../economy/service-zones.ts';
-import { spreadDirection } from '../../combat/combat.ts';
-import { stepHeliAim } from '../helicopter.ts';
-import { tankSight } from '../tank-view.ts';
-import { pilotOf } from '../../player/pilot.ts';
-import { mannedPost } from '../../defenses/client/manned-posts.ts';
-import { mannedGun } from '../../defenses/manned-gun.ts';
-import { chaseCameraOf } from './chase-camera.ts';
+import { rangeReadout } from '../../mechanics/heavy-gun/fuse.input.ts';
+import { serviceZoneList } from '../../mechanics/supply-point/service-zones.view.ts';
+import { spreadDirection } from '../../mechanics/heavy-gun/blast.rules.ts';
+import { stepHeliAim } from '../../mechanics/rotor/helicopter.rules.ts';
+import { tankSight } from '../../mechanics/turret/tank-sight.rules.ts';
+import { pilotOf } from '../../mechanics/player/pilot.components.ts';
+import { mannedPost } from '../../mechanics/manned-gun/client/manned-posts.hud.ts';
+import { mannedGun } from '../../mechanics/manned-gun/manned-gun.rules.ts';
+import { chaseCameraOf } from '../../mechanics/chase-camera/client/chase-camera.rules.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface VehicleFrameContext {
@@ -285,7 +289,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         );
       }
     } else if (crew) {
-      // The seat's post (src/combat/client/crew-posts.ts) decides the gun, the sight and the fire.
+      // The seat's post (src/mechanics/turret/client/crew-posts.rules.ts) decides the gun, the sight and the fire.
       const post = crewPost(ownVehicle.type, ctx.localPlayer.seat ?? '');
       if (post.missile) {
         // Space: the guided missile (a second press detonates it); the click keeps the MG.
@@ -531,7 +535,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       engineSmoke: ctx.engineSmoke,
       airRibbons: ctx.airRibbons,
     });
-    // Turrets, recoil and the rounds the other players fire (src/combat/client/vehicle-guns.ts).
+    // Turrets, recoil and the rounds the other players fire (src/mechanics/machine-gun/client/vehicle-guns.system.ts).
     vehicleGuns(ctx.fleet.world, deltaSeconds, {
       now: performance.now(),
       localId: ctx.id,

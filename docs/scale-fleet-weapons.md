@@ -31,8 +31,8 @@ métrique.
 ## Véhicules
 
 Profils dans la recette de chaque engin (`src/elements/vehicles/<engin>/<engin>.recipe.ts`),
-réunis dans `VEHICLES` (`src/vehicles/fleet.ts`), prix dans `SHOP` (`src/economy/equipment.ts`), colonnes
-de l'atelier dans `src/economy/shop-catalog.ts`. Vitesses maximales en m/s de référence ; PV de
+réunis dans `VEHICLES` (`src/catalog/vehicles.ts`), prix dans `SHOP` (`src/mechanics/shop/shop.rules.ts`), colonnes
+de l'atelier dans `src/mechanics/shop/shop-catalog.rules.ts`. Vitesses maximales en m/s de référence ; PV de
 coque 100 sauf mention.
 
 | Clé            | Nom                  | Prix | Postes                                              | Vitesse max | Armement                             |
@@ -52,10 +52,10 @@ coque 100 sauf mention.
 La cellule du chasseur léger (`REFERENCE_AIRFRAME`) reste la référence dont dérivent chasseur
 léger, Stuka, Spitfire et hélicoptères. Le char est 20 % plus grand que son dessin (`scale`
 de sa recette). Carburant :
-cinq minutes à plein gaz (`FUEL_SECONDS`, `src/economy/logistics.ts`) ; une panne sèche supprime
+cinq minutes à plein gaz (`FUEL_SECONDS`, `src/mechanics/magazine/logistics.rules.ts`) ; une panne sèche supprime
 la poussée sans figer le vol.
 
-Ce qui distingue un engin est un champ de sa recette (`VehicleProfile`, `src/vehicles/fleet.ts`),
+Ce qui distingue un engin est un champ de sa recette (`VehicleProfile`, `src/catalog/vehicles.ts`),
 jamais son nom : `ground`, `articulated`, `helicopter`, `support` (sphère de soutien) et `builds`,
 la construction. Le Castor construit derrière lui, depuis la place du pilote (`rear`, V : vue
 tactique) ; le Castor volant largue sous lui, depuis toutes les places (`airdrop`, V : vue
@@ -66,32 +66,32 @@ verticale).
 - **Réserves gratuites.** Chasseur biplan, bombardier biplan et char sont des
   `starter` : chaque type garde un exemplaire prêt sur son emplacement (`padOffset` de sa recette).
   Dès que le prêt est utilisé ou détruit, un successeur apparaît, au plus un toutes les
-  10 s par type (`STARTER_GAP_MS`, `src/vehicles/server/vehicle-methods.ts`) ; les coques utilisées restent.
+  10 s par type (`STARTER_GAP_MS`, `src/mechanics/vehicle/server/vehicle.commands.ts`) ; les coques utilisées restent.
 - **Achats.** Les autres exemplaires (`purchase`) se paient avec un bon signé et se
   posent à l'emplacement choisi ; ils ne sont pas remplacés gratuitement, mais on peut
   en racheter.
 - **Monter.** On vise le poste lui-même (verrière, trappe, tourelle), de n'importe quel
   côté ; un clic ouvre son dossier à signer
   ([règles d'interface](ui-guidelines.md#monter-dans-un-engin--viser-le-poste),
-  `src/vehicles/seat-posts.ts`). Le serveur vérifie la proximité et l'exclusivité du siège à la
+  `src/mechanics/seating/seat-posts.rules.ts`). Le serveur vérifie la proximité et l'exclusivité du siège à la
   signature ; les contrats propres à chaque poste sont décrits dans
   [logistique](logistics-contracts.md).
 - **Postes.** Le pilote seul publie la pose de la coque ; les tireurs publient visée et
   tirs indépendamment, sans pilote requis. F quitte le poste (`equipmentExitAction`,
   `src/common/control-focus.ts`) : seul ce siège se libère, l'engin, son équipage et ses stocks
   restent. Une sortie en vol laisse le joueur en chute libre. Un engin sans pilote est
-  simulé par le serveur jusqu'au repos (`src/vehicles/server/ecs-host.ts`).
+  simulé par le serveur jusqu'au repos (`src/mechanics/vehicle/server/parked-vehicles.system.ts`).
 - **Absences.** Un siège silencieux est masqué après `PRESENCE_MS` (12 s) et conservé
   `RESUME_MS` (30 s) pour un joueur qui se reconnecte.
 - **Destruction.** Elle libère tous les occupants, qui passent au purgatoire, y compris
   quand le dernier mouvement signale la destruction sans commande de mort. Le serveur
   publie un seul événement de crash (pose, vitesse, horodatage) ; chaque client montre
-  chute, son d'impact, fumée et débris (`src/vehicles/crash-effects.ts` : douze carcasses au
+  chute, son d'impact, fumée et débris (`src/mechanics/durability/crash-effects.view.ts` : douze carcasses au
   plus, dix débris chacune, chute bornée à 16 s, disparition 4 s après l'impact). Une
   connexion tardive reconstruit la phase atteinte sans rejouer les sons. Ces effets ne
   sont pas des surfaces de collision.
 - **Plaques des occupants.** Aucune couleur d’identité par joueur ou par appareil : les
-  modèles gardent leurs couleurs (`paintVehicle`, `src/vehicles/client/vehicle-livery.ts`). Les noms des
+  modèles gardent leurs couleurs (`paintVehicle`, `src/mechanics/vehicle/client/vehicle-livery.view.ts`). Les noms des
   occupants sont des plaques fixées aux deux flancs de la carrosserie, près de chaque
   poste ; elles suivent l’appareil et ne font pas face à la caméra. Un changement
   d’équipage remplace leurs textures ; un équipage identique les réutilise.
@@ -99,9 +99,9 @@ verticale).
 ## Armement
 
 Les magasins de chaque engin sont dans sa recette (`magazines`, forme `Magazine` de
-`src/combat/magazines.ts`) : par clé de réserve, la place qui tire, le stock plein et, pour une
+`src/mechanics/magazine/magazine.components.ts`) : par clé de réserve, la place qui tire, le stock plein et, pour une
 mitrailleuse, sa cadence ; pour une arme lourde, un souffle élargi (`blastFactor`) ou une cadence
-ralentie (`intervalFactor`, les bombes du biplan). `src/combat/armament.ts` les lit et répond seul
+ralentie (`intervalFactor`, les bombes du biplan). `src/mechanics/magazine/armament.rules.ts` les lit et répond seul
 à « qui tire quoi » (`canUseWeapon`), au stock (`ammoCapacity`, `fullAmmo`), à la munition de la
 gâchette d'une place (`triggerMagazine`), à la mitrailleuse du pilote (`pilotGunOf`) et à sa
 cadence. Dégâts par type dans [projectiles](projectiles.md).
@@ -128,8 +128,8 @@ Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 - Char : HE et AP partagent le délai du canon ; une réserve vide bascule sur l'autre si
   elle contient un obus entier (`availableShell`). Les trois réserves de MG sont
   indépendantes. Élévation du canon jusqu'à 30° (`crewPosts` de sa recette).
-- Les bouches de tir sont des nœuds des modèles (`src/vehicles/vehicle-anchors.ts`,
-  `src/combat/muzzle.ts`) : tirs locaux et distants partent de la bouche affichée ; le Spitfire
+- Les bouches de tir sont des nœuds des modèles (`src/mechanics/vehicle/vehicle-anchors.data.ts`,
+  `src/mechanics/machine-gun/muzzle.view.ts`) : tirs locaux et distants partent de la bouche affichée ; le Spitfire
   garde ses six origines de salve.
 - Les niveaux fractionnaires de munitions sont conservés ; tirer exige une munition
   entière. Recharge : [logistique](logistics-contracts.md).
@@ -152,8 +152,8 @@ Castor à portée les recharge automatiquement, contre paiement. Chaque poste a 
 - Azimut libre, élévation de +5° à +90° (`FLAK.minPitch`, `flakPitchAllowed`). Deux
   articulations séparées (lacet, tourillon) ; boucliers et plateaux suivent l'azimut.
 - **Flak léger** : distance de fusée de 100 à 1 200 m de référence (`fuseRange`,
-  `src/combat/combat.ts`). Maj/Ctrl maintenus la balaient en continu (`FUSE_RATE`,
-  `src/combat/equipment-controls.ts`) ; molette, crochets et boutons la changent par pas de
+  `src/mechanics/heavy-gun/blast.rules.ts`). Maj/Ctrl maintenus la balaient en continu (`FUSE_RATE`,
+  `src/mechanics/heavy-gun/fuse.input.ts`) ; molette, crochets et boutons la changent par pas de
   25 m. Un contact direct inflige 200 ; un contact avec le décor avant la distance de
   sécurité est inerte (`shellImpact`). L'éclat est occulté par le mobilier et blesse
   alliés et coques.
@@ -166,12 +166,12 @@ Le canon anti-matériel construit depuis le Castor (sa recette,
 
 ## Vérifier
 
-- `src/vehicles/ecs-vehicles.test.mjs`, `src/vehicles/client/fleet-view.test.mjs` : engins
+- `src/vehicles/ecs-vehicles.test.mjs`, `src/mechanics/vehicle/client/fleet.view.test.mjs` : engins
   du monde ECS et leur vue.
-- `src/vehicles/server/ecs-host.test.mjs`, `src/app/server/plane-server.test.mjs` : engins
+- `src/mechanics/vehicle/server/parked-vehicles.system.test.mjs`, `src/app/server/plane-server.test.mjs` : engins
   laissés au serveur.
 - `src/app/server/heavy-impact.test.mjs` : armes lourdes.
-- `src/combat/armament.test.mjs` : magasins de chaque engin, places qui les tirent.
+- `src/mechanics/magazine/armament.rules.test.mjs` : magasins de chaque engin, places qui les tirent.
 - `src/app/server/udp-native.test.mjs` : armes et postes entre deux vrais pairs UDP.
 
 Ces contrôles ne prouvent ni le ressenti du pilotage, ni le rendu WebGL, ni une partie WAN.

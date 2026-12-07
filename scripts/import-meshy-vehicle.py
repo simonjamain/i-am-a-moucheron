@@ -11,7 +11,7 @@ Every source triangle and UV is kept; only the texture is resized. Geometry is
 stored in each node's local frame (guns aligned on -Z, as aimGun expects), and
 anchors (muzzles, weapon origins) are exported in their node's frame. The
 numbers the physics shares with the model (gun pivots, barrel lengths, trailer
-hitch and hulls, helicopter weapon origins) go to src/vehicles/vehicle-anchors.ts.
+hitch and hulls, helicopter weapon origins) go to src/mechanics/vehicle/vehicle-anchors.data.ts.
 """
 import base64
 import hashlib
@@ -26,7 +26,7 @@ import trimesh
 from PIL import Image
 from trimesh.graph import connected_components
 
-ANCHORS_FILE = Path('src/vehicles/vehicle-anchors.ts')
+ANCHORS_FILE = Path('src/mechanics/vehicle/vehicle-anchors.data.ts')
 
 
 # ---------------------------------------------------------------- loading

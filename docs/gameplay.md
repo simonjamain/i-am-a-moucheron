@@ -2,7 +2,7 @@
 
 Vue d’ensemble des règles et du parcours joueur. Chaque section renvoie à la
 référence détaillée de son sujet ; les touches sont dans [commandes](controls.md).
-Valeurs par défaut de la room : `src/common/balance.ts` ; catalogue et prix : `src/economy/equipment.ts`.
+Valeurs par défaut de la room : `src/common/balance.ts` ; catalogue et prix : `src/mechanics/shop/shop.rules.ts`.
 
 ## Principe
 
@@ -22,13 +22,13 @@ mesure 5,4 mm). Durées et vitesses angulaires ne sont pas mises à l’échelle
 ## Accueil et noms
 
 L’accueil montre le titre **I am a moucheron**, les champs pseudo et code de room,
-un sélecteur de **personnage** (huit modèles de `src/characters/character-appearances.ts`,
+un sélecteur de **personnage** (huit modèles de `src/mechanics/appearance/appearance.rules.ts`,
 mémorisés dans le navigateur et visibles par tous) et « Rejoindre la base ». Le
 numéro de version, en haut à gauche, ouvre les [Nouveautés](changelog.md). Le
 lien d’invitation est l’adresse avec `?room=`. Le [plan du bureau](office-layouts.md)
 est choisi à la création de la room. Le son démarre à la première interaction.
 
-Noms affichés en jeu (recettes de `src/elements/vehicles/`, `src/elements/defenses/`, `src/economy/equipment.ts`) :
+Noms affichés en jeu (recettes de `src/elements/vehicles/`, `src/elements/defenses/`, `src/mechanics/shop/shop.rules.ts`) :
 **Chasseur biplan**, **Bombardier biplan**, **Chasseur léger**, **Bombardier moyen**,
 **Stuka d’attaque au sol**, **Spitfire**, **Hélicoptère d’attaque au sol**, **Castor
 volant**, **Char moyen**, **Castor**, **Anti-air mobile**, **Flak léger**, **DCA haute
@@ -51,11 +51,11 @@ pas en jeu.
    (place libre) ou échange signé par les deux occupants
    ([échanges de poste](combat-worlds.md#échanges-de-poste)).
 4. **Sortir** (F) : à l’arrêt au sol, le joueur apparaît à la portière, contre la
-   coque à hauteur de son siège (`doorOffset`, `EXIT_LIFT`, `src/vehicles/fleet.ts`) ; si la
+   coque à hauteur de son siège (`doorOffset`, `EXIT_LIFT`, `src/catalog/vehicles.ts`) ; si la
    place est prise (objet du décor, bord du bureau), sur l’emplacement libre le plus
-   proche hors de la coque (`exitSpot`, `src/player/exit-spot.ts`). En mouvement ou en vol, à
+   proche hors de la coque (`exitSpot`, `src/mechanics/seating/exit-spot.rules.ts`). En mouvement ou en vol, à
    la position de l’engin avec sa vitesse, en chute libre. Un engin quitté par son
-   pilote passe au serveur, gaz coupés et freins serrés, jusqu’au repos (`src/vehicles/server/ecs-host.ts`) : aucun pilote automatique.
+   pilote passe au serveur, gaz coupés et freins serrés, jusqu’au repos (`src/mechanics/vehicle/server/parked-vehicles.system.ts`) : aucun pilote automatique.
 5. **Acheter et poser** depuis l’atelier (P) ; emprunter au banquier (N).
 6. **Mourir** : passage au purgatoire, file de Saint Pierre, trois papiers, puis
    retour au départ ou au lit choisi.
@@ -65,14 +65,14 @@ pas en jeu.
 Avant chaque vague, le serveur annonce entrées, horaires et puissance des groupes.
 La fenêtre **Vague** (bandeau ou Tab) montre la frise des arrivées (repères **S** sol
 et **A** air), la piste de phéromones du trajet terrestre et les nuages colorés des
-couloirs aériens (`src/creatures/pheromone-trail.ts`) ; **Lancer la vague maintenant** est
+couloirs aériens (`src/mechanics/ground-walk/pheromone-trail.view.ts`) ; **Lancer la vague maintenant** est
 ouvert à tous pendant la préparation. Budget en puissance, composition et calendrier :
 [progression](progression.md). La poubelle a 20 PV : chaque ennemi qui l’atteint
 ajoute sa puissance à l’infestation et la partie est perdue à 20. Espèces :
 [bestiaire](enemy-bestiary.md) et [visibilité](enemy-bestiary.md#lisibilité-et-retours-visuels).
 
 Les volants partent de quatre aérations par deux couloirs à altitudes différentes,
-sous le plafond de nuages du bureau (`src/waves/routes.ts`). Les terrestres sortent de
+sous le plafond de nuages du bureau (`src/mechanics/waves/routes.rules.ts`). Les terrestres sortent de
 trous et marchent vers la poubelle (voir [navigation terrestre](#navigation-terrestre)).
 
 ## Engins
@@ -107,9 +107,9 @@ et se posent si vitesse, descente et attitude le permettent. Détails :
 ## Achats et pose
 
 L’atelier (P) range ses cartes en trois colonnes, Aéronefs, Véhicules au sol et
-Installations, du moins cher au plus cher (`src/economy/shop-catalog.ts`, colonne
+Installations, du moins cher au plus cher (`src/mechanics/shop/shop-catalog.rules.ts`, colonne
 « Autres » pour un article non classé). Chaque carte affiche une vignette rendue
-depuis le vrai modèle (`src/economy/client/shop-thumbs.ts`), le nom et le prix. Un clic ouvre le
+depuis le vrai modèle (`src/catalog/client/shop-thumbs.ts`), le nom et le prix. Un clic ouvre le
 bon de commande ; signé, il est payé par la caisse commune puis ouvre l’aperçu de
 pose. Prix et paliers : [revenus et prix](progression.md#revenus-et-prix) ; règles des
 bons, remboursements et pose : [économie](economy.md).
@@ -118,7 +118,7 @@ L’aperçu montre le vrai modèle transparent, rouge si la pose est refusée ; 
 navigateur juge support, hauteur libre, proximité et chevauchements, le serveur
 fait confiance au joueur ([confiance](trust-model.md)). Une visée
 hors de portée place l’aperçu à 97 % de la portée sur la première surface sous la
-caméra (`reachClampedPlacement`, `src/defenses/placement-aim.ts` ;
+caméra (`reachClampedPlacement`, `src/mechanics/builder/placement-aim.rules.ts` ;
 `PLACEMENT_PREVIEW_FRACTION`) : un clic pose ce que l’aperçu montre. Les véhicules
 font face au personnage. Un achat commandé depuis un appareil descend dans un
 [colis parachuté](logistics-contracts.md#colis-parachutés).
@@ -137,10 +137,10 @@ Sans radar, la carte ne montre aucun ennemi ; chaque radar révèle un cylindre 
 
 Les projectiles subissent gravité et traînée ; le tir allié blesse. Les joueurs
 ont 100 PV, restaurés à chaque retour. Un insecte touché projette une gerbe de
-gouttes rouges (`src/creatures/blood-effects.ts`, 240 particules au plus), tué il tombe et
-s’estompe. Un avion endommagé fume dès 15 % de dégâts (`src/vehicles/engine-smoke.ts`) sans
+gouttes rouges (`src/mechanics/insect-hits/blood-effects.view.ts`, 240 particules au plus), tué il tombe et
+s’estompe. Un avion endommagé fume dès 15 % de dégâts (`src/mechanics/durability/engine-smoke.view.ts`) sans
 perdre en pilotage. Une coque qui percute un insecte perd 5 % des PV restants de
-celui-ci, une fois par contact (`src/vehicles/vehicle-care.ts`). Voir
+celui-ci, une fois par contact (`src/mechanics/supply-point/vehicle-care.rules.ts`). Voir
 [combat et mondes](combat-worlds.md), [armement](scale-fleet-weapons.md),
 [projectiles](projectiles.md) et [collisions](collisions.md).
 
@@ -201,12 +201,12 @@ Le serveur simule chaque insecte terrestre. Une grille de 5 cm (`GROUND_CELL`,
 barricades ; elle est reconstruite à chaque changement de `navigationRevision`.
 L’insecte vise le point le plus lointain encore visible en ligne droite sur la
 descente du champ ; `smoothRoute` enchaîne les mêmes points pour la piste de la
-fenêtre de vague, et la route nominale (`enemyRoute`, `src/waves/routes.ts`) en déduit
+fenêtre de vague, et la route nominale (`enemyRoute`, `src/mechanics/waves/routes.rules.ts`) en déduit
 la durée du trajet. Un brouillon de barricade montre le détour ; sans chemin,
 l’aperçu affiche « Passage fermé » et cafards, araignées et rats attaquent la
 barricade la plus proche.
 
-`src/creatures/ground-crowd.ts` sépare les individus par sous-pas de 50 ms au plus : espace
+`src/mechanics/ground-walk/ground-crowd.rules.ts` sépare les individus par sous-pas de 50 ms au plus : espace
 personnel souple proportionnel à la taille, ralentissement derrière un voisin,
 contournement, sans pousser à travers mobilier ou défenses ; la vitesse reste
 celle du [bestiaire](enemy-bestiary.md). Sucre et ruban gardent leurs pauses.
@@ -214,16 +214,16 @@ celle du [bestiaire](enemy-bestiary.md). Sucre et ruban gardent leurs pauses.
 ## Castor et Castor volant
 
 **Castor** : camion à six roues sur [physique Rapier](physics-engine.md), MG légère,
-soutien 50 cm. **V** bascule la vue de dessus (`src/vehicles/castor-top-view.ts`) : nord en
+soutien 50 cm. **V** bascule la vue de dessus (`src/elements/vehicles/castor/castor-top-view.view.ts`) : nord en
 haut, viseur au sol à la souris pour construire et tirer, molette pour la hauteur.
-Les roues suivent la vitesse du sol de leur côté (`src/vehicles/castor-wheels.ts`). Modèle :
+Les roues suivent la vitesse du sol de leur côté (`src/mechanics/wheels/wheel-kinematics.rules.ts`). Modèle :
 [flotte Meshy](models.md#castor-volant), briques : [pipeline d’assets](asset-pipeline.md).
 
 **Castor volant** : hélicoptère logistique à rotors en tandem, sans arme, 200 PV,
 pilotage de l’hélicoptère d’attaque ([physique](heli-physics.md)). Tous les occupants
 ouvrent la roue et **larguent** sucre, ruban (10 cm, `AIRDROP_TAPE`), tourelle ou
 canon, à la verticale de l’appareil et selon son cap (`AIRDROP_KINDS`,
-`src/economy/airdrop.ts`) ; l’objet tombe à 1/3 m/s et se construit sur la première surface
+`src/mechanics/delivery/airdrop.rules.ts`) ; l’objet tombe à 1/3 m/s et se construit sur la première surface
 rencontrée, prix remboursé si la place a été prise. **V** donne à chaque occupant la
 vue verticale du point de largage.
 

@@ -2,7 +2,7 @@ import { M1_DATA } from './light-fighter.data.ts';
 import { buildMeshyRig } from '../../../../engine/render/meshy-rig.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
-import { rigWheels } from '../../../../vehicles/aircraft-wheels.ts';
+import { rigWheels } from '../../../../mechanics/flight/aircraft-wheels.view.ts';
 
 // Remodelled M1 light fighter: propeller and the two sculpted nose machine
 // guns as muzzles. Damage shows as engine smoke, so the wing is not separate.

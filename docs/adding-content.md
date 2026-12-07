@@ -10,27 +10,27 @@ Pour un modèle Meshy, suivre d'abord [le pipeline d'assets](asset-pipeline.md).
 Domaine partagé (serveur et client) :
 
 1. Recette `src/elements/creatures/<espèce>/<espèce>.recipe.ts`, inscrite dans
-   `SPECIES_RECIPES` (`src/creatures/species.ts`) sous sa clé de type :
+   `SPECIES_RECIPES` (`src/catalog/species.ts`) sous sa clé de type :
    - `species` : `name`, `hp`, `size`, `speedMps`, `color`, `ground` pour un marcheur,
      `offspringOnly` pour une progéniture, `onDeath` pour une ponte, `powerFactor` en
      correction rare ; la puissance est calculée, jamais saisie
      ([équilibrage](progression.md#unité-commune)) ;
    - `walker` pour un marcheur : gabarit (`body`), dégâts contre une barricade
      (`attackDamage`), files côte à côte (`lanes`).
-2. `src/waves/waves.ts` — vague d'apparition dans `ENEMY_UNLOCK_WAVE` (ordre des clés = ordre
+2. `src/mechanics/waves/waves.rules.ts` — vague d'apparition dans `ENEMY_UNLOCK_WAVE` (ordre des clés = ordre
    de tirage) ; coût du directeur historique dans `LEGACY_COST`. `EnemyType` est dérivé des
    clés de `SPECIES_RECIPES` (réexporté par `src/common/types.ts`) : rien à recopier. Lancer `npm run typecheck` et compléter
    chaque table `Record<EnemyType, …>` que `tsc` signale.
 3. `src/common/scale.ts` — facteur de taille dans `ENEMY_SIZE_FACTORS` (rendu et collisions).
-4. `src/waves/server/wave-preparation.ts` — taille de meute dans `PACKS` (espèce tirée).
+4. `src/mechanics/waves/server/wave-preparation.rules.ts` — taille de meute dans `PACKS` (espèce tirée).
 
 Rendu et interface :
 
 5. Modèle : `src/elements/creatures/<espèce>/client/<espèce>.view.ts` (+ `<espèce>.data.ts`
    généré), puis entrée dans
-   `WALKERS` (`src/creatures/client/walker-batch.ts`) ou `FLYERS` (`src/creatures/client/flyer-batch.ts`).
-6. `src/waves/wave-forecast-scene.ts` — symbole dans `speciesSymbols` ;
-   `src/waves/debug-enemies.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
+   `WALKERS` (`src/catalog/client/walker-batch.ts`) ou `FLYERS` (`src/catalog/client/flyer-batch.ts`).
+6. `src/mechanics/waves/wave-forecast.view.ts` — symbole dans `speciesSymbols` ;
+   `src/mechanics/waves/debug-enemies.rules.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
 7. Vérifier les cas particuliers par nom d'espèce : `grep -n "'midge'\|'spiderling'" src server`.
 8. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
 
@@ -39,7 +39,7 @@ Rendu et interface :
 Les règles de véhicule sont encore réparties par type (`type === 'flaktruck'`) ;
 la garde vérifie les tables, pas les cas particuliers. Partir d'un véhicule
 proche et chercher son identifiant : `grep -rn "'castor'" src server`.
-`VehicleType` (`src/vehicles/fleet.ts`) est dérivé des clés de `VEHICLES` : une table
+`VehicleType` (`src/catalog/vehicles.ts`) est dérivé des clés de `VEHICLES` : une table
 TypeScript `Record<VehicleType, …>` signale donc à `tsc` chaque entrée manquante,
 sans liste de types à recopier ailleurs.
 
@@ -47,21 +47,21 @@ sans liste de types à recopier ailleurs.
    dimensions, vol ou roulage, échelle, place de stationnement, magasins, postes d'équipage,
    caméra de poursuite ; champs décrits par
    `VehicleProfile`, vérifiés par `satisfies`), inscrite dans `VEHICLES`
-   (`src/vehicles/fleet.ts`). Un nouveau poste s'ajoute à `SeatName` et `SEAT_NAMES`.
-2. `src/economy/equipment.ts` — article `SHOP` de `kind: 'vehicle'` (prix, description ; forme
+   (`src/catalog/vehicles.ts`). Un nouveau poste s'ajoute à `SeatName` et `SEAT_NAMES`.
+2. `src/mechanics/shop/shop.rules.ts` — article `SHOP` de `kind: 'vehicle'` (prix, description ; forme
    `ShopItem` vérifiée par `satisfies`, clés exportées en `ShopKey`).
-3. `src/economy/shop-catalog.ts` — colonne dans `SHOP_CATEGORIES`.
-4. `src/economy/client/contracts.ts` — contrats d'embarquement de chaque siège (`contractKey`,
+3. `src/mechanics/shop/shop-catalog.rules.ts` — colonne dans `SHOP_CATEGORIES`.
+4. `src/mechanics/paperwork/client/contracts.rules.ts` — contrats d'embarquement de chaque siège (`contractKey`,
    tableau des rôles pour les sièges spécifiques).
 5. Armes et réserves : magasins de l'engin dans sa recette (`magazines`, que le typage rend
-   obligatoire ; constructeurs dans `src/combat/magazines.ts`) ; `src/combat/armament.ts` (nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
-   `src/combat/ordnance.ts`.
+   obligatoire ; constructeurs dans `src/mechanics/magazine/magazine.components.ts`) ; `src/mechanics/magazine/armament.rules.ts` (nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
+   `src/mechanics/heavy-gun/ordnance.components.ts`.
 6. Rendu et HUD : le modèle dans `src/elements/vehicles/<engin>/client/<engin>.view.ts`,
-   ses données Meshy à côté (`<engin>.data.ts`), inscrit dans `src/vehicles/client/vehicle-models.ts`,
-   `src/vehicles/client/equipment-panels.ts` (panneau d'équipement) et
-   `src/vehicles/client/control-hints.ts` (aide des commandes), tous deux obligatoires par le
-   typage, `src/economy/client/shop-thumbs.ts` ;
-   postes visables de chaque siège dans `src/vehicles/seat-posts.ts` (un poste par siège).
-7. Autorité : la méthode de domaine du serveur (`src/combat/server/combat-methods.ts`,
+   ses données Meshy à côté (`<engin>.data.ts`), inscrit dans `src/catalog/client/vehicle-models.ts`,
+   `src/mechanics/seating/client/equipment-panels.hud.ts` (panneau d'équipement) et
+   `src/mechanics/seating/client/control-hints.hud.ts` (aide des commandes), tous deux obligatoires par le
+   typage, `src/catalog/client/shop-thumbs.ts` ;
+   postes visables de chaque siège dans `src/mechanics/seating/seat-posts.rules.ts` (un poste par siège).
+7. Autorité : la commande du serveur (`src/mechanics/projectile/server/combat.commands.ts`,
    `src/defenses/server/ground-methods.ts`) pour toute arme lourde ou règle simulée au serveur.
 8. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

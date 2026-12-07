@@ -1,7 +1,7 @@
-// Measures the aircraft models for the physics (src/vehicles/plane-physics.ts): where the main
+// Measures the aircraft models for the physics (src/mechanics/flight/plane.physics.ts): where the main
 // wheels are, where the tail rests on the ground, and a box around each part of the
 // airframe, all in model units (x to the right, y up, the nose towards -z). Writes
-// src/vehicles/aircraft-geometry.ts. The biplane fighter keeps its hand-fitted values (checked by
+// src/mechanics/flight/aircraft-geometry.data.ts. The biplane fighter keeps its hand-fitted values (checked by
 // the user in flight); the others are measured on the mesh islands.
 //
 //   node scripts/measure-aircraft.mjs [--dry-run]
@@ -169,5 +169,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     'export const AIRCRAFT_GEOMETRY: Readonly<Record<string, AircraftGeometry>> = ' +
     JSON.stringify(out, null, 2) +
     ';\n';
-  if (process.argv[2] !== '--dry-run') writeFileSync('src/vehicles/aircraft-geometry.ts', text);
+  if (process.argv[2] !== '--dry-run')
+    writeFileSync('src/mechanics/flight/aircraft-geometry.data.ts', text);
 }

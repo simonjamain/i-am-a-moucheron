@@ -1,58 +1,58 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { createFpsCounter } from '../../engine/render/fps-counter.ts';
 import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
-import type { PurgatoryPost } from '../../purgatory/client/purgatory-frame.ts';
+import type { PurgatoryPost } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';
 import type { VehicleFrame } from '../../vehicles/client/vehicle-frame.ts';
-import type { DeathSequence } from '../../player/client/death-sequence.ts';
-import type { BaseWorld } from '../../office/client/base-world.ts';
-import type { PilotStep } from '../../vehicles/client/pilot-step.ts';
-import type { EnemyFrame } from '../../creatures/client/enemy-frame.ts';
-import type { HeavyWeapons } from '../../combat/client/heavy-weapons.ts';
-import type { PurgatoryFrame } from '../../purgatory/client/purgatory-frame.ts';
-import type { CombatFrame } from '../../combat/client/combat-frame.ts';
-import type { Boarding } from '../../vehicles/client/boarding.ts';
-import type { FireBullet } from '../../combat/client/gunfire.ts';
-import type { TopCursor } from '../../vehicles/castor-top-view.ts';
-import type { PurgatoryScene } from '../../purgatory/client/purgatory-scene.ts';
-import type { CombatEffects } from '../../combat/combat.ts';
-import type { HoldZoom } from '../../combat/equipment-controls.ts';
-import type { GunSalvos } from '../../combat/salvos.ts';
-import type { TracerPool } from '../../combat/tracers.ts';
+import type { DeathSequence } from '../../mechanics/player/client/death-sequence.frame.ts';
+import type { BaseWorld } from '../../mechanics/base/client/base-world.frame.ts';
+import type { PilotStep } from '../../mechanics/vehicle/client/pilot.frame.ts';
+import type { EnemyFrame } from '../../mechanics/swarm/client/enemy.frame.ts';
+import type { HeavyWeapons } from '../../mechanics/heavy-gun/client/heavy-weapons.frame.ts';
+import type { PurgatoryFrame } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';
+import type { CombatFrame } from '../../mechanics/projectile/client/combat.frame.ts';
+import type { Boarding } from '../../mechanics/seating/client/boarding.frame.ts';
+import type { FireBullet } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
+import type { TopCursor } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import type { PurgatoryScene } from '../../world/purgatory/client/purgatory-scene.view.ts';
+import type { CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
+import type { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
+import type { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
+import type { TracerPool } from '../../mechanics/machine-gun/tracers.view.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import type { BloodEffects } from '../../creatures/blood-effects.ts';
-import type { FlyerBatch } from '../../creatures/client/flyer-batch.ts';
-import type { HitEffects } from '../../creatures/insect-hits.ts';
+import type { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';
+import type { FlyerBatch } from '../../catalog/client/flyer-batch.ts';
+import type { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
 import type { MidgeBatch } from '../../elements/creatures/midge/client/midge-batch.view.ts';
-import type { WalkerBatch } from '../../creatures/client/walker-batch.ts';
+import type { WalkerBatch } from '../../catalog/client/walker-batch.ts';
 import type { GroundDefenseUI } from '../../defenses/client/ground-defense-ui.ts';
-import type { ServiceZones } from '../../economy/service-zones.ts';
+import type { ServiceZones } from '../../mechanics/supply-point/service-zones.view.ts';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
-import type { AirRibbons } from '../../vehicles/air-ribbons.ts';
-import type { CrashEffects } from '../../vehicles/crash-effects.ts';
-import type { EngineSmoke } from '../../vehicles/engine-smoke.ts';
-import type { SelectionOutline } from '../../vehicles/post-highlight.ts';
-import type { WaveForecastScene } from '../../waves/wave-forecast-scene.ts';
-import type { LocalPlayer } from '../../player/local-player.ts';
+import type { AirRibbons } from '../../mechanics/flight/air-ribbons.view.ts';
+import type { CrashEffects } from '../../mechanics/durability/crash-effects.view.ts';
+import type { EngineSmoke } from '../../mechanics/durability/engine-smoke.view.ts';
+import type { SelectionOutline } from '../../mechanics/seating/post-highlight.view.ts';
+import type { WaveForecastScene } from '../../mechanics/waves/wave-forecast.view.ts';
+import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
-import { OFFICE_LAYOUT } from '../../office/layout.ts';
-import { SIGNAL_COLOR } from '../../vehicles/post-highlight.ts';
+import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
+import { SIGNAL_COLOR } from '../../mechanics/seating/post-highlight.view.ts';
 import * as THREE from 'three/webgpu';
-import { VEHICLES } from '../../vehicles/fleet.ts';
-import { animateRadar } from '../../economy/client/station-model.ts';
-import { followMoving } from '../../player/camera-follow.ts';
+import { VEHICLES } from '../../catalog/vehicles.ts';
+import { animateRadar } from '../../catalog/client/service-stations.ts';
+import { followMoving } from '../../mechanics/chase-camera/camera-follow.rules.ts';
 import { formatDistance } from '../../common/units.ts';
 import { formatSpeed } from '../../common/units.ts';
-import { inSky } from '../../office/sky-passage.ts';
-import { mouseCameraRotation } from '../../vehicles/mouse-flight.ts';
-import { passageWhiteness } from '../../office/sky-passage.ts';
-import { spreadDirection } from '../../combat/combat.ts';
-import { topViewGroundPoint } from '../../vehicles/castor-top-view.ts';
-import { topViewPose } from '../../vehicles/castor-top-view.ts';
-import { vehicleMaxHP } from '../../vehicles/fleet.ts';
-import { firesSalvos } from '../../combat/client/vehicle-guns.ts';
-import { chaseCameraOf } from '../../vehicles/client/chase-camera.ts';
+import { inSky } from '../../mechanics/base/sky-passage.rules.ts';
+import { mouseCameraRotation } from '../../mechanics/flight/mouse-flight.rules.ts';
+import { passageWhiteness } from '../../mechanics/base/sky-passage.rules.ts';
+import { spreadDirection } from '../../mechanics/heavy-gun/blast.rules.ts';
+import { topViewGroundPoint } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import { topViewPose } from '../../elements/vehicles/castor/castor-top-view.view.ts';
+import { vehicleMaxHP } from '../../catalog/vehicles.ts';
+import { firesSalvos } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
+import { chaseCameraOf } from '../../mechanics/chase-camera/client/chase-camera.rules.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface FrameContext {
@@ -336,8 +336,8 @@ export function createFrame(ctx: FrameContext) {
     ctx.walkerBatch.flush(ctx.insects);
     ctx.flyerBatch.flush(ctx.insects, now);
     ctx.tracerPool.flush();
-    // One world, one scene (src/office/arena-frame.ts): the camera's altitude chooses whether
-    // the office or Saint Pierre's sky is drawn (src/office/sky-passage.ts).
+    // One world, one scene (src/mechanics/walking/arena-frame.rules.ts): the camera's altitude chooses whether
+    // the office or Saint Pierre's sky is drawn (src/mechanics/base/sky-passage.rules.ts).
     ctx.trackSelfPosition();
     ctx.updateDeathSequence(deltaSeconds);
     const dead = !!ctx.localPlayer.respawnAt && !!ctx.soulBody && !ctx.spectating;
@@ -365,7 +365,7 @@ export function createFrame(ctx: FrameContext) {
       ctx.postSelection.render(ctx.scene, view);
     }
     ctx.appearancePicker.draw(ctx.renderer, deltaSeconds);
-    // Outline of the aimed post, over the office frame only (src/vehicles/post-highlight.ts).
+    // Outline of the aimed post, over the office frame only (src/mechanics/seating/post-highlight.view.ts).
     if (!ctx.spectating && !ctx.localPlayer.respawnAt)
       ctx.postSelection.render(ctx.scene, ctx.camera);
     fpsCounter.draw(ctx.renderer, deltaSeconds);

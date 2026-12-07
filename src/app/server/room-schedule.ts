@@ -1,24 +1,35 @@
 // A room's ECS world on the server and the order of its step (Game.advance): one place to read
 // it. Each system is `(world, deltaSeconds, { game, room, now })`; the domain methods and systems
 // it calls live in src/<domain>/server/. See docs/ecs.md.
-import { stationOf } from '../../economy/server/stations.ts';
-import { leaveQueue } from '../../purgatory/server/souls.ts';
-import { escapedEnemies } from '../../creatures/server/ground-walk.ts';
-import { isFortification } from '../../defenses/ground-fortifications.ts';
+import { stationOf } from '../../mechanics/station/server/stations.entities.ts';
+import { leaveQueue } from '../../mechanics/purgatory-queue/server/souls.entities.ts';
+import { escapedEnemies } from '../../mechanics/ground-walk/server/ground-walk.entities.ts';
+import { isFortification } from '../../catalog/fortifications.ts';
 import { money } from '../../common/balance.ts';
-import { settleLoans } from '../../economy/bank.ts';
+import { settleLoans } from '../../mechanics/bank/bank.rules.ts';
 import { PRESENCE_MS, RESUME_MS } from './game.ts';
 import type { Game } from './game.ts';
 import type { RoomTick } from '../../common/server/room.ts';
 import { Schedule, type System } from '../../engine/ecs/ecs.ts';
-import { isOpenRequest } from '../../vehicles/server/seat-requests.ts';
-import { fireTurrets, landGroundDrops } from '../../defenses/server/structures.ts';
-import { walkGroundCreatures } from '../../creatures/server/ground-walk.ts';
-import { expireOrdnance } from '../../combat/server/ordnance.ts';
-import { hostParked, vehicleContacts } from '../../vehicles/server/vehicle-systems.ts';
-import { landDeliveries } from '../../economy/server/deliveries.ts';
-import { removeVehicle, roomVehicles } from '../../vehicles/server/room-vehicles.ts';
-import { crewOf, playerById, removePlayer, roomPlayers } from '../../player/server/room-players.ts';
+import { isOpenRequest } from '../../mechanics/seating/server/seat-requests.components.ts';
+import {
+  fireTurrets,
+  landGroundDrops,
+} from '../../mechanics/buildable/server/structures.entities.ts';
+import { walkGroundCreatures } from '../../mechanics/ground-walk/server/ground-walk.entities.ts';
+import { expireOrdnance } from '../../mechanics/heavy-gun/server/ordnance.entities.ts';
+import { hostParked, vehicleContacts } from '../../mechanics/vehicle/server/vehicle.system.ts';
+import { landDeliveries } from '../../mechanics/delivery/server/deliveries.entities.ts';
+import {
+  removeVehicle,
+  roomVehicles,
+} from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import {
+  crewOf,
+  playerById,
+  removePlayer,
+  roomPlayers,
+} from '../../mechanics/player/server/room-players.entities.ts';
 
 /** What the room's own systems read: the whole game. */
 type RoomSystem = System<RoomTick<Game>>;

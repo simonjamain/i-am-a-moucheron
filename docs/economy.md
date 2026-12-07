@@ -15,7 +15,7 @@ l’état `gone` garantit le crédit unique. Sans joueur au purgatoire, le serve
 lui-même la file ([file](purgatory-queue.md)).
 
 Le son des gains suit le compteur `rewardCount` (dollars entiers gagnés), distinct du
-solde dépensable. `RewardQueue` (`src/economy/rewards.ts`) prend une base au chargement, ignore
+solde dépensable. `RewardQueue` (`src/mechanics/bank/rewards.rules.ts`) prend une base au chargement, ignore
 les compteurs qui reculent et joue une note de machine à sous par dollar, espacées de
 290 ms, sans superposition.
 
@@ -38,7 +38,7 @@ débité une seule fois quel que soit le poste signataire et hors limite de 24.
 
 ## Poser
 
-`supportedPlacement` (`src/economy/equipment.ts`) juge la pose dans le navigateur (aperçu vert ou
+`supportedPlacement` (`src/mechanics/shop/shop.rules.ts`) juge la pose dans le navigateur (aperçu vert ou
 rouge) : appui de toute l’emprise, hauteur libre, à portée (`PLACEMENT_REACH`, 9 m de
 référence) d’un marcheur vivant au sol, à l’écart des appareils garés et des autres
 installations. Les solides viennent du plan actif ([plans](office-layouts.md)), interrogés
@@ -54,7 +54,7 @@ réserve une emprise. Rien ne se pose dans le ciel du purgatoire
 
 ## Service payant
 
-`advancePaidService()` (`src/economy/paid-service.ts`) tourne sur le serveur une fois par seconde
+`advancePaidService()` (`src/mechanics/supply-point/paid-service.rules.ts`) tourne sur le serveur une fois par seconde
 de temps de room. Sources : la station gratuite « Ravitaillement Alpha »
 (`initialStation`, conservée après remise à zéro), les stations achetées et les Castor
 vivants (terrestre et volant), chacun dans une sphère de **0,50 m réel**
@@ -116,10 +116,10 @@ traitement serveur ; signatures, limites et règles de pose restent appliquées.
 
 ## Vérifier
 
-- `src/economy/paid-service.test.mjs` : sources, tarifs, partage équitable, caisse vide.
-- `src/economy/seat-contracts.test.mjs` : séquence sonore des gains (`RewardQueue`).
-- `src/defenses/ground-sentry.test.mjs` : tourelle automatique, prix, tirs finis, service payé.
-- `src/economy/castor-repair.test.mjs` : réparation des barricades et tourelles.
-- `src/economy/server/deliveries.test.mjs` : colis largués, chute et livraison.
-- `src/defenses/ground-defense-state.test.mjs`, `src/defenses/server/structures.test.mjs` :
+- `src/mechanics/supply-point/paid-service.rules.test.mjs` : sources, tarifs, partage équitable, caisse vide.
+- `src/mechanics/paperwork/client/seat-contracts.test.mjs` : séquence sonore des gains (`RewardQueue`).
+- `src/catalog/turrets.test.mjs` : tourelle automatique, prix, tirs finis, service payé.
+- `src/mechanics/supply-point/paid-service-repair.test.mjs` : réparation des barricades et tourelles.
+- `src/mechanics/delivery/server/deliveries.entities.test.mjs` : colis largués, chute et livraison.
+- `src/defenses/ground-defense-state.test.mjs`, `src/mechanics/buildable/server/structures.entities.test.mjs` :
   coût et effet d’un ordre de construction, défenses de la salle.

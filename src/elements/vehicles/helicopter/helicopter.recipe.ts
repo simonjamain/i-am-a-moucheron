@@ -1,8 +1,8 @@
-import { HELI } from '../../../vehicles/helicopter.ts';
-import { machineGun } from '../../../combat/magazines.ts';
+import { HELI } from '../../../mechanics/rotor/helicopter.rules.ts';
+import { machineGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import { REFERENCE_AIRFRAME } from '../../../vehicles/reference-airframe.ts';
-import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
+import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 export const HELICOPTER = {
   ...REFERENCE_AIRFRAME,

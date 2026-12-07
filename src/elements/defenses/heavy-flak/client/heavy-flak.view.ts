@@ -1,7 +1,7 @@
 import HEAVY_FLAK_DATA from './heavy-flak.data.ts';
 import { MAP } from '../../../../common/scale.ts';
-import { buildFlakModel } from '../../../../defenses/client/flak-model.ts';
-import type { FlakPlacement } from '../../../../defenses/client/flak-model.ts';
+import { buildFlakModel } from '../../../../mechanics/manned-gun/client/flak.view.ts';
+import type { FlakPlacement } from '../../../../mechanics/manned-gun/client/flak.view.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three, Vec3 } from '../../../../common/types.ts';
 

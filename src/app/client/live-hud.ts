@@ -1,12 +1,12 @@
 import { MAP } from '../../common/scale.ts';
 import { formatDistance } from '../../common/units.ts';
-import { vehicleMaxHP } from '../../vehicles/fleet.ts';
+import { vehicleMaxHP } from '../../catalog/vehicles.ts';
 import {
   BUILD,
   GROUND_EXIT,
   vehicleHints,
   type HintItem,
-} from '../../vehicles/client/control-hints.ts';
+} from '../../mechanics/seating/client/control-hints.hud.ts';
 
 /** Ammunition stocks read by the HUD (absent kinds are not carried). */
 export interface HudAmmo {

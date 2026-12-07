@@ -1,13 +1,21 @@
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
-import { IMPACT_GRACE_MS } from '../../combat/server/ordnance.ts';
-import { HEAVY } from '../../combat/armament.ts';
-import { debugSwarmRoster } from '../../waves/waves.ts';
-import { inFlight, land, launch, launchOf } from '../../combat/server/ordnance.ts';
-import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
-import { applyGroundChange, registerFortification } from '../../defenses/server/structures.ts';
-import { playerById, roomPlayers } from '../../player/server/room-players.ts';
+import { IMPACT_GRACE_MS } from '../../mechanics/heavy-gun/server/ordnance.entities.ts';
+import { HEAVY } from '../../mechanics/magazine/armament.rules.ts';
+import { debugSwarmRoster } from '../../mechanics/waves/waves.rules.ts';
+import {
+  inFlight,
+  land,
+  launch,
+  launchOf,
+} from '../../mechanics/heavy-gun/server/ordnance.entities.ts';
+import { roomVehicles } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import {
+  applyGroundChange,
+  registerFortification,
+} from '../../mechanics/buildable/server/structures.entities.ts';
+import { playerById, roomPlayers } from '../../mechanics/player/server/room-players.entities.ts';
 
 // Heavy weapons are simulated by their shooter; the server records launches,
 // applies the shooter's impact report once, capped by the launch's power.

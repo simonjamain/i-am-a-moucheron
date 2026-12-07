@@ -1,7 +1,7 @@
-import { supportedPlacement } from '../../economy/equipment.ts';
-import { LAYOUTS, layoutSolids } from '../../office/layouts.ts';
+import { supportedPlacement } from '../../mechanics/shop/shop.rules.ts';
+import { LAYOUTS, layoutSolids } from '../../world/office/office-layouts.rules.ts';
 import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
-import { OFFICE_LAYOUT } from '../../office/layout.ts';
+import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import assert from 'node:assert/strict';
 import { PeerConnection, cleanup } from 'node-datachannel';
 import { createGameServer } from './index.js';
@@ -14,10 +14,10 @@ import {
   STATE_PUSH_ID,
 } from '../../engine/net/udp-protocol.ts';
 import { solidQuery } from '../../../scripts/solid-harness.mjs';
-import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
-import { unhostVehicle } from '../../vehicles/server/ecs-host.ts';
-import { PlayerSoul, souls } from '../../purgatory/server/souls.ts';
-import { playerById, roomPlayers } from '../../player/server/room-players.ts';
+import { roomVehicles } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import { unhostVehicle } from '../../mechanics/vehicle/server/parked-vehicles.system.ts';
+import { PlayerSoul, souls } from '../../mechanics/purgatory-queue/server/souls.entities.ts';
+import { playerById, roomPlayers } from '../../mechanics/player/server/room-players.entities.ts';
 
 const app = createGameServer({
   portBegin: 22000,

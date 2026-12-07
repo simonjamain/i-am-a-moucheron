@@ -185,7 +185,7 @@ export class PhysicsWorld {
   }
 
   /**
-   * Uses the props' real triangles (office-collision.ts) instead of their boxes:
+   * Uses the props' real triangles (office-collision.physics.ts) instead of their boxes:
    * copies the decor's trimesh colliders into this world, once per decor.
    */
   useDecor(decor: { addTo(world: World): RapierCollider[] } | null | undefined): void {

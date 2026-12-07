@@ -24,7 +24,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 
 ## Serveur
 
-- **Contacts véhicule–ennemi.** `contactFrames` (`src/vehicles/server/vehicle-systems.ts`) réutilise les positions de
+- **Contacts véhicule–ennemi.** `contactFrames` (`src/mechanics/vehicle/server/vehicle.system.ts`) réutilise les positions de
   la nuée au plus `CONTACT_FRAME_MS` (50 ms) : un calcul de nuée à 20 Hz au plus
   par salle, alors que la salle avance à 30 Hz. Le segment
   parcouru par chaque véhicule reste balayé exactement à chaque appel. Le cache
@@ -38,7 +38,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   pour toute la salle ; à partir de 40 pilotes, un mouvement sur deux est
   relayé, tous sont appliqués ([mouvements](udp-server.md#mouvements)).
 - **Corps à pied.** `Game.base()` (appelé par les commandes à pied) passe les pilotes tels
-  quels à `reconcileBase` (`src/office/base.ts`), qui lit leurs états et n'ajoute ou ne retire
+  quels à `reconcileBase` (`src/mechanics/base/base.rules.ts`), qui lit leurs états et n'ajoute ou ne retire
   que les marcheurs du pont : plus de sérialisation JSON de chaque état à chaque commande (−26 % de temps par instantané à 50 joueurs et 900 ennemis).
 - **Rejeu des réponses.** `GameSession` garde le texte JSON immuable de chaque
   réponse ; `encodeReplyText()` le découpe sans le réanalyser.
@@ -56,7 +56,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 - **Pré-compilation** : `warmShaders` (`src/app/client/client.ts`) dessine une fois chaque
   effet (traceurs instanciés, impacts, sang, flash, explosion) avant la fin de
   l'écran de chargement, pour éviter une compilation au premier tir.
-- **Traceurs instanciés** : sur un rendu GPU, `TracerPool` (`src/combat/tracers.ts`)
+- **Traceurs instanciés** : sur un rendu GPU, `TracerPool` (`src/mechanics/machine-gun/tracers.view.ts`)
   garde les objets de calcul hors de la scène et recopie, une fois par image,
   les matrices du halo et du cœur dans deux lots par calibre (256 traceurs au
   plus). Le rendu logiciel garde des meshes ordinaires. Le tri des halos avec les
@@ -66,7 +66,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 
 ## Nuées
 
-- `src/waves/waves.ts` calcule la position des moucherons directement depuis
+- `src/mechanics/waves/waves.rules.ts` calcule la position des moucherons directement depuis
   identifiant, route et temps (`midgeDisplacement`), sans voisinage de groupe ;
   les autres espèces gardent la grille de voisinage.
 - Les espèces sont dessinées en lots instanciés (`midge-batch.view.ts`,
@@ -75,7 +75,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 
 ## Son des grandes nuées
 
-`swarmAudioGroups()` (`src/sound/client/swarm.ts`) regroupe les insectes vivants
+`swarmAudioGroups()` (`src/mechanics/sound/client/swarm.sound.ts`) regroupe les insectes vivants
 par cellule spatiale de 40 m de référence et retient au plus **5 sources HRTF**
 selon la proximité et la densité. Le niveau croît de façon logarithmique et
 plafonne ; les clés de cellule stables évitent qu'une mort isolée coupe les
@@ -99,7 +99,7 @@ logique du [gestionnaire de voix](audio.md). Aucun message réseau n'est ajouté
   `src/engine/net/render-interpolation.ts` affiche la pose entre les deux derniers pas
   (méthode « Fix Your Timestep ») ; physique, tirs et HUD relisent la pose du pas,
   une téléportation n'est pas interpolée.
-- **Caméra de poursuite** : `followMoving` (`src/player/camera-follow.ts`) résout le
+- **Caméra de poursuite** : `followMoving` (`src/mechanics/chase-camera/camera-follow.rules.ts`) résout le
   suivi pour une cible qui avance : le retard reste `v/k` quelle que soit la
   durée de l'image.
 - **Engins des autres** : `PoseSmoother` (`src/engine/net/pose-smoother.ts`) affiche la cible plus une

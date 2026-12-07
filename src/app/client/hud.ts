@@ -1,7 +1,7 @@
-import { MOBILE_FUSE } from '../../vehicles/mobile-flak.ts';
-import { stationPanel } from '../../defenses/client/station-panels.ts';
-import { vehiclePanel } from '../../vehicles/client/equipment-panels.ts';
-import type { Shell } from '../../combat/armament.ts';
+import { MOBILE_FUSE } from '../../mechanics/turret/mobile-flak.rules.ts';
+import { stationPanel } from '../../mechanics/manned-gun/client/station-panels.hud.ts';
+import { vehiclePanel } from '../../mechanics/seating/client/equipment-panels.hud.ts';
+import type { Shell } from '../../mechanics/magazine/armament.rules.ts';
 
 /** The vehicle fields read by the equipment HUD (a room vehicle or snapshot entry). */
 export interface EquipmentVehicle {

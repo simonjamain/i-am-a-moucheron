@@ -1,39 +1,46 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
 // these methods read of it (`GroundRules`).
 import { isInteger, isRequestToken, type Received } from '../../engine/net/received.ts';
-import { roomPlayers } from '../../player/server/room-players.ts';
+import { roomPlayers } from '../../mechanics/player/server/room-players.entities.ts';
 import type { Room } from '../../common/server/room.ts';
-import type { Pilot } from '../../player/pilot.ts';
-import { FIXED_DCA } from '../fixed-dca.ts';
+import type { Pilot } from '../../mechanics/player/pilot.components.ts';
+import { FIXED_DCA } from '../../catalog/fixed-flak.ts';
 import { heavyDcaMuzzle } from '../../elements/defenses/heavy-flak/heavy-flak.rules.ts';
-import { HEAVY } from '../../combat/armament.ts';
-import { VEHICLES, buildsFrom } from '../../vehicles/fleet.ts';
-import { baseWorld } from '../../office/base.ts';
-import { clampProximity } from '../../vehicles/mobile-flak.ts';
+import { HEAVY } from '../../mechanics/magazine/armament.rules.ts';
+import { VEHICLES, buildsFrom } from '../../catalog/vehicles.ts';
+import { baseWorld } from '../../mechanics/base/base.rules.ts';
+import { clampProximity } from '../../mechanics/turret/mobile-flak.rules.ts';
 import { groundCommand } from '../ground-defense-state.ts';
 import {
   applyGroundChange,
   groundLedger,
   postOfStructure,
   registerFortification,
-} from './structures.ts';
+} from '../../mechanics/buildable/server/structures.entities.ts';
 import {
   RAPID_CREDIT,
   RapidFire,
   retireStation,
   stationAt,
   stationOf,
-} from '../../economy/server/stations.ts';
+} from '../../mechanics/station/server/stations.entities.ts';
 import { Magazine } from '../../common/server/components.ts';
 import type { Entity } from '../../engine/ecs/ecs.ts';
 import { howitzerMuzzle } from '../../elements/defenses/antitank/howitzer.rules.ts';
-import { inSky } from '../../office/sky-passage.ts';
-import { isFortification } from '../ground-fortifications.ts';
+import { inSky } from '../../mechanics/base/sky-passage.rules.ts';
+import { isFortification } from '../../catalog/fortifications.ts';
 import { money } from '../../common/balance.ts';
-import { inFlight, launch, MAX_ORDNANCE } from '../../combat/server/ordnance.ts';
+import {
+  inFlight,
+  launch,
+  MAX_ORDNANCE,
+} from '../../mechanics/heavy-gun/server/ordnance.entities.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
-import { vehicleOf, type RoomVehicle } from '../../vehicles/server/room-vehicles.ts';
-import type { WalkBody } from '../../office/walk-arena.ts';
+import {
+  vehicleOf,
+  type RoomVehicle,
+} from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import type { WalkBody } from '../../mechanics/walking/walk-arena.components.ts';
 import type { GroundTransaction } from '../ground-defense-state.ts';
 
 /** What these methods read of the Game. */

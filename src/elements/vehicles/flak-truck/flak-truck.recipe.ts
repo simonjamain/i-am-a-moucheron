@@ -1,5 +1,5 @@
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import type { VehicleProfile } from '../../../vehicles/fleet.ts';
+import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 
 export const FLAK_TRUCK = {
   name: 'Anti-air mobile',
@@ -7,7 +7,7 @@ export const FLAK_TRUCK = {
   span: 5,
   length: 16,
   // A real truck towing a gun at the model's size (Froude similarity, see
-  // truck-physics.ts) would reach 5.8 m/s of physics (33); doubled for the game: 11.4
+  // flak-truck.physics.ts) would reach 5.8 m/s of physics (33); doubled for the game: 11.4
   // m/s, 66 reference m/s. It was 10 before the physics engine.
   maxSpeed: 66,
   thrust: 3,

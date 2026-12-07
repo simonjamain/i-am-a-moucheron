@@ -7,7 +7,7 @@ atterrissage sur une chaise, pose sur une photocopieuse).
 
 ## Monde du décor
 
-`DecorCollision` (`src/office/office-collision.ts`) crée un monde Rapier par plan, avec
+`DecorCollision` (`src/world/office/office-collision.physics.ts`) crée un monde Rapier par plan, avec
 un collider fixe en triangles (`trimesh`) par objet posé, à sa position et sa
 rotation ; Rapier garde sa propre structure d'accélération. Le monde est à
 l'échelle humaine (`toPhysics`, [physique Rapier](physics-engine.md)) ; les
@@ -24,16 +24,16 @@ requêtes prennent et rendent des mètres du jeu :
 
 Le client construit ce monde dès que Rapier est chargé, puis à chaque changement
 de plan (`office.buildDecor`, `office.decor`). Le serveur en construit un par plan
-et par processus pour les engins sans pilote (`decorFor`, `src/office/server/office-physics.ts`).
+et par processus pour les engins sans pilote (`decorFor`, `src/world/office/server/office.physics.ts`).
 Les boîtes des objets du pack (marquées `decor` par `layoutPieces`) sont ignorées
 dès que le monde du décor existe.
 
-| Modèles                                                                                                            | Forme                                                                     |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Tous par défaut (meubles, objets de bureau, clavier et touches, photocopieuse et sa fente de sortie, ventilateurs) | triangles du modèle                                                       |
-| Piles de feuilles, boules de papier                                                                                | boîtes de `office-props.ts` (beaucoup de petits coins, approximés exprès) |
-| Bouches d'aération, porte, feuille isolée au sol                                                                   | rien : à fleur du mur de la coque, ou à plat                              |
-| Murs de la coque (modules du pack)                                                                                 | boîtes de la coque (`shellSolids`)                                        |
+| Modèles                                                                                                            | Forme                                                                           |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Tous par défaut (meubles, objets de bureau, clavier et touches, photocopieuse et sa fente de sortie, ventilateurs) | triangles du modèle                                                             |
+| Piles de feuilles, boules de papier                                                                                | boîtes de `office-props.rules.ts` (beaucoup de petits coins, approximés exprès) |
+| Bouches d'aération, porte, feuille isolée au sol                                                                   | rien : à fleur du mur de la coque, ou à plat                                    |
+| Murs de la coque (modules du pack)                                                                                 | boîtes de la coque (`shellSolids`)                                              |
 
 ## Ce qui utilise les triangles
 
@@ -49,14 +49,14 @@ dès que le monde du décor existe.
 - **Rayons du client** : impacts des tirs, exposition aux explosions, recul de la caméra,
   visée de l'hélicoptère, visée de la pose (`placementAim`).
 - **Projectiles lourds** : obus, roquettes et missiles avancent par sous-pas de 1/120 s ;
-  `stepHeavy` (`src/combat/heavy-sim.ts`) demande au monde le premier solide rencontré sur chaque
+  `stepHeavy` (`src/mechanics/heavy-gun/heavy-sim.system.ts`) demande au monde le premier solide rencontré sur chaque
   sous-pas (`world.solidSegment`, normale comprise pour le ricochet). Une fusée de
   proximité armée lit la distance au solide le plus proche (`world.solidNearest`) et explose
   quand cette distance, entrée dans le rayon de proximité, recommence à croître ; le point
   d'explosion est alors le passage le plus proche de la course (recherche par
   échantillonnage). L'obstruction d'un souffle est le même segment. Ennemis, joueurs,
   véhicules et postes restent des sphères ou des coques.
-- **Pose d'équipement** : `supportedPlacement` (`src/economy/equipment.ts`) interroge `SolidQuery`.
+- **Pose d'équipement** : `supportedPlacement` (`src/mechanics/shop/shop.rules.ts`) interroge `SolidQuery`.
   `supports` cherche, par rayons vers le bas, une surface plane et horizontale sous le
   centre et les quatre coins de l'emprise (normales au-delà de 0,95, écart de hauteur
   d'au plus 2 mm), boîtes puis triangles du décor, la plus haute d'abord ; `clear`
@@ -76,15 +76,15 @@ dès que le monde du décor existe.
   constructions, triangles du décor). Il glisse le long des murs, monte les marches
   de 0,15 unité d'acteur et reste collé au sol en descendant ; il garde un mince jeu
   de contact (0,005 unité d'acteur) devant un mur. Gravité, saut et parachute restent
-  les règles de `walker-fall.ts` (`src/characters/`).
+  les règles de `walker-fall.rules.ts` (`src/mechanics/walking/`).
 - **Engins Rapier** (avions, hélicoptères, char, camion, Castor) :
   `PhysicsWorld.useDecor` copie les triangles dans le monde de l'engin et en retire
   les boîtes des meubles.
 
 ## Restent sur les boîtes
 
-- Routes des insectes et navigation au sol (`route-navigation.ts`, `ground-defense.ts`,
-  `ground-creatures.ts`) : [insectes et Rapier](insects-rapier.md).
+- Routes des insectes et navigation au sol (`route-navigation.rules.ts`, `ground-defense.ts`,
+  `ground-creatures.rules.ts`) : [insectes et Rapier](insects-rapier.md).
 
 ## Affichage
 
@@ -99,6 +99,6 @@ fer jaune (`MESH_COLLIDER_COLOR`, `src/app/client/debug-tools.ts`), en plus des 
 - `src/engine/physics/swept-broadphase.test.mjs` : phase large par sphère balayée,
   prudente (faux positifs permis, jamais de faux négatif).
 - `src/engine/physics/walker-world.test.mjs` et les tests de physique des engins
-  (`src/vehicles/*-physics.test.mjs`) : marche, roulage, murs et chutes.
+  (`src/elements/vehicles/*/*.physics.test.mjs`, `src/mechanics/*/*.physics.test.mjs`) : marche, roulage, murs et chutes.
 
 Le ressenti en vol sur les triangles reste à juger en partie.

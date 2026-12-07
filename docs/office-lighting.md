@@ -1,7 +1,7 @@
 # Éclairage et ombres du bureau
 
 Lumières, ombres portées et préréglages d'ombre de la salle de jeu. Code :
-`src/office/office-lights.ts` (appelé par `src/office/office.ts`), `src/engine/render/shadow-settings.ts` ;
+`src/world/office/office-lights.view.ts` (appelé par `src/world/office/office.view.ts`), `src/engine/render/shadow-settings.ts` ;
 la lumière est continue, sans paliers.
 
 ## Deux éclairages selon le plan
@@ -19,7 +19,7 @@ Les lampes de bureau (`Desk_Lamp`) s'allument dans tous les plans.
 | Source               | Réglage (`LAMP_LOOK`)                                                                                      | Ombre                                                 |
 | -------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Ventilateur          | cône `#ffcf8f`, intensité 20, demi-angle 1,15 rad, pénombre 0,95, depuis le globe (0,45 m sous l'accroche) | carte 1024², flou PCF 4 texels, **calculée une fois** |
-| Globe du ventilateur | verre de l'atlas émissif dans la couleur du cône (`GLOWING`, `src/office/office-pack.ts`)                  | —                                                     |
+| Globe du ventilateur | verre de l'atlas émissif dans la couleur du cône (`GLOWING`, `src/world/office/office-pack.view.ts`)       | —                                                     |
 | Lampe de bureau      | point `#ffc27a`, 0,8, sous l'abat-jour                                                                     | aucune                                                |
 | Ciel (hémisphère)    | `#f3efe2` / `#6b6a5a`, 0,75                                                                                | —                                                     |
 | Soleil               | `#e6ecfb`, 1,6, presque vertical                                                                           | carte 2048², **objets mobiles seulement**             |
@@ -27,7 +27,7 @@ Les lampes de bureau (`Desk_Lamp`) s'allument dans tous les plans.
 ## Ventilateurs suspendus
 
 - Chaque ventilateur pend à une tige qui monte dans les nuages (`ROD` = 1,2 m,
-  `src/office/office-props.ts`) depuis `FAN_TOP` = 2,34 m (`src/office/layouts.ts`) : pales entre 1,99
+  `src/world/office/office-props.rules.ts`) depuis `FAN_TOP` = 2,34 m (`src/world/office/office-layouts.rules.ts`) : pales entre 1,99
   et 2,04 m, sous la couche de nuages (2,2125 m). Ce sont des **obstacles de pilotage**.
 - Collisions : tige, moyeu et disque balayé par les pales (rayon 0,75 m, approché par un
   carré et une croix), valable aussi pour un ventilateur qui tournerait.
@@ -48,7 +48,7 @@ chaque image.
 
 `SHADOW_PRESETS` (`src/engine/render/shadow-settings.ts`) fixe le filtrage et les intensités du ciel et
 du soleil ; `applyShadowPreset` est appliqué par `src/engine/render/renderer.ts` (filtrage) et
-`src/office/office-lights.ts` (intensités), avec `landing` par défaut :
+`src/world/office/office-lights.view.ts` (intensités), avec `landing` par défaut :
 
 | Préréglage | Filtrage                | Ciel | Soleil |
 | ---------- | ----------------------- | ---: | -----: |
@@ -94,10 +94,10 @@ d'ombre des cônes.
 ## Brouillard spatial et plafond
 
 Le brouillard de distance blanc est léger (`OFFICE_DISTANCE_FOG` = 0,018,
-`src/office/office-fog.ts`). La couche de nuages
+`src/world/office/office-fog.view.ts`). La couche de nuages
 commence à **2,2125 m** (`OFFICE_FOG_START`) et s'épaissit jusqu'au haut des murs,
 **2,7 m** (`OFFICE_CLOUD_TOP`, hauteur des murs du pack de bureau) ; au-delà de
-**3,95 m** (`SKY_FLOOR`, `src/office/sky-passage.ts`), on entre dans le
+**3,95 m** (`SKY_FLOOR`, `src/mechanics/base/sky-passage.rules.ts`), on entre dans le
 [ciel du purgatoire](purgatory-sky.md). La densité
 croît avec la hauteur et les matériaux calculent l'épaisseur traversée par chaque
 rayon : regarder vers le haut depuis le sol révèle la couche. Un voile blanc

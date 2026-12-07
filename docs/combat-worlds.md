@@ -6,15 +6,15 @@ Node applique les règles partagées en RAM ([confiance](trust-model.md)).
 
 ## Dégâts
 
-- PV des espèces : [bestiaire](enemy-bestiary.md) (`ENEMY_TYPES`, `src/waves/waves.ts`). Un
+- PV des espèces : [bestiaire](enemy-bestiary.md) (`ENEMY_TYPES`, `src/mechanics/waves/waves.rules.ts`). Un
   joueur a 100 PV ; les PV d’un véhicule (`vehicleMaxHP`, 100 par défaut) sont
   indépendants des PV personnels et détruire le véhicule tue ses occupants.
-- Dégâts par projectile : `PROJECTILES` (`src/combat/projectiles.ts`) ; la famille `mg`
+- Dégâts par projectile : `PROJECTILES` (`src/mechanics/projectile/projectiles.rules.ts`) ; la famille `mg`
   (chasseurs, hélicoptère, MG supérieure du char) inflige 75, valeur par défaut d’un
   impact déclaré sans montant. Personne n’a d’arme à pied : le serveur ignore un impact
   (`hit`, `friendly-hit`) déclaré par un joueur à pied, sauf les balles de la DCA haute
   cadence tenue depuis son poste.
-- Obus de flak (`src/combat/combat.ts`) : au contact direct, 200 dégâts à sa seule cible puis il
+- Obus de flak (`src/mechanics/heavy-gun/blast.rules.ts`) : au contact direct, 200 dégâts à sa seule cible puis il
   disparaît (`shellImpact`) ; sinon sa fusée programmée explose, 80 dégâts au centre,
   décroissance linéaire jusqu’à 20 au bord inclus, zéro au-delà (`blastDamage`). Les
   obstacles masquent le souffle ; un projectile supprimé ne déclenche aucun second
@@ -49,9 +49,9 @@ quitte son poste. Un joueur n’a qu’une demande en cours.
 ## Vérifier
 
 - `src/app/server/ram-game.test.mjs` : échanges de poste côté serveur.
-- `src/app/server/heavy-impact.test.mjs`, `src/combat/client/explosion.test.mjs` : impacts
+- `src/app/server/heavy-impact.test.mjs`, `src/mechanics/heavy-gun/client/explosion.view.test.mjs` : impacts
   des armes lourdes et souffle des explosions.
-- `src/economy/seat-contracts.test.mjs` : variantes de documents (et séquence sonore des
+- `src/mechanics/paperwork/client/seat-contracts.test.mjs` : variantes de documents (et séquence sonore des
   gains, voir [économie](economy.md#revenus)).
 
 Le ressenti du tir reste à confirmer sur des appareils réels.

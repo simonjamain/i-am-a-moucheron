@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
-import { debugSwarmRoster } from '../../waves/waves.ts';
-import { playerById } from '../../player/server/room-players.ts';
+import { debugSwarmRoster } from '../../mechanics/waves/waves.rules.ts';
+import { playerById } from '../../mechanics/player/server/room-players.entities.ts';
 
 let now = 123000,
   id = 0,

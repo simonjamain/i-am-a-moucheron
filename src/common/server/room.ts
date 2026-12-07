@@ -2,10 +2,10 @@
 // (src/app/server/room-schedule.ts) and commands read and write, and what its snapshots copy.
 // Its ECS world and the shape of its systems are here too, for the domains' systems.
 import { DEFAULT_BALANCE } from '../balance.ts';
-import { newBank } from '../../economy/bank.ts';
+import { newBank } from '../../mechanics/bank/bank.rules.ts';
 import { newGroundDefense, groundFlow } from '../../defenses/ground-defense-state.ts';
-import { setActiveLayout, DEFAULT_LAYOUT_ID } from '../../office/layouts.ts';
-import { STAFF_HP } from '../../purgatory/purgatory-queue.ts';
+import { setActiveLayout, DEFAULT_LAYOUT_ID } from '../../world/office/office-layouts.rules.ts';
+import { STAFF_HP } from '../../mechanics/purgatory-queue/purgatory-queue.rules.ts';
 import {
   FixedStep,
   clear,
@@ -13,13 +13,13 @@ import {
   type GameWorld,
   type System,
 } from '../../engine/ecs/ecs.ts';
-import type { SwarmPose, WaveEnemy, WavePlan } from '../../waves/waves.ts';
-import { newArena } from '../../office/walk-arena.ts';
-import type { EcsVehicleHost } from '../../vehicles/server/ecs-host.ts';
+import type { SwarmPose, WaveEnemy, WavePlan } from '../../mechanics/waves/waves.rules.ts';
+import { newArena } from '../../mechanics/walking/walk-arena.components.ts';
+import type { EcsVehicleHost } from '../../mechanics/vehicle/server/parked-vehicles.system.ts';
 import type { RoomEffect, RoomState } from '../room-snapshot.ts';
-import type { Preparation } from '../../waves/preparation.ts';
-import type { SeatRequest } from '../../vehicles/room-vehicle.ts';
-import type { Purchase } from '../../economy/equipment.ts';
+import type { Preparation } from '../../mechanics/waves/preparation.components.ts';
+import type { SeatRequest } from '../../mechanics/vehicle/room-vehicle.components.ts';
+import type { Purchase } from '../../mechanics/shop/shop.rules.ts';
 import { randomUUID } from 'node:crypto';
 
 /**

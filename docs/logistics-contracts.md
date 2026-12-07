@@ -3,14 +3,14 @@
 Règles partagées des documents à signer, des réserves de carburant et de munitions,
 du radar et des colis. Le serveur Node les applique en RAM par commandes UDP fiables
 ([serveur UDP](udp-server.md)) ; tout disparaît au redémarrage. Les règles communes sont
-dans `src/economy/logistics.ts`, `src/combat/aircraft-fire.ts`, `src/economy/client/contracts.ts` et
-`src/economy/delivery.ts`.
+dans `src/mechanics/magazine/logistics.rules.ts`, `src/mechanics/machine-gun/aircraft-fire.rules.ts`, `src/mechanics/paperwork/client/contracts.rules.ts` et
+`src/mechanics/delivery/delivery.components.ts`.
 
 ## Signer
 
 Les documents papier (dossiers d’accès, bon de commande, coupe-file, formulaires de
 Saint Pierre) suivent les [règles d’interface](ui-guidelines.md#menus--des-documents-qui-sortent-du-monde) ;
-`src/economy/client/paper-form.ts` gère clauses et tampons.
+`src/mechanics/paperwork/client/paper-form.ui.ts` gère clauses et tampons.
 
 - Un trait d’encre valide envoie le document au relâchement du pointeur
   (`pointerup`), jamais sur `pointercancel`, qui efface la signature.
@@ -85,7 +85,7 @@ détection. La scène 3D n’est jamais masquée.
 
 Un bon signé depuis un véhicule devient un colis (`deliveryStart`) qui descend sous
 parachute à 1/3 m/s (`DELIVERY_SPEED`). Sa hauteur dépend de l’instant de largage et de
-sa hauteur initiale : serveur et client utilisent le même calcul (`src/economy/delivery.ts`), le
+sa hauteur initiale : serveur et client utilisent le même calcul (`src/mechanics/delivery/delivery.components.ts`), le
 client l’évalue entre les snapshots
 jusqu’à la surface de réception publiée par le serveur. Seul le serveur supprime le colis
 et crée l’équipement, une seule fois : la première surface portant toute l’emprise avec
@@ -95,10 +95,10 @@ limite de 24 équipements ne concerne que la pose à pied.
 
 ## Vérifier
 
-- `src/economy/paid-service.test.mjs` : plein et recharge payés, partage équitable, vol
+- `src/mechanics/supply-point/paid-service.rules.test.mjs` : plein et recharge payés, partage équitable, vol
   en mouvement, capacités.
 - `src/app/server/fire-reply.test.mjs` : réponses aux tirs d’un engin, décodées avec les
   patchs d’instantané.
-- `src/economy/seat-contracts.test.mjs` : variantes des contrats de poste.
+- `src/mechanics/paperwork/client/seat-contracts.test.mjs` : variantes des contrats de poste.
 
 Signature des papiers (souris, toucher) et latence WAN se jugent en partie réelle.

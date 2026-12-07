@@ -1,29 +1,29 @@
 import type { Game } from './game.ts';
-import { bedAt } from '../../economy/server/stations.ts';
+import { bedAt } from '../../mechanics/station/server/stations.entities.ts';
 import {
   isInteger,
   isSafeInteger,
   isFiniteNumber,
   type Received,
 } from '../../engine/net/received.ts';
-import { crewOf } from '../../player/server/room-players.ts';
+import { crewOf } from '../../mechanics/player/server/room-players.entities.ts';
 // The commands a player sends to the room (Game.command): one handler per path. A handler
 // that answers at once returns { reply }; otherwise the room's state follows the reply.
 import type { Room } from '../../common/server/room.ts';
-import type { Pilot } from '../../player/pilot.ts';
-import { addSoul } from '../../purgatory/server/souls.ts';
+import type { Pilot } from '../../mechanics/player/pilot.components.ts';
+import { addSoul } from '../../mechanics/purgatory-queue/server/souls.entities.ts';
 import { FLAK } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
-import { baseWorld } from '../../office/base.ts';
-import { bedAccess } from '../../economy/beds.ts';
-import { bedSpawn } from '../../economy/beds.ts';
-import { impactDamage } from '../../characters/walker-fall.ts';
-import { signLoan } from '../../economy/bank.ts';
+import { baseWorld } from '../../mechanics/base/base.rules.ts';
+import { bedAccess } from '../../mechanics/bed/bed.rules.ts';
+import { bedSpawn } from '../../mechanics/bed/bed.rules.ts';
+import { impactDamage } from '../../mechanics/walking/walker-fall.rules.ts';
+import { signLoan } from '../../mechanics/bank/bank.rules.ts';
 import { validMotion } from '../../engine/net/network.ts';
 import { RESUME_MS, clone, type SnapshotOptions } from './game.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
-import { updateState, vehicleOf } from '../../vehicles/server/room-vehicles.ts';
+import { updateState, vehicleOf } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
 /** A command's handler: `{ reply }` answers at once; nothing: the room's state follows the reply. */
 export type CommandHandler = (
   game: Game,

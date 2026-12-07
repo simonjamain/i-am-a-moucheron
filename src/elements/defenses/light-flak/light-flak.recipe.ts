@@ -1,5 +1,5 @@
 import { FLAK } from '../../../common/scale.ts';
-import { FIXED_DCA_AMMO } from '../../../defenses/ground-ammo.ts';
+import { FIXED_DCA_AMMO } from '../../../mechanics/manned-gun/ground-ammo.rules.ts';
 
 // The light anti-aircraft post: proximity shells at the flak rate.
 export const LIGHT_FLAK = {

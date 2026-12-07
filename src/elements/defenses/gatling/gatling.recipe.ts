@@ -1,5 +1,5 @@
-import { AUTO_TURRET_RANGE } from '../../../defenses/auto-turret.ts';
-import type { TurretKind, TurretSpec } from '../../../defenses/ground-sentry.ts';
+import { AUTO_TURRET_RANGE } from '../../../mechanics/auto-turret/auto-turret.rules.ts';
+import type { TurretKind, TurretSpec } from '../../../catalog/turrets.ts';
 
 // The Gatling automatic turret: same behaviour and range as the T-01, 12 rounds/s from a
 // 1000-round belt. Only reached by refitting a T-01.

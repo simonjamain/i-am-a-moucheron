@@ -13,7 +13,7 @@ import {
   ReplyAssembler,
   TCP_PATH,
 } from '../../engine/net/udp-protocol.ts';
-import { roomPlayers } from '../../player/server/room-players.ts';
+import { roomPlayers } from '../../mechanics/player/server/room-players.entities.ts';
 
 globalThis.performance ??= (await import('node:perf_hooks')).performance;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

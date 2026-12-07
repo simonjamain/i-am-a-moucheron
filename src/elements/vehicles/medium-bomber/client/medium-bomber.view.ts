@@ -2,7 +2,7 @@ import { B3_DATA } from './medium-bomber.data.ts';
 import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
-import { rigWheels } from '../../../../vehicles/aircraft-wheels.ts';
+import { rigWheels } from '../../../../mechanics/flight/aircraft-wheels.view.ts';
 
 // Remodelled B3: two propellers, detachable-looking wings for damage, and the
 // three gunner turrets in seat order (dorsal, tail, ventral). The tail and

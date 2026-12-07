@@ -119,7 +119,7 @@ export const WALK_WORLDS: Readonly<Record<'office' | 'purgatory', WalkWorld>> = 
     arenaMetres: ACTOR_UNIT / MAP.ratio,
     mirrorZ: true,
   }),
-  // Saint Pierre's cloud lies in the same world (src/office/arena-frame.ts); only its
+  // Saint Pierre's cloud lies in the same world (src/mechanics/walking/arena-frame.rules.ts); only its
   // arena keeps the humanoid's own units for the queue's rules.
   purgatory: Object.freeze({
     sceneScale: MAP.ratio,

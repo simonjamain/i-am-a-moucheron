@@ -3,10 +3,13 @@ import {
   HALF_BRICK,
   wallVisualRuns,
 } from '../../elements/defenses/barricade/barricade.rules.ts';
-import { createGroundModel } from './ground-model.ts';
+import { createGroundModel } from '../../catalog/client/ground-models.ts';
 import { ModelPreview } from '../../engine/render/model-preview.ts';
-import { groundPlacement, airdropPlacement } from '../ground-placement.ts';
-import { deliveryHeightAt } from '../../economy/delivery.ts';
+import {
+  groundPlacement,
+  airdropPlacement,
+} from '../../mechanics/builder/ground-placement.rules.ts';
+import { deliveryHeightAt } from '../../mechanics/delivery/delivery.components.ts';
 import { groundBuild, tracedPrice } from '../ground-defense-state.ts';
 import { BRICK_PITCH } from '../../elements/defenses/barricade/client/barricade.view.ts';
 import {
@@ -24,9 +27,9 @@ import {
   stepGatlingSpin,
   firingBarrel,
 } from '../../elements/defenses/gatling/client/gatling.view.ts';
-import { isTurret } from '../ground-sentry.ts';
+import { isTurret } from '../../catalog/turrets.ts';
 import { GATLING } from '../../elements/defenses/gatling/gatling.recipe.ts';
-import { isFortification } from '../ground-fortifications.ts';
+import { isFortification } from '../../catalog/fortifications.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../common/types.ts';
 import type {
@@ -35,10 +38,10 @@ import type {
   GroundStructure,
 } from '../ground-defense-state.ts';
 import type { GroundPoint } from '../ground-defense.ts';
-import type { PlacementPreview } from '../ground-placement.ts';
-import type { GroundModelStructure } from './ground-model.ts';
+import type { PlacementPreview } from '../../mechanics/builder/ground-placement.rules.ts';
+import type { GroundModelStructure } from '../../catalog/client/ground-models.ts';
 import type { WallStructure } from '../../elements/defenses/barricade/barricade.rules.ts';
-import type { Delivery } from '../../economy/delivery.ts';
+import type { Delivery } from '../../mechanics/delivery/delivery.components.ts';
 import type { SpinState } from '../../elements/defenses/gatling/client/gatling.view.ts';
 import { addScaled } from '../../engine/vector.ts';
 

@@ -4,9 +4,9 @@ Tous les engins roulent ou volent sur **Rapier** (Rust compilé en WebAssembly) 
 véhicules au sol (ici), [avions](plane-physics.md) et
 [hélicoptères](heli-physics.md). Le décor du bureau y collisionne sur ses
 triangles ([collisions](collisions.md)). La marche passe par le contrôleur de personnage
-de Rapier (`WalkerWorld`, `stepWalker` dans `src/office/sortie.ts`) ; la poussée entre
+de Rapier (`WalkerWorld`, `stepWalker` dans `src/mechanics/base/sortie.rules.ts`) ; la poussée entre
 marcheurs, l'intégration plane et les règles des mondes restent dans
-`walk-arena.ts`. Rayons, segments et distances contre les solides passent par
+`walk-arena.components.ts`. Rayons, segments et distances contre les solides passent par
 `SolidQuery` ([collisions](collisions.md#ce-qui-utilise-les-triangles)) ; les
 volumes de tir des insectes sont aussi dans Rapier ([insectes et
 Rapier](insects-rapier.md)). Le bouton « Physique » dessine corps, ressorts et
@@ -26,7 +26,7 @@ Rapier 0.21.0 (`@dimforge/rapier3d-compat`, WASM en base64, 4,3 Mo, environ
 compresse pas les ressources : sur une connexion lente, ces 4,3 Mo allongent le
 premier chargement (URL versionnée, téléchargée une fois). Le serveur charge
 `@dimforge/rapier3d-compat` au démarrage, avant d'écouter (`loadServerPhysics`,
-`src/office/server/office-physics.ts`) : largages et livraisons interrogent les solides de façon
+`src/world/office/server/office.physics.ts`) : largages et livraisons interrogent les solides de façon
 synchrone.
 
 ## Unités : l'échelle humaine
@@ -48,18 +48,18 @@ de la pièce, `FALL_KILL_SPEED`), indépendante de la gravité.
 
 ## Modules
 
-| Module                                | Rôle                                                                                                                                                                                                      |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/engine/physics/physics-world.ts` | Unités, `loadRapier`, `PhysicsWorld` : sol et boîtes `colliders` du jeu en solides fixes (boîtes orientées en cuboïdes tournés, liste comparée à chaque pas) ; `useDecor` y copie les triangles du décor. |
-| `src/vehicles/castor-physics.ts`      | `CastorRig` : châssis, six roues à rayon et ressort (positions et rayon tirés du modèle), conduite. Réglages : `CASTOR_PHYSICS`.                                                                          |
-| `src/vehicles/tank-physics.ts`        | `TankRig` : coque sur douze ressorts (un par galet), chenilles. Réglages : `TANK_PHYSICS`.                                                                                                                |
-| `src/vehicles/truck-physics.ts`       | `TruckRig` : tracteur 6x4 et remorque sur une rotule, roues à ressort. Réglages : `TRUCK_PHYSICS`.                                                                                                        |
-| `src/vehicles/client/fleet-view.ts`   | `FleetView` : les engins de la salle dans le monde ECS du client ; celui qu'il conduit ou pilote y est simulé, les autres y sont des obstacles cinématiques ([ECS](ecs.md)).                              |
-| `src/vehicles/server/ecs-host.ts`     | `EcsVehicleHost` : monde ECS du serveur pour les engins sans pilote ([ECS](ecs.md)).                                                                                                                      |
+| Module                                                   | Rôle                                                                                                                                                                                                      |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/engine/physics/physics-world.ts`                    | Unités, `loadRapier`, `PhysicsWorld` : sol et boîtes `colliders` du jeu en solides fixes (boîtes orientées en cuboïdes tournés, liste comparée à chaque pas) ; `useDecor` y copie les triangles du décor. |
+| `src/elements/vehicles/castor/castor.physics.ts`         | `CastorRig` : châssis, six roues à rayon et ressort (positions et rayon tirés du modèle), conduite. Réglages : `CASTOR_PHYSICS`.                                                                          |
+| `src/elements/vehicles/tank/tank.physics.ts`             | `TankRig` : coque sur douze ressorts (un par galet), chenilles. Réglages : `TANK_PHYSICS`.                                                                                                                |
+| `src/elements/vehicles/flak-truck/flak-truck.physics.ts` | `TruckRig` : tracteur 6x4 et remorque sur une rotule, roues à ressort. Réglages : `TRUCK_PHYSICS`.                                                                                                        |
+| `src/mechanics/vehicle/client/fleet.view.ts`             | `FleetView` : les engins de la salle dans le monde ECS du client ; celui qu'il conduit ou pilote y est simulé, les autres y sont des obstacles cinématiques ([ECS](ecs.md)).                              |
+| `src/mechanics/vehicle/server/parked-vehicles.system.ts` | `EcsVehicleHost` : monde ECS du serveur pour les engins sans pilote ([ECS](ecs.md)).                                                                                                                      |
 
 Chaque rig lit et écrit le contrat d'état commun (`p`, `q`, `v`, `omega`) ;
 l'engin piloté, terrestre ou aérien, avance dans le monde ECS du client (`FleetView.drive`,
-`src/vehicles/client/fleet-view.ts`) ; `src/vehicles/client/pilot-step.ts` lui passe les commandes.
+`src/mechanics/vehicle/client/fleet.view.ts`) ; `src/mechanics/vehicle/client/pilot.frame.ts` lui passe les commandes.
 Les autres engins de la salle y sont des corps cinématiques à leur pose reçue : l'engin piloté
 les heurte, comme sur le serveur. Le quaternion
 envoyé aux autres contient roulis et tangage ; les caméras de conduite suivent la
@@ -85,7 +85,7 @@ souris, pas le châssis.
   ou s'arrête selon l'angle ; masse basse, pas de retournement. Les ressorts
   (raideur 100) donnent une assiette de repos à 1,5 % de la hauteur du modèle.
 - Les roues affichées déduisent leur braquage du taux de lacet
-  (`castor-wheels.ts`) : le braquage de la physique n'est pas transmis.
+  (`wheel-kinematics.rules.ts`) : le braquage de la physique n'est pas transmis.
 
 ## Char moyen
 
@@ -106,7 +106,7 @@ souris, pas le châssis.
   40 cm (nez et arrière chanfreinés).
 - **Frein de parking** : sans touche, au sol et sous 0,12 m/s, le char est
   immobilisé et publie une vitesse nulle.
-- **Recul** : chaque obus (arme lourde marquée `kicksHull` dans `HEAVY`, `src/combat/armament.ts`) déclenche `src/vehicles/tank-recoil.ts` (le tube `cannonBarrel`
+- **Recul** : chaque obus (arme lourde marquée `kicksHull` dans `HEAVY`, `src/mechanics/magazine/armament.rules.ts`) déclenche `src/mechanics/heavy-gun/tank-recoil.view.ts` (le tube `cannonBarrel`
   recule de 0,32 unité en 0,05 s et revient en 0,55 s) et, sur la machine qui
   simule la caisse (conducteur, ou serveur si le char est vide), `TankRig.kick` :
   une impulsion de 0,35 m/s au pivot du canon.
@@ -114,16 +114,16 @@ souris, pas le châssis.
   (`cannonGun` porte masque et mitrailleuse coaxiale, `cannonBarrel` le tube) ;
   `tankBarrelOrigin` en tient compte. Élévation de 30° au plus
   (poste `cannon` de sa recette, `crewPosts`), butée côté client seulement.
-- **Vue du tireur** (`tankSight`, `SIGHT` dans `tank-view.ts`) : l'œil est derrière
+- **Vue du tireur** (`tankSight`, `SIGHT` dans `tank-sight.rules.ts`) : l'œil est derrière
   (0,4) et au-dessus (0,75) du pivot, dans le repère du canon : il monte avec le
   tube et reste au-dessus du toit à toute élévation, sans suivre le recul.
 - **Chenilles déformables (cosmétiques)** : un char distant n'a pas de ressorts ;
-  `src/vehicles/track-suspension.ts` reconstruit le relief sous chaque essieu depuis la
+  `src/elements/vehicles/tank/track-suspension.view.ts` reconstruit le relief sous chaque essieu depuis la
   pose et les colliders, pour le char local comme pour les distants. Chaque
   chenille est découpée par `src/engine/render/tessellate.ts` (arêtes ≤ 0,3 unité) ;
   `updateSuspension` fait suivre le relief aux galets, barbotins et tendeurs
   (débattement ±0,18 unité, lissage 14/s) et déforme le brin bas
-  (`beltDisplacement`). `src/vehicles/tank-gear.ts` partage les essieux avec la physique.
+  (`beltDisplacement`). `src/elements/vehicles/tank/tank-gear.view.ts` partage les essieux avec la physique.
 
 ## Camion DCA
 
@@ -137,7 +137,7 @@ souris, pas le châssis.
   freins, marche arrière lente) ; seul l'essieu avant braque, le tandem arrière
   et la remorque sont fixes. L'angle demandé (`steer`, volant à 1,8 rad/s, butée
   0,5 rad) voyage dans l'état : les autres joueurs voient les roues braquées,
-  même à l'arrêt (`animateDrivenWheels`, `castor-wheels.ts`).
+  même à l'arrêt (`animateDrivenWheels`, `wheel-kinematics.rules.ts`).
 - **Remorque** : frein d'inertie qui suit celui du camion ; elle se balance à
   l'opposé du virage, pique et se cabre par rapport au tracteur, se recentre sans
   osciller et se met en portefeuille en marche arrière à pleine butée. Un ressort
@@ -167,10 +167,10 @@ déjà découpé et inscrit sa trace dans l'en-tête du module de données) :
 
 Quand le pilote d'un avion, d'un hélicoptère, d'un char, d'un camion ou d'un
 Castor en sort, le serveur marque l'engin `hosted` (`vehicle-exit`,
-`src/vehicles/server/vehicle-methods.ts`) et le simule avec le même rig que le client, moteur coupé et
+`src/mechanics/vehicle/server/vehicle.commands.ts`) et le simule avec le même rig que le client, moteur coupé et
 freins serrés. Aucun client ne simule d'engin vide.
 
-- Un monde [ECS](ecs.md) par salle (`EcsVehicleHost`, `src/vehicles/server/ecs-host.ts`) avec un seul
+- Un monde [ECS](ecs.md) par salle (`EcsVehicleHost`, `src/mechanics/vehicle/server/parked-vehicles.system.ts`) avec un seul
   monde Rapier (gravité 9,81 ; les avions ont la leur par `setGravityScale`), le décor du plan
   copié une fois (construit une fois par processus, environ 150 ms), tous les engins garés
   dedans, terrestres et avions ; les rigs demandent leur pas et le monde avance une fois
@@ -188,7 +188,7 @@ freins serrés. Aucun client ne simule d'engin vide.
   naissance, un engin ne peut pas être « parti du pont » ; il ne l'est qu'après
   1,5 s continues en l'air ; un remplaçant naît décalé si un engin du même type
   occupe le pont, et pas moins de 10 s après le précédent s'il n'a jamais été
-  piloté (`Game.fleet`, système `hostParked` de `src/vehicles/server/vehicle-systems.ts`).
+  piloté (`Game.fleet`, système `hostParked` de `src/mechanics/vehicle/server/vehicle.system.ts`).
 - Le recul d'un char garé qui tire est appliqué par `EcsVehicleHost.kick`.
 - Un choc au-delà du seuil de l'engin, une chute mortelle ou une sortie de la
   pièce le détruit (`hp = 0`). Les constructions des joueurs ne sont pas dans ce
@@ -196,10 +196,10 @@ freins serrés. Aucun client ne simule d'engin vide.
 
 ## Vérifier
 
-`src/vehicles/castor-physics.test.mjs`, `src/vehicles/tank-physics.test.mjs`,
-`src/vehicles/truck-physics.test.mjs` (unités, géométrie mesurée sur le maillage, conduite,
-pivot, attelage, murs, marches, chutes), `src/vehicles/server/ecs-host.test.mjs`,
-`src/vehicles/server/ecs-host-aircraft.test.mjs`. Coût
+`src/elements/vehicles/castor/castor.physics.test.mjs`, `src/elements/vehicles/tank/tank.physics.test.mjs`,
+`src/elements/vehicles/flak-truck/flak-truck.physics.test.mjs` (unités, géométrie mesurée sur le maillage, conduite,
+pivot, attelage, murs, marches, chutes), `src/mechanics/vehicle/server/parked-vehicles.system.test.mjs`,
+`src/mechanics/vehicle/server/parked-aircraft.test.mjs`. Coût
 mesuré sous Node : environ 0,03 ms par pas de 1/120 s pour un Castor.
 
 Les réglages restent à valider au ressenti, à plusieurs et en réseau dégradé.

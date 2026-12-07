@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { Game, PRESENCE_MS, RESUME_MS } from './game.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
-import { roomVehicles } from '../../vehicles/server/room-vehicles.ts';
-import { occupantOf, playerById, roomPlayers } from '../../player/server/room-players.ts';
+import { roomVehicles } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import {
+  occupantOf,
+  playerById,
+  roomPlayers,
+} from '../../mechanics/player/server/room-players.entities.ts';
 
 let now = 300000;
 const game = new Game({ now: () => now, resumable: true });

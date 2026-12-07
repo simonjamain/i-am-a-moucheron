@@ -1,7 +1,7 @@
 # Audio : gestionnaire de voix
 
 Le son du jeu passe par une bibliothèque de voix virtualisées sur la Web Audio
-API (`src/engine/audio/`) et par son adaptateur propre au jeu (`src/sound/client/`). Le
+API (`src/engine/audio/`) et par son adaptateur propre au jeu (`src/mechanics/sound/client/`). Le
 jeu demande autant de sons qu'il veut ; seules les voix au meilleur score sont
 réellement jouées, les autres boucles restent virtuelles et presque gratuites.
 Tout reste côté client : le serveur n'en sait rien et aucun message réseau
@@ -43,22 +43,22 @@ Contrat :
   boucles virtuelles jusqu'au prochain `resume()`. `setVolume`, `setMuted`,
   `stopAll`, `stats()` et `dispose()` complètent le cycle de vie.
 
-## Adaptateur du jeu `src/sound/client/`
+## Adaptateur du jeu `src/mechanics/sound/client/`
 
-- `synth.ts` : les sons synthétisés (aucun fichier audio) et leurs niveaux.
-- `catalog.ts` : catalogue ; boucles `ambience`, `engine`, `dive`, `insect`, `gatling`, `airflow`
+- `synth.sound.ts` : les sons synthétisés (aucun fichier audio) et leurs niveaux.
+- `sound-catalog.sound.ts` : catalogue ; boucles `ambience`, `engine`, `dive`, `insect`, `gatling`, `airflow`
   (frottement d'air du décrochage : [rubans d'air](air-ribbons.md)) pilotées par
   `{ rate, level }` ; la boucle `gatling` dure 1 s, douze impulsions sans couture
   ([la Gatling](gatling-turret.md#son-continu)).
-- `scores.ts` : score = priorité du son × niveau × atténuation inverse
+- `scores.sound.ts` : score = priorité du son × niveau × atténuation inverse
   (`ref`, roll-off 1,3, distance max 200 ou 55 au purgatoire). Les sons d'interface
   (récompense, compte à rebours) passent avant le combat, l'ambiance en dernier.
-- `game-sound.ts` : `GameSound`, façade appelée par `client.ts` : `play`,
+- `game-sound.sound.ts` : `GameSound`, façade appelée par `client.ts` : `play`,
   `loop` puis `keep` à chaque image, `followOnce`/`moveFollowing`/`endFollowing`
   pour les corps qui tombent. 48 voix réelles au total (`MAX_VOICES`), tous types
   confondus. Les sons spatialisés du jeu sont rendus en HRTF ; le moteur du joueur a
   une priorité doublée.
-- `swarm.ts` : regroupement des nuées en 5 émetteurs ([performances](performance.md#son-des-grandes-nuées)).
+- `swarm.sound.ts` : regroupement des nuées en 5 émetteurs ([performances](performance.md#son-des-grandes-nuées)).
 
 ## Vérifications
 
@@ -67,7 +67,7 @@ sur une machine modeste).
 
 ## Bourdonnements et arrivées
 
-Au bureau, les nuées sont regroupées par `swarmAudioGroups` (`swarm.ts`) en cinq
+Au bureau, les nuées sont regroupées par `swarmAudioGroups` (`swarm.sound.ts`) en cinq
 boucles `insect` au plus (cellules de 40 m, portée 1 500 m, distance de référence 20),
 recalculées à 10 Hz ; les régions déjà jouées sont préférées pour éviter les sauts.
 Une nouvelle arrivée d'ennemis dans la vague donne un `tick` bref placé à l'auditeur

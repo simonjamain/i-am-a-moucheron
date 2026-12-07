@@ -5,7 +5,7 @@ import { WebSocketServer } from 'ws';
 import { clientAssets } from './client-assets.ts';
 import { Game, SNAPSHOT_SHARE_MS } from './game.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
-import { loadServerPhysics } from '../../office/server/office-physics.ts';
+import { loadServerPhysics } from '../../world/office/server/office.physics.ts';
 import { GameSession } from './session.ts';
 import { MotionRelay } from '../../engine/net/motion-relay.ts';
 

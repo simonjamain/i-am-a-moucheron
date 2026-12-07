@@ -9,7 +9,7 @@ import type { Three } from '../../../../common/types.ts';
 // between helicopters; the rotor groups are per vehicle. Nose toward -Z.
 export const FLYING_CASTOR_ROTORS = Object.freeze(['rotorFront', 'rotorRear'] as const);
 // Version 355: the helicopter was too big, everything shrinks by 30 %. The
-// profile (span, length, gear in fleet.ts) follows the same factor.
+// profile (span, length, gear in vehicles.ts) follows the same factor.
 export const FLYING_CASTOR_SCALE = 0.7;
 
 export function makeFlyingCastorModel(THREE: Three, scene: THREE.Object3D): THREE.Group {

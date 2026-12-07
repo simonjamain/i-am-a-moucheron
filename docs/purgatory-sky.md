@@ -9,12 +9,12 @@ on en redescend. Décor : [décor du purgatoire](purgatory-scene.md) ; file et g
 
 Code :
 
-- `src/office/sky-passage.ts` : plancher du ciel, passage, blanc de la traversée, solides du nuage ;
-- `src/combat/sky-targets.ts` : cibles des tirs ;
-- `src/purgatory/client/purgatory-scene.ts` : lieu, brume du ciel ;
-- `src/purgatory/purgatory-queue.ts` : `STAFF_HP`, `isStaff`, guichets fermés ;
-- `src/purgatory/server/purgatory-methods.ts` : `purgatoryHit`, `soulBoard`, `toPurgatory`, état `staff` ;
-- `src/app/client/client.ts` : `setSkyView`, `flightPassage` ; `src/purgatory/client/purgatory-frame.ts` :
+- `src/mechanics/base/sky-passage.rules.ts` : plancher du ciel, passage, blanc de la traversée, solides du nuage ;
+- `src/mechanics/projectile/sky-targets.rules.ts` : cibles des tirs ;
+- `src/world/purgatory/client/purgatory-scene.view.ts` : lieu, brume du ciel ;
+- `src/mechanics/purgatory-queue/purgatory-queue.rules.ts` : `STAFF_HP`, `isStaff`, guichets fermés ;
+- `src/mechanics/purgatory-queue/server/purgatory.commands.ts` : `purgatoryHit`, `soulBoard`, `toPurgatory`, état `staff` ;
+- `src/app/client/client.ts` : `setSkyView`, `flightPassage` ; `src/mechanics/purgatory-queue/client/purgatory.frame.ts` :
   `purgatoryTargets`, `soulBoardingPosts`.
 
 ## La mort, un passage
@@ -51,7 +51,7 @@ comme au bureau.
   de la base.
 - **Un marcheur qui tombe du nuage** (le bord n’a pas de mur pour les vivants) retombe
   de même au-dessus de la base, en chute libre : Espace ouvre le parachute.
-- Les appareils garés vides, simulés par le serveur (`src/vehicles/server/ecs-host.ts`), suivent les
+- Les appareils garés vides, simulés par le serveur (`src/mechanics/vehicle/server/parked-vehicles.system.ts`), suivent les
   mêmes règles.
 
 ## Ce que l’on voit
@@ -87,7 +87,7 @@ comme au bureau.
 
 Les tirs des vivants (balles, obus de DCA, bombes, roquettes, missiles) touchent dans le
 ciel les âmes d’insectes de la file, Saint Pierre et le vigile (`purgatoryTargets`,
-sphères dans un monde Rapier (`SkyTargets`, `src/combat/sky-targets.ts`) ; balles : `SkyTargets.nearest`, explosions : `SkyTargets.blast`, dégâts de souffle usuels).
+sphères dans un monde Rapier (`SkyTargets`, `src/mechanics/projectile/sky-targets.rules.ts`) ; balles : `SkyTargets.nearest`, explosions : `SkyTargets.blast`, dégâts de souffle usuels).
 Le tireur rapporte ses coups (`purgatory-hit`), comptés une fois par tir et par cible.
 
 - **Une âme d’insecte touchée est libérée aussitôt**, comme servie au guichet : elle
@@ -104,7 +104,7 @@ Le tireur rapporte ses coups (`purgatory-hit`), comptés une fois par tir et par
 
 ## Vérifier
 
-- `src/purgatory/server/souls.test.mjs` : âmes de la file côté serveur.
+- `src/mechanics/purgatory-queue/server/souls.entities.test.mjs` : âmes de la file côté serveur.
 
 Restent à essayer en partie réelle : la montée en vol, la descente, les tirs sur le
 personnel et l'embarquement d'une âme, et le coût des nuages volumétriques du ciel sur une

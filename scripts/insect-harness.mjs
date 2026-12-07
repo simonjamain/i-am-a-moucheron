@@ -1,8 +1,8 @@
-// Insect hit volumes for the tests (src/creatures/insect-hitboxes.ts): one shared Rapier world, brought
+// Insect hit volumes for the tests (src/mechanics/insect-hits/insect-hitboxes.rules.ts): one shared Rapier world, brought
 // in line with the given insects before each query, like the client does once a frame.
 import * as THREE from 'three/webgpu';
 import { loadRapier } from '../src/engine/physics/physics-world.ts';
-import { InsectHitboxes } from '../src/creatures/insect-hitboxes.ts';
+import { InsectHitboxes } from '../src/mechanics/insect-hits/insect-hitboxes.rules.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 export const hitboxes = new InsectHitboxes(THREE, RAPIER);

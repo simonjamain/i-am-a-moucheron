@@ -9,7 +9,7 @@ payantes ([logistique](logistics-contracts.md)).
 ## Amélioration
 
 Un joueur à pied qui vise une T-01 à portée voit la tourelle cernée du bleu
-d'interaction des postes ; un clic gauche ouvre l'**ordre de refonte** (`src/defenses/client/upgrade-ui.ts`),
+d'interaction des postes ; un clic gauche ouvre l'**ordre de refonte** (`src/mechanics/auto-turret/client/upgrade.ui.ts`),
 un document papier : une case par variante de l'arbre, jamais cochée d'office, puis la
 signature, verrouillée tant qu'aucune case n'est cochée. Sans assez d'argent dans la
 caisse commune, le tampon « REFUSÉ » s'affiche et rien n'est envoyé. La portée est celle
@@ -43,7 +43,7 @@ réparation utilisent la capacité de chaque type (`turretSpec`).
 ## Cadence et réseau
 
 Le serveur avance une salle par pas fixes de 33 ms, et une salle restée sans joueur rattrape
-plusieurs pas d'un coup, alors qu'un tir Gatling revient toutes les 83,3 ms. `dueShots` et `shotClock` (`src/defenses/ground-sentry.ts`) tiennent un **calendrier exact** :
+plusieurs pas d'un coup, alors qu'un tir Gatling revient toutes les 83,3 ms. `dueShots` et `shotClock` (`src/catalog/turrets.ts`) tiennent un **calendrier exact** :
 un tick peut porter jusqu'à trois tirs, sans dérive ; une tourelle inactive depuis plus
 de 500 ms reprend par un seul tir, sans rafale de rattrapage. Une cible abattue n'est
 pas touchée une seconde fois dans le même tick.
@@ -57,7 +57,7 @@ depuis le canon du haut du faisceau, sans son par tir.
 ## Son continu
 
 Une boucle de 1 s sans couture (douze impulsions, `gatling` dans
-`src/sound/client/synth.ts`) joue pendant le feu ; sa hauteur et sa cadence suivent la
+`src/mechanics/sound/client/synth.sound.ts`) joue pendant le feu ; sa hauteur et sa cadence suivent la
 vitesse du faisceau. Seules les trois Gatling les plus proches de l'auditeur ont une
 voix (`gatlingSounds`). Voir [audio](audio.md).
 
@@ -103,9 +103,9 @@ les six `bouche-barillet-*`). Le recul ne déplace que `ensemble-canons`.
 
 ## Vérifier
 
-- `src/defenses/server/structures.test.mjs` : une tourelle construite tire sur l'insecte à
+- `src/mechanics/buildable/server/structures.entities.test.mjs` : une tourelle construite tire sur l'insecte à
   portée quand la salle avance ; amélioration.
-- `src/economy/castor-repair.test.mjs` : réparation et munitions des tourelles.
+- `src/mechanics/supply-point/paid-service-repair.test.mjs` : réparation et munitions des tourelles.
 
 Restent à juger en partie réelle : lisibilité du faisceau en rotation, confort du son
 avec plusieurs Gatling et coût de 12 Gatling (144 traceurs par seconde dans le plafond

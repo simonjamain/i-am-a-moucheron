@@ -2,7 +2,7 @@ import { BIPLANE_DATA } from './fighter.data.ts';
 import { buildMeshyRig } from '../../../../engine/render/meshy-rig.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
-import { rigWheels } from '../../../../vehicles/aircraft-wheels.ts';
+import { rigWheels } from '../../../../mechanics/flight/aircraft-wheels.view.ts';
 
 // Biplane fighter (M1 slot): propeller and one central machine gun, sculpted on
 // the hull, whose muzzle is the single pilot barrel. Damage shows as engine

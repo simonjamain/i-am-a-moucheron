@@ -4,7 +4,7 @@
 // same systems run on both sides. Each side has one Rapier world (with its decor) for all its
 // vehicles: it simulates the vehicles it owns and holds the others as kinematic bodies at their
 // received pose, so that its own vehicles meet them. In the game, the server's room world
-// simulates them while nobody drives them (src/vehicles/server/ecs-host.ts).
+// simulates them while nobody drives them (src/mechanics/vehicle/server/parked-vehicles.system.ts).
 import {
   Refs,
   Schedule,
@@ -22,15 +22,19 @@ import {
   type System,
 } from '../engine/ecs/ecs.ts';
 import { Authority, Motion, SERVER, Transform } from '../engine/ecs/components.ts';
-import { CASTOR_PHYSICS, CastorRig, type CastorState } from './castor-physics.ts';
-import { TANK_PHYSICS, TankRig } from './tank-physics.ts';
-import { TRUCK_PHYSICS, TruckRig } from './truck-physics.ts';
-import { PLANE_CRASH_IMPACT, PLANE_TYPES, PlaneRig } from './plane-physics.ts';
-import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig } from './heli-physics.ts';
-import { OFFICE_LAYOUT } from '../office/layout.ts';
-import { outOfFlight } from '../office/sky-passage.ts';
+import {
+  CASTOR_PHYSICS,
+  CastorRig,
+  type CastorState,
+} from '../elements/vehicles/castor/castor.physics.ts';
+import { TANK_PHYSICS, TankRig } from '../elements/vehicles/tank/tank.physics.ts';
+import { TRUCK_PHYSICS, TruckRig } from '../elements/vehicles/flak-truck/flak-truck.physics.ts';
+import { PLANE_CRASH_IMPACT, PLANE_TYPES, PlaneRig } from '../mechanics/flight/plane.physics.ts';
+import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig } from '../mechanics/rotor/helicopter.physics.ts';
+import { OFFICE_LAYOUT } from '../world/office/office-layout.rules.ts';
+import { outOfFlight } from '../mechanics/base/sky-passage.rules.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
-import { VEHICLES } from './fleet.ts';
+import { VEHICLES } from '../catalog/vehicles.ts';
 import { MAP } from '../common/scale.ts';
 import {
   PhysicsWorld,
@@ -366,7 +370,7 @@ export const worldStepped = (world: GameWorld): boolean => stepped.get(world) ??
 /**
  * Sync: the single copy, from the bodies of the vehicles this side simulated (`Rest.moved`) to
  * the arrays. A ground vehicle at rest copies no motion (the solver's residue is no speed). The
- * server runs it once per call, after its steps (src/vehicles/server/ecs-host.ts); a client once per frame.
+ * server runs it once per call, after its steps (src/mechanics/vehicle/server/parked-vehicles.system.ts); a client once per frame.
  */
 export const syncPoses: System<Side> = (world, _deltaSeconds, side) => {
   for (const vehicle of rigged(world)) {

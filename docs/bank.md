@@ -1,7 +1,7 @@
 # Banque
 
 La banque prête de l'argent à la caisse commune contre des échéances prélevées à chaque
-fin de vague. Règles dans `src/economy/bank.ts`, guichet dans `src/economy/client/bank-ui.ts`, commande
+fin de vague. Règles dans `src/mechanics/bank/bank.rules.ts`, guichet dans `src/mechanics/bank/client/bank.ui.ts`, commande
 `bank-sign` dans `src/app/server/commands.ts`. Monnaie et achats : [économie](economy.md) ;
 revenus : [progression](progression.md).
 

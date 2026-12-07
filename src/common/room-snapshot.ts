@@ -2,19 +2,19 @@
 // read by every client. The server checks what it builds against these types; a client reads
 // them as they are once the wire's patches and roster are applied (src/engine/net/snapshot-wire.ts).
 import type { Balance } from './balance.ts';
-import type { Preparation } from '../waves/preparation.ts';
-import type { EquipmentStation } from '../economy/equipment.ts';
-import type { Bank } from '../economy/bank.ts';
-import type { Parcel } from '../economy/delivery.ts';
+import type { Preparation } from '../mechanics/waves/preparation.components.ts';
+import type { EquipmentStation } from '../mechanics/shop/shop.rules.ts';
+import type { Bank } from '../mechanics/bank/bank.rules.ts';
+import type { Parcel } from '../mechanics/delivery/delivery.components.ts';
 import type { GroundDefenseSnapshot } from '../defenses/ground-defense-state.ts';
-import type { GroundPose } from '../waves/waves.ts';
-import type { Launch } from '../combat/ordnance.ts';
-import type { Pilot, PilotState } from '../player/pilot.ts';
-import type { SeatRequest, VehicleRecord } from '../vehicles/room-vehicle.ts';
-import type { VehicleType } from '../vehicles/fleet.ts';
-import type { ArenaWire } from '../purgatory/purgatory-queue.ts';
-import type { ArenaSnapshot, WalkBodyView } from '../office/walk-arena.ts';
-import type { WaveEnemy } from '../waves/waves.ts';
+import type { GroundPose } from '../mechanics/waves/waves.rules.ts';
+import type { Launch } from '../mechanics/heavy-gun/ordnance.components.ts';
+import type { Pilot, PilotState } from '../mechanics/player/pilot.components.ts';
+import type { SeatRequest, VehicleRecord } from '../mechanics/vehicle/room-vehicle.components.ts';
+import type { VehicleType } from '../catalog/vehicles.ts';
+import type { ArenaWire } from '../mechanics/purgatory-queue/purgatory-queue.rules.ts';
+import type { ArenaSnapshot, WalkBodyView } from '../mechanics/walking/walk-arena.components.ts';
+import type { WaveEnemy } from '../mechanics/waves/waves.rules.ts';
 
 /** A vehicle as snapshots send it. */
 /** What every effect of the room carries: its number, where and when (server ms) it happened. */

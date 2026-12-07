@@ -14,12 +14,12 @@ physique : [vol des hélicoptères](heli-physics.md) et
 
 Les deux s'achètent avec un bon signé et se posent sur un support libre ; ils n'ont pas
 de réserve gratuite et leur destruction est définitive. Le carburant du H2 ne s'use
-qu'en vol, quelle que soit la poussée demandée (`burnFuel`, `src/economy/logistics.ts`).
+qu'en vol, quelle que soit la poussée demandée (`burnFuel`, `src/mechanics/magazine/logistics.rules.ts`).
 
 ## H2 : pilotage
 
 Le pilote commande une assiette et une vitesse verticale ; le modèle est un pilotage
-assisté de jeu sur un corps Rapier (`src/vehicles/heli-physics.ts`), pas une simulation de rotor.
+assisté de jeu sur un corps Rapier (`src/mechanics/rotor/helicopter.physics.ts`), pas une simulation de rotor.
 
 | Touches              | Commande                           |
 | -------------------- | ---------------------------------- |
@@ -69,21 +69,21 @@ assisté de jeu sur un corps Rapier (`src/vehicles/heli-physics.ts`), pas une si
   avec la coque. Sortie, transfert, mort ou déconnexion du copilote rompt le guidage et
   la détonation ; revenir au poste ne le récupère pas.
 - Le pilote n'a aucune arme du copilote. Les éclairs de bouche suivent les ancres
-  physiques des lanceurs et du canon (`src/vehicles/vehicle-anchors.ts`).
+  physiques des lanceurs et du canon (`src/mechanics/vehicle/vehicle-anchors.data.ts`).
 
 ## DCA mobile D2
 
 Le conducteur conduit sans arme ; le tireur sert un canon unique, utilisable en
 roulant. Tracteur 6×4 et remorque sont deux corps Rapier attelés
-(`src/vehicles/truck-physics.ts`) ; le jeu accepte un angle de remorque borné par
-`TRAILER_LIMITS` (`src/vehicles/fleet.ts`). Azimut libre, élévation de +5° à +90° par rapport au
+(`src/elements/vehicles/flak-truck/flak-truck.physics.ts`) ; le jeu accepte un angle de remorque borné par
+`TRAILER_LIMITS` (`src/catalog/vehicles.ts`). Azimut libre, élévation de +5° à +90° par rapport au
 châssis (`flakPitchAllowed`).
 
 **Obus** (`proximity`) : 100 obus, 560 m/s de référence plus la vitesse du camion,
 un départ toutes les 0,8 s, durée de vie 9 s. Souffle de 30 m de référence, 80 au centre
 et 20 au bord, occulté par le décor, alliés compris.
 
-**Fusée** (`MOBILE_FUSE`, `src/vehicles/mobile-flak.ts`) : la molette du tireur règle la
+**Fusée** (`MOBILE_FUSE`, `src/mechanics/turret/mobile-flak.rules.ts`) : la molette du tireur règle la
 distance de détection, de 0,5 à 20 m de référence par pas de 0,5 (5 m au départ),
 affichée en distance réelle du bureau (1,5 mm à 6 cm). Le réglage est copié au départ de
 chaque obus ; la molette ne change ni les gaz ni le zoom.
@@ -106,8 +106,8 @@ Le Flak lourd fixe utilise la même fusée de proximité
 
 ## Vérifier
 
-- `src/vehicles/heli-physics.test.mjs`, `src/vehicles/truck-physics.test.mjs` : corps
+- `src/mechanics/rotor/helicopter.physics.test.mjs`, `src/elements/vehicles/flak-truck/flak-truck.physics.test.mjs` : corps
   Rapier de l'hélicoptère et du camion (échelle, essieux, attelage, murs, chutes).
-- `src/economy/paid-service.test.mjs` : réserves et recharge payées.
+- `src/mechanics/supply-point/paid-service.rules.test.mjs` : réserves et recharge payées.
 
 Le ressenti du pilotage à deux et le rendu WebGL restent à juger en partie réelle.

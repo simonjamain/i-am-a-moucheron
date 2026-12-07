@@ -3,7 +3,7 @@ import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL, ReplyAssembler, STATE_PUSH_ID } from '../../engine/net/udp-protocol.ts';
 import { applyPatch, diffValue } from '../../engine/net/snapshot-wire.ts';
-import { playerById } from '../../player/server/room-players.ts';
+import { playerById } from '../../mechanics/player/server/room-players.entities.ts';
 
 const json = (data) => JSON.parse(JSON.stringify(data));
 

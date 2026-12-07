@@ -2,25 +2,25 @@
 // accessors to constants and functions. The modules moved out of client.ts read it through
 // their context (docs/code-structure.md). Fields will leave it as their domain becomes ECS
 // entities and components of the client world (docs/ecs.md).
-import type { CombatTarget } from '../../combat/client/combat-frame.ts';
-import type { PaperSubmission } from '../../economy/client/economy-frame.ts';
-import type { SeatRequest } from '../../vehicles/room-vehicle.ts';
-import type { PlacementPoint } from '../../economy/equipment.ts';
-import type { PurgatoryPost } from '../../purgatory/client/purgatory-frame.ts';
-import type { ObservationRealm } from '../../player/client/life.ts';
-import type { Arena } from '../../office/walk-arena.ts';
-import type { AimedPost } from '../../vehicles/client/post-aim.ts';
-import type { EquipmentStation } from '../../economy/equipment.ts';
+import type { CombatTarget } from '../../mechanics/projectile/client/combat.frame.ts';
+import type { PaperSubmission } from '../../mechanics/shop/client/economy.frame.ts';
+import type { SeatRequest } from '../../mechanics/vehicle/room-vehicle.components.ts';
+import type { PlacementPoint } from '../../mechanics/shop/shop.rules.ts';
+import type { PurgatoryPost } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';
+import type { ObservationRealm } from '../../mechanics/player/client/life.frame.ts';
+import type { Arena } from '../../mechanics/walking/walk-arena.components.ts';
+import type { AimedPost } from '../../mechanics/turret/client/post-aim.frame.ts';
+import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
 import type * as THREE from 'three/webgpu';
 import type { SolidQuery } from '../../engine/physics/solid-query.ts';
 import type { WalkerWorld } from '../../engine/physics/walker-world.ts';
-import type { InsectHitboxes } from '../../creatures/insect-hitboxes.ts';
-import type { SkyTargets } from '../../combat/sky-targets.ts';
-import type { ShopThumbnails } from '../../economy/client/shop-thumbs.ts';
+import type { InsectHitboxes } from '../../mechanics/insect-hits/insect-hitboxes.rules.ts';
+import type { SkyTargets } from '../../mechanics/projectile/sky-targets.rules.ts';
+import type { ShopThumbnails } from '../../catalog/client/shop-thumbs.ts';
 import type { UdpClient } from '../../engine/net/udp-client.ts';
-import type { createOffice } from '../../office/office.ts';
-import type { FlightTuning } from '../../vehicles/flight-tuning.ts';
-import type { PlanarPoint } from '../../office/sky-passage.ts';
+import type { createOffice } from '../../world/office/office.view.ts';
+import type { FlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';
+import type { PlanarPoint } from '../../mechanics/base/sky-passage.rules.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 
 export interface ClientState {

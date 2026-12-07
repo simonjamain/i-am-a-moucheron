@@ -1,5 +1,5 @@
 import { ServerClock } from './server-clock.ts';
-import { vehicleMaxHP } from '../../vehicles/fleet.ts';
+import { vehicleMaxHP } from '../../catalog/vehicles.ts';
 import { addScaled, distance, dot, lerp, normalize, scale } from '../vector.ts';
 import type { Vector } from '../vector.ts';
 

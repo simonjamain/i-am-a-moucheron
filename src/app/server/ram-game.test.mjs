@@ -1,17 +1,29 @@
-import { ENEMY_TYPES } from '../../waves/waves.ts';
+import { ENEMY_TYPES } from '../../mechanics/waves/waves.rules.ts';
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
-import { addSoul, souls } from '../../purgatory/server/souls.ts';
-import { InPurgatory, bodyMotion, walkersOf } from '../../office/walk-arena.ts';
-import { baseWorld } from '../../office/base.ts';
-import { vehicleEntry } from '../../vehicles/fleet.ts';
+import { addSoul, souls } from '../../mechanics/purgatory-queue/server/souls.entities.ts';
+import {
+  InPurgatory,
+  bodyMotion,
+  walkersOf,
+} from '../../mechanics/walking/walk-arena.components.ts';
+import { baseWorld } from '../../mechanics/base/base.rules.ts';
+import { vehicleEntry } from '../../catalog/vehicles.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { OFFICE_LAYOUT } from '../../office/layout.ts';
+import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import { GameSession } from './session.ts';
 import { ReplyAssembler } from '../../engine/net/udp-protocol.ts';
-import { roomVehicles, stateView, vehicleById } from '../../vehicles/server/room-vehicles.ts';
-import { occupantOf, playerById, roomPlayers } from '../../player/server/room-players.ts';
+import {
+  roomVehicles,
+  stateView,
+  vehicleById,
+} from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import {
+  occupantOf,
+  playerById,
+  roomPlayers,
+} from '../../mechanics/player/server/room-players.entities.ts';
 
 let now = 100000;
 const game = new Game({ now: () => now, roomTTL: 30000 });
@@ -40,7 +52,7 @@ extra.live = () => {
 };
 extra.sync(motionRoom, flightPilot, { mode: 'flight', state: flightVehicle.state });
 extra.live = originalLive;
-// Every vehicle left by its pilot is simulated by the server (src/vehicles/server/ecs-host.ts), the
+// Every vehicle left by its pilot is simulated by the server (src/mechanics/vehicle/server/parked-vehicles.system.ts), the
 // helicopters included: no client's report for a vacant hull is accepted, host or not.
 const emptyVehicle = extra.createVehicle(motionRoom, 'helicopter', 'purchase');
 const elected = roomPlayers(motionRoom.world).sort((x, y) => x.id.localeCompare(y.id))[0];

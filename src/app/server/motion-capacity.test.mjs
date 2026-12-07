@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { Game } from './game.ts';
 import { GameSession } from './session.ts';
 import { PROTOCOL } from '../../engine/net/udp-protocol.ts';
-import { roomVehicles, stateView } from '../../vehicles/server/room-vehicles.ts';
-import { roomPlayers } from '../../player/server/room-players.ts';
+import { roomVehicles, stateView } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import { roomPlayers } from '../../mechanics/player/server/room-players.entities.ts';
 
 const now = () => 100000;
 for (const count of [2, 39, 40, 50]) {
