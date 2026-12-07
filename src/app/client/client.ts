@@ -6,7 +6,7 @@ import { makeSwarmView } from '../../catalog/client/swarm-models.ts';
 import { equipGuns } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
 import { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import { createInput } from './input.ts';
-import { createFrame } from './frame.ts';
+import { createFrame } from './client-schedule.ts';
 import { createConnection } from './connection.ts';
 import { createPurchase } from '../../mechanics/shop/client/purchase.frame.ts';
 import { createLife } from '../../mechanics/player/client/life.frame.ts';

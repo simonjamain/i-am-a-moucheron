@@ -41,7 +41,8 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
   de mécanique ne connaît `Game` que par ce qu'il en déclare (`…Rules`) ; les commandes
   (`*.commands.ts`) aussi : mêlées à `Game`, elles le lisent par `this: …Rules`.
 - **Ordre d'un pas** : côté serveur, `src/app/server/room-schedule.ts` (`ROOM_SCHEDULE`) range
-  par phase les systèmes du pas d'une salle, sur son monde ECS ; côté client, `src/app/client/frame.ts`.
+  par phase les systèmes du pas d'une salle, sur son monde ECS ; côté client,
+  `src/app/client/client-schedule.ts` (`createClientSchedule`) ceux d'une image.
 - **Commandes** : les commandes qu'un joueur envoie à sa salle sont la table `COMMANDS`
   (`src/app/server/commands.ts`), un gestionnaire par chemin ; il répond tout de suite en
   renvoyant `{ reply }`, sinon l'état de la salle suit sa réponse ([état poussé](udp-server.md#état-poussé)).

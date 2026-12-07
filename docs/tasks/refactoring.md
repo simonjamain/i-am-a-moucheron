@@ -21,6 +21,10 @@ travaillent de façon cadrée.
   propre à un élément peut s'aligner sur celui de la mécanique qu'il partage (le Castor volant
   affiche « construire » comme le Castor) : ces différences visibles montrent à l'utilisateur
   ce qui partage une mécanique. La PR le dit ; une entrée `changelog.d/` le signale au joueur.
+- **De gros morceaux, même s'ils changent le jeu.** Une PR peut réordonner ou réécrire une
+  grande partie à la fois, au prix de petits changements visibles (ordre des actions d'une
+  image, décalage d'une image) : l'ancien code n'avait pas été pensé, et l'utilisateur vérifie
+  en jouant après la PR. La PR dit quoi regarder.
 
 ## Acquis
 
@@ -115,7 +119,9 @@ travaillent de façon cadrée.
      `ground-walk`, `manned-gun` et `auto-turret`, celui des créatures, dans `swarm`, et celui des engins, entre `vehicle`, `wheels` et
      `manned-gun`) ; une mécanique cesse
      d'importer `catalog/` (fait : aucun élément ne l'importe, les formes des recettes sont
-     des types de mécaniques) et les modules `.frame.ts` deviennent des systèmes.
+     des types de mécaniques) et les modules `.frame.ts` deviennent des systèmes (fait : chaque
+     image du client est un `Schedule` à phases, `src/app/client/client-schedule.ts` ; reste
+     à faire de leurs fonctions des systèmes de leur mécanique, ajoutés à ce `Schedule`).
 4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
    `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par
