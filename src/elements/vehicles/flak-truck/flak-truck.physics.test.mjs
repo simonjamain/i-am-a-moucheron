@@ -3,8 +3,9 @@
 // against vendor/rapier.compat.mjs. Feel still needs a real drive (docs/physics-engine.md).
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
+import { TRAILER_LIMITS } from '../../../mechanics/vehicle/trailer.rules.ts';
 import { ACTOR_UNIT, MAP } from '../../../common/scale.ts';
-import { TRAILER_LIMITS, VEHICLES } from '../../../catalog/vehicles.ts';
+import { VEHICLES } from '../../../catalog/vehicles.ts';
 import { MODEL_DATA } from './flak-truck.data.ts';
 import {
   MODEL_UNIT,

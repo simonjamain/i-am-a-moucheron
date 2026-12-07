@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { seatName } from '../../mechanics/seating/seat-names.rules.ts';
 import { ArrivalSignals } from '../../mechanics/magazine/reserve-feedback.rules.ts';
 import type { EnemyFrame, FallingCorpse } from '../../mechanics/swarm/client/enemy.frame.ts';
 import type { MotionTrack } from '../../engine/net/network.ts';
@@ -40,7 +41,6 @@ import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
-import { seatName } from '../../catalog/vehicles.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { insectScale } from '../../mechanics/insect-hits/insect-status.view.ts';

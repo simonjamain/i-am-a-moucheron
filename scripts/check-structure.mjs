@@ -1,7 +1,7 @@
 // Checks the layout rules of docs/code-structure.md, « Mécaniques et éléments »: in
 // src/mechanics/ and src/elements/, each file names its ECS role by its suffix, a mechanic
-// never imports an element, an element never imports another element, and a data-only role
-// never imports a behaviour. Everywhere in src/, shared code never imports a client/ folder.
+// never imports an element, an element never imports another element nor the catalog that
+// assembles it, and a data-only role never imports a behaviour. Everywhere in src/, shared code never imports a client/ folder.
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -89,6 +89,8 @@ for (const file of sources) {
       problems.push(`${file}: a mechanic imports the element ${target}`);
     const element = elementOf(file),
       targetElement = elementOf(target);
+    if (element && inside(target, 'src/catalog') && !file.endsWith('.test.mjs'))
+      problems.push(`${file}: an element imports the catalog, ${target}`);
     if (element && targetElement && element !== targetElement)
       problems.push(`${file}: an element imports another element, ${target}`);
     if (DATA_ROLES.includes(role) && BEHAVIOUR_ROLES.includes(roleOf(target)))

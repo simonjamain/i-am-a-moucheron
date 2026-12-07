@@ -1,3 +1,4 @@
+import type { VehicleProfile } from '../vehicle/vehicle-profile.components.ts';
 import type { FootprintQuery } from '../../engine/physics/solid-query.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { FIXED_DCA } from '../../catalog/fixed-flak.ts';
@@ -6,7 +7,6 @@ import { SHOP, type ShopItem, type ShopKey } from '../../catalog/shop.ts';
 import type { PlacementFootprint } from './shop.components.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
-import type { VehicleProfile } from '../../catalog/vehicles.ts';
 
 /** How far from the builder equipment can be placed (horizontally), in world units. */
 export const PLACEMENT_REACH = MAP.metres(9);

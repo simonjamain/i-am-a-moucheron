@@ -1,3 +1,5 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
+import { TRAILER_LIMITS } from '../../../mechanics/vehicle/trailer.rules.ts';
 import { clamp } from '../../../engine/clamp.ts';
 import type { DynamicRayCastVehicleController, RigidBody } from '@dimforge/rapier3d-compat';
 import {
@@ -7,7 +9,6 @@ import {
   type DebugSink,
 } from '../../../engine/physics/physics-debug.ts';
 import { MAP } from '../../../common/scale.ts';
-import { TRAILER_LIMITS, type VehicleProfile } from '../../../catalog/vehicles.ts';
 import { MODEL_DATA } from './flak-truck.data.ts';
 import { ackermannAngle, type Wheel } from '../../../mechanics/wheels/wheel-kinematics.rules.ts';
 import {

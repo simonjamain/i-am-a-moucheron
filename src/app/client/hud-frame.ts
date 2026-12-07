@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { isPassengerSeat } from '../../mechanics/seating/seat-names.rules.ts';
 import { ReloadHUD } from '../../mechanics/magazine/client/reload.hud.ts';
 import type { WalkBody } from '../../mechanics/walking/walk-arena.components.ts';
 import type { Boarding } from '../../mechanics/seating/client/boarding.frame.ts';
@@ -28,7 +29,6 @@ import { equipmentHUD } from './hud.ts';
 import { formatDistance } from '../../common/units.ts';
 import { formatSpeed } from '../../common/units.ts';
 import { inRadarCoverage } from '../../mechanics/magazine/logistics.rules.ts';
-import { isPassengerSeat } from '../../catalog/vehicles.ts';
 import { missileStatus } from '../../mechanics/magazine/reserve-feedback.rules.ts';
 import { reloadProgress } from '../../mechanics/magazine/client/reload.hud.ts';
 import { reserveAlerts } from '../../mechanics/magazine/reserve-feedback.rules.ts';

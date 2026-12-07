@@ -1,8 +1,9 @@
+import type { VehicleProfile } from '../vehicle/vehicle-profile.components.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { add, addScaled, conjugate, lerp, rotate, scale, subtract } from '../../engine/vector.ts';
 import { MAP, ACTOR_UNIT } from '../../common/scale.ts';
 import { VEHICLE_ANCHORS } from '../vehicle/vehicle-anchors.data.ts';
-import type { VehicleProfile, VehicleType } from '../../catalog/vehicles.ts';
+import type { VehicleType } from '../../catalog/vehicles.ts';
 import type { Vec3 } from '../../common/types.ts';
 
 /** Vehicle fields the flak geometry reads (a room vehicle or snapshot entry). */

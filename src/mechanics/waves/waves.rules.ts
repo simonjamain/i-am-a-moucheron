@@ -5,17 +5,10 @@ import { SPECIES_RECIPES, WALKER_TRAITS } from '../../catalog/species.ts';
 import type { SpeciesType } from '../../catalog/species.ts';
 import { enemyRoutePosition, routeDuration } from './routes.rules.ts';
 import type { RouteEnemy } from './routes.rules.ts';
-import type { PowerStats } from '../swarm/enemy-power.rules.ts';
+import type { SpeciesStats } from '../swarm/species.components.ts';
 import type { Vec3 } from '../../common/types.ts';
 import { subtract } from '../../engine/vector.ts';
 
-/** Statistics typed in per species; `power` is derived (see ENEMY_TYPES). */
-export interface SpeciesStats extends PowerStats {
-  name: string;
-  color: string;
-  /** Only born from another species' `onDeath`, never drawn by a director. */
-  offspringOnly?: boolean;
-}
 /** One ENEMY_TYPES entry: the typed-in statistics plus the computed power. */
 export type EnemyProfile = Readonly<SpeciesStats & { power: number }>;
 /** Live director tuning shared by the roster builders (subset of `Balance`). */

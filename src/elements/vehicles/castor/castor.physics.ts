@@ -1,3 +1,4 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import type { DynamicRayCastVehicleController, RigidBody } from '@dimforge/rapier3d-compat';
 import {
   drawColliders,
@@ -8,7 +9,6 @@ import {
 import { MODEL_DATA } from './castor.data.ts';
 import { MAP } from '../../../common/scale.ts';
 import { ackermannAngle, type Wheel } from '../../../mechanics/wheels/wheel-kinematics.rules.ts';
-import type { VehicleProfile } from '../../../catalog/vehicles.ts';
 import {
   FALL_KILL_SPEED,
   GRAVITY,

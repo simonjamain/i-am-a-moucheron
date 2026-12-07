@@ -3,6 +3,7 @@
 // (src/mechanics/vehicle/client/fleet.view.ts); the systems below aim the turrets and replay the rounds
 // the other players fire, without asking a vehicle its type.
 import type * as THREE from 'three/webgpu';
+import type { SeatName } from '../../vehicle/vehicle-profile.components.ts';
 import {
   Refs,
   defineTag,
@@ -12,7 +13,7 @@ import {
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
 import type { Three } from '../../../common/types.ts';
-import type { SeatName, VehicleType } from '../../../catalog/vehicles.ts';
+import type { VehicleType } from '../../../catalog/vehicles.ts';
 import { gunOf, triggerMagazine } from '../../magazine/armament.rules.ts';
 import { aimGun } from '../../base/sortie.rules.ts';
 import { applyGunRecoil } from '../../heavy-gun/tank-recoil.view.ts';

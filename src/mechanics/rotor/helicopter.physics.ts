@@ -1,6 +1,7 @@
+import type { VehicleProfile } from '../vehicle/vehicle-profile.components.ts';
 import { scale } from '../../engine/vector.ts';
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat';
-import { VEHICLES, type VehicleProfile } from '../../catalog/vehicles.ts';
+import { VEHICLES } from '../../catalog/vehicles.ts';
 import {
   DEBUG_COLORS,
   arrow,

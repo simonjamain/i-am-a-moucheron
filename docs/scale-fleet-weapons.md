@@ -55,7 +55,7 @@ de sa recette). Carburant :
 cinq minutes à plein gaz (`FUEL_SECONDS`, `src/mechanics/magazine/logistics.rules.ts`) ; une panne sèche supprime
 la poussée sans figer le vol.
 
-Ce qui distingue un engin est un champ de sa recette (`VehicleProfile`, `src/catalog/vehicles.ts`),
+Ce qui distingue un engin est un champ de sa recette (`VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`),
 jamais son nom : `ground`, `articulated`, `helicopter`, `support` (sphère de soutien) et `builds`,
 la construction. Le Castor construit derrière lui, depuis la place du pilote (`rear`, V : vue
 tactique) ; le Castor volant largue sous lui, depuis toutes les places (`airdrop`, V : vue

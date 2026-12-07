@@ -1,6 +1,7 @@
+import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
 import { MAP } from '../../../common/scale.ts';
-import { vehicleScale, type VehicleProfile } from '../../../catalog/vehicles.ts';
+import { TANK } from './tank.recipe.ts';
 import { AXLES, GUN_PIVOT, TRACK_HALF } from './tank-gear.view.ts';
 import {
   DEBUG_COLORS,
@@ -33,7 +34,7 @@ import {
 // with 1/√size. The model's hull is 1.48 m long (a 5.9 m Sherman hull at 0.25 once the model is
 // drawn 20 % bigger, the `scale` of its recipe): a 30 t tank becomes 470 kg, a 40 km/h top speed 5.5
 // m/s, a pivot of 0.6 rad/s 1.2 rad/s.
-export const TANK_SCALE = vehicleScale('tank');
+export const TANK_SCALE = TANK.scale;
 // Physics metres per model unit of the tank.
 const MU = MODEL_UNIT * TANK_SCALE;
 

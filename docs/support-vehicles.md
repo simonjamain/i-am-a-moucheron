@@ -76,7 +76,7 @@ assisté de jeu sur un corps Rapier (`src/mechanics/rotor/helicopter.physics.ts`
 Le conducteur conduit sans arme ; le tireur sert un canon unique, utilisable en
 roulant. Tracteur 6×4 et remorque sont deux corps Rapier attelés
 (`src/elements/vehicles/flak-truck/flak-truck.physics.ts`) ; le jeu accepte un angle de remorque borné par
-`TRAILER_LIMITS` (`src/catalog/vehicles.ts`). Azimut libre, élévation de +5° à +90° par rapport au
+`TRAILER_LIMITS` (`src/mechanics/vehicle/trailer.rules.ts`). Azimut libre, élévation de +5° à +90° par rapport au
 châssis (`flakPitchAllowed`).
 
 **Obus** (`proximity`) : 100 obus, 560 m/s de référence plus la vitesse du camion,
