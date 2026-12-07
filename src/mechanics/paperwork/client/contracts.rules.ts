@@ -1,4 +1,6 @@
 // Authored offline catalogue. No generative service is used in a game session.
+import { VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
+import { isPassengerSeat } from '../../seating/seat-names.rules.ts';
 /** One authored contract sheet. */
 export interface ContractDoc {
   title: string;
@@ -1088,46 +1090,24 @@ for (const context of ['boarding', 'change', 'exchange-request', 'exchange-accep
         '\n\nLe poste ventral couvre le dessous de l’appareil. Ses munitions et sa signature restent indépendantes des autres postes.',
     })),
   );
-// Authored contexts for the independent tank stations.
-for (const [seat, role] of [
-  ['cannon', 'tireur principal du tank'],
-  ['top', 'mitrailleur supérieur du tank'],
-  ['tank-pilot', 'pilote du tank'],
-])
-  for (const context of ['boarding', 'change', 'exchange-request', 'exchange-accept']) {
-    const original = CONTRACTS[context + ':dorsal'];
-    if (original)
-      CONTRACTS[context + ':' + seat] = original.map((variants, index) =>
-        variants.map((doc, variantIndex) => ({
-          ...doc,
-          title: doc.title.replace(/mitrailleur dorsal/gi, role),
-          code: 'TANK-' + seat + '-' + context + '-' + index + '-' + variantIndex,
-          text:
-            doc.text.replace(/mitrailleur dorsal/gi, role) +
-            '\n\nLe char ne reconnaît pas les priorités à droite. Le signataire reconnaît en revanche la réserve limitée de chaque arme et le droit des deux autres postes à fonctionner sans son autorisation.',
-        })),
+// Vehicles whose crew posts have their own forms (their recipe's `paperwork`).
+const CREW_NOTE =
+  'Le bureau rappelle que changer de poste exige une signature, et ne transfère aucune arme au voisin. La pénurie de munitions ne constitue pas un cas de force administrative.';
+for (const [type, profile] of Object.entries(VEHICLE_PROFILES))
+  for (const [seat, role] of Object.entries(profile.paperwork?.roles ?? {}))
+    for (const context of ['boarding', 'change', 'exchange-request', 'exchange-accept'])
+      CONTRACTS[context + ':' + type + '-' + seat] = CONTRACTS[context + ':dorsal'].map(
+        (variants, index) =>
+          variants.map((doc, variantIndex) => ({
+            ...doc,
+            title: doc.title.replace(/mitrailleur dorsal/gi, role!),
+            code: type + '-' + seat + '-' + context + '-' + index + '-' + variantIndex,
+            text:
+              doc.text.replace(/mitrailleur dorsal/gi, role!) +
+              '\n\n' +
+              (profile.paperwork!.note ?? CREW_NOTE),
+          })),
       );
-  }
-for (const [type, seat, role] of [
-  ['helicopter', 'pilot', 'pilote d’hélicoptère'],
-  ['helicopter', 'copilot', 'copilote armement'],
-  ['flaktruck', 'pilot', 'conducteur de DCA mobile'],
-  ['flaktruck', 'cannon', 'tireur de DCA mobile'],
-  ['flyingcastor', 'pilot', 'pilote du Castor volant'],
-  ['flyingcastor', 'passenger', 'passager du Castor volant'],
-])
-  for (const context of ['boarding', 'change', 'exchange-request', 'exchange-accept'])
-    CONTRACTS[context + ':' + type + '-' + seat] = CONTRACTS[context + ':dorsal'].map(
-      (variants, index) =>
-        variants.map((doc, variantIndex) => ({
-          ...doc,
-          title: doc.title.replace(/mitrailleur dorsal/gi, role),
-          code: type + '-' + seat + '-' + context + '-' + index + '-' + variantIndex,
-          text:
-            doc.text.replace(/mitrailleur dorsal/gi, role) +
-            '\n\nLe bureau rappelle que changer de poste exige une signature, et ne transfère aucune arme au voisin. La pénurie de munitions ne constitue pas un cas de force administrative.',
-        })),
-    );
 // Fixed fortifications sign their own forms: only real DCA posts talk of fuses.
 // Ten variants per form: one commitment, five clauses, two closings.
 const FORTIFICATION_FORMS = {
@@ -1193,10 +1173,10 @@ export function contractKey(
   seat: string = 'pilot',
   type: string | null = null,
 ): string {
-  if (type === 'flyingcastor' && /^passenger/.test(seat)) seat = 'passenger';
-  if ((['helicopter', 'flaktruck', 'flyingcastor'] as (string | null)[]).includes(type))
-    seat = type + '-' + seat;
-  if (type === 'tank' && seat === 'pilot') seat = 'tank-pilot';
+  // A crew post with its own forms (passenger seats share theirs).
+  const role = isPassengerSeat(seat) ? 'passenger' : seat;
+  if (type !== null && Object.hasOwn(VEHICLE_PROFILES[type]?.paperwork?.roles ?? {}, role))
+    seat = type + '-' + role;
   return (
     context +
     ':' +

@@ -8,6 +8,8 @@ import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe
 export const HELICOPTER = {
   ...REFERENCE_AIRFRAME,
   name: 'Hélicoptère d’attaque au sol',
+  // How its crew posts' forms name them.
+  paperwork: { roles: { pilot: 'pilote d’hélicoptère', copilot: 'copilote armement' } },
   // H2 helicopter: tandem cockpit, gunner (copilot) in front and below the pilot.
   posts: [
     seatPost('pilot', [0, 0.5, -1.3], 0.75, ['meshy-h2-body'], 0.65),

@@ -55,8 +55,9 @@ sans liste de types à recopier ailleurs.
 2. Son offre en boutique dans la même recette (`shop` : prix, description, hausse par exemplaire,
    plafond ; nom de la recette sauf `shop.name`). `SHOP` (`src/catalog/shop.ts`) la reprend,
    dans la colonne Aéronefs ou Véhicules au sol selon `ground`.
-3. `src/mechanics/paperwork/client/contracts.rules.ts` — contrats d'embarquement de chaque siège (`contractKey`,
-   tableau des rôles pour les sièges spécifiques).
+3. Formulaires d'embarquement : ceux du mitrailleur par défaut ; des formulaires propres à ses
+   postes avec `paperwork` dans sa recette (rôle signé par siège, paragraphe final), que
+   `src/mechanics/paperwork/client/contracts.rules.ts` décline.
 4. Armes et réserves : magasins de l'engin dans sa recette (`magazines`, que le typage rend
    obligatoire ; constructeurs dans `src/mechanics/magazine/magazine.components.ts`) ; `src/mechanics/magazine/armament.rules.ts` (nouvelle arme lourde : entrée `HEAVY`, forme `HeavyWeapon`),
    `src/mechanics/heavy-gun/ordnance.components.ts`.

@@ -9,6 +9,15 @@ const SCALE = 1.2;
 
 export const TANK = {
   name: 'Char moyen',
+  // How its crew posts' forms name them.
+  paperwork: {
+    roles: {
+      pilot: 'pilote du tank',
+      cannon: 'tireur principal du tank',
+      top: 'mitrailleur supérieur du tank',
+    },
+    note: 'Le char ne reconnaît pas les priorités à droite. Le signataire reconnaît en revanche la réserve limitée de chaque arme et le droit des deux autres postes à fonctionner sans son autorisation.',
+  },
   livery: { colour: '#8eb7c6' },
   material: 'armor',
   // T3 tank: driver's hatch on the glacis, the turret, the machine gun on its roof.
