@@ -100,6 +100,7 @@ nav:
       - Catalogue des modèles 3D: models.md
   - Technique:
       - Présentation du projet: projet.md
+      - Guide du développeur: developer-guide.md
       - Carte du code: code-structure.md
       - Confiance envers les clients: trust-model.md
       - Autorité et corps partagés: walking-network.md

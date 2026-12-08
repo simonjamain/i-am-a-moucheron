@@ -8,10 +8,13 @@ des vagues d’insectes et passent chez Saint Pierre après leur mort.
 
 1. [AGENTS.md](AGENTS.md) : règles de travail (agents et humains).
 2. [CONTRIBUTING.md](CONTRIBUTING.md) : parcours d'une contribution sur GitHub.
-3. [Gameplay](docs/gameplay.md), [carte du code](docs/code-structure.md) et
+3. [Guide du développeur](docs/developer-guide.md) : où ranger un fichier, comment coder,
+   le trajet d'une fonctionnalité et des exemples à suivre.
+4. [Gameplay](docs/gameplay.md), [carte du code](docs/code-structure.md) et
    [exploitation](docs/operations.md) selon la tâche.
 
-Les tâches ouvertes vivent dans les issues GitHub ; l’historique est dans Git. Le dépôt
+Les tâches ouvertes vivent dans les issues GitHub, et un chantier de plusieurs sessions dans
+sa [note de reprise](docs/tasks/README.md) ; l’historique est dans Git. Le dépôt
 est la référence : en cas d'écart, le code fait foi.
 
 ## Stack et démarrage
@@ -27,8 +30,9 @@ WebSocket, avec le même protocole. Aucun gameplay ne passe en HTTP.
 
 ```sh
 npm ci
-npm start   # Node 22.18+ ; HTTP sur le port 3000, UDP sur 41000–41099
-npm test    # suite complète (inclut tsc, format:check et les liens Markdown)
+npm start      # Node 22.18+ ; HTTP sur le port 3000, UDP sur 41000–41099
+npm run dev    # serveur de développement, client rechargé à chaud
+npm run check  # format, types, tests, liens de la doc et rangement des fichiers
 ```
 
 Variables et déploiement réseau : [serveur et transport](docs/udp-server.md). Contrôles,
@@ -52,7 +56,8 @@ restent dans le code et `package.json`.
 purgatoire ([file](docs/purgatory-queue.md), [ciel](docs/purgatory-sky.md), [décor](docs/purgatory-scene.md)) ·
 [mode debug](docs/laboratory.md)
 
-**Architecture** — [carte du code](docs/code-structure.md) · [confiance envers les clients](docs/trust-model.md) ·
+**Architecture** — [guide du développeur](docs/developer-guide.md) ·
+[carte du code](docs/code-structure.md) · [ECS](docs/ecs.md) · [confiance envers les clients](docs/trust-model.md) ·
 [autorité et corps partagés](docs/walking-network.md) · [serveur et transport](docs/udp-server.md) ·
 physique ([Rapier](docs/physics-engine.md), [avions](docs/plane-physics.md),
 [hélicoptères](docs/heli-physics.md), [rubans d'air](docs/air-ribbons.md),

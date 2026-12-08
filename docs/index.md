@@ -25,7 +25,8 @@ les [écrans intégrés](https://simonjamain.github.io/i-am-a-moucheron/ecrans/)
 
 ### Technique — pour les développeurs et les agents
 
-La [présentation du projet](../README.md), la [carte du code](code-structure.md),
+La [présentation du projet](../README.md), le [guide du développeur](developer-guide.md),
+la [carte du code](code-structure.md), les [entités et systèmes](ecs.md),
 le [réseau](walking-network.md) et la [confiance envers les clients](trust-model.md).
 
 ### Contribuer

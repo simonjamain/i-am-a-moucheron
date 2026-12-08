@@ -15,7 +15,7 @@ Code : `src/world/purgatory/client/purgatory-scene.view.ts` (scène, mobilier, p
 La scène du client (`src/app/client/stage.ts`) crée celle du purgatoire avec `createPurgatoryScene` ; `purgatory.frame.ts` l’anime avec `update()` ; le rendu de
 l’image (`src/app/client/client-schedule.ts`) dessine la couche des nuages du ciel avec `prerender()` avant elle. Les shaders sont écrits en TSL ([rendu WebGPU](webgpu.md)).
 
-![Arrivée au purgatoire et vue vers le guichet](purgatory-scene-review.jpg)
+![Arrivée au purgatoire et vue vers le guichet](assets/purgatory-scene-review.jpg)
 
 ## Le nuage-sol
 
@@ -105,7 +105,7 @@ Il s’utilise comme un poste d’engin ([règles d’interface](ui-guidelines.m
 suit son squelette et le tracé ne couvre que son rectangle d’écran, pour limiter le coût
 du survol.
 
-![Vigile visé, entouré du bleu signal](purgatory-guard-hover.jpg)
+![Vigile visé, entouré du bleu signal](assets/purgatory-guard-hover.jpg)
 
 ## Vérifier
 
