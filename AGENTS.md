@@ -18,6 +18,9 @@ instructions ou dans la page de `docs/` qui en traite, dans la PR qui l'applique
 
 ## Architecture
 
+Le [guide du développeur](docs/developer-guide.md) montre où ranger un fichier et le trajet
+d'une fonctionnalité, exemples à l'appui ; les règles :
+
 - **ECS** : tout le jeu passe dans un seul modèle entités-composants-systèmes ([ECS](docs/ecs.md)).
   Un comportement varie par composition de composants, jamais par `if (kind === …)`.
 - **Mécaniques et éléments** : un comportement vit dans sa mécanique

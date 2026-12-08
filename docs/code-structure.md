@@ -31,7 +31,7 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
   sait rien du jeu.
 - **Dépendances** : `engine` n'importe du jeu que les types et l'échelle de `common/`
   (`types.ts`, `scale.ts`), et `vehicleMaxHP` dans la validation du mouvement relayé
-  (`src/engine/net/network.ts`, que l'étape 2 remplace) ; une mécanique importe `engine`,
+  (`src/engine/net/network.ts`, exception à retirer) ; une mécanique importe `engine`,
   `common`, `world`, d'autres mécaniques et, pour l'instant, `catalog/` (à réduire) ; un
   élément n'importe jamais `catalog/` ; rien n'importe
   `app/`, sauf les tests qui font jouer une salle entière (`new Game()`). Le code partagé
@@ -122,8 +122,10 @@ que le compilateur vérifie contre ce contexte ; le module le lit à chaque appe
 fournit se type par renvoi à ce module (`readonly stationLabel: Boarding['stationLabel']`,
 avec `export type Boarding = ReturnType<typeof createBoarding>`) plutôt que d'en recopier la
 signature. Le test du module passe un contexte en valeurs simples.
-Exemples :
-`src/mechanics/projectile/client/projectile-step.system.ts`, `explosion.view.ts`, `src/mechanics/vehicle/client/vehicle.frame.ts`.
+Exemples : `src/mechanics/heavy-gun/client/explosion.view.ts` et
+`src/mechanics/projectile/client/projectile-step.system.ts`, chacun avec son test. Le
+[guide du développeur](developer-guide.md) suit pas à pas une fonctionnalité du clic au
+serveur et retour.
 
 ## Qui fait autorité
 

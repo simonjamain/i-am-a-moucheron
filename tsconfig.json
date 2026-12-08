@@ -1,6 +1,6 @@
 {
   // Type-check only: Node (>=22.18) and Vite erase types, nothing is emitted.
-  // See docs/typescript.md for the migration rules.
+  // See docs/typescript.md for the writing rules.
   "compilerOptions": {
     "target": "es2023",
     "lib": ["es2023", "dom", "dom.iterable"],

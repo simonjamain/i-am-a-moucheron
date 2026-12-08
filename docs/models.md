@@ -29,9 +29,9 @@ armement : [flotte et armes](scale-fleet-weapons.md).
 | `flyingcastor`                 | `Meshy_AI_Rescue_Rotorcraft…` (`dfcd21c0…e691`)     |     2 767 | `import-meshy-flying-castor.py`                         | `flying-castor.data.ts`, `flying-castor.view.ts` |
 
 Les images de conception de la flotte d'origine restent dans
-[`vehicle-references/`](vehicle-references/) :
-[Stuka](vehicle-references/stuka.png), [Spitfire](vehicle-references/spitfire.png),
-[char](vehicle-references/tank.png), [DCA mobile](vehicle-references/flaktruck.png).
+[`vehicle-references/`](assets/vehicle-references/) :
+[Stuka](assets/vehicle-references/stuka.png), [Spitfire](assets/vehicle-references/spitfire.png),
+[char](assets/vehicle-references/tank.png), [DCA mobile](assets/vehicle-references/flaktruck.png).
 
 ### Import articulé (`import-meshy-vehicle.py`)
 
@@ -202,7 +202,7 @@ fichier : l'original est importé. `python3 scripts/import-bed.py SOURCE.glb` é
 posés, aperçus de pose et vignettes d'achat ; réapparition à 2,6 m de référence du
 centre, côté +X du lit et tournée avec lui (`bedSpawn`, `src/mechanics/bed/bed.rules.ts`).
 
-![Lit texturé](drawer-bed-290.png)
+![Lit texturé](assets/drawer-bed-290.png)
 
 ## Personnages joueurs
 
@@ -306,14 +306,14 @@ Les comptes d'os du tableau sont ceux des modules, os ajoutés compris.
 - **Rat** (`rat.view.ts`) : rejoue son clip ; seuls les orteils arrière sont corrigés
   au décollement pour rester au-dessus du plan des semelles.
 
-![Cycle de vol du moucheron](midge-model-review.jpg)
-![Marche de la fourmi et de l'araignée](walkers-model-review.jpg)
-![Marche du cafard](roach-model-review.jpg)
-![Marche du bébé araignée](spiderling-model-review.jpg)
-![Marche du rat](rat-model-review.jpg)
-![Vol du scarabée](beetle-model-review.jpg)
-![Vol de l'abeille](bee-model-review.jpg)
-![Vol du moustique](mosquito-model-review.jpg)
+![Cycle de vol du moucheron](assets/midge-model-review.jpg)
+![Marche de la fourmi et de l'araignée](assets/walkers-model-review.jpg)
+![Marche du cafard](assets/roach-model-review.jpg)
+![Marche du bébé araignée](assets/spiderling-model-review.jpg)
+![Marche du rat](assets/rat-model-review.jpg)
+![Vol du scarabée](assets/beetle-model-review.jpg)
+![Vol de l'abeille](assets/bee-model-review.jpg)
+![Vol du moustique](assets/mosquito-model-review.jpg)
 
 ## Purgatoire
 

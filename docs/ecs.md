@@ -1,7 +1,183 @@
 # Entités, composants, systèmes (ECS)
 
-Architecture cible du jeu : tout le jeu passe dans un seul modèle, une mécanique à la fois
-([chantier](tasks/refactoring.md)). Existent aujourd'hui :
+Tout le jeu passe dans un seul modèle de données, l'ECS, une mécanique à la fois
+([chantier](tasks/refactoring.md)). Cette page explique le modèle, puis les décisions prises,
+puis ce que portent aujourd'hui les mondes du serveur et du client. Pour un premier
+contact, lire d'abord le [guide du développeur](developer-guide.md).
+
+## Le modèle en un écran
+
+- Une **entité** est un numéro : un engin, une construction, un colis, un insecte.
+- Un **composant** est une donnée qu'une entité a ou n'a pas. Ses champs numériques sont
+  rangés en colonnes (un tableau typé par champ, indexé par l'entité) ; un objet qui n'est pas
+  un nombre (modèle 3D, corps Rapier, ce qu'est l'entité) va dans un `Refs`.
+- Un **système** est une fonction appelée à chaque pas, qui parcourt les entités ayant
+  certains composants et les fait évoluer.
+- Un **monde** contient les entités : un par salle sur le serveur, un seul dans le client.
+  Son pas est un `Schedule` qui range les systèmes par phase : `input`, `simulate`,
+  `physics`, `sync`, `rules`, `replicate`, `render`.
+
+Exemple réel, les colis parachutés (`src/mechanics/delivery/server/deliveries.entities.ts`) :
+
+```ts
+/** What a parcel is: what does not change as it falls. */
+export const Dropped = new Refs<ParcelDrop>();
+/** Its fall: its height and where it will land, at the server clock `at` (ms). */
+export const ParcelFall = defineComponent('ParcelFall', {
+  y: Float64Array,
+  landingY: Float64Array,
+  at: Float64Array,
+});
+
+export function dropParcel(world: GameWorld, parcel: Parcel): void {
+  const { y, landingY, at, ...drop } = parcel;
+  const entity = spawn(world);
+  Dropped.set(entity, drop);
+  tag(world, entity, Dropped);
+  attach(world, entity, ParcelFall, { y, landingY: landingY ?? 0.00005, at });
+}
+```
+
+Le système `landDeliveries`, dans la phase `rules` du pas d'une salle, parcourt les entités
+qui ont `Dropped` et `ParcelFall` (`slots(world, [Dropped, ParcelFall])`), les fait
+descendre et, à l'atterrissage, retire l'entité et crée l'engin ou le poste acheté. Le jeu
+n'appelle bitECS qu'à travers `src/engine/ecs/ecs.ts` (`spawn`, `attach`, `tag`, `slots`,
+`despawn`, `Schedule`…) ; les composants transverses (`Transform`, `Motion`, `Authority`)
+sont dans `src/engine/ecs/components.ts`.
+
+## Pourquoi
+
+Faire varier un comportement par branches (`kind === 'gatling'`) dans de gros fichiers rend le
+code ingérable : chaque cas en touche d'autres. Une
+entité est ici **ce que ses composants disent qu'elle est** : un nouveau type s'ajoute par
+déclaration, sans toucher au code générique. La performance passe en premier, la lisibilité
+juste derrière ; l'ECS ne règle pas à lui seul les goulots du rendu ni du réseau, mais il donne
+un modèle de données sur lequel les traiter.
+
+## Décisions
+
+1. **Tableaux typés indexés par emplacement, un index d'entités par processus.** Chaque champ
+   numérique d'un composant est un tableau typé (`Float64Array`, `Uint32Array`…), un par
+   processus, qui double quand un emplacement au-delà est pris (jusqu'à `MAX_SLOTS`, 2²⁰). Tous
+   les mondes du processus (les salles du serveur, les mondes d'un test) partagent un seul index
+   d'entités : deux entités n'ont jamais le même emplacement, chaque monde ne voit dans ses
+   requêtes que les siennes, et chacun a son budget d'entités (`createGameWorld(capacity)`). Pas
+   d'allocation par entité ni par image ; une boucle relit `Field.array` par le champ, sans le
+   garder d'une apparition à l'autre (il est remplacé quand les tableaux grandissent).
+2. **Le composant est son propre stockage, lu par `get`/`set`.** `Health.hp.get(entity)` et
+   `Health.hp.set(entity, 40)` masquent l'emplacement ; les boucles chaudes lisent
+   `Health.hp.array[slotOf(entity)]`. Ce qu'un système parcourt (position, vitesse, PV, minuteries,
+   états codés en nombres) est un champ de composant. `Refs<T>` garde ce qui n'est pas un
+   nombre (rig Rapier, maillage, ensembles de noms), ou ce qu'est une entité quand cela ne
+   change pas (la forme d'une construction, envoyée telle quelle) : jamais ce qui change. Un
+   tel objet n'est pas modifié en place ; un événement rare (l'amélioration d'une tourelle) en
+   pose un nouveau.
+3. **Variation par composition.** Pas de `kind === '…'` dans un système : une tourelle Gatling
+   est une entité avec une cadence rapide, pas un cas particulier du système de tir.
+4. **Un système est une fonction** `(monde, dt, contexte)`, rangée dans une phase de
+   `Schedule` : `input`, `simulate`, `physics`, `sync`, `rules`, `replicate`, `render`. Un
+   système qui a un état à lui le garde dans une fermeture. C'est la forme de Bevy et de
+   Flecs ; il n'y a pas d'héritage de comportement.
+5. **Rapier reste maître des corps dynamiques, dans un seul monde par côté.** Un monde Rapier
+   par monde ECS (`usePhysics`, avec le décor) ; le rig est une `Refs`. Les rigs appliquent
+   leurs forces (`simulate`), le monde avance une fois (`physics`, mode différé de
+   `PhysicsWorld`), puis `sync` recopie en un passage la pose des corps simulés vers
+   `Transform` et `Motion`, seul sens de copie. Les entités sans corps écrivent `Transform` directement.
+6. **Autorité par composant.** `Authority.owner` vaut `SERVER` (0) ou l'identifiant réseau du
+   joueur. Seul le propriétaire simule l'entité et réplique sa pose ; les autres la reçoivent.
+   La propriété ne change qu'à la montée à bord et à la descente d'un engin.
+7. **Transfert d'autorité explicite et complet** (`setOwner`) : le nouveau propriétaire part
+   de la pose et de la vitesse répliquées ; rendu au serveur, l'engin a le moteur coupé et les
+   freins serrés, et garde sa vitesse (règle du jeu : on peut quitter un engin en mouvement).
+   Seul le résidu du solveur au repos est remis à zéro, par la règle de repos (`restRigs`).
+8. **Client et serveur partagent le modèle.** Composants et systèmes de règle partagée vivent
+   dans `src/` ; le rendu et les entrées restent côté client, la salle et l'argent côté
+   serveur. Aucun anti-triche ([confiance](trust-model.md)) : le serveur applique la pose que
+   lui envoie le propriétaire d'un engin.
+9. **Un seul relais des mouvements, commun à la salle** (`src/engine/net/motion-relay.ts`,
+   [mouvements](udp-server.md#mouvements)) : le serveur encode une fois par salle un lot que
+   tous ses joueurs reçoivent. Chaque état part entier comme image clé au plus une fois par
+   seconde, sinon comme les champs qui diffèrent de cette image clé, avec leur valeur entière
+   (pas un écart) : un paquet perdu ne coûte rien, le suivant suffit, sans accusé de
+   réception. Mesuré : un pilote passe d'environ 150 à 80 octets par envoi, un joueur à pied
+   de 210 à 60. Des deltas contre l'état acquitté par chaque destinataire ont été écartés : un
+   encodage par joueur et des accusés pour des paquets à peine plus petits, puisqu'un corps en
+   mouvement change de pose et de vitesses à chaque envoi ; leur seul vrai gain, n'envoyer à
+   chacun que ce qui le concerne, ne sert pas dans une salle où tout le monde voit tout le
+   monde. Ce qui bouge passera par ce relais, rendu générique, plutôt que par un second
+   mécanisme. La sérialisation de bitECS n'est pas utilisée : son mode différentiel compare
+   avec l'envoi précédent et coûte 13 octets pour un seul flottant modifié (mesuré).
+
+## Ajouter un type d'entité
+
+1. **Où** : composants et systèmes dans leur mécanique (`src/mechanics/<mécanique>/`), la
+   recette de l'objet dans son élément (`src/elements/<catégorie>/<élément>/`), le rendu dans
+   leur `client/` ; suffixes de rôle dans
+   [architecture](code-structure.md#mécaniques-et-éléments).
+2. **Composants** : réutiliser `Transform`, `Motion` et `Authority` de
+   `src/engine/ecs/components.ts` ; déclarer les composants propres à la mécanique avec
+   `defineComponent` (données numériques seules) ou `Refs` (objet hors tableaux : rig, maillage).
+3. **Créer** : `spawn`, puis `attach` pour chaque composant (valeurs effacées puis posées).
+4. **Systèmes** : une fonction `(monde, dt, contexte)` rangée dans une phase de `Schedule`.
+   Réutiliser ceux qui existent ; un nouveau système ne porte qu'un comportement nouveau. Un
+   type ne se distingue jamais par `if (type === …)` dans un système : par ses composants et
+   leurs réglages, posés par sa recette.
+5. **Réseau** : l'entité ne bouge que chez son propriétaire (`Authority.owner`), qui envoie
+   sa pose par le relais des mouvements.
+6. **Test** : `<sujet>.test.mjs` à côté du module, qui crée l'entité, fait tourner les systèmes
+   et vérifie ce qu'on ne voit pas en jouant (réplication, autorité, repos).
+
+Exemples : les colis (`src/mechanics/delivery/server/deliveries.entities.ts` et son test), et pour un corps physique `src/mechanics/vehicle/vehicle-physics.system.ts` et `vehicle-physics.system.test.mjs`.
+
+## Bibliothèque : bitECS, et Flecs comme référence
+
+- **bitECS 0.4.0**, paquet npm à version fixe :
+  entités, composants, requêtes (`And`, `Or`, `Not`), relations (exclusives, à suppression
+  automatique, hiérarchies), modèles (`addPrefab`, `IsA`), observateurs (`onAdd`, `onRemove`,
+  `onSet`, `onGet`). Le jeu ne l'appelle qu'à travers `src/engine/ecs/ecs.ts`, qui fixe nos choix.
+- **Flecs** sert de référence de concepts pour ce que bitECS ne couvre pas : ordre des systèmes
+  (bitECS : « No formal concept of systems, only queries »), détection de changements, outils
+  d'inspection. Chaque emprunt se vérifie dans sa documentation au moment du besoin.
+- **Écarts vérifiés dans le code de bitECS 0.4.0**, couverts par `src/engine/ecs/ecs.test.mjs` :
+  - son versionnage (`withVersioning`) **perd des entités vivantes** dès que des identifiants
+    sont recyclés : sa table `sparse` est écrite avec l'identifiant versionné et lue avec
+    l'identifiant nu (code de 0.4.0 et de sa branche `main`). Sur le serveur, l'ajout suivant
+    levait « Cannot add component » dans `Game.advance`. `src/engine/ecs/ecs.ts` n'utilise donc pas ce
+    versionnage : bitECS ne voit que des emplacements nus, et la génération (12 bits) est tenue
+    par notre couche ;
+  - `withVersioning()` sans argument donne d'ailleurs 8 bits de génération, pas les 12 que sa
+    documentation annonce ;
+  - un identifiant avec sa génération n'indexe pas un tableau typé (l'écriture `hp[e]` est
+    perdue sans erreur) : on indexe par l'emplacement, `e & SLOT_MASK` ; les requêtes rendent
+    des emplacements (`slots`, sans allocation) ou des identifiants (`entities`) ;
+  - un emplacement réutilisé garde les valeurs de son ancien occupant : `attach` les efface ;
+  - retirer un composant ne déplace aucune donnée, seule l'appartenance aux requêtes change.
+
+## Identifiants
+
+- **Local : 20 bits d'emplacement et 12 bits de génération** dans un entier de 32 bits
+  (`slotOf`, `generationOf`), la répartition par défaut d'EnTT en 32 bits. Une génération
+  augmente à chaque réutilisation de l'emplacement ; `alive(world, entity)` détecte un identifiant périmé.
+- **Réseau : l'identifiant du serveur**, de même format. `NetIds` (`src/engine/ecs/ecs.ts`)
+  relie un identifiant du serveur à l'entité locale et garde en attente une référence reçue
+  avant son entité ; seuls les tests s'en servent aujourd'hui, le jeu désignant ses engins
+  et ses joueurs par leur identifiant de partie.
+- **Réutilisation différée (à décider avec des mesures).** bitECS réutilise un emplacement
+  aussitôt. Quake refuse de réutiliser un emplacement libéré depuis moins de 0,5 s
+  (`ED_Alloc`, `sv.time - e->freetime > 0.5`, sauf pendant les 2 premières secondes) pour qu'un
+  client ne croie pas qu'une entité s'est transformée en une autre ; Mirror (file avec délai)
+  et une demande sur le forum Photon vont dans le même sens. Avec une génération, la
+  quarantaine ne protège que du recoupement après 4096 réutilisations d'un emplacement.
+
+Sources : [EnTT `entity.hpp`](https://raw.githubusercontent.com/skypjack/entt/master/src/entt/entity/entity.hpp),
+[Quake `pr_edict.c`](https://raw.githubusercontent.com/id-Software/Quake/master/WinQuake/pr_edict.c),
+[Unity Netcode, `ghostId`](https://docs.unity3d.com/Packages/com.unity.netcode@1.1/api/Unity.NetCode.GhostInstance.ghostId.html),
+[bitECS](https://github.com/NateTheGreatt/bitECS),
+[Flecs, FAQ](https://raw.githubusercontent.com/SanderMertens/flecs/master/docs/FAQ.md).
+
+## Ce que portent les mondes aujourd'hui
+
+Inventaire détaillé, à consulter au besoin. Existent :
 
 - le noyau `src/engine/ecs/ecs.ts` (sur bitECS) ;
 - les composants transverses `src/engine/ecs/components.ts` : `Transform`, `Motion`,
@@ -116,164 +292,28 @@ Chaque étape du pas d'une salle est déjà un système de sa mécanique (`src/m
 mais la plupart lisent et écrivent encore les enregistrements de la salle plutôt que des
 entités.
 
-## Pourquoi
+## Engins : autorité et physique partagée
 
-Faire varier un comportement par branches (`kind === 'gatling'`) dans de gros fichiers rend le
-code ingérable : chaque cas en touche d'autres. Une
-entité est ici **ce que ses composants disent qu'elle est** : un nouveau type s'ajoute par
-déclaration, sans toucher au code générique. La performance passe en premier, la lisibilité
-juste derrière ; l'ECS ne règle pas à lui seul les goulots du rendu ni du réseau, mais il donne
-un modèle de données sur lequel les traiter.
+`src/mechanics/vehicle/vehicle-physics.system.test.mjs` fait jouer un serveur, un conducteur
+et un spectateur autour d'un Castor sur son rig Rapier. Le transport n'y est pas testé : un
+envoi recopie la pose, les vitesses et le propriétaire sur la copie du destinataire.
 
-## Bibliothèque : bitECS, et Flecs comme référence
-
-- **bitECS 0.4.0**, paquet npm à version fixe :
-  entités, composants, requêtes (`And`, `Or`, `Not`), relations (exclusives, à suppression
-  automatique, hiérarchies), modèles (`addPrefab`, `IsA`), observateurs (`onAdd`, `onRemove`,
-  `onSet`, `onGet`). Le jeu ne l'appelle qu'à travers `src/engine/ecs/ecs.ts`, qui fixe nos choix.
-- **Flecs** sert de référence de concepts pour ce que bitECS ne couvre pas : ordre des systèmes
-  (bitECS : « No formal concept of systems, only queries »), détection de changements, outils
-  d'inspection. Chaque emprunt se vérifie dans sa documentation au moment du besoin.
-- **Écarts vérifiés dans le code de bitECS 0.4.0**, couverts par `src/engine/ecs/ecs.test.mjs` :
-  - son versionnage (`withVersioning`) **perd des entités vivantes** dès que des identifiants
-    sont recyclés : sa table `sparse` est écrite avec l'identifiant versionné et lue avec
-    l'identifiant nu (code de 0.4.0 et de sa branche `main`). Sur le serveur, l'ajout suivant
-    levait « Cannot add component » dans `Game.advance`. `src/engine/ecs/ecs.ts` n'utilise donc pas ce
-    versionnage : bitECS ne voit que des emplacements nus, et la génération (12 bits) est tenue
-    par notre couche ;
-  - `withVersioning()` sans argument donne d'ailleurs 8 bits de génération, pas les 12 que sa
-    documentation annonce ;
-  - un identifiant avec sa génération n'indexe pas un tableau typé (l'écriture `hp[e]` est
-    perdue sans erreur) : on indexe par l'emplacement, `e & SLOT_MASK` ; les requêtes rendent
-    des emplacements (`slots`, sans allocation) ou des identifiants (`entities`) ;
-  - un emplacement réutilisé garde les valeurs de son ancien occupant : `attach` les efface ;
-  - retirer un composant ne déplace aucune donnée, seule l'appartenance aux requêtes change.
-
-## Décisions
-
-1. **Tableaux typés indexés par emplacement, un index d'entités par processus.** Chaque champ
-   numérique d'un composant est un tableau typé (`Float64Array`, `Uint32Array`…), un par
-   processus, qui double quand un emplacement au-delà est pris (jusqu'à `MAX_SLOTS`, 2²⁰). Tous
-   les mondes du processus (les salles du serveur, les mondes d'un test) partagent un seul index
-   d'entités : deux entités n'ont jamais le même emplacement, chaque monde ne voit dans ses
-   requêtes que les siennes, et chacun a son budget d'entités (`createGameWorld(capacity)`). Pas
-   d'allocation par entité ni par image ; une boucle relit `Field.array` par le champ, sans le
-   garder d'une apparition à l'autre (il est remplacé quand les tableaux grandissent).
-2. **Le composant est son propre stockage, lu par `get`/`set`.** `Health.hp.get(entity)` et
-   `Health.hp.set(entity, 40)` masquent l'emplacement ; les boucles chaudes lisent
-   `Health.hp.array[slotOf(entity)]`. Ce qu'un système parcourt (position, vitesse, PV, minuteries,
-   états codés en nombres) est un champ de composant. `Refs<T>` garde ce qui n'est pas un
-   nombre (rig Rapier, maillage, ensembles de noms), ou ce qu'est une entité quand cela ne
-   change pas (la forme d'une construction, envoyée telle quelle) : jamais ce qui change. Un
-   tel objet n'est pas modifié en place ; un événement rare (l'amélioration d'une tourelle) en
-   pose un nouveau.
-3. **Variation par composition.** Pas de `kind === '…'` dans un système : une tourelle Gatling
-   est une entité avec une cadence rapide, pas un cas particulier du système de tir.
-4. **Un système est une fonction** `(monde, dt, contexte)`, rangée dans une phase de
-   `Schedule` : `input`, `simulate`, `physics`, `sync`, `rules`, `replicate`, `render`. Un
-   système qui a un état à lui le garde dans une fermeture. C'est la forme de Bevy et de
-   Flecs ; il n'y a pas d'héritage de comportement.
-5. **Rapier reste maître des corps dynamiques, dans un seul monde par côté.** Un monde Rapier
-   par monde ECS (`usePhysics`, avec le décor) ; le rig est une `Refs`. Les rigs appliquent
-   leurs forces (`simulate`), le monde avance une fois (`physics`, mode différé de
-   `PhysicsWorld`), puis `sync` recopie en un passage la pose des corps simulés vers
-   `Transform` et `Motion`, seul sens de copie. Les entités sans corps écrivent `Transform` directement.
-6. **Autorité par composant.** `Authority.owner` vaut `SERVER` (0) ou l'identifiant réseau du
-   joueur. Seul le propriétaire simule l'entité et réplique sa pose ; les autres la reçoivent.
-   La propriété ne change qu'à la montée à bord et à la descente d'un engin.
-7. **Transfert d'autorité explicite et complet** (`setOwner`) : le nouveau propriétaire part
-   de la pose et de la vitesse répliquées ; rendu au serveur, l'engin a le moteur coupé et les
-   freins serrés, et garde sa vitesse (règle du jeu : on peut quitter un engin en mouvement).
-   Seul le résidu du solveur au repos est remis à zéro, par la règle de repos (`restRigs`).
-8. **Client et serveur partagent le modèle.** Composants et systèmes de règle partagée vivent
-   dans `src/` ; le rendu et les entrées restent côté client, la salle et l'argent côté
-   serveur. Aucun anti-triche ([confiance](trust-model.md)) : le serveur applique la pose que
-   lui envoie le propriétaire d'un engin.
-9. **Un seul relais des mouvements, commun à la salle** (`src/engine/net/motion-relay.ts`,
-   [mouvements](udp-server.md#mouvements)) : le serveur encode une fois par salle un lot que
-   tous ses joueurs reçoivent. Chaque état part entier comme image clé au plus une fois par
-   seconde, sinon comme les champs qui diffèrent de cette image clé, avec leur valeur entière
-   (pas un écart) : un paquet perdu ne coûte rien, le suivant suffit, sans accusé de
-   réception. Mesuré : un pilote passe d'environ 150 à 80 octets par envoi, un joueur à pied
-   de 210 à 60. Des deltas contre l'état acquitté par chaque destinataire ont été écartés : un
-   encodage par joueur et des accusés pour des paquets à peine plus petits, puisqu'un corps en
-   mouvement change de pose et de vitesses à chaque envoi ; leur seul vrai gain, n'envoyer à
-   chacun que ce qui le concerne, ne sert pas dans une salle où tout le monde voit tout le
-   monde. Ce qui bouge passera par ce relais, rendu générique, plutôt que par un second
-   mécanisme. La sérialisation de bitECS n'est pas utilisée : son mode différentiel compare
-   avec l'envoi précédent et coûte 13 octets pour un seul flottant modifié (mesuré).
-
-## Identifiants
-
-- **Local : 20 bits d'emplacement et 12 bits de génération** dans un entier de 32 bits
-  (`slotOf`, `generationOf`), la répartition par défaut d'EnTT en 32 bits. Une génération
-  augmente à chaque réutilisation de l'emplacement ; `alive(world, entity)` détecte un identifiant périmé.
-- **Réseau : l'identifiant du serveur**, de même format, relié à l'entité locale par `NetIds`
-  (pratique d'Unity Netcode for Entities, où le `ghostId` est recyclé et l'unicité demande un
-  second élément, le `spawnTick` ; ici la génération joue ce rôle).
-- **Référence reçue avant son entité** : `NetIds.resolve` la garde en attente et la résout à
-  l'arrivée de l'entité ; un fil Unity signale qu'une telle référence peut rester nulle sans
-  jamais se corriger.
-- **Réutilisation différée (à décider avec des mesures).** bitECS réutilise un emplacement
-  aussitôt. Quake refuse de réutiliser un emplacement libéré depuis moins de 0,5 s
-  (`ED_Alloc`, `sv.time - e->freetime > 0.5`, sauf pendant les 2 premières secondes) pour qu'un
-  client ne croie pas qu'une entité s'est transformée en une autre ; Mirror (file avec délai)
-  et une demande sur le forum Photon vont dans le même sens. Avec une génération, la
-  quarantaine ne protège que du recoupement après 4096 réutilisations d'un emplacement.
-
-Sources : [EnTT `entity.hpp`](https://raw.githubusercontent.com/skypjack/entt/master/src/entt/entity/entity.hpp),
-[Quake `pr_edict.c`](https://raw.githubusercontent.com/id-Software/Quake/master/WinQuake/pr_edict.c),
-[Unity Netcode, `ghostId`](https://docs.unity3d.com/Packages/com.unity.netcode@1.1/api/Unity.NetCode.GhostInstance.ghostId.html),
-[bitECS](https://github.com/NateTheGreatt/bitECS),
-[Flecs, FAQ](https://raw.githubusercontent.com/SanderMertens/flecs/master/docs/FAQ.md).
-
-## Prototype : l'engin piloté
-
-`src/mechanics/vehicle/vehicle-physics.system.test.mjs` fait jouer un serveur, un conducteur et un spectateur autour
-d'un Castor sur son rig Rapier :
-
-1. sans conducteur, le serveur le simule et il se pose sur place ;
-2. le conducteur et le spectateur reçoivent sa pose, puis des paquets vides une fois acquittée ;
-3. à la montée, le paquet qui donne l'autorité au conducteur est perdu, le suivant le répète ;
-4. le conducteur le simule depuis la pose répliquée, le serveur ne le touche plus ;
-5. le conducteur renvoie sa pose au serveur ;
-6. à la descente, l'engin revient au serveur au repos, où il a été laissé ;
-7. le spectateur, sans Rapier, reçoit la dernière pose : 44 octets au plus pour un engin ;
-8. chaque côté a un seul monde Rapier, avec son décor, pour tous ses engins : ceux qu'il ne
-   simule pas y sont des corps cinématiques placés à leur pose reçue. Le Castor piloté s'arrête
+1. Sans conducteur, le serveur le simule et il se pose sur place.
+2. Le serveur l'envoie au conducteur et au spectateur, qui en font chacun une copie.
+3. À la montée, le serveur donne l'engin au conducteur (`setOwner`).
+4. Le conducteur le simule depuis la pose reçue ; le serveur ne le touche plus.
+5. Le conducteur renvoie sa pose, que le serveur applique.
+6. À la descente d'un engin arrêté, il revient au serveur et reste où il a été laissé ;
+   quitté en mouvement, il garde sa vitesse, freins serrés et moteur coupé, puis s'endort.
+7. Le spectateur, sans Rapier, ne fait que recevoir la dernière pose.
+8. Chaque côté a un seul monde Rapier, avec son décor, pour tous ses engins : ceux qu'il ne
+   simule pas y sont des corps cinématiques à leur pose reçue. Le Castor piloté s'arrête
    contre un autre engin (qui ne bouge pas) et contre un mur du décor.
 
 Un rig se construit à l'origine : `spawnVehicle` place aussitôt son corps à sa pose, sinon deux
-engins créés dans le même monde se chevauchent pendant le premier pas et se projettent (le test
-l'a montré : un Castor lancé à 19 m de haut puis retourné).
+engins créés dans le même monde se chevauchent pendant le premier pas et se projettent.
 
-Limites connues, à lever en le branchant sur la partie : `encode` alloue un petit tableau par
-entité envoyée, la disparition d’une entité n’est pas
-répliquée, l'interpolation des engins distants n'est pas reprise, un engin distant est placé
-à sa dernière pose reçue sans extrapolation, rien n'est mesuré en partie.
-
-## Ajouter un type d'entité
-
-1. **Où** : composants et systèmes dans leur mécanique (`src/mechanics/<mécanique>/`), la
-   recette de l'objet dans son élément (`src/elements/<catégorie>/<élément>/`), le rendu dans
-   leur `client/` ; suffixes de rôle dans
-   [architecture](code-structure.md#mécaniques-et-éléments).
-2. **Composants** : réutiliser `Transform`, `Motion` et `Authority` de
-   `src/engine/ecs/components.ts` ; déclarer les composants propres à la mécanique avec
-   `defineComponent` (données numériques seules) ou `Refs` (objet hors tableaux : rig, maillage).
-3. **Créer** : `spawn`, puis `attach` pour chaque composant (valeurs effacées puis posées).
-4. **Systèmes** : une fonction `(monde, dt, contexte)` rangée dans une phase de `Schedule`.
-   Réutiliser ceux qui existent ; un nouveau système ne porte qu'un comportement nouveau. Un
-   type ne se distingue jamais par `if (type === …)` dans un système : par ses composants et
-   leurs réglages, posés par sa recette.
-5. **Réseau** : l'entité ne bouge que chez son propriétaire (`Authority.owner`), qui envoie
-   sa pose par le relais des mouvements.
-6. **Test** : `<sujet>.test.mjs` à côté du module, qui crée l'entité, fait tourner les systèmes
-   et vérifie ce qu'on ne voit pas en jouant (réplication, autorité, repos).
-
-Exemple de référence : `src/mechanics/vehicle/vehicle-physics.system.ts` et `vehicle-physics.system.test.mjs`.
-
-## Engins sans pilote : `src/mechanics/vehicle/server/parked-vehicles.system.ts`
+### Engins sans pilote : `src/mechanics/vehicle/server/parked-vehicles.system.ts`
 
 `EcsVehicleHost` tient, dans le monde de la salle, les engins que personne ne pilote (`sync`,
 `step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les types (`ECS_HOSTED`) : les engins
