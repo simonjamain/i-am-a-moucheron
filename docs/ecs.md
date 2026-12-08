@@ -220,7 +220,8 @@ Inventaire détaillé, à consulter au besoin. Existent :
     `Motion`), points de vie (`Durability`), départ du pont (`Departure` : prêt, déjà piloté,
     en train de se poser jusqu'à, en l'air depuis), réserves (`Supply` pour le carburant, `Ammo` avec une
     colonne par sorte de munition), épave (`Wreckage`), PV rapportés par le pilote
-    (`PilotReport`). Ce qui change rarement est une petite fiche remplacée à chaque changement :
+    (`PilotReport`). Ses sièges viennent de sa recette à son arrivée (`Seating`, sa partie
+    `seating`), que lisent les commandes qui l'embarquent. Ce qui change rarement est une petite fiche remplacée à chaque changement :
     l'armement lourd (`Armaments`, par `arm`) et les insectes touchés au dernier pas
     (`ContactLatches`). La fiche, le même objet toute la vie de l'engin, lit et écrit ces
     colonnes comme des propriétés ; son état (`VehicleState`) garde aussi ce que rapportent le

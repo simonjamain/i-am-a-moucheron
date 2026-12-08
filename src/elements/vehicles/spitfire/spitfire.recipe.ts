@@ -9,7 +9,10 @@ import {
 export const SPITFIRE = {
   ...REFERENCE_AIRFRAME,
   name: 'Spitfire',
-  posts: [seatPost('pilot', [0, 0.5, -0.5], 0.6, ['meshy-spitfire-body'], 0.7)],
+  seating: {
+    posts: [seatPost('pilot', [0, 0.5, -0.5], 0.6, ['meshy-spitfire-body'], 0.7)],
+    hullHalfWidth: 0.9,
+  },
   guns: { salvo: true },
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 1.75,
   flight: {
@@ -23,7 +26,6 @@ export const SPITFIRE = {
   span: 11.2,
   length: 7,
   padOffset: 34,
-  hullHalfWidth: 0.9,
   magazines: { pilot: { ...noseGun(), rounds: 1000 } },
   shop: {
     cost: 75,

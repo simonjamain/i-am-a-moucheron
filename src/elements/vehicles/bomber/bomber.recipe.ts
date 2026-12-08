@@ -12,20 +12,22 @@ export const BOMBER = {
     nameplate: { width: 1.0, side: 0.46, height: 0.42, along: { pilot: -0.4 }, alongOthers: 1.4 },
   },
   // Biplane bomber: pilot's open cockpit, dorsal gun ring behind it.
-  posts: [
-    seatPost('pilot', [0, 1.2, -1.7], 0.95, ['meshy-biplane-bomber-body'], 0.95),
-    seatPost(
-      'dorsal',
-      [0, 1.4, 0.8],
-      0.9,
-      ['meshy-biplane-bomber-body', 'meshy-biplane-bomber-dorsalGun'],
-      0.7,
-    ),
-  ],
+  seating: {
+    posts: [
+      seatPost('pilot', [0, 1.2, -1.7], 0.95, ['meshy-biplane-bomber-body'], 0.95),
+      seatPost(
+        'dorsal',
+        [0, 1.4, 0.8],
+        0.9,
+        ['meshy-biplane-bomber-body', 'meshy-biplane-bomber-dorsalGun'],
+        0.7,
+      ),
+    ],
+    hullHalfWidth: 1.4,
+  },
   guns: { turrets: [{ seat: 'dorsal' }] },
   // Its rear gunner starts looking backward, like a tail gunner.
   crewPosts: { dorsal: { rest: { yaw: Math.PI, pitch: 0.15 } } },
-  seats: ['pilot', 'dorsal'],
   starter: true,
   span: 21,
   length: 15.9,
@@ -36,7 +38,6 @@ export const BOMBER = {
   },
   gear: 1.45 * ACTOR_UNIT,
   padOffset: 5,
-  hullHalfWidth: 1.4,
   magazines: {
     dorsal: gunner('dorsal'),
     bomb: { seat: 'pilot', rounds: 30, blastFactor: 2, intervalFactor: 2 },

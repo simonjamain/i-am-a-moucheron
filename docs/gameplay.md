@@ -51,7 +51,7 @@ pas en jeu.
    (place libre) ou échange signé par les deux occupants
    ([échanges de poste](combat-worlds.md#échanges-de-poste)).
 4. **Sortir** (F) : à l’arrêt au sol, le joueur apparaît à la portière, contre la
-   coque à hauteur de son siège (`doorOffset`, `EXIT_LIFT`, `src/catalog/vehicles.ts`) ; si la
+   coque à hauteur de son siège (`vehicleEntry`, `EXIT_LIFT`, `src/mechanics/seating/vehicle-doors.rules.ts`) ; si la
    place est prise (objet du décor, bord du bureau), sur l’emplacement libre le plus
    proche hors de la coque (`exitSpot`, `src/mechanics/seating/exit-spot.rules.ts`). En mouvement ou en vol, à
    la position de l’engin avec sa vitesse, en chute libre. Un engin quitté par son

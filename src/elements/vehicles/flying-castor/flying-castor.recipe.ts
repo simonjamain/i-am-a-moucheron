@@ -15,17 +15,18 @@ export const FLYING_CASTOR = {
     roles: { pilot: 'pilote du Castor volant', passenger: 'passager du Castor volant' },
   },
   // Flying Castor: the cockpit in the nose; one cabin for the three passengers.
-  posts: [
-    seatPost('pilot', [0, 1, -2.2], 1.1, ['meshy-flying-castor-body'], 0.9),
-    seatPost(
-      ['passenger1', 'passenger2', 'passenger3'],
-      [0, 0.9, 0.4],
-      1.1,
-      ['meshy-flying-castor-body'],
-      1.3,
-    ),
-  ],
-  seats: ['pilot', 'passenger1', 'passenger2', 'passenger3'],
+  seating: {
+    posts: [
+      seatPost('pilot', [0, 1, -2.2], 1.1, ['meshy-flying-castor-body'], 0.9),
+      seatPost(
+        ['passenger1', 'passenger2', 'passenger3'],
+        [0, 0.9, 0.4],
+        1.1,
+        ['meshy-flying-castor-body'],
+        1.3,
+      ),
+    ],
+  },
   span: 4.2,
   length: 9.1,
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.6,

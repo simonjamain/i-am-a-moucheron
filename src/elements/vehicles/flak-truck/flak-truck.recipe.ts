@@ -10,12 +10,13 @@ export const FLAK_TRUCK = {
     roles: { pilot: 'conducteur de DCA mobile', cannon: 'tireur de DCA mobile' },
   },
   // D2 anti-air truck: the cab, and the gun on its trailer.
-  posts: [
-    seatPost('pilot', [0, 0.9, -3], 0.8, ['meshy-flaktruck-body'], 0.9),
-    seatPost('cannon', [0, 1.1, 3], 0.9, ['meshy-flaktruck-cannon', 'meshy-flaktruck-cannonGun']),
-  ],
+  seating: {
+    posts: [
+      seatPost('pilot', [0, 0.9, -3], 0.8, ['meshy-flaktruck-body'], 0.9),
+      seatPost('cannon', [0, 1.1, 3], 0.9, ['meshy-flaktruck-cannon', 'meshy-flaktruck-cannonGun']),
+    ],
+  },
   guns: { turrets: [{ seat: 'cannon' }] },
-  seats: ['pilot', 'cannon'],
   span: 5,
   length: 16,
   // A real truck towing a gun at the model's size (Froude similarity, see

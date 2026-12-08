@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canUseWeapon, gunOf, pilotGunOf, triggerMagazine } from './armament.rules.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
+import { seatsOf } from '../seating/seat-posts.rules.ts';
 
 test('every magazine is fired from a seat its vehicle has', () => {
-  for (const [type, { magazines }] of Object.entries(VEHICLES))
+  for (const [type, { magazines, seating }] of Object.entries(VEHICLES))
     for (const [key, magazine] of Object.entries(magazines))
-      assert.ok(VEHICLES[type].seats.includes(magazine.seat), `${type}.${key} on ${magazine.seat}`);
+      assert.ok(seatsOf(seating).includes(magazine.seat), `${type}.${key} on ${magazine.seat}`);
 });
 
 test('a seat fires only the magazines the table gives it', () => {

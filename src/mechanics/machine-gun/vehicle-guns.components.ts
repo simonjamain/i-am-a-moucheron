@@ -1,5 +1,5 @@
 // How a vehicle's guns are mounted, as its recipe declares them (`guns`).
-import type { SeatName } from '../vehicle/vehicle-profile.components.ts';
+import type { SeatName } from '../seating/seat-names.rules.ts';
 
 /** A turret crewed from a seat; its index is the model's turret of the same rank. */
 export interface CrewTurret {

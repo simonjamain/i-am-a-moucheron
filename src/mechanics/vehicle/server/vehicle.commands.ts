@@ -12,13 +12,10 @@ import { notDropped } from '../../buildable/buildable.rules.ts';
 import { airdropCommand, airdropSurface, headingOf } from '../../delivery/airdrop.rules.ts';
 import { FUEL_SECONDS, burnFuel, fullAmmo } from '../../magazine/logistics.rules.ts';
 import { OFFICE_LAYOUT } from '../../../world/office/office-layout.rules.ts';
-import {
-  VEHICLES,
-  vehicleAccess,
-  isSeatOf,
-  vehicleEntry,
-  vehiclePad,
-} from '../../../catalog/vehicles.ts';
+import { VEHICLES, vehiclePad } from '../../../catalog/vehicles.ts';
+import { vehicleAccess, vehicleEntry } from '../../seating/vehicle-doors.rules.ts';
+import { hasSeat } from '../../seating/seat-posts.rules.ts';
+import { Seating } from '../../seating/seating.components.ts';
 import { advancePaidService } from '../../supply-point/paid-service.rules.ts';
 import { baseWorld } from '../../base/base.rules.ts';
 import { exitSpot } from '../../seating/exit-spot.rules.ts';
@@ -295,7 +292,7 @@ export const vehicleMethods = {
       body && vehicleAccess(baseWorld(body), requested),
       'Approchez-vous de cet appareil.',
     );
-    requireGame(isSeatOf(requested.type, seat), 'Poste invalide.');
+    requireGame(hasSeat(Seating.get(requested.entity)!, seat), 'Poste invalide.');
     requireGame(!occupantOf(room.world, requested.id, seat), 'Ce poste est occupé.');
     if (path === 'vehicle-select') {
       if (player.state.boarding?.vehicle === requested.id && player.state.boarding.seat === seat)
@@ -325,7 +322,7 @@ export const vehicleMethods = {
           vehicle &&
           player.seat !== null &&
           body.seat !== player.seat &&
-          isSeatOf(vehicle.type, body.seat),
+          hasSeat(Seating.get(vehicle.entity)!, body.seat),
         'Choisissez un autre poste de votre appareil.',
       );
       requireGame(

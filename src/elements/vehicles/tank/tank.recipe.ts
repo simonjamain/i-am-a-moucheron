@@ -18,21 +18,22 @@ export const TANK = {
   livery: { colour: '#8eb7c6' },
   material: 'armor',
   // T3 tank: driver's hatch on the glacis, the turret, the machine gun on its roof.
-  posts: [
-    seatPost('pilot', [0, 0.45, -1.25], 0.8, ['meshy-tank-body'], 0.6),
-    seatPost('cannon', [0, 0.85, 0.35], 0.75, [
-      'meshy-tank-cannon',
-      'meshy-tank-cannonGun',
-      'meshy-tank-cannonBarrel',
-    ]),
-    seatPost('top', [-0.28, 1.35, 0.15], 0.35, ['meshy-tank-top', 'meshy-tank-topGun']),
-  ],
+  seating: {
+    posts: [
+      seatPost('pilot', [0, 0.45, -1.25], 0.8, ['meshy-tank-body'], 0.6),
+      seatPost('cannon', [0, 0.85, 0.35], 0.75, [
+        'meshy-tank-cannon',
+        'meshy-tank-cannonGun',
+        'meshy-tank-cannonBarrel',
+      ]),
+      seatPost('top', [-0.28, 1.35, 0.15], 0.35, ['meshy-tank-top', 'meshy-tank-topGun']),
+    ],
+  },
   guns: {
     turrets: [{ seat: 'cannon', coaxial: true }, { seat: 'top' }],
     pilotAim: 'hullTurret',
     recoil: true,
   },
-  seats: ['pilot', 'cannon', 'top'],
   starter: true,
   scale: TANK_SCALE,
   span: 6 * TANK_SCALE,

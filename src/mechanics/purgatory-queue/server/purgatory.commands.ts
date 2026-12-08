@@ -31,7 +31,8 @@ import { initialState, realmOf } from '../../player/pilot.components.ts';
 import { worldArena, PURGATORY_FRAME } from '../../walking/arena-frame.rules.ts';
 import { vehicleById } from '../../vehicle/server/room-vehicles.entities.ts';
 import { inSky } from '../../base/sky-passage.rules.ts';
-import { VEHICLES } from '../../../catalog/vehicles.ts';
+import { seatsOf } from '../../seating/seat-posts.rules.ts';
+import { Seating } from '../../seating/seating.components.ts';
 import { isSigned } from '../../../engine/net/received.ts';
 import { money } from '../../../common/balance.ts';
 
@@ -154,7 +155,7 @@ export const purgatoryMethods = {
       vehicle && vehicle.state.hp > 0 && inSky(vehicle.state.p?.[1] ?? 0),
       'Appareil hors du ciel.',
     );
-    const seat = VEHICLES[vehicle.type].seats.find(
+    const seat = seatsOf(Seating.get(vehicle.entity)!).find(
       (seat) => !occupantOf(room.world, vehicle.id, seat),
     );
     requireGame(seat, 'Aucune place libre.');

@@ -8,16 +8,17 @@ import { CASTOR_PHYSICS, CastorRig } from './castor.physics.ts';
 export const CASTOR = {
   name: 'Castor',
   // Castor: a single seat in a cab as wide as the truck; the whole truck is its post.
-  posts: [
-    seatPost('pilot', [0, 1.1, 0], 3.2, [
-      'meshy-castor-body',
-      'meshy-castor-turret',
-      'meshy-castor-gun',
-      ...[0, 1, 2, 3, 4, 5].map((wheelIndex) => 'meshy-castor-wheel' + wheelIndex),
-    ]),
-  ],
+  seating: {
+    posts: [
+      seatPost('pilot', [0, 1.1, 0], 3.2, [
+        'meshy-castor-body',
+        'meshy-castor-turret',
+        'meshy-castor-gun',
+        ...[0, 1, 2, 3, 4, 5].map((wheelIndex) => 'meshy-castor-wheel' + wheelIndex),
+      ]),
+    ],
+  },
   guns: { pilotAim: 'turret', pilotTurret: true },
-  seats: ['pilot'],
   span: 6,
   length: 9,
   // Top speed (reference m/s); acceleration, steering and braking come from the

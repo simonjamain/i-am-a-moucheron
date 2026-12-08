@@ -24,6 +24,7 @@ import { SkyTargets, type SkyTarget } from '../../projectile/sky-targets.rules.t
 import type { InsectId } from '../../insect-hits/insect-hitboxes.rules.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
+import { seatsOf } from '../../seating/seat-posts.rules.ts';
 import { WALK_WORLDS, type WalkWorld } from '../../../common/scale.ts';
 import { arenaWorld } from '../../walking/arena-frame.rules.ts';
 import { clipboardWindow, nearVipGuard } from '../purgatory-queue.rules.ts';
@@ -258,7 +259,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       const model = ctx.fleet.modelOf(vehicle.id);
       if (!model?.visible || !(vehicle.state.hp > 0) || !inSky(vehicle.state.p?.[1] ?? 0)) continue;
       const taken = new Set(vehicle.seats.map((seat) => seat.seat));
-      if (!VEHICLES[vehicle.type]?.seats.some((seat) => !taken.has(seat))) continue;
+      if (!seatsOf(VEHICLES[vehicle.type].seating).some((seat) => !taken.has(seat))) continue;
       if (at.distanceTo(new THREE.Vector3().fromArray(vehicle.state.p)) > MAP.metres(8)) continue;
       let post = boardingPosts.get(vehicle.id);
       if (!post || post.object !== model) {

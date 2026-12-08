@@ -9,7 +9,7 @@ import {
   walkersOf,
 } from '../../mechanics/walking/walk-arena.components.ts';
 import { baseWorld } from '../../mechanics/base/base.rules.ts';
-import { vehicleEntry } from '../../catalog/vehicles.ts';
+import { vehicleEntry } from '../../mechanics/seating/vehicle-doors.rules.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import { GameSession } from './session.ts';

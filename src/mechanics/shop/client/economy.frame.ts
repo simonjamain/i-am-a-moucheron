@@ -43,7 +43,7 @@ import { shopColumns } from '../shop-catalog.rules.ts';
 import { shopPrice } from '../shop.rules.ts';
 import { stamp } from '../../paperwork/client/paper-form.ui.ts';
 import { stationAccess } from '../../base/sortie.rules.ts';
-import { vehicleAccess } from '../../../catalog/vehicles.ts';
+import { vehicleAccess } from '../../seating/vehicle-doors.rules.ts';
 import { pilotOf } from '../../player/pilot.components.ts';
 import { toggleParachute } from '../../projectile/ballistics.rules.ts';
 
