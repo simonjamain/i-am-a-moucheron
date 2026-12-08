@@ -32,6 +32,7 @@ import { crowdOf } from '../../../catalog/species.ts';
 import { MAP } from '../../../common/scale.ts';
 import { RAPID_DCA_DAMAGE } from '../../../catalog/fixed-flak.ts';
 import * as THREE from 'three/webgpu';
+import { stepBallisticVelocity } from '../ballistics.rules.ts';
 import { TRACER_COLOR } from '../../machine-gun/tracers.view.ts';
 import { advanceAutomaticFire } from '../../machine-gun/salvos.rules.ts';
 import { baseWorld } from '../../base/base.rules.ts';
@@ -87,14 +88,7 @@ export interface CombatFrameContext {
   readonly noteTankShot: (vehicleId: string, shot: string, aim: number[], atMs: number) => void;
   readonly notify: (message: string, seconds?: number) => void;
   readonly predictedReloads: Map<string, number>;
-  /** Rapid DCA impacts waiting to be reported, in order. */
-  readonly rapidImpacts: object[];
-  readonly recentSkids: {
-    at: number;
-    entry: number[];
-  }[];
   readonly reloadNow: () => number;
-  /** Other players' heavy projectiles, flown here from their launch record. */
   readonly remoteMotion: (pilot: Pilot) => MotionState;
   readonly reportSkyHits: PurgatoryFrame['reportSkyHits'];
   readonly serverClock: ServerClock;
@@ -109,6 +103,10 @@ export interface CombatFrameContext {
 export type CombatTarget = SolidTarget<{ vehicle?: string; target?: string }>;
 
 export function createCombatFrame(ctx: CombatFrameContext) {
+  /** Rapid DCA impacts waiting to be reported, in order. */
+  const rapidImpacts: object[] = [];
+  // Ricochets off moving surfaces (tank, beetle), reported for the other players for a short while.
+  const recentSkids: { at: number; entry: number[] }[] = [];
   // Other players' shells: flown here from their recorded launch, for display.
   const remoteFlights = new Map<string, Launch>();
   function ownMissileMotion() {
@@ -238,9 +236,8 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     return result.shots;
   }
   function skidReport(now: number) {
-    while (ctx.recentSkids.length && now - ctx.recentSkids[0].at > SKID_REPORT_MS)
-      ctx.recentSkids.shift();
-    return ctx.recentSkids.length ? ctx.recentSkids.slice(-8).map((skid) => skid.entry) : undefined;
+    while (recentSkids.length && now - recentSkids[0].at > SKID_REPORT_MS) recentSkids.shift();
+    return recentSkids.length ? recentSkids.slice(-8).map((skid) => skid.entry) : undefined;
   }
   // Tracer, muzzle flash and recoil of one automatic-turret round, from its real muzzle.
   function sentryShotVisual(
@@ -281,15 +278,14 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     return out;
   }
   function queueRapidImpact(_path: string, impact: object) {
-    ctx.rapidImpacts.push(impact);
+    rapidImpacts.push(impact);
   }
   function flushRapidImpacts(now: number) {
-    if (!ctx.rapidImpacts.length || now < ctx.nextRapidImpactReport) return;
+    if (!rapidImpacts.length || now < ctx.nextRapidImpactReport) return;
     ctx.nextRapidImpactReport = now + 50;
-    const impacts = ctx.rapidImpacts.splice(0, 16);
+    const impacts = rapidImpacts.splice(0, 16);
     ctx.api('fixed-dca-impacts', { impacts }).catch((error: RoomCommandError) => {
-      if (error.status === 429 && ctx.rapidImpacts.length < 64)
-        ctx.rapidImpacts.unshift(...impacts);
+      if (error.status === 429 && rapidImpacts.length < 64) rapidImpacts.unshift(...impacts);
       else ctx.notify(error.message, 2);
     });
   }
@@ -502,6 +498,9 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     remoteShotCount,
     ownMissileMotion,
     blastPilotPositions,
+    rapidImpacts,
+    recentSkids,
+    stepBallisticVelocity,
   };
 }
 

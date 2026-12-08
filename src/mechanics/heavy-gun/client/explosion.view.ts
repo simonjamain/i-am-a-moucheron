@@ -23,7 +23,7 @@ export interface ExplosionContext {
   action(path: string, body: object): unknown;
   damageEnemy(...args: unknown[]): void;
   /** Players on foot or at a turret, where a blast can reach them. */
-  pilotPositions(): { id: string; position: THREE.Vector3 }[];
+  blastPilotPositions(): { id: string; position: THREE.Vector3 }[];
 }
 
 export function createExplosion(
@@ -72,7 +72,7 @@ export function createExplosion(
           amount: damage,
         });
     }
-    for (const { id, position } of ctx.pilotPositions()) {
+    for (const { id, position } of ctx.blastPilotPositions()) {
       const amount = blastDamage(position.distanceTo(point), radius);
       if (amount && exposed(position))
         ctx.action('friendly-hit', { target: id, shot: round.shot + ':' + id, amount });

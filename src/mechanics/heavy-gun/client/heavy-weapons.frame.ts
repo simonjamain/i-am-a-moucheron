@@ -20,7 +20,9 @@ import type { VehicleRecord } from '../../vehicle/room-vehicle.components.ts';
 import type { ReloadVehicle } from '../../magazine/client/reload.hud.ts';
 import { HEAVY } from '../../magazine/armament.rules.ts';
 import { isKeyOf } from '../../../engine/net/received.ts';
-import { MAP } from '../../../common/scale.ts';
+import { FLAK, MAP } from '../../../common/scale.ts';
+import { fuseRange } from '../blast.rules.ts';
+import { heavyLane } from '../../magazine/client/reload.hud.ts';
 import * as THREE from 'three/webgpu';
 import { availableShell, triggerMagazine } from '../../magazine/armament.rules.ts';
 import { crewPostOf } from '../../turret/client/crew-posts.rules.ts';
@@ -42,6 +44,7 @@ const SHELL_COLORS = Object.fromEntries(
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface HeavyWeaponsContext {
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly clientWorld: GameWorld;
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly api: RoomApi;
@@ -55,28 +58,17 @@ export interface HeavyWeaponsContext {
   readonly displayedShots: () => (HeavyProjectile | Launch)[];
   readonly fleet: FleetView;
   readonly groundMotion: GroundMotionTrack;
-  /** When each vehicle's gun last recoiled (performance.now ms). */
-  readonly gunKicks: Map<string, number>;
   id: string;
   joined: boolean;
   readonly keys: Record<string, boolean>;
-  readonly kickSeen: Set<unknown>;
   localKills: Set<number>;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  /** The player's own heavy projectiles in flight, by shot. */
-  readonly localShots: Map<string, HeavyProjectile>;
   readonly makeBomb: () => THREE.Group<THREE.Object3DEventMap>;
   me: THREE.Object3D;
   readonly notify: (message: string, seconds?: number) => void;
-  /** The model drawn for each heavy projectile in flight, by shot. */
-  readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
-  readonly predictedReloads: Map<string, number>;
-  readonly reloadKey: (vehicle: { id: string }, weapon: string) => string;
-  readonly reloadNow: () => number;
   /** Where another player is now, from its motion track (or the state it reported). */
   readonly remoteMotion: (pilot: { id: string; state: object }) => MotionState;
-  /** The rail of each helicopter's last rocket (-1 or 1). */
   readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   readonly serverClock: ServerClock;
   shotSequence: number;
@@ -89,6 +81,25 @@ export interface HeavyWeaponsContext {
 }
 
 export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
+  /** The player's own heavy projectiles in flight, by shot. */
+  const localShots = new Map<string, HeavyProjectile>();
+  // Reloads predicted here from this player's own shots, before the server confirms them.
+  const predictedReloads = new Map<string, number>();
+  const reloadKey = (vehicle: { id: string }, weapon: string) =>
+    vehicle.id + ':' + heavyLane(weapon);
+  const reloadNow = () => ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
+  const predictedReadyAt = (vehicle: { id: string }, weapon: string) =>
+    predictedReloads.get(reloadKey(vehicle, weapon)) || 0;
+  // Main-gun recoil: seen on every client from the shell's launch record, felt by the machine
+  // that simulates the hull (its driver, or the room host when nobody drives).
+  /** When each vehicle's gun last recoiled (performance.now ms). */
+  const gunKicks = new Map<string, number>(),
+    kickSeen = new Set<unknown>();
+  // The flak's fuse distance, on the page's buttons.
+  ctx.$('fuseMinus').onclick = () =>
+    (ctx.localPlayer.flakRange = fuseRange(ctx.localPlayer.flakRange - FLAK.step));
+  ctx.$('fusePlus').onclick = () =>
+    (ctx.localPlayer.flakRange = fuseRange(ctx.localPlayer.flakRange + FLAK.step));
   const missileExhaust = new MissileExhaust(THREE, ctx.scene);
   // Heavy weapons are simulated by their shooter (src/mechanics/heavy-gun/heavy-sim.system.ts): the shell
   // leaves the displayed muzzle at once, flies and collides in this browser, and
@@ -97,7 +108,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
   const rocketSides = new Map<string, number>();
   const ordnanceModels = new Map<string, THREE.Object3D>();
   function activeMissile() {
-    for (const shot of ctx.localShots.values())
+    for (const shot of localShots.values())
       if (shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id) return shot;
     return ctx.snap?.ordnance?.find(
       (shot) => shot.weapon === 'missile' && shot.vehicle === ctx.localPlayer.vehicle?.id,
@@ -107,14 +118,14 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     const missile = activeMissile();
     if (!missile) return fireHeavy('missile');
     // Only its shooter detonates a missile, where it is now.
-    if (ctx.localShots.get(missile.shot) === missile) ctx.detonateLocalMissile(missile);
+    if (localShots.get(missile.shot) === missile) ctx.detonateLocalMissile(missile);
   }
   function nextHeavyTime(vehicle: ReloadVehicle & { id: string }, weapon: string) {
     return heavyReadyAt(
       vehicle,
       weapon,
       ctx.snap?.balance?.fireRate ?? 1,
-      ctx.predictedReadyAt(vehicle, weapon),
+      predictedReadyAt(vehicle, weapon),
     );
   }
   function launchVehicle(aircraft: VehicleRecord): OrdnanceVehicle & { rocketSide: number } {
@@ -152,14 +163,14 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
   }
   function launchLocal(projectile: HeavyProjectile) {
     projectile.bonus *= ctx.snap?.balance?.damage ?? 1;
-    ctx.localShots.set(projectile.shot, projectile);
+    localShots.set(projectile.shot, projectile);
     return projectile;
   }
   function noteTankShot(vehicleId: string, shot: string, aim: number[], atMs: number) {
-    if (ctx.kickSeen.has(shot)) return;
-    ctx.kickSeen.add(shot);
-    if (ctx.kickSeen.size > 400) ctx.kickSeen.delete(ctx.kickSeen.values().next().value);
-    ctx.gunKicks.set(vehicleId, atMs);
+    if (kickSeen.has(shot)) return;
+    kickSeen.add(shot);
+    if (kickSeen.size > 400) kickSeen.delete(kickSeen.values().next().value);
+    gunKicks.set(vehicleId, atMs);
     // A tank nobody drives is the server's (src/mechanics/vehicle/server/parked-vehicles.system.ts): it applies the recoil itself.
     if (ctx.localPlayer.vehicle?.id === vehicleId && ctx.localPlayer.seat === 'pilot')
       ctx.fleet.kick(aim);
@@ -189,15 +200,15 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
           ? 'bomb'
           : null;
     if (!weapon || !isKeyOf(HEAVY, weapon) || (aircraft.supplies.ammo[weapon] || 0) < 1) return;
-    if (ctx.reloadNow() < nextHeavyTime(aircraft, weapon)) return;
+    if (reloadNow() < nextHeavyTime(aircraft, weapon)) return;
     if (weapon === 'missile' && activeMissile()) return;
     const state = ctx.localMotion(),
       shot = ctx.id + ':heavy:' + ++ctx.shotSequence,
       direction = ctx.weaponDirection().toArray(),
       occupation = pilotOf(snap, ctx.id)?.occupation,
       now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
-    ctx.predictedReloads.set(
-      ctx.reloadKey(aircraft, weapon),
+    predictedReloads.set(
+      reloadKey(aircraft, weapon),
       now + (heavyInterval(weapon, aircraft.type) * 1000) / (ctx.snap?.balance?.fireRate ?? 1),
     );
     const vehicle = launchVehicle(aircraft);
@@ -237,7 +248,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
         ) || ctx.localPlayer.selectedShell;
     } catch (error) {
       // Refused (stock, cadence, seat): this shell never existed.
-      ctx.localShots.delete(shot);
+      localShots.delete(shot);
       ctx.notify((error as Error).message, 2);
     }
   }
@@ -363,6 +374,12 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       }
   }
   return {
+    localShots,
+    predictedReloads,
+    reloadNow,
+    predictedReadyAt,
+    gunKicks,
+    kickSeen,
     activeMissile,
     useHeliMissile,
     nextHeavyTime,

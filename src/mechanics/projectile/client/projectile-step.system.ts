@@ -43,7 +43,7 @@ export interface ProjectileContext {
   scene: THREE.Scene;
   camera: THREE.Camera | null;
   snap: RoomSnapshot | null;
-  respawnAt: number;
+  localPlayer: { readonly respawnAt: number };
   insects: Map<number, THREE.Object3D>;
   localKills: Set<number>;
   recentSkids: { at: number; entry: number[] }[];
@@ -163,7 +163,7 @@ export function createProjectileStep(ctx: ProjectileContext): (deltaSeconds: num
         distance = Math.max(0, round.fuse - round.travelled);
         fused = true;
       }
-      if (round.owned && !ctx.respawnAt) {
+      if (round.owned && !ctx.localPlayer.respawnAt) {
         let hit: ProjectileHit | null = null;
         projectileRay.set(origin, direction);
         projectileRay.near = 0;

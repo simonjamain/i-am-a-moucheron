@@ -6,7 +6,14 @@ import type * as THREE from 'three/webgpu';
 import type { WalkWorld } from '../../../common/scale.ts';
 import type { XYZ } from '../../../common/types.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
-import type { WalkBody } from '../walk-arena.components.ts';
+import {
+  InPurgatory,
+  OnDeck,
+  walkerOfPlayer,
+  type Arena,
+  type WalkBody,
+} from '../walk-arena.components.ts';
+import type { GameWorld } from '../../../engine/ecs/ecs.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import { humanoidScale, walkSpeed } from '../../../common/scale.ts';
 import { availableAppearance, turnToward } from '../../appearance/client/character.view.ts';
@@ -17,6 +24,9 @@ export interface WalkersContext {
   readonly snap: { readonly pilots?: readonly Pilot[] } | null;
   readonly sound: GameSound;
   readonly humanoid: (appearance?: unknown) => THREE.Group;
+  readonly clientWorld: GameWorld;
+  readonly baseArena: Arena | null;
+  readonly soulArena: Arena | null;
 }
 
 /** Below this ground speed (m/s), no footstep is heard. */
@@ -75,5 +85,13 @@ export function createWalkers(ctx: WalkersContext) {
       });
   }
 
-  return { wearAppearance, makeWalker, walkerYaw, poseWalker, walkerSteps };
+  /** This player's body on the office deck. */
+  function selfBase() {
+    return ctx.baseArena ? walkerOfPlayer(ctx.clientWorld, OnDeck, ctx.id) : undefined;
+  }
+  /** This player's soul in the purgatory. */
+  function selfSoul() {
+    return ctx.soulArena ? walkerOfPlayer(ctx.clientWorld, InPurgatory, ctx.id) : undefined;
+  }
+  return { wearAppearance, makeWalker, walkerYaw, poseWalker, walkerSteps, selfBase, selfSoul };
 }

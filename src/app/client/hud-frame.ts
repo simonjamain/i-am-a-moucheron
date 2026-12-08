@@ -13,7 +13,7 @@ import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
 import type { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
-import type { ContextHUD } from './hud.ts';
+import { ContextHUD } from './hud.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
@@ -51,8 +51,8 @@ export interface HudFrameContext {
   readonly castorBuilder: () => CastorBuilder | null;
   readonly castorTopView: () => boolean;
   clockOffset: number;
+  msgUntil: number;
   readonly colliders: OfficeCollider[];
-  readonly contextHUD: ContextHUD;
   readonly controlFocus: ControlFocus;
   readonly currentAmmoKey: () => string;
   readonly fleet: FleetView;
@@ -76,7 +76,6 @@ export interface HudFrameContext {
   readonly nextHeavyTime: HeavyWeapons['nextHeavyTime'];
   placingEquipment: boolean;
   readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
-  readonly radar: CanvasRenderingContext2D;
   readonly reloadNow: () => number;
   readonly remainingFuel: Boarding['remainingFuel'];
   reticleKey: string;
@@ -107,6 +106,13 @@ function setGaugeLabel(element: HTMLElement, label: string, value: string) {
   element.replaceChildren(label, strong);
 }
 export function createHudFrame(ctx: HudFrameContext) {
+  const contextHUD = new ContextHUD(ctx.$('contextHUD'));
+  const radar = ctx.$<HTMLCanvasElement>('radar').getContext('2d')!;
+  /** A short message in the middle of the screen, for `seconds`. */
+  function notify(message: string, seconds = 2) {
+    ctx.$('notice').textContent = message;
+    ctx.msgUntil = performance.now() + seconds * 1000;
+  }
   const reloadHUD = new ReloadHUD(ctx.$('reloadArcs'));
   function updateAimHUD() {
     const enabled =
@@ -186,45 +192,45 @@ export function createHudFrame(ctx: HudFrameContext) {
     );
   }
   function drawRadar() {
-    ctx.radar.clearRect(0, 0, 220, 220);
-    ctx.radar.fillStyle = '#54766640';
+    radar.clearRect(0, 0, 220, 220);
+    radar.fillStyle = '#54766640';
     for (const box of ctx.colliders)
       if (box.max.y > 0.01 && box.max.y < OFFICE_LAYOUT.bounds.ceiling * 0.9)
-        ctx.radar.fillRect(
+        radar.fillRect(
           110 + box.min.x / 0.04,
           110 + (box.min.z / 0.04) * 0.88,
           (box.max.x - box.min.x) / 0.04,
           ((box.max.z - box.min.z) / 0.04) * 0.88,
         );
-    ctx.groundDefenseUI.drawRadar(ctx.radar, ctx.snap?.groundDefense);
-    ctx.radar.strokeStyle = '#77988740';
-    ctx.radar.lineWidth = 1;
+    ctx.groundDefenseUI.drawRadar(radar, ctx.snap?.groundDefense);
+    radar.strokeStyle = '#77988740';
+    radar.lineWidth = 1;
     for (let offset = 22; offset < 220; offset += 44) {
-      ctx.radar.beginPath();
-      ctx.radar.moveTo(offset, 0);
-      ctx.radar.lineTo(offset, 220);
-      ctx.radar.moveTo(0, offset);
-      ctx.radar.lineTo(220, offset);
-      ctx.radar.stroke();
+      radar.beginPath();
+      radar.moveTo(offset, 0);
+      radar.lineTo(offset, 220);
+      radar.moveTo(0, offset);
+      radar.lineTo(220, offset);
+      radar.stroke();
     }
     function dot(point: { x: number; z: number }, colour: string, radius: number) {
-      ctx.radar.fillStyle = colour;
-      ctx.radar.beginPath();
-      ctx.radar.arc(110 + point.x / 0.04, 110 + (point.z / 0.04) * 0.88, radius, 0, Math.PI * 2);
-      ctx.radar.fill();
+      radar.fillStyle = colour;
+      radar.beginPath();
+      radar.arc(110 + point.x / 0.04, 110 + (point.z / 0.04) * 0.88, radius, 0, Math.PI * 2);
+      radar.fill();
     }
     for (const station of ctx.stations.filter((station) => station.kind === 'radar')) {
       const x = 110 + station.x / 0.04,
         z = 110 + (station.z / 0.04) * 0.88;
-      ctx.radar.strokeStyle = '#a1d7bd65';
-      ctx.radar.beginPath();
-      ctx.radar.ellipse(x, z, 2 / 0.04, (2 / 0.04) * 0.88, 0, 0, Math.PI * 2);
-      ctx.radar.stroke();
+      radar.strokeStyle = '#a1d7bd65';
+      radar.beginPath();
+      radar.ellipse(x, z, 2 / 0.04, (2 / 0.04) * 0.88, 0, 0, Math.PI * 2);
+      radar.stroke();
       const angle = performance.now() * 0.0006;
-      ctx.radar.beginPath();
-      ctx.radar.moveTo(x, z);
-      ctx.radar.lineTo(x + Math.cos(angle) * 50, z + Math.sin(angle) * 44);
-      ctx.radar.stroke();
+      radar.beginPath();
+      radar.moveTo(x, z);
+      radar.lineTo(x + Math.cos(angle) * 50, z + Math.sin(angle) * 44);
+      radar.stroke();
     }
     dot(new THREE.Vector3(OFFICE_LAYOUT.bin.x, 0, OFFICE_LAYOUT.bin.z), '#eee5ae', 5);
     for (const insect of ctx.insects.values())
@@ -246,14 +252,14 @@ export function createHudFrame(ctx: HudFrameContext) {
           : new THREE.Euler().setFromQuaternion(ctx.me.quaternion, 'YXZ').y;
     const px = 110 + playerPosition.x / 0.04,
       pz = 110 + (playerPosition.z / 0.04) * 0.88;
-    ctx.radar.strokeStyle = '#d5ef73';
-    ctx.radar.beginPath();
-    ctx.radar.moveTo(px, pz);
-    ctx.radar.lineTo(px - Math.sin(heading) * 10, pz - Math.cos(heading) * 10);
-    ctx.radar.stroke();
-    ctx.radar.font = '10px sans-serif';
-    ctx.radar.fillStyle = '#9fb9a5';
-    ctx.radar.fillText('RADAR / BUREAU 01', 9, 15);
+    radar.strokeStyle = '#d5ef73';
+    radar.beginPath();
+    radar.moveTo(px, pz);
+    radar.lineTo(px - Math.sin(heading) * 10, pz - Math.cos(heading) * 10);
+    radar.stroke();
+    radar.font = '10px sans-serif';
+    radar.fillStyle = '#9fb9a5';
+    radar.fillText('RADAR / BUREAU 01', 9, 15);
   }
   function updateContextHUD() {
     const modal = !ctx.canCapture();
@@ -303,7 +309,7 @@ export function createHudFrame(ctx: HudFrameContext) {
             stall: !ctx.$('stallWarning').classList.contains('hidden'),
           })
         : null;
-    ctx.contextHUD.update(model);
+    contextHUD.update(model);
     const reloading = ctx.localPlayer.vehicle;
     let arcs =
       !modal && !ctx.localPlayer.respawnAt && reloading
@@ -520,5 +526,5 @@ export function createHudFrame(ctx: HudFrameContext) {
       root.append(tick);
     }
   }
-  return { updateContextHUD, updateAimHUD, drawRadar, updateTankReticle };
+  return { notify, contextHUD, updateContextHUD, updateAimHUD, drawRadar, updateTankReticle };
 }

@@ -45,6 +45,7 @@ import { stamp } from '../../paperwork/client/paper-form.ui.ts';
 import { stationAccess } from '../../base/sortie.rules.ts';
 import { vehicleAccess } from '../../../catalog/vehicles.ts';
 import { pilotOf } from '../../player/pilot.components.ts';
+import { toggleParachute } from '../../projectile/ballistics.rules.ts';
 
 // Installations whose whole model stops a player; the others, a box around their foot.
 const MODEL_COLLIDERS: ReadonlySet<string> = new Set(['refuel', 'bed']);
@@ -583,6 +584,23 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     if (ctx.bankUI.opened) ctx.bankUI.close();
     else ctx.bankUI.open();
   }
+  // The page's buttons for the paper dossier, the shop, the bank and the parachute.
+  ctx.$('paperClose').onclick = (event) => {
+    if (ctx.boardingBusy) return;
+    ctx.boardingOpen = false;
+    ctx.clearSignature();
+    ctx.paperContext = '';
+    if (ctx.localPlayer.respawnAt) ctx.paperSuppressed = true;
+    renderPaper();
+    if (event?.isTrusted) ctx.captureMouse();
+  };
+  ctx.$('signSubmit').onclick = submitPaper;
+  ctx.$('shopOpen').onclick = toggleShop;
+  ctx.$('shopClose').onclick = toggleShop;
+  ctx.$('bankOpen').onclick = toggleBank;
+  ctx.$('parachuteToggle').onclick = () => {
+    if (toggleParachute(ctx.selfBase())) renderShop();
+  };
   return {
     paperInkHint,
     paperSource,

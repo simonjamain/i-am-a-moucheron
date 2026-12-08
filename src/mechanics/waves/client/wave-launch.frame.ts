@@ -4,6 +4,8 @@
 import { WaveCouncilUI } from './wave-council.ui.ts';
 import type { RoomAction } from '../../../engine/net/room-command.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
+import * as THREE from 'three/webgpu';
+import { WaveForecastScene } from '../wave-forecast.view.ts';
 
 export interface WaveLaunchContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
@@ -11,9 +13,13 @@ export interface WaveLaunchContext {
   readonly clockOffset: number;
   readonly action: RoomAction;
   readonly releaseMouse: () => void;
+  readonly scene: THREE.Scene;
+  readonly textLabel: ConstructorParameters<typeof WaveForecastScene>[2];
 }
 
 export function createWaveLaunch(ctx: WaveLaunchContext) {
+  // Where the next wave's insects will come from, marked in the office (wave-forecast.view.ts).
+  const forecastScene = new WaveForecastScene(THREE, ctx.scene, ctx.textLabel);
   const waveCouncil = new WaveCouncilUI({
     document,
     command: ctx.action,
@@ -49,5 +55,5 @@ export function createWaveLaunch(ctx: WaveLaunchContext) {
     start.disabled = !!snapshot.mission_started && !snapshot.preparation;
   }
 
-  return { waveCouncil, updateCountdown };
+  return { forecastScene, waveCouncil, updateCountdown };
 }

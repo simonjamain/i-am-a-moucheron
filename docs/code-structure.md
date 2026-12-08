@@ -3,8 +3,9 @@
 Tout le code est dans `src/`. Il se range en **mécaniques** partagées et en **éléments** du
 jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [ECS](ecs.md) ; le
 **monde** (le bureau, le purgatoire) et le **catalogue** (les tables qui réunissent tous les
-éléments) ont chacun leur dossier. Les deux points d'entrée, `client.ts` (navigateur) et
-`game.ts` (serveur), ne gardent que l'état partagé et le câblage.
+éléments) ont chacun leur dossier. Les deux points d'entrée ne gardent que le câblage :
+`client.ts` (navigateur) assemble les modules ([client](#le-client-assemblé)), `game.ts`
+(serveur) tient l'état partagé des salles.
 
 ## Arborescence
 
@@ -16,7 +17,7 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
 | `src/mechanics/`  | Une mécanique par dossier (`flight`, `seating`, `machine-gun`, `builder`, `swarm`, `waves`, `bank`, `shop`, `sound`…), avec ses parties `client/` et `server/` : [règles](#mécaniques-et-éléments).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `src/world/`      | Les lieux, qui n'existent qu'une fois : `office/` (plans, décor, collisions, brouillard, lumières) et `purgatory/` (scène, nuages, presse-papiers). Ils peuvent placer un élément (Saint Pierre dans le purgatoire).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `src/catalog/`    | Les tables qui réunissent tous les éléments d'un genre : `vehicles.ts` (`VEHICLES`), `species.ts` (`SPECIES_RECIPES`), `turrets.ts`, `fixed-flak.ts`, `fortifications.ts`, `equipment.ts` (`EQUIPMENT`), `shop.ts` (`SHOP`, d'après l'offre `shop` des recettes), `ground-builds.ts` (`GROUND_BUILDS`, d'après l'offre `build`), `gun-muzzles.ts` (bouche de chaque canon lourd fixe), `vehicle-rigs.ts` (gréement physique de chaque type d'engin), `client/swarm-models.ts` (lot de modèles de chaque espèce de l'essaim), et côté client leurs modèles (`vehicle-models.ts`, `ground-models.ts`, `station-models.ts`, `insect-models.ts`, lots d'insectes, apparences des personnages, vignettes de la boutique). Seul endroit avec `world/` à importer plusieurs éléments. |
-| `src/app/client/` | Point d'entrée navigateur (`boot.ts`, puis `client.ts`), HUD général, outils de debug, nouveautés.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `src/app/client/` | Point d'entrée navigateur (`boot.ts`, puis `client.ts`, qui assemble l'état, la scène `stage.ts` et les modules), HUD général, commandes, connexion, outils de debug, nouveautés.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `src/app/server/` | Point d'entrée Node (`index.js`), salles et règles (`game.ts`), sessions, service du client (`client-assets.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `src/index.html`  | Page d'entrée, compilée par Vite (`vite.config.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `scripts/`        | Outils hors jeu : importeurs d'assets (`import-*.py`, `rig-*.mjs`…), version (`build-info.ts`), site de doc, test de fumée Docker (`smoke-image.ts`), scénario navigateur (`e2e-browser-motion.mjs`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -90,15 +91,21 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
 des éléments réels), qu'un élément n'importe aucun autre élément, qu'un rôle de données (composants, règles, recette, données générées) n'importe aucun
 comportement, et partout que le code partagé n'importe aucun dossier `client/`.
 
-## Sortir du code de `client.ts`
+## Le client assemblé
 
-`client.ts` garde l'état de la partie côté navigateur dans un seul objet, `game` : des
-propriétés de données pour ce qui change (snapshot, salle, engins, papiers…), typées par
-`ClientState` (`src/app/client/client-state.ts`), et des accesseurs pour ses fonctions et ses
-objets partagés, dont le type est déduit. Une constante qui ne sert qu'à un module vit dans
-ce module, pas dans `game`. L'état du joueur local (engin, siège, tourelle, à
-pied, points de vie, visées, vues) est dans `localPlayer` (`LocalPlayer`). Ce qui n'a pas
-encore de type porte le nom `Untyped` (`any`), pour qu'on le retrouve.
+`client.ts` assemble le jeu côté navigateur dans un seul objet, `game`, et ne fait rien
+d'autre : il crée l'état du client (`createClientState`, `src/app/client/client-state.ts`,
+typé par `ClientState` : ce qui change, snapshot, salle, papiers…, et les conteneurs que
+plusieurs modules partagent), puis la scène (`createStage`, `src/app/client/stage.ts` :
+page, renderer, caméra, son, bureau et purgatoire, effets, modèles, vues de l'essaim et des
+engins), puis chaque module dans l'ordre ; ce que renvoie chacun rejoint `game` (`install`,
+qui refuse un nom déjà donné). Son type, `ClientGame`, est l'état et la somme de ces
+renvois. Un module ne lit au démarrage que ce que les modules d'avant ont donné ; le reste,
+il le lit quand il tourne. Une constante, un conteneur ou un bouton de la page qui ne sert
+qu'à un module vit dans ce module, pas dans `game` ni dans `client.ts`. L'état du joueur
+local (engin, siège, tourelle, à pied, points de vie, visées, vues) est dans `localPlayer`
+(`LocalPlayer`). Ce qui n'a pas encore de type porte le nom `Untyped` (`any`), pour qu'on
+le retrouve.
 
 L'instantané d'une salle a un type partagé, `RoomSnapshot` (`src/common/room-snapshot.ts`) :
 le serveur construit le sien contre ce type (`Game.roomSnapshot`), le client le lit tel quel
@@ -106,8 +113,9 @@ le serveur construit le sien contre ce type (`Game.roomSnapshot`), le client le 
 `VehicleRecord`, `Preparation`, `EquipmentStation`, `GroundDefenseSnapshot`…). Un module qui
 le lit vérifie qu'il existe (`pilotOf(snapshot, id)` pour un joueur).
 
-Un morceau en sort vers `src/mechanics/<mécanique>/client/` sous forme de fabrique `create…(ctx)`. Le
-module déclare son contexte (`export interface BoardingContext`) : les seuls membres de
+Un module client est une fabrique `create…(ctx)`, dans sa mécanique
+(`src/mechanics/<mécanique>/client/`) ou dans `src/app/client/` pour le HUD général, les
+commandes et la connexion. Il déclare son contexte (`export interface BoardingContext`) : les seuls membres de
 `game` qu'il lit, typés, constantes et fonctions en `readonly`. `client.ts` lui passe `game`,
 que le compilateur vérifie contre ce contexte ; le module le lit à chaque appel (`ctx.snap`,
 `ctx.localPlayer`) et n'importe rien de `app/`. Une fonction qu'un autre module

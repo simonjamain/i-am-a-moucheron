@@ -182,7 +182,7 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
     insectMaterial,
     currentRoster: () => [],
     MAP,
-    respawnAt: 0,
+    localPlayer: { respawnAt: 0 },
     snap: { wave: 1, vehicles: [] },
     localKills: new Set(),
     damageEnemy() {
