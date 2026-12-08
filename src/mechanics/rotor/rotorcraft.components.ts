@@ -1,6 +1,8 @@
-// A rotorcraft's airframe, as its recipe declares it (`helicopter`): measured on the model's
-// mesh islands (scripts/split-vehicle-parts.mjs), model units, x to the right, y up, the nose
-// towards -z.
+// A rotorcraft's airframe, as its recipe declares it (`rotor`), and the component its vehicle
+// carries once it has a rig. Measured on the model's mesh islands
+// (scripts/split-vehicle-parts.mjs), model units, x to the right, y up, the nose towards -z.
+import { Refs } from '../../engine/ecs/ecs.ts';
+
 export interface HeliGeometry {
   /** Scale of the model in the game relative to the mesh data these numbers come from. */
   scale?: number;
@@ -14,3 +16,6 @@ export interface HeliGeometry {
   discs: readonly { at: readonly number[]; radius: number }[];
   size: { span: number; length: number; height: number };
 }
+
+/** The vehicle flies on a rotor: its rig is a `HeliRig`. */
+export const Rotor = new Refs<HeliGeometry>();

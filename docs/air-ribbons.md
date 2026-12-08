@@ -45,7 +45,7 @@ de fuite) pour que le départ carré du ruban reste caché dans le modèle. Les 
   dans le même appel de dessin.
 - **Au sol, détruit, caché** : aucun ruban, ceux qui restent se dissipent.
 
-Seuls les avions à voilure en ont (`PLANE_TYPES`) ; hélicoptères, chars et camions n'en
+Seuls les avions à voilure en ont (une partie `flight` dans leur recette) ; hélicoptères, chars et camions n'en
 ont pas.
 
 ## Son

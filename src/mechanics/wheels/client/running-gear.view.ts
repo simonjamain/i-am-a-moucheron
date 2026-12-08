@@ -6,7 +6,7 @@ import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../common/types.ts';
 import type { SolidProbe } from '../../../engine/physics/solid-query.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import { VEHICLES, vehicleUnit } from '../../../catalog/vehicles.ts';
+import { VEHICLE_PROFILES, vehicleUnit } from '../../../catalog/vehicles.ts';
 import {
   animateCastorWheels,
   animateDrivenWheels,
@@ -96,7 +96,7 @@ export function animateRunningGear(
         motion.velocity.dot(forward),
         deltaSeconds,
       ),
-      { scale: ACTOR_UNIT, turnRate: VEHICLES[type as keyof typeof VEHICLES].turn },
+      { scale: ACTOR_UNIT, turnRate: VEHICLE_PROFILES[type]?.wheels?.turnRate ?? 1 },
       deltaSeconds,
     );
   }

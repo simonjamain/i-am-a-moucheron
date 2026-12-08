@@ -22,12 +22,8 @@ export const FLAK_TRUCK = {
   // flak-truck.physics.ts) would reach 5.8 m/s of physics (33); doubled for the game: 11.4
   // m/s, 66 reference m/s. It was 10 before the physics engine.
   maxSpeed: 66,
-  thrust: 3,
-  drag: 0.1,
-  liftBase: 0,
-  turn: 0.45,
   gear: 0.8 * ACTOR_UNIT,
-  wheels: { rig: (RAPIER, world) => new TruckRig(RAPIER, TRUCK_PHYSICS, world) },
+  wheels: { rig: (RAPIER, world) => new TruckRig(RAPIER, TRUCK_PHYSICS, world), turnRate: 0.45 },
   articulated: true,
   magazines: { proximity: { seat: 'cannon', rounds: 100, trigger: true } },
   crewPosts: {

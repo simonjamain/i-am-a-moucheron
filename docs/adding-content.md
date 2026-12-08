@@ -47,7 +47,8 @@ sans liste de types à recopier ailleurs.
 
 1. Sa recette, `src/elements/vehicles/<engin>/<engin>.recipe.ts` (`name`, `seats`,
    dimensions, vol ou roulage (`wheels` : le châssis sur lequel il roule, son rig de
-   `<engin>.physics.ts` ; `helicopter` : la cellule d'un hélicoptère), échelle, place de
+   `<engin>.physics.ts`, et sa vitesse de braquage ; `flight` : les réglages de vol d'un avion ;
+   `rotor` : la cellule d'un hélicoptère), échelle, place de
    stationnement, magasins, armes montées (`guns`), postes d'équipage, livrée, matériau,
    caméra de poursuite ; champs décrits par
    `VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`, vérifiés par

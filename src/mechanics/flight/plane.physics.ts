@@ -134,7 +134,7 @@ export function controlAuthority(
   profile?: Partial<VehicleProfile> | null,
   params: PlaneParams = PLANE_PARAMS,
 ): ControlAuthority {
-  const reference = profile?.authoritySpeed ?? 13;
+  const reference = profile?.flight?.authoritySpeed ?? 13;
   const wash = engine
     ? PROPWASH * clamp(gas, 0, 1) * Math.max(0, 1 - (speed / params.thrustLimit) ** 2)
     : 0;
@@ -186,21 +186,16 @@ export interface PlaneSpec {
 }
 // The fighter's gear, as flown and approved with PLANE_PARAMS (`approvedFlight`).
 const APPROVED_GEAR = { rest: 1.2, sag: 0.14 };
-/** The aircraft flown by the physics engine: neither rolling nor rotorcraft (those keep their own step). */
-export const PLANE_TYPES: ReadonlySet<string> = new Set(
-  Object.entries(VEHICLES as Readonly<Record<string, VehicleProfile>>)
-    .filter(([, profile]) => !profile.wheels && !profile.helicopter)
-    .map(([type]) => type),
-);
 const specs = new Map<string, PlaneSpec>();
 export function planeSpec(type: string): PlaneSpec {
   let spec = specs.get(type);
   if (spec) return spec;
   const geometry = AIRCRAFT_GEOMETRY[type],
     profile = (VEHICLES as unknown as Record<string, VehicleProfile | undefined>)[type];
-  if (!geometry || !profile) throw Error('No plane physics for ' + type);
+  if (!geometry || !profile?.flight) throw Error('No plane physics for ' + type);
+  const flight = profile.flight;
   const ground = geometry.ground,
-    fixed = !!profile.approvedFlight;
+    fixed = !!flight.approvedFlight;
   const rest = fixed ? APPROVED_GEAR.rest : 0.615 * -ground * MODEL_TO_REFERENCE,
     sag = fixed ? APPROVED_GEAR.sag : 0.0718 * -ground * MODEL_TO_REFERENCE;
   const [left, right] = geometry.wheels;
@@ -241,11 +236,11 @@ export function planeSpec(type: string): PlaneSpec {
     ? PLANE_PARAMS
     : {
         ...PLANE_PARAMS,
-        stallSpeed: +((profile.stallFraction ?? 0.32) * maxSpeed).toFixed(1),
+        stallSpeed: +((flight.stallFraction ?? 0.32) * maxSpeed).toFixed(1),
         thrustLimit: +(1.33 * maxSpeed).toFixed(1),
         // A stronger engine accelerates harder (the Spitfire's is nine times the biplane's).
         thrust: +(
-          PLANE_PARAMS.thrust * Math.min(1.8, Math.max(1, Math.sqrt(profile.thrust / 7.4)))
+          PLANE_PARAMS.thrust * Math.min(1.8, Math.max(1, Math.sqrt(flight.thrust / 7.4)))
         ).toFixed(2),
         mass: Math.round(50 * (profile.span / 10.4) ** 2),
       };
@@ -541,7 +536,7 @@ export class PlaneRig implements DebugRig {
     // Rotation: the pilot sets target rates, the air makes the aircraft point along its
     // flight path and drops the nose in a stall.
     const auth = controlAuthority(speed, gas, engine, profile, params),
-      turn = profile?.turn ?? 1,
+      turn = profile?.flight?.turn ?? 1,
       response = 1 - Math.exp(-9 * deltaSeconds);
     const wl = rotate(inverse, wp);
     const q2 = Math.min(3, (speed / params.stallSpeed) ** 2);

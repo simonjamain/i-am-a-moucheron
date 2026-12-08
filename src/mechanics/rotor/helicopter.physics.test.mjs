@@ -5,7 +5,10 @@ import * as THREE from 'three/webgpu';
 import { MAP } from '../../common/scale.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { loadRapier } from '../../engine/physics/physics-world.ts';
-import { HELI_CRASH_IMPACT, HELI_TYPES, HeliRig, heliSpec } from './helicopter.physics.ts';
+import { HELI_CRASH_IMPACT, HeliRig, heliSpec } from './helicopter.physics.ts';
+
+/** The rotorcraft: what flies on a rotor. */
+const HELI_TYPES = Object.keys(VEHICLES).filter((type) => VEHICLES[type].rotor);
 import { EcsVehicleHost } from '../vehicle/server/parked-vehicles.system.ts';
 import { poseOf } from '../vehicle/vehicle-physics.system.ts';
 

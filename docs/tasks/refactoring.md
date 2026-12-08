@@ -57,16 +57,14 @@ travaillent de façon cadrée.
    que les joueurs voient bouger : ils se vérifient en jouant, avec l'utilisateur. Ils
    referment `PilotState`, `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore
    `Untyped`).
-3. **Mécaniques et éléments jusqu'au bout.** Une mécanique par PR (fait : `wheels`) ; dans
+3. **Mécaniques et éléments jusqu'au bout.** Une mécanique par PR (fait : `wheels`, `flight`, `rotor`) ; dans
    chacune, la partie de la recette qui la règle devient un type de la mécanique, l'objet en
    reçoit le composant à son apparition, ses systèmes ne traitent que ce que leur requête
    trouve, et les lectures de la recette par type (`VEHICLES[type]`, une trentaine) qui la
    concernent disparaissent ([ECS](../ecs.md#décisions), point 3). Elle range aussi ses
    systèmes dans leur rôle, apporte sa part du HUD et cesse d'importer `catalog/`. Les modules
    `.frame.ts` deviennent des systèmes de leur mécanique, ajoutés au `Schedule` du client.
-   Prochaines : le vol (`flight`, `rotor` : les champs de vol encore à plat, `maxSpeed`,
-   `turn`, `thrust`…, et la cellule choisie dans `rigVehicle`), puis `seating`, `builder`,
-   `supply-point`, les armes.
+   Prochaines : `seating`, `builder`, `supply-point`, les armes.
 4. **Reste de l'ancien code.** Nomment encore un élément : le directeur des vagues pour sa
    composition (`wave-preparation.rules.ts`, `waves.rules.ts`), la liste des insectes de
    débogage, et les points mesurés d'un modèle (`VEHICLE_ANCHORS.tank`, `.flaktruck`,
@@ -84,12 +82,12 @@ modèle et ce qui n'existe que chez lui ([règles](../code-structure.md#mécaniq
 Une mécanique ne connaît aucun élément ; un élément ne s'appuie que sur des mécaniques.
 
 Décision de l'utilisateur : **une recette est l'assemblage des composants de l'élément**, tout
-en un : une partie par mécanique, avec ses réglages (`wheels: { rig }` pour le Castor, le char
+en un : une partie par mécanique, avec ses réglages (`wheels: { rig, turnRate }` pour le Castor, le char
 et le camion de DCA). À son apparition, l'objet reçoit les composants de ces parties ; ensuite
 plus personne ne relit sa recette. L'aide, le panneau et les munitions près du réticule se
 déduisent de ce que l'élément assemble : roues (« Z/S : avancer/reculer »), mitrailleuse au
 siège (« Clic : mitrailleuse »), constructeur (« G : construire »), siège (« F : sortir »).
-Aujourd'hui, seule `wheels` a cette forme ; les autres champs sont encore à plat
+Aujourd'hui, `wheels`, `flight` et `rotor` ont cette forme ; les autres champs sont encore à plat
 (`CASTOR … satisfies VehicleProfile`).
 
 Ce qui n'existe que chez un élément reste dans l'élément et la recette le donne à la mécanique :
@@ -108,9 +106,12 @@ et `magazine` séparés ou réunis.
 - `NetIds` (`src/engine/ecs/`) ne sert qu'aux tests : il trouve un usage avec l'étape 2 ou
   disparaît.
 - Le HUD et les commandes du joueur local lisent la recette de l'engin occupé
-  (`profile.wheels` dans `wheels.hud.ts`, le choix conduire ou voler dans `pilot.frame.ts`) :
+  (`profile.wheels`, `profile.flight`, `profile.rotor` dans les `.hud.ts`, le choix conduire ou
+  voler dans `pilot.frame.ts`) :
   ils passent par les composants de l'entité quand le HUD devient un système.
-- `running-gear.view.ts` lit encore `VEHICLES[type].turn` pour animer les roues.
+- `running-gear.view.ts` lit encore la recette par type (`wheels.turnRate`) pour animer les
+  roues ; `planeSpec` et `heliSpec` construisent la cellule d'un avion ou d'un hélicoptère
+  d'après son type plutôt que d'après la partie `flight` ou `rotor` qu'on leur passerait.
 - Les champs du protocole JSON gardent des noms courts (`p`, `q`, `v`…), gérés dans leur codec.
 
 ## Outillage

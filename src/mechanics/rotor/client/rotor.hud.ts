@@ -10,7 +10,7 @@ import {
 } from '../../seating/client/seating.hud.ts';
 
 export const rotorHints = ({ profile, seat }: SeatHudContext): HintItem[] =>
-  seat === 'pilot' && profile.helicopter
+  seat === 'pilot' && profile.rotor
     ? [
         'Souris : incliner',
         'Z/S : tangage',
@@ -27,7 +27,7 @@ export const rotorRail = (
   { profile, seat }: SeatHudContext,
   readings: SeatReadings,
 ): Rail | null =>
-  seat === 'pilot' && profile.helicopter
+  seat === 'pilot' && profile.rotor
     ? [
         'VOL',
         formatSpeed(readings.speed),

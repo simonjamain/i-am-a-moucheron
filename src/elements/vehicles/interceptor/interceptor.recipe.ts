@@ -1,7 +1,10 @@
 import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { noseGun } from '../../../mechanics/magazine/magazine.components.ts';
-import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
+import {
+  REFERENCE_AIRFRAME,
+  REFERENCE_FLIGHT,
+} from '../../../mechanics/flight/reference-airframe.rules.ts';
 
 export const INTERCEPTOR = {
   ...REFERENCE_AIRFRAME,
@@ -11,9 +14,11 @@ export const INTERCEPTOR = {
   posts: [seatPost('pilot', [0, 1.2, -0.75], 0.95, ['meshy-stuka-body'], 1)],
   diveSiren: true,
   maxSpeed: 54,
-  thrust: 9,
-  drag: 0.0044,
-  turn: 0.65,
+  flight: {
+    ...REFERENCE_FLIGHT,
+    thrust: 9,
+    turn: 0.65,
+  },
   span: 14.2,
   length: 8.5,
   padOffset: 18,

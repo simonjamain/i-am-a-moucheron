@@ -22,7 +22,7 @@ export const HELICOPTER = {
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.6,
   gear: 1.1 * ACTOR_UNIT,
   // Its airframe, measured on the model's mesh islands: tricycle wheels (two mains under the cabin, one at the nose).
-  helicopter: {
+  rotor: {
     ground: -1.1,
     gears: [
       { x: -0.8, z: -0.31, share: 0.4, grip: 1 },

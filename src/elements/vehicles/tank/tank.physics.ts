@@ -250,7 +250,7 @@ export class TankRig implements DebugRig {
     this.adopt(state);
 
     const topSpeed = toPhysics(MAP.metres(profile.maxSpeed)),
-      pivotRate = profile.turn;
+      pivotRate = profile.wheels?.turnRate ?? 1;
     const throttle =
       state.fuelAvailable === false ? 0 : Math.max(-1, Math.min(1, controls.forward || 0));
     const turn = Math.max(-1, Math.min(1, controls.turn || 0));

@@ -45,13 +45,6 @@ const DESCENT = 30;
 /** Keyboard turn rate (rad/s), see HELI.yawRate. */
 const YAW_RATE = 1.4;
 
-/** The rotorcraft flown by the physics engine. */
-export const HELI_TYPES: ReadonlySet<string> = new Set(
-  Object.entries(VEHICLES as Readonly<Record<string, VehicleProfile>>)
-    .filter(([, profile]) => profile.helicopter)
-    .map(([type]) => type),
-);
-
 interface Gear {
   x: number;
   y: number;
@@ -75,8 +68,7 @@ const specs = new Map<string, HeliSpec>();
 export function heliSpec(type: string): HeliSpec {
   let spec = specs.get(type);
   if (spec) return spec;
-  const geometry = (VEHICLES as Readonly<Record<string, VehicleProfile | undefined>>)[type]
-    ?.helicopter;
+  const geometry = (VEHICLES as Readonly<Record<string, VehicleProfile | undefined>>)[type]?.rotor;
   if (!geometry) throw Error('No helicopter physics for ' + type);
   const unit = MODEL_TO_REFERENCE * (geometry.scale ?? 1); // reference metres per unit of the numbers above
   const rest = 0.35 * -geometry.ground * unit,
