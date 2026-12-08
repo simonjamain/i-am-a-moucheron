@@ -25,7 +25,7 @@ export const GROUND_EXIT = 'F : sortir';
 export const seatingHints = ({ profile }: SeatHudContext): HintItem[] => [
   'Clic droit : zoom',
   profile.seats.length > 1 && `1–${profile.seats.length} : postes (contrats)`,
-  profile.ground ? GROUND_EXIT : AIR_EXIT,
+  profile.wheels ? GROUND_EXIT : AIR_EXIT,
 ];
 
 /** What the player's seat reads this frame, for the equipment rails. */

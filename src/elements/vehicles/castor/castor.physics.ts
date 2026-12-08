@@ -188,6 +188,11 @@ export class CastorRig implements DebugRig {
     return [this.body];
   }
 
+  /** Every body sleeps. */
+  get asleep(): boolean {
+    return this.bodies.every((body) => body.isSleeping());
+  }
+
   /** Debug view (physics-debug.ts): the chassis and each wheel's spring. */
   debugDraw(sink: DebugSink): void {
     drawColliders(this.physics.world, [this.body], sink);

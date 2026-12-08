@@ -46,7 +46,8 @@ TypeScript `Record<VehicleType, …>` signale donc à `tsc` chaque entrée manqu
 sans liste de types à recopier ailleurs.
 
 1. Sa recette, `src/elements/vehicles/<engin>/<engin>.recipe.ts` (`name`, `seats`,
-   dimensions, vol ou roulage (`helicopter` : la cellule d'un hélicoptère), échelle, place de
+   dimensions, vol ou roulage (`wheels` : le châssis sur lequel il roule, son rig de
+   `<engin>.physics.ts` ; `helicopter` : la cellule d'un hélicoptère), échelle, place de
    stationnement, magasins, armes montées (`guns`), postes d'équipage, livrée, matériau,
    caméra de poursuite ; champs décrits par
    `VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`, vérifiés par
@@ -55,7 +56,7 @@ sans liste de types à recopier ailleurs.
 2. Son offre en boutique dans la même recette (`starter` : gratuit, gardé prêt sur son
    emplacement ; sinon `shop` : prix, description, hausse par exemplaire,
    plafond ; nom de la recette sauf `shop.name`). `SHOP` (`src/catalog/shop.ts`) la reprend,
-   dans la colonne Aéronefs ou Véhicules au sol selon `ground`.
+   dans la colonne Aéronefs ou Véhicules au sol selon qu'il a des roues (`wheels`).
 3. Formulaires d'embarquement : ceux du mitrailleur par défaut ; des formulaires propres à ses
    postes avec `paperwork` dans sa recette (rôle signé par siège, paragraphe final), que
    `src/mechanics/paperwork/client/contracts.rules.ts` décline.

@@ -116,7 +116,7 @@ siège occupé. La conduite des engins au sol (`src/mechanics/wheels/client/whee
 
 ```ts
 export const wheelsHints = ({ profile, seat }: SeatHudContext): HintItem[] =>
-  profile.ground && seat === 'pilot' ? ['Z/S : avancer/reculer', 'Q/D : tourner'] : [];
+  profile.wheels && seat === 'pilot' ? ['Z/S : avancer/reculer', 'Q/D : tourner'] : [];
 ```
 
 `src/mechanics/vehicle/client/vehicle.hud.ts` réunit ces parts (`HINTS` pour l'aide en bas
@@ -203,9 +203,10 @@ encore une forme provisoire. Ne pas les prendre pour modèle.
 
 - **`.frame.ts`** : des fonctions par image, appelées par les systèmes du client. Un
   nouveau comportement s'écrit en système, pas dans un `.frame.ts`.
-- **Physique propre à un engin** (`src/elements/vehicles/castor/castor.physics.ts`, et
-  celles du char et du camion de DCA) : elle devrait appartenir à une mécanique réglée par la
-  recette.
+- **Recette relue par type** (`VEHICLES[vehicle.type]`, une trentaine d'endroits) : la cible
+  est la recette lue une fois, quand l'objet apparaît, pour lui donner ses composants ; un
+  système ne traite ensuite que les objets que sa requête trouve ([ECS](ecs.md#décisions),
+  point 3). Modèle à suivre : les roues (`src/mechanics/wheels/`).
 - **Mécaniques qui importent `src/catalog/`** (environ 70 fichiers) : toléré, à réduire. Un
   nouveau fichier lit plutôt ce qu'il lui faut dans la recette qu'on lui passe.
 - **Rôles mélangés** : des systèmes rangés dans un `.entities.ts` (comme `landDeliveries`,

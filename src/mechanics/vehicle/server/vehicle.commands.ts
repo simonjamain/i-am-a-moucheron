@@ -29,7 +29,7 @@ import {
   servicedStructures,
 } from '../../buildable/server/structures.entities.ts';
 import { inSky } from '../../base/sky-passage.rules.ts';
-import { hostVehicle, isHosted, isHostedVehicle } from './parked-vehicles.system.ts';
+import { hostVehicle, isHostedVehicle } from './parked-vehicles.system.ts';
 import { money } from '../../../common/balance.ts';
 import { validMotion } from '../../../engine/net/network.ts';
 import { decorFor, groundFor } from '../../../world/office/server/office.physics.ts';
@@ -185,10 +185,8 @@ export const vehicleMethods = {
         sequence: ++room.sequence,
       },
     });
-    if (isHosted(type)) {
-      hostVehicle(room.world, id);
-      vehicle.settleUntil = vehicle.created + SETTLE_MS;
-    }
+    hostVehicle(room.world, id);
+    vehicle.settleUntil = vehicle.created + SETTLE_MS;
     return vehicle;
   },
   // Castor volant drop: paid now, validated on a copy, built when it lands on
@@ -249,7 +247,7 @@ export const vehicleMethods = {
       // otherwise where the vehicle is, carrying its speed.
       const grounded = !!vehicle.state.landed && Math.hypot(...vehicle.state.v) <= MAP.metres(3);
       // The server parks the vehicle the driver leaves (src/mechanics/vehicle/server/parked-vehicles.system.ts): brakes on, engine off.
-      if (player.seat === 'pilot' && isHosted(vehicle.type)) {
+      if (player.seat === 'pilot') {
         hostVehicle(room.world, vehicle.id);
         vehicle.state.gas = 0;
       }

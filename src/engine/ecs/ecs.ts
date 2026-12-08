@@ -16,6 +16,8 @@ import {
   type World,
 } from 'bitecs';
 export type { QueryTerm };
+/** A query term: the entities without this component. */
+export { Not } from 'bitecs';
 
 /**
  * An entity id: the slot (index into every component array) and the slot's generation. The

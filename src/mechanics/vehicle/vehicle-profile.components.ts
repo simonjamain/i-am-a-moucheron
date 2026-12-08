@@ -8,6 +8,7 @@ import type { Livery } from './livery.components.ts';
 import type { HeliGeometry } from '../rotor/rotorcraft.components.ts';
 import type { SeatPost } from '../seating/seat-posts.rules.ts';
 import type { CrewPost } from '../turret/crew-post.components.ts';
+import type { WheelsSpec } from '../wheels/wheels.components.ts';
 
 /** Crew seats; display names in SEAT_NAMES. */
 export type SeatName =
@@ -73,8 +74,8 @@ export interface VehicleProfile extends FlightProfile {
   liftBase: number;
   turn: number;
   gear: number;
-  /** Rolls on the floor instead of flying. */
-  ground?: boolean;
+  /** Rolls on the floor instead of flying, on this chassis (src/mechanics/wheels/). */
+  wheels?: WheelsSpec;
   /** Tractor + trailer (trailerAngle in motion). */
   articulated?: boolean;
   /** Rotorcraft flight model (collective, rotorPower), on this airframe. */

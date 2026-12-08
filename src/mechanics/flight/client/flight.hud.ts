@@ -10,7 +10,7 @@ import {
 } from '../../seating/client/seating.hud.ts';
 
 const flies = ({ profile, seat }: SeatHudContext): boolean =>
-  seat === 'pilot' && !profile.ground && !profile.helicopter;
+  seat === 'pilot' && !profile.wheels && !profile.helicopter;
 
 export const flightHints = (context: SeatHudContext): HintItem[] =>
   flies(context)

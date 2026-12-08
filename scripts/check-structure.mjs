@@ -93,7 +93,10 @@ for (const file of sources) {
       problems.push(`${file}: an element imports the catalog, ${target}`);
     if (element && targetElement && element !== targetElement)
       problems.push(`${file}: an element imports another element, ${target}`);
-    if (DATA_ROLES.includes(role) && BEHAVIOUR_ROLES.includes(roleOf(target)))
+    // A recipe hands the mechanics what only its element has (a vehicle's chassis): it may name
+    // its own element's behaviour, never a mechanic's.
+    const ownBehaviour = role === '.recipe.ts' && element && element === targetElement;
+    if (DATA_ROLES.includes(role) && BEHAVIOUR_ROLES.includes(roleOf(target)) && !ownBehaviour)
       problems.push(`${file}: a ${role} file imports the behaviour ${target}`);
   }
 }

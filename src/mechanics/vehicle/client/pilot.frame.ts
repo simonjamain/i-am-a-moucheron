@@ -140,7 +140,7 @@ export function createPilotStep(ctx: PilotStepContext) {
         ctx.fireHeavy(trigger);
       return;
     }
-    if (VEHICLE_PROFILES[ctx.localPlayer.vehicle.type].ground) {
+    if (VEHICLE_PROFILES[ctx.localPlayer.vehicle.type].wheels) {
       const active = ctx.controlFocus.active && ctx.canCapture(),
         manual = flightInput(ctx.keys, active);
       const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };

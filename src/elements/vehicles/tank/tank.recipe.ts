@@ -2,10 +2,7 @@ import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { tankGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-
-// Drawn 20 % smaller than it is in the game: its physics, anchors and hull follow this
-// scale (see tank.physics.ts).
-const SCALE = 1.2;
+import { TANK_PHYSICS, TANK_SCALE, TankRig } from './tank.physics.ts';
 
 export const TANK = {
   name: 'Char moyen',
@@ -37,9 +34,9 @@ export const TANK = {
   },
   seats: ['pilot', 'cannon', 'top'],
   starter: true,
-  scale: SCALE,
-  span: 6 * SCALE,
-  length: 8 * SCALE,
+  scale: TANK_SCALE,
+  span: 6 * TANK_SCALE,
+  length: 8 * TANK_SCALE,
   // A real medium tank at the model's size (Froude similarity, see tank.physics.ts): 40 km/h
   // × √0.25 = 5.5 m/s of physics (32 reference m/s), a 0.6 rad/s pivot becomes 1.2 rad/s. The
   // former arcade values were 12 and 0.7; the model was 20 % smaller (0.208, 29 and 1.3).
@@ -48,8 +45,8 @@ export const TANK = {
   drag: 0.1,
   liftBase: 0,
   turn: 1.2,
-  gear: 0.8 * ACTOR_UNIT * SCALE,
-  ground: true,
+  gear: 0.8 * ACTOR_UNIT * TANK_SCALE,
+  wheels: { rig: (RAPIER, world) => new TankRig(RAPIER, TANK_PHYSICS, world) },
   padOffset: -21,
   magazines: {
     pilot: tankGun('pilot', 0.09, 'mgLight'),

@@ -189,7 +189,7 @@ const APPROVED_GEAR = { rest: 1.2, sag: 0.14 };
 /** The aircraft flown by the physics engine: neither rolling nor rotorcraft (those keep their own step). */
 export const PLANE_TYPES: ReadonlySet<string> = new Set(
   Object.entries(VEHICLES as Readonly<Record<string, VehicleProfile>>)
-    .filter(([, profile]) => !profile.ground && !profile.helicopter)
+    .filter(([, profile]) => !profile.wheels && !profile.helicopter)
     .map(([type]) => type),
 );
 const specs = new Map<string, PlaneSpec>();
@@ -432,6 +432,11 @@ export class PlaneRig implements DebugRig {
     const velocity = this.body.linvel();
     arrow(sink, at, [velocity.x, velocity.y, velocity.z], 0.1, DEBUG_COLORS.velocity);
     cross(sink, at, 0.06, DEBUG_COLORS.centre);
+  }
+
+  /** Its single body. */
+  get bodies(): RigidBody[] {
+    return [this.body];
   }
 
   /** Lets the engine's own sleep (no push, no wake-up) take the parked aircraft. */

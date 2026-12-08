@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { Game } from '../../../app/server/game.ts';
 import { loadServerPhysics } from '../../../world/office/server/office.physics.ts';
-import { EcsVehicleHost, ECS_HOSTED, isHostedVehicle } from './parked-vehicles.system.ts';
+import { EcsVehicleHost, isHostedVehicle } from './parked-vehicles.system.ts';
 import { alive, has } from '../../../engine/ecs/ecs.ts';
 import { Rig, poseOf } from '../vehicle-physics.system.ts';
 import { loadRapier, toPhysics } from '../../../engine/physics/physics-world.ts';
@@ -33,7 +33,6 @@ const run = (host, seconds, from = 0) => {
   for (; time < from + seconds * 1000; time += 50) updates = updates.concat(steps(host, time));
   return { t: time, updates };
 };
-for (const type of TYPES) assert.ok(ECS_HOSTED.has(type), type);
 
 // 1. Flat floor and a 7° slope, nose uphill and downhill: brakes on, it settles where it was
 // left, is not destroyed, and is put to sleep.

@@ -73,7 +73,15 @@ un modèle de données sur lequel les traiter.
    tel objet n'est pas modifié en place ; un événement rare (l'amélioration d'une tourelle) en
    pose un nouveau.
 3. **Variation par composition.** Pas de `kind === '…'` dans un système : une tourelle Gatling
-   est une entité avec une cadence rapide, pas un cas particulier du système de tir.
+   est une entité avec une cadence rapide, pas un cas particulier du système de tir. La recette
+   d'un élément est l'assemblage de ses composants, avec leurs réglages : à son apparition,
+   l'objet reçoit ceux de sa recette, et c'est le seul moment où on la lit. Ensuite, un système
+   dit par sa requête ce qu'il traite (`slots(world, [Wheels, Rig, …])`) et ne voit que ces
+   objets : il ne demande pas à un objet ce qu'il est, ne relit pas sa recette par son type
+   (`VEHICLES[type]`), et ne teste pas un composant objet par objet. `has` reste pour un geste
+   ponctuel hors des systèmes (le bouton qui doit savoir si l'engin occupé roule) ; s'il se
+   répète, il manque un système. Exemple : les roues
+   (`src/mechanics/wheels/wheel-drive.system.ts`, `wheel-rest.system.ts`).
 4. **Un système est une fonction** `(monde, dt, contexte)`, rangée dans une phase de
    `Schedule` : `input`, `simulate`, `physics`, `sync`, `rules`, `replicate`, `render`. Un
    système qui a un état à lui le garde dans une fermeture. C'est la forme de Bevy et de
@@ -89,7 +97,7 @@ un modèle de données sur lequel les traiter.
 7. **Transfert d'autorité explicite et complet** (`setOwner`) : le nouveau propriétaire part
    de la pose et de la vitesse répliquées ; rendu au serveur, l'engin a le moteur coupé et les
    freins serrés, et garde sa vitesse (règle du jeu : on peut quitter un engin en mouvement).
-   Seul le résidu du solveur au repos est remis à zéro, par la règle de repos (`restRigs`).
+   Seul le résidu du solveur au repos est remis à zéro, par la règle de repos (`restWheels`).
 8. **Client et serveur partagent le modèle.** Composants et systèmes de règle partagée vivent
    dans `src/` ; le rendu et les entrées restent côté client, la salle et l'argent côté
    serveur. Aucun anti-triche ([confiance](trust-model.md)) : le serveur applique la pose que
@@ -117,7 +125,9 @@ un modèle de données sur lequel les traiter.
 2. **Composants** : réutiliser `Transform`, `Motion` et `Authority` de
    `src/engine/ecs/components.ts` ; déclarer les composants propres à la mécanique avec
    `defineComponent` (données numériques seules) ou `Refs` (objet hors tableaux : rig, maillage).
-3. **Créer** : `spawn`, puis `attach` pour chaque composant (valeurs effacées puis posées).
+3. **Créer** : `spawn`, puis `attach` (ou `tag` pour un `Refs`) pour chaque composant que
+   la recette donne, avec ses réglages. La partie de la recette qui le décrit est un type de la
+   mécanique (`WheelsSpec` dans `wheels.components.ts`).
 4. **Systèmes** : une fonction `(monde, dt, contexte)` rangée dans une phase de `Schedule`.
    Réutiliser ceux qui existent ; un nouveau système ne porte qu'un comportement nouveau. Un
    type ne se distingue jamais par `if (type === …)` dans un système : par ses composants et
@@ -127,7 +137,9 @@ un modèle de données sur lequel les traiter.
 6. **Test** : `<sujet>.test.mjs` à côté du module, qui crée l'entité, fait tourner les systèmes
    et vérifie ce qu'on ne voit pas en jouant (réplication, autorité, repos).
 
-Exemples : les colis (`src/mechanics/delivery/server/deliveries.entities.ts` et son test), et pour un corps physique `src/mechanics/vehicle/vehicle-physics.system.ts` et `vehicle-physics.system.test.mjs`.
+Exemples : les colis (`src/mechanics/delivery/server/deliveries.entities.ts` et son test), et
+pour un corps physique les roues (`src/mechanics/wheels/`), assemblées par `rigVehicle`
+(`src/mechanics/vehicle/vehicle-physics.system.ts`) et testées par `vehicle-physics.system.test.mjs`.
 
 ## Bibliothèque : bitECS, et Flecs comme référence
 
@@ -316,10 +328,13 @@ engins créés dans le même monde se chevauchent pendant le premier pas et se p
 ### Engins sans pilote : `src/mechanics/vehicle/server/parked-vehicles.system.ts`
 
 `EcsVehicleHost` tient, dans le monde de la salle, les engins que personne ne pilote (`sync`,
-`step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les types (`ECS_HOSTED`) : les engins
-terrestres (Castor, char, camion de DCA), chacun sur son rig choisi par une table par type
-(`RIGS`, `src/mechanics/vehicle/vehicle-physics.system.ts`), et les avions et hélicoptères (`PlaneRig`, `HeliRig`), dans un
-seul monde Rapier :
+`step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les engins de `VEHICLES`, dans un
+seul monde Rapier, chacun sur le rig que sa recette donne (`rigVehicle`) : ce qui roule sur le
+châssis de sa partie `wheels` (Castor, char, camion de DCA), avec le composant `Wheels` ; le
+reste sur sa cellule d'avion ou d'hélicoptère (`PlaneRig`, `HeliRig`). L'ordre d'un pas est
+dans `src/mechanics/vehicle/vehicle-steps.system.ts` : les engins des autres suivent leur pose
+reçue (`followReceivedPoses`), ceux du côté roulent (`driveWheels`) ou volent (`flyAircraft`),
+le monde avance une fois, puis les engins calmes se reposent.
 
 Un engin est une seule entité de la salle pour toute sa vie (`addVehicle` à l'achat,
 `removeVehicle` avec l'épave, `src/mechanics/vehicle/server/room-vehicles.entities.ts`). Être hébergé
@@ -330,12 +345,12 @@ vitesses dans les colonnes ; `step` ne rapporte que le reste (`rigReport` : remo
 posé) et l'épave, jamais les points de vie : les dégâts subis par un engin garé restent. Un hôte sans monde de salle (les tests) a son monde à lui, vidé avec lui.
 
 - horloge à pas fixe de 1/60 s, rattrapage plafonné à 15 pas (`FixedStep`) ;
-- règle de repos (`restRigs`), jugée sur l'état écrit par le rig (qui ignore déjà le résidu
+- règle de repos de ce qui roule (`restWheels`), jugée sur l'état écrit par le rig (qui ignore déjà le résidu
   horizontal d'un char garé) : un engin calme ne rapporte ni vitesse ni rotation (le résidu
   du solveur le faisait monter chez les clients) ; calme une seconde, ses corps sont arrêtés
   et endormis ; un engin endormi n'est plus rapporté, et quand tout dort le monde n'avance
   plus et l'appel s'arrête (`worldStepped`) ;
-- aéronefs : leur rig n'applique que ses forces (moteur coupé, freins serrés), Rapier les
+- aéronefs (`restAircraft`) : leur rig n'applique que ses forces (moteur coupé, freins serrés), Rapier les
   endort ; endormis, ils sont rapportés une dernière fois ; détruits au-delà de leur choc
   limite depuis le dernier rapport, et un hélicoptère en sortant de la pièce (`wrecked`) ;
 - décor du plan et solides de la pièce dans son monde Rapier ; destruction sur chute mortelle ;
