@@ -17,7 +17,7 @@ import { REFERENCE } from '../../../common/scale.ts';
 import * as THREE from 'three/webgpu';
 import { entryStatus } from '../../waves/waves.rules.ts';
 import { insectScale } from '../../insect-hits/insect-status.view.ts';
-import { swarmFrame } from '../../waves/waves.rules.ts';
+import { swarmFrame, wavePlan } from '../../waves/waves.rules.ts';
 import type { InsectModels } from '../../../catalog/client/insect-models.ts';
 
 /** An insect shot down, falling then fading on the floor. */
@@ -38,10 +38,8 @@ export interface EnemyFrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly camera: THREE.PerspectiveCamera;
   clockOffset: number;
-  readonly currentRoster: () => WaveEnemy[];
   readonly disposeCorpse: Life['disposeCorpse'];
   entryNoticeWave: number;
-  readonly fallingEnemies: FallingCorpse[];
   readonly groundMotion: GroundMotionTrack;
   readonly insect: InsectModels['insect'];
   readonly insectBoxes: () => InsectHitboxes | null;
@@ -50,6 +48,7 @@ export interface EnemyFrameContext {
   localEnemyDamage: Map<number, number>;
   localKills: Set<number>;
   readonly localPlayer: LocalPlayer;
+  readonly room: string;
   readonly notify: (message: string, seconds?: number) => void;
   readonly serverClock: ServerClock;
   snap: RoomSnapshot | null;
@@ -60,6 +59,14 @@ export interface EnemyFrameContext {
 }
 
 export function createEnemyFrame(ctx: EnemyFrameContext) {
+  // Insects shot down, falling to the floor before they are removed (at most 80 kept).
+  const fallingEnemies: FallingCorpse[] = [];
+  /** The current wave's insects: the snapshot's roster, else the room's plan for that wave. */
+  function currentRoster(): WaveEnemy[] {
+    return (
+      ctx.snap?.roster || wavePlan(ctx.room, ctx.snap?.wave || 0, ctx.snap?.started || 0).roster
+    );
+  }
   function enemies(now: number) {
     const snap = ctx.snap;
     if (!snap) return;
@@ -71,7 +78,7 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
         ? snap.sentAt + performance.now() - (snap.receivedAt ?? performance.now())
         : now + ctx.clockOffset);
     const waveSeconds = (serverNow - snap.started) / 1000,
-      roster = ctx.currentRoster(),
+      roster = currentRoster(),
       states =
         snap.phase === 'combat'
           ? swarmFrame(roster, waveSeconds, ctx.groundMotion.sample(serverNow))
@@ -142,9 +149,9 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
       mesh.material = faded;
     });
     for (const material of model.userData.disposables || []) material.dispose();
-    ctx.fallingEnemies.push({
+    fallingEnemies.push({
       model,
-      ground: !!ctx.currentRoster()[enemy]?.ground,
+      ground: !!currentRoster()[enemy]?.ground,
       soundKey: 'fall:' + ctx.snap?.wave + ':' + enemy,
       sounded: false,
       landed: false,
@@ -155,12 +162,12 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
         .clampLength(0, MAP.metres(30))
         .multiplyScalar(0.4),
     });
-    for (const oldest of ctx.fallingEnemies.splice(0, ctx.fallingEnemies.length - 80))
+    for (const oldest of fallingEnemies.splice(0, fallingEnemies.length - 80))
       ctx.disposeCorpse(oldest);
   }
   function updateFallingEnemies(deltaSeconds: number) {
-    for (let corpseIndex = ctx.fallingEnemies.length - 1; corpseIndex >= 0; corpseIndex--) {
-      const corpse = ctx.fallingEnemies[corpseIndex];
+    for (let corpseIndex = fallingEnemies.length - 1; corpseIndex >= 0; corpseIndex--) {
+      const corpse = fallingEnemies[corpseIndex];
       corpse.age += deltaSeconds;
       if (!corpse.ground && !corpse.sounded) {
         corpse.sounded = true;
@@ -198,11 +205,11 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
         material.opacity = (material.userData.fadeBase ?? 1) * opacity;
       if (corpse.age >= 4) {
         ctx.disposeCorpse(corpse);
-        ctx.fallingEnemies.splice(corpseIndex, 1);
+        fallingEnemies.splice(corpseIndex, 1);
       }
     }
   }
-  return { enemies, fallEnemy, updateFallingEnemies };
+  return { currentRoster, fallingEnemies, enemies, fallEnemy, updateFallingEnemies };
 }
 
 /** The functions this module gives the game. */

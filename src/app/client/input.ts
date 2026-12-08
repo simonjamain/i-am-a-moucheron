@@ -640,6 +640,7 @@ export function createInput(ctx: InputContext) {
   }
 
   const canvas = ctx.canvas;
+  canvas.style.touchAction = 'none';
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   canvas.addEventListener('pointerdown', onCanvasPointerdown);
   canvas.addEventListener('pointermove', onCanvasPointermove);

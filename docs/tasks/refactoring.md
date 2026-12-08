@@ -32,7 +32,9 @@ travaillent de façon cadrée.
 - `client.ts` et `game.ts` découpés en modules de mécanique (`*.frame.ts` et fabriques
   `create…(ctx)` côté client, `*.commands.ts` et systèmes côté serveur) ; plus aucune mécanique
   n'importe `app/`, et le serveur n'importe aucun dossier `client/`. `game.ts` ne garde que
-  la vie d'une salle (entrée, départ, pas, remise à zéro, instantané, commandes).
+  la vie d'une salle (entrée, départ, pas, remise à zéro, instantané, commandes) ; `client.ts`
+  n'est plus que l'assemblage : l'état du client, la scène (`stage.ts`), puis chaque module,
+  dont le renvoi rejoint `game` ([le client assemblé](../code-structure.md#le-client-assemblé)).
 - Les modèles 3D sont fabriqués dans leur élément et réunis par le catalogue (`vehicle-models.ts`, `insect-models.ts`,
   `humanoid.view.ts`) ; `engine/` ne garde que des formes de base (`primitives.ts`). Plus aucun code
   partagé n'importe un dossier `client/`.
@@ -123,7 +125,7 @@ travaillent de façon cadrée.
      des types de mécaniques) et les modules `.frame.ts` deviennent des systèmes (fait : chaque
      image du client est un `Schedule` à phases, `src/app/client/client-schedule.ts` ; reste
      à faire de leurs fonctions des systèmes de leur mécanique, ajoutés à ce `Schedule`).
-4. **Reste de l'ancien code** : objet `game` du client (table d'accesseurs) ; branches
+4. **Reste de l'ancien code** : branches
    `kind ===` restantes, vers des tables ou des composants (fait : constructions au sol,
    `GROUND_BUILDS` ; postes et canons manœuvrés : portée, intervalle, fusées, rafales par
    `RapidFire` ; armes, munitions et postes d'équipage des engins, magasins des

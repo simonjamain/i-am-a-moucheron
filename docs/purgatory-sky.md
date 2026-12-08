@@ -14,7 +14,7 @@ Code :
 - `src/world/purgatory/client/purgatory-scene.view.ts` : lieu, brume du ciel ;
 - `src/mechanics/purgatory-queue/purgatory-queue.rules.ts` : `STAFF_HP`, `isStaff`, guichets fermés ;
 - `src/mechanics/purgatory-queue/server/purgatory.commands.ts` : `purgatoryHit`, `soulBoard`, `toPurgatory`, état `staff` ;
-- `src/app/client/client.ts` : `setSkyView`, `flightPassage` ; `src/mechanics/purgatory-queue/client/purgatory.frame.ts` :
+- `src/app/client/stage.ts` : `setSkyView` ; `src/mechanics/seating/client/boarding.frame.ts` : `flightPassage` ; `src/mechanics/purgatory-queue/client/purgatory.frame.ts` :
   `purgatoryTargets`, `soulBoardingPosts`.
 
 ## La mort, un passage
@@ -25,8 +25,8 @@ comme au bureau.
 
 - **Mourir** (au bureau, dans le ciel ou au purgatoire) : la caméra reste sur la scène, le
   personnage monte en fantôme translucide, la caméra le suit, puis fondu au noir ; le
-  client entre seul au purgatoire et le fondu s’ouvre sur l’âme (`startDeathSequence`,
-  `updateDeathSequence` dans `client.ts`).
+  client entre seul au purgatoire et le fondu s’ouvre sur l’âme (`startDeathSequence`
+  dans `life.frame.ts`, `updateDeathSequence` dans `death-sequence.frame.ts`, `src/mechanics/player/client/`).
 - L’âme apparaît près du canapé côté VIP (`SOUL_ENTRANCE`).
 - **Descendre d’un appareil posé sur le nuage, c’est rejoindre la file** (`toPurgatory`) :
   on apparaît là où l’on est sorti, sans passage, et signer chez Saint Pierre redescend

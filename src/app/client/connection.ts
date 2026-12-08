@@ -3,7 +3,9 @@ import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.
 import type { JoinReply, RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { RoomCommandError } from '../../engine/net/room-command.ts';
 import type { UdpClientOptions } from '../../engine/net/udp-client.ts';
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
+import { createAppearancePicker } from '../../mechanics/appearance/client/appearance-picker.ui.ts';
+import type { Untyped } from '../../common/types.ts';
 import { MAP } from '../../common/scale.ts';
 import { MotionTrack } from '../../engine/net/network.ts';
 import { RECONNECT_AFTER_MS } from '../../engine/net/udp-protocol.ts';
@@ -27,20 +29,11 @@ interface StampedReply {
 export interface ConnectionContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly accept: (reply: unknown, force?: boolean) => void;
-  readonly appearancePicker: {
-    readonly value:
-      'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';
-    readonly active: boolean;
-    select: (id: unknown) => void;
-    draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number): undefined;
-    stop(): void;
-  };
   clockOffset: number;
   id: string;
   identityKey: string | null;
   joined: boolean;
   lastSnap: number;
-  readonly motionTracks: Map<string, MotionTrack>;
   readonly notify: (message: string, seconds?: number) => void;
   /** The connection to the server: UDP, or its TCP fallback. */
   peerMotion: UdpClient | null;
@@ -60,6 +53,38 @@ const MOTION_SEND_MS = 50;
 const MEASURE_MS = 2000;
 
 export function createConnection(ctx: ConnectionContext) {
+  // Other players' relayed motions, interpolated (src/engine/net/network.ts).
+  const motionTracks = new Map<string, MotionTrack>();
+  /** A relayed motion's state as it is drawn now: interpolated when it has a track. */
+  function remoteMotion(motion: Untyped) {
+    return motionTracks.get(motion.id)?.sample(performance.now()) || motion.state;
+  }
+  // The home screen: the room code from the link, the name from the last visit.
+  const room = new URLSearchParams(location.search).get('room');
+  if (room) ctx.$<HTMLInputElement>('code').value = room.replace(/[^a-z0-9]/gi, '').slice(0, 10);
+  let storedAppearance: string | null = null;
+  try {
+    ctx.$<HTMLInputElement>('name').value = localStorage.getItem('moucheron-name') || '';
+    storedAppearance = localStorage.getItem('moucheron-appearance');
+  } catch {
+    // Private browsing may disable localStorage entirely.
+  }
+  // The character the player picks before joining, remembered in this browser.
+  const appearancePicker = createAppearancePicker(THREE, {
+    root: ctx.$('appearance'),
+    shade: ctx.$('shade'),
+    label: ctx.$('appearanceName'),
+    prev: ctx.$('appearancePrev'),
+    next: ctx.$('appearanceNext'),
+    initial: storedAppearance,
+    onChange(value) {
+      try {
+        localStorage.setItem('moucheron-appearance', value);
+      } catch {
+        // Private browsing may disable localStorage entirely.
+      }
+    },
+  });
   setInterval(() => {
     if (ctx.joined) ctx.peerMotion?.send(ctx.localMotion());
   }, MOTION_SEND_MS);
@@ -68,10 +93,10 @@ export function createConnection(ctx: ConnectionContext) {
   }, MEASURE_MS);
   addEventListener('pagehide', () => ctx.peerMotion?.leave());
   function track(peer: string): MotionTrack {
-    let motion = ctx.motionTracks.get(peer);
+    let motion = motionTracks.get(peer);
     if (!motion) {
       motion = new MotionTrack({ teleportDistance: MAP.metres(35) });
-      ctx.motionTracks.set(peer, motion);
+      motionTracks.set(peer, motion);
     }
     return motion;
   }
@@ -174,7 +199,7 @@ export function createConnection(ctx: ConnectionContext) {
         try {
           const reply = (await api('join', {
             name: ctx.$<HTMLInputElement>('name').value,
-            appearance: ctx.appearancePicker.value,
+            appearance: appearancePicker.value,
             code: ctx.room,
             resumeKey: ctx.identityKey,
             resume: ctx.id,
@@ -204,5 +229,15 @@ export function createConnection(ctx: ConnectionContext) {
       return false;
     }
   }
-  return { networkStatus, api, openConnection, reconnect, action, track };
+  return {
+    appearancePicker,
+    networkStatus,
+    api,
+    openConnection,
+    reconnect,
+    action,
+    track,
+    motionTracks,
+    remoteMotion,
+  };
 }

@@ -20,11 +20,14 @@ import { ENEMY_TYPES } from '../../mechanics/waves/waves.rules.ts';
 import { SENTRY } from '../../elements/defenses/sentry/sentry.recipe.ts';
 import { MAP } from '../../common/scale.ts';
 import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
+import { renderInfo } from '../../engine/render/render-info.ts';
+import type { RoomApi } from '../../engine/net/room-command.ts';
+import { LabUI } from './lab-ui.ts';
 
 export interface DebugViewsContext {
   readonly THREE: Three;
   readonly scene: THREE.Scene;
-  readonly $: (id: string) => HTMLElement;
+  readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly joined: boolean;
   readonly snap: RoomSnapshot | null;
   readonly office: ReturnType<typeof createOffice>;
@@ -39,12 +42,39 @@ export interface DebugViewsContext {
   readonly insectBoxes: () => InsectHitboxes | null;
   readonly currentRoster: () => WaveEnemy[];
   readonly localEnemyDamage: ReadonlyMap<number, number>;
+  readonly renderer: { readonly isWebGPURenderer?: boolean };
+  readonly id: string;
+  readonly api: RoomApi;
+  readonly accept: (reply: unknown, force?: boolean) => void;
 }
 
 const VIEW_BUTTONS = { volumes: 'viewVolumes', physics: 'viewPhysics' } as const;
 type View = keyof typeof VIEW_BUTTONS;
 
 export function createDebugViews(ctx: DebugViewsContext) {
+  // The renderer's report, to copy into a bug report.
+  const report = renderInfo(THREE, ctx.renderer as Parameters<typeof renderInfo>[1]).join('\n');
+  ctx.$('renderInfoText').textContent = report;
+  ctx.$('renderInfoCopy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(report);
+      ctx.$('renderInfoCopy').textContent = 'Copié';
+    } catch {
+      ctx.$('renderInfoCopy').textContent = 'Copie impossible : sélectionnez le texte';
+    }
+  };
+  if (!ctx.renderer.isWebGPURenderer)
+    ctx.notify(
+      'La 3D n’est pas disponible dans ce navigateur : l’affichage est simplifié. Activez l’accélération matérielle de Chrome.',
+      12,
+    );
+  const labUI = new LabUI({
+    button: ctx.$<HTMLButtonElement>('labOpen'),
+    snapshot: () => (ctx.joined ? ctx.snap : null),
+    command: (body) => ctx.api('lab', { id: ctx.id, ...body }),
+    accept: ctx.accept,
+    notify: ctx.notify,
+  });
   const debugTools = new DebugTools({
     THREE,
     scene: ctx.scene,
@@ -120,5 +150,5 @@ export function createDebugViews(ctx: DebugViewsContext) {
       );
   }
 
-  return { debugTools, updateDebugViews };
+  return { debugTools, updateDebugViews, labUI };
 }

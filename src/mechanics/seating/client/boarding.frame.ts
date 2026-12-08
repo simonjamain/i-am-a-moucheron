@@ -9,7 +9,8 @@ import type { GameWorld } from '../../../engine/ecs/ecs.ts';
 import type { WalkBody } from '../../walking/walk-arena.components.ts';
 import type { OwnBodyReport } from '../../walking/walk-arena.components.ts';
 import type { GunSalvos } from '../../machine-gun/salvos.rules.ts';
-import type { InteractionHandle, InteractionTiming } from '../../../common/interaction-timing.ts';
+import { InteractionTiming, type InteractionHandle } from '../../../common/interaction-timing.ts';
+import { buildsFrom } from '../../../catalog/vehicles.ts';
 import type { PostHighlight } from '../post-highlight.view.ts';
 import type { ObservationRealm } from '../../player/client/life.frame.ts';
 import type { XYZ } from '../../../common/types.ts';
@@ -107,7 +108,6 @@ export interface BoardingContext {
     pitch: number;
   };
   id: string;
-  readonly interactionTiming: InteractionTiming;
   readonly localPlayer: LocalPlayer;
   me: THREE.Object3D;
   readonly mouseDirection: THREE.Vector3;
@@ -149,6 +149,31 @@ export interface BoardingContext {
 export type LocalMotion = ReturnType<ReturnType<typeof createBoarding>['localMotion']>;
 
 export function createBoarding(ctx: BoardingContext) {
+  const interactionTiming = new InteractionTiming();
+  // Read-only development diagnostics; no body positions, names or credentials.
+  Object.defineProperty(globalThis, 'moucheronInteractionTimings', {
+    get: () => structuredClone(interactionTiming.records),
+  });
+  ctx.$('vehicleInteract').onclick = () => interactVehicle();
+  /** The V top view belongs to the Castor driver only. */
+  function castorTopView() {
+    return (
+      ctx.localPlayer.castorTacticalView &&
+      buildsFrom(ctx.localPlayer.vehicle?.type) === 'rear' &&
+      ctx.localPlayer.seat === 'pilot' &&
+      !ctx.localPlayer.respawnAt
+    );
+  }
+  /** Castor volant vertical view (V, pilot and passengers): the camera looks straight down under
+   * the helicopter, its nose at the top of the screen; the pilot flies with the keyboard only
+   * (A/E turn the helicopter). */
+  function airView() {
+    return (
+      ctx.localPlayer.airViewOn &&
+      buildsFrom(ctx.localPlayer.vehicle?.type) === 'airdrop' &&
+      !ctx.localPlayer.respawnAt
+    );
+  }
   function assignedBay() {
     return aircraftBay(pilotOf(ctx.snap, ctx.id)?.bay || 0);
   }
@@ -653,7 +678,7 @@ export function createBoarding(ctx: BoardingContext) {
     );
   }
   function beginBoardingFeedback(kind: string, seat: string) {
-    const timing = ctx.interactionTiming.begin(kind);
+    const timing = interactionTiming.begin(kind);
     ctx.$('boardingPending').textContent = 'Préparation du dossier · ' + seatName(seat) + '…';
     ctx.$('boardingPending').classList.remove('hidden');
     timing.mark('feedback');
@@ -664,6 +689,8 @@ export function createBoarding(ctx: BoardingContext) {
     timing.finish(status);
   }
   return {
+    castorTopView,
+    airView,
     optimisticExit,
     chooseVehicle,
     vehicleAction,

@@ -11,6 +11,8 @@ import type { LocalPlayer } from '../local-player.components.ts';
 import { MAP } from '../../../common/scale.ts';
 import { WALK_WORLDS } from '../../../common/scale.ts';
 import { pilotOf } from '../pilot.components.ts';
+import { baseWorld } from '../../base/base.rules.ts';
+import type { WalkBody } from '../../walking/walk-arena.components.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface LifeContext {
@@ -48,6 +50,10 @@ export interface LifeContext {
   readonly spawnPos: THREE.Vector3;
   spectating: boolean;
   readonly velocity: THREE.Vector3;
+  readonly skyView: boolean;
+  readonly selfBase: () => WalkBody | undefined;
+  readonly selfSoul: () => WalkBody | undefined;
+  readonly purgWorld: (point: { x: number; z: number }, up?: number) => THREE.Vector3Like;
 }
 
 /** Where a dead player's frozen camera looks from: the office or the purgatory. */
@@ -146,7 +152,33 @@ export function createLife(ctx: LifeContext) {
     ctx.deathSequence = null;
     ctx.$('deathFade').style.opacity = '0';
   }
+  /** Notes where this player is, for the death sequence (bodies are gone once the death is known). */
+  function trackSelfPosition() {
+    if (ctx.spectating) return;
+    if (ctx.localPlayer.respawnAt) {
+      const soul = ctx.selfSoul();
+      if (soul) ctx.lastSelfPosition.copy(ctx.purgWorld(soul)).setY(soul.y);
+      return;
+    }
+    const body = ctx.selfBase();
+    if (ctx.localPlayer.onFoot && !ctx.localPlayer.vehicle && body)
+      ctx.lastSelfPosition.copy(baseWorld(body));
+    else if (ctx.localPlayer.vehicle) ctx.lastSelfPosition.copy(ctx.me.position);
+  }
+  // In Saint Pierre's sky (dead or alive): no bank, no workshop, no construction
+  // (docs/purgatory-sky.md); they come back in the office.
+  function inHeaven() {
+    return !!ctx.localPlayer.respawnAt || ctx.skyView;
+  }
+  function heavenRefuses() {
+    if (!inHeaven()) return false;
+    ctx.notify('Ni banque, ni atelier, ni construction dans le ciel de Saint Pierre', 2);
+    return true;
+  }
   return {
+    trackSelfPosition,
+    inHeaven,
+    heavenRefuses,
     startDeathSequence,
     endDeathSequence,
     submitDeath,

@@ -1,7 +1,6 @@
-// The game's changing state on this client, held by the `game` object of client.ts beside its
-// accessors to constants and functions. The modules moved out of client.ts read it through
-// their context (docs/code-structure.md). Fields will leave it as their domain becomes ECS
-// entities and components of the client world (docs/ecs.md).
+// The game's changing state on this client, the base of the `game` object that client.ts
+// assembles: the modules read it through their context (docs/code-structure.md). Fields will
+// leave it as their domain becomes ECS entities and components of the client world (docs/ecs.md).
 import type { CombatTarget } from '../../mechanics/projectile/client/combat.frame.ts';
 import type { PaperSubmission } from '../../mechanics/shop/client/economy.frame.ts';
 import type { SeatRequest } from '../../mechanics/vehicle/room-vehicle.components.ts';
@@ -11,7 +10,26 @@ import type { ObservationRealm } from '../../mechanics/player/client/life.frame.
 import type { Arena } from '../../mechanics/walking/walk-arena.components.ts';
 import type { AimedPost } from '../../mechanics/turret/client/post-aim.frame.ts';
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
+import { createGameWorld, type GameWorld } from '../../engine/ecs/ecs.ts';
+import { ServerClock } from '../../engine/net/server-clock.ts';
+import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
+import { FLAK } from '../../common/scale.ts';
+import { MOBILE_FUSE } from '../../mechanics/turret/mobile-flak.rules.ts';
+import {
+  resetTopCursor,
+  TOP_VIEW_HEIGHT,
+  type TopCursor,
+} from '../../mechanics/builder/client/top-view.view.ts';
+import { AIR_VIEW_HEIGHT } from '../../mechanics/delivery/airdrop.rules.ts';
+import {
+  GROUND_VIEW_DISTANCE,
+  GROUND_VIEW_PITCH,
+} from '../../mechanics/walking/personal-aim.rules.ts';
+import { GroundMotionTrack } from '../../mechanics/ground-walk/ground-motion.rules.ts';
+import { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
+import type { FlyingRound } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
+import { loadFlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';
 import type { SkyTargets } from '../../mechanics/projectile/sky-targets.rules.ts';
 import type { ShopThumbnails } from '../../catalog/client/shop-thumbs.ts';
 import type { UdpClient } from '../../engine/net/udp-client.ts';
@@ -24,9 +42,10 @@ export interface ClientState {
   // Storage and settings
   flightStorage: Storage | undefined;
   flightTuning: FlightTuning;
-  storedPlan: string | null;
-  storedAppearance: string | null;
   // Scene and physics
+  /** The client's one ECS world (docs/ecs.md): the room's vehicles, the swarm and the souls
+   * of the purgatory's queue are its entities, each with the systems of its view. */
+  clientWorld: GameWorld;
   office: ReturnType<typeof createOffice>;
   rapier: typeof import('@dimforge/rapier3d-compat') | null;
   frameIndex: number;
@@ -94,7 +113,44 @@ export interface ClientState {
   crewRenderKey: string;
   reticleKey: string;
   skyView: boolean;
+  // The local player (vehicle, seat, turret, on foot, life, aims, views)
+  localPlayer: LocalPlayer;
+  turretAim: { yaw: number; pitch: number };
+  heliTurretAim: { yaw: number; pitch: number };
+  /** Where this player was at the last frame (bodies are gone once the death is known). */
+  lastSelfPosition: THREE.Vector3;
+  spawnPos: THREE.Vector3;
+  /** Velocity and angular velocity of the vehicle this player drives. */
+  velocity: THREE.Vector3;
+  omega: THREE.Vector3;
+  /** Shared ground camera: yaw is world-space in both scenes; baseIntent maps back to deck coordinates. */
+  groundView: {
+    yaw: number;
+    pitch: number;
+    distance: number;
+    scene: string;
+    pointer: number | null;
+    x: number;
+    y: number;
+  };
+  topCursor: TopCursor;
+  // Shared views of the world
+  /** Bodies drawn on the office deck, by player. */
+  basePeople: Map<string, THREE.Object3D>;
+  turrets: (THREE.Object3D | null)[];
+  /** Rounds in flight, own and others'. */
+  trails: FlyingRound[];
+  gunSalvos: GunSalvos;
+  groundMotion: GroundMotionTrack;
+  serverClock: ServerClock;
+  /** Effects of the snapshot already played, by id. */
+  effectSeen: Set<number | string>;
   // Input
+  keys: Record<string, boolean>;
+  keyBindings: Map<string, string>;
+  freeLook: { yaw: number; pitch: number };
+  mouseDirection: THREE.Vector3;
+  mouseCameraQ: THREE.Quaternion;
   mouseFire: boolean;
   uiWeaponFire: boolean;
   mousePrevious: [number, number] | null;
@@ -121,6 +177,153 @@ export interface ClientState {
   placingEquipment: boolean;
   placementCandidate: PlacementPoint | null;
   placementToken: string | null;
-  ghost: THREE.Object3D;
   shopThumbs: ShopThumbnails | undefined;
+}
+
+/** The state of a client that has just started, without its office (built with the stage). */
+export function createClientState(): Omit<ClientState, 'office'> {
+  let flightStorage: Storage | undefined;
+  try {
+    flightStorage = localStorage;
+  } catch {
+    // Private browsing may disable localStorage entirely.
+  }
+  return {
+    flightTuning: loadFlightTuning(flightStorage),
+    clientWorld: createGameWorld(),
+    // An empty stand-in until the stage builds the player's plane.
+    me: new THREE.Object3D(),
+    flightStorage,
+    frameIndex: 0,
+    joined: false,
+    id: '',
+    snap: null,
+    clockOffset: 0,
+    lastSnap: 0,
+    room: '',
+    spectating: false,
+    observationCamera: null,
+    observationRealm: 'office',
+    deathPending: false,
+    localKills: new Set(),
+    localEnemyDamage: new Map(),
+    lastWave: -1,
+    vehicleBusy: false,
+    damageSeen: 0,
+    shotSequence: 0,
+    baseArena: null,
+    baseRevision: -1,
+    baseAudioSeq: 0,
+    boardingOpen: false,
+    boardingBusy: false,
+    boardingSelectionBusy: false,
+    paperContext: '',
+    soulArena: null,
+    soulArenaRevision: -1,
+    soulEventSeen: 0,
+    reconnecting: false,
+    identityKey: null,
+    peerMotion: null,
+    mouseFire: false,
+    uiWeaponFire: false,
+    mousePrevious: null,
+    aimMouse: null,
+    walkingSight: false,
+    transport: 'udp',
+    msgUntil: 0,
+    paperShown: false,
+    paperLingerUntil: 0,
+    paperLingerTimer: 0,
+    soulBody: null,
+    signatureForm: -1,
+    paperSuppressed: true,
+    paperSubmission: null,
+    activeTransfer: null,
+    skyView: false,
+    flightEntry: null,
+    aimedPurgatory: null,
+    stations: [],
+    aimedPost: null,
+    shownPost: null,
+    entryNoticeWave: -1,
+    roundsFired: 0,
+    spitSoundAt: -Infinity,
+    skyTargets: null,
+    skyTargetsFrame: -1,
+    nextRapidImpactReport: 0,
+    rapier: null,
+    frameTargets: null,
+    lastCountdownTick: null,
+    lastSwarmAudioAt: -Infinity,
+    activeSwarmAudioKeys: new Set(),
+    lastFrameAt: 0,
+    physicsBacklogSeconds: 0,
+    placementKind: 'dca',
+    placingEquipment: false,
+    placementCandidate: null,
+    purchaseBusy: false,
+    placementToken: null,
+    shopThumbs: undefined,
+    crewRenderKey: '',
+    reticleKey: '',
+    deathSequence: null,
+    enteringPurgatory: false,
+    localPlayer: {
+      selectedVehicle: null,
+      selectedSeat: 'pilot',
+      flakRange: FLAK.range,
+      selectedShell: 'he',
+      missilePressed: false,
+      mobileProximity: MOBILE_FUSE.initial,
+      selectedEquipment: null,
+      castorTacticalView: false,
+      topViewHeight: TOP_VIEW_HEIGHT,
+      airViewOn: false,
+      airViewHeight: AIR_VIEW_HEIGHT,
+      optimisticExitPending: false,
+      wing: 1,
+      engine: 1,
+      heliCollective: 0,
+      heliRotorPower: 1,
+      cooldown: 0,
+      shooting: false,
+      damageCd: 0,
+      vehicle: null,
+      seat: null,
+      turret: -1,
+      onFoot: true,
+      respawnAt: 0,
+      hp: 100,
+      landed: false,
+      gas: 0.65,
+    },
+    turretAim: { yaw: 0, pitch: 0.2 },
+    heliTurretAim: { yaw: 0, pitch: -0.1 },
+    lastSelfPosition: new THREE.Vector3(),
+    spawnPos: new THREE.Vector3(-48, 16, 62),
+    velocity: new THREE.Vector3(),
+    omega: new THREE.Vector3(),
+    groundView: {
+      yaw: 0,
+      pitch: GROUND_VIEW_PITCH,
+      distance: GROUND_VIEW_DISTANCE.initial,
+      scene: '',
+      pointer: null,
+      x: 0,
+      y: 0,
+    },
+    topCursor: resetTopCursor({}),
+    basePeople: new Map(),
+    turrets: [],
+    trails: [],
+    gunSalvos: new GunSalvos(),
+    groundMotion: new GroundMotionTrack(),
+    serverClock: new ServerClock(),
+    effectSeen: new Set(),
+    keys: {},
+    keyBindings: new Map(),
+    freeLook: { yaw: 0, pitch: 0 },
+    mouseDirection: new THREE.Vector3(0, 0, -1),
+    mouseCameraQ: new THREE.Quaternion(),
+  };
 }

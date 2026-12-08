@@ -28,10 +28,7 @@ export interface BaseWorldContext {
   readonly action: RoomAction;
   baseArena: Arena | null;
   baseAudioSeq: number;
-  readonly baseIntent: () => {
-    x: number;
-    z: number;
-  };
+  readonly soulIntent: () => { x: number; z: number };
   readonly basePeople: Map<string, THREE.Object3D>;
   readonly camera: THREE.PerspectiveCamera;
   clockOffset: number;
@@ -82,7 +79,9 @@ export function createBaseWorld(ctx: BaseWorldContext) {
       body &&
       ctx.localPlayer.turret < 0
     ) {
-      body.input = ctx.baseIntent();
+      // Same keys as a soul's, mapped back to deck coordinates.
+      const intent = ctx.soulIntent();
+      body.input = { x: intent.x, z: -intent.z };
       body.inputAt = ctx.baseArena.time;
     }
     ctx.remoteBodies(ctx.baseArena, 'base');

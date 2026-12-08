@@ -7,11 +7,11 @@ import type { GameWorld } from '../../../engine/ecs/ecs.ts';
 import type { PurgatoryScene } from '../../../world/purgatory/client/purgatory-scene.view.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { XYZ } from '../../../common/types.ts';
-import type { InsectStatus } from '../../insect-hits/insect-status.view.ts';
+import { InsectStatus } from '../../insect-hits/insect-status.view.ts';
 import type { WalkerWorld } from '../../../engine/physics/walker-world.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { FleetView } from '../../vehicle/client/fleet.view.ts';
-import type { SoulFrame, SoulView } from './souls.view.ts';
+import { makeSoulView, type SoulFrame } from './souls.view.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
 import type { ArenaEvent } from '../../walking/walk-arena.components.ts';
 import { ENEMY_TYPES } from '../../waves/waves.rules.ts';
@@ -24,7 +24,9 @@ import { SkyTargets, type SkyTarget } from '../../projectile/sky-targets.rules.t
 import type { InsectId } from '../../insect-hits/insect-hitboxes.rules.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
-import { WALK_WORLDS } from '../../../common/scale.ts';
+import { WALK_WORLDS, type WalkWorld } from '../../../common/scale.ts';
+import { arenaWorld } from '../../walking/arena-frame.rules.ts';
+import { clipboardWindow, nearVipGuard } from '../purgatory-queue.rules.ts';
 import { advancePurgatory } from '../purgatory-queue.rules.ts';
 import { deskOccupant } from '../purgatory-queue.rules.ts';
 import { inSky } from '../../base/sky-passage.rules.ts';
@@ -95,16 +97,11 @@ export interface PurgatoryFrameContext {
     deltaSeconds: number,
     state?: object,
   ) => number;
-  readonly purgCamera: THREE.PerspectiveCamera;
-  readonly purgWorld: (
-    point: {
-      x: number;
-      z: number;
-    },
-    up?: number,
-  ) => XYZ;
   readonly purgatory: PurgatoryScene;
-  readonly purgatoryPosts: PurgatoryPost[];
+  readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Object3D;
+  readonly sheetOpen: (kind: string) => boolean;
+  readonly openVipPass: () => boolean;
+  readonly vipUI: { readonly opened: boolean };
   rapier: typeof import('@dimforge/rapier3d-compat') | null;
   readonly remoteBodies: (arena: Arena, scene: 'base' | 'soul') => void;
   readonly renderPaper: () => void;
@@ -116,16 +113,54 @@ export interface PurgatoryFrameContext {
   soulArena: Arena | null;
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
   soulEventSeen: number;
-  readonly soulStatus: InsectStatus;
-  readonly souls: SoulView;
   readonly sound: GameSound;
   spectating: boolean;
-  readonly vipSelf: () => WalkBody | null;
   readonly walkerSteps: (body: WalkBody, speed: number, at: XYZ, key: string, ref?: number) => void;
   readonly walkers: () => WalkerWorld;
 }
 
 export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
+  // Saint Pierre's cloud lies in the office's world (src/mechanics/walking/arena-frame.rules.ts):
+  // same camera range.
+  const purgCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
+  /** World position of a point of the purgatory arena, `up` local units above its floor. */
+  const purgWorld = (point: { x: number; z: number }, up = 0) =>
+    arenaWorld(PURGATORY_FRAME, {
+      x: point.x,
+      z: point.z,
+      y: PURGATORY_FRAME.originY + up * PURGATORY_FRAME.unit,
+    });
+  // The queue's souls as entities of the client's world (souls.view.ts).
+  const souls = makeSoulView(ctx.clientWorld, {
+    place: ctx.purgatory.place,
+    person: (entity) => ctx.makeWalker(entity, WALK_WORLDS.purgatory),
+    insect: soulInsect,
+  });
+  const soulStatus = new InsectStatus(THREE, ctx.purgatory.place, { scale: PURGATORY_FRAME.unit });
+  // The purgatory's posts are used like the office's (docs/purgatory-scene.md): the guard
+  // (within his reach, without a pass) and the clipboard of the window where Saint Pierre
+  // serves us. Under the crosshair (or the free cursor), the usable one is outlined in signal
+  // blue; a click uses it. Nothing else is ever outlined.
+  const purgatoryPosts: PurgatoryPost[] = [
+    {
+      object: ctx.purgatory.guard,
+      usable: (body) => !body.vip && nearVipGuard(body) && !ctx.vipUI.opened,
+      use: () => ctx.openVipPass(),
+    },
+    ...(['desk', 'vip'] as const).map((window) => ({
+      object: ctx.purgatory.clipboards[window],
+      usable: (body: WalkBody) =>
+        !ctx.sheetOpen('papers') &&
+        !!ctx.soulArena &&
+        clipboardWindow(ctx.clientWorld, ctx.soulArena, body) === window,
+      use: openPurgatoryPapers,
+    })),
+  ];
+  /** This player's soul, while dead and not watching. */
+  function vipSelf() {
+    if (!ctx.localPlayer.respawnAt || ctx.spectating) return null;
+    return ctx.selfSoul() || null;
+  }
   // Saint Pierre's and the guard's health bars, while hurt or fighting.
   function staffStatus(view: THREE.Camera, now: number, keep: Set<InsectId>) {
     for (const role of STAFF_ROLES) {
@@ -135,10 +170,10 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       );
       const staff = ctx.snap?.staff?.[role];
       if (soul) {
-        ctx.soulStatus.update(soul.id, anchor, soul.health, STAFF_HP, view, now / 1000);
+        soulStatus.update(soul.id, anchor, soul.health, STAFF_HP, view, now / 1000);
         keep.add(soul.id);
       } else if (staff && !staff.down && staff.hp < STAFF_HP) {
-        ctx.soulStatus.update('staff:' + role, anchor, staff.hp, STAFF_HP, view, now / 1000);
+        soulStatus.update('staff:' + role, anchor, staff.hp, STAFF_HP, view, now / 1000);
         keep.add('staff:' + role);
       }
     }
@@ -191,7 +226,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     for (const x of ['phaseBox', 'actions', 'players'])
       ctx.$(x).classList.toggle('hidden', dead || (ctx.localPlayer.onFoot && x === 'actions'));
     if (!dead) {
-      ctx.soulStatus.clear();
+      soulStatus.clear();
       ctx.soulBody = null;
       ctx.renderPaper();
       return;
@@ -217,7 +252,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     return true;
   }
   function soulBoardingPosts(body: WalkBody) {
-    const at = new THREE.Vector3().copy(ctx.purgWorld(body));
+    const at = new THREE.Vector3().copy(purgWorld(body));
     const posts: PurgatoryPost[] = [];
     for (const vehicle of ctx.snap?.vehicles || []) {
       const model = ctx.fleet.modelOf(vehicle.id);
@@ -242,21 +277,21 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     return posts;
   }
   function updateAimedPurgatory() {
-    const body = ctx.vipSelf();
+    const body = vipSelf();
     let next: PurgatoryPost | null = null;
     const usable = body
-      ? [...ctx.purgatoryPosts.filter((post) => post.usable(body)), ...soulBoardingPosts(body)]
+      ? [...purgatoryPosts.filter((post) => post.usable(body)), ...soulBoardingPosts(body)]
       : [];
     if (usable.length) {
       const rect = ctx.canvas.getBoundingClientRect();
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
-      ctx.purgCamera.updateMatrixWorld();
+      purgCamera.updateMatrixWorld();
       purgatoryRay.setFromCamera(
         new THREE.Vector2(
           free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
           free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
         ),
-        ctx.purgCamera,
+        purgCamera,
       );
       const hit = purgatoryRay.intersectObjects(
         usable.map((post) => post.object),
@@ -282,7 +317,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     return { x: place % 2 ? 1.1 : -1.1, z: 3 + Math.floor(place / 2) * 2.8 };
   }
   function soulImpact(event: ArenaEvent) {
-    if (event.kind === 'stamp') ctx.sound.play('stamp', ctx.purgWorld(event, 1.2), { ref: 7 });
+    if (event.kind === 'stamp') ctx.sound.play('stamp', purgWorld(event, 1.2), { ref: 7 });
   }
   // The soul jumps and walks exactly like the office walker (src/mechanics/base/sortie.rules.ts stepWalker).
   /** What the souls' systems read (src/mechanics/purgatory-queue/client/souls.view.ts). */
@@ -290,7 +325,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     return {
       now,
       camera,
-      place: (body, lift) => ctx.purgWorld(body, lift),
+      place: (body, lift) => purgWorld(body, lift),
       floorY: PURGATORY_FRAME.originY,
       hoverY: ctx.purgatory.hover,
       unit: PURGATORY_FRAME.unit,
@@ -299,7 +334,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       walkerSteps: (body, speed, at, key) => ctx.walkerSteps(body, speed, at, key, 6),
       insectSpeed: (body) => walkSpeed(WALK_WORLDS.purgatory, body),
       mapRatio: MAP.ratio,
-      soulStatus: ctx.soulStatus,
+      soulStatus: soulStatus,
     };
   }
   function jumpPurgatory() {
@@ -337,23 +372,23 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       stamping: served?.kind === 'enemy' && served.served > 0,
       ...staffSouls(),
     });
-    ctx.souls.update(
+    souls.update(
       (body) => !body.gone && !isStaff(body.enemyType),
       ctx.id,
       'inside',
       deltaSeconds,
-      soulFrame(now, ctx.purgCamera),
+      soulFrame(now, purgCamera),
     );
     const statusKeep = new Set<InsectId>(
       walkersOf(ctx.clientWorld, InPurgatory)
         .filter((body) => body.kind === 'enemy' && !body.gone)
         .map((body) => body.id),
     );
-    staffStatus(ctx.purgCamera, now, statusKeep);
-    ctx.soulStatus.keep(statusKeep);
+    staffStatus(purgCamera, now, statusKeep);
+    soulStatus.keep(statusKeep);
     const rendered =
-      ctx.souls.models.get(self.id)?.position || new THREE.Vector3().copy(ctx.purgWorld(self));
-    ctx.groundCamera(ctx.purgCamera, rendered, deltaSeconds, true);
+      souls.models.get(self.id)?.position || new THREE.Vector3().copy(purgWorld(self));
+    ctx.groundCamera(purgCamera, rendered, deltaSeconds, true);
     renderPurgatory();
   }
   // Targets of shots in Saint Pierre's sky (docs/purgatory-sky.md), drawn only there.
@@ -364,10 +399,10 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       bodies = walkersOf(ctx.clientWorld, InPurgatory);
     for (const body of bodies) {
       if (body.gone || body.kind !== 'enemy' || isStaff(body.enemyType)) continue;
-      const model = ctx.souls.models.get(body.id);
+      const model = souls.models.get(body.id);
       const centre = model
         ? model.position
-        : new THREE.Vector3().copy(ctx.purgWorld(body)).setY(ctx.purgatory.hover);
+        : new THREE.Vector3().copy(purgWorld(body)).setY(ctx.purgatory.hover);
       out.push({
         kind: 'soul',
         key: body.id,
@@ -469,7 +504,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     });
     const view = ctx.spectating && ctx.observationCamera ? ctx.observationCamera : ctx.camera;
     // Saint Pierre and the guard walk as themselves (purgatory.update).
-    ctx.souls.update(
+    souls.update(
       (body) => !!arena && body.entity !== ctx.id && !body.gone && !isStaff(body.enemyType),
       ctx.id,
       'watched',
@@ -482,9 +517,13 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
         .map((body) => body.id),
     );
     staffStatus(view, performance.now(), keep);
-    ctx.soulStatus.keep(keep);
+    soulStatus.keep(keep);
   }
   return {
+    purgCamera,
+    purgWorld,
+    souls,
+    vipSelf,
     soulIntent,
     renderPurgatory,
     openPurgatoryPapers,

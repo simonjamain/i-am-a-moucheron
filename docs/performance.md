@@ -53,7 +53,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   la boîte monde (agrandie de 30 % pour la pose animée) de chaque véhicule et
   pilote ; une boîte que le segment n'atteint pas évite tout test de triangle.
   `Raycaster` et vecteurs de travail sont partagés.
-- **Pré-compilation** : `warmShaders` (`src/app/client/client.ts`) dessine une fois chaque
+- **Pré-compilation** : `warmShaders` (`src/app/client/stage.ts`) dessine une fois chaque
   effet (traceurs instanciés, impacts, sang, flash, explosion) avant la fin de
   l'écran de chargement, pour éviter une compilation au premier tir.
 - **Traceurs instanciés** : sur un rendu GPU, `TracerPool` (`src/mechanics/machine-gun/tracers.view.ts`)

@@ -79,7 +79,7 @@ Architecture cible du jeu : tout le jeu passe dans un seul modèle, une mécaniq
     d'état : leur position se calcule depuis la composition de la vague et l'heure
     (`swarmFrame`).
 
-Côté client, un seul monde ECS (créé par `src/app/client/client.ts`) porte les engins,
+Côté client, un seul monde ECS (créé avec l'état du client, `src/app/client/client-state.ts`) porte les engins,
 l'essaim et les corps qui marchent ; un seul composant `Model` (`src/engine/render/model-component.ts`) y
 tient le modèle 3D de chaque entité, et ses autres composants choisissent les systèmes qui le
 bougent. Tous les engins de la salle en sont des entités (`src/mechanics/vehicle/client/fleet.view.ts`),
@@ -111,7 +111,7 @@ autres joueurs, projectiles, marcheurs), physique (l'engin piloté en pas fixes 
 montré entre ses deux derniers pas ; l'âme du joueur mort), synchronisation (position du
 joueur, caméras, ce qu'il vise), rendu (effets, HUD, lots d'instances, image, son). Ses
 systèmes reçoivent `{ game, now }` ; la plupart appellent encore les fonctions des modules
-`.frame.ts` que `client.ts` crée.
+`.frame.ts` que `client.ts` assemble.
 Chaque étape du pas d'une salle est déjà un système de sa mécanique (`src/mechanics/<mécanique>/server/`),
 mais la plupart lisent et écrivent encore les enregistrements de la salle plutôt que des
 entités.

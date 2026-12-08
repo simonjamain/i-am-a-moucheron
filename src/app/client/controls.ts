@@ -4,14 +4,19 @@ import * as THREE from 'three/webgpu';
 import { ControlFocus } from '../../common/control-focus.ts';
 import { crewPostOf } from '../../mechanics/turret/client/crew-posts.rules.ts';
 import type { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
-import type { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
+import { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
+import { pilotOf } from '../../mechanics/player/pilot.components.ts';
+import type { RoomSnapshot } from '../../common/room-snapshot.ts';
+import { mountChangelog } from './changelog.ts';
 
 /** What the controls read from the game (src/app/client/client.ts passes `game`). */
 export interface ControlsContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly canvas: HTMLElement;
   readonly joined: boolean;
+  readonly id: string;
+  readonly snap: RoomSnapshot | null;
   readonly spectating: boolean;
   readonly me: THREE.Object3D;
   readonly localPlayer: LocalPlayer;
@@ -26,12 +31,28 @@ export interface ControlsContext {
   mouseFire: boolean;
   uiWeaponFire: boolean;
   readonly gunSalvos: GunSalvos<unknown>;
-  readonly holdZoom: HoldZoom;
   readonly sheetOpen: (id: string) => boolean;
   readonly notify: (message: string, seconds?: number) => void;
 }
 
 export function createControls(ctx: ControlsContext) {
+  // The zoom held on a weapon, kept while the player stays at the same post (zoomScope).
+  const holdZoom = new HoldZoom();
+  /** Where the held zoom applies: this vehicle, seat, turret and occupation; null when none. */
+  function zoomScope() {
+    const player = ctx.localPlayer;
+    return ctx.joined &&
+      !player.respawnAt &&
+      (player.vehicle || player.turret >= 0) &&
+      controlFocus.active
+      ? JSON.stringify([
+          player.vehicle?.id,
+          player.seat,
+          player.turret,
+          pilotOf(ctx.snap, ctx.id)?.occupation,
+        ])
+      : null;
+  }
   /** No sheet, dialog or panel stands between the player and the game. */
   function nothingOpen(): boolean {
     return (
@@ -72,7 +93,7 @@ export function createControls(ctx: ControlsContext) {
     ctx.gunSalvos.clear();
     ctx.freeLook.yaw = 0;
     ctx.freeLook.pitch = 0;
-    ctx.holdZoom.reset();
+    holdZoom.reset();
     ctx.uiWeaponFire = false;
     ctx.mouseFire = false;
     ctx.localPlayer.shooting = false;
@@ -110,7 +131,30 @@ export function createControls(ctx: ControlsContext) {
   async function captureMouse() {
     if (canCapture()) await controlFocus.capture();
   }
+  // The on-screen trigger of touch screens.
+  const trigger = ctx.$('turretFire');
+  trigger.onpointerdown = (event) => {
+    event.preventDefault();
+    trigger.setPointerCapture(event.pointerId);
+    ctx.uiWeaponFire = true;
+  };
+  trigger.onpointerup = trigger.onpointercancel = () => (ctx.uiWeaponFire = false);
+  // The news dialog lets go of the mouse and the keys while it is open.
+  mountChangelog({
+    dialog: ctx.$('changelogDialog'),
+    trigger: ctx.$('changelogOpen'),
+    close: ctx.$('changelogClose'),
+    list: ctx.$('changelogEntries'),
+    document,
+    onOpen: () => {
+      releaseMouse();
+      clearControls();
+    },
+  });
+  updateControlHUD();
   return {
+    holdZoom,
+    zoomScope,
     controlFocus,
     canCapture,
     groundActive,

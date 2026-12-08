@@ -112,6 +112,7 @@ export function createPurchase(ctx: PurchaseContext) {
       ctx.renderShop();
     }
   }
+  renderPlanPicker();
   return {
     placePurchased,
     sheetOpen,

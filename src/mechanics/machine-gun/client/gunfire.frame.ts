@@ -12,7 +12,7 @@ import { gunOf } from '../../magazine/armament.rules.ts';
 import { MAP } from '../../../common/scale.ts';
 import { PROJECTILES, type ProjectileId } from '../../projectile/projectiles.rules.ts';
 import * as THREE from 'three/webgpu';
-import { TRACER_COLOR } from '../tracers.view.ts';
+import { TRACER_COLOR, updateTracer } from '../tracers.view.ts';
 import { nearestWeaponMuzzle } from '../muzzle.view.ts';
 import { nextPilotMuzzle } from '../muzzle.view.ts';
 import { spreadDirection } from '../../heavy-gun/blast.rules.ts';
@@ -237,7 +237,8 @@ export function createGunfire(ctx: GunfireContext) {
     const muzzle = nextPilotMuzzle(THREE, ctx.me);
     if (muzzle) bullet(muzzle, spreadDirection(THREE, forward), TRACER_COLOR, true);
   }
-  return { bullet, emitBullet, shoot };
+  // Turning a tracer to its round's direction, handed to the projectile step and the remote shots.
+  return { bullet, emitBullet, shoot, updateTracer };
 }
 /** Fires a round from a muzzle (the player's guns, a defence, a remote shot). */
 export type FireBullet = ReturnType<typeof createGunfire>['bullet'];

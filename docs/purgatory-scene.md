@@ -12,8 +12,8 @@ d’attente. Le décor n’ajoute aucun obstacle de marche : règles de la file 
 Code : `src/world/purgatory/client/purgatory-scene.view.ts` (scène, mobilier, panneaux), `src/world/purgatory/purgatory-clouds.view.ts`
 (dôme et nuages du ciel, nuage-sol),
 `src/elements/characters/saint-pierre/client/saint-pierre.view.ts`, `src/elements/characters/vip-guard/client/vip-guard.view.ts` et `src/world/purgatory/client/clipboard.view.ts`.
-`client.ts` crée la scène avec `createPurgatoryScene`, l’anime avec `update()`, dessine
-la couche des nuages du ciel avec `prerender()` avant l’image. Les shaders sont écrits en TSL ([rendu WebGPU](webgpu.md)).
+La scène du client (`src/app/client/stage.ts`) crée celle du purgatoire avec `createPurgatoryScene` ; `purgatory.frame.ts` l’anime avec `update()` ; le rendu de
+l’image (`src/app/client/client-schedule.ts`) dessine la couche des nuages du ciel avec `prerender()` avant elle. Les shaders sont écrits en TSL ([rendu WebGPU](webgpu.md)).
 
 ![Arrivée au purgatoire et vue vers le guichet](purgatory-scene-review.jpg)
 
@@ -79,8 +79,8 @@ Modèle 32 × 21 cm ([catalogue des modèles](models.md#purgatoire)).
 - Au guichet principal, aucune place à tenir : il suffit d’être à portée du porte-bloc
   (`nearDeskClipboard`, environ 2,6 m, la portée du vigile). Les insectes, eux, se
   présentent toujours devant le milieu du bureau.
-- Entrer dans la zone du guichet n’ouvre jamais les formulaires (`paperSuppressed` dans
-  `client.ts`) : on clique quand on est prêt.
+- Entrer dans la zone du guichet n’ouvre jamais les formulaires (`paperSuppressed`, état du
+  client) : on clique quand on est prêt.
 
 ## Saint Pierre
 

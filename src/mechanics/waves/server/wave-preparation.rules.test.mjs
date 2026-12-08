@@ -247,7 +247,7 @@ for (const wall of [false, true]) {
     insectMaterial,
     currentRoster: () => ({}),
     MAP,
-    respawnAt: 0,
+    localPlayer: { respawnAt: 0 },
     snap: { wave: 1 },
     localKills: new Set(),
     damageEnemy(id, amount) {

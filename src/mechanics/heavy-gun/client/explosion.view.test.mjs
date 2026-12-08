@@ -33,7 +33,7 @@ function blast(wall) {
     reportSkyHits() {},
     action: (path, body) => actions.push([path, body]),
     damageEnemy: (id, amount) => hits.push([id, amount]),
-    pilotPositions: () => [{ id: 'alice', position: new THREE.Vector3(-radius / 2, 0, 0) }],
+    blastPilotPositions: () => [{ id: 'alice', position: new THREE.Vector3(-radius / 2, 0, 0) }],
   });
   explode({ shot: 's1', wave: 3 }, new THREE.Vector3());
   return { hits, actions };
