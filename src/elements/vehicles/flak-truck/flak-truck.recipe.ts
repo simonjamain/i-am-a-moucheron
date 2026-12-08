@@ -1,6 +1,7 @@
 import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
+import { TRUCK_PHYSICS, TruckRig } from './flak-truck.physics.ts';
 
 export const FLAK_TRUCK = {
   name: 'Anti-air mobile',
@@ -26,7 +27,7 @@ export const FLAK_TRUCK = {
   liftBase: 0,
   turn: 0.45,
   gear: 0.8 * ACTOR_UNIT,
-  ground: true,
+  wheels: { rig: (RAPIER, world) => new TruckRig(RAPIER, TRUCK_PHYSICS, world) },
   articulated: true,
   magazines: { proximity: { seat: 'cannon', rounds: 100, trigger: true } },
   crewPosts: {

@@ -13,7 +13,7 @@ export interface ShopItem extends ShopOffer {
 interface Sold {
   readonly name: string;
   readonly shop?: ShopOffer;
-  readonly ground?: boolean;
+  readonly wheels?: unknown;
 }
 
 const entries = (
@@ -29,7 +29,7 @@ const entries = (
               ...element.shop,
               name: element.shop.name ?? element.name,
               kind,
-              category: kind === 'placement' ? 'base' : element.ground ? 'ground' : 'air',
+              category: kind === 'placement' ? 'base' : element.wheels ? 'ground' : 'air',
             },
           ],
         ]

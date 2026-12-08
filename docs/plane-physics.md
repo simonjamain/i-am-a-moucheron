@@ -1,6 +1,6 @@
 # Vol des avions sur Rapier
 
-Les avions à voilure fixe (`PLANE_TYPES`, les engins ni `ground` ni `helicopter` : biplan `fighter`, bombardier biplan
+Les avions à voilure fixe (`PLANE_TYPES`, les engins ni `wheels` ni `helicopter` : biplan `fighter`, bombardier biplan
 `bomber`, `lightfighter`, `medbomber`, `interceptor`, `spitfire`) sont des corps
 rigides Rapier pilotés par des forces (`src/mechanics/flight/plane.physics.ts`, classe `PlaneRig`).
 Unités, chargement et engins sans pilote : [physique Rapier](physics-engine.md) ;

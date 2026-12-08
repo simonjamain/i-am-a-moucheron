@@ -56,7 +56,7 @@ cinq minutes à plein gaz (`FUEL_SECONDS`, `src/mechanics/magazine/logistics.rul
 la poussée sans figer le vol.
 
 Ce qui distingue un engin est un champ de sa recette (`VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`),
-jamais son nom : `ground`, `articulated`, `helicopter`, `support` (sphère de soutien) et `builds`,
+jamais son nom : `wheels` (le châssis sur lequel il roule), `articulated`, `helicopter`, `support` (sphère de soutien) et `builds`,
 la construction. Le Castor construit derrière lui, depuis la place du pilote (`rear`, V : vue
 tactique) ; le Castor volant largue sous lui, depuis toutes les places (`airdrop`, V : vue
 verticale).

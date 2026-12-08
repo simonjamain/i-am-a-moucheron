@@ -3,9 +3,8 @@
 import assert from 'node:assert/strict';
 import { MAP } from '../../../common/scale.ts';
 import { loadRapier } from '../../../engine/physics/physics-world.ts';
-import { EcsVehicleHost, isHosted } from './parked-vehicles.system.ts';
+import { EcsVehicleHost } from './parked-vehicles.system.ts';
 import { poseOf } from '../vehicle-physics.system.ts';
-import { AIR_TYPES } from '../../../catalog/vehicle-rigs.ts';
 import { PLANE_TYPES } from '../../flight/plane.physics.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
 
@@ -38,7 +37,6 @@ const run = (host, seconds, from = 0) => {
   for (; time < from + seconds * 1000; time += 50) updates = updates.concat(steps(host, time));
   return { t: time, updates };
 };
-assert.ok(AIR_TYPES.has('fighter'));
 
 // 1. On the floor: parked, it stays where it is and falls asleep.
 {
@@ -128,11 +126,9 @@ for (const type of PLANE_TYPES)
     'the glider stays finite',
   );
 }
-// 5. Every type is hosted by the room's ECS world: aircraft and ground vehicles share its
-// Rapier world (a parked tank and a parked biplan meet).
+// 5. Aircraft and ground vehicles share the room's Rapier world (a parked tank and a parked
+// biplan meet).
 {
-  for (const type of ['castor', 'tank', 'flaktruck', 'spitfire', 'helicopter', 'flyingcastor'])
-    assert.ok(isHosted(type), type);
   const host = new EcsVehicleHost(RAPIER, null, []);
   host.sync([
     { ...plane('t', -metres(40), 1.8, {}, 'tank'), profile: VEHICLES.tank },

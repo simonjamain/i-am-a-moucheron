@@ -297,6 +297,11 @@ export class HeliRig implements DebugRig {
     };
   }
 
+  /** Its single body. */
+  get bodies(): RigidBody[] {
+    return [this.body];
+  }
+
   /** Asleep once at rest with the rotor stopped (a spinning rotor keeps it awake). */
   get asleep(): boolean {
     return this.body.isSleeping() && this.rotorPower < 0.02;

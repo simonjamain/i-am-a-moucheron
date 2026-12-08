@@ -16,7 +16,7 @@ import {
   type Entity,
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
-import { AIR_TYPES, GROUND_TYPES, isVehicleType } from '../../../catalog/vehicle-rigs.ts';
+import { VEHICLES } from '../../../catalog/vehicles.ts';
 import {
   asleepOf,
   bodyOf,
@@ -30,17 +30,13 @@ import {
   unrigVehicle,
   usePhysics,
   syncPoses,
-  vehicleSteps,
   rigReport,
   worldStepped,
 } from '../vehicle-physics.system.ts';
 import { VehicleId, entityOfVehicle, vehicleEntity } from './room-vehicles.entities.ts';
+import { vehicleSteps } from '../vehicle-steps.system.ts';
 import type { PhysicsWorld, Rapier, Solid } from '../../../engine/physics/physics-world.ts';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
-
-/** Vehicle types the server simulates while nobody drives them: all of them. */
-export const ECS_HOSTED: ReadonlySet<string> = new Set([...GROUND_TYPES, ...AIR_TYPES]);
-export const isHosted = (type: string): boolean => ECS_HOSTED.has(type);
 
 /**
  * A vehicle the room's physics simulates while nobody drives it: born so, or left by its pilot.
@@ -141,7 +137,7 @@ export class EcsVehicleHost {
   sync(wanted: Iterable<HostedVehicle>): void {
     const ids = new Set<string>();
     for (const vehicle of wanted) {
-      if (!isVehicleType(vehicle.type)) continue;
+      if (!Object.hasOwn(VEHICLES, vehicle.type)) continue;
       ids.add(vehicle.id);
       const entity = vehicleEntity(this.world, vehicle.id, vehicle.state);
       tag(this.world, entity, Hosted);

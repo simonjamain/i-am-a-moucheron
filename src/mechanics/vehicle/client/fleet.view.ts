@@ -23,17 +23,17 @@ import {
   Piloting,
   Rig,
   despawnVehicle,
-  driveRigs,
   kickVehicle,
   physicsWorld,
   rigVehicle,
   setOwner,
   spawnVehicle,
-  stepWorld,
   usePhysics,
   type Side,
+  type VehicleRig,
 } from '../vehicle-physics.system.ts';
-import { isGroundType, type VehicleRig } from '../../../catalog/vehicle-rigs.ts';
+import { vehicleDriving } from '../vehicle-steps.system.ts';
+import { Wheels } from '../../wheels/wheels.components.ts';
 import { PoseSmoother } from '../../../engine/net/pose-smoother.ts';
 import { MAP } from '../../../common/scale.ts';
 import type { Three } from '../../../common/types.ts';
@@ -151,9 +151,7 @@ export class FleetView {
   private readonly schedule: Schedule<FleetFrame>;
   private readonly side: Side = { me: ME };
   // No rest rule: a driver's vehicle is never put to sleep under them.
-  private readonly physicsSteps = new Schedule<Side>()
-    .add('simulate', driveRigs)
-    .add('physics', stepWorld);
+  private readonly physicsSteps = vehicleDriving();
   private driven: Entity | null = null;
   private readonly THREE: Three;
   private readonly makeModel: (type: VehicleType) => THREE.Object3D;
@@ -298,7 +296,7 @@ export class FleetView {
     const entry = Rig.get(entity);
     if (!entry) return;
     Object.assign(entry.state, state);
-    if (isGroundType(vehicle.type)) {
+    if (has(world, entity, Wheels)) {
       Drive.forward.set(entity, Number(controls.forward) || 0);
       Drive.turn.set(entity, Number(controls.turn) || 0);
     } else Piloting.set(entity, controls);
@@ -416,7 +414,7 @@ export class FleetView {
       tag(this.world, entity, Propellers);
     }
     if (parts.wheels) tag(this.world, entity, ParkedWheels);
-    if (!VEHICLE_PROFILES[vehicle.type].ground) tag(this.world, entity, SmokesWhenDamaged);
+    if (!VEHICLE_PROFILES[vehicle.type].wheels) tag(this.world, entity, SmokesWhenDamaged);
     if (PLANE_TYPES.has(vehicle.type)) tag(this.world, entity, WingRibbons);
     this.equip(this.world, entity, vehicle.type, model);
     this.ids.set(vehicle.id, entity);

@@ -10,14 +10,14 @@ import {
 } from '../../seating/client/seating.hud.ts';
 
 export const wheelsHints = ({ profile, seat }: SeatHudContext): HintItem[] =>
-  profile.ground && seat === 'pilot' ? ['Z/S : avancer/reculer', 'Q/D : tourner'] : [];
+  profile.wheels && seat === 'pilot' ? ['Z/S : avancer/reculer', 'Q/D : tourner'] : [];
 
 /** The driver's rail. */
 export const wheelsRail = (
   { profile, seat }: SeatHudContext,
   readings: SeatReadings,
 ): Rail | null =>
-  profile.ground && seat === 'pilot'
+  profile.wheels && seat === 'pilot'
     ? [
         'CONDUITE',
         formatSpeed(readings.speed),

@@ -19,8 +19,8 @@ import {
   setOwner,
   spawnVehicle,
   usePhysics,
-  vehicleSchedule,
 } from './vehicle-physics.system.ts';
+import { vehicleSchedule } from './vehicle-steps.system.ts';
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const DT = 1 / 60;

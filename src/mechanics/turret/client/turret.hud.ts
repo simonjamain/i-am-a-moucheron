@@ -4,6 +4,6 @@ import type { HintItem, SeatHudContext } from '../../seating/client/seating.hud.
 
 export function aimHints({ profile, seat }: SeatHudContext): HintItem[] {
   const armed = Object.values(profile.magazines).some((magazine) => magazine.seat === seat);
-  if (seat === 'pilot') return profile.ground && armed ? ['Souris : viser'] : [];
+  if (seat === 'pilot') return profile.wheels && armed ? ['Souris : viser'] : [];
   return [armed ? 'Souris : viser' : 'Souris : regarder'];
 }

@@ -2,6 +2,7 @@ import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { machineGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
+import { CASTOR_PHYSICS, CastorRig } from './castor.physics.ts';
 
 // Fast single-seat construction and resupply truck; Meshy art follows later.
 export const CASTOR = {
@@ -27,7 +28,7 @@ export const CASTOR = {
   liftBase: 0,
   turn: 1.1,
   gear: 0.8 * ACTOR_UNIT,
-  ground: true,
+  wheels: { rig: (RAPIER, world) => new CastorRig(RAPIER, CASTOR_PHYSICS, world) },
   support: true,
   builds: 'rear',
   magazines: { pilot: { ...machineGun('pilot', 0.16, { projectile: 'castorGun' }), rounds: 500 } },

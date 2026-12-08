@@ -284,6 +284,11 @@ export class TruckRig implements DebugRig {
     return [this.tractor, this.trailer];
   }
 
+  /** Every body sleeps. */
+  get asleep(): boolean {
+    return this.bodies.every((body) => body.isSleeping());
+  }
+
   /** Debug view (physics-debug.ts): the tractor and the trailer with their wheels' springs. */
   debugDraw(sink: DebugSink): void {
     drawColliders(this.physics.world, [this.tractor, this.trailer], sink);

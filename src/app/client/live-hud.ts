@@ -187,7 +187,7 @@ export function cursorAmmoText({
   if (!loads.length)
     return seat !== 'pilot'
       ? 'Passager'
-      : VEHICLE_PROFILES[vehicle.type]?.ground
+      : VEHICLE_PROFILES[vehicle.type]?.wheels
         ? 'Conducteur'
         : 'Pilote';
   const lines = loads.map(([key, load]) => {
