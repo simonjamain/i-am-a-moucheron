@@ -23,12 +23,8 @@ export const CASTOR = {
   // Top speed (reference m/s); acceleration, steering and braking come from the
   // physics, see castor.physics.ts (progressive start, issue #171).
   maxSpeed: 52,
-  thrust: 6,
-  drag: 0.1,
-  liftBase: 0,
-  turn: 1.1,
   gear: 0.8 * ACTOR_UNIT,
-  wheels: { rig: (RAPIER, world) => new CastorRig(RAPIER, CASTOR_PHYSICS, world) },
+  wheels: { rig: (RAPIER, world) => new CastorRig(RAPIER, CASTOR_PHYSICS, world), turnRate: 1.1 },
   support: true,
   builds: 'rear',
   magazines: { pilot: { ...machineGun('pilot', 0.16, { projectile: 'castorGun' }), rounds: 500 } },

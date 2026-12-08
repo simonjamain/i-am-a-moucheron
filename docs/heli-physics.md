@@ -1,6 +1,6 @@
 # Vol des hélicoptères sur Rapier
 
-L'hélicoptère d'attaque et le Castor volant (`HELI_TYPES`) sont des corps rigides Rapier
+L'hélicoptère d'attaque et le Castor volant (une partie `rotor` dans leur recette, le composant `Rotor`) sont des corps rigides Rapier
 (`src/mechanics/rotor/helicopter.physics.ts`, classe `HeliRig`), sur le même schéma que les avions
 ([plane-physics.md](plane-physics.md)) : unités « mètres de référence », monde partagé du serveur
 pour les engins vides ([engins sans pilote](physics-engine.md#engins-sans-pilote--le-serveur)), train à ressorts par rayons, volumes mesurés sur le modèle.
@@ -38,7 +38,7 @@ vol, il tombe), les freins sont serrés, et il s'endort au sol une fois le rotor
 
 ## Géométrie
 
-Le champ `helicopter` de la recette (`HeliGeometry`, `src/mechanics/rotor/rotorcraft.components.ts` ; en unités du modèle, relevé sur les îlots du maillage) : moyeux des roues ou
+La partie `rotor` de la recette (`HeliGeometry`, `src/mechanics/rotor/rotorcraft.components.ts` ; en unités du modèle, relevé sur les îlots du maillage) : moyeux des roues ou
 patins, sol, centre de masse (la part de poids portée par chaque ressort suit le centre de
 masse), boîtes et disques. Le Castor volant, dessiné à l'échelle 0,7 de son maillage, a son
 profil `gear` (0,7 unité d'acteur) aligné sur ses patins. Les boîtes sont ajustées à la main d'après les

@@ -9,6 +9,7 @@ import type { HeliGeometry } from '../rotor/rotorcraft.components.ts';
 import type { SeatPost } from '../seating/seat-posts.rules.ts';
 import type { CrewPost } from '../turret/crew-post.components.ts';
 import type { WheelsSpec } from '../wheels/wheels.components.ts';
+import type { FlightSpec } from '../flight/flight.components.ts';
 
 /** Crew seats; display names in SEAT_NAMES. */
 export type SeatName =
@@ -22,28 +23,12 @@ export type SeatName =
   | 'passenger1'
   | 'passenger2'
   | 'passenger3';
-/** Aerodynamic overrides from a VEHICLES entry; omitted fields use the fighter defaults. */
-export interface FlightProfile {
-  authoritySpeed?: number;
-  /** Plane physics: stall speed as a fraction of the top speed (0.32 by default; lower lifts at a lower speed). */
-  stallFraction?: number;
-  turn?: number;
-  stallAngle?: number;
-  liftBase?: number;
-  drag?: number;
-  thrust?: number;
-  maxSpeed?: number;
-  /**
-   * Flies on the plane physics' own parameters and gear, as the pilot flew and approved them
-   * (the biplane fighter); the other planes derive theirs from their top speed and model.
-   */
-  approvedFlight?: true;
-}
 /**
- * Static vehicle profile. Linear sizes in reference metres (span, length), gear
- * height in office metres (ACTOR_UNIT), flight fields as read by the plane physics.
+ * Static vehicle profile. Linear sizes in reference metres (span, length), gear height in
+ * office metres (ACTOR_UNIT); what it rolls or flies on, in the part of each mechanic
+ * (`wheels`, `flight`, `rotor`).
  */
-export interface VehicleProfile extends FlightProfile {
+export interface VehicleProfile {
   name: string;
   seats: readonly SeatName[];
   /** What each seat fires and what a full load holds, by supply key (src/mechanics/magazine/magazine.components.ts). */
@@ -68,18 +53,17 @@ export interface VehicleProfile extends FlightProfile {
   chaseCamera?: Readonly<{ height: number; distance: number }>;
   span: number;
   length: number;
+  /** Top speed, reference m/s. */
   maxSpeed: number;
-  thrust: number;
-  drag: number;
-  liftBase: number;
-  turn: number;
   gear: number;
   /** Rolls on the floor instead of flying, on this chassis (src/mechanics/wheels/). */
   wheels?: WheelsSpec;
   /** Tractor + trailer (trailerAngle in motion). */
   articulated?: boolean;
-  /** Rotorcraft flight model (collective, rotorPower), on this airframe. */
-  helicopter?: HeliGeometry;
+  /** Flies on wings, with these settings (src/mechanics/flight/). */
+  flight?: FlightSpec;
+  /** Flies on a rotor (collective, rotorPower), on this airframe (src/mechanics/rotor/). */
+  rotor?: HeliGeometry;
   /** Mobile support sphere: healing, resupply, repair. */
   support?: boolean;
   /**

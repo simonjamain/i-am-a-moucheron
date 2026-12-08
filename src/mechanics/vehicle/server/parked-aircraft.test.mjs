@@ -5,8 +5,10 @@ import { MAP } from '../../../common/scale.ts';
 import { loadRapier } from '../../../engine/physics/physics-world.ts';
 import { EcsVehicleHost } from './parked-vehicles.system.ts';
 import { poseOf } from '../vehicle-physics.system.ts';
-import { PLANE_TYPES } from '../../flight/plane.physics.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
+
+/** The planes: what flies on wings. */
+const PLANE_TYPES = Object.keys(VEHICLES).filter((type) => VEHICLES[type].flight);
 
 const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
 const metres = (value) => MAP.metres(value);

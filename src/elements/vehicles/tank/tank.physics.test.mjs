@@ -38,7 +38,10 @@ const scale = hullLength / 5.9; // a 5.9 m Sherman hull
 assert.ok(Math.abs(TANK_PHYSICS.mass - 30000 * scale ** 3) < 0.15 * TANK_PHYSICS.mass, 'mass');
 const topSpeed = toPhysics(MAP.metres(profile.maxSpeed));
 assert.ok(Math.abs(topSpeed - (40 / 3.6) * Math.sqrt(scale)) < 0.4, 'top speed ' + topSpeed);
-assert.ok(Math.abs(profile.turn - 0.6 / Math.sqrt(scale)) < 0.2, 'pivot ' + profile.turn);
+assert.ok(
+  Math.abs(profile.wheels.turnRate - 0.6 / Math.sqrt(scale)) < 0.2,
+  'pivot ' + profile.wheels.turnRate,
+);
 
 // Running gear: parts of the model (scripts/split-vehicle-parts.mjs), not triangles of the hull.
 {
@@ -196,7 +199,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   run(rig, state, {}, 2);
   run(rig, state, { turn: 1 }, 3);
   assert.ok(
-    state.omega[1] > 0.8 && state.omega[1] < profile.turn * 1.05,
+    state.omega[1] > 0.8 && state.omega[1] < profile.wheels.turnRate * 1.05,
     'pivot rate ' + state.omega[1],
   );
   assert.ok(Math.hypot(toPhysics(state.p[0]), toPhysics(state.p[2])) < 0.6, 'pivots in place');

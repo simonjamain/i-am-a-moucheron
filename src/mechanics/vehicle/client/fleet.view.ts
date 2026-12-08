@@ -38,7 +38,7 @@ import { PoseSmoother } from '../../../engine/net/pose-smoother.ts';
 import { MAP } from '../../../common/scale.ts';
 import type { Three } from '../../../common/types.ts';
 import { VEHICLE_PROFILES, vehicleUnit, type VehicleType } from '../../../catalog/vehicles.ts';
-import { PLANE_TYPES, planeSpec } from '../../flight/plane.physics.ts';
+import { planeSpec } from '../../flight/plane.physics.ts';
 import { parkedCompression, poseWheels } from '../../flight/aircraft-wheels.view.ts';
 import { damageRatio } from '../../durability/engine-smoke.view.ts';
 import { paintVehicle, updateInscriptions } from './vehicle-livery.view.ts';
@@ -415,7 +415,7 @@ export class FleetView {
     }
     if (parts.wheels) tag(this.world, entity, ParkedWheels);
     if (!VEHICLE_PROFILES[vehicle.type].wheels) tag(this.world, entity, SmokesWhenDamaged);
-    if (PLANE_TYPES.has(vehicle.type)) tag(this.world, entity, WingRibbons);
+    if (VEHICLE_PROFILES[vehicle.type].flight) tag(this.world, entity, WingRibbons);
     this.equip(this.world, entity, vehicle.type, model);
     this.ids.set(vehicle.id, entity);
     return entity;

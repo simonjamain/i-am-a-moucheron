@@ -13,7 +13,6 @@ import { MODEL_DATA as STUKA } from '../../elements/vehicles/interceptor/client/
 import { MODEL_DATA as SPITFIRE } from '../../elements/vehicles/spitfire/client/spitfire.data.ts';
 import { loadRapier, toPhysics } from '../../engine/physics/physics-world.ts';
 import {
-  PLANE_TYPES,
   planeSpec,
   MODEL_TO_REFERENCE,
   REFERENCE_METRE,
@@ -273,6 +272,8 @@ const MODELS = {
   interceptor: STUKA,
   spitfire: SPITFIRE,
 };
+/** The planes: what flies on wings. */
+const PLANE_TYPES = Object.keys(VEHICLES).filter((type) => VEHICLES[type].flight);
 assert.deepEqual([...PLANE_TYPES].sort(), Object.keys(MODELS).sort(), 'every aircraft is covered');
 for (const type of PLANE_TYPES) {
   const spec = planeSpec(type),

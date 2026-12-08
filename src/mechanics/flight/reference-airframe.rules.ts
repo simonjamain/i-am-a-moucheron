@@ -9,9 +9,7 @@ export const REFERENCE_AIRFRAME = {
   span: 10.4,
   length: 6.2,
   maxSpeed: 70,
-  thrust: 12,
-  drag: 0.0036,
-  liftBase: 0.0032,
-  turn: 1,
   gear: 1.05 * ACTOR_UNIT,
 };
+/** The reference airframe's flight: what a plane's `flight` starts from. */
+export const REFERENCE_FLIGHT = { thrust: 12, turn: 1 };

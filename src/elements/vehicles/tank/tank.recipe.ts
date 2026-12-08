@@ -41,12 +41,8 @@ export const TANK = {
   // × √0.25 = 5.5 m/s of physics (32 reference m/s), a 0.6 rad/s pivot becomes 1.2 rad/s. The
   // former arcade values were 12 and 0.7; the model was 20 % smaller (0.208, 29 and 1.3).
   maxSpeed: 32,
-  thrust: 4,
-  drag: 0.1,
-  liftBase: 0,
-  turn: 1.2,
   gear: 0.8 * ACTOR_UNIT * TANK_SCALE,
-  wheels: { rig: (RAPIER, world) => new TankRig(RAPIER, TANK_PHYSICS, world) },
+  wheels: { rig: (RAPIER, world) => new TankRig(RAPIER, TANK_PHYSICS, world), turnRate: 1.2 },
   padOffset: -21,
   magazines: {
     pilot: tankGun('pilot', 0.09, 'mgLight'),

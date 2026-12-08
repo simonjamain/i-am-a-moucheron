@@ -4,7 +4,10 @@ import {
   NOSE_GUN_INTERVAL_SECONDS,
   noseGun,
 } from '../../../mechanics/magazine/magazine.components.ts';
-import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
+import {
+  REFERENCE_AIRFRAME,
+  REFERENCE_FLIGHT,
+} from '../../../mechanics/flight/reference-airframe.rules.ts';
 
 // Biplane fighter: 25 % slower than the light fighter it replaced, but it keeps
 // control and lift at lower speed (later stall). One central machine gun that
@@ -14,15 +17,16 @@ export const FIGHTER = {
   name: 'Chasseur biplan',
   // Biplane fighter: open cockpit behind the upper wing.
   posts: [seatPost('pilot', [0, 0.35, -0.45], 0.65, ['meshy-biplane-body'], 0.7)],
-  approvedFlight: true,
+  flight: {
+    ...REFERENCE_FLIGHT,
+    approvedFlight: true,
+    thrust: 7.4,
+    authoritySpeed: 8,
+  },
   starter: true,
   leftDoor: true,
   length: 8.2,
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.75,
-  thrust: 7.4,
-  liftBase: 0.0056,
-  authoritySpeed: 8,
-  stallAngle: 0.45,
   hullHalfWidth: 0.9,
   // The biplane fighter fires half as fast.
   magazines: { pilot: noseGun(2 * NOSE_GUN_INTERVAL_SECONDS) },

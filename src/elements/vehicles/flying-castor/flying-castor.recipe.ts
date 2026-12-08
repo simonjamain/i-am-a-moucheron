@@ -31,7 +31,7 @@ export const FLYING_CASTOR = {
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.6,
   gear: 0.7 * ACTOR_UNIT,
   // Its airframe, measured on the model's mesh islands: tandem rotors, two long skids.
-  helicopter: {
+  rotor: {
     scale: 0.7, // FLYING_CASTOR_SCALE: the numbers below are in the mesh's own units
     ground: -1,
     gears: [

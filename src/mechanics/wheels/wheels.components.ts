@@ -47,6 +47,8 @@ export interface WheeledRig extends DebugRig {
 /** A recipe's `wheels` part: the chassis it rolls on. */
 export interface WheelsSpec {
   readonly rig: (RAPIER: Rapier, world: PhysicsWorld) => WheeledRig;
+  /** How fast it turns at full lock, rad/s: a tank's pivot, the wheels' animation. */
+  readonly turnRate: number;
 }
 
 /** The vehicle rolls on its chassis: its rig is a `WheeledRig`, driven by `Drive`. */

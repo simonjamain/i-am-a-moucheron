@@ -1,6 +1,7 @@
 # Vol des avions sur Rapier
 
-Les avions à voilure fixe (`PLANE_TYPES`, les engins ni `wheels` ni `helicopter` : biplan `fighter`, bombardier biplan
+Les avions à voilure fixe (une partie `flight` dans leur recette, `FlightSpec` de
+`src/mechanics/flight/flight.components.ts`, et le composant `Wings` : biplan `fighter`, bombardier biplan
 `bomber`, `lightfighter`, `medbomber`, `interceptor`, `spitfire`) sont des corps
 rigides Rapier pilotés par des forces (`src/mechanics/flight/plane.physics.ts`, classe `PlaneRig`).
 Unités, chargement et engins sans pilote : [physique Rapier](physics-engine.md) ;
@@ -20,7 +21,7 @@ en tire :
   béquille à demi-course ; centre de masse derrière les roues (20 % du poids sur
   la queue) ;
 - les paramètres de vol : décrochage à 0,32 de la vitesse maximale du type,
-  `thrustLimit` à 1,33 fois celle-ci, poussée selon `VEHICLES[type].thrust`, masse
+  `thrustLimit` à 1,33 fois celle-ci, poussée selon `flight.thrust` de la recette, masse
   selon l'envergure.
 
 Les roues principales sont des pièces du modèle (`wheelL` / `wheelR`, moyeux
@@ -77,7 +78,7 @@ la souris par « instructeur », `src/mechanics/flight/mouse-flight.rules.ts`).
 
 ## Intégration
 
-Pour un type de `PLANE_TYPES`, le pas du pilote (`src/mechanics/vehicle/client/pilot.frame.ts`) remplace le pas de vol, la pose au sol
+Pour un avion, le pas du pilote (`src/mechanics/vehicle/client/pilot.frame.ts`) remplace le pas de vol, la pose au sol
 et les tests de boîtes par `planeRig.step` (un rig par type piloté) ;
 l'instructeur reçoit les vitesses angulaires dans le repère de l'avion. Le décor
 est copié dans le monde de l'avion (`useDecor`). Le décrochage se voit et

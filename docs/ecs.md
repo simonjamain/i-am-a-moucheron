@@ -330,10 +330,12 @@ engins créés dans le même monde se chevauchent pendant le premier pas et se p
 `EcsVehicleHost` tient, dans le monde de la salle, les engins que personne ne pilote (`sync`,
 `step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les engins de `VEHICLES`, dans un
 seul monde Rapier, chacun sur le rig que sa recette donne (`rigVehicle`) : ce qui roule sur le
-châssis de sa partie `wheels` (Castor, char, camion de DCA), avec le composant `Wheels` ; le
-reste sur sa cellule d'avion ou d'hélicoptère (`PlaneRig`, `HeliRig`). L'ordre d'un pas est
+châssis de sa partie `wheels` (Castor, char, camion de DCA), avec le composant `Wheels` ; ce
+qui vole sur la cellule de sa partie `flight` (`PlaneRig`, composant `Wings`) ou `rotor`
+(`HeliRig`, composant `Rotor`), avec le tag `Airframe`. L'ordre d'un pas est
 dans `src/mechanics/vehicle/vehicle-steps.system.ts` : les engins des autres suivent leur pose
-reçue (`followReceivedPoses`), ceux du côté roulent (`driveWheels`) ou volent (`flyAircraft`),
+reçue (`followReceivedPoses`), ceux du côté roulent (`driveWheels`, ce qui porte `Wheels`) ou volent (`flyAircraft`, ce qui
+porte `Airframe`, donné avec `Wings` ou `Rotor`),
 le monde avance une fois, puis les engins calmes se reposent.
 
 Un engin est une seule entité de la salle pour toute sa vie (`addVehicle` à l'achat,

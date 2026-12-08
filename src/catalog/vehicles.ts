@@ -52,7 +52,7 @@ export const STARTER_TYPES = (Object.keys(VEHICLES) as VehicleType[]).filter(
 
 // Rotorcraft flight (H2 and Castor volant) and mobile support (both Castor).
 export const isRotorcraft = (type: string | undefined): boolean =>
-  type !== undefined && !!PROFILES[type]?.helicopter;
+  type !== undefined && !!PROFILES[type]?.rotor;
 export const isSupportVehicle = (type: string): boolean => !!PROFILES[type]?.support;
 /** How a vehicle type builds (`VehicleProfile.builds`), if it does. */
 export const buildsFrom = (type: string | undefined): VehicleProfile['builds'] =>

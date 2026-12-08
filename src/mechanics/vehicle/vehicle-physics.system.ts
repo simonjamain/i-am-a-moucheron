@@ -1,13 +1,13 @@
 // Vehicles in the ECS (docs/ecs.md): each on its Rapier rig, owned by the server while nobody
 // drives them and by their driver otherwise. What rolls (`Wheels`) is driven by the wheels'
-// systems (src/mechanics/wheels/wheel-drive.system.ts); the rest flies, here. The same systems
+// systems (src/mechanics/wheels/wheel-drive.system.ts); what has an `Airframe` flies, here. The same systems
 // run on both sides. Each side has one Rapier world (with its decor) for all its
 // vehicles: it simulates the vehicles it owns and holds the others as kinematic bodies at their
 // received pose, so that its own vehicles meet them. In the game, the server's room world
 // simulates them while nobody drives them (src/mechanics/vehicle/server/parked-vehicles.system.ts).
 import {
-  Not,
   Refs,
+  defineTag,
   attach,
   defineComponent,
   despawn,
@@ -26,6 +26,8 @@ import { PLANE_CRASH_IMPACT } from '../flight/plane.physics.ts';
 import { HELI_CRASH_IMPACT, HeliRig } from '../rotor/helicopter.physics.ts';
 import { PlaneRig } from '../flight/plane.physics.ts';
 import { Wheels, type WheeledRig, type WheeledState } from '../wheels/wheels.components.ts';
+import { Wings } from '../flight/flight.components.ts';
+import { Rotor } from '../rotor/rotorcraft.components.ts';
 import type { VehicleProfile } from './vehicle-profile.components.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import { outOfFlight } from '../base/sky-passage.rules.ts';
@@ -54,6 +56,11 @@ export const Rest = defineComponent('Rest', {
  * rotorcraft): with them the rig flies it, without them it idles, engine off.
  */
 export const Piloting = new Refs<Record<string, unknown>>();
+/**
+ * What flies, on wings (`Wings`) or a rotor (`Rotor`): flown by `flyAircraft`, which only applies
+ * the forces of the aircraft nobody aboard flies, the engine putting them to sleep itself.
+ */
+export const Airframe = defineTag('Airframe');
 /** An aircraft's rig: it only applies forces, and the engine puts it to sleep itself. */
 type AirRig = PlaneRig | HeliRig;
 /** The physics rig of a vehicle: a chassis on wheels or tracks, or an airframe. */
@@ -189,10 +196,18 @@ export function rigVehicle(
     tag(world, vehicle, Wheels);
     rig = chassis;
   } else {
-    const airframe = profile.helicopter
-      ? new HeliRig(physics.RAPIER, type, physics.world, true)
-      : new PlaneRig(physics.RAPIER, type, physics.world, true);
+    let airframe: AirRig;
+    if (profile.rotor) {
+      airframe = new HeliRig(physics.RAPIER, type, physics.world, true);
+      Rotor.set(vehicle, profile.rotor);
+      tag(world, vehicle, Rotor);
+    } else {
+      airframe = new PlaneRig(physics.RAPIER, type, physics.world, true);
+      Wings.set(vehicle, profile.flight!);
+      tag(world, vehicle, Wings);
+    }
     airframe.adopt({ ...rigState, gas: 0 } as never);
+    tag(world, vehicle, Airframe);
     rig = airframe;
   }
   Rig.set(vehicle, { rig, type, profile, state: rigState });
@@ -248,9 +263,11 @@ export function unrigVehicle(world: GameWorld, vehicle: Entity): void {
   if (entry && physics) for (const body of entry.rig.bodies) physics.world.removeRigidBody(body);
   Rig.set(vehicle, undefined);
   Wheels.set(vehicle, undefined);
+  Wings.set(vehicle, undefined);
+  Rotor.set(vehicle, undefined);
   Piloting.set(vehicle, undefined);
-  if (has(world, vehicle, Rig)) detach(world, vehicle, Rig);
-  if (has(world, vehicle, Wheels)) detach(world, vehicle, Wheels);
+  for (const component of [Rig, Wheels, Wings, Rotor, Airframe])
+    if (has(world, vehicle, component)) detach(world, vehicle, component);
 }
 
 export function despawnVehicle(world: GameWorld, vehicle: Entity): void {
@@ -260,9 +277,9 @@ export function despawnVehicle(world: GameWorld, vehicle: Entity): void {
 
 /** Vehicles with a rig, as slots (no allocation: what the systems iterate). */
 const rigged = (world: GameWorld): readonly number[] => slots(world, [Rig, Authority, Transform]);
-/** Aircraft with a rig: everything that does not roll. */
+/** Aircraft with a rig, on wings or a rotor. */
 const airborne = (world: GameWorld): readonly number[] =>
-  slots(world, [Rig, Not(Wheels), Authority, Transform]);
+  slots(world, [Airframe, Rig, Authority, Transform]);
 /** Ids of the vehicles a side simulates. */
 export const owned = (world: GameWorld, me: number): Entity[] =>
   entities(world, [Rig, Authority, Transform]).filter(
@@ -419,11 +436,12 @@ export function rigReport(
   vehicle: Entity,
 ): Record<string, unknown> & { landed: boolean; gas: number } {
   const entry = Rig.get(vehicle);
-  const air = entry && !Wheels.get(vehicle) ? (entry.rig as AirRig) : null;
+  const air = entry && !Wheels.get(vehicle) ? (entry.rig as AirRig) : null,
+    rotor = air && Rotor.get(vehicle) ? (air as HeliRig) : null;
   const { p: position, q: orientation, v: velocity, omega, hp, ...reported } = entry?.state ?? {};
   return {
     ...reported,
-    ...(air instanceof HeliRig ? { rotorPower: air.rotorPower } : {}),
+    ...(rotor ? { rotorPower: rotor.rotorPower } : {}),
     landed: air ? air.compression[0] > 0 || air.compression[1] > 0 : !!entry?.state.landed,
     gas: 0,
   };
@@ -440,7 +458,7 @@ export function wrecked(vehicle: Entity): boolean {
   if (Wheels.get(vehicle)) return (entry.state.hp ?? 100) <= 0;
   const impact = Crash.impact.get(vehicle);
   Crash.impact.set(vehicle, 0);
-  const heli = entry.rig instanceof HeliRig;
+  const heli = !!Rotor.get(vehicle);
   return (
     impact > (heli ? HELI_CRASH_IMPACT : PLANE_CRASH_IMPACT) ||
     (heli &&

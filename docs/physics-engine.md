@@ -91,8 +91,8 @@ souris, pas le châssis.
 
 - **Échelle** : char moyen réduit, dessiné à l'échelle 1,2 (`scale` de
   `src/elements/vehicles/tank/tank.recipe.ts`, `vehicleUnit(type)`). Par similitude de Froude, masses en taille³,
-  vitesses en √taille et taux de rotation en 1/√taille : profil `maxSpeed` 32,
-  `turn` 1,2. Les longueurs du rig suivent `TANK_SCALE`.
+  vitesses en √taille et taux de rotation en 1/√taille : `maxSpeed` 32, pivot
+  `wheels.turnRate` 1,2. Les longueurs du rig suivent `TANK_SCALE`.
 - **Suspension** : douze ressorts à rayon ; affaissement d'environ 5 cm au repos
   (`sag`, 4 cm × `TANK_SCALE`), amortissement à 45 %. Le char pique au freinage, se cabre en accélérant et
   penche en virage. `rig.wheelCompression` expose chaque ressort.
