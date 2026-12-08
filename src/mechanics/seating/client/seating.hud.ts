@@ -3,6 +3,7 @@
 // gunner's rail. Also what every mechanic's part reads.
 import type { VehicleProfile } from '../../vehicle/vehicle-profile.components.ts';
 import { isPassengerSeat } from '../seat-names.rules.ts';
+import { seatsOf } from '../seat-posts.rules.ts';
 import { formatSpeed } from '../../../common/units.ts';
 import type { CrewPost } from '../../turret/crew-post.components.ts';
 import type { Shell } from '../../magazine/armament.rules.ts';
@@ -24,7 +25,7 @@ export const GROUND_EXIT = 'F : sortir';
 
 export const seatingHints = ({ profile }: SeatHudContext): HintItem[] => [
   'Clic droit : zoom',
-  profile.seats.length > 1 && `1–${profile.seats.length} : postes (contrats)`,
+  seatsOf(profile.seating).length > 1 && `1–${seatsOf(profile.seating).length} : postes (contrats)`,
   profile.wheels ? GROUND_EXIT : AIR_EXIT,
 ];
 

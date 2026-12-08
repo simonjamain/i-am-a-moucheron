@@ -1,5 +1,16 @@
 // The crew seats' names, as the player reads them.
-import type { SeatName } from '../vehicle/vehicle-profile.components.ts';
+/** Crew seats; display names below. */
+export type SeatName =
+  | 'pilot'
+  | 'copilot'
+  | 'dorsal'
+  | 'tail'
+  | 'ventral'
+  | 'cannon'
+  | 'top'
+  | 'passenger1'
+  | 'passenger2'
+  | 'passenger3';
 
 export const isPassengerSeat = (seat: string | null | undefined): boolean =>
   /^passenger[1-3]$/.test(seat || '');

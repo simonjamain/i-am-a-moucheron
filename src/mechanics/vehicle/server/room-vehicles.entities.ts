@@ -3,6 +3,7 @@
 // lives in the entity's columns, the only copy, which the record reads and writes: its pose and
 // speeds (`Transform`, `Motion`, through its `state`), its hit points (`Durability`), its
 // departure from the pad (`Departure`), its supplies (`Supply`, `Ammo`), its wreck (`Wreckage`).
+// Its crew seats come from its recipe once, as it joins (`Seating`).
 // What changes seldom is a small record replaced at each change (`Armament`, `ContactLatch`).
 // Hosted by the room's physics while nobody drives it, it also has a rig
 // (src/mechanics/vehicle/server/parked-vehicles.system.ts).
@@ -20,6 +21,7 @@ import { Durability } from '../../../common/server/components.ts';
 import { spawnVehicle, type Pose } from '../vehicle-physics.system.ts';
 import { VEHICLES, vehicleMaxHP, type VehicleType } from '../../../catalog/vehicles.ts';
 import { fullAmmo, type AmmoLoad } from '../../magazine/logistics.rules.ts';
+import { Seating } from '../../seating/seating.components.ts';
 import type {
   ReportedVehicleFields,
   VehicleArmament,
@@ -381,6 +383,7 @@ export function addVehicle(world: GameWorld, vehicle: NewVehicle): RoomVehicle {
   attach(world, entity, Wreckage, { retiredAt: NaN });
   attach(world, entity, PilotReport, { hp: NaN });
   Armaments.set(entity, { lastHeavy: {} });
+  Seating.set(entity, VEHICLES[vehicle.type].seating);
   const record = new RoomVehicle(entity, vehicle);
   updateState(record.state, vehicle.state);
   Vehicle.set(entity, record);
@@ -412,6 +415,7 @@ export function removeVehicle(world: GameWorld, id: string): void {
   Vehicle.set(entity, undefined);
   Armaments.set(entity, undefined);
   ContactLatches.set(entity, undefined);
+  Seating.set(entity, undefined);
   despawn(world, entity);
 }
 

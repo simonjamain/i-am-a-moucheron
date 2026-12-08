@@ -3,6 +3,7 @@
 // clicks; the server only checks that the player stands near the vehicle, from any
 // side. Shared by the client and the Node server.
 import type { Vec3Like } from '../../common/types.ts';
+import type { SeatName } from './seat-names.rules.ts';
 
 /** Reach beyond the vehicle's half-size, in reference metres, within which posts can be boarded. */
 export const POST_REACH = 4;
@@ -16,7 +17,7 @@ export const POST_REACH = 4;
  * distance of `local` (the part of a shared hull, such as the cockpit or a glazing).
  */
 export interface SeatPost {
-  seats: readonly string[];
+  seats: readonly SeatName[];
   local: readonly [number, number, number];
   radius: number;
   outline: { meshes: readonly string[]; clipRadius?: number };
@@ -28,7 +29,7 @@ export interface SeatPost {
  * that is part of the hull is outlined as the hull clipped around the post.
  */
 export const seatPost = (
-  seats: string | readonly string[],
+  seats: SeatName | readonly SeatName[],
   local: readonly [number, number, number],
   radius: number,
   meshes: readonly string[],
@@ -44,6 +45,15 @@ export const seatPost = (
 /** Reach of a vehicle's posts, in reference metres from its centre. */
 export const postReach = (profile: { span: number; length: number }): number =>
   Math.max(profile.span, profile.length) / 2 + POST_REACH;
+
+/** A vehicle's crew seats, in order: those of its posts (its first is the pilot's). */
+export const seatsOf = (seating: { readonly posts: readonly SeatPost[] }): readonly SeatName[] =>
+  seating.posts.flatMap((post) => post.seats);
+/** `seat` (a name received from a client, say) is one of these seats. */
+export const hasSeat = (
+  seating: { readonly posts: readonly SeatPost[] },
+  seat: unknown,
+): seat is SeatName => typeof seat === 'string' && seatsOf(seating).some((name) => name === seat);
 
 /** The first free seat of a post, given the seats already taken. */
 export function freeSeat(post: SeatPost, taken: readonly { seat: string }[]): string | undefined {

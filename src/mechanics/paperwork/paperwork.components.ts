@@ -1,5 +1,5 @@
 // What a vehicle's recipe tells the paperwork (`paperwork`).
-import type { SeatName } from '../vehicle/vehicle-profile.components.ts';
+import type { SeatName } from '../seating/seat-names.rules.ts';
 
 /** How the forms of a vehicle's crew posts (boarding, seat change) name them. */
 export interface CrewPaperwork {

@@ -19,7 +19,8 @@ import { baseWorld } from '../../base/base.rules.ts';
 import { freeSeat } from '../../seating/seat-posts.rules.ts';
 import { pickPost } from '../../seating/seat-posts.rules.ts';
 import { isTurret, upgradeInReach } from '../../../catalog/turrets.ts';
-import { VEHICLE_PROFILES, vehicleAccess } from '../../../catalog/vehicles.ts';
+import { VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
+import { vehicleAccess } from '../../seating/vehicle-doors.rules.ts';
 import { pilotOf } from '../../player/pilot.components.ts';
 
 /** Smallest aiming sphere of a turret, in world units (its model is tiny). */
@@ -87,7 +88,7 @@ export function createPostAim(ctx: PostAimContext) {
         origin = postRay.ray.origin.toArray(),
         direction = postRay.ray.direction.toArray();
       for (const vehicle of ctx.snap?.vehicles || []) {
-        if (!VEHICLE_PROFILES[vehicle.type]?.posts || !vehicleAccess(position, vehicle)) continue;
+        if (!vehicleAccess(position, vehicle)) continue;
         const model = ctx.fleet.modelOf(vehicle.id);
         if (!model) continue;
         model.updateMatrixWorld(true);
@@ -96,7 +97,7 @@ export function createPostAim(ctx: PostAimContext) {
         const hit = aimPost(
           origin,
           direction,
-          VEHICLE_PROFILES[vehicle.type].posts!.map((post) => ({
+          VEHICLE_PROFILES[vehicle.type].seating.posts.map((post) => ({
             seat: post.seats[0],
             centre: model.localToWorld(new THREE.Vector3(...post.local)).toArray(),
             radius: post.radius * modelScale,
@@ -164,7 +165,9 @@ export function createPostAim(ctx: PostAimContext) {
         seatHighlight = new PostHighlight(
           THREE,
           ctx.fleet.modelOf(next.vehicle.id)!,
-          VEHICLE_PROFILES[next.vehicle.type].posts!.find((post) => post.seats[0] === next.seat)!,
+          VEHICLE_PROFILES[next.vehicle.type].seating.posts.find(
+            (post) => post.seats[0] === next.seat,
+          )!,
         );
         ctx.postHighlights.set(seatKey, seatHighlight);
       }
@@ -172,7 +175,7 @@ export function createPostAim(ctx: PostAimContext) {
       names = freeSeat(highlight.post, next.vehicle.seats)
         ? []
         : next.vehicle.seats
-            .filter((seat) => highlight.post.seats.includes(seat.seat))
+            .filter((seat) => highlight.post.seats.some((name) => name === seat.seat))
             .map((seat) => pilotOf(ctx.snap, seat.pilot)?.name);
     } else {
       const gun = ctx.turrets[next.station];

@@ -15,11 +15,13 @@ export const LIGHT_FIGHTER = {
     nameplate: { width: 0.8, side: 0.405, height: -0.12, along: {}, alongOthers: 0.2 },
   },
   // M1 light fighter: glazed cabin under the high wing.
-  posts: [seatPost('pilot', [0, 0.35, -1.1], 0.65, ['meshy-m1-body'], 0.75)],
+  seating: {
+    posts: [seatPost('pilot', [0, 0.35, -1.1], 0.65, ['meshy-m1-body'], 0.75)],
+    leftDoor: true,
+    hullHalfWidth: 0.9,
+  },
   flight: REFERENCE_FLIGHT,
-  leftDoor: true,
   padOffset: -14,
-  hullHalfWidth: 0.9,
   magazines: { pilot: noseGun() },
   shop: {
     cost: 15,

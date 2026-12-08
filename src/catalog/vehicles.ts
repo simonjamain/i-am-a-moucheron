@@ -1,4 +1,4 @@
-import type { SeatName, VehicleProfile } from '../mechanics/vehicle/vehicle-profile.components.ts';
+import type { VehicleProfile } from '../mechanics/vehicle/vehicle-profile.components.ts';
 import { BOMBER } from '../elements/vehicles/bomber/bomber.recipe.ts';
 import { CASTOR } from '../elements/vehicles/castor/castor.recipe.ts';
 import { FIGHTER } from '../elements/vehicles/fighter/fighter.recipe.ts';
@@ -12,8 +12,7 @@ import { SPITFIRE } from '../elements/vehicles/spitfire/spitfire.recipe.ts';
 import { TANK } from '../elements/vehicles/tank/tank.recipe.ts';
 import { MAP, ACTOR_UNIT } from '../common/scale.ts';
 import { OFFICE_LAYOUT } from '../world/office/office-layout.rules.ts';
-import type { Vec3, Vec3Like, XYZ } from '../common/types.ts';
-import { postReach } from '../mechanics/seating/seat-posts.rules.ts';
+import type { Vec3, Vec3Like } from '../common/types.ts';
 
 /** Size of a vehicle's model relative to the others' (its recipe's `scale`). */
 export const vehicleScale = (type: string): number => PROFILES[type]?.scale ?? 1;
@@ -39,10 +38,6 @@ export const VEHICLES = {
 export type VehicleType = keyof typeof VEHICLES;
 // Typed view for lookups by a runtime string (snapshots, commands).
 const PROFILES: Readonly<Record<string, VehicleProfile | undefined>> = VEHICLES;
-/** A post of this vehicle type (a name received from a client, say). */
-export const isSeatOf = (type: string, seat: unknown): seat is SeatName =>
-  typeof seat === 'string' &&
-  (PROFILES[type]?.seats as readonly string[] | undefined)?.includes(seat) === true;
 /** The fleet as a plain table of profiles: optional fields (`wheels`, `maxHP`…) readable on any. */
 export const VEHICLE_PROFILES: Readonly<Record<string, VehicleProfile>> = VEHICLES;
 /** The free vehicles the room keeps ready on their pads (`starter` in their recipe). */
@@ -99,84 +94,6 @@ export function vehiclePad(type: VehicleType): VehicleMotionState {
 export interface VehicleRef {
   type: VehicleType;
   state: { p: Vec3Like; q: Vec3Like; hp: number };
-}
-interface BoardingBody {
-  x: number;
-  y: number;
-  z: number;
-  parachute?: boolean;
-}
-
-/** Gap between the hull side and the player leaving (reference metres). */
-const DOOR_MARGIN = 1;
-/** Distance of the door from the vehicle's centreline (reference metres). */
-export function doorOffset(type: VehicleType): number {
-  const profile = VEHICLE_PROFILES[type];
-  return (profile.hullHalfWidth ?? profile.span / 2) + DOOR_MARGIN;
-}
-
-/**
- * The player appears this high above the surface under the vehicle (office metres) and
- * drops onto the real support at the door: a tilted hull or a raised edge there must
- * never leave the feet under the surface, where the walker would fall through it.
- */
-export const EXIT_LIFT = 0.3 * ACTOR_UNIT;
-
-/** A seat's door: its side of the hull (1 right, -1 left) and how far along it (reference metres). */
-interface Door {
-  side: 1 | -1;
-  along: number;
-}
-const SEAT_DOORS: Readonly<Record<SeatName, Door>> = {
-  pilot: { side: 1, along: -4 },
-  copilot: { side: 1, along: 0 },
-  dorsal: { side: 1, along: 4 },
-  tail: { side: -1, along: 0 },
-  ventral: { side: -1, along: -6 },
-  cannon: { side: 1, along: 4 },
-  top: { side: -1, along: 0 },
-  passenger1: { side: 1, along: 0 },
-  passenger2: { side: 1, along: 4 },
-  passenger3: { side: -1, along: 0 },
-};
-const MIDSHIP_DOOR: Door = { side: 1, along: 0 };
-
-/** Where a player gets out of `seat`: by its door, mid-hull on a single-seat vehicle. */
-export function vehicleEntry(vehicle: VehicleRef, seat: string = 'pilot'): XYZ {
-  const profile: VehicleProfile = VEHICLES[vehicle.type];
-  const door = Object.hasOwn(SEAT_DOORS, seat) ? SEAT_DOORS[seat as SeatName] : MIDSHIP_DOOR;
-  const position = vehicle.state.p,
-    orientation = vehicle.state.q,
-    sideways = doorOffset(vehicle.type) * (profile.leftDoor ? -1 : door.side),
-    along = profile.seats.length < 2 ? 0 : door.along;
-  const x = 1 - 2 * (orientation[1] * orientation[1] + orientation[2] * orientation[2]),
-    z = 2 * (orientation[0] * orientation[2] - orientation[3] * orientation[1]);
-  return {
-    x:
-      position[0] +
-      (x * sideways +
-        2 * (orientation[0] * orientation[2] + orientation[3] * orientation[1]) * along) *
-        MAP.ratio,
-    y: position[1] - profile.gear + EXIT_LIFT,
-    z:
-      position[2] +
-      (z * sideways +
-        (1 - 2 * (orientation[0] * orientation[0] + orientation[1] * orientation[1])) * along) *
-        MAP.ratio,
-  };
-}
-export function vehicleAccess(
-  body: BoardingBody | null | undefined,
-  vehicle: VehicleRef | null | undefined,
-): boolean {
-  if (!body || !vehicle || body.parachute || vehicle.state.hp <= 0) return false;
-  // Posts aimed at directly (src/mechanics/seating/seat-posts.rules.ts): any side of the vehicle, within reach.
-  const position = vehicle.state.p;
-  return (
-    Math.abs(body.y - (position[1] - VEHICLES[vehicle.type].gear)) < MAP.metres(2) &&
-    Math.hypot(body.x - position[0], body.z - position[2]) <
-      MAP.metres(postReach(VEHICLES[vehicle.type]))
-  );
 }
 export function leftVehiclePad(vehicle: VehicleRef): boolean {
   const pad = vehiclePad(vehicle.type).p;

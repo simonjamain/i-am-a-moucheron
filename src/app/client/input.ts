@@ -27,6 +27,7 @@ import { FLAK } from '../../common/scale.ts';
 import { MOBILE_FUSE } from '../../mechanics/turret/mobile-flak.rules.ts';
 import * as THREE from 'three/webgpu';
 import { VEHICLES, buildsFrom } from '../../catalog/vehicles.ts';
+import { seatsOf } from '../../mechanics/seating/seat-posts.rules.ts';
 import { activeLayout } from '../../world/office/office-layouts.rules.ts';
 import { availableShell } from '../../mechanics/magazine/armament.rules.ts';
 import { clampProximity } from '../../mechanics/turret/mobile-flak.rules.ts';
@@ -544,7 +545,9 @@ export function createInput(ctx: InputContext) {
       ctx.localPlayer.vehicle &&
       !ctx.localPlayer.respawnAt
     ) {
-      const seat = VEHICLES[ctx.localPlayer.vehicle.type].seats[Number(event.code.slice(-1)) - 1];
+      const seat = seatsOf(VEHICLES[ctx.localPlayer.vehicle.type].seating)[
+        Number(event.code.slice(-1)) - 1
+      ];
       if (seat && seat !== ctx.localPlayer.seat) {
         event.preventDefault();
         ctx.action('seat-request', { seat });

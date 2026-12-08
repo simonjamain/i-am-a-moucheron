@@ -609,7 +609,9 @@ export function createBoarding(ctx: BoardingContext) {
       return true;
     }
     const { vehicle } = aimed;
-    const post = VEHICLE_PROFILES[vehicle.type].posts!.find((post) => post.seats[0] === aimed.seat);
+    const post = VEHICLE_PROFILES[vehicle.type].seating.posts.find(
+      (post) => post.seats[0] === aimed.seat,
+    );
     const seat = post && freeSeat(post, vehicle.seats);
     if (!seat) return false;
     chooseVehicle(vehicle, seat);

@@ -35,6 +35,7 @@ import { crewPost } from '../../turret/client/crew-posts.rules.ts';
 /** Cadence a post without a machine gun keeps its (idle) clock at. */
 const GUNNER_INTERVAL = 0.09;
 import { VEHICLES } from '../../../catalog/vehicles.ts';
+import { seatsOf } from '../../seating/seat-posts.rules.ts';
 import { advanceAutomaticFire } from '../../machine-gun/salvos.rules.ts';
 import { aimGun } from '../../base/sortie.rules.ts';
 import { applyGunRecoil } from '../../heavy-gun/tank-recoil.view.ts';
@@ -416,7 +417,10 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       ctx.releaseMouse();
       ctx.paperContext = '';
     }
-    panel.classList.toggle('hidden', !vehicle || VEHICLES[vehicle.type].seats.length < 2);
+    panel.classList.toggle(
+      'hidden',
+      !vehicle || seatsOf(VEHICLES[vehicle.type].seating).length < 2,
+    );
     const renderKey = JSON.stringify([
       self?.vehicle_id,
       self?.seat,
@@ -455,12 +459,12 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         panel.append(open);
       }
     } else
-      for (const seat of VEHICLES[vehicle.type].seats) {
+      for (const seat of seatsOf(VEHICLES[vehicle.type].seating)) {
         const occupant = vehicle.seats.find((occupied) => occupied.seat === seat),
           button = document.createElement('button');
         button.textContent =
           '[' +
-          ((VEHICLES[vehicle.type].seats as readonly string[]).indexOf(seat) + 1) +
+          (seatsOf(VEHICLES[vehicle.type].seating).indexOf(seat) + 1) +
           '] ' +
           seatName(seat) +
           (occupant ? ' · ' + (pilotOf(snap, occupant.pilot)?.name || 'Occupé') : ' · Libre') +

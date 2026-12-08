@@ -45,7 +45,7 @@ d'un véhicule proche et chercher son identifiant : `grep -rn "'castor'" src`.
 TypeScript `Record<VehicleType, …>` signale donc à `tsc` chaque entrée manquante,
 sans liste de types à recopier ailleurs.
 
-1. Sa recette, `src/elements/vehicles/<engin>/<engin>.recipe.ts` (`name`, `seats`,
+1. Sa recette, `src/elements/vehicles/<engin>/<engin>.recipe.ts` (`name`, sièges,
    dimensions, vol ou roulage (`wheels` : le châssis sur lequel il roule, son rig de
    `<engin>.physics.ts`, et sa vitesse de braquage ; `flight` : les réglages de vol d'un avion ;
    `rotor` : la cellule d'un hélicoptère), échelle, place de
@@ -53,7 +53,8 @@ sans liste de types à recopier ailleurs.
    caméra de poursuite ; champs décrits par
    `VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`, vérifiés par
    `satisfies`), inscrite dans `VEHICLES` (`src/catalog/vehicles.ts`). Un nouveau poste
-   s'ajoute à `SeatName` et à `SEAT_NAMES` (`src/mechanics/seating/seat-names.rules.ts`).
+   s'ajoute à `SeatName` et à `SEAT_NAMES` (`src/mechanics/seating/seat-names.rules.ts`), avec sa
+   portière dans `SEAT_DOORS` (`src/mechanics/seating/vehicle-doors.rules.ts`).
 2. Son offre en boutique dans la même recette (`starter` : gratuit, gardé prêt sur son
    emplacement ; sinon `shop` : prix, description, hausse par exemplaire,
    plafond ; nom de la recette sauf `shop.name`). `SHOP` (`src/catalog/shop.ts`) la reprend,
@@ -68,8 +69,10 @@ sans liste de types à recopier ailleurs.
    ses données Meshy à côté (`<engin>.data.ts`), inscrit dans `src/catalog/client/vehicle-models.ts`,
    `src/catalog/client/shop-thumbs.ts` ; l'aide des commandes et le panneau d'équipement se
    déduisent de la recette ;
-   postes visables de chaque siège dans sa recette (`posts`, `seatPost` de
-   `src/mechanics/seating/seat-posts.rules.ts`, un poste par siège).
+   postes visables dans sa partie `seating` (`posts`, `seatPost` de
+   `src/mechanics/seating/seat-posts.rules.ts` ; ses sièges sont ceux de ses postes, dans leur
+   ordre, qui est celui des touches 1–7), avec la demi-largeur de la coque (`hullHalfWidth`) et,
+   si toutes ses portières s'ouvrent à gauche, `leftDoor`.
 6. Autorité : la commande du serveur (`src/mechanics/projectile/server/combat.commands.ts`,
    `src/mechanics/buildable/server/buildable.commands.ts`) pour toute arme lourde ou règle simulée au serveur.
 7. Documenter dans [la flotte](scale-fleet-weapons.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).

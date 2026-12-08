@@ -2,7 +2,7 @@
 // physics on the decor, asleep when at rest; a pilot sitting down takes it back.
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
-import { vehicleEntry } from '../../catalog/vehicles.ts';
+import { vehicleEntry } from '../../mechanics/seating/vehicle-doors.rules.ts';
 import { ACTOR_UNIT, MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import { roomVehicles, stateView } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';

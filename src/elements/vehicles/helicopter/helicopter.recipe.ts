@@ -11,12 +11,14 @@ export const HELICOPTER = {
   // How its crew posts' forms name them.
   paperwork: { roles: { pilot: 'pilote d’hélicoptère', copilot: 'copilote armement' } },
   // H2 helicopter: tandem cockpit, gunner (copilot) in front and below the pilot.
-  posts: [
-    seatPost('pilot', [0, 0.5, -1.3], 0.75, ['meshy-h2-body'], 0.65),
-    seatPost('copilot', [0, 0.15, -2.4], 0.75, ['meshy-h2-body'], 0.65),
-  ],
+  seating: {
+    posts: [
+      seatPost('pilot', [0, 0.5, -1.3], 0.75, ['meshy-h2-body'], 0.65),
+      seatPost('copilot', [0, 0.15, -2.4], 0.75, ['meshy-h2-body'], 0.65),
+    ],
+    hullHalfWidth: 1.7,
+  },
   guns: { turrets: [{ seat: 'copilot' }] },
-  seats: ['pilot', 'copilot'],
   span: 16,
   length: 14,
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.6,
@@ -40,7 +42,6 @@ export const HELICOPTER = {
     size: { span: 5.1, length: 6.6, height: 2.5 },
   },
   maxHP: 200,
-  hullHalfWidth: 1.7,
   magazines: {
     rocket: { seat: 'pilot', rounds: 30, trigger: true },
     missile: { seat: 'copilot', rounds: 10 },

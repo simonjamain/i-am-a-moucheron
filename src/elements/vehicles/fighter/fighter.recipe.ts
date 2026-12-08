@@ -16,7 +16,11 @@ export const FIGHTER = {
   ...REFERENCE_AIRFRAME,
   name: 'Chasseur biplan',
   // Biplane fighter: open cockpit behind the upper wing.
-  posts: [seatPost('pilot', [0, 0.35, -0.45], 0.65, ['meshy-biplane-body'], 0.7)],
+  seating: {
+    posts: [seatPost('pilot', [0, 0.35, -0.45], 0.65, ['meshy-biplane-body'], 0.7)],
+    leftDoor: true,
+    hullHalfWidth: 0.9,
+  },
   flight: {
     ...REFERENCE_FLIGHT,
     approvedFlight: true,
@@ -24,10 +28,8 @@ export const FIGHTER = {
     authoritySpeed: 8,
   },
   starter: true,
-  leftDoor: true,
   length: 8.2,
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.75,
-  hullHalfWidth: 0.9,
   // The biplane fighter fires half as fast.
   magazines: { pilot: noseGun(2 * NOSE_GUN_INTERVAL_SECONDS) },
   shop: {

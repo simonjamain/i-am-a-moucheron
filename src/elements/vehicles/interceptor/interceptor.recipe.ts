@@ -11,7 +11,10 @@ export const INTERCEPTOR = {
   name: 'Stuka — attaque au sol',
   livery: { colour: '#8eb7c6' },
   // Stuka: long greenhouse canopy.
-  posts: [seatPost('pilot', [0, 1.2, -0.75], 0.95, ['meshy-stuka-body'], 1)],
+  seating: {
+    posts: [seatPost('pilot', [0, 1.2, -0.75], 0.95, ['meshy-stuka-body'], 1)],
+    hullHalfWidth: 1.3,
+  },
   diveSiren: true,
   maxSpeed: 54,
   flight: {
@@ -22,7 +25,6 @@ export const INTERCEPTOR = {
   span: 14.2,
   length: 8.5,
   padOffset: 18,
-  hullHalfWidth: 1.3,
   magazines: { pilot: noseGun(), bomb: { seat: 'pilot', rounds: 6 } },
   shop: {
     name: 'Stuka d’attaque au sol',
