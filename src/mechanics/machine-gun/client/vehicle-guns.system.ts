@@ -1,7 +1,8 @@
-// The guns of the room's vehicles on a client (docs/ecs.md): what a vehicle type carries is
-// data (the `guns` of its recipe), given to its entity as components when it appears
-// (src/mechanics/vehicle/client/fleet.view.ts); the systems below aim the turrets and replay the rounds
-// the other players fire, without asking a vehicle its type.
+// The guns of the room's vehicles on a client (docs/ecs.md): what a vehicle carries is data (the
+// `guns` and `magazines` of its recipe), given to its entity as components when it appears
+// (src/mechanics/vehicle/client/fleet.view.ts, through src/app/client/stage.ts); the systems
+// below aim the turrets and replay the rounds the other players fire, without asking a vehicle
+// its type.
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import {
@@ -19,9 +20,13 @@ import {
   worldOrientation,
   worldPosition,
 } from '../../../engine/render/scene-nodes.ts';
-import { VEHICLE_PROFILES, vehicleMagazines, type VehicleType } from '../../../catalog/vehicles.ts';
-import type { CrewTurret, PilotAim, VehicleGunsSpec } from '../vehicle-guns.components.ts';
-import { gunOf, triggerMagazine } from '../../magazine/armament.rules.ts';
+import {
+  Guns,
+  type CrewTurret,
+  type PilotAim,
+  type VehicleGunsSpec,
+} from '../vehicle-guns.components.ts';
+import { gunOf, triggerMagazine, type MagazinesSpec } from '../../magazine/armament.rules.ts';
 import { aimGun } from '../../../engine/render/gun-mount.ts';
 import { applyGunRecoil } from '../../heavy-gun/tank-recoil.view.ts';
 import { hullGunDirection } from '../hull-gun.rules.ts';
@@ -35,19 +40,21 @@ interface SeatGun {
   ammo: string;
   intervalSeconds: number;
 }
-const seatGun = (type: string, seat: string): SeatGun | undefined => {
-  const ammo = triggerMagazine(vehicleMagazines(type), seat),
-    gun = gunOf(vehicleMagazines(type), ammo);
+const seatGun = (magazines: MagazinesSpec, seat: string): SeatGun | undefined => {
+  const ammo = triggerMagazine(magazines, seat),
+    gun = gunOf(magazines, ammo);
   return gun && { ammo, intervalSeconds: gun.intervalSeconds };
 };
 
 const NO_GUNS: VehicleGunsSpec = Object.freeze({});
-/** What a vehicle type's model carries beyond its magazines (its recipe's `guns`). */
-const gunsOf = (type: string | undefined): VehicleGunsSpec =>
-  (type !== undefined && VEHICLE_PROFILES[type]?.guns) || NO_GUNS;
-/** Whether the pilot's guns of this vehicle type fire salvos (`VehicleGunsSpec.salvo`). */
-export const firesSalvos = (type: string | undefined): boolean => !!gunsOf(type).salvo;
-export const pilotAim = (type: string | undefined): PilotAim => gunsOf(type).pilotAim ?? 'nose';
+/** What a vehicle's model carries beyond its magazines (its `Guns`; none for no vehicle). */
+const gunsOf = (vehicle: Entity | undefined): VehicleGunsSpec =>
+  (vehicle !== undefined && Guns.get(vehicle)) || NO_GUNS;
+/** Whether the pilot's guns of this vehicle fire salvos (`VehicleGunsSpec.salvo`). */
+export const firesSalvos = (vehicle: Entity | undefined): boolean => !!gunsOf(vehicle).salvo;
+/** How the pilot's gun of this vehicle points (`nose` for no vehicle). */
+export const pilotAim = (vehicle: Entity | undefined): PilotAim =>
+  gunsOf(vehicle).pilotAim ?? 'nose';
 
 /** Where a pilot's gun points: along `direction` (a turret), within the hull gun's arc, or the nose. */
 export const aimPilotGun = (aim: PilotAim, hull: Quaternion, direction: Vector3): Vector3 =>
@@ -75,14 +82,16 @@ export const GunRecoil = new Refs<TransformNode>();
 /** The model animates its own gun (rotating barrels) while it fires. */
 export const AnimatedGun = defineTag('AnimatedGun');
 
-/** Gives a new vehicle entity its guns (`FleetView`'s `equip`). */
+/** Gives a new vehicle entity its guns, from its recipe's `guns` and `magazines` (`FleetView`'s `equip`). */
 export function equipGuns(
   world: GameWorld,
   entity: Entity,
-  type: VehicleType,
+  spec: VehicleGunsSpec,
+  magazines: MagazinesSpec,
   model: TransformNode,
 ): void {
-  const spec = gunsOf(type);
+  // Set on every vehicle: a reused slot must not keep a former vehicle's guns.
+  Guns.set(entity, spec);
   const mounts: TransformNode[] = nodeData(model).turrets ?? [];
   if (spec.turrets?.length) {
     Turrets.set(
@@ -92,7 +101,7 @@ export function equipGuns(
         const coaxial = turret.coaxial ? nodeData(mount).coaxMuzzle : null;
         return {
           ...turret,
-          gun: seatGun(type, turret.seat),
+          gun: seatGun(magazines, turret.seat),
           mount,
           origin: coaxial ?? nodeData(mount).muzzle,
           tracer: coaxial ?? nodeData(mount).muzzles?.[0] ?? nodeData(mount).muzzle,
@@ -101,7 +110,7 @@ export function equipGuns(
     );
     tag(world, entity, Turrets);
   }
-  const pilotGun = seatGun(type, 'pilot');
+  const pilotGun = seatGun(magazines, 'pilot');
   if (pilotGun) {
     PilotGuns.set(entity, { ...pilotGun, aim: spec.pilotAim ?? 'nose', salvo: spec.salvo });
     tag(world, entity, PilotGuns);

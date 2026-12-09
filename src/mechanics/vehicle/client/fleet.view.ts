@@ -250,6 +250,11 @@ export class FleetView {
       });
   }
 
+  /** The entity of vehicle `id`, if the fleet shows it. */
+  entity(id: string): Entity | undefined {
+    return this.ids.get(id);
+  }
+
   /** The model of vehicle `id`, built on first use (a crash replays with it). */
   model(vehicle: Pick<SnapshotVehicle, 'id' | 'type' | 'supplies'>): TransformNode {
     return Model.get(this.entityOf(vehicle))!;

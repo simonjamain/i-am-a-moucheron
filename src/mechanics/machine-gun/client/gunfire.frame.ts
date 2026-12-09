@@ -1,7 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { firesSalvos } from './vehicle-guns.system.ts';
-import { firesBullets } from '../../../catalog/fixed-flak.ts';
 import { vehicleMagazines } from '../../../catalog/vehicles.ts';
+import type { FleetView } from '../../vehicle/client/fleet.view.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { AircraftFire } from '../aircraft-fire.rules.ts';
@@ -25,6 +25,7 @@ import { spreadDirection } from '../../heavy-gun/blast.rules.ts';
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface GunfireContext {
   readonly aircraftFire: AircraftFire;
+  readonly fleet: FleetView;
   readonly combatEffects: CombatEffects;
   readonly currentAmmoKey: () => string;
   readonly gunSalvos: GunSalvos<unknown>;
@@ -63,6 +64,8 @@ export interface RoundLaunch {
   vehicle?: string;
   wave?: number;
   authorization?: RoundAuthorization | null;
+  /** A rapid DCA round: the server counts its impacts against the gun's fire credit. */
+  rapid?: true;
 }
 /** A light round in flight, drawn by its tracer and stepped by projectile-step.system.ts. */
 export interface FlyingRound {
@@ -192,7 +195,7 @@ export function createGunfire(ctx: GunfireContext) {
           ? ctx.velocity
           : Vector3.FromArray(ctx.localPlayer.vehicle.state.v),
       );
-    const shot = ctx.id + (firesBullets(launch?.weapon) ? ':rapid:' : ':') + ++ctx.shotSequence;
+    const shot = ctx.id + (launch?.rapid ? ':rapid:' : ':') + ++ctx.shotSequence;
     ctx.trails.push({
       tracer,
       velocity,
@@ -223,7 +226,7 @@ export function createGunfire(ctx: GunfireContext) {
   }
   function shoot(forward: Vector3) {
     const vehicle = ctx.localPlayer.vehicle;
-    if (vehicle && firesSalvos(vehicle.type)) {
+    if (vehicle && firesSalvos(ctx.fleet.entity(vehicle.id))) {
       const count = Math.min(
         6,
         ctx.aircraftFire.available(

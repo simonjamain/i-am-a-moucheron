@@ -275,10 +275,11 @@ modèle (`Model`), dernier état reçu (`Snapshot`), pose suivie et lissée (`Fo
 l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
 `ParkedWheels`, `SmokesWhenDamaged`, `WingRibbons`) décide des systèmes qui l'animent. Les
 armes viennent de sa recette (`guns`, de type `VehicleGunsSpec`, `src/mechanics/machine-gun/vehicle-guns.components.ts` : tourelles, visée du pilote, salves ; munition et cadence de chaque mitrailleuse lues dans ses magasins, `magazines`),
-donnée à l'entité à son apparition (`Turrets`, `PilotGuns`, `PilotTurret`, `GunRecoil`,
-`AnimatedGun`) : les systèmes visent et rejouent les tirs des autres joueurs sans demander son
-type à l'engin ; la visée de l'arme du pilote, locale ou rejouée, en vient aussi (`pilotAim`,
-`aimPilotGun`). L'essaim aussi (`src/mechanics/swarm/client/swarm.view.ts`) : une entité par
+donnée à l'entité à son apparition par `src/app/client/stage.ts` (`Guns`, `Turrets`,
+`PilotGuns`, `PilotTurret`, `GunRecoil`, `AnimatedGun`) : les systèmes visent et rejouent les
+tirs des autres joueurs sans demander son type à l'engin ; la visée de l'arme du pilote, locale
+ou rejouée, et ses salves lisent aussi l'entité (`pilotAim`, `firesSalvos`, `aimPilotGun`,
+l'entité d'un engin venant de `FleetView.entity`). L'essaim aussi (`src/mechanics/swarm/client/swarm.view.ts`) : une entité par
 insecte vivant (`Swarming`), placée à l'heure partagée de l'essaim (`SwarmPose`), avec le pas
 parcouru depuis l'image précédente (`SwarmStep`) ; ce qu'est son modèle (lot GPU ou maillage, marcheur, mannequin, pattes,
 ailes, cycle de vol) choisit ses systèmes. Les corps qui marchent aussi : le client les

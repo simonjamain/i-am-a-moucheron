@@ -165,6 +165,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
           projectile: 'rapidDca',
           baseDamage: RAPID_DCA_DAMAGE,
           authorization,
+          rapid: true,
         },
         muzzle,
       );

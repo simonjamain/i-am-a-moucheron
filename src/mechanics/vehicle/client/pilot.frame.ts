@@ -172,7 +172,13 @@ export function createPilotStep(ctx: PilotStepContext) {
       );
       ctx.localPlayer.cooldown = burst.cooldown;
       for (let shot = 0; shot < burst.shots; shot++)
-        ctx.shoot(aimPilotGun(pilotAim(type), orientationOf(ctx.me), ctx.mouseDirection));
+        ctx.shoot(
+          aimPilotGun(
+            pilotAim(ctx.fleet.entity(ctx.localPlayer.vehicle.id)),
+            orientationOf(ctx.me),
+            ctx.mouseDirection,
+          ),
+        );
       return;
     }
     const active = ctx.controlFocus.active && ctx.canCapture();
