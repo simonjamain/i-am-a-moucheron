@@ -92,7 +92,7 @@ nav:
       - Règles d’interface: ui-guidelines.md
       - Galerie visuelle: galerie.md
       - Écran de chargement: loading-screen.md
-      - Rendu WebGPU: webgpu.md
+      - Rendu Babylon: rendering.md
       - Éclairage et ombres du bureau: office-lighting.md
       - Décor du purgatoire: purgatory-scene.md
       - Audio: audio.md
@@ -127,4 +127,3 @@ nav:
       - Tâches en cours:
           - tasks/README.md
           - tasks/refactoring.md
-          - tasks/engine-switch.md
