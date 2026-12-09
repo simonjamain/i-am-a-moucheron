@@ -45,7 +45,7 @@ import { crewPost } from '../../turret/client/crew-posts.rules.ts';
 
 /** Cadence a post without a machine gun keeps its (idle) clock at. */
 const GUNNER_INTERVAL = 0.09;
-import { VEHICLES } from '../../../catalog/vehicles.ts';
+import { VEHICLES, VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
 import { seatsOf } from '../../seating/seat-posts.rules.ts';
 import { advanceAutomaticFire } from '../../machine-gun/salvos.rules.ts';
 import { aimGun } from '../../../engine/render/gun-mount.ts';
@@ -397,7 +397,12 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       gunRecoilFor: ctx.gunRecoilFor,
       trackTankShots: ctx.trackTankShots,
     });
-    ctx.serviceZones.update(serviceZoneList(ctx.stations, ctx.snap.vehicles || []), (zone) =>
+    const zones = serviceZoneList(
+      ctx.stations,
+      ctx.snap.vehicles || [],
+      (type) => VEHICLE_PROFILES[type]?.supplyPoint,
+    );
+    ctx.serviceZones.update(zones, (zone) =>
       zone.vehicle !== undefined ? ctx.fleet.modelOf(zone.vehicle)?.position : null,
     );
   }

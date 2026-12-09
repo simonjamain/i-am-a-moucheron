@@ -48,7 +48,6 @@ export const STARTER_TYPES = (Object.keys(VEHICLES) as VehicleType[]).filter(
 // Rotorcraft flight (H2 and Castor volant) and mobile support (both Castor).
 export const isRotorcraft = (type: string | undefined): boolean =>
   type !== undefined && !!PROFILES[type]?.rotor;
-export const isSupportVehicle = (type: string): boolean => !!PROFILES[type]?.support;
 /** A vehicle's hull points; a player on foot (no type) has 100. */
 export const vehicleMaxHP = (type: string | undefined): number =>
   (type === undefined ? undefined : PROFILES[type]?.maxHP) || 100;

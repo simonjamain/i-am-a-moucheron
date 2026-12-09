@@ -38,6 +38,7 @@ assert.equal(defense[2].hp, 0);
 
 const castor = {
   type: 'castor',
+  supplyPoint: { radius: 0.5 },
   state: { hp: 100, p: [2.12, 0.35, 2.1], engine: 1, wing: 1 },
   supplies: { fuel: 300, ammo: { pilot: 500 }, revision: 0 },
 };

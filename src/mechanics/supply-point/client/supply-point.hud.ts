@@ -2,6 +2,6 @@
 import type { SeatHudContext, WeaponReadout } from '../../seating/client/seating.hud.ts';
 
 export const supplyPointReadouts = ({ profile }: SeatHudContext): WeaponReadout[] =>
-  profile.support
+  profile.supplyPoint
     ? [{ name: 'SOUTIEN', left: 'Soins, munitions, réparations', onClick: false }]
     : [];

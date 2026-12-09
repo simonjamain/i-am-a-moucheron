@@ -1,16 +1,11 @@
-import { VEHICLES, isSupportVehicle } from '../../catalog/vehicles.ts';
+import { VEHICLES } from '../../catalog/vehicles.ts';
+import { SERVICE_RADIUS, type SupplyPointSpec } from './supply-point.components.ts';
 import { levelOf } from '../delivery/airdrop.rules.ts';
 import { isTurret, turretSpec } from '../../catalog/turrets.ts';
 import { FORTIFICATIONS } from '../../catalog/fortifications.ts';
 import { distanceToSegment } from '../ground-walk/ground-navigation.rules.ts';
 import { FIXED_DCA, firesBullets } from '../../catalog/fixed-flak.ts';
-import {
-  ammoCapacity,
-  CASTOR_SERVICE_RADIUS,
-  FUEL_SECONDS,
-  SERVICE_RADIUS,
-  SERVICE_SECONDS,
-} from '../magazine/logistics.rules.ts';
+import { ammoCapacity, FUEL_SECONDS, SERVICE_SECONDS } from '../magazine/logistics.rules.ts';
 import type { AmmoLoad, Installation, SupplyBalance } from '../magazine/logistics.rules.ts';
 import type { GroundStructure } from '../buildable/ground-defense.rules.ts';
 import { distance } from '../../engine/vector.ts';
@@ -22,6 +17,8 @@ export interface ServicedVehicle {
   type: string;
   state: { p: readonly number[]; hp: number; engine?: number; wing?: number };
   supplies: { servicing?: boolean; fuel: number; ammo: AmmoLoad; revision: number };
+  /** Its own service sphere, when it serves the players near it (it then serves itself too). */
+  readonly supplyPoint?: SupplyPointSpec;
 }
 /**
  * Installations; fixed DCA guns and fortifications also hold rounds and hit points, and say
@@ -97,8 +94,8 @@ function serviceSources(
         radius: SERVICE_RADIUS,
       })),
     ...fleet
-      .filter((vehicle) => isSupportVehicle(vehicle.type) && vehicle.state.hp > 0)
-      .map((vehicle) => ({ position: vehicle.state.p, radius: CASTOR_SERVICE_RADIUS })),
+      .filter((vehicle) => vehicle.supplyPoint && vehicle.state.hp > 0)
+      .map((vehicle) => ({ position: vehicle.state.p, radius: vehicle.supplyPoint!.radius })),
   ];
 }
 
@@ -108,7 +105,7 @@ export function withinService(
   fleet: readonly ServicedVehicle[] = [],
 ): boolean {
   if (vehicle.state.hp <= 0) return false;
-  if (isSupportVehicle(vehicle.type)) return true;
+  if (vehicle.supplyPoint) return true;
   const sources = serviceSources(installations, fleet);
   return sources.some(({ position, radius }) => distance(position, vehicle.state.p) <= radius);
 }

@@ -1,3 +1,4 @@
+import { SERVICE_RADIUS } from '../../../mechanics/supply-point/supply-point.components.ts';
 import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
@@ -53,7 +54,7 @@ export const FLYING_CASTOR = {
     ],
     size: { span: 3.6, length: 9, height: 3.6 },
   },
-  support: true,
+  supplyPoint: { radius: SERVICE_RADIUS },
   builder: { from: 'airdrop' },
   maxHP: 200,
   // An unarmed transport.

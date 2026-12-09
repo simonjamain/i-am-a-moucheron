@@ -1,10 +1,9 @@
 // Refuelling zones drawn as translucent green spheres: one around each fixed
-// refuel station and one around each living Castor (on wheels or flying). The radii are the ones the
+// refuel station and one around each living vehicle that serves (its `supplyPoint`). The radii are the ones the
 // paid service actually uses (paid-service.js), so what players see is the
 // real reach. A rim-lit shader keeps the inside readable when the camera sits
 // in the sphere (the Castor driver always does).
-import { CASTOR_SERVICE_RADIUS, SERVICE_RADIUS } from '../magazine/logistics.rules.ts';
-import { isSupportVehicle } from '../../catalog/vehicles.ts';
+import { SERVICE_RADIUS, type SupplyPointSpec } from './supply-point.components.ts';
 import type { Installation } from '../magazine/logistics.rules.ts';
 import type { Vec3Like, XYZ } from '../../common/types.ts';
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -16,7 +15,7 @@ import { glslMaterial, WORLD_VERTEX } from '../../engine/render/shader-materials
 
 /** A refuel installation, optionally bound to a numbered placement slot. */
 export type ZoneInstallation = Installation & { slot?: number | string };
-/** The fleet fields read for Castor zones. */
+/** The fleet fields read for the zones of the vehicles that serve. */
 export interface ZoneVehicle {
   id: string;
   type: string;
@@ -31,9 +30,11 @@ export interface ServiceZone {
 
 export const ZONE_COLOR = '#58e36f';
 
+/** `supplyPointOf`: what a vehicle type serves, from its recipe (the caller has the catalog). */
 export function serviceZoneList(
-  installations: readonly ZoneInstallation[] = [],
-  fleet: readonly ZoneVehicle[] = [],
+  installations: readonly ZoneInstallation[],
+  fleet: readonly ZoneVehicle[],
+  supplyPointOf: (type: string) => SupplyPointSpec | undefined,
 ): ServiceZone[] {
   return [
     ...installations
@@ -43,14 +44,19 @@ export function serviceZoneList(
         p: [installation.x, installation.y, installation.z],
         radius: SERVICE_RADIUS,
       })),
-    ...fleet
-      .filter((vehicle) => isSupportVehicle(vehicle.type) && vehicle.state.hp > 0)
-      .map((vehicle) => ({
-        key: 'castor:' + vehicle.id,
-        vehicle: vehicle.id,
-        p: vehicle.state.p,
-        radius: CASTOR_SERVICE_RADIUS,
-      })),
+    ...fleet.flatMap((vehicle) => {
+      const supplyPoint = supplyPointOf(vehicle.type);
+      return supplyPoint && vehicle.state.hp > 0
+        ? [
+            {
+              key: 'vehicle:' + vehicle.id,
+              vehicle: vehicle.id,
+              p: vehicle.state.p,
+              radius: supplyPoint.radius,
+            },
+          ]
+        : [];
+    }),
   ];
 }
 
