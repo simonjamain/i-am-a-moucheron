@@ -9,7 +9,7 @@ import type { EquipmentStation } from '../../shop/shop.rules.ts';
 import type { WaveEnemy } from '../../waves/waves.rules.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { BloodEffects } from '../../insect-hits/blood-effects.view.ts';
-import type { HitEffects } from '../../insect-hits/insect-hits.rules.ts';
+import type { HitEffects } from '../../insect-hits/hit-effects.view.ts';
 import type { GroundDefenseUI } from '../../builder/client/build-tool.ui.ts';
 import type { ServerClock } from '../../../engine/net/server-clock.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';

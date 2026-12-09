@@ -5,7 +5,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { Scene } from '@babylonjs/core/scene.js';
-import { Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration.js';
 import { ImageProcessingPostProcess } from '@babylonjs/core/PostProcesses/imageProcessingPostProcess.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
@@ -17,6 +17,48 @@ import { linearColor, type ColorValue } from './materials.ts';
 export const MAX_PIXEL_RATIO = 1.6;
 /** Brightness of the image before ACES (three.js's exposure 1.1, which it divided by 0.6). */
 const EXPOSURE = 1.1 / 0.6;
+
+// Babylon's fitted ACES (imageProcessingFunctions.fx), on a linear colour after exposure.
+const ACES_INPUT = [
+  [0.59719, 0.35458, 0.04823],
+  [0.076, 0.90834, 0.01566],
+  [0.0284, 0.13383, 0.83777],
+];
+const ACES_OUTPUT = [
+  [1.60475, -0.53108, -0.07367],
+  [-0.10208, 1.10813, -0.00605],
+  [-0.00327, -0.07276, 1.07602],
+];
+const transform = (matrix: number[][], vector: number[]): number[] =>
+  matrix.map((row) => row[0] * vector[0] + row[1] * vector[1] + row[2] * vector[2]);
+function toneMapped(linear: number[]): number[] {
+  const fitted = transform(ACES_INPUT, linear).map(
+    (value) =>
+      (value * (value + 0.0245786) - 0.000090537) /
+      (value * (0.983729 * value + 0.432951) + 0.238081),
+  );
+  return transform(ACES_OUTPUT, fitted).map((value) => Math.min(1, Math.max(0, value)));
+}
+
+/**
+ * The linear colour that comes out of the tone mapping as `color` (a display colour): for what
+ * three.js drew with `toneMapped: false`, glowing streaks among them. Solved by fixed-point
+ * iteration; channels past what ACES reaches come out as bright as it allows.
+ */
+export function untonedColor(color: ColorValue): Color3 {
+  const target = linearColor(color).asArray();
+  let guess = target.map((value) => value / EXPOSURE);
+  for (let iteration = 0; iteration < 40; iteration++) {
+    const reached = toneMapped(guess.map((value) => value * EXPOSURE));
+    guess = guess.map((value, channel) =>
+      Math.min(
+        64,
+        Math.max(0, value * (reached[channel] > 1e-6 ? target[channel] / reached[channel] : 2)),
+      ),
+    );
+  }
+  return Color3.FromArray(guess);
+}
 
 /** The engine drawing into `canvas` at the screen's pixel ratio (capped). */
 export function createEngine(canvas: HTMLCanvasElement, options: { alpha?: boolean } = {}): Engine {

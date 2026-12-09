@@ -25,7 +25,7 @@ import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';
 import type { FlyerBatch } from '../../catalog/client/flyer-batch.ts';
-import type { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
+import type { HitEffects } from '../../mechanics/insect-hits/hit-effects.view.ts';
 import type { MidgeBatch } from '../../elements/creatures/midge/client/midge-batch.view.ts';
 import type { WalkerBatch } from '../../catalog/client/walker-batch.ts';
 import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';

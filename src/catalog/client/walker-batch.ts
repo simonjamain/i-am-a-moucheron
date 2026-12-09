@@ -107,9 +107,6 @@ export class WalkerBatch {
       phase,
       // Gait phase in [0, 1): neighbours start out of step.
       walkPhase: (((walker.creature.rest + phase / TAU) % 1) + 1) % 1,
-      wings: [],
-      legs: [],
-      disposables: [],
     };
     // This node is only an inexpensive logical transform; the batch draws it.
     return model;

@@ -70,9 +70,6 @@ export class FlyerBatch {
       phase,
       // Loop offset in [0, 1): neighbours beat out of step.
       loopPhase: (((phase * 0.6180339887) % 1) + 1) % 1,
-      wings: [],
-      legs: [],
-      disposables: [],
     };
     // This node is only an inexpensive logical transform; the batch draws it.
     return model;

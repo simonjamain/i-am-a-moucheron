@@ -1,6 +1,11 @@
 import type { SolidProbe } from '../../../engine/physics/solid-query.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../common/types.ts';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { meshFromArrays } from '../../../engine/render/geometry.ts';
+import { nodeData, orientationOf } from '../../../engine/render/scene-nodes.ts';
+import { castShadow } from '../../../engine/render/shadows.ts';
 import { AXLE_Z, GROUND_Y } from './tank-gear.view.ts';
 import { tessellate } from '../../../engine/render/tessellate.ts';
 
@@ -44,7 +49,7 @@ export function axleOffsets(
   AXLE_Z.forEach((z, axleIndex) => {
     const x = side * trackX * unit,
       zz = z * unit;
-    // Model +z is the back; yaw turns the model about y (three.js convention).
+    // Model +z is the back; yaw turns the model about y (right-handed).
     const wx = position[0] + x * cos + zz * sin,
       wz = position[2] - x * sin + zz * cos;
     const rise = terrainHeight(ground, wx, wz, baseY + WHEEL_TRAVEL * unit + 1e-6) - baseY;
@@ -73,38 +78,44 @@ const BELT_EDGE = 0.3;
 
 export interface BeltState {
   rest: Float32Array;
+  /** The bent positions, written to the belt's own mesh. */
+  positions: Float32Array;
+  mesh: Mesh;
   /** Belt node pivot in the hull frame (y, z). */
   pivotY: number;
   pivotZ: number;
 }
 
-/** Give each belt a geometry of its own, finely cut so that it can bend. */
-export function prepareBelts(THREE: Three, tracks: readonly THREE.Object3D[]): void {
+/** Give each belt a mesh of its own, finely cut so that it can bend. */
+export function prepareBelts(scene: Scene, tracks: readonly TransformNode[]): void {
   for (const node of tracks) {
-    const mesh = node.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
-    const source = mesh.geometry;
-    const position = source.getAttribute('position'),
-      uv = source.getAttribute('uv'),
-      normal = source.getAttribute('normal');
+    const shared = node.getChildMeshes(true)[0] as Mesh;
+    const normals = shared.getVerticesData(VertexBuffer.NormalKind);
     const cut = tessellate(
       {
-        positions: Float32Array.from(position.array),
-        uv: Float32Array.from(uv.array),
-        ...(normal ? { normals: Float32Array.from(normal.array) } : {}),
-        indices: Uint32Array.from(source.getIndex()?.array ?? []),
+        positions: Float32Array.from(shared.getVerticesData(VertexBuffer.PositionKind)!),
+        uv: Float32Array.from(shared.getVerticesData(VertexBuffer.UVKind)!),
+        ...(normals ? { normals: Float32Array.from(normals) } : {}),
+        indices: Uint32Array.from(shared.getIndices() ?? []),
       },
       BELT_EDGE,
       [0, 1, 1], // a belt is thin across (x): cut along its length and height only
     );
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(cut.positions, 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(cut.uv, 2));
-    if (cut.normals) geometry.setAttribute('normal', new THREE.BufferAttribute(cut.normals, 3));
-    geometry.setIndex(new THREE.BufferAttribute(cut.indices, 1));
-    mesh.geometry = geometry;
-    mesh.frustumCulled = false; // the bounds of the rest pose are not the deformed ones
-    node.userData.belt = {
+    const mesh = meshFromArrays(
+      shared.name,
+      scene,
+      { positions: cut.positions, uvs: cut.uv, normals: cut.normals, indices: cut.indices },
+      { updatable: true },
+    );
+    mesh.material = shared.material;
+    mesh.parent = node;
+    mesh.alwaysSelectAsActiveMesh = true; // the bounds of the rest pose are not the deformed ones
+    castShadow(mesh);
+    shared.dispose();
+    nodeData(node).belt = {
       rest: Float32Array.from(cut.positions),
+      positions: Float32Array.from(cut.positions),
+      mesh,
       pivotY: node.position.y,
       pivotZ: node.position.z,
     } satisfies BeltState;
@@ -112,13 +123,10 @@ export function prepareBelts(THREE: Three, tracks: readonly THREE.Object3D[]): v
 }
 
 /** Bend a belt to the axle offsets (model units). */
-export function bendBelt(node: THREE.Object3D, offsets: readonly number[]): void {
-  const belt = node.userData.belt as BeltState | undefined;
-  const mesh = node.children.find((child) => (child as THREE.Mesh).isMesh) as
-    THREE.Mesh | undefined;
-  if (!belt || !mesh) return;
-  const attribute = mesh.geometry.getAttribute('position');
-  const array = attribute.array as Float32Array;
+export function bendBelt(node: TransformNode, offsets: readonly number[]): void {
+  const belt = node.metadata?.belt as BeltState | undefined;
+  if (!belt) return;
+  const array = belt.positions;
   for (let index = 0; index < array.length; index += 3) {
     array[index + 1] =
       belt.rest[index + 1] +
@@ -128,20 +136,20 @@ export function bendBelt(node: THREE.Object3D, offsets: readonly number[]): void
         belt.pivotZ + belt.rest[index + 2],
       );
   }
-  attribute.needsUpdate = true;
+  belt.mesh.updateVerticesData(VertexBuffer.PositionKind, array);
 }
 
 export interface Suspension {
   /** Smoothed offsets per side (0 = left), per axle. */
   sides: [number[], number[]];
   /** The two wheels of each axle (left, right) and their rest height. */
-  axles: THREE.Object3D[][];
+  axles: TransformNode[][];
   rest: number[][];
 }
 
 /** Collect the wheels per axle (rig node names) for `updateSuspension`. */
 export function prepareSuspension(
-  nodes: Record<string, THREE.Object3D>,
+  nodes: Record<string, TransformNode>,
   axleParts: readonly (readonly [string, string])[],
 ): Suspension {
   const axles = axleParts.map((pair) => pair.map((name) => nodes[name]));
@@ -159,17 +167,18 @@ const RESPONSE = 14; // 1/s: how fast the wheels follow the terrain
 
 /** Ride the wheels and bend the belts of the tank model `g` on the terrain below it. */
 export function updateSuspension(
-  model: THREE.Object3D,
+  model: TransformNode,
   suspension: Suspension,
-  tracks: readonly THREE.Object3D[],
+  tracks: readonly TransformNode[],
   ground: SolidProbe | null,
   trackX: number,
   deltaSeconds: number,
 ): void {
-  const unit = model.scale.x,
+  const rotation = orientationOf(model);
+  const unit = model.scaling.x,
     yaw = Math.atan2(
-      2 * (model.quaternion.w * model.quaternion.y + model.quaternion.x * model.quaternion.z),
-      1 - 2 * (model.quaternion.y * model.quaternion.y + model.quaternion.x * model.quaternion.x),
+      2 * (rotation.w * rotation.y + rotation.x * rotation.z),
+      1 - 2 * (rotation.y * rotation.y + rotation.x * rotation.x),
     );
   const position = [model.position.x, model.position.y, model.position.z];
   const follow = Math.min(1, deltaSeconds * RESPONSE);

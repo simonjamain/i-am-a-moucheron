@@ -8,14 +8,14 @@ import {
   WHEEL_MODEL_RADIUS,
 } from '../flak-truck.physics.ts';
 import type { SteeredWheels } from '../../../../mechanics/wheels/client/running-gear.view.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 
 // Remodelled D2: truck towing an articulated trailer whose carriage yaws
 // and whose twin guns elevate; pivots match src/mechanics/vehicle/vehicle-anchors.data.ts.
-export function makeFlakTruckModel(THREE: Three, scene: THREE.Object3D): THREE.Group {
-  const { root: model, nodes, anchors } = buildMeshyRig(THREE, FLAKTRUCK, 'flaktruck');
-  model.userData = {
+export function makeFlakTruckModel(scene: Scene): TransformNode {
+  const { root: model, nodes, anchors } = buildMeshyRig(scene, FLAKTRUCK, 'flaktruck');
+  model.metadata = {
     preserveTexture: true,
     turrets: [gunMount(nodes.cannon, nodes.cannonGun, anchors.muzzle[0])],
     trailer: nodes.trailer,
@@ -30,9 +30,7 @@ export function makeFlakTruckModel(THREE: Three, scene: THREE.Object3D): THREE.G
         radius: TRAILER_WHEEL_MODEL_RADIUS,
       },
     } satisfies SteeredWheels,
-    prop: new THREE.Object3D(),
-    wing: new THREE.Object3D(),
+    props: [],
   };
-  scene.add(model);
   return model;
 }

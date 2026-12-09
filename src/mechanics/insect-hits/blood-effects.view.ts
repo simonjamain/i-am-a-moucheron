@@ -1,6 +1,10 @@
-import type * as THREE from 'three/webgpu';
+import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { MAP } from '../../common/scale.ts';
-import type { Three } from '../../common/types.ts';
+import { linearColor, unlitMaterial } from '../../engine/render/materials.ts';
+import { nodeData } from '../../engine/render/scene-nodes.ts';
 
 export interface BloodEffectsOptions {
   capacity?: number;
@@ -8,70 +12,69 @@ export interface BloodEffectsOptions {
   scale?: number;
 }
 interface BloodDrop {
-  position: THREE.Vector3;
-  velocity: THREE.Vector3;
+  position: Vector3;
+  velocity: Vector3;
   radius: number;
   age: number;
   lifetime: number;
   /** Index into `BloodEffects.colors`. */
   color: number;
 }
+const UP = Vector3.Up();
 
 // Purely cosmetic insect impacts: one instanced draw call for all the droplets.
 // Nothing here participates in projectile collisions or shared game physics.
 export class BloodEffects {
-  THREE: Three;
-  scene: THREE.Object3D;
   capacity: number;
   particlesPerHit: number;
   scale: number;
   drops: BloodDrop[];
   bursts: number;
-  geometry: THREE.IcosahedronGeometry;
-  material: THREE.MeshBasicMaterial;
-  mesh: THREE.InstancedMesh<THREE.IcosahedronGeometry, THREE.MeshBasicMaterial>;
-  colors: THREE.Color[];
-  dummy: THREE.Object3D;
-  heading: THREE.Vector3;
-  up: THREE.Vector3;
+  mesh: Mesh;
+  matrices: Float32Array;
+  instanceColors: Float32Array;
+  /** Linear RGBA per palette entry. */
+  colors: number[][];
+  heading: Vector3;
+  rotation: Quaternion;
+  scaling: Vector3;
+  matrix: Matrix;
 
   constructor(
-    THREE: Three,
-    scene: THREE.Object3D,
+    scene: Scene,
     { capacity = 240, particlesPerHit = 18, scale = MAP.ratio }: BloodEffectsOptions = {},
   ) {
-    this.THREE = THREE;
-    this.scene = scene;
     this.capacity = capacity;
     this.particlesPerHit = Math.min(particlesPerHit, capacity);
     this.scale = scale;
     this.drops = [];
     this.bursts = 0;
-    this.geometry = new THREE.IcosahedronGeometry(1, 0);
-    this.material = new THREE.MeshBasicMaterial({
+    // Type 3 is the icosahedron; size 1 gives a circumradius of 1.1756, scaled to 1 as three.js had it.
+    this.mesh = CreatePolyhedron('blood-drops', { type: 3, size: 1 / 1.1756 }, scene);
+    this.mesh.material = unlitMaterial(scene, 'blood-drops', {
       color: '#ffffff',
-      transparent: true,
       opacity: 0.96,
+      transparent: true,
       depthWrite: false,
     });
-    this.mesh = new THREE.InstancedMesh(this.geometry, this.material, capacity);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-    this.mesh.userData.projectileSolid = false;
-    scene.add(this.mesh);
-    this.colors = ['#a60819', '#da1c2b', '#7c0613', '#e34237'].map(
-      (color) => new THREE.Color(color),
-    );
-    this.dummy = new THREE.Object3D();
-    this.heading = new THREE.Vector3();
-    this.up = new THREE.Vector3(0, 1, 0);
+    this.mesh.alwaysSelectAsActiveMesh = true;
+    nodeData(this.mesh).projectileSolid = false;
+    this.matrices = new Float32Array(capacity * 16);
+    this.instanceColors = new Float32Array(capacity * 4);
+    this.mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
+    this.mesh.thinInstanceSetBuffer('color', this.instanceColors, 4, false);
+    this.mesh.thinInstanceCount = 0;
+    this.colors = ['#a60819', '#da1c2b', '#7c0613', '#e34237'].map((color) => {
+      const linear = linearColor(color);
+      return [linear.r, linear.g, linear.b, 1];
+    });
+    this.heading = new Vector3();
+    this.rotation = new Quaternion();
+    this.scaling = new Vector3();
+    this.matrix = new Matrix();
   }
 
-  burst(
-    point: THREE.Vector3 | null | undefined,
-    { size = this.scale }: { size?: number } = {},
-  ): boolean {
+  burst(point: Vector3 | null | undefined, { size = this.scale }: { size?: number } = {}): boolean {
     if (!point || ![point.x, point.y, point.z, size].every(Number.isFinite)) return false;
     const radius = Math.max(this.scale * 0.55, Math.min(this.scale * 1.7, size * 0.22));
     const burst = this.bursts++;
@@ -79,13 +82,13 @@ export class BloodEffects {
       const angle = (particleIndex + burst * 0.73) * 2.399963229728653;
       const rise = 0.15 + ((particleIndex * 7 + burst) % 9) * 0.11;
       const spread = Math.sqrt(Math.max(0, 1 - rise * rise));
-      const velocity = new this.THREE.Vector3(
+      const velocity = new Vector3(
         Math.cos(angle) * spread,
         rise,
         Math.sin(angle) * spread,
-      ).multiplyScalar(this.scale * (5.5 + (particleIndex % 5) * 2.2));
+      ).scaleInPlace(this.scale * (5.5 + (particleIndex % 5) * 2.2));
       this.drops.push({
-        position: point.clone(),
+        position: new Vector3(point.x, point.y, point.z),
         velocity,
         radius: radius * (particleIndex % 6 === 0 ? 1.65 : particleIndex % 3 === 0 ? 1.2 : 0.8),
         age: 0,
@@ -108,7 +111,7 @@ export class BloodEffects {
         continue;
       }
       drop.velocity.y -= this.scale * 14 * deltaSeconds;
-      drop.position.addScaledVector(drop.velocity, deltaSeconds);
+      drop.position.addInPlace(drop.velocity.scale(deltaSeconds));
       const floor = drop.radius * 0.65;
       if (drop.position.y < floor) {
         drop.position.y = floor;
@@ -124,32 +127,27 @@ export class BloodEffects {
     for (const [dropIndex, drop] of this.drops.entries()) {
       const fade = Math.min(1, Math.max(0, (drop.lifetime - drop.age) / 0.25));
       const radius = drop.radius * fade;
-      this.dummy.position.copy(drop.position);
-      this.heading.copy(drop.velocity);
-      if (this.heading.lengthSq() < 1e-12) this.heading.copy(this.up);
+      this.heading.copyFrom(drop.velocity);
+      if (this.heading.lengthSquared() < 1e-12) this.heading.copyFrom(UP);
       this.heading.normalize();
-      this.dummy.quaternion.setFromUnitVectors(this.up, this.heading);
-      this.dummy.scale.set(radius * 0.85, radius * 1.6, radius * 0.85);
-      this.dummy.updateMatrix();
-      this.mesh.setMatrixAt(dropIndex, this.dummy.matrix);
-      this.mesh.setColorAt(dropIndex, this.colors[drop.color]);
+      Quaternion.FromUnitVectorsToRef(UP, this.heading, this.rotation);
+      this.scaling.set(radius * 0.85, radius * 1.6, radius * 0.85);
+      Matrix.ComposeToRef(this.scaling, this.rotation, drop.position, this.matrix);
+      this.matrix.copyToArray(this.matrices, dropIndex * 16);
+      this.instanceColors.set(this.colors[drop.color], dropIndex * 4);
     }
-    this.mesh.count = this.drops.length;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.thinInstanceCount = this.drops.length;
+    this.mesh.thinInstanceBufferUpdated('matrix');
+    this.mesh.thinInstanceBufferUpdated('color');
   }
 
   clear(): void {
     this.drops.length = 0;
-    this.mesh.count = 0;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.thinInstanceCount = 0;
   }
 
   dispose(): void {
     this.clear();
-    this.scene.remove(this.mesh);
-    this.mesh.dispose();
-    this.geometry.dispose();
-    this.material.dispose();
+    this.mesh.dispose(false, true);
   }
 }

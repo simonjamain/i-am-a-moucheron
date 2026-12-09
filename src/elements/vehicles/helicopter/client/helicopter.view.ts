@@ -1,49 +1,45 @@
 import { H2_DATA } from './helicopter.data.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { buildMeshyRig } from '../../../../engine/render/meshy-rig.ts';
 import { gunMount } from '../../../../engine/render/gun-mount.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
+import { eulerRotation, group } from '../../../../engine/render/scene-nodes.ts';
 
 // Remodelled H2: five-blade main rotor (Y axis), tail rotor (X axis) and the
 // copilot's nose gun (housing yaws, twin barrels elevate).
-export function makeHelicopterModel(THREE: Three, scene: THREE.Object3D): THREE.Group {
-  const { root: model, nodes, anchors } = buildMeshyRig(THREE, H2_DATA, 'h2');
+export function makeHelicopterModel(scene: Scene): TransformNode {
+  const { root: model, nodes, anchors } = buildMeshyRig(scene, H2_DATA, 'h2');
   // Keep elevation on the original node; spin only the sculpted tubes around
   // their common longitudinal axis. No geometry or UV is modified.
-  const spin = new THREE.Group();
+  const spin = group('h2-gun-spin', scene, nodes.gunBarrel);
   spin.position.set(0.0115, -0.0055, 0);
-  for (const mesh of [...nodes.gunBarrel.children].filter(
-    (child) => (child as THREE.Mesh).isMesh,
-  )) {
-    nodes.gunBarrel.remove(mesh);
-    mesh.position.sub(spin.position);
-    spin.add(mesh);
+  for (const mesh of nodes.gunBarrel.getChildMeshes(true)) {
+    mesh.parent = spin;
+    mesh.position.subtractInPlace(spin.position);
   }
-  nodes.gunBarrel.add(spin);
-  const muzzles = [0.027, -0.038].map((y) => {
-    const point = new THREE.Object3D();
+  const muzzles = [0.027, -0.038].map((y, muzzleIndex) => {
+    const point = group(`h2-muzzle-${muzzleIndex}`, scene, spin);
     point.position.set(0, y - spin.position.y, -0.5295);
-    spin.add(point);
     return point;
   });
-  nodes.gun.userData.muzzles = muzzles;
+  const turret = gunMount(nodes.gun, nodes.gunBarrel, anchors.muzzle[0]);
+  turret.metadata.muzzles = muzzles;
   let speed = 0;
-  model.userData = {
+  model.metadata = {
     preserveTexture: true,
-    turrets: [gunMount(nodes.gun, nodes.gunBarrel, anchors.muzzle[0])],
+    turrets: [turret],
     rotor: nodes.rotor,
     tailRotor: nodes.tailRotor,
-    prop: new THREE.Object3D(),
-    wing: new THREE.Object3D(),
+    props: [],
     gunSpin: spin,
     animateGun(deltaSeconds: number, firing: boolean): number {
       speed +=
         ((firing ? 60 : 0) - speed) *
         (1 - Math.exp(-Math.max(0, deltaSeconds) * (firing ? 12 : 7)));
-      spin.rotation.z = (spin.rotation.z + speed * Math.max(0, deltaSeconds)) % (2 * Math.PI);
+      const rotation = eulerRotation(spin);
+      rotation.z = (rotation.z + speed * Math.max(0, deltaSeconds)) % (2 * Math.PI);
       return speed;
     },
   };
-  scene.add(model);
   return model;
 }

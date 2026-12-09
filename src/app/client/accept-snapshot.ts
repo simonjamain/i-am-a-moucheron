@@ -21,7 +21,7 @@ import type { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';
 import type { GroundMotionTrack } from '../../mechanics/ground-walk/ground-motion.rules.ts';
-import type { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
+import type { HitEffects } from '../../mechanics/insect-hits/hit-effects.view.ts';
 import type { InsectStatus } from '../../mechanics/insect-hits/insect-status.view.ts';
 import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
 import type { UpgradeUI } from '../../mechanics/auto-turret/client/upgrade.ui.ts';

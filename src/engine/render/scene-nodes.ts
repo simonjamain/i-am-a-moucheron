@@ -1,6 +1,7 @@
 // What the game asks of Babylon's scene graph beyond its own methods: a node's data, its world
 // pose, a walk over a model, turning a node or camera towards a point, and the screen.
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import { Ray } from '@babylonjs/core/Culling/ray.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Node } from '@babylonjs/core/node.js';
@@ -67,6 +68,34 @@ export function toLocal(node: TransformNode, world: XYZ, target = new Vector3())
   return Vector3.TransformCoordinatesFromFloatsToRef(world.x, world.y, world.z, inverse, target);
 }
 
+/**
+ * Bounds of `root`'s meshes (itself included when it is one) in `root`'s own frame, with its
+ * scale applied: the box it fills before it is turned and placed.
+ */
+export function localBounds(root: TransformNode): Bounds {
+  const rootWorld = root.computeWorldMatrix(true);
+  const scaling = new Vector3();
+  rootWorld.decompose(scaling);
+  const inverse = rootWorld.clone().invert();
+  const min = new Vector3(Infinity, Infinity, Infinity),
+    max = new Vector3(-Infinity, -Infinity, -Infinity),
+    corner = new Vector3(),
+    toRoot = new Matrix();
+  const meshes = root.getChildMeshes(false);
+  if (root instanceof AbstractMesh) meshes.push(root);
+  for (const mesh of meshes) {
+    mesh.computeWorldMatrix(true).multiplyToRef(inverse, toRoot);
+    for (const vector of mesh.getBoundingInfo().boundingBox.vectors) {
+      Vector3.TransformCoordinatesToRef(vector, toRoot, corner);
+      min.minimizeInPlace(corner);
+      max.maximizeInPlace(corner);
+    }
+  }
+  min.multiplyInPlace(scaling);
+  max.multiplyInPlace(scaling);
+  return { min, max };
+}
+
 /** World bounds of every mesh under `root` (none: an empty box at its position). */
 export function worldBounds(root: TransformNode): Bounds {
   root.computeWorldMatrix(true);
@@ -95,8 +124,9 @@ export function lookAt(
 }
 
 const FORWARD = new Vector3(0, 0, -1);
-/** Direction `node` or camera faces (-Z), in world coordinates. */
+/** Direction `node` or camera faces (-Z), in world coordinates (its world matrix brought up to date). */
 export function forwardOf(node: TransformNode | Camera, target = new Vector3()): Vector3 {
+  node.computeWorldMatrix(true);
   node.getDirectionToRef(FORWARD, target);
   return target;
 }

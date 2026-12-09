@@ -9,22 +9,26 @@ import type { PlacementPoint } from '../../shop/shop.rules.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { PLACEMENT_PREVIEW_FRACTION } from '../../shop/shop.rules.ts';
 import { PLACEMENT_REACH } from '../../shop/shop.rules.ts';
-import * as THREE from 'three/webgpu';
-import { VEHICLES } from '../../../catalog/vehicles.ts';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { VEHICLES, vehicleUnit } from '../../../catalog/vehicles.ts';
+import { stationModel } from '../../../catalog/client/station-models.ts';
+import type { VehicleModelMaker } from '../../../catalog/client/vehicle-models.ts';
+import { ModelPreview } from '../../../engine/render/model-preview.ts';
+import { forwardOf } from '../../../engine/render/scene-nodes.ts';
 import { baseWorld } from '../../base/base.rules.ts';
 import { placementAim } from '../placement-aim.rules.ts';
 import { placementFacing } from '../placement-aim.rules.ts';
 import { reachClampedPlacement } from '../placement-aim.rules.ts';
 import { supportedPlacement } from '../../shop/shop.rules.ts';
-import { makePlacementGhosts } from './placement-ghosts.view.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface PlacementFrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly captureMouse: () => Promise<void>;
-  readonly scene: THREE.Scene;
-  readonly vehicleModels: Parameters<typeof makePlacementGhosts>[1];
+  readonly scene: Scene;
+  readonly vehicleModels: Readonly<Record<string, VehicleModelMaker>>;
   readonly localPlayer: LocalPlayer;
   readonly notify: (message: string, seconds?: number) => void;
   placementCandidate: PlacementPoint | null;
@@ -38,9 +42,15 @@ export interface PlacementFrameContext {
 }
 
 export function createPlacementFrame(ctx: PlacementFrameContext) {
-  // A translucent copy of everything that can be placed; the one being placed is shown.
-  const ghosts = makePlacementGhosts(ctx.scene, ctx.vehicleModels);
-  let ghost = ghosts.dca;
+  // A translucent copy of what is being placed, tinted when it cannot go there.
+  const ghost = new ModelPreview(ctx.scene);
+  function placedModel(kind: string) {
+    const makeVehicle = ctx.vehicleModels[kind];
+    if (!makeVehicle) return stationModel(ctx.scene, { kind, x: 0, y: 0, z: 0 });
+    const model = makeVehicle();
+    model.scaling.setAll(vehicleUnit(kind));
+    return model;
+  }
   // Placement aim on top faces (placement-aim.rules.ts): the boxes and, once the decor world is
   // built, the props' real triangles (solid-query.ts).
   function aimPlacement(body: XYZ, origin: XYZ, direction: XYZ, reach: number) {
@@ -50,7 +60,7 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
     ctx.placingEquipment = false;
     ctx.placementCandidate = null;
     ctx.placementToken = null;
-    ghost.visible = false;
+    ghost.root.setEnabled(false);
   }
   function cameraPlacement(reach: number) {
     const base = ctx.selfBase();
@@ -59,7 +69,7 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
       aimPlacement(
         baseWorld(base),
         ctx.camera.position,
-        ctx.camera.getWorldDirection(new THREE.Vector3()),
+        forwardOf(ctx.camera),
         reach,
       )
     );
@@ -81,10 +91,10 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
     const placement = reachClampedPlacement(
         world,
         ctx.camera.position,
-        ctx.camera.getWorldDirection(new THREE.Vector3()),
+        forwardOf(ctx.camera),
         reach * PLACEMENT_PREVIEW_FRACTION,
         (origin, direction) => aimPlacement(world, origin, direction, reach),
-        (x, y, z) => new THREE.Vector3(x, y, z),
+        (x, y, z) => ({ x, y, z }),
       ),
       candidate =
         body.grounded !== false && placement
@@ -106,25 +116,27 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
             )
           : null;
     ctx.placementCandidate = candidate;
-    ghost.visible = !!placement;
-    if (placement) ghost.rotation.y = candidate?.angle ?? placementFacing(world, placement);
-    if (placement)
-      ghost.position.set(
-        placement.x,
-        (candidate?.y ?? world.y) +
-          (VEHICLES[ctx.placementKind as keyof typeof VEHICLES]?.gear || 0),
-        placement.z,
-      );
-    ghost.traverse((part) => {
-      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-      if (mesh.isMesh) mesh.material.color.set(candidate ? '#badb84' : '#e87b68');
-    });
+    if (!placement) {
+      ghost.root.setEnabled(false);
+      return;
+    }
+    const kind = ctx.placementKind;
+    ghost.show(
+      kind,
+      () => placedModel(kind),
+      {
+        x: placement.x,
+        y: (candidate?.y ?? world.y) + (VEHICLES[kind as keyof typeof VEHICLES]?.gear || 0),
+        z: placement.z,
+        angle: candidate?.angle ?? placementFacing(world, placement),
+      },
+      !!candidate,
+    );
   }
   function beginPlacement(order: RoomSnapshot['purchases'][number]) {
     cancelPlacement();
     ctx.placementToken = order.token;
     ctx.placementKind = order.item;
-    ghost = ghosts[order.item];
     ctx.placingEquipment = true;
     ctx.$('shop').classList.add('hidden');
     ctx.notify('Achat payé · clic gauche : poser · clic droit ou Échap : conserver', 4);

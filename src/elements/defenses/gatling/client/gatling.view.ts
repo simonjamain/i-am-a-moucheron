@@ -1,11 +1,17 @@
 import { MODEL_DATA } from './gatling.data.ts';
-import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import {
+  meshyMesh,
+  texturedMeshyParts,
+  type MeshyPartResource,
+} from '../../../../engine/render/meshy-texture.ts';
+import { group } from '../../../../engine/render/scene-nodes.ts';
 import { GATLING } from '../gatling.recipe.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
-import type {
-  SpinState,
-  TurretRig,
+import {
+  ammoLight,
+  type SpinState,
+  type TurretRig,
 } from '../../../../mechanics/auto-turret/client/turret-rig.view.ts';
 
 // Gatling auto-turret: one Meshy atlas split into four rigid pieces (fixed tripod, head,
@@ -63,81 +69,52 @@ export function firingBarrel(
   return best;
 }
 
-interface PartResource {
-  geometry: THREE.BufferGeometry;
-  material: THREE.Material;
-}
-
-function addPart(THREE: Three, resource: PartResource, parent: THREE.Object3D, name: string) {
-  const mesh = new THREE.Mesh(resource.geometry, resource.material);
-  mesh.name = name;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.userData.meshyShared = true;
-  parent.add(mesh);
-  return mesh;
+function addPart(resource: MeshyPartResource, parent: TransformNode, name: string) {
+  return meshyMesh(resource, name, parent);
 }
 
 // Its pitch tilts the whole upper unit (head, ring, bundle) about the turntable top; the
 // recoil kicks the barrel assembly (ring + bundle) at the housing opening.
-export function createGatlingModel(THREE: Three): TurretRig {
+export function createGatlingModel(scene: Scene): TurretRig {
   const resources = Object.fromEntries(
-    texturedMeshyParts(THREE, MODEL_DATA).map((resolved) => [resolved.part.part, resolved]),
-  ) as Record<string, PartResource>;
-  const group = new THREE.Group();
-  group.name = 'gatling';
-  group.scale.setScalar(GATLING_SCALE);
-  addPart(THREE, resources.socle, group, 'socle-fixe');
+    texturedMeshyParts(scene, MODEL_DATA).map((resolved) => [resolved.part.part, resolved]),
+  ) as Record<string, MeshyPartResource>;
+  const root = group('gatling', scene);
+  root.scaling.setAll(GATLING_SCALE);
+  addPart(resources.socle, root, 'socle-fixe');
 
   // Yaw about the vertical axis through the origin (the tripod centre).
-  const yaw = new THREE.Group();
-  yaw.name = 'rotation-horizontale';
-  group.add(yaw);
+  const yaw = group('rotation-horizontale', scene, root);
 
   // Elevation: everything above the turntable tilts about a horizontal axis at its
   // top. The head's vertices are in model coordinates, so its mesh is offset back.
-  const pitch = new THREE.Group();
-  pitch.name = 'elevation-canon';
+  const pitch = group('elevation-canon', scene, yaw);
   pitch.position.set(...ELEVATION);
-  yaw.add(pitch);
-  const head = addPart(THREE, resources.tete, pitch, 'tete-gatling');
+  const head = addPart(resources.tete, pitch, 'tete-gatling');
   head.position.set(-ELEVATION[0], -ELEVATION[1], -ELEVATION[2]);
 
   // Barrel assembly, pivoting at the centre of the housing opening (on the bundle axis).
-  const barrel = new THREE.Group();
-  barrel.name = 'ensemble-canons';
+  const barrel = group('ensemble-canons', scene, pitch);
   barrel.position.set(PIVOT[0] - ELEVATION[0], PIVOT[1] - ELEVATION[1], PIVOT[2] - ELEVATION[2]);
-  pitch.add(barrel);
   // The circular base of the bundle (rear plate and front rim): it does not spin.
-  addPart(THREE, resources.anneau, barrel, 'anneau-faisceau');
+  addPart(resources.anneau, barrel, 'anneau-faisceau');
   // The spin group turns every barrel and both collars about the bundle axis (local Z).
-  const spin = new THREE.Group();
-  spin.name = 'rotation-barillet';
-  barrel.add(spin);
-  addPart(THREE, resources.rotor, spin, 'faisceau-canons');
-  const muzzle = new THREE.Group();
-  muzzle.name = 'bouche-canon';
+  const spin = group('rotation-barillet', scene, barrel);
+  addPart(resources.rotor, spin, 'faisceau-canons');
+  const muzzle = group('bouche-canon', scene, barrel);
   muzzle.position.set(0, 0, ROTOR.tipZ);
-  barrel.add(muzzle);
   // Real tips of the six barrels, carried by the spinning group.
   const barrels = ROTOR.tips.map(([x, y]: number[], index: number) => {
-    const tip = new THREE.Group();
-    tip.name = 'bouche-barillet-' + index;
+    const tip = group('bouche-barillet-' + index, scene, spin);
     tip.position.set(x, y, ROTOR.tipZ);
-    spin.add(tip);
     return tip;
   });
 
   // Ammo status light on the back of the radar housing; the atlas stays untouched.
-  const led = new THREE.Mesh(
-    new THREE.SphereGeometry(0.012, 6, 4),
-    new THREE.MeshBasicMaterial({ color: '#1ecbd9' }),
-  );
-  led.name = 'temoin-munitions';
+  const led = ammoLight(scene, 0.012, pitch);
   led.position.set(-ELEVATION[0], 0.7 - ELEVATION[1], 0.168 - ELEVATION[2]);
-  pitch.add(led);
   return {
-    group,
+    group: root,
     yaw,
     pitch,
     lens: led,

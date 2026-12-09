@@ -17,7 +17,7 @@ import { makeHumanoid } from '../../mechanics/appearance/client/humanoid.view.ts
 import { makeBomb as makeBombModel } from '../../mechanics/heavy-gun/client/bomb.view.ts';
 import { GameSound } from '../../mechanics/sound/client/game-sound.sound.ts';
 import { RewardQueue } from '../../mechanics/bank/rewards.rules.ts';
-import { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
+import { HitEffects } from '../../mechanics/insect-hits/hit-effects.view.ts';
 import { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';
 import { InsectStatus } from '../../mechanics/insect-hits/insect-status.view.ts';
 import { CombatEffects } from '../../mechanics/heavy-gun/client/combat-effects.view.ts';

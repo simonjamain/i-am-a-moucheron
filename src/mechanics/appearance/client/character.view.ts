@@ -3,7 +3,6 @@ import {
   DEFAULT_CHARACTER as COWBOY,
 } from '../../../catalog/client/characters.ts';
 import { DEFAULT_APPEARANCE, appearanceId } from '../appearance.rules.ts';
-import type * as THREE from 'three/webgpu';
 import type { AppearanceId } from '../appearance.rules.ts';
 import {
   airPose,
@@ -11,9 +10,23 @@ import {
   isFreeFall,
   FREE_FALL_LEAN,
 } from '../../walking/walker-air-pose.rules.ts';
-import type { RiggedMeshData } from '../../../engine/render/rigged-creature.ts';
-import type { Three } from '../../../common/types.ts';
-import { decodeArray, decodeBytes } from '../../../engine/render/encoded-arrays.ts';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Matrix } from '@babylonjs/core/Maths/math.vector.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { Material } from '@babylonjs/core/Materials/material.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import {
+  decodeRiggedMesh,
+  skinnedRig,
+  skinnedTemplate,
+  type RiggedMeshData,
+} from '../../../engine/render/rigged-creature.ts';
+import { decodeArray } from '../../../engine/render/encoded-arrays.ts';
+import { litMaterial } from '../../../engine/render/materials.ts';
+import { meshyTexture } from '../../../engine/render/meshy-texture.ts';
+import { worldOrientation, worldPosition } from '../../../engine/render/scene-nodes.ts';
+import { castShadow } from '../../../engine/render/shadows.ts';
 
 /** One animation track of an imported clip: base64 times and values. */
 export interface CharacterTrackData {
@@ -31,14 +44,36 @@ export interface CharacterData extends RiggedMeshData {
   clips: Record<string, CharacterClipData>;
 }
 export type CharacterGait = 'idle' | 'walk' | 'run' | 'fall';
+/** One sampled property of a bone: key times and values (4 per key for a rotation, else 3). */
+interface ClipTrack {
+  bone: number;
+  rotation: boolean;
+  times: Float32Array;
+  values: Float32Array;
+}
+interface Clip {
+  duration: number;
+  tracks: ClipTrack[];
+}
 interface CharacterShared {
   data: CharacterData;
-  geometry: THREE.BufferGeometry;
-  material: THREE.MeshStandardMaterial;
-  boneInverses: THREE.Matrix4[];
-  gaits: Partial<Record<CharacterGait, THREE.AnimationClip>>;
+  template: Mesh;
+  material: Material;
+  boneInverses: Matrix[];
+  gaits: Partial<Record<CharacterGait, Clip>>;
+  /** The bones some gait animates: the others keep whatever pose they are given. */
+  animated: { rotation: boolean[]; position: boolean[] };
   restPose: boolean;
   scale: number;
+}
+/** A gait being played: its clock and its weight, fading toward `fadeTarget`. */
+interface GaitAction {
+  clip: Clip;
+  time: number;
+  timeScale: number;
+  weight: number;
+  fadeTarget: number;
+  fadeSeconds: number;
 }
 /** Per-frame input of Character.update. */
 export interface CharacterState {
@@ -54,7 +89,7 @@ export interface CharacterState {
 
 // Issue #111: the playable character (user-approved Meshy + Mixamo GLB). One
 // shared geometry/material/clip set per appearance; each player owns its bones,
-// skeleton and mixer. Missing animations (sitting, falling, and the
+// skeleton and gait clocks. Missing animations (sitting, falling, and the
 // idle of an export without one) are simple procedural poses that orient bones
 // in world space, so they do not depend on the Mixamo bones' local axes.
 // The default appearance is bundled; the others load on demand (loadCharacter).
@@ -111,72 +146,72 @@ export function turnToward(
   return current + delta * (1 - Math.exp(-rate * Math.max(0, deltaSeconds || 0)));
 }
 
-// Same rule as three.js PropertyBinding.sanitizeNodeName (":" is reserved).
-export const boneName = (name: string): string =>
+// Bone node names: the imported names without spaces nor separators ('mixamorig:Hips' becomes
+// 'mixamorigHips').
+const boneName = (name: string): string =>
   name.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
 
-const cache = new WeakMap<Three, Map<AppearanceId, CharacterShared>>();
-function shared(THREE: Three, id: AppearanceId): CharacterShared {
-  let byId = cache.get(THREE);
-  if (!byId) cache.set(THREE, (byId = new Map()));
+// Clip values at `time` (key search, then linear or spherical interpolation), into `target`.
+function sampleTrack(track: ClipTrack, time: number, target: Float32Array): void {
+  const { times, values } = track,
+    stride = track.rotation ? 4 : 3,
+    last = times.length - 1;
+  let next = 0;
+  while (next <= last && times[next] <= time) next++;
+  if (next === 0 || next > last) {
+    const key = next === 0 ? 0 : last;
+    for (let component = 0; component < stride; component++)
+      target[component] = values[key * stride + component];
+    return;
+  }
+  const previous = next - 1,
+    span = times[next] - times[previous],
+    fraction = span > 0 ? (time - times[previous]) / span : 0;
+  if (!track.rotation) {
+    for (let component = 0; component < 3; component++)
+      target[component] =
+        values[previous * 3 + component] * (1 - fraction) + values[next * 3 + component] * fraction;
+    return;
+  }
+  const from = Quaternion.FromArray(values, previous * 4),
+    to = Quaternion.FromArray(values, next * 4);
+  Quaternion.SlerpToRef(from, to, fraction, from);
+  from.toArray(target);
+}
+
+function decodeClip(data: CharacterData, clip: CharacterClipData): Clip {
+  return {
+    duration: clip.duration,
+    tracks: clip.tracks.map((track) => {
+      const rotation = track.path === 'rotation';
+      return {
+        bone: track.bone,
+        rotation,
+        times: decodeArray(track.times, Float32Array),
+        values: rotation
+          ? Float32Array.from(decodeArray(track.values, Int16Array), (value) => value / 32767)
+          : decodeArray(track.values, Float32Array),
+      };
+    }),
+  };
+}
+
+const cache = new WeakMap<Scene, Map<AppearanceId, CharacterShared>>();
+function shared(scene: Scene, id: AppearanceId): CharacterShared {
+  let byId = cache.get(scene);
+  if (!byId) cache.set(scene, (byId = new Map()));
   let cached = byId.get(id);
   if (cached) return cached;
   const data = DATA.get(id)!;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new THREE.BufferAttribute(decodeArray(data.positions, Float32Array), 3),
-  );
-  geometry.setAttribute('uv', new THREE.BufferAttribute(decodeArray(data.uvs, Float32Array), 2));
-  geometry.setAttribute(
-    'skinIndex',
-    new THREE.Uint16BufferAttribute(Array.from(decodeBytes(data.joints)), 4),
-  );
-  geometry.setAttribute(
-    'skinWeight',
-    new THREE.Float32BufferAttribute(
-      Array.from(decodeBytes(data.weights), (weight) => weight / 255),
-      4,
-    ),
-  );
-  geometry.setIndex(new THREE.BufferAttribute(decodeArray(data.indices, Uint16Array), 1));
-  geometry.computeVertexNormals();
-  geometry.computeBoundingSphere();
-  const texture =
-    typeof document === 'undefined'
-      ? new THREE.Texture()
-      : new THREE.TextureLoader().load(data.texture);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.flipY = false;
-  const material = new THREE.MeshStandardMaterial({
-    map: texture,
+  const { arrays, boneInverses } = decodeRiggedMesh(data);
+  const template = skinnedTemplate('personnage-meshy', scene, arrays);
+  const material = litMaterial(scene, 'personnage', {
+    map: meshyTexture(scene, data.texture),
     roughness: 0.8,
-    side: THREE.DoubleSide,
+    doubleSided: true,
   });
-  const inverses = decodeArray(data.inverseBindMatrices, Float32Array);
-  const boneInverses = data.bones.map((bone, boneIndex) =>
-    new THREE.Matrix4().fromArray(inverses, boneIndex * 16),
-  );
-  const clips: Record<string, THREE.AnimationClip> = {};
-  for (const [name, clip] of Object.entries(data.clips)) {
-    const tracks = clip.tracks.map((track) => {
-      const times = decodeArray(track.times, Float32Array);
-      const target = boneName(data.bones[track.bone].name);
-      if (track.path === 'rotation') {
-        const values = Float32Array.from(
-          decodeArray(track.values, Int16Array),
-          (value) => value / 32767,
-        );
-        return new THREE.QuaternionKeyframeTrack(target + '.quaternion', times, values);
-      }
-      return new THREE.VectorKeyframeTrack(
-        target + '.position',
-        times,
-        decodeArray(track.values, Float32Array),
-      );
-    });
-    clips[name] = new THREE.AnimationClip(name, clip.duration, tracks);
-  }
+  const clips: Record<string, Clip> = {};
+  for (const [name, clip] of Object.entries(data.clips)) clips[name] = decodeClip(data, clip);
   // Gait → clip: the default export keeps its Mixamo names, the others are
   // imported under their gait. Without an idle clip, a one-key bind pose stands
   // in (arms are then lowered procedurally, see update()).
@@ -187,29 +222,33 @@ function shared(THREE: Three, id: AppearanceId): CharacterShared {
   if (fallName) gaits.fall = clips[fallName];
   const restPose = !gaits.idle;
   if (restPose)
-    gaits.idle = new THREE.AnimationClip(
-      'rest',
-      1,
-      data.bones.map(
-        (bone) =>
-          new THREE.QuaternionKeyframeTrack(
-            boneName(bone.name) + '.quaternion',
-            [0],
-            Array.from(bone.r),
-          ),
-      ),
-    );
+    gaits.idle = {
+      duration: 1,
+      tracks: data.bones.map((bone, boneIndex) => ({
+        bone: boneIndex,
+        rotation: true,
+        times: Float32Array.of(0),
+        values: Float32Array.from(bone.r),
+      })),
+    };
+  const animated = {
+    rotation: data.bones.map(() => false),
+    position: data.bones.map(() => false),
+  };
+  for (const clip of Object.values(gaits))
+    for (const track of clip.tracks)
+      animated[track.rotation ? 'rotation' : 'position'][track.bone] = true;
   // Bind-pose height (feet at y = 0): every appearance is drawn CHARACTER_HEIGHT tall.
-  const position = geometry.getAttribute('position');
   let top = 0;
-  for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++)
-    top = Math.max(top, position.getY(vertexIndex));
+  for (let vertexIndex = 1; vertexIndex < arrays.positions.length; vertexIndex += 3)
+    top = Math.max(top, arrays.positions[vertexIndex]);
   cached = {
     data,
-    geometry,
+    template,
     material,
     boneInverses,
     gaits,
+    animated,
     restPose,
     scale: CHARACTER_HEIGHT / top,
   };
@@ -220,85 +259,148 @@ function shared(THREE: Three, id: AppearanceId): CharacterShared {
 // Rotate `bone` (weighted) so that the segment bone → child points along `direction`
 // (world space). Independent of the bone's local axes.
 function pointBone(
-  THREE: Three,
-  bone: THREE.Bone | undefined,
-  child: THREE.Bone | undefined,
-  direction: THREE.Vector3,
+  bone: TransformNode | undefined,
+  child: TransformNode | undefined,
+  direction: Vector3,
   weight: number,
 ): void {
   if (!bone || !child || weight <= 0) return;
-  bone.updateWorldMatrix(true, true);
-  const from = child
-    .getWorldPosition(new THREE.Vector3())
-    .sub(bone.getWorldPosition(new THREE.Vector3()));
-  if (from.lengthSq() < 1e-12) return;
-  const turn = new THREE.Quaternion().setFromUnitVectors(
-    from.normalize(),
-    direction.clone().normalize(),
-  );
-  const world = bone.getWorldQuaternion(new THREE.Quaternion());
-  const parent = bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const from = worldPosition(child).subtractInPlace(worldPosition(bone));
+  if (from.lengthSquared() < 1e-12) return;
+  const turn = new Quaternion();
+  Quaternion.FromUnitVectorsToRef(from.normalize(), direction.normalizeToNew(), turn);
+  const world = worldOrientation(bone);
+  const parent = worldOrientation(bone.parent as TransformNode).conjugateInPlace();
   const target = parent.multiply(turn.multiply(world));
-  bone.quaternion.slerp(target, Math.min(1, weight));
-  bone.updateWorldMatrix(false, true);
+  Quaternion.SlerpToRef(bone.rotationQuaternion!, target, Math.min(1, weight), bone.rotationQuaternion!);
 }
 
-export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPEARANCE) {
-  const id = DATA.has(appearanceId(appearance)) ? appearanceId(appearance) : DEFAULT_APPEARANCE;
-  const { data, geometry, material, boneInverses, gaits, restPose, scale } = shared(THREE, id);
-  const bones = data.bones.map((boneData) => {
-    const bone = new THREE.Bone();
-    bone.name = boneName(boneData.name);
-    bone.position.fromArray(boneData.t);
-    bone.quaternion.fromArray(boneData.r);
-    return bone;
+/** Blends the gaits' clips into the bones, three.js AnimationMixer style: what the weights
+ * leave over goes to the bind pose. */
+function applyGaits(
+  nodes: readonly TransformNode[],
+  shared: CharacterShared,
+  actions: readonly GaitAction[],
+): void {
+  const { data, animated } = shared;
+  const rotationWeight = new Float32Array(nodes.length),
+    positionWeight = new Float32Array(nodes.length);
+  const sample = new Float32Array(4),
+    rotation = new Quaternion(),
+    sampled = new Quaternion();
+  const rotations = nodes.map(() => new Quaternion()),
+    positions = nodes.map(() => new Vector3());
+  for (const action of actions) {
+    if (action.weight <= 0) continue;
+    for (const track of action.clip.tracks) {
+      sampleTrack(track, action.time, sample);
+      if (track.rotation) {
+        const total = rotationWeight[track.bone] + action.weight;
+        Quaternion.FromArrayToRef(sample, 0, sampled);
+        if (rotationWeight[track.bone] === 0) rotations[track.bone].copyFrom(sampled);
+        else
+          Quaternion.SlerpToRef(
+            rotations[track.bone],
+            sampled,
+            action.weight / total,
+            rotations[track.bone],
+          );
+        rotationWeight[track.bone] = total;
+      } else {
+        positions[track.bone].addInPlaceFromFloats(
+          sample[0] * action.weight,
+          sample[1] * action.weight,
+          sample[2] * action.weight,
+        );
+        positionWeight[track.bone] += action.weight;
+      }
+    }
+  }
+  nodes.forEach((node, boneIndex) => {
+    const bone = data.bones[boneIndex];
+    if (animated.rotation[boneIndex]) {
+      const weight = rotationWeight[boneIndex];
+      Quaternion.FromArrayToRef(bone.r as number[], 0, rotation);
+      if (weight > 0 && weight < 1)
+        Quaternion.SlerpToRef(rotation, rotations[boneIndex], weight, rotation);
+      else if (weight >= 1) rotation.copyFrom(rotations[boneIndex]);
+      node.rotationQuaternion!.copyFrom(rotation);
+    }
+    if (animated.position[boneIndex]) {
+      const weight = positionWeight[boneIndex];
+      node.position
+        .fromArray(bone.t as number[])
+        .scaleInPlace(Math.max(0, 1 - weight))
+        .addInPlace(positions[boneIndex]);
+    }
   });
-  const container = new THREE.Group(),
-    root = new THREE.Group();
-  container.name = 'personnage';
-  container.add(root);
-  root.scale.setScalar(scale);
-  data.bones.forEach((bone, boneIndex) =>
-    (bone.parent >= 0 ? bones[bone.parent] : root).add(bones[boneIndex]),
+}
+
+export function createCharacter(scene: Scene, appearance: unknown = DEFAULT_APPEARANCE) {
+  const id = DATA.has(appearanceId(appearance)) ? appearanceId(appearance) : DEFAULT_APPEARANCE;
+  const sharedData = shared(scene, id);
+  const { data, template, material, boneInverses, gaits, restPose, scale } = sharedData;
+  const container = new TransformNode('personnage', scene),
+    root = new TransformNode('personnage-echelle', scene);
+  root.parent = container;
+  root.scaling.setAll(scale);
+  const { nodes, skeleton, mesh } = skinnedRig(
+    'personnage',
+    scene,
+    data.bones,
+    boneInverses,
+    template,
+    root,
   );
-  const mesh = new THREE.SkinnedMesh(geometry, material);
-  mesh.name = 'personnage-meshy';
-  mesh.castShadow = true;
-  mesh.frustumCulled = false;
-  mesh.userData.meshyShared = true;
-  root.add(mesh);
-  const skeleton = new THREE.Skeleton(bones, boneInverses);
-  container.updateMatrixWorld(true);
-  mesh.bind(skeleton, new THREE.Matrix4());
-  // Bind-pose bounds (hit tests, Box3): compute them before any parent scale,
-  // with the bind inverse refreshed for the normalising root scale.
-  container.updateMatrixWorld(true);
-  skeleton.update();
-  mesh.computeBoundingBox();
-  mesh.computeBoundingSphere();
-  const byName = Object.fromEntries(bones.map((bone) => [bone.name, bone]));
-  const bone = (name: string): THREE.Bone => byName['mixamorig' + name];
-  const mixer = new THREE.AnimationMixer(container);
+  mesh.material = material;
+  castShadow(mesh, true, false);
+  for (const [boneIndex, node] of nodes.entries()) node.name = boneName(data.bones[boneIndex].name);
+  // Bind-pose bounds (hit tests): computed before any parent scale.
+  container.computeWorldMatrix(true);
+  skeleton.prepare(true);
+  mesh.refreshBoundingInfo(true);
+  const byName = Object.fromEntries(nodes.map((node) => [node.name, node]));
+  const bone = (name: string): TransformNode => byName['mixamorig' + name];
   const actions = Object.fromEntries(
-    Object.entries(gaits).map(([gait, clip]) => [gait, mixer.clipAction(clip)]),
-  );
-  for (const action of Object.values(actions)) action.play().setEffectiveWeight(0);
-  actions.idle.setEffectiveWeight(1);
+    Object.entries(gaits).map(([gait, clip]) => [
+      gait,
+      { clip, time: 0, timeScale: 1, weight: 0, fadeTarget: 0, fadeSeconds: 0 },
+    ]),
+  ) as Record<string, GaitAction>;
+  actions.idle.weight = actions.idle.fadeTarget = 1;
+  const fade = (action: GaitAction, target: number, seconds: number) => {
+    action.fadeTarget = target;
+    action.fadeSeconds = seconds;
+  };
+  function advance(deltaSeconds: number) {
+    for (const action of Object.values(actions)) {
+      action.time += deltaSeconds * action.timeScale;
+      if (action.clip.duration > 0) action.time %= action.clip.duration;
+      const step = action.fadeSeconds > 0 ? deltaSeconds / action.fadeSeconds : 1;
+      action.weight +=
+        Math.sign(action.fadeTarget - action.weight) *
+        Math.min(Math.abs(action.fadeTarget - action.weight), step);
+    }
+    applyGaits(nodes, sharedData, Object.values(actions));
+  }
   let current = 'idle';
   let airborne = false,
     landing = 0,
     airBlend = 0,
     hang = 0,
     fallBlend = 0;
-  const vector = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const character = {
     appearance: id,
     container,
     mesh,
     skeleton,
-    mixer,
     bones: byName,
     gait: () => current,
+    /** Removes this character; the appearance's geometry and material stay shared. */
+    dispose(): void {
+      skeleton.dispose();
+      container.dispose(false, false);
+    },
     // state: { speed (m/s), seated, falling, parachute, vy }
     update(deltaSeconds: number | null | undefined, state: CharacterState = {}): void {
       const speed = state.speed || 0;
@@ -327,8 +429,10 @@ export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPE
                 ? 'walk'
                 : 'idle';
       if (next !== current) {
-        actions[next].reset().setEffectiveWeight(1).fadeIn(0.18);
-        actions[current].fadeOut(0.18);
+        actions[next].time = 0;
+        actions[next].weight = 0;
+        fade(actions[next], 1, 0.18);
+        fade(actions[current], 0, 0.18);
         current = next;
       }
       const authored = current === 'run' ? GAIT.runClip : GAIT.walkClip;
@@ -336,51 +440,41 @@ export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPE
         current === 'idle' || current === 'fall'
           ? 1
           : Math.max(0.5, Math.min(1.5, speed / authored));
-      mixer.update(Math.max(0, Math.min(0.1, deltaSeconds || 0)));
+      advance(Math.max(0, Math.min(0.1, deltaSeconds || 0)));
       // Free fall: the body tips toward horizontal, face down (the pose itself is in airPose).
       const lean = !actions.fall && freeFall ? FREE_FALL_LEAN : 0;
       root.rotation.x +=
         (lean - root.rotation.x) * (1 - Math.exp(-10 * Math.max(0, deltaSeconds || 0)));
       if (lean === 0 && Math.abs(root.rotation.x) < 0.001) root.rotation.x = 0;
       root.position.z = -0.85 * Math.sin(root.rotation.x);
-      container.updateMatrixWorld(true);
-      const quaternion = container.getWorldQuaternion(new THREE.Quaternion());
+      const quaternion = worldOrientation(container);
       const local = (x: number, y: number, z: number) =>
-        vector(x, y, z).applyQuaternion(quaternion);
+        new Vector3(x, y, z).applyRotationQuaternionInPlace(quaternion);
       if (state.seated) {
         // Thighs forward, shins down, hands forward on the controls.
         for (const side of ['Left', 'Right']) {
-          pointBone(THREE, bone(side + 'UpLeg'), bone(side + 'Leg'), local(0, -0.25, 1), 1);
-          pointBone(THREE, bone(side + 'Leg'), bone(side + 'Foot'), local(0, -1, 0.15), 1);
+          pointBone(bone(side + 'UpLeg'), bone(side + 'Leg'), local(0, -0.25, 1), 1);
+          pointBone(bone(side + 'Leg'), bone(side + 'Foot'), local(0, -1, 0.15), 1);
           pointBone(
-            THREE,
             bone(side + 'Arm'),
             bone(side + 'ForeArm'),
             local(side === 'Left' ? 0.15 : -0.15, -0.55, 1),
             0.9,
           );
-          pointBone(THREE, bone(side + 'ForeArm'), bone(side + 'Hand'), local(0, -0.1, 1), 0.9);
+          pointBone(bone(side + 'ForeArm'), bone(side + 'Hand'), local(0, -0.1, 1), 0.9);
         }
-      } else if (
-        restPose &&
-        airBlend < 0.01 &&
-        !inAir &&
-        landing <= 0 &&
-        actions.idle.getEffectiveWeight() > 0
-      ) {
+      } else if (restPose && airBlend < 0.01 && !inAir && landing <= 0 && actions.idle.weight > 0) {
         // Export without an idle clip: arms down along the body from the bind pose.
-        const idleWeight = actions.idle.getEffectiveWeight();
+        const idleWeight = actions.idle.weight;
         for (const side of ['Left', 'Right']) {
           const sideSign = side === 'Left' ? 1 : -1;
           pointBone(
-            THREE,
             bone(side + 'Arm'),
             bone(side + 'ForeArm'),
             local(sideSign * 0.18, -1, 0),
             idleWeight,
           );
           pointBone(
-            THREE,
             bone(side + 'ForeArm'),
             bone(side + 'Hand'),
             local(sideSign * 0.08, -1, 0.12),
@@ -391,48 +485,18 @@ export function createCharacter(THREE: Three, appearance: unknown = DEFAULT_APPE
         // Jump, free fall and canopy: procedural poses (src/mechanics/walking/walker-air-pose.rules.ts).
         for (const side of ['Left', 'Right']) {
           const pose = airPose(side === 'Left' ? 1 : -1, riseOf(vy), fallBlend, hang);
-          pointBone(
-            THREE,
-            bone(side + 'Arm'),
-            bone(side + 'ForeArm'),
-            local(...pose.arm),
-            airBlend,
-          );
-          pointBone(
-            THREE,
-            bone(side + 'ForeArm'),
-            bone(side + 'Hand'),
-            local(...pose.fore),
-            airBlend,
-          );
-          pointBone(
-            THREE,
-            bone(side + 'UpLeg'),
-            bone(side + 'Leg'),
-            local(...pose.upLeg),
-            airBlend,
-          );
-          pointBone(THREE, bone(side + 'Leg'), bone(side + 'Foot'), local(...pose.leg), airBlend);
+          pointBone(bone(side + 'Arm'), bone(side + 'ForeArm'), local(...pose.arm), airBlend);
+          pointBone(bone(side + 'ForeArm'), bone(side + 'Hand'), local(...pose.fore), airBlend);
+          pointBone(bone(side + 'UpLeg'), bone(side + 'Leg'), local(...pose.upLeg), airBlend);
+          pointBone(bone(side + 'Leg'), bone(side + 'Foot'), local(...pose.leg), airBlend);
         }
       }
       if (landingWeight > 0 && !inAir && !state.seated) {
         // Short compression on touchdown, then release to locomotion.
         root.position.y = -0.2 * landingWeight;
         for (const side of ['Left', 'Right']) {
-          pointBone(
-            THREE,
-            bone(side + 'UpLeg'),
-            bone(side + 'Leg'),
-            local(0, -1, 0.65),
-            landingWeight,
-          );
-          pointBone(
-            THREE,
-            bone(side + 'Leg'),
-            bone(side + 'Foot'),
-            local(0, -1, -0.65),
-            landingWeight,
-          );
+          pointBone(bone(side + 'UpLeg'), bone(side + 'Leg'), local(0, -1, 0.65), landingWeight);
+          pointBone(bone(side + 'Leg'), bone(side + 'Foot'), local(0, -1, -0.65), landingWeight);
         }
       } else root.position.y = 0;
       root.position.y += 0.85 * (1 - Math.cos(root.rotation.x));

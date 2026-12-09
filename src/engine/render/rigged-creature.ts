@@ -173,6 +173,92 @@ export function boneReach(arrays: CreatureArrays, bone: number, hinge: Vector3):
   return tip.subtractInPlace(hinge).normalize();
 }
 
+/** The imported mesh's arrays and inverse bind matrices. */
+export function decodeRiggedMesh(data: RiggedMeshData): {
+  arrays: CreatureArrays;
+  boneInverses: Matrix[];
+} {
+  const positions = decodeArray(data.positions, Float32Array).slice(),
+    indices = decodeArray(data.indices, Uint16Array).slice();
+  const arrays: CreatureArrays = {
+    positions,
+    normals: vertexNormals(positions, indices),
+    uvs: decodeArray(data.uvs, Float32Array).slice(),
+    joints: decodeBytes(data.joints),
+    weights: Float32Array.from(decodeBytes(data.weights), (weight) => weight / 255),
+    indices,
+  };
+  const inverses = decodeArray(data.inverseBindMatrices, Float32Array);
+  const boneInverses = data.bones.map((_bone, boneIndex) =>
+    Matrix.FromArray(inverses, boneIndex * 16),
+  );
+  return { arrays, boneInverses };
+}
+
+/** A hidden skinned mesh of `scene` whose geometry every rig made by skinnedRig shares. */
+export function skinnedTemplate(name: string, scene: Scene, arrays: CreatureArrays): Mesh {
+  const mesh = meshFromArrays(name, scene, {
+    positions: arrays.positions,
+    normals: arrays.normals,
+    uvs: arrays.uvs,
+    indices: arrays.indices,
+  });
+  mesh.setVerticesData('matricesIndices', Float32Array.from(arrays.joints), false, 4);
+  mesh.setVerticesData('matricesWeights', arrays.weights, false, 4);
+  mesh.setEnabled(false);
+  return mesh;
+}
+
+/** One posable copy of a skinned template: a node per bone (rest pose) under `root`. */
+export interface SkinnedRig {
+  nodes: TransformNode[];
+  skeleton: Skeleton;
+  mesh: Mesh;
+}
+export function skinnedRig(
+  name: string,
+  scene: Scene,
+  sourceBones: readonly RiggedBoneData[],
+  boneInverses: readonly Matrix[],
+  template: Mesh,
+  root: TransformNode,
+): SkinnedRig {
+  const nodes = sourceBones.map((source) => {
+    const node = new TransformNode(source.name, scene);
+    node.position.fromArray(source.t as number[]);
+    node.rotationQuaternion = Quaternion.FromArray(source.r as number[]);
+    return node;
+  });
+  sourceBones.forEach((bone, boneIndex) => {
+    nodes[boneIndex].parent = bone.parent >= 0 ? nodes[bone.parent] : root;
+  });
+  const skeleton = new Skeleton(name, name, scene);
+  // Babylon's bones hold their bind pose as local matrices (from the inverse bind matrices).
+  const bindAbsolute = boneInverses.map((boneInverse) => boneInverse.clone().invert());
+  const bones: Bone[] = [];
+  sourceBones.forEach((source, boneIndex) => {
+    const local =
+      source.parent >= 0
+        ? bindAbsolute[boneIndex].multiply(bindAbsolute[source.parent].clone().invert())
+        : bindAbsolute[boneIndex].clone();
+    const bone = new Bone(
+      source.name,
+      skeleton,
+      source.parent >= 0 ? bones[source.parent] : null,
+      local,
+      local,
+      local,
+    );
+    bone.linkTransformNode(nodes[boneIndex]);
+    bones.push(bone);
+  });
+  const mesh = template.clone(name + '-meshy', root, true, false);
+  mesh.skeleton = skeleton;
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.setEnabled(true);
+  return { nodes, skeleton, mesh };
+}
+
 // `data` is the imported data module; `config`:
 //   name: scene node names; presentation(): Matrix model metres -> game units;
 //   pose(phase, helpers): model-space deltas {bone: {rotation?, offset?}} at cycle
@@ -183,20 +269,7 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
   let bound: CreatureBind | null = null;
   function bindData(): CreatureBind {
     if (bound) return bound;
-    const positions = decodeArray(data.positions, Float32Array).slice(),
-      indices = decodeArray(data.indices, Uint16Array).slice();
-    const arrays: CreatureArrays = {
-      positions,
-      normals: vertexNormals(positions, indices),
-      uvs: decodeArray(data.uvs, Float32Array).slice(),
-      joints: decodeBytes(data.joints),
-      weights: Float32Array.from(decodeBytes(data.weights), (weight) => weight / 255),
-      indices,
-    };
-    const inverses = decodeArray(data.inverseBindMatrices, Float32Array);
-    const boneInverses = data.bones.map((_bone, boneIndex) =>
-      Matrix.FromArray(inverses, boneIndex * 16),
-    );
+    const { arrays, boneInverses } = decodeRiggedMesh(data);
     // Bind-pose world rotations and positions (model space).
     const bindWorld: Quaternion[] = [],
       bindPosition: Vector3[] = [];
@@ -237,16 +310,7 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
   function template(scene: Scene) {
     let found = templates.get(scene);
     if (found) return found;
-    const { arrays } = bindData();
-    const mesh = meshFromArrays(config.name + '-meshy', scene, {
-      positions: arrays.positions,
-      normals: arrays.normals,
-      uvs: arrays.uvs,
-      indices: arrays.indices,
-    });
-    mesh.setVerticesData('matricesIndices', Float32Array.from(arrays.joints), false, 4);
-    mesh.setVerticesData('matricesWeights', arrays.weights, false, 4);
-    mesh.setEnabled(false);
+    const mesh = skinnedTemplate(config.name + '-meshy', scene, bindData().arrays);
     const texture = meshyTexture(scene, data.texture);
     const material = litMaterial(scene, config.name, {
       map: texture,
@@ -263,45 +327,19 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
     const { boneInverses, bindWorld } = bindData();
     const shared = template(scene);
     const rig = new TransformNode(config.name + '-squelette', scene);
-    const nodes = data.bones.map((source) => {
-      const node = new TransformNode(source.name, scene);
-      node.position.fromArray(source.t as number[]);
-      node.rotationQuaternion = Quaternion.FromArray(source.r as number[]);
-      return node;
-    });
-    data.bones.forEach((bone, boneIndex) => {
-      nodes[boneIndex].parent = bone.parent >= 0 ? nodes[bone.parent] : rig;
-    });
+    const { nodes, skeleton, mesh } = skinnedRig(
+      config.name,
+      scene,
+      data.bones,
+      boneInverses,
+      shared.mesh,
+      rig,
+    );
     const rest = nodes.map((node) => ({
       position: node.position.clone(),
       rotation: node.rotationQuaternion!.clone(),
     }));
-    const skeleton = new Skeleton(config.name, config.name, scene);
-    // Babylon's bones hold their bind pose as local matrices (from the inverse bind matrices).
-    const bindAbsolute = boneInverses.map((boneInverse) => boneInverse.clone().invert());
-    const bones: Bone[] = [];
-    data.bones.forEach((source, boneIndex) => {
-      const local =
-        source.parent >= 0
-          ? bindAbsolute[boneIndex].multiply(bindAbsolute[source.parent].clone().invert())
-          : bindAbsolute[boneIndex].clone();
-      const bone = new Bone(
-        source.name,
-        skeleton,
-        source.parent >= 0 ? bones[source.parent] : null,
-        local,
-        local,
-        local,
-      );
-      bone.linkTransformNode(nodes[boneIndex]);
-      bones.push(bone);
-    });
-    const mesh = shared.mesh.clone(config.name + '-meshy', rig, true, false);
     mesh.material = material || shared.material;
-    mesh.skeleton = skeleton;
-    mesh.alwaysSelectAsActiveMesh = true;
-    mesh.setEnabled(true);
-    mesh.metadata = { meshyShared: true };
     const container = new TransformNode(config.name, scene);
     const scale = new Vector3(),
       turn = new Quaternion(),
