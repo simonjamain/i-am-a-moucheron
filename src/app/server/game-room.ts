@@ -79,6 +79,9 @@ export class GameRoom extends Room<{ state: RoomView }> {
 
   step() {
     const room = this.room;
+    // A member leaves by its connection (onLeave), not by its silence: a page that compiles its
+    // shaders, or a dropped connection waiting to come back, keeps its pilot.
+    for (const member of this.members.values()) this.game.present(this.code, member.id);
     this.game.advance(room);
     if (!this.clients.length && this.game.now() - room.touched > ROOM_TTL_MS) this.disconnect();
   }

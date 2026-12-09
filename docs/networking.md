@@ -113,6 +113,11 @@ figurants à signaler.
 
 ## Coupures et départs
 
+Un joueur part par sa connexion, jamais par son silence : à chaque pas, la salle compte présent
+chaque membre dont la connexion est ouverte ou attend de revenir (`present`), même si sa page,
+occupée à compiler ses shaders ou cachée en arrière-plan, n'envoie rien. Le délai de présence
+(`PRESENCE_MS`, 12 s sans message) ne retire plus que les pilotes sans connexion.
+
 Une connexion coupée sans départ volontaire garde son pilote (corps, siège, vie, papiers) 30 s
 (`RECONNECT_SECONDS`) : Colyseus la rétablit seul pendant ce temps, sans recharger la page ; la
 physique locale continue et le HUD affiche « RECONNEXION… ». Passé ce délai, le pilote part et le

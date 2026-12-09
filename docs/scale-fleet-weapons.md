@@ -81,8 +81,8 @@ volant largue sous lui, depuis toutes les places (`from: 'airdrop'`, V : vue ver
   `src/common/control-focus.ts`) : seul ce siège se libère, l'engin, son équipage et ses stocks
   restent. Une sortie en vol laisse le joueur en chute libre. Un engin sans pilote est
   simulé par le serveur jusqu'au repos (`src/mechanics/vehicle/server/parked-vehicles.system.ts`).
-- **Absences.** Un siège silencieux est masqué après `PRESENCE_MS` (12 s) ; une connexion
-  coupée le garde `RECONNECT_SECONDS` (30 s) pour un joueur qui se reconnecte
+- **Absences.** Un joueur connecté garde son siège même silencieux ; une connexion coupée le
+  garde `RECONNECT_SECONDS` (30 s) pour un joueur qui se reconnecte
   ([coupures](networking.md#coupures-et-départs)).
 - **Destruction.** Elle libère tous les occupants, qui passent au purgatoire, y compris
   quand le dernier mouvement signale la destruction sans commande de mort. Le serveur
