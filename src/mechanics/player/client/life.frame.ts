@@ -161,8 +161,7 @@ export function createLife(ctx: LifeContext) {
     if (ctx.localPlayer.onFoot && !ctx.localPlayer.vehicle && body) {
       const at = baseWorld(body);
       ctx.lastSelfPosition.set(at.x, at.y, at.z);
-    }
-    else if (ctx.localPlayer.vehicle) ctx.lastSelfPosition.copyFrom(ctx.me.position);
+    } else if (ctx.localPlayer.vehicle) ctx.lastSelfPosition.copyFrom(ctx.me.position);
   }
   // In Saint Pierre's sky (dead or alive): no bank, no workshop, no construction
   // (docs/purgatory-sky.md); they come back in the office.

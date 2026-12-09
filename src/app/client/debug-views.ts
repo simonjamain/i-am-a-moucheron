@@ -3,9 +3,10 @@
 // volumes (hit boxes, collision boxes, ranges) and the physics (rigid bodies, springs,
 // forces, see physics-debug.ts). Each button remembers its state in this browser.
 // In debug mode, the tools of debug-tools.ts are built here and drawn every frame too.
-import * as THREE from 'three/webgpu';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { Engine } from '@babylonjs/core/Engines/engine.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { SPECIES_SYMBOLS } from '../../catalog/species.ts';
-import type { Three } from '../../common/types.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { createOffice, OfficeCollider } from '../../world/office/office.view.ts';
 import type { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
@@ -21,12 +22,13 @@ import { SENTRY } from '../../elements/defenses/sentry/sentry.recipe.ts';
 import { MAP } from '../../common/scale.ts';
 import { PhysicsOverlay } from '../../engine/render/physics-overlay.ts';
 import { renderInfo } from '../../engine/render/render-info.ts';
+import { forwardOf } from '../../engine/render/scene-nodes.ts';
 import type { RoomApi } from '../../engine/net/room-command.ts';
 import { LabUI } from './lab-ui.ts';
 
 export interface DebugViewsContext {
-  readonly THREE: Three;
-  readonly scene: THREE.Scene;
+  readonly engine: Engine;
+  readonly scene: Scene;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly joined: boolean;
   readonly snap: RoomSnapshot | null;
@@ -34,7 +36,7 @@ export interface DebugViewsContext {
   readonly colliders: readonly OfficeCollider[];
   readonly fleet: FleetView;
   readonly swarm: SwarmView;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly action: RoomAction;
   readonly notify: (message: string, seconds?: number) => void;
   readonly aimPlacement: PlacementFrame['aimPlacement'];
@@ -42,7 +44,6 @@ export interface DebugViewsContext {
   readonly insectBoxes: () => InsectHitboxes | null;
   readonly currentRoster: () => WaveEnemy[];
   readonly localEnemyDamage: ReadonlyMap<number, number>;
-  readonly renderer: { readonly isWebGPURenderer?: boolean };
   readonly id: string;
   readonly api: RoomApi;
   readonly accept: (reply: unknown, force?: boolean) => void;
@@ -53,7 +54,7 @@ type View = keyof typeof VIEW_BUTTONS;
 
 export function createDebugViews(ctx: DebugViewsContext) {
   // The renderer's report, to copy into a bug report.
-  const report = renderInfo(THREE, ctx.renderer as Parameters<typeof renderInfo>[1]).join('\n');
+  const report = renderInfo(ctx.engine).join('\n');
   ctx.$('renderInfoText').textContent = report;
   ctx.$('renderInfoCopy').onclick = async () => {
     try {
@@ -63,11 +64,6 @@ export function createDebugViews(ctx: DebugViewsContext) {
       ctx.$('renderInfoCopy').textContent = 'Copie impossible : sélectionnez le texte';
     }
   };
-  if (!ctx.renderer.isWebGPURenderer)
-    ctx.notify(
-      'La 3D n’est pas disponible dans ce navigateur : l’affichage est simplifié. Activez l’accélération matérielle de Chrome.',
-      12,
-    );
   const labUI = new LabUI({
     button: ctx.$<HTMLButtonElement>('labOpen'),
     snapshot: () => (ctx.joined ? ctx.snap : null),
@@ -76,21 +72,14 @@ export function createDebugViews(ctx: DebugViewsContext) {
     notify: ctx.notify,
   });
   const debugTools = new DebugTools({
-    THREE,
     scene: ctx.scene,
     document,
     camera: ctx.camera,
     command: (body) => ctx.action('lab', { epoch: ctx.snap?.base.epoch, ...body }),
     notify: ctx.notify,
     aimSurface: () => {
-      const origin = ctx.camera.getWorldPosition(new THREE.Vector3());
-      const point = ctx.aimPlacement(
-        origin,
-        origin,
-        ctx.camera.getWorldDirection(new THREE.Vector3()),
-        MAP.metres(1000),
-      );
-      return point && new THREE.Vector3(point.x, point.y, point.z);
+      const origin = ctx.camera.globalPosition;
+      return ctx.aimPlacement(origin, origin, forwardOf(ctx.camera), MAP.metres(1000));
     },
     closeShop: () => {
       ctx.$('shop').classList.add('hidden');
@@ -105,9 +94,9 @@ export function createDebugViews(ctx: DebugViewsContext) {
     symbols: SPECIES_SYMBOLS,
     sentryRange: SENTRY.range,
   });
-  const physicsOverlay = new PhysicsOverlay(ctx.THREE, ctx.scene);
+  const physicsOverlay = new PhysicsOverlay(ctx.scene);
   // The enemies' hit volumes ("Volumes" view), drawn from their physics world.
-  const hitVolumesOverlay = new PhysicsOverlay(ctx.THREE, ctx.scene);
+  const hitVolumesOverlay = new PhysicsOverlay(ctx.scene);
   const views: Record<View, boolean> = { volumes: false, physics: false };
   for (const [view, buttonId] of Object.entries(VIEW_BUTTONS) as [View, string][]) {
     const button = ctx.$(buttonId);

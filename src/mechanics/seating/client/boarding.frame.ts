@@ -90,11 +90,7 @@ export interface BoardingContext {
   boardingSelectionBusy: boolean;
   readonly camera: TargetCamera;
   readonly captureMouse: () => Promise<void>;
-  readonly castCamera: () => (
-    origin: XYZ,
-    direction: XYZ,
-    far: number,
-  ) => number;
+  readonly castCamera: () => (origin: XYZ, direction: XYZ, far: number) => number;
   readonly chooseEquipment: (index: number) => Promise<void>;
   clockOffset: number;
   damageSeen: number;
@@ -222,12 +218,7 @@ export function createBoarding(ctx: BoardingContext) {
       finishBoardingFeedback(timing, ctx.boardingOpen ? 'ready' : 'failed');
     }
   }
-  function groundCamera(
-    cam: TargetCamera,
-    position: XYZ,
-    deltaSeconds: number,
-    purg = false,
-  ) {
+  function groundCamera(cam: TargetCamera, position: XYZ, deltaSeconds: number, purg = false) {
     const name = purg ? 'purgatory' : 'base',
       changed = ctx.groundView.scene !== name;
     if (changed) {
@@ -378,11 +369,7 @@ export function createBoarding(ctx: BoardingContext) {
     const antiAir =
       isFixedDca(ctx.stations[ctx.localPlayer.turret]?.kind) ||
       !!crewPostOf(ctx.localPlayer)?.antiAir;
-    return clamp(
-      value,
-      antiAir ? FLAK.minPitch : min,
-      antiAir ? FLAK.maxPitch : max,
-    );
+    return clamp(value, antiAir ? FLAK.minPitch : min, antiAir ? FLAK.maxPitch : max);
   }
   function turretDirection(aim: { yaw: number; pitch: number } = ctx.turretAim) {
     return new Vector3(

@@ -102,7 +102,11 @@ export function walkLegs(
     target.y += foot.up;
     let hipNow = hip.clone();
     if (body) {
-      if (body.rotation) hipNow.subtractInPlace(body.pivot).applyRotationQuaternionInPlace(body.rotation).addInPlace(body.pivot);
+      if (body.rotation)
+        hipNow
+          .subtractInPlace(body.pivot)
+          .applyRotationQuaternionInPlace(body.rotation)
+          .addInPlace(body.pivot);
       if (body.offset) hipNow.addInPlace(body.offset);
     }
     const solved = helpers.solveLeg(hipNow, knee, tip, target, hip);

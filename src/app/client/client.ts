@@ -128,8 +128,8 @@ install(createDeathSequence(game));
 game.lastFrameAt = performance.now();
 requestAnimationFrame(createFrame(game).frame);
 
-// Readiness for the initial loader: the selected appearance and its first draw, and the Havok
-// physics engine, which the Castor cannot be driven without.
+// Readiness for the initial loader: the selected appearance and its first draw, the Havok
+// physics engine, which the Castor cannot be driven without, and the scene's textures and models.
 const characterReady = loadCharacter(game.appearancePicker.value).then(
   () =>
     new Promise<void>((resolve) =>
@@ -139,7 +139,7 @@ const characterReady = loadCharacter(game.appearancePicker.value).then(
         } catch (error) {
           console.warn('Shader warm-up skipped', error);
         }
-        game.appearancePicker.draw(game.renderer, 0);
+        game.appearancePicker.draw(0);
         resolve();
       }),
     ),
@@ -148,4 +148,8 @@ const physicsReady = loadPhysics().then((havok) => {
   game.havok = havok;
   game.office.buildDecor(havok);
 });
-export const homeReady = Promise.all([characterReady, physicsReady]).then(() => {});
+export const homeReady = Promise.all([
+  characterReady,
+  physicsReady,
+  game.scene.whenReadyAsync(),
+]).then(() => {});

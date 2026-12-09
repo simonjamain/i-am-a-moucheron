@@ -25,7 +25,10 @@ import { crewPostOf } from '../../mechanics/turret/client/crew-posts.rules.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { FLAK } from '../../common/scale.ts';
 import { MOBILE_FUSE } from '../../mechanics/turret/mobile-flak.rules.ts';
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { clamp } from '../../engine/clamp.ts';
 import { VEHICLES, buildsFrom } from '../../catalog/vehicles.ts';
 import { seatsOf } from '../../mechanics/seating/seat-posts.rules.ts';
 import { activeLayout } from '../../world/office/office-layouts.rules.ts';
@@ -62,10 +65,10 @@ export interface InputContext {
       'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';
     readonly active: boolean;
     select: (id: unknown) => void;
-    draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number): undefined;
+    draw(deltaSeconds: number): void;
     stop(): void;
   };
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly canCapture: () => boolean;
   readonly cancelPlacement: () => void;
   readonly clearControls: () => void;
@@ -105,8 +108,8 @@ export interface InputContext {
   readonly keys: Record<string, boolean>;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  me: THREE.Object3D;
-  readonly mouseDirection: THREE.Vector3;
+  me: TransformNode;
+  readonly mouseDirection: Vector3;
   mouseFire: boolean;
   mousePrevious: [number, number] | null;
   aimMouse: [number, number] | null;
@@ -121,7 +124,7 @@ export interface InputContext {
   readonly sheetOpen: Purchase['sheetOpen'];
   soulArena: Arena | null;
   readonly sound: GameSound;
-  readonly spawnPos: THREE.Vector3;
+  readonly spawnPos: Vector3;
   spectating: boolean;
   stations: EquipmentStation[];
   readonly toggleBank: () => void;
@@ -133,7 +136,7 @@ export interface InputContext {
   };
   readonly useAimedPost: () => boolean;
   readonly vehicleAction: Boarding['vehicleAction'];
-  readonly velocity: THREE.Vector3;
+  readonly velocity: Vector3;
   readonly waveCouncil: WaveCouncilUI;
   readonly zoomScope: () => string | null;
 }
@@ -163,7 +166,7 @@ export function createInput(ctx: InputContext) {
       return;
     }
     ctx.groundView.yaw -= (event.clientX - ctx.groundView.x) * 0.005;
-    ctx.groundView.pitch = THREE.MathUtils.clamp(
+    ctx.groundView.pitch = clamp(
       ctx.groundView.pitch + (event.clientY - ctx.groundView.y) * 0.004,
       -1.52,
       1.52,
@@ -206,11 +209,7 @@ export function createInput(ctx: InputContext) {
     }
     if (ctx.localPlayer.onFoot || ctx.localPlayer.respawnAt) {
       ctx.groundView.yaw -= dx * 0.005 * scale;
-      ctx.groundView.pitch = THREE.MathUtils.clamp(
-        ctx.groundView.pitch + dy * 0.004 * scale,
-        -1.52,
-        1.52,
-      );
+      ctx.groundView.pitch = clamp(ctx.groundView.pitch + dy * 0.004 * scale, -1.52, 1.52);
       return;
     }
     if (ctx.castorTopView()) {
@@ -227,9 +226,8 @@ export function createInput(ctx: InputContext) {
     }
     {
       rotateMouseAim(
-        THREE,
         ctx.mouseDirection,
-        ctx.camera.quaternion,
+        ctx.camera.rotationQuaternion!,
         dx,
         ctx.flightTuning.invertY ? -dy : dy,
         0.0026 * ctx.flightTuning.mouseSensitivity * scale,
@@ -324,11 +322,7 @@ export function createInput(ctx: InputContext) {
     )
       return;
     event.preventDefault();
-    ctx.localPlayer.gas = THREE.MathUtils.clamp(
-      ctx.localPlayer.gas - Math.sign(event.deltaY) * 0.05,
-      0,
-      1,
-    );
+    ctx.localPlayer.gas = clamp(ctx.localPlayer.gas - Math.sign(event.deltaY) * 0.05, 0, 1);
   }
   async function onFormSubmit(event: SubmitEvent) {
     event.preventDefault();
@@ -355,7 +349,7 @@ export function createInput(ctx: InputContext) {
       ctx.id = reply.id;
       ctx.room = reply.snapshot.code;
       ctx.spawnPos.fromArray(reply.state.p);
-      ctx.me.position.copy(ctx.spawnPos);
+      ctx.me.position.copyFrom(ctx.spawnPos);
       ctx.velocity.fromArray(reply.state.v);
       localStorage.setItem('moucheron-name', ctx.$<HTMLInputElement>('name').value);
       ctx.joined = true;
@@ -369,8 +363,8 @@ export function createInput(ctx: InputContext) {
       ctx.$('hud').classList.remove('hidden');
       history.replaceState({}, '', '?room=' + ctx.room);
       ctx.camera.position
-        .copy(ctx.me.position)
-        .add(new THREE.Vector3(0, 4, 12).multiplyScalar(ACTOR_UNIT));
+        .copyFrom(ctx.me.position)
+        .addInPlace(new Vector3(0, 4, 12).scaleInPlace(ACTOR_UNIT));
       ctx.captureMouse();
     } catch (error) {
       ctx.$('error').textContent = (error as Error).message;

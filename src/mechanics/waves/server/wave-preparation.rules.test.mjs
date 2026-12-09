@@ -172,38 +172,34 @@ console.log(
 
 // Use the live projectile step against three aligned sphere hitboxes: a round
 // stops at the first insect (no piercing bonus any more).
-const THREE = await import('three/webgpu');
+const { Vector3 } = await import('@babylonjs/core/Maths/math.vector.js');
+const { TransformNode } = await import('@babylonjs/core/Meshes/transformNode.js');
+const { testScene } = await import('../../../../scripts/test-scene.mjs');
 const { SolidQuery } = await import('../../../engine/physics/solid-query.ts');
 // What the client's solidRayHit does for boxes: Havok ray queries (src/engine/physics/solid-query.ts).
 const havok = await loadPhysics();
 const solidQuery = new SolidQuery(havok);
 const boxHitter = (colliders) => (ray, far) => {
   solidQuery.sync(colliders);
-  return solidQuery.hit(ray.origin.toArray(), ray.direction.toArray(), far);
+  return solidQuery.hit(ray.origin.asArray(), ray.direction.asArray(), far);
 };
 const { insectBoxesFor } = await import('../../../../scripts/insect-harness.mjs');
-const { nearestSolidHit } = await import('../../insect-hits/insect-hits.rules.ts');
-const { bounce } = await import('../../projectile/ricochet.rules.ts');
-const { vehicleMaterial, insectMaterial } = await import('../../projectile/materials.rules.ts');
-const { MAP } = await import('../../../common/scale.ts');
 const { createProjectileStep } = await import('../../projectile/client/projectile-step.system.ts');
 for (const wall of [false, true]) {
-  const scene = new THREE.Scene(),
-    insects = new Map(),
+  const insects = new Map(),
     hits = [];
   for (let index = 0; index < 3; index++) {
-    const object = new THREE.Object3D();
-    object.userData.sphereRadius = 0.12;
+    const object = new TransformNode('insect', testScene);
+    object.metadata = { sphereRadius: 0.12 };
     object.position.x = index + 0.5;
-    scene.add(object);
     insects.set(index, object);
   }
-  const model = new THREE.Object3D();
-  model.userData.dispose = () => {};
+  const model = new TransformNode('tracer', testScene);
+  model.metadata = { dispose: () => {} };
   const trails = [
     {
       tracer: model,
-      velocity: new THREE.Vector3(1, 0, 0),
+      velocity: new Vector3(1, 0, 0),
       life: 5,
       owned: true,
       projectile: 'mg',
@@ -213,27 +209,17 @@ for (const wall of [false, true]) {
       travelled: 0,
     },
   ];
-  const colliders = wall
-    ? [new THREE.Box3(new THREE.Vector3(1.8, -1, -1), new THREE.Vector3(1.9, 1, 1))]
-    : [];
+  const colliders = wall ? [{ min: { x: 1.8, y: -1, z: -1 }, max: { x: 1.9, y: 1, z: 1 } }] : [];
   const stepSlice = createProjectileStep({
     explosion() {},
     queueRapidImpact() {},
     recentSkids: [],
-
-    THREE,
     // Saint Pierre's sky is not drawn in this test: nothing to hit there.
     nearestSkyHit: () => null,
-    purgatoryTargets: () => [],
     reportSkyHits: () => {},
     solidRayHit: boxHitter(colliders),
-    nearestSolidHit,
-    projectileRay: new THREE.Raycaster(),
-    office: { decor: null },
     solidTargets: () => [],
-    scene,
     trails,
-    colliders,
     insects,
     insectBoxes: () => insectBoxesFor(insects),
     camera: null,
@@ -242,11 +228,7 @@ for (const wall of [false, true]) {
     updateTracer() {},
     sound: { play() {} },
     hitEffects: { burst() {} },
-    bounce,
-    vehicleMaterial,
-    insectMaterial,
     currentRoster: () => ({}),
-    MAP,
     localPlayer: { respawnAt: 0 },
     snap: { wave: 1 },
     localKills: new Set(),

@@ -6,13 +6,7 @@ import { InsectHitboxes } from '../src/mechanics/insect-hits/insect-hitboxes.rul
 const havok = await loadPhysics();
 export const hitboxes = new InsectHitboxes(havok);
 /** Same call as the old per-model test: the nearest insect on a ray, or null. */
-export function nearestInsectHit(
-  origin,
-  direction,
-  insects,
-  maxDistance = 60,
-  excluded = null,
-) {
+export function nearestInsectHit(origin, direction, insects, maxDistance = 60, excluded = null) {
   hitboxes.sync(insects, excluded);
   return hitboxes.nearest(origin, direction, maxDistance, excluded);
 }

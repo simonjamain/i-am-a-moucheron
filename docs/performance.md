@@ -54,10 +54,8 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
 - **Traceurs instanciés** : sur un rendu GPU, `TracerPool` (`src/mechanics/machine-gun/tracers.view.ts`)
   garde les objets de calcul hors de la scène et recopie, une fois par image,
   les matrices du halo et du cœur dans deux lots par calibre (256 traceurs au
-  plus). Le rendu logiciel garde des meshes ordinaires. Le tri des halos avec les
-  autres surfaces transparentes n'est pas celui d'un tri objet par objet :
-  `scripts/review-tracers.html` compare les deux images (servir la racine,
-  par exemple `python -m http.server 8089`, puis ouvrir la page).
+  plus). Le tri des halos avec les autres surfaces transparentes n'est pas celui
+  d'un tri objet par objet.
 
 ## Nuées
 

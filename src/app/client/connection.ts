@@ -1,7 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
-import * as THREE from 'three/webgpu';
+import type { Engine } from '@babylonjs/core/Engines/engine.js';
 import { createAppearancePicker } from '../../mechanics/appearance/client/appearance-picker.ui.ts';
 import type { Untyped } from '../../common/types.ts';
 import { MAP } from '../../common/scale.ts';
@@ -12,6 +12,8 @@ import { GameConnection } from '../../engine/net/game-connection.ts';
 export interface ConnectionContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
   readonly accept: (reply: unknown, force?: boolean) => void;
+  /** The engine the appearance picker draws its figure with, over the game's image. */
+  readonly engine: Engine;
   clockOffset: number;
   id: string;
   identityKey: string | null;
@@ -50,7 +52,7 @@ export function createConnection(ctx: ConnectionContext) {
     // Private browsing may disable localStorage entirely.
   }
   // The character the player picks before joining, remembered in this browser.
-  const appearancePicker = createAppearancePicker(THREE, {
+  const appearancePicker = createAppearancePicker(ctx.engine, {
     root: ctx.$('appearance'),
     shade: ctx.$('shade'),
     label: ctx.$('appearanceName'),

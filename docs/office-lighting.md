@@ -59,25 +59,6 @@ du soleil ; `applyShadowPreset` est appliqué par `src/engine/render/renderer.ts
 légèrement adoucis ; un rayon de 1,5 ou 2 texels éclaircit trop les petites ombres. Le
 plan à lampes remplace ensuite ciel et soleil par ceux de `LAMP_LOOK`.
 
-### Comparer deux préréglages
-
-`scripts/review-shadows.html` compare `baseline` et `landing` avec les vrais modules :
-servir la racine du dépôt en local (`python3 -m http.server 8080 --bind 127.0.0.1`, à ne
-pas exposer) et ouvrir `http://127.0.0.1:8080/scripts/review-shadows.html` dans un
-navigateur WebGL.
-
-1. Garder matériel, navigateur, fenêtre et résolution constants, outils de
-   développement fermés.
-2. Comparer sur le bureau puis le sol, aux hauteurs 0,006 / 0,04 / 0,15 m : appui des
-   roues et patins, contraste, artefacts.
-3. « Mesurer A/B/B/A » : sept véhicules, 120 insectes, caméra fixe, trajectoire
-   déterministe ; chaque phase chauffe 120 images puis en mesure 600.
-4. Exporter le JSON (temps d'image médian/p95/min/max, soumission CPU, temps GPU si
-   l'extension existe — nul sinon, ce qui ne vaut pas « zéro coût » —, appels de dessin,
-   triangles, matériel). Une perte de contexte invalide l'essai.
-
-Le comparateur ne prouve ni performance maximale ni confort en partie.
-
 ## Vérifier
 
 Aucun test automatique : rendu et coût réels se jugent sur un GPU : SwiftShader exagère la lecture des cartes

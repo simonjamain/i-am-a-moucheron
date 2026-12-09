@@ -152,8 +152,7 @@ export function turnToward(
 
 // Bone node names: the imported names without spaces nor separators ('mixamorig:Hips' becomes
 // 'mixamorigHips').
-const boneName = (name: string): string =>
-  name.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
+const boneName = (name: string): string => name.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
 
 // Clip values at `time` (key search, then linear or spherical interpolation), into `target`.
 function sampleTrack(track: ClipTrack, time: number, target: Float32Array): void {
@@ -276,7 +275,12 @@ function pointBone(
   const world = worldOrientation(bone);
   const parent = worldOrientation(bone.parent as TransformNode).conjugateInPlace();
   const target = parent.multiply(turn.multiply(world));
-  Quaternion.SlerpToRef(bone.rotationQuaternion!, target, Math.min(1, weight), bone.rotationQuaternion!);
+  Quaternion.SlerpToRef(
+    bone.rotationQuaternion!,
+    target,
+    Math.min(1, weight),
+    bone.rotationQuaternion!,
+  );
 }
 
 /** Blends the gaits' clips into the bones, three.js AnimationMixer style: what the weights
