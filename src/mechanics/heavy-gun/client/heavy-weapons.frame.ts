@@ -316,7 +316,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     for (const pilot of ctx.snap?.pilots || []) {
       if (pilot.life !== 'alive' || pilot.vehicle_id) continue;
       if (pilot.mode === 'turret') {
-        const station = ctx.snap?.equipment[pilot.state?.turret];
+        const station = ctx.snap?.equipment[pilot.post.turret ?? -1];
         if (station)
           players.push({ id: pilot.id, p: [station.x, station.y + MAP.metres(1), station.z] });
         continue;

@@ -62,7 +62,7 @@ export function createMannedGunFrame(ctx: MannedGunFrameContext) {
       const station = ctx.stations[index],
         occupant = ctx.snap?.pilots.find(
           (pilot) =>
-            pilot.life === 'alive' && pilot.mode === 'turret' && pilot.state.turret === index,
+            pilot.life === 'alive' && pilot.mode === 'turret' && pilot.post.turret === index,
         );
       // A sighted gun (the heavy flak) puts its gunner's view in its sight.
       const parts = nodeData(gun);

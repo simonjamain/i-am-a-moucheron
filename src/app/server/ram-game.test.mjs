@@ -1,6 +1,7 @@
 import { ENEMY_TYPES } from '../../mechanics/waves/waves.rules.ts';
 import assert from 'node:assert/strict';
 import { Game } from './game.ts';
+import { realmOf } from '../../mechanics/player/pilot.components.ts';
 import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
 import { addSoul, souls } from '../../mechanics/purgatory-queue/server/souls.entities.ts';
 import {
@@ -142,7 +143,7 @@ function board(id, vehicle, seat) {
   const ground = approach(id, vehicle, seat);
   call(id, 'vehicle-select', { vehicle: vehicle.id, seat, ground });
   const player = playerById(room.world, id),
-    token = player.state.boarding.token;
+    token = player.post.boarding.token;
   for (const form of [1, 2]) {
     call(id, 'vehicle-sign', { vehicle: vehicle.id, seat, signature: true, form, ground });
   }
@@ -196,7 +197,7 @@ assert.equal(playerById(room.world, alpha.id).mode, 'crew');
 assert.equal(playerById(room.world, bravo.id).mode, 'foot');
 assert.equal(vehicleById(room.world, bomber.id) !== undefined, true);
 call(alpha.id, 'vehicle-exit');
-assert.equal(playerById(room.world, alpha.id).state.walkSpawn.parachute, false);
+assert.equal(playerById(room.world, alpha.id).post.walkSpawn.parachute, false);
 // No weapon on foot: a walker cannot hurt another walker.
 call(alpha.id, 'friendly-hit', { target: bravo.id, incarnation: 0, shot: 'p0' });
 assert.equal(playerById(room.world, bravo.id).health, 100);
@@ -208,12 +209,12 @@ call(alpha.id, 'enter-purgatory', { incarnation: playerById(room.world, alpha.id
 call(bravo.id, 'enter-purgatory', { incarnation: playerById(room.world, bravo.id).incarnation });
 for (let attempt = 0; attempt < 10; attempt++)
   call(alpha.id, 'friendly-hit', { target: bravo.id, incarnation: 1, shot: 's' + attempt });
-assert.equal(playerById(room.world, bravo.id).state.realm, 'purgatory', 'souls are unarmed');
+assert.equal(realmOf(playerById(room.world, bravo.id)), 'purgatory', 'souls are unarmed');
 game.kill(room, playerById(room.world, bravo.id), playerById(room.world, bravo.id).incarnation);
 assert.equal(
-  playerById(room.world, bravo.id).state.realm,
-  'purgatory',
-  'a purgatory death stays there',
+  realmOf(playerById(room.world, bravo.id)),
+  'observation',
+  'a purgatory death watches, then goes back to the end of the queue',
 );
 assert.throws(() => call(bravo.id, 'death', { incarnation: 1 }), /purgatoire/);
 call(bravo.id, 'enter-purgatory', { incarnation: playerById(room.world, bravo.id).incarnation });

@@ -40,7 +40,7 @@ const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
   // command. Resolve its crew here even if that client disconnects.
   for (const pilot of roomPlayers(room.world)) {
     if (pilot.mode !== 'turret' || pilot.life !== 'alive') continue;
-    const station = stationOf(room.world, pilot.state.turret);
+    const station = stationOf(room.world, pilot.post.turret);
     if (isFortification(station?.kind) && station.hp !== undefined && station.hp <= 0)
       game.kill(room, pilot, pilot.incarnation);
   }

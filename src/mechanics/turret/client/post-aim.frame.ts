@@ -194,7 +194,7 @@ export function createPostAim(ctx: PostAimContext) {
         outline: { meshes: [] },
       });
       const occupant = ctx.snap?.pilots.find(
-        (pilot) => pilot.mode === 'turret' && pilot.state.turret === next.station,
+        (pilot) => pilot.mode === 'turret' && pilot.post.turret === next.station,
       );
       names = occupant ? [occupant.name] : [];
     }

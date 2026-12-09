@@ -44,21 +44,20 @@ travaillent de façon cadrée.
 
 ## Étapes restantes, dans l'ordre
 
-1. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
-   minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
-   pour ce qui n'est pas une donnée (nœud Babylon, corps Havok) et pour ce qui ne change pas.
-   Les fiches rangées dans un `Refs` (`Vehicle`, `Snapshot`) se décomposent à mesure que des
-   systèmes les parcourent.
-2. **Mouvements par le relais commun.** Le mouvement d'un joueur passe en colonnes : son état
-   rapporté (`state`) ne recopie plus la pose de l'engin qu'il pilote. Ce qui bouge passe par le
-   relais commun ([mouvements](../networking.md#mouvements)), rendu générique pour d'autres
-   entités que les joueurs ; les événements rares
-   (construction, tir, livraison) restent en JSON fiable. Décision de l'utilisateur : pas de
-   paquet par destinataire ni d'accusés ([ECS](../ecs.md), point 9). Ces points changent ce
-   que les joueurs voient bouger : ils se vérifient en jouant, avec l'utilisateur. Ils
-   referment `PilotState`, `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore
-   `Untyped`).
-3. **Mécaniques et éléments jusqu'au bout.** Une mécanique par PR (fait : `wheels`, `flight`, `rotor`, `seating`, `builder`, `supply-point`, `magazine`, `machine-gun`, `heavy-gun`) ; dans
+1. **Pilotage en colonnes, par le relais commun.** Côté serveur, les fiches des joueurs, des
+   engins et des corps qui marchent lisent et écrivent déjà des colonnes ; ce qui reste en
+   objets qui changent tient au pilotage : les commandes de vol (`Piloting`), l'état du rig
+   (`Rig.state`), le mouvement reçu par le client (`Snapshot`) et le mouvement d'un joueur,
+   qui recopie la pose de l'engin qu'il pilote. Une seule étape les reprend, pour ne pas
+   réécrire deux fois le vol : ce qui bouge passe en colonnes et par le relais commun
+   ([mouvements](../networking.md#mouvements)), rendu générique pour d'autres entités que les
+   joueurs ; les événements rares (construction, tir, livraison) restent en JSON fiable.
+   Décision de l'utilisateur : pas de paquet par destinataire ni d'accusés ([ECS](../ecs.md),
+   point 9). Fait : le mouvement d'un joueur liste ses champs (`PilotState`), et sa paperasse
+   et sa défense vivent à part (`post`). Le reste change ce que les joueurs voient bouger : il
+   se vérifie en jouant, avec l'utilisateur, et referme `VehicleMotionState` et le mouvement
+   relayé (`remoteMotion`, encore `Untyped`).
+2. **Mécaniques et éléments jusqu'au bout.** Une mécanique par PR (fait : `wheels`, `flight`, `rotor`, `seating`, `builder`, `supply-point`, `magazine`, `machine-gun`, `heavy-gun`) ; dans
    chacune, la partie de la recette qui la règle devient un type de la mécanique, l'objet en
    reçoit le composant à son apparition, ses systèmes ne traitent que ce que leur requête
    trouve, et les lectures de la recette par type (`VEHICLES[type]`, une trentaine) qui la
@@ -67,7 +66,7 @@ travaillent de façon cadrée.
    `.frame.ts` deviennent des systèmes de leur mécanique, ajoutés au `Schedule` du client.
    Avec les armes, les mécaniques prévues pour cette étape sont reprises ; les lectures par
    type qui restent sont dans la dette connue et se reprennent avec leur mécanique.
-4. **Reste de l'ancien code.** Fait : les points mesurés du char, du D2 et du H2 sont dans
+3. **Reste de l'ancien code.** Fait : les points mesurés du char, du D2 et du H2 sont dans
    leurs éléments, que leur recette donne aux mécaniques (`heavyGun`, `articulated`) ; le
    directeur des vagues lit la partie `wave` de chaque recette d'espèce, et la liste des
    insectes de débogage se déduit des recettes.
@@ -109,8 +108,8 @@ ou une arme lourde de `HEAVY`) ; `machine-gun` monte et rejoue les mitrailleuses
   reçoivent des listes de corps, à recevoir le monde : à faire avec la prochaine
   fonctionnalité du purgatoire, et à vérifier en jouant.
 - `src/engine/net/network.ts` importe `vehicleMaxHP` du catalogue pour valider un mouvement
-  relayé : exception à retirer avec l'étape 2.
-- `NetIds` (`src/engine/ecs/`) ne sert qu'aux tests : il trouve un usage avec l'étape 2 ou
+  relayé : exception à retirer avec l'étape 1.
+- `NetIds` (`src/engine/ecs/`) ne sert qu'aux tests : il trouve un usage avec l'étape 1 ou
   disparaît.
 - Le HUD et les commandes du joueur local lisent la recette de l'engin occupé
   (`profile.wheels`, `profile.flight`, `profile.rotor` dans les `.hud.ts`, le choix conduire ou

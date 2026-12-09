@@ -131,7 +131,7 @@ const board = () => {
     });
   assert.equal(occupantOf(room.world, biplane.id, 'pilot')?.id, player.id);
 };
-const walker = () => playerById(room.world, player.id).state.walkSpawn;
+const walker = () => playerById(room.world, player.id).post.walkSpawn;
 for (const [name, motion, airborne] of [
   ['rolling fast', { landed: true, v: [0, 0, -MAP.metres(12)] }, true],
   ['in the air', { landed: false, v: [0, 0, -MAP.metres(40)] }, true],

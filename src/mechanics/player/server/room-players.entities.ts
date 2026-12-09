@@ -14,7 +14,7 @@ import {
   type Entity,
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
-import type { Pilot, PilotState } from '../pilot.components.ts';
+import type { Pilot, PilotPost, PilotState } from '../pilot.components.ts';
 
 const LIVES = ['alive', 'dead'] as const;
 const MODES = ['foot', 'flight', 'crew', 'turret'] as const;
@@ -26,6 +26,8 @@ export const PlayerLife = defineComponent('PlayerLife', {
   life: Uint8Array,
   health: Float64Array,
   incarnation: Float64Array,
+  /** Dead, watching the office before entering the purgatory. */
+  awaitingPurgatory: Uint8Array,
 });
 /** On foot, flying, crewing or at a defence (index in `MODES`), the post's number, forms signed to board. */
 export const PlayerPost = defineComponent('PlayerPost', {
@@ -68,6 +70,8 @@ export class RoomPlayer implements Pilot {
   readonly appearance: string;
   /** What its client last reported (merged as received: an open record). */
   state: PilotState;
+  /** Its paperwork and post, replaced when it dies or lives again. */
+  post: PilotPost;
   constructor(entity: Entity, fields: PlayerFields) {
     this.#entity = entity;
     this.id = fields.id;
@@ -75,6 +79,7 @@ export class RoomPlayer implements Pilot {
     this.name = fields.name;
     this.appearance = fields.appearance;
     this.state = fields.state;
+    this.post = fields.post;
   }
   get entity(): Entity {
     return this.#entity;
@@ -101,6 +106,13 @@ export class RoomPlayer implements Pilot {
   }
   set incarnation(incarnation: number) {
     PlayerLife.incarnation.set(this.#entity, incarnation);
+  }
+  /** Dead, watching the office before entering the purgatory. */
+  get awaitingPurgatory(): boolean {
+    return PlayerLife.awaitingPurgatory.get(this.#entity) === 1;
+  }
+  set awaitingPurgatory(awaiting: boolean) {
+    PlayerLife.awaitingPurgatory.set(this.#entity, awaiting ? 1 : 0);
   }
   get mode(): Mode {
     return MODES[PlayerPost.mode.get(this.#entity)]!;
@@ -178,11 +190,13 @@ export const playerView = (player: RoomPlayer): Pilot => ({
   mode: player.mode,
   health: player.health,
   incarnation: player.incarnation,
+  awaitingPurgatory: player.awaitingPurgatory,
   occupation: player.occupation,
   board_paper: player.board_paper,
   vehicle_id: player.vehicle_id,
   seat: player.seat,
   state: player.state,
+  post: player.post,
 });
 
 /** The room's record of the player. */
@@ -222,6 +236,7 @@ const playerNumbers = (fields: PlayerFields) => ({
   life: fields.life,
   health: fields.health,
   incarnation: fields.incarnation,
+  awaitingPurgatory: !!fields.awaitingPurgatory,
   mode: fields.mode,
   occupation: fields.occupation,
   board_paper: fields.board_paper,
