@@ -127,3 +127,4 @@ nav:
       - Tâches en cours:
           - tasks/README.md
           - tasks/refactoring.md
+          - tasks/engine-switch.md

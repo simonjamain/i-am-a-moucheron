@@ -1,5 +1,8 @@
 # Refactoring — une base propre pour la performance
 
+La [bascule sur Babylon, Havok et Colyseus](engine-switch.md) absorbe ce chantier : ses
+règles et sa cible restent, ses étapes se font dans les fichiers que la bascule réécrit.
+
 Le concept du jeu est validé par des parties régulières. Ce qui le gâche, ce sont les
 performances (le jeu saccade au bout d'un moment) et un code où chaque retour de joueur est
 risqué à implémenter. Le chantier pose la base définitive : un seul modèle ECS
