@@ -67,12 +67,10 @@ travaillent de façon cadrée.
    `.frame.ts` deviennent des systèmes de leur mécanique, ajoutés au `Schedule` du client.
    Avec les armes, les mécaniques prévues pour cette étape sont reprises ; les lectures par
    type qui restent sont dans la dette connue et se reprennent avec leur mécanique.
-4. **Reste de l'ancien code.** Nomment encore un élément : le directeur des vagues pour sa
-   composition (`wave-preparation.rules.ts`, `waves.rules.ts`), la liste des insectes de
-   débogage, et les points mesurés d'un modèle (`VEHICLE_ANCHORS.tank`, `.flaktruck`,
-   `.helicopter`) dans la visée du char, la DCA mobile et les armes de l'hélicoptère. Les
-   `kind === 'enemy'`/`'player'` des corps qui marchent touchent la file du purgatoire : ils
-   passent en tags et se vérifient en jouant.
+4. **Reste de l'ancien code.** Fait : les points mesurés du char, du D2 et du H2 sont dans
+   leurs éléments, que leur recette donne aux mécaniques (`heavyGun`, `articulated`) ; le
+   directeur des vagues lit la partie `wave` de chaque recette d'espèce, et la liste des
+   insectes de débogage se déduit des recettes.
 
 Ensuite : mesurer sur une longue partie (durée d'image, pas du serveur, mémoire, entités,
 appels de dessin, taille des messages), puis optimiser.
@@ -105,6 +103,11 @@ ou une arme lourde de `HEAVY`) ; `machine-gun` monte et rejoue les mitrailleuses
   `deliveries.entities.ts`), des calculs dans des `.components.ts` (`delivery.components.ts`,
   `walk-arena.components.ts`) ; ils se séparent quand leur mécanique est reprise.
 - Environ 70 fichiers de mécaniques importent encore `catalog/`.
+- Les corps qui marchent portent `kind` (`'player'`/`'enemy'`) dans leur identité, que la file
+  du purgatoire et l'arène testent une trentaine de fois, alors que le serveur pose déjà les
+  tags `PlayerSoul`, `InsectSoul` et `StaffSoul`. En faire des tags oblige les règles, qui
+  reçoivent des listes de corps, à recevoir le monde : à faire avec la prochaine
+  fonctionnalité du purgatoire, et à vérifier en jouant.
 - `src/engine/net/network.ts` importe `vehicleMaxHP` du catalogue pour valider un mouvement
   relayé : exception à retirer avec l'étape 2.
 - `NetIds` (`src/engine/ecs/`) ne sert qu'aux tests : il trouve un usage avec l'étape 2 ou

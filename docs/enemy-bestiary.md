@@ -32,9 +32,8 @@ dégâts infligés à la poubelle s'il l'atteint.
   (`balance.enemySpeed`) la multiplie (`enemyTravelSpeed`). La durée d'un trajet est
   sa longueur réelle divisée par cette vitesse, plus l'attente d'entrée.
 - **Disponibilité.** Toute espèce peut sortir dès la vague 1 : seule la puissance restante
-  du budget décide ([progression](progression.md#composition)). `ENEMY_UNLOCK_WAVE` fixe
-  seulement la liste et l'ordre de tirage, et les déblocages du générateur de repli
-  `wavePlan()`.
+  du budget décide ([progression](progression.md#composition)). Les espèces tirées sont
+  celles dont la recette a une partie `wave`.
 - **Attaques au sol.** Cafard, pondeuse et rat endommagent la barricade la plus proche
   quand elle bloque leur route (`walker.attackDamage` de leur recette) ; les
   défenses au sol sont décrites dans [le gameplay](gameplay.md).

@@ -16,18 +16,12 @@ import type { EnemyType, Vec3 } from '../../common/types.ts';
 import { clamp } from '../../engine/clamp.ts';
 
 export const DEBUG_ENEMY_KINDS: readonly DebugEnemyKind[] = Object.freeze(['dummy', 'live']);
-/** Shop order of the debug columns: every species, ground then air. */
-export const DEBUG_ENEMY_TYPES: readonly EnemyType[] = Object.freeze([
-  'spiderling',
-  'ant',
-  'roach',
-  'spider',
-  'rat',
-  'midge',
-  'mosquito',
-  'guard',
-  'brute',
-]);
+/** Shop order of the debug columns: every species, ground then air, in the recipes' order. */
+export const DEBUG_ENEMY_TYPES: readonly EnemyType[] = Object.freeze(
+  (Object.keys(ENEMY_TYPES) as EnemyType[]).sort(
+    (first, second) => Number(!ENEMY_TYPES[first].ground) - Number(!ENEMY_TYPES[second].ground),
+  ),
+);
 /** Finite (JSON-safe) values: no hit reaches it, no route outlasts it. */
 export const DUMMY_HP = 1e9;
 export const DUMMY_DURATION = 1e9;

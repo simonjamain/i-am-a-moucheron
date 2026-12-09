@@ -1,19 +1,14 @@
 import { randomInt } from 'node:crypto';
-import { ENEMY_TYPES, ENEMY_UNLOCK_WAVE, MAX_WAVE_POPULATION } from '../waves.rules.ts';
+import { ENEMY_TYPES, MAX_WAVE_POPULATION, WAVE_DRAWS } from '../waves.rules.ts';
 import { routeDuration } from '../routes.rules.ts';
 import { scaleRoster, DEFAULT_BALANCE } from '../../../common/balance.ts';
 import type { Balance } from '../../../common/balance.ts';
 import type { EnemyProfile, EnemyType, WaveEnemy } from '../waves.rules.ts';
 import type { PreparedGroup } from '../preparation.components.ts';
+import type { WaveSpec } from '../wave-draw.components.ts';
 
 /** Integer draw in [0, max): `crypto.randomInt` by default, seeded in tests. */
 export type Draw = (max: number) => number;
-interface PackSize {
-  min: number;
-  max: number;
-  /** Most packs of that species in one wave (swarms only). */
-  groups?: number;
-}
 interface PackRoute {
   portalIndex: number;
   routeSeed: number;
@@ -36,8 +31,6 @@ type ForecastEnemy = Pick<
   group?: number;
 };
 
-const unlock = ENEMY_UNLOCK_WAVE;
-
 // Wave budget in power: W(n) = W(1) × g^(n − 1), times N^exponent for N players.
 // No ceiling: defeat is meant to be unavoidable. It never depends on money earned.
 export function directorBudget(
@@ -53,31 +46,21 @@ export function directorBudget(
   );
 }
 
-// Pack sizes: cheap insects come in big swarms (never nearly alone), and the
-// bigger and stronger a species is, the more it walks alone. Sizes grow with
-// the wave budget, from `min` on the first wave to `max` at a reference power of 2 400.
-export const PACKS: Readonly<Partial<Record<EnemyType, PackSize>>> = Object.freeze({
-  midge: { min: 20, max: 400, groups: 3 },
-  ant: { min: 8, max: 200, groups: 2 },
-  mosquito: { min: 6, max: 60, groups: 2 },
-  roach: { min: 2, max: 8 },
-  guard: { min: 1, max: 4 },
-  brute: { min: 1, max: 2 },
-  spider: { min: 1, max: 1 },
-  rat: { min: 1, max: 1 },
-});
+/** How the director draws a species it draws (src/mechanics/waves/wave-draw.components.ts). */
+const drawOf = (type: EnemyType): WaveSpec => WAVE_DRAWS[type]!;
+/** Whether the species comes in crowds (`WaveSpec.crowd`). */
+const isCrowd = (type: EnemyType): boolean => !!WAVE_DRAWS[type]?.crowd;
 // Flyers wait two seconds at their entrance. Ground creatures only wait briefly
 // there, since a pack queuing at a portal would all stand on the same spot; they
 // appear just before leaving, one after the other, at the same overall pace.
 const PORTAL_HOLD = 2,
   GROUND_HOLD = 0.4;
 const holdFor = (profile: EnemyProfile): number => (profile.ground ? GROUND_HOLD : PORTAL_HOLD);
-const SWARM_TYPES: ReadonlySet<string> = new Set(['ant', 'midge', 'mosquito']);
-// Only crowds share an entrance and a path; strong species each walk their own.
-const SHARED_ROUTE: ReadonlySet<string> = new Set(['ant', 'midge', 'mosquito']);
 
+// Pack sizes grow with the wave budget, from the species' `min` on the first wave to its `max`
+// at a reference power of 2 400: cheap crowds in big swarms, strong species alone.
 export function packSize(type: EnemyType, budget: number, draw: Draw = randomInt): number {
-  const { min, max } = PACKS[type]!;
+  const { min, max } = drawOf(type).pack;
   const progress = Math.min(
     1,
     Math.max(0, Math.log(Math.max(1, budget / 32)) / Math.log(2400 / 32)),
@@ -89,12 +72,10 @@ export function packSize(type: EnemyType, budget: number, draw: Draw = randomInt
 // Seconds between two members leaving a portal; local soft avoidance spreads
 // ground creatures after emergence. Big swarms leave faster.
 export function memberGap(type: EnemyType, count: number): number {
-  const gaps: Partial<Record<EnemyType, [number, number]>> = {
-    ant: [0.04, 0.09],
-    midge: [0.003, 0.01],
-    mosquito: [0.01, 0.02],
-  };
-  const [lowest, highest] = gaps[type] || [0.1, 0.1 * Math.max(1, ENEMY_TYPES[type].power / 4)];
+  const [lowest, highest] = WAVE_DRAWS[type]?.crowd?.memberGapSeconds ?? [
+    0.1,
+    0.1 * Math.max(1, ENEMY_TYPES[type].power / 4),
+  ];
   return Math.max(lowest, Math.min(highest, 8 / Math.max(1, count)));
 }
 
@@ -107,7 +88,7 @@ export function prepareRoster(
   const difficulty = 1 + Math.round((wave - 1) * balance.progression);
   const budget = directorBudget(difficulty, players, balance);
   // No unlock wave: a species is drawn whenever its power fits what is left of the budget.
-  const types = Object.keys(unlock) as EnemyType[];
+  const types = Object.keys(WAVE_DRAWS) as EnemyType[];
   const maxPower = Math.max(...types.map((type) => ENEMY_TYPES[type].power));
   // Phase 1: plan packs. Few, large packs on shared routes keep a wave compact.
   const packs: Pack[] = [],
@@ -119,7 +100,7 @@ export function prepareRoster(
     const profile = ENEMY_TYPES[type];
     let route = routes.get(type);
     // Packs of one species mostly follow the same entrance and path.
-    if (!route || !SHARED_ROUTE.has(type) || draw(4) === 0) {
+    if (!route || !isCrowd(type) || draw(4) === 0) {
       route = {
         portalIndex: draw(profile.ground ? 3 : 4),
         routeSeed: 1 + draw(0x7fffffff),
@@ -144,13 +125,17 @@ export function prepareRoster(
       1,
       Math.min(
         packSize(type, budget, draw),
-        Math.max(PACKS[type]!.min, Math.floor((budget * share) / ENEMY_TYPES[type].power)),
+        Math.max(drawOf(type).pack.min, Math.floor((budget * share) / ENEMY_TYPES[type].power)),
         Math.floor(remaining / ENEMY_TYPES[type].power),
       ),
     );
   const full = new Set<EnemyType>();
-  pack('ant', opening('ant', 0.25), 0);
-  pack('midge', opening('midge', 0.35), 1 + draw(2));
+  for (const type of types) {
+    const leads = drawOf(type).opening;
+    if (!leads) continue;
+    const count = opening(type, leads.share);
+    pack(type, count, (leads.seconds ?? 0) + (leads.jitterSeconds ? draw(leads.jitterSeconds) : 0));
+  }
   while (remaining > 0) {
     const slots = MAX_WAVE_POPULATION - planned;
     // Population ceiling (technical bound): no ceiling on power, so the rest
@@ -166,8 +151,8 @@ export function prepareRoster(
     if (!eligible.length) break;
     const open = eligible.filter(
       (type) =>
-        !PACKS[type]!.groups ||
-        packs.filter((pack) => pack.type === type).length < PACKS[type]!.groups!,
+        !drawOf(type).pack.groups ||
+        packs.filter((pack) => pack.type === type).length < drawOf(type).pack.groups!,
     );
     const choices = open.length ? open : eligible;
     let type: EnemyType;
@@ -189,12 +174,12 @@ export function prepareRoster(
       packSize(type, budget, draw),
     );
     if (
-      SWARM_TYPES.has(type) &&
-      count < PACKS[type]!.min &&
+      isCrowd(type) &&
+      count < drawOf(type).pack.min &&
       packs.some((pack) => pack.type === type)
     ) {
       // A swarm never outgrows its maximum: that species is done for this wave.
-      if (packs.findLast((pack) => pack.type === type)!.count + count > PACKS[type]!.max)
+      if (packs.findLast((pack) => pack.type === type)!.count + count > drawOf(type).pack.max)
         full.add(type);
       else grow(type, count);
       continue;

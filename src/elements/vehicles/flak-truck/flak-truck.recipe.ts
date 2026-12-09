@@ -1,7 +1,7 @@
 import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
-import { mobileBarrelOrigin } from '../../../mechanics/turret/mobile-flak.rules.ts';
+import { D2_HULL, flakBarrelOrigin } from './flak-barrel.rules.ts';
 import { TRUCK_PHYSICS, TruckRig } from './flak-truck.physics.ts';
 
 export const FLAK_TRUCK = {
@@ -18,7 +18,7 @@ export const FLAK_TRUCK = {
     ],
   },
   guns: { turrets: [{ seat: 'cannon' }] },
-  heavyGun: { muzzle: (vehicle, weapon, direction) => mobileBarrelOrigin(vehicle, direction) },
+  heavyGun: { muzzle: (vehicle, weapon, direction) => flakBarrelOrigin(vehicle, direction) },
   span: 5,
   length: 16,
   // A real truck towing a gun at the model's size (Froude similarity, see
@@ -27,7 +27,7 @@ export const FLAK_TRUCK = {
   maxSpeed: 66,
   gear: 0.8 * ACTOR_UNIT,
   wheels: { rig: (havok, world) => new TruckRig(havok, TRUCK_PHYSICS, world), turnRate: 0.45 },
-  articulated: true,
+  articulated: D2_HULL,
   magazines: { proximity: { seat: 'cannon', rounds: 100, trigger: true } },
   crewPosts: {
     cannon: { sight: 'scope', heavyGun: true, sightOnBarrel: true, antiAir: true },

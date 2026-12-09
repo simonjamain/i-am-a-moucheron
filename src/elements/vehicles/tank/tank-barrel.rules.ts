@@ -1,6 +1,5 @@
-import { add, addScaled, conjugate, rotate, scale, subtract } from '../../engine/vector.ts';
-import { vehicleUnit } from '../../catalog/vehicles.ts';
-import { VEHICLE_ANCHORS } from '../vehicle/vehicle-anchors.data.ts';
+import { add, addScaled, conjugate, rotate, scale, subtract } from '../../../engine/vector.ts';
+import { VEHICLE_ANCHORS } from '../../../mechanics/vehicle/vehicle-anchors.data.ts';
 
 // Shell origin: the gun's elevation pivot plus the barrel along the aim, the same points the T3
 // model draws. The pivot is at the turret's front, so it swings with the turret's yaw (the turret
@@ -8,9 +7,10 @@ import { VEHICLE_ANCHORS } from '../vehicle/vehicle-anchors.data.ts';
 export function tankBarrelOrigin(
   vehicle: { state: { p: readonly number[]; q: readonly number[] } },
   direction: readonly number[],
+  /** World metres per model unit of the tank. */
+  unit: number,
 ): number[] {
   const { gunPivot, gunLength, turretPivot } = VEHICLE_ANCHORS.tank;
-  const unit = vehicleUnit('tank');
   const orientation = vehicle.state.q;
   const local = rotate(conjugate(orientation), direction);
   const yaw = Math.atan2(-local[0], -local[2]),

@@ -3,6 +3,7 @@ import type { Balance } from '../../common/balance.ts';
 import { powerTable } from '../swarm/enemy-power.rules.ts';
 import { SPECIES_RECIPES, WALKER_TRAITS, crowdOf, enemySizeFactor } from '../../catalog/species.ts';
 import type { SpeciesType } from '../../catalog/species.ts';
+import type { WaveSpec } from './wave-draw.components.ts';
 import { enemyRoutePosition, routeDuration } from './routes.rules.ts';
 import type { RouteEnemy } from './routes.rules.ts';
 import type { SpeciesStats } from '../swarm/species.components.ts';
@@ -45,7 +46,6 @@ export interface WaveEnemy extends RouteEnemy {
   sourceId?: number;
   offspringOf?: number;
   swarmSize?: number;
-  legacyCost?: number;
   /** An insect placed by hand in the test room (src/mechanics/waves/debug-enemies.rules.ts). */
   debug?: DebugEnemyKind;
   debugFlock?: boolean;
@@ -87,19 +87,14 @@ export const ENEMY_TYPES: Readonly<Record<EnemyType, EnemyProfile>> = Object.fre
 export const isEnemyType = (type: unknown): type is EnemyType =>
   typeof type === 'string' && Object.hasOwn(ENEMY_TYPES, type);
 export const enemyPower = (type: string): number => ENEMY_POWER[type];
-// First wave where the legacy wavePlan() may draw each species (offspring excluded).
-// The live director (src/mechanics/waves/server/wave-preparation.rules.ts) ignores it: every species is
-// available from wave 1 and only the wave's power decides; key order is the draw order.
-export const ENEMY_UNLOCK_WAVE: Readonly<Partial<Record<EnemyType, number>>> = Object.freeze({
-  ant: 1,
-  midge: 1,
-  roach: 3,
-  mosquito: 3,
-  guard: 5,
-  brute: 8,
-  spider: 11,
-  rat: 15,
-});
+/** How the director draws each species, from its recipe's `wave` part, in the recipes' order. */
+export const WAVE_DRAWS: Readonly<Partial<Record<EnemyType, WaveSpec>>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(SPECIES_RECIPES).flatMap(([type, recipe]) =>
+      'wave' in recipe && recipe.wave ? [[type, recipe.wave]] : [],
+    ),
+  ),
+);
 // Technical bounds prevent anonymous UDP commands from exhausting memory or
 // generating an untransportable reliable snapshot. Counts are exact, without
 // the regular director's population multiplier.
@@ -169,7 +164,7 @@ export function debugSwarmRoster(
   }
   return assignFlockSizes(roster);
 }
-// The director's 180 draws, each a whole swarm at most.
+// The wave's population ceiling: 180 of the largest swarm.
 const LARGEST_SWARM = Math.max(
   1,
   ...Object.keys(SPECIES_RECIPES).map((type) => crowdOf(type).swarm ?? 1),
@@ -198,127 +193,17 @@ export function assignFlockSizes<E extends WaveEnemy>(roster: E[]): E[] {
   for (const enemy of roster) if (eligible(enemy)) enemy.swarmSize = sizes.get(key(enemy));
   return roster;
 }
-// Keep the director's composition and timetable, densify only the swarming species.
-export function expandSwarms(roster: readonly WaveEnemy[]): WaveEnemy[] {
-  return assignFlockSizes(
-    roster
-      .flatMap((enemy) => {
-        const members = crowdOf(enemy.type).swarm ?? 1;
-        return Array.from({ length: members }, (_, member) => ({
-          ...enemy,
-          sourceId: enemy.id,
-          spawn: enemy.spawn + member * 0.07,
-          phase: enemy.phase + (member * Math.PI * 2) / members,
-        }));
-      })
-      .map((enemy, id) => ({ ...enemy, id })),
-  );
-}
-// Integer point costs of the seeded `wavePlan` director, independent from the
-// power model that prices the rosters drawn by src/mechanics/waves/server/wave-preparation.rules.ts.
-const LEGACY_COST: Readonly<Record<EnemyType, number>> = Object.freeze({
-  ant: 1,
-  roach: 4,
-  midge: 1,
-  guard: 6,
-  mosquito: 2,
-  rat: 40,
-  spider: 22,
-  spiderling: 0,
-  brute: 12,
-});
-export const legacyCost = (enemy: { legacyCost?: number; type: EnemyType }): number =>
-  enemy.legacyCost ?? LEGACY_COST[enemy.type];
-export function waveBudget(wave: unknown): number {
-  const waveNumber = Math.max(1, Math.floor(Number(wave) || 1));
-  return Math.min(2400, 8 + 2 * (waveNumber - 1) + Math.floor((waveNumber - 1) ** 2 / 2));
-}
+/** A stable 32-bit hash of a text (FNV-1a): seeds drawn from a room code and a wave. */
 function hash(text: unknown): number {
   let hashValue = 2166136261;
   for (const character of String(text))
     hashValue = Math.imul(hashValue ^ character.charCodeAt(0), 16777619);
   return hashValue >>> 0;
 }
+/** A wave's power and its insects. */
 export interface WavePlan {
   budget: number;
   roster: WaveEnemy[];
-}
-const waveCache = new Map<string, WavePlan>();
-export function wavePlan(room: string, wave: number, started = 0): WavePlan {
-  const key = `${room}:${wave}:${started}`;
-  if (waveCache.has(key)) return waveCache.get(key)!;
-  let seed = hash(key),
-    remaining = waveBudget(wave);
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const initialAnts = 2;
-  const roster = Array.from(
-      { length: initialAnts },
-      (_, id) =>
-        ({
-          id,
-          type: 'ant',
-          ...ENEMY_TYPES.ant,
-          phase: random() * Math.PI * 2,
-        }) as WaveEnemy,
-    ),
-    counts: Partial<Record<EnemyType, number>> = { ant: initialAnts };
-  remaining -= initialAnts;
-  const unlock = ENEMY_UNLOCK_WAVE;
-  let eliteSpent = 0;
-  while (remaining > 0 && roster.length < 180) {
-    const unlocked = (Object.entries(ENEMY_TYPES) as [EnemyType, EnemyProfile][]).filter(
-      ([name, species]) =>
-        !species.offspringOnly &&
-        LEGACY_COST[name] <= remaining &&
-        (!!crowdOf(name).swarm ||
-          (wave >= unlock[name]! &&
-            (LEGACY_COST[name] === 1 ||
-              ((counts[name] || 0) < 1 + Math.floor((wave - unlock[name]!) / 3) &&
-                eliteSpent + LEGACY_COST[name] <= Math.floor(waveBudget(wave) * 0.4))))),
-    );
-    // At the population ceiling, consolidate the remaining budget into a boss.
-    if (roster.length === 179) {
-      const hp = ENEMY_TYPES.brute.hp;
-      roster.push({
-        id: 179,
-        type: 'brute',
-        ...ENEMY_TYPES.brute,
-        hp,
-        legacyCost: remaining,
-        phase: random() * Math.PI * 2,
-      } as WaveEnemy);
-      remaining = 0;
-      break;
-    }
-    const [type, profile] = unlocked[Math.floor(random() * unlocked.length)];
-    roster.push({
-      id: roster.length,
-      type,
-      ...profile,
-      phase: random() * Math.PI * 2,
-    } as WaveEnemy);
-    remaining -= LEGACY_COST[type];
-    counts[type] = (counts[type] || 0) + 1;
-    if (LEGACY_COST[type] > 1) eliteSpent += LEGACY_COST[type];
-  }
-  for (const enemy of roster) {
-    enemy.entryHold = 2;
-    enemy.spawn = Math.floor(enemy.id / 4) * 2.4 + (enemy.id % 4) * 0.35;
-    const group = Math.floor(enemy.id / 8),
-      solo = random() < 0.18;
-    enemy.approach = wave <= 3 ? 'intro' : wave <= 6 ? 'short' : 'full';
-    enemy.routeSeed = hash(key + ':route:' + (solo ? 'solo' + enemy.id : group));
-    enemy.branch = enemy.id % 8 < 3 ? 1 : 0;
-    enemy.travelSpeed = enemyTravelSpeed(enemy);
-    enemy.duration = enemy.entryHold + routeDuration(enemy);
-  }
-  const result = { budget: waveBudget(wave), roster: expandSwarms(roster) };
-  if (waveCache.size > 32) waveCache.delete(waveCache.keys().next().value!);
-  waveCache.set(key, result);
-  return result;
 }
 // Server-only secondary spawn. Immutable IDs, point of death and departure times.
 export function spawnOffspring(

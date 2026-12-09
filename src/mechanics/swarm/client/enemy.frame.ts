@@ -21,7 +21,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { eulerRotation, nodeData, orientationOf } from '../../../engine/render/scene-nodes.ts';
 import { entryStatus } from '../../waves/waves.rules.ts';
 import { insectScale } from '../../insect-hits/insect-status.view.ts';
-import { swarmFrame, wavePlan } from '../../waves/waves.rules.ts';
+import { swarmFrame } from '../../waves/waves.rules.ts';
 import type { InsectModels } from '../../../catalog/client/insect-models.ts';
 
 /** An insect shot down, falling then fading on the floor. */
@@ -66,11 +66,9 @@ export interface EnemyFrameContext {
 export function createEnemyFrame(ctx: EnemyFrameContext) {
   // Insects shot down, falling to the floor before they are removed (at most 80 kept).
   const fallingEnemies: FallingCorpse[] = [];
-  /** The current wave's insects: the snapshot's roster, else the room's plan for that wave. */
+  /** The current wave's insects, as the room sends them (none before it has). */
   function currentRoster(): WaveEnemy[] {
-    return (
-      ctx.snap?.roster || wavePlan(ctx.room, ctx.snap?.wave || 0, ctx.snap?.started || 0).roster
-    );
+    return ctx.snap?.roster || [];
   }
   function enemies(now: number) {
     const snap = ctx.snap;

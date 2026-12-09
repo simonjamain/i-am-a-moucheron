@@ -119,6 +119,8 @@ export class GameRoom extends Room<{ state: RoomView }> {
       damageSeen: 0,
       joined,
     });
+    // The joining player's first state is the room with it, not the last patch's.
+    this.writeView();
   }
 
   // A dropped connection may come back for a while: the pilot keeps its seat meanwhile.

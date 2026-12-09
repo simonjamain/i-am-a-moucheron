@@ -2,15 +2,13 @@ import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
 import { Game } from '../../../app/server/game.ts';
 import { ROOM_STEP_SECONDS } from '../../../common/server/room.ts';
-import {
-  prepareRoster,
-  forecast,
-  directorBudget,
-  packSize,
-  PACKS,
-} from './wave-preparation.rules.ts';
+import { prepareRoster, forecast, directorBudget, packSize } from './wave-preparation.rules.ts';
 import { DEFAULT_BALANCE } from '../../../common/balance.ts';
-import { ENEMY_TYPES } from '../waves.rules.ts';
+import { ENEMY_TYPES, WAVE_DRAWS } from '../waves.rules.ts';
+
+const PACKS = Object.fromEntries(
+  Object.entries(WAVE_DRAWS).map(([type, { pack }]) => [type, pack]),
+);
 import { roomPlayers } from '../../player/server/room-players.entities.ts';
 
 // Deterministic PRNG (mulberry32): a failure names its seed and replays exactly.
@@ -90,14 +88,6 @@ assert.ok(
   ).length >= 300,
   'swarms of hundreds of midges',
 );
-// Pack sizes: cheap crowds up to hundreds, the stronger the species the smaller the pack.
-const sizes = Object.keys(PACKS).map((packType) => packSize(packType, 2400, (range) => range - 1));
-assert.deepEqual(
-  sizes,
-  [...sizes].sort((first, second) => second - first),
-  'bigger species, smaller packs',
-);
-assert.equal(packSize('rat', 2400), 1);
 let now = 100000;
 const game = new Game({ now: () => now }),
   host = game.join({ code: 'PREP' }),

@@ -21,19 +21,20 @@ Domaine partagé (serveur et client) :
      (`dodges`), portée apparente pour une fusée (`fuseReach`) ;
    - `symbol` sur la prévision de vague, `sizeFactor` (taille du modèle et de la zone de tir),
      `material` s'il n'est pas en chair (`flesh`).
-2. `src/mechanics/waves/waves.rules.ts` — vague d'apparition dans `ENEMY_UNLOCK_WAVE` (ordre des clés = ordre
-   de tirage) ; coût du directeur historique dans `LEGACY_COST`. `EnemyType` est dérivé des
-   clés de `SPECIES_RECIPES` (réexporté par `src/common/types.ts`) : rien à recopier. Lancer `npm run typecheck` et compléter
-   chaque table `Record<EnemyType, …>` que `tsc` signale.
-3. `src/mechanics/waves/server/wave-preparation.rules.ts` — taille de meute dans `PACKS` (espèce tirée).
+   - `wave` pour une espèce que le directeur tire (`WaveSpec`,
+     `src/mechanics/waves/wave-draw.components.ts`) : taille de meute (`pack`), foule qui
+     partage ses trajets (`crowd`), meute d'ouverture de chaque vague (`opening`) ; sans
+     elle, l'espèce ne naît que d'une autre (`onDeath`).
+2. `EnemyType` est dérivé des clés de `SPECIES_RECIPES` (réexporté par `src/common/types.ts`) :
+   rien à recopier. Lancer `npm run typecheck` et compléter chaque table
+   `Record<EnemyType, …>` que `tsc` signale.
 
 Rendu et interface :
 
-4. Modèle : `src/elements/creatures/<espèce>/client/<espèce>.view.ts` (+ `<espèce>.data.ts`
+3. Modèle : `src/elements/creatures/<espèce>/client/<espèce>.view.ts` (+ `<espèce>.data.ts`
    généré), puis entrée dans
    `WALKERS` (`src/catalog/client/walker-batch.ts`) ou `FLYERS` (`src/catalog/client/flyer-batch.ts`).
-5. `src/mechanics/waves/debug-enemies.rules.ts` — place dans `DEBUG_ENEMY_TYPES` (cartes du mode debug).
-6. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
+4. Documenter dans [le bestiaire](enemy-bestiary.md) et, si le joueur le voit, un fragment `changelog.d/` ([nouveautés](changelog.md)).
 
 ## Nouveau véhicule
 

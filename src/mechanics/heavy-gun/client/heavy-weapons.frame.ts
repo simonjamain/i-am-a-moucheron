@@ -308,7 +308,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       return {
         id: vehicle.id,
         type: vehicle.type,
-        span: VEHICLE_PROFILES[vehicle.type].span,
+        hull: VEHICLE_PROFILES[vehicle.type],
         state: { p: motion.p, q: motion.q, hp: vehicle.state.hp },
       };
     };

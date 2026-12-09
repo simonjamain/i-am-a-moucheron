@@ -8,16 +8,15 @@ montée en difficulté dans [progression](progression.md) et
 ## Composition d'une vague
 
 Le roster est tiré par `prepareRoster()` (`src/mechanics/waves/server/wave-preparation.rules.ts`) en meutes
-(`PACKS`) : règles de tirage, tailles, colosse et calendrier dans
+(partie `wave` de chaque recette d'espèce : `pack`, `crowd`, `opening`) : règles de tirage,
+tailles, colosse et calendrier dans
 [progression](progression.md#composition). Les volants attendent 2 s à leur entrée, les
 terrestres 0,4 s, et les membres d'une meute sortent l'un après l'autre (`memberGap`).
 Le réglage de population de la salle (`scaleRoster`, `src/common/balance.ts`) agrandit ou
 réduit l'effectif en le répartissant sur toute la composition.
 
-`wavePlan()` (`src/mechanics/waves/waves.rules.ts`) est un générateur déterministe de repli, utilisé quand
-aucun roster n'a encore été reçu ; il multiplie chaque tirage d'une espèce en essaim par la
-taille d'essaim de sa recette (`crowd.swarm`, 5 pour le moucheron). `debugSwarmRoster()` construit des nuées exactes pour les
-tests.
+Avant la première vague, la salle n'a pas d'insectes. `debugSwarmRoster()`
+(`src/mechanics/waves/waves.rules.ts`) construit des nuées exactes pour les tests.
 
 ## Trajets
 
