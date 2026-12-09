@@ -18,7 +18,6 @@
   },
   "devDependencies": {
     "@types/node": "22.20.5",
-    "@types/three": "0.187.0",
     "prettier": "3.9.10",
     "typescript": "7.0.2",
     "vite": "8.4.0"
@@ -31,8 +30,7 @@
     "@colyseus/schema": "5.0.52",
     "@colyseus/sdk": "0.18.10",
     "@colyseus/ws-transport": "0.18.5",
-    "bitecs": "0.4.0",
-    "three": "0.187.0"
+    "bitecs": "0.4.0"
   },
   "engines": {
     "node": ">=22.18"

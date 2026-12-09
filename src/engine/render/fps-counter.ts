@@ -72,6 +72,8 @@ export function createFpsCounter(engine: Engine): FpsCounter {
     depthTest: false,
     depthWrite: false,
   });
+  // Logarithmic depth needs a perspective camera; this flat overlay has none.
+  plane.material.useLogarithmicDepth = false;
   const camera = new TargetCamera('fps', new Vector3(0, 0, 1), scene);
   camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
   camera.rotationQuaternion = Quaternion.Identity();

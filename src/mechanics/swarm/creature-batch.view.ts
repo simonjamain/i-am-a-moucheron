@@ -18,7 +18,7 @@ import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { CreatureArrays } from '../../engine/render/rigged-creature.ts';
-import { meshFromArrays } from '../../engine/render/geometry.ts';
+import { meshFromArrays, showInstances } from '../../engine/render/geometry.ts';
 import { litMaterial } from '../../engine/render/materials.ts';
 import { castShadow } from '../../engine/render/shadows.ts';
 
@@ -239,7 +239,7 @@ export class CreatureBatch {
     castShadow(this.mesh, shadows, true);
     this.matrices = new Float32Array(0);
     this.phases = new Float32Array(0);
-    this.mesh.thinInstanceCount = 0;
+    showInstances(this.mesh, 0);
   }
   ensure(needed: number): void {
     if (this.capacity >= needed) return;
@@ -268,7 +268,7 @@ export class CreatureBatch {
   }
   end(time = 0): void {
     this.animation.time = ((time % 1) + 1) % 1;
-    this.mesh.thinInstanceCount = this.count;
+    showInstances(this.mesh, this.count);
     if (this.count) {
       this.mesh.thinInstanceBufferUpdated('matrix');
       this.mesh.thinInstanceBufferUpdated('vatPhase');

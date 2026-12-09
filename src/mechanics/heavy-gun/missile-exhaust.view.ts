@@ -9,7 +9,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { MAP } from '../../common/scale.ts';
-import { facingPlane } from '../../engine/render/geometry.ts';
+import { facingPlane, showInstances } from '../../engine/render/geometry.ts';
 import { linearColor, unlitMaterial } from '../../engine/render/materials.ts';
 import { nodeData } from '../../engine/render/scene-nodes.ts';
 import { BILLBOARD_VERTEX, glslMaterial } from '../../engine/render/shader-materials.ts';
@@ -192,7 +192,7 @@ export class MissileExhaust {
     this.colors = new Float32Array(maxPuffs * 4);
     this.smoke.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
     this.smoke.thinInstanceSetBuffer('color', this.colors, 4, false);
-    this.smoke.thinInstanceCount = 0;
+    showInstances(this.smoke, 0);
     this.smoke.alwaysSelectAsActiveMesh = true;
     nodeData(this.smoke).projectileSolid = false;
     const cone = (name: string, radius: number, height: number, color: string, opacity: number) => {
@@ -350,7 +350,7 @@ export class MissileExhaust {
       this.matrices.set([puff.position.x, puff.position.y, puff.position.z, 1], matrix + 12);
       this.colors.set([puff.color.r, puff.color.g, puff.color.b, puff.alpha], puffIndex * 4);
     });
-    this.smoke.thinInstanceCount = this.puffs.length;
+    showInstances(this.smoke, this.puffs.length);
     this.smoke.thinInstanceBufferUpdated('matrix');
     this.smoke.thinInstanceBufferUpdated('color');
   }

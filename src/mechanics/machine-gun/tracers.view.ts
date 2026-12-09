@@ -9,6 +9,7 @@ import { MAP } from '../../common/scale.ts';
 import { type ColorValue, unlitMaterial } from '../../engine/render/materials.ts';
 import { untonedColor } from '../../engine/render/renderer.ts';
 import { nodeData } from '../../engine/render/scene-nodes.ts';
+import { showInstances } from '../../engine/render/geometry.ts';
 
 /** A tracer's state (its node's metadata): its size, kind, colour and pool bookkeeping. */
 export interface TracerData {
@@ -70,7 +71,7 @@ function makeBatch(scene: Scene, shell: boolean, limit: number): TracerBatch {
     mesh.alwaysSelectAsActiveMesh = true;
     nodeData(mesh).projectileSolid = false;
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
-    mesh.thinInstanceCount = 0;
+    showInstances(mesh, 0);
   }
   core.thinInstanceSetBuffer('color', colors, 4, false);
   // Both passes stay depth-tested and fogged: the dark edge first, then the luminous core.
@@ -157,7 +158,7 @@ export class TracerPool {
         count++;
       }
       for (const mesh of [batch.halo, batch.core]) {
-        mesh.thinInstanceCount = count;
+        showInstances(mesh, count);
         mesh.thinInstanceBufferUpdated('matrix');
       }
       batch.core.thinInstanceBufferUpdated('color');

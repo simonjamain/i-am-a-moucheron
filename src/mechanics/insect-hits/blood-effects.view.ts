@@ -5,6 +5,7 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import { MAP } from '../../common/scale.ts';
 import { linearColor, unlitMaterial } from '../../engine/render/materials.ts';
 import { nodeData } from '../../engine/render/scene-nodes.ts';
+import { showInstances } from '../../engine/render/geometry.ts';
 
 export interface BloodEffectsOptions {
   capacity?: number;
@@ -63,7 +64,7 @@ export class BloodEffects {
     this.instanceColors = new Float32Array(capacity * 4);
     this.mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
     this.mesh.thinInstanceSetBuffer('color', this.instanceColors, 4, false);
-    this.mesh.thinInstanceCount = 0;
+    showInstances(this.mesh, 0);
     this.colors = ['#a60819', '#da1c2b', '#7c0613', '#e34237'].map((color) => {
       const linear = linearColor(color);
       return [linear.r, linear.g, linear.b, 1];
@@ -136,14 +137,14 @@ export class BloodEffects {
       this.matrix.copyToArray(this.matrices, dropIndex * 16);
       this.instanceColors.set(this.colors[drop.color], dropIndex * 4);
     }
-    this.mesh.thinInstanceCount = this.drops.length;
+    showInstances(this.mesh, this.drops.length);
     this.mesh.thinInstanceBufferUpdated('matrix');
     this.mesh.thinInstanceBufferUpdated('color');
   }
 
   clear(): void {
     this.drops.length = 0;
-    this.mesh.thinInstanceCount = 0;
+    showInstances(this.mesh, 0);
   }
 
   dispose(): void {

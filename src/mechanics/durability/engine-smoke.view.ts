@@ -8,7 +8,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { facingPlane } from '../../engine/render/geometry.ts';
+import { facingPlane, showInstances } from '../../engine/render/geometry.ts';
 import { nodeData, worldPosition } from '../../engine/render/scene-nodes.ts';
 import { BILLBOARD_VERTEX, glslMaterial } from '../../engine/render/shader-materials.ts';
 
@@ -116,7 +116,7 @@ void main(void) {
     });
     this.points.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
     this.points.thinInstanceSetBuffer('color', this.colors, 4, false);
-    this.points.thinInstanceCount = 0;
+    showInstances(this.points, 0);
     this.points.alwaysSelectAsActiveMesh = true;
     this.points.alphaIndex = 5;
     nodeData(this.points).projectileSolid = false;
@@ -175,7 +175,7 @@ void main(void) {
         puffIndex * 4,
       );
     });
-    this.points.thinInstanceCount = this.puffs.length;
+    showInstances(this.points, this.puffs.length);
     this.points.thinInstanceBufferUpdated('matrix');
     this.points.thinInstanceBufferUpdated('color');
     return this.puffs.length;
@@ -183,6 +183,6 @@ void main(void) {
 
   clear(): void {
     this.puffs = [];
-    this.points.thinInstanceCount = 0;
+    showInstances(this.points, 0);
   }
 }

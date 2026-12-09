@@ -13,7 +13,9 @@ import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
-import { linearColor, type ColorValue } from './materials.ts';
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
+import '@babylonjs/core/Shaders/ShadersInclude/logDepthVertex.js';
+import { linearColor, litMaterial, type ColorValue } from './materials.ts';
 
 /** Highest device pixel ratio drawn: sharper screens are drawn at this ratio and scaled up. */
 export const MAX_PIXEL_RATIO = 1.6;
@@ -87,12 +89,20 @@ export function createEngine(
   return engine;
 }
 
+// Logarithmic depth is written by the fragment only (as three.js did). Babylon also writes it
+// into the vertex's clip depth, which bends the near clipping: a large triangle that passes
+// behind the eye (floor, walls) loses everything closer than about two metres.
+ShaderStore.IncludesShadersStore.logDepthVertex =
+  '#ifdef LOGARITHMICDEPTH\nvFragmentDepth=1.0+gl_Position.w;\n#endif\n';
+
 /** A right-handed scene of `engine`, cleared to `background`, tone-mapped by `developImage`. */
 export function createScene(engine: Engine, background: ColorValue | null = null): Scene {
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   setBackground(scene, background);
   scene.skipPointerMovePicking = true;
+  // A mesh given no material is drawn lit and white, without Babylon's StandardMaterial.
+  scene.defaultMaterial = litMaterial(scene, 'default');
   const imageProcessing = scene.imageProcessingConfiguration;
   imageProcessing.toneMappingEnabled = true;
   imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -141,6 +151,8 @@ export function createOverlayScene(engine: Engine, { toneMapped = false } = {}):
   scene.autoClear = false;
   scene.autoClearDepthAndStencil = false;
   scene.skipPointerMovePicking = true;
+  // A mesh given no material is drawn lit and white, without Babylon's StandardMaterial.
+  scene.defaultMaterial = litMaterial(scene, 'default');
   const imageProcessing = scene.imageProcessingConfiguration;
   imageProcessing.toneMappingEnabled = toneMapped;
   imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;

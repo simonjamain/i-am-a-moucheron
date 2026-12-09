@@ -3,6 +3,8 @@
 // is told so (`sideOrientation`), so the arrays are used as they are.
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+// Thin instances: without this import their methods are silent stubs (nothing drawn).
+import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
 import type { Node } from '@babylonjs/core/node.js';
 import type { Scene } from '@babylonjs/core/scene.js';
@@ -169,4 +171,13 @@ export function instancedCopy(template: Mesh, name: string, parent: Node | null 
   mesh.makeGeometryUnique();
   mesh.setEnabled(true);
   return mesh;
+}
+
+/**
+ * Draws `count` thin instances of `mesh`, and nothing at zero: Babylon draws a mesh left with
+ * no instance as a plain mesh (its model once, where the mesh stands).
+ */
+export function showInstances(mesh: Mesh, count: number): void {
+  mesh.thinInstanceCount = count;
+  mesh.isVisible = count > 0;
 }

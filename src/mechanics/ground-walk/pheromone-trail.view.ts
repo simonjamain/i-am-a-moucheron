@@ -8,7 +8,7 @@ import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { Vec3Like } from '../../common/types.ts';
-import { instancedCopy, meshFromArrays } from '../../engine/render/geometry.ts';
+import { instancedCopy, meshFromArrays, showInstances } from '../../engine/render/geometry.ts';
 import { type ColorValue, unlitMaterial } from '../../engine/render/materials.ts';
 import { nodeData } from '../../engine/render/scene-nodes.ts';
 
@@ -244,7 +244,7 @@ export class PheromoneTrails {
       });
       const matrices = new Float32Array(count * 16);
       chevrons.thinInstanceSetBuffer('matrix', matrices, 16, false);
-      chevrons.thinInstanceCount = 0;
+      showInstances(chevrons, 0);
       chevrons.alphaIndex = 4;
       chevrons.alwaysSelectAsActiveMesh = true;
       nodeData(chevrons).projectileSolid = false;
@@ -268,7 +268,7 @@ export class PheromoneTrails {
         this.turn.setTranslationFromFloats(sample.x, TRAIL.height + 0.0004, sample.z);
         this.turn.copyToArray(matrices, chevronIndex * 16);
       }
-      chevrons.thinInstanceCount = count;
+      showInstances(chevrons, count);
       chevrons.thinInstanceBufferUpdated('matrix');
     }
   }
