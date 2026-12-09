@@ -69,8 +69,8 @@ travaillent de façon cadrée.
    type qui restent sont dans la dette connue et se reprennent avec leur mécanique.
 4. **Reste de l'ancien code.** Nomment encore un élément : le directeur des vagues pour sa
    composition (`wave-preparation.rules.ts`, `waves.rules.ts`), la liste des insectes de
-   débogage, et les points mesurés d'un modèle (`VEHICLE_ANCHORS.tank`, `.flaktruck`,
-   `.helicopter`) dans la visée du char, la DCA mobile et les armes de l'hélicoptère. Les
+   débogage (fait : les points mesurés du char, du D2 et du H2 sont dans leurs éléments, que
+   leur recette donne aux mécaniques par `heavyGun` et `articulated`). Les
    `kind === 'enemy'`/`'player'` des corps qui marchent touchent la file du purgatoire : ils
    passent en tags et se vérifient en jouant.
 

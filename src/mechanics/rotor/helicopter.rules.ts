@@ -1,6 +1,4 @@
-import { ACTOR_UNIT } from '../../common/scale.ts';
-import { add, addScaled, dot, normalize, rotate, scale, subtract } from '../../engine/vector.ts';
-import { VEHICLE_ANCHORS } from '../vehicle/vehicle-anchors.data.ts';
+import { addScaled, dot, normalize, scale, subtract } from '../../engine/vector.ts';
 
 /** Gunner aim: yaw (any angle, wrapped) and pitch (clamped to the turret range). */
 export interface HeliAim {
@@ -38,16 +36,6 @@ export function stepHeliAim(actual: HeliAim, pending: HeliAim, deltaSeconds: num
   }
   Object.assign(pending, actual);
   return actual;
-}
-export function heliWeaponOrigin(
-  vehicle: { state: { p: readonly number[]; q: readonly number[] } },
-  weapon: string,
-  side = 1,
-): number[] {
-  // Front of the H2's rocket pods and missile rails, mirrored for side -1.
-  const [x, y, z] = VEHICLE_ANCHORS.helicopter[weapon === 'rocket' ? 'rocket' : 'missile'];
-  const local = [side * x, y, z];
-  return add(vehicle.state.p, rotate(vehicle.state.q, scale(local, ACTOR_UNIT)));
 }
 // Bounded turn towards the gunner's aim point; no target acquisition.
 export function steerMissile(

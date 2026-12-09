@@ -49,9 +49,10 @@ le repère de son parent, avec sa rotation de repos. Les canons sont stockés al
 −Z (ce qu'attend `aimGun`) et leurs bouches (`data.anchors`) sont sur l'axe passant par
 le pivot d'élévation. `src/engine/render/meshy-texture.ts` partage buffers, matériaux et atlas entre
 exemplaires. L'importeur écrit aussi `src/mechanics/vehicle/vehicle-anchors.data.ts`, partagé client/serveur,
-pour que la physique parte des pièces dessinées : canon du T3 (`tankBarrelOrigin`),
-attelage et canons du D2 (`mobileBarrelOrigin`, `trailerGunPivot`), enveloppes du
-tracteur et de la remorque (`sweptVehicle`), armes du H2 (`heliWeaponOrigin`).
+pour que la physique parte des pièces dessinées. Chaque élément lit ses propres points, dans
+son dossier : canon du T3 (`tankBarrelOrigin`), canon du D2 et enveloppes du tracteur et de la
+remorque (`flakBarrelOrigin`, `D2_HULL`, que `sweptVehicle` reçoit par la partie
+`articulated` de la recette), armes du H2 (`heliWeaponOrigin`).
 
 Pièces articulées :
 

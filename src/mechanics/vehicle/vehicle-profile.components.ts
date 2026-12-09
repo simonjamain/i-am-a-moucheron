@@ -4,6 +4,7 @@ import type { ShopOffer } from '../shop/shop.components.ts';
 import type { Magazine } from '../magazine/magazine.components.ts';
 import type { VehicleGunsSpec } from '../machine-gun/vehicle-guns.components.ts';
 import type { HeavyGunSpec } from '../heavy-gun/heavy-gun.components.ts';
+import type { ArticulatedHull } from '../heavy-gun/vehicle-hull.rules.ts';
 import type { MaterialId } from '../projectile/materials.rules.ts';
 import type { CrewPaperwork } from '../paperwork/paperwork.components.ts';
 import type { Livery } from './livery.components.ts';
@@ -52,8 +53,8 @@ export interface VehicleProfile {
   gear: number;
   /** Rolls on the floor instead of flying, on this chassis (src/mechanics/wheels/). */
   wheels?: WheelsSpec;
-  /** Tractor + trailer (trailerAngle in motion). */
-  articulated?: boolean;
+  /** Tractor + trailer (trailerAngle in motion): the hitch and their hulls. */
+  articulated?: ArticulatedHull;
   /** Flies on wings, with these settings (src/mechanics/flight/). */
   flight?: FlightSpec;
   /** Flies on a rotor (collective, rotorPower), on this airframe (src/mechanics/rotor/). */

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sweptVehicle } from './mobile-flak.rules.ts';
+import { sweptVehicle } from './vehicle-hull.rules.ts';
+import { VEHICLE_PROFILES } from '../../catalog/vehicles.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 
 const identity = [0, 0, 0, 1];
@@ -12,7 +13,7 @@ const verticalShot = (z) => [
 
 test('a shot through the trailer of an articulated vehicle hits it, following the hitch', () => {
   const truck = (trailerAngle) => ({
-    type: 'flaktruck',
+    hull: VEHICLE_PROFILES.flaktruck,
     state: { p: [0, 0, 0], q: identity, trailerAngle },
   });
   const [start, end] = verticalShot(3.5);
@@ -21,7 +22,7 @@ test('a shot through the trailer of an articulated vehicle hits it, following th
 });
 
 test('a rigid vehicle is one box', () => {
-  const plane = { type: 'fighter', state: { p: [0, 0, 0], q: identity } };
+  const plane = { hull: VEHICLE_PROFILES.fighter, state: { p: [0, 0, 0], q: identity } };
   const [start, end] = verticalShot(0);
   assert.notEqual(sweptVehicle(start, end, plane), null);
   const [farStart, farEnd] = verticalShot(40);

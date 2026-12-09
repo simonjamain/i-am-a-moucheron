@@ -1,6 +1,7 @@
 import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
-import { HELI, heliWeaponOrigin } from '../../../mechanics/rotor/helicopter.rules.ts';
+import { HELI } from '../../../mechanics/rotor/helicopter.rules.ts';
+import { heliWeaponOrigin } from './helicopter-weapons.rules.ts';
 import { machineGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
