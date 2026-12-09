@@ -106,7 +106,7 @@ export function createDebugViews(ctx: DebugViewsContext) {
     sentryRange: SENTRY.range,
   });
   const physicsOverlay = new PhysicsOverlay(ctx.THREE, ctx.scene);
-  // The enemies' hit volumes ("Volumes" view), drawn from their Rapier world.
+  // The enemies' hit volumes ("Volumes" view), drawn from their physics world.
   const hitVolumesOverlay = new PhysicsOverlay(ctx.THREE, ctx.scene);
   const views: Record<View, boolean> = { volumes: false, physics: false };
   for (const [view, buttonId] of Object.entries(VIEW_BUTTONS) as [View, string][]) {

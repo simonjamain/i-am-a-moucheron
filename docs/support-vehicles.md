@@ -5,7 +5,7 @@ Référence de l'hélicoptère d'attaque au sol (`helicopter`, H2) et de l'anti-
 flotte (achat, postes, destruction, ravitaillement) : [flotte](scale-fleet-weapons.md) ;
 projectiles : [projectiles](projectiles.md) ; modèles : [catalogue des modèles](models.md#véhicules) ;
 physique : [vol des hélicoptères](heli-physics.md) et
-[camion DCA sur Rapier](physics-engine.md).
+[camion DCA sur Havok](physics-engine.md).
 
 | Véhicule | Prix | Postes             |  Coque | Vitesse max (m/s de référence) | Carburant               |
 | -------- | ---: | ------------------ | -----: | -----------------------------: | ----------------------- |
@@ -19,7 +19,7 @@ qu'en vol, quelle que soit la poussée demandée (`burnFuel`, `src/mechanics/mag
 ## H2 : pilotage
 
 Le pilote commande une assiette et une vitesse verticale ; le modèle est un pilotage
-assisté de jeu sur un corps Rapier (`src/mechanics/rotor/helicopter.physics.ts`), pas une simulation de rotor.
+assisté de jeu sur un corps Havok (`src/mechanics/rotor/helicopter.physics.ts`), pas une simulation de rotor.
 
 | Touches              | Commande                           |
 | -------------------- | ---------------------------------- |
@@ -74,7 +74,7 @@ assisté de jeu sur un corps Rapier (`src/mechanics/rotor/helicopter.physics.ts`
 ## DCA mobile D2
 
 Le conducteur conduit sans arme ; le tireur sert un canon unique, utilisable en
-roulant. Tracteur 6×4 et remorque sont deux corps Rapier attelés
+roulant. Tracteur 6×4 et remorque sont deux corps Havok attelés
 (`src/elements/vehicles/flak-truck/flak-truck.physics.ts`) ; le jeu accepte un angle de remorque borné par
 `TRAILER_LIMITS` (`src/mechanics/vehicle/trailer.rules.ts`). Azimut libre, élévation de +5° à +90° par rapport au
 châssis (`flakPitchAllowed`).
@@ -107,7 +107,7 @@ Le Flak lourd fixe utilise la même fusée de proximité
 ## Vérifier
 
 - `src/mechanics/rotor/helicopter.physics.test.mjs`, `src/elements/vehicles/flak-truck/flak-truck.physics.test.mjs` : corps
-  Rapier de l'hélicoptère et du camion (échelle, essieux, attelage, murs, chutes).
+  Havok de l'hélicoptère et du camion (échelle, essieux, attelage, murs, chutes).
 - `src/mechanics/supply-point/paid-service.rules.test.mjs` : réserves et recharge payées.
 
 Le ressenti du pilotage à deux et le rendu WebGL restent à juger en partie réelle.

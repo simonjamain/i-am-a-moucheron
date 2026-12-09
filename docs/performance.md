@@ -40,9 +40,9 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
 
 ## Client : tirs et collisions
 
-- **Volumes de tir des insectes** : `InsectHitboxes` replace un collider Rapier par insecte
+- **Volumes de tir des insectes** : `InsectHitboxes` replace un collider Havok par insecte
   vivant à chaque image, que l'on tire ou non : coût constant, puis un rayon de quelques µs
-  quelle que soit la nuée ([insectes et Rapier](insects-rapier.md)).
+  quelle que soit la nuée ([insectes et physique](insects-physics.md)).
 - **Cibles solides** : `solidTarget` / `nearestSolidHit` préparent une fois par
   image, à la demande de `stepProjectiles`, les matrices, maillages solides et
   la boîte monde (agrandie de 30 % pour la pose animée) de chaque véhicule et

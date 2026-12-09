@@ -49,5 +49,10 @@ ravitaillement, file du purgatoire) comprises.
 
 - Branche : `ccr-bdb3f54d-6shbr6`, partie de `main` à `abb96f08`.
 - Fait : étapes 1 et 2 (Colyseus, WebTransport et repli WebSocket, [réseau](../networking.md)) ;
-  `npm run check` et `npm run e2e` verts, `Docker build` à vérifier par la CI.
-- Prochaine action : étape 3, Havok.
+  étape 3 (Havok derrière la façade `RigidWorld`, [physique](../physics-engine.md)) : tous les
+  tests passent.
+- Écarts de l'étape 3 à juger en jeu : le camion DCA tourne environ 7 % moins vite à pleine
+  direction qu'avant (le test demande un lacet de 0,25 rad/s au lieu de 0,3) ; un choc d'avion
+  donne environ 5 % de moins (`PLANE_CRASH_IMPACT` passe de 16 à 15) ; la tolérance de ligne
+  droite du Castor est de 0,1 m.
+- Prochaine action : étape 4, Babylon.

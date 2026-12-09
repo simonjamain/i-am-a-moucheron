@@ -1,4 +1,4 @@
-// The vehicles nobody drives, in the room's ECS world (docs/ecs.md), with a Rapier world and the
+// The vehicles nobody drives, in the room's ECS world (docs/ecs.md), with a physics world and the
 // decor, for every type (ground vehicles and aircraft). `sync` the hosted vehicles, `step` to
 // now, and read back the vehicles that moved. A vehicle is one entity of the room for its whole
 // life (src/mechanics/vehicle/server/room-vehicles.entities.ts): being hosted (`Hosted`) only gives it a rig,
@@ -35,12 +35,13 @@ import {
 } from '../vehicle-physics.system.ts';
 import { VehicleId, entityOfVehicle, vehicleEntity } from './room-vehicles.entities.ts';
 import { vehicleSteps } from '../vehicle-steps.system.ts';
-import type { PhysicsWorld, Rapier, Solid } from '../../../engine/physics/physics-world.ts';
-import type { RigidBody } from '@dimforge/rapier3d-compat';
+import type { PhysicsWorld, Solid } from '../../../engine/physics/physics-world.ts';
+import type { Havok } from '../../../engine/physics/havok.ts';
+import type { RigidBody } from '../../../engine/physics/rigid-world.ts';
 
 /**
  * A vehicle the room's physics simulates while nobody drives it: born so, or left by its pilot.
- * It gets its rig at the host's next step (once Rapier has loaded), the server's.
+ * It gets its rig at the host's next step (once Havok has loaded), the server's.
  */
 export const Hosted = defineTag('Hosted');
 
@@ -96,14 +97,14 @@ export class EcsVehicleHost {
 
   /** `world` is the room's world; without one the host has a world of its own. */
   constructor(
-    RAPIER: Rapier,
+    havok: Havok,
     decor: Parameters<PhysicsWorld['useDecor']>[0],
     solids: readonly Solid[],
     world?: GameWorld,
   ) {
     this.ownsWorld = !world;
     this.world = world ?? createGameWorld(CAPACITY);
-    this.physics = usePhysics(this.world, RAPIER, solids, decor);
+    this.physics = usePhysics(this.world, havok, solids, decor);
   }
 
   get size(): number {
@@ -167,7 +168,7 @@ export class EcsVehicleHost {
       this.schedule.run(this.world, STEP, this.side);
       if (!worldStepped(this.world)) break;
     }
-    // The poses are read once per call, not at every step (Rapier calls are the cost).
+    // The poses are read once per call, not at every step (Havok calls are the cost).
     syncPoses(this.world, STEP, this.side);
     const updates: HostUpdate[] = [];
     for (const slot of slots(this.world, [Hosted, Rig])) {
@@ -182,7 +183,7 @@ export class EcsVehicleHost {
     return updates;
   }
 
-  /** The rigs leave with the Rapier world; the vehicles stay hosted, rigged again by a new host. */
+  /** The rigs leave with the physics world; the vehicles stay hosted, rigged again by a new host. */
   dispose(): void {
     for (const slot of [...slots(this.world, [Hosted])]) unrigVehicle(this.world, slot);
     this.physics.dispose();

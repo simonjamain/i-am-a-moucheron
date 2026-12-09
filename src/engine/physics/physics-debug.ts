@@ -1,6 +1,7 @@
 import type * as THREE from 'three/webgpu';
-import type { DynamicRayCastVehicleController, RigidBody, World } from '@dimforge/rapier3d-compat';
-import { rotate, toWorld } from './physics-world.ts';
+import type { RigidBody } from './rigid-world.ts';
+import type { RaycastVehicle } from './raycast-vehicle.ts';
+import { toWorld } from './physics-world.ts';
 import type { Three } from '../../common/types.ts';
 
 // Display of the physics engine (debug view, independent of the room's debug mode): the
@@ -40,19 +41,11 @@ export function cross(sink: DebugSink, centre: Point, size: number, color: numbe
   }
 }
 
-/** The colliders attached to the given bodies, from the engine's own debug renderer. */
-export function drawColliders(world: World, bodies: readonly RigidBody[], sink: DebugSink): void {
-  const mine = new Set(bodies.map((body) => body.handle));
-  const buffers = world.debugRender(undefined, (collider) => {
-    const parent = collider.parent();
-    return !!parent && mine.has(parent.handle);
-  });
-  const vertices = buffers.vertices;
-  for (let offset = 0; offset + 5 < vertices.length; offset += 6)
-    sink(
-      [vertices[offset], vertices[offset + 1], vertices[offset + 2]],
-      [vertices[offset + 3], vertices[offset + 4], vertices[offset + 5]],
-      DEBUG_COLORS.collider,
+/** The edges of the given bodies' colliders, from the engine's own debug geometry. */
+export function drawColliders(bodies: readonly RigidBody[], sink: DebugSink): void {
+  for (const body of bodies)
+    body.edges((from, to) =>
+      sink([from.x, from.y, from.z], [to.x, to.y, to.z], DEBUG_COLORS.collider),
     );
 }
 
@@ -99,46 +92,34 @@ export function arrow(
  * (green), the travel beyond it (amber), the length it has now (red, ending at the
  * contact point) and the spring force.
  */
-export function drawWheels(
-  controller: DynamicRayCastVehicleController,
-  body: RigidBody,
-  sink: DebugSink,
-  weight: number,
-): void {
-  const rotation = body.rotation(),
-    position = body.translation();
-  for (let wheel = 0; wheel < controller.numWheels(); wheel++) {
-    const connection = controller.wheelChassisConnectionPointCs(wheel),
-      wheelDirection = controller.wheelDirectionCs(wheel);
-    if (!connection || !wheelDirection) continue;
-    const offset = rotate(rotation, connection),
-      direction = rotate(rotation, wheelDirection),
-      origin = [position.x + offset.x, position.y + offset.y, position.z + offset.z];
-    const rest = controller.wheelSuspensionRestLength(wheel) ?? 0,
-      travel = controller.wheelMaxSuspensionTravel(wheel) ?? 0,
-      now = controller.wheelSuspensionLength(wheel) ?? rest;
+export function drawWheels(vehicle: RaycastVehicle, sink: DebugSink, weight: number): void {
+  const body = vehicle.chassis;
+  for (const wheel of vehicle.wheels) {
+    const origin = [wheel.hardPoint.x, wheel.hardPoint.y, wheel.hardPoint.z],
+      direction = wheel.worldDirection;
     const at = (length: number): number[] => [
-      origin[0] + direction.x * length,
-      origin[1] + direction.y * length,
-      origin[2] + direction.z * length,
+      origin[0]! + direction.x * length,
+      origin[1]! + direction.y * length,
+      origin[2]! + direction.z * length,
     ];
-    sink(origin, at(rest), DEBUG_COLORS.rest);
-    sink(at(rest), at(rest + travel), DEBUG_COLORS.travel);
+    sink(origin, at(wheel.restLength), DEBUG_COLORS.rest);
+    sink(at(wheel.restLength), at(wheel.restLength + wheel.maxTravel), DEBUG_COLORS.travel);
     cross(sink, origin, 0.04, DEBUG_COLORS.contact);
-    if (controller.wheelIsInContact(wheel)) {
-      sink(origin, at(now), DEBUG_COLORS.compressed);
-      cross(sink, at(now), 0.05, DEBUG_COLORS.contact);
-      const force = controller.wheelSuspensionForce(wheel) ?? 0;
+    if (wheel.inContact) {
+      const now = at(wheel.suspensionLength),
+        force = wheel.suspensionForce;
+      sink(origin, now, DEBUG_COLORS.compressed);
+      cross(sink, now, 0.05, DEBUG_COLORS.contact);
       arrow(
         sink,
-        at(now),
+        now,
         [-direction.x * force, -direction.y * force, -direction.z * force],
         1 / weight,
         DEBUG_COLORS.load,
       );
     }
   }
-  const centre = body.worldCom();
+  const centre = body.centreOfMass();
   cross(sink, [centre.x, centre.y, centre.z], 0.06, DEBUG_COLORS.centre);
 }
 

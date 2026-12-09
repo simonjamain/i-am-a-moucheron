@@ -5,7 +5,7 @@
 import type * as THREE from 'three/webgpu';
 import { blastDamage } from '../heavy-gun/blast.rules.ts';
 import { InsectHitboxes } from '../insect-hits/insect-hitboxes.rules.ts';
-import type { Rapier } from '../../engine/physics/physics-world.ts';
+import type { Havok } from '../../engine/physics/havok.ts';
 import type { Three } from '../../common/types.ts';
 
 export type Vec3 = readonly [number, number, number];
@@ -22,7 +22,7 @@ export interface SkyTarget {
 export type SkyHit = [SkyTarget['kind'], SkyTarget['key'], number];
 
 /**
- * The targets of Saint Pierre's sky as volumes in a Rapier world (spheres, one per target,
+ * The targets of Saint Pierre's sky as volumes in a rigid world (spheres, one per target,
  * moved onto the targets each frame): shots read them with a ray, blasts with a radius.
  */
 export class SkyTargets {
@@ -31,9 +31,9 @@ export class SkyTargets {
   private byKey = new Map<string, SkyTarget>();
   private THREE: Three;
 
-  constructor(THREE: Three, RAPIER: Rapier) {
+  constructor(THREE: Three, havok: Havok) {
     this.THREE = THREE;
-    this.boxes = new InsectHitboxes(THREE, RAPIER);
+    this.boxes = new InsectHitboxes(THREE, havok);
   }
 
   /** Brings the volumes in line with the targets of this frame. */

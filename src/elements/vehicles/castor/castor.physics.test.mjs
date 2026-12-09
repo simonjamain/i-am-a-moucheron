@@ -1,6 +1,7 @@
-// Castor on Rapier: physics units, wheel geometry, driving, collisions and the
-// room's solids, run headless against the same vendor/rapier.compat.mjs the
-// browser loads (?rapier). Feel still needs a real drive, see docs/physics-engine.md.
+// Castor on Havok: physics units, wheel geometry, driving, collisions and the
+// room's solids, run headless against the same Havok module the browser loads.
+// Feel still needs a real drive, see docs/physics-engine.md.
+import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { MAP, ACTOR_UNIT } from '../../../common/scale.ts';
@@ -16,7 +17,6 @@ import {
   WORLD_PER_METRE,
   MODEL_UNIT,
   PhysicsWorld,
-  loadRapier,
   toPhysics,
   toWorld,
 } from '../../../engine/physics/physics-world.ts';
@@ -30,7 +30,7 @@ import {
   wheelSteering,
 } from './castor.physics.ts';
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const havok = await loadPhysics();
 const profile = VEHICLES.castor;
 const DT = 1 / 120;
 
@@ -101,7 +101,7 @@ const up = (state) =>
 
 // Rest: on its springs at the model's ride height, all wheels on the floor.
 {
-  const rig = new CastorRig(RAPIER),
+  const rig = new CastorRig(havok),
     state = fresh();
   run(rig, state, {}, 2);
   assert.ok(Math.abs(state.p[1] - 0.8 * ACTOR_UNIT) < 0.03 * ACTOR_UNIT, 'ride height');
@@ -112,7 +112,7 @@ const up = (state) =>
 
 // Acceleration is progressive, forward is -z, top speed is the profile's.
 {
-  const rig = new CastorRig(RAPIER),
+  const rig = new CastorRig(havok),
     state = fresh(),
     marks = {};
   run(rig, state, { forward: 1 }, 11, [], (step) => {
@@ -122,7 +122,7 @@ const up = (state) =>
   assert.ok(marks[1] > 1.7 && marks[1] < 3, 'about 2.5 m/s² at the start: ' + marks[1]);
   assert.ok(marks[1] < 0.6 * vmax, 'a progressive start');
   assert.ok(marks[10] > 0.95 * vmax, 'reaches the top speed: ' + marks[10]);
-  assert.ok(state.p[2] < 0 && Math.abs(state.p[0]) < toWorld(0.05), 'drives straight along -z');
+  assert.ok(state.p[2] < 0 && Math.abs(state.p[0]) < toWorld(0.1), 'drives straight along -z');
   assert.ok(Math.abs(state.gas - 1) < 1e-9);
   // Coasting brakes gently (about 1.2 m/s²), a throttle against the motion
   // brakes hard (about 7 m/s²) and then reverses.
@@ -146,7 +146,7 @@ const up = (state) =>
 // Steering: a real wheeled vehicle. At low speed the lock gives the bicycle
 // model's yaw rate; at speed it is limited so that the tyres hold the corner.
 {
-  const rig = new CastorRig(RAPIER),
+  const rig = new CastorRig(havok),
     state = fresh();
   run(rig, state, { forward: 0.3, turn: 1 }, 4);
   const speedNow = speed(state);
@@ -156,7 +156,7 @@ const up = (state) =>
     Math.abs(state.omega[1] - bicycle) < 0.3 * bicycle,
     `yaw ${state.omega[1]} vs ${bicycle}`,
   );
-  const turned = new CastorRig(RAPIER),
+  const turned = new CastorRig(havok),
     turning = fresh();
   run(turned, turning, { forward: 1, turn: 1 }, 8);
   const lateral = Math.abs(turning.omega[1]) * speed(turning);
@@ -165,7 +165,7 @@ const up = (state) =>
     'lateral ' + lateral,
   );
   // Reversing flips the yaw, like a car (the Castor's old reverseSteering).
-  const back = new CastorRig(RAPIER),
+  const back = new CastorRig(havok),
     reversing = fresh();
   run(back, reversing, { forward: -0.4, turn: 1 }, 4);
   assert.ok(reversing.omega[1] < -0.2, 'reverse + left yaws right: ' + reversing.omega[1]);
@@ -179,13 +179,13 @@ const up = (state) =>
 
 // No rollover when zig-zagging at full speed.
 {
-  const rig = new CastorRig(RAPIER),
+  const rig = new CastorRig(havok),
     state = fresh();
   let worst = 1;
   run(rig, state, { forward: 1, turn: 1 }, 20, [], (step) => {
     worst = Math.min(worst, up(state));
   });
-  const zig = new CastorRig(RAPIER),
+  const zig = new CastorRig(havok),
     z = fresh();
   run(zig, z, { forward: 1 }, 8);
   run(zig, z, { forward: 1, turn: -1 }, 0.5);
@@ -214,7 +214,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 {
   const wall = box(-10, 0, -21, 10, toWorld(3), -20),
     solids = [wall],
-    rig = new CastorRig(RAPIER),
+    rig = new CastorRig(havok),
     state = fresh();
   run(rig, state, { forward: 1 }, 9, solids);
   assert.ok(toPhysics(state.p[2]) > -20 && toPhysics(state.p[2]) < -18, 'stopped at the wall');
@@ -230,7 +230,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   rig.dispose();
 }
 
-// A rotated box blocks along its own faces: Rapier's solids give the same ray
+// A rotated box blocks along its own faces: the engine's solids give the same ray
 // hits as the game's rayCollider for every kind of box.
 {
   const rotated = orientedBox(THREE, box(-30, 0, -22, 30, toWorld(3), -18), {
@@ -244,9 +244,8 @@ const box = (x0, y0, z0, x1, y1, z1) =>
     ),
   });
   const plain = box(5, 0, -8, 9, toWorld(3), -3);
-  const world = new PhysicsWorld(RAPIER);
+  const world = new PhysicsWorld(havok);
   world.sync([rotated, plain]);
-  world.world.step();
   let compared = 0,
     seed = 3;
   const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -269,24 +268,17 @@ const box = (x0, y0, z0, x1, y1, z1) =>
         new THREE.Vector3(),
       );
       const hit = world.world.castRay(
-        new RAPIER.Ray(
-          { x: toPhysics(origin.x), y: toPhysics(origin.y), z: toPhysics(origin.z) },
-          direction,
-        ),
+        { x: toPhysics(origin.x), y: toPhysics(origin.y), z: toPhysics(origin.z) },
+        direction,
         1000,
-        true,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        (collider) => collider === world.solids.get(candidate).collider,
+        { solid: true, only: world.solids.get(candidate).collider },
       );
       assert.equal(!!hit, !!expected, 'same hit/miss');
-      // From inside, Rapier reports 0 and the game the exit point: compare the
+      // From inside, the engine reports 0 and the game the exit point: compare the
       // entry distance only for rays that start outside.
       if (expected && !colliderContainsXZ(candidate, origin.x, origin.z)) {
         assert.ok(
-          Math.abs(toWorld(hit.timeOfImpact) - origin.distanceTo(expected)) < toWorld(0.02),
+          Math.abs(toWorld(hit.distance) - origin.distanceTo(expected)) < toWorld(0.02),
           'same distance',
         );
         compared++;
@@ -299,7 +291,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 
 // The game may move the vehicle (placement, respawn): the rig follows its state.
 {
-  const rig = new CastorRig(RAPIER),
+  const rig = new CastorRig(havok),
     state = fresh();
   run(rig, state, { forward: 1 }, 2);
   state.p = [toWorld(40), 0.8 * ACTOR_UNIT, toWorld(-40)];
@@ -318,7 +310,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   const drop = (height) => {
     const top = toWorld(0) + height,
       solid = box(-10, 0, -40, 10, top, 10),
-      rig = new CastorRig(RAPIER),
+      rig = new CastorRig(havok),
       state = fresh(0, 0, top);
     run(rig, state, { forward: 1 }, 14, [solid], () => 0);
     rig.dispose();

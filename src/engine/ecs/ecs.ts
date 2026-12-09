@@ -88,7 +88,7 @@ export class Field {
   }
 }
 
-/** A reference outside the arrays (a Rapier rig, a mesh): kept by slot, never serialized. */
+/** A reference outside the arrays (a physics rig, a mesh): kept by slot, never serialized. */
 export class Refs<T> {
   readonly array: (T | undefined)[] = [];
   get(entity: Entity): T | undefined {

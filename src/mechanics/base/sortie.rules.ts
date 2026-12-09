@@ -107,7 +107,7 @@ const walkerShape = (radius: number): WalkerShape => ({
 // office deck by default, Saint Pierre's cloud). Heights are world heights of the
 // same person everywhere (ACTOR_UNIT); only the arena's planar axes come from the
 // frame. Ownership stays on the client. Collisions with the room (floor, walls, props,
-// steps) are Rapier's character controller (walker-world.ts); gravity, the jump and the
+// steps) are the character mover (walker-world.ts); gravity, the jump and the
 // parachute are walker-fall.rules.ts (src/mechanics/walking/).
 export function stepWalker(
   body: Walker,
@@ -162,7 +162,7 @@ export function stepWalker(
   const lostX = delta.x - (moved.x - from.x),
     lostZ = delta.z - (moved.z - from.z),
     lost = Math.hypot(lostX, lostZ);
-  // Rapier's float noise is not a wall: only a real part of the movement counts.
+  // The engine's float noise is not a wall: only a real part of the movement counts.
   if (lost > 0.02 * Math.hypot(delta.x, delta.z)) {
     const nx = lostX / lost,
       nz = lostZ / lost,

@@ -11,7 +11,7 @@ import { ROD } from './office-props.rules.ts';
 import { DecorCollision, solidTriangles } from './office-collision.physics.ts';
 import { MODEL_DATA } from './office-pack.data.ts';
 import type * as THREE from 'three/webgpu';
-import type { Rapier } from '../../engine/physics/physics-world.ts';
+import type { Havok } from '../../engine/physics/havok.ts';
 import type { StationGraphics } from '../../mechanics/base/sortie.rules.ts';
 import type { Three } from '../../common/types.ts';
 /** A layout box collider; `decor` marks a pack prop's box (rays use its triangles). */
@@ -121,8 +121,8 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cylinder }
     } else hole.position.set(x, 0, -halfDepth + face);
     root.add(hole);
   }
-  // Triangle colliders of the props, in a Rapier world of the decor
-  // (office-collision.physics.ts), built once Rapier is loaded. Used by the debug view for
+  // Triangle colliders of the props, in a rigid world of the decor
+  // (office-collision.physics.ts), built once the physics engine is loaded. Used by the debug view for
   // now: the box colliders above remain the game's solids.
   let decor: DecorCollision | null = null,
     decorWire: Float32Array[] = [];
@@ -136,9 +136,9 @@ export function createOffice(THREE: Three, scene: THREE.Scene, { box, cylinder }
     get decorWire() {
       return decorWire;
     },
-    buildDecor(RAPIER: Rapier | null | undefined) {
-      if (decor || !RAPIER) return decor;
-      decor = new DecorCollision(RAPIER, MODEL_DATA, layout.props);
+    buildDecor(havok: Havok | null | undefined) {
+      if (decor || !havok) return decor;
+      decor = new DecorCollision(havok, MODEL_DATA, layout.props);
       decorWire = decor.solids.map((solid) => solidTriangles(MODEL_DATA, solid));
       return decor;
     },

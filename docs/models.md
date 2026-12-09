@@ -268,7 +268,7 @@ et écrivent `src/elements/creatures/<espèce>/client/<espèce>.data.ts` ; la po
 `<espèce>.view.ts`, à côté. Les zones
 de tir sont des ellipsoïdes du corps sans pattes ni ailes (sphère pour le scarabée),
 partagées entre proxys instanciés et rigs ; les tirs les testent sous forme de capsules
-(sphères pour le moucheron), dans Rapier (`src/mechanics/insect-hits/insect-hitboxes.rules.ts`). Le facteur d'espèce
+(sphères pour le moucheron), dans Havok (`src/mechanics/insect-hits/insect-hitboxes.rules.ts`). Le facteur d'espèce
 de `src/common/scale.ts` fixe ensuite la taille au bureau.
 
 ### Corrections de rig à l'import

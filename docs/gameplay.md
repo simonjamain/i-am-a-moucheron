@@ -213,7 +213,7 @@ celle du [bestiaire](enemy-bestiary.md). Sucre et ruban gardent leurs pauses.
 
 ## Castor et Castor volant
 
-**Castor** : camion à six roues sur [physique Rapier](physics-engine.md), MG légère,
+**Castor** : camion à six roues sur [physique Havok](physics-engine.md), MG légère,
 soutien 50 cm. **V** bascule la vue de dessus (`src/mechanics/builder/client/top-view.view.ts`) : nord en
 haut, viseur au sol à la souris pour construire et tirer, molette pour la hauteur.
 Les roues suivent la vitesse du sol de leur côté (`src/mechanics/wheels/wheel-kinematics.rules.ts`). Modèle :

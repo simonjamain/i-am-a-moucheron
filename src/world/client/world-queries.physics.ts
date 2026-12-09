@@ -1,6 +1,7 @@
 // The world's solids for queries, shared by the office and the purgatory: rays, people
-// walking, the camera's clearance, the insects' hit volumes. Each is a Rapier world refreshed
+// walking, the camera's clearance, the insects' hit volumes. Each is a physics world refreshed
 // once a frame and whenever the list of solids changes length.
+import type { Havok } from '../../engine/physics/havok.ts';
 import * as THREE from 'three/webgpu';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { WalkerWorld } from '../../engine/physics/walker-world.ts';
@@ -18,14 +19,14 @@ type Decor =
 
 /** What the queries read from the game (src/app/client/client.ts passes `game`). */
 export interface WorldQueriesContext {
-  readonly rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  readonly havok: Havok | null;
   /** The frame being drawn: the query worlds are refreshed once per frame. */
   readonly frameIndex: number;
   readonly office: { readonly decor: Decor };
   readonly camera: THREE.PerspectiveCamera;
 }
 
-/** A Rapier world kept in step with `solids` and the office's decor. */
+/** A physics world kept in step with `solids` and the office's decor. */
 function refreshed<World extends SolidQuery | WalkerWorld>(
   ctx: WorldQueriesContext,
   solids: Solids,
@@ -37,7 +38,7 @@ function refreshed<World extends SolidQuery | WalkerWorld>(
   return (): World => {
     world ??= make();
     if (syncedFrame !== ctx.frameIndex || syncedSize !== solids.length) {
-      world.sync(solids, ctx.office.decor);
+      world.sync(solids, ctx.office.decor ?? undefined);
       syncedFrame = ctx.frameIndex;
       syncedSize = solids.length;
     }
@@ -50,18 +51,18 @@ function refreshed<World extends SolidQuery | WalkerWorld>(
  * and the props' real triangles (office.decor, see office-collision.physics.ts).
  */
 export function createWorldQueries(ctx: WorldQueriesContext, solids: Solids) {
-  const solidWorld = refreshed(ctx, solids, () => new SolidQuery(ctx.rapier!));
-  /** Nearest solid along a ray, for shots and sights; null before Rapier is loaded. */
-  const solidQuery = (): SolidQuery | null => (ctx.rapier ? solidWorld() : null);
-  /** Where people walk: Rapier's character controller (walker-world.ts). */
-  const walkers = refreshed(ctx, solids, () => new WalkerWorld(ctx.rapier!));
+  const solidWorld = refreshed(ctx, solids, () => new SolidQuery(ctx.havok!));
+  /** Nearest solid along a ray, for shots and sights; null before the physics engine is loaded. */
+  const solidQuery = (): SolidQuery | null => (ctx.havok ? solidWorld() : null);
+  /** Where people walk: the character mover (walker-world.ts). */
+  const walkers = refreshed(ctx, solids, () => new WalkerWorld(ctx.havok!));
   let insectHitboxes: InsectHitboxes | null = null;
   /**
    * The insects' hit volumes (sphere for a midge, capsule for the others), moved onto their
    * models every frame (insect-hitboxes.rules.ts); only shots look at them.
    */
   function insectBoxes(): InsectHitboxes | null {
-    if (!insectHitboxes && ctx.rapier) insectHitboxes = new InsectHitboxes(THREE, ctx.rapier);
+    if (!insectHitboxes && ctx.havok) insectHitboxes = new InsectHitboxes(THREE, ctx.havok);
     return insectHitboxes;
   }
   const rayOrigin = [0, 0, 0],

@@ -1,6 +1,7 @@
 import type { VehicleProfile } from '../vehicle/vehicle-profile.components.ts';
 import { scale } from '../../engine/vector.ts';
-import type { Collider, RigidBody } from '@dimforge/rapier3d-compat';
+import type { Collider, RigidBody } from '../../engine/physics/rigid-world.ts';
+import type { Havok } from '../../engine/physics/havok.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import {
   DEBUG_COLORS,
@@ -13,21 +14,22 @@ import {
 import {
   GRAVITY,
   PhysicsWorld,
+  toPhysics,
+  toWorld,
+  type Solid,
+} from '../../engine/physics/physics-world.ts';
+import {
   axisRotation,
   composeRotations,
   inverseRotation,
   rotate,
-  toPhysics,
-  toWorld,
-  type Rapier,
   type Rotation,
-  type Solid,
-} from '../../engine/physics/physics-world.ts';
+} from '../../engine/physics/rotation.ts';
 import { MODEL_TO_REFERENCE, REFERENCE_METRE } from '../flight/plane.physics.ts';
 import type { PlaneState } from '../flight/plane.physics.ts';
 import { clamp } from '../../engine/clamp.ts';
 
-// A helicopter as a Rapier rigid body, flown with forces. The "instructor" piloting of the old
+// A helicopter as a rigid body (rigid-world.ts), flown with forces. The "instructor" piloting of the old
 // step is kept (the mouse gives the attitude, at most 45°; the collective gives a vertical
 // speed; neutral hovers), but it now acts on a real body: the rotor pushes along the body's
 // up axis (so tilting accelerates), drag against the world-horizontal speed sets the top
@@ -153,49 +155,49 @@ export class HeliRig implements DebugRig {
   /** Fastest closing speed of a gear spring since the last `impact()` (reference m/s). */
   private touchdown = 0;
 
-  constructor(RAPIER: Rapier, type = 'helicopter', physics?: PhysicsWorld, canSleep = false) {
+  constructor(havok: Havok, type = 'helicopter', physics?: PhysicsWorld, canSleep = false) {
     const spec = heliSpec(type);
     this.spec = spec;
     this.compression = spec.gears.map(() => 0);
-    this.physics = physics ?? new PhysicsWorld(RAPIER, { gravity: GRAVITY * REFERENCE_METRE });
+    this.physics = physics ?? new PhysicsWorld(havok, { gravity: GRAVITY * REFERENCE_METRE });
     const mass = spec.mass,
       { span, length, height } = spec.size;
-    this.body = this.physics.world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(0, 3 * REFERENCE_METRE, 0)
-        .setCanSleep(canSleep)
-        .setGravityScale((GRAVITY * REFERENCE_METRE) / this.physics.gravity)
-        .setCcdEnabled(true)
-        .setAdditionalMassProperties(
-          mass,
-          {
-            x: spec.com[0] * REFERENCE_METRE,
-            y: spec.com[1] * REFERENCE_METRE,
-            z: spec.com[2] * REFERENCE_METRE,
-          },
-          {
-            x:
-              (mass * (height * height + length * length) * REFERENCE_METRE * REFERENCE_METRE) / 12,
-            y: (mass * (span * span + length * length) * REFERENCE_METRE * REFERENCE_METRE) / 12,
-            z: (mass * (span * span + height * height) * REFERENCE_METRE * REFERENCE_METRE) / 12,
-          },
-          { x: 0, y: 0, z: 0, w: 1 },
-        ),
-    );
+    this.body = this.physics.world.createBody({
+      position: { x: 0, y: 3 * REFERENCE_METRE, z: 0 },
+      canSleep,
+      gravityFactor: (GRAVITY * REFERENCE_METRE) / this.physics.gravity,
+      reportsImpacts: true,
+      mass: {
+        mass,
+        centre: {
+          x: spec.com[0] * REFERENCE_METRE,
+          y: spec.com[1] * REFERENCE_METRE,
+          z: spec.com[2] * REFERENCE_METRE,
+        },
+        inertia: {
+          x: (mass * (height * height + length * length) * REFERENCE_METRE * REFERENCE_METRE) / 12,
+          y: (mass * (span * span + length * length) * REFERENCE_METRE * REFERENCE_METRE) / 12,
+          z: (mass * (span * span + height * height) * REFERENCE_METRE * REFERENCE_METRE) / 12,
+        },
+      },
+    });
+    const at = (point: readonly number[]) => ({
+      x: point[0]! * REFERENCE_METRE,
+      y: point[1]! * REFERENCE_METRE,
+      z: point[2]! * REFERENCE_METRE,
+    });
     for (const part of spec.parts)
       this.colliders.push(
         this.physics.world.createCollider(
-          RAPIER.ColliderDesc.cuboid(
-            ...(scale(part.half, REFERENCE_METRE) as [number, number, number]),
-          )
-            .setTranslation(
-              part.at[0] * REFERENCE_METRE,
-              part.at[1] * REFERENCE_METRE,
-              part.at[2] * REFERENCE_METRE,
-            )
-            .setDensity(0)
-            .setFriction(0.5)
-            .setRestitution(0.05),
+          {
+            shape: {
+              kind: 'box',
+              half: scale(part.half, REFERENCE_METRE) as [number, number, number],
+            },
+            position: at(part.at),
+            friction: 0.5,
+            restitution: 0.05,
+          },
           this.body,
         ),
       );
@@ -203,15 +205,15 @@ export class HeliRig implements DebugRig {
     for (const disc of spec.discs)
       this.colliders.push(
         this.physics.world.createCollider(
-          RAPIER.ColliderDesc.cylinder(0.03 * REFERENCE_METRE, disc.radius * REFERENCE_METRE)
-            .setTranslation(
-              disc.at[0] * REFERENCE_METRE,
-              disc.at[1] * REFERENCE_METRE,
-              disc.at[2] * REFERENCE_METRE,
-            )
-            .setDensity(0)
-            .setFriction(0.3)
-            .setRestitution(0),
+          {
+            shape: {
+              kind: 'cylinder',
+              halfHeight: 0.03 * REFERENCE_METRE,
+              radius: disc.radius * REFERENCE_METRE,
+            },
+            position: at(disc.at),
+            friction: 0.3,
+          },
           this.body,
         ),
       );
@@ -235,15 +237,17 @@ export class HeliRig implements DebugRig {
       ) > 0.9999
     )
       return;
-    this.body.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
-    this.body.setRotation(
-      { x: orientation[0], y: orientation[1], z: orientation[2], w: orientation[3] },
-      true,
-    );
+    this.body.setPosition({ x: position[0], y: position[1], z: position[2] });
+    this.body.setRotation({
+      x: orientation[0],
+      y: orientation[1],
+      z: orientation[2],
+      w: orientation[3],
+    });
     const velocity = state.v.map((x) => toPhysics(x));
-    this.body.setLinvel({ x: velocity[0], y: velocity[1], z: velocity[2] }, true);
+    this.body.setLinearVelocity({ x: velocity[0], y: velocity[1], z: velocity[2] });
     const spin = state.omega ?? [0, 0, 0];
-    this.body.setAngvel({ x: spin[0], y: spin[1], z: spin[2] }, true);
+    this.body.setAngularVelocity({ x: spin[0], y: spin[1], z: spin[2] });
   }
 
   step(
@@ -272,10 +276,10 @@ export class HeliRig implements DebugRig {
 
   /** Writes the body's pose and the helicopter's own fields to the game state. */
   publish(state: HeliState, grounded: boolean): void {
-    const position = this.body.translation(),
+    const position = this.body.position(),
       rotation = this.body.rotation(),
-      velocity = this.body.linvel(),
-      spin = this.body.angvel();
+      velocity = this.body.linearVelocity(),
+      spin = this.body.angularVelocity();
     state.p = [toWorld(position.x), toWorld(position.y), toWorld(position.z)];
     state.q = [rotation.x, rotation.y, rotation.z, rotation.w];
     state.v = [toWorld(velocity.x), toWorld(velocity.y), toWorld(velocity.z)];
@@ -301,10 +305,10 @@ export class HeliRig implements DebugRig {
 
   debugDraw(sink: DebugSink): void {
     const weight = this.spec.mass * GRAVITY * REFERENCE_METRE,
-      position = this.body.translation(),
+      position = this.body.position(),
       at = [position.x, position.y, position.z],
       arrowScale = 1 / weight;
-    drawColliders(this.physics.world, [this.body], sink);
+    drawColliders([this.body], sink);
     for (const gear of this.debug.gear) {
       sink(gear.origin, gear.end, DEBUG_COLORS.rest);
       if (gear.hit) {
@@ -316,7 +320,7 @@ export class HeliRig implements DebugRig {
     arrow(sink, at, this.debug.thrust, arrowScale, DEBUG_COLORS.thrust);
     arrow(sink, at, this.debug.drag, arrowScale, DEBUG_COLORS.drag);
     arrow(sink, at, [0, -weight, 0], arrowScale, DEBUG_COLORS.gravity);
-    const velocity = this.body.linvel();
+    const velocity = this.body.linearVelocity();
     arrow(sink, at, [velocity.x, velocity.y, velocity.z], 0.1, DEBUG_COLORS.velocity);
     cross(sink, at, 0.06, DEBUG_COLORS.centre);
   }
@@ -338,9 +342,9 @@ export class HeliRig implements DebugRig {
       mass = spec.mass;
     if (parked && body.isSleeping() && this.rotorPower < 0.02) return { grounded: true };
     const rotation = body.rotation(),
-      position = body.translation(),
-      vp = body.linvel(),
-      wp = body.angvel();
+      position = body.position(),
+      vp = body.linearVelocity(),
+      wp = body.angularVelocity();
     const wake = !parked || this.rotorPower > 0.02;
     body.resetForces(wake);
     body.resetTorques(wake);
@@ -447,15 +451,10 @@ export class HeliRig implements DebugRig {
         z: gear.z * REFERENCE_METRE,
       });
       const origin = { x: position.x + mount.x, y: position.y + mount.y, z: position.z + mount.z };
-      const hit = this.physics.world.castRayAndGetNormal(
-        new this.physics.RAPIER.Ray(origin, down),
-        gear.rest * REFERENCE_METRE,
-        true,
-        undefined,
-        undefined,
-        undefined,
-        body,
-      );
+      const hit = this.physics.world.castRay(origin, down, gear.rest * REFERENCE_METRE, {
+        solid: true,
+        excludeBody: body,
+      });
       const record = {
         origin: [origin.x, origin.y, origin.z],
         end: [
@@ -468,13 +467,13 @@ export class HeliRig implements DebugRig {
       };
       this.debug.gear.push(record);
       if (!hit) return;
-      const compression = (gear.rest * REFERENCE_METRE - hit.timeOfImpact) / REFERENCE_METRE;
+      const compression = (gear.rest * REFERENCE_METRE - hit.distance) / REFERENCE_METRE;
       if (compression <= 0) return;
       this.compression[gearIndex] = compression;
       const contact = {
-        x: origin.x + down.x * hit.timeOfImpact,
-        y: origin.y + down.y * hit.timeOfImpact,
-        z: origin.z + down.z * hit.timeOfImpact,
+        x: origin.x + down.x * hit.distance,
+        y: origin.y + down.y * hit.distance,
+        z: origin.z + down.z * hit.distance,
       };
       const arm = {
         x: contact.x - position.x,
@@ -528,28 +527,21 @@ export class HeliRig implements DebugRig {
     // engine's.
     const holding = grounded && lift < GRAVITY;
     if (parked) {
-      if (!grounded) body.setAngvel({ x: wp.x * 0.98, y: wp.y * 0.98, z: wp.z * 0.98 }, true);
+      if (!grounded) body.setAngularVelocity({ x: wp.x * 0.98, y: wp.y * 0.98, z: wp.z * 0.98 });
     } else {
       const next = {
         x: holding ? wp.x : wp.x + (wanted.x - wp.x) * response,
         y: wp.y + (wanted.y - wp.y) * response,
         z: holding ? wp.z : wp.z + (wanted.z - wp.z) * response,
       };
-      body.setAngvel(next, true);
+      body.setAngularVelocity(next);
     }
     return { grounded };
   }
 
   /** Strongest contact impulse of the airframe and the rotor discs (the gear is rays). */
   impact(): number {
-    let impulse = 0;
-    for (const collider of this.colliders)
-      this.physics.world.contactPairsWith(collider, (other) => {
-        this.physics.world.contactPair(collider, other, (manifold) => {
-          for (let contactIndex = 0; contactIndex < manifold.numContacts(); contactIndex++)
-            impulse = Math.max(impulse, manifold.contactImpulse(contactIndex));
-        });
-      });
+    const impulse = this.body.impact;
     // The springs soften a touchdown: the hardest landing is also read from their closing speed.
     const hardest = Math.max(impulse / (this.spec.mass * REFERENCE_METRE), this.touchdown);
     this.touchdown = 0;

@@ -74,7 +74,7 @@ Vite. Conventions communes :
   `attach-castor-rims.py` réorganisent ensuite les pièces d'un module existant (roues,
   chenilles, tube) sans changer triangle, UV ni texture, et l'inscrivent dans son
   en-tête ; détail par véhicule dans le [catalogue](models.md#véhicules) et la
-  [physique Rapier](physics-engine.md#roues-et-chenilles-dans-les-modèles).
+  [physique Havok](physics-engine.md#roues-et-chenilles-dans-les-modèles).
 
 Dépendances Python de l'import seulement : NumPy, trimesh, Pillow (SciPy pour
 certains scripts). Exemple : `PYTHONPATH=scripts python3 scripts/import-midge.py

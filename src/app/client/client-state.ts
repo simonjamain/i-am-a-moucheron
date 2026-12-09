@@ -12,6 +12,7 @@ import type { AimedPost } from '../../mechanics/turret/client/post-aim.frame.ts'
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
 import * as THREE from 'three/webgpu';
 import { createGameWorld, type GameWorld } from '../../engine/ecs/ecs.ts';
+import type { Havok } from '../../engine/physics/havok.ts';
 import { ServerClock } from '../../engine/net/server-clock.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -47,7 +48,7 @@ export interface ClientState {
    * of the purgatory's queue are its entities, each with the systems of its view. */
   clientWorld: GameWorld;
   office: ReturnType<typeof createOffice>;
-  rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  havok: Havok | null;
   frameIndex: number;
   skyTargets: SkyTargets | null;
   skyTargetsFrame: number;
@@ -249,7 +250,7 @@ export function createClientState(): Omit<ClientState, 'office'> {
     skyTargets: null,
     skyTargetsFrame: -1,
     nextRapidImpactReport: 0,
-    rapier: null,
+    havok: null,
     frameTargets: null,
     lastCountdownTick: null,
     lastSwarmAudioAt: -Infinity,

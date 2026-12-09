@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Havok } from '../../../engine/physics/havok.ts';
 import type { Boarding } from '../../seating/client/boarding.frame.ts';
 import type { Arena } from '../../walking/walk-arena.components.ts';
 import type { RoomAction, RoomApi } from '../../../engine/net/room-command.ts';
@@ -103,7 +104,7 @@ export interface PurgatoryFrameContext {
   readonly sheetOpen: (kind: string) => boolean;
   readonly openVipPass: () => boolean;
   readonly vipUI: { readonly opened: boolean };
-  rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  havok: Havok | null;
   readonly remoteBodies: (arena: Arena, scene: 'base' | 'soul') => void;
   readonly renderPaper: () => void;
   skyTargets: SkyTargets | null;
@@ -433,7 +434,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     return out;
   }
   function skyBoxes() {
-    if (!ctx.skyTargets && ctx.rapier) ctx.skyTargets = new SkyTargets(THREE, ctx.rapier);
+    if (!ctx.skyTargets && ctx.havok) ctx.skyTargets = new SkyTargets(THREE, ctx.havok);
     if (ctx.skyTargets && ctx.skyTargetsFrame !== ctx.frameIndex) {
       ctx.skyTargetsFrame = ctx.frameIndex;
       ctx.skyTargets.sync(purgatoryTargets());

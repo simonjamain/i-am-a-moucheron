@@ -1,5 +1,5 @@
 // The order of a vehicle step, on either side: the vehicles of the others follow their
-// received pose, this side's roll or fly, the Rapier world steps once, then the calm ones rest.
+// received pose, this side's roll or fly, the physics world steps once, then the calm ones rest.
 import { Schedule } from '../../engine/ecs/ecs.ts';
 import { driveWheels } from '../wheels/wheel-drive.system.ts';
 import { restWheels } from '../wheels/wheel-rest.system.ts';

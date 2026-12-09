@@ -50,7 +50,7 @@ import type { ClientState } from './client-state.ts';
 /** What the stage reads and writes in the game's state. */
 export type StageContext = Pick<
   ClientState,
-  'office' | 'rapier' | 'skyView' | 'me' | 'clientWorld' | 'observationCamera'
+  'office' | 'havok' | 'skyView' | 'me' | 'clientWorld' | 'observationCamera'
 >;
 export type Stage = Awaited<ReturnType<typeof createStage>>;
 
@@ -147,7 +147,7 @@ export async function createStage(ctx: StageContext) {
     ctx.office.dispose();
     ctx.office = createOffice(THREE, scene, { box, cylinder });
     ctx.office.bakeShadows(renderer);
-    ctx.office.buildDecor(ctx.rapier);
+    ctx.office.buildDecor(ctx.havok);
     colliders.splice(0, colliders.length, ...ctx.office.colliders, ...purgatory.colliders);
     ctx.office.root.visible = !ctx.skyView;
   }

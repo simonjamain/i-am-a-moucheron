@@ -1,12 +1,13 @@
-// Ray queries on the game's box solids (src/engine/physics/solid-query.ts, Rapier): same hits as the
+// Ray queries on the game's box solids (src/engine/physics/solid-query.ts, Havok): same hits as the
 // per-box ray tests they replace (rayCollider / colliderNormal), for plain and turned boxes.
+import { loadPhysics } from './havok.ts';
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
-import { loadRapier, toWorld } from './physics-world.ts';
+import { toWorld } from './physics-world.ts';
 import { SolidQuery } from './solid-query.ts';
 import { colliderNormal, orientedBox, rayCollider } from './oriented-collider.ts';
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const havok = await loadPhysics();
 const box = (x0, y0, z0, x1, y1, z1) =>
   new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
 const rotated = orientedBox(THREE, box(-30, 0, -22, 30, toWorld(3), -18), {
@@ -18,7 +19,7 @@ const rotated = orientedBox(THREE, box(-30, 0, -22, 30, toWorld(3), -18), {
 });
 const plain = box(toWorld(5), 0, toWorld(-8), toWorld(9), toWorld(3), toWorld(-3));
 const solids = [rotated, plain];
-const query = new SolidQuery(RAPIER);
+const query = new SolidQuery(havok);
 query.sync(solids);
 
 // Brute force over the boxes, as the client did.
@@ -56,7 +57,7 @@ for (let trial = 0; trial < 600; trial++) {
   if (!got) continue;
   hits++;
   assert.ok(Math.abs(got.distance - expected.distance) < toWorld(1e-3), `distance ${trial}`);
-  // Rapier returns the normal facing the ray; the box rule the outward one: the same for an entry.
+  // Havok returns the normal facing the ray; the box rule the outward one: the same for an entry.
   assert.ok(
     got.normal.every((component, axis) => Math.abs(component - expected.normal[axis]) < 1e-3),
     `normal ${trial}: ${got.normal} vs ${expected.normal}`,
@@ -112,7 +113,7 @@ assert.equal(query.hit([0, ay, toWorld(-30)], [0, 0, 1], toWorld(50)), null, 'sk
   const table = box(toWorld(-3), toWorld(1), toWorld(-3), toWorld(3), toWorld(2), toWorld(3));
   const floor = box(toWorld(-30), toWorld(-1), toWorld(-30), toWorld(30), 0, toWorld(30));
   const roof = box(toWorld(-3), toWorld(4), toWorld(-3), toWorld(3), toWorld(5), toWorld(3));
-  const world = new SolidQuery(RAPIER);
+  const world = new SolidQuery(havok);
   world.sync([floor, table, roof]);
   const footprint = {
     x: 0,

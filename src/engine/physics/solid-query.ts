@@ -1,5 +1,6 @@
-import type { Collider as RapierCollider } from '@dimforge/rapier3d-compat';
-import { PhysicsWorld, toPhysics, toWorld, type Rapier, type Solid } from './physics-world.ts';
+import type { Havok } from './havok.ts';
+import { PhysicsWorld, toPhysics, toWorld, type Solid } from './physics-world.ts';
+import { yawRotation } from './rotation.ts';
 
 /** Nearest solid met by a ray: distance in game metres and the unit surface normal facing the ray. */
 export interface SolidHit {
@@ -44,7 +45,7 @@ export interface DecorProbe {
 
 /**
  * Ray queries against the game's box solids (shell, floor, constructions, vehicles' vacant
- * hulls, purgatory) in a Rapier world, so bullets, camera clearance and line-of-sight tests
+ * hulls, purgatory) in a rigid world (rigid-world.ts), so bullets, camera clearance and line-of-sight tests
  * use the engine's own acceleration structure instead of testing every box. The pack props
  * are queried on their real triangles in the decor world (office-collision.physics.ts) once it is
  * given to `sync`, which then leaves their boxes out.
@@ -59,16 +60,11 @@ const HEADROOM_GAP = 0.001;
 
 export class SolidQuery {
   private physics: PhysicsWorld;
-  private RAPIER: Rapier;
   private boxes: Solid[] = [];
   private decor: DecorProbe | null = null;
-  private ray: InstanceType<Rapier['Ray']>;
-  private point = { x: 0, y: 0, z: 0 };
 
-  constructor(RAPIER: Rapier) {
-    this.RAPIER = RAPIER;
-    this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
-    this.physics = new PhysicsWorld(RAPIER, { gravity: 0 });
+  constructor(havok: Havok) {
+    this.physics = new PhysicsWorld(havok, { gravity: 0 });
   }
 
   /** Brings the world in line with the game's list of solids; cheap when nothing moved. */
@@ -78,11 +74,7 @@ export class SolidQuery {
     this.decor = decor ?? null;
     for (const box of colliders)
       if (!(decor && (box as { decor?: boolean }).decor)) boxes.push(box);
-    // Queries only see colliders once the broad phase has been refreshed by a step.
-    if (this.physics.sync(boxes)) {
-      this.physics.world.timestep = 1 / 60;
-      this.physics.world.step();
-    }
+    this.physics.sync(boxes);
   }
 
   /** Nearest hit of a ray (unit direction) within `far`, or null. A ray starting inside exits the solid. */
@@ -114,31 +106,24 @@ export class SolidQuery {
     skip?: Set<number>,
     found?: { handle: number },
   ): SolidHit | null {
-    const ray = this.ray;
-    ray.origin.x = toPhysics(origin[0]);
-    ray.origin.y = toPhysics(origin[1]);
-    ray.origin.z = toPhysics(origin[2]);
-    ray.dir.x = direction[0];
-    ray.dir.y = direction[1];
-    ray.dir.z = direction[2];
-    const floor = this.physics.floor as RapierCollider;
+    const floor = this.physics.floor;
     // The physics world's own floor slab is not a box of the game unless asked for.
-    const hit = this.physics.world.castRayAndGetNormal(
-      ray,
+    const hit = this.physics.world.castRay(
+      { x: toPhysics(origin[0]), y: toPhysics(origin[1]), z: toPhysics(origin[2]) },
+      { x: direction[0], y: direction[1], z: direction[2] },
       toPhysics(far),
-      solid,
-      undefined,
-      undefined,
-      withoutFloor ? floor : undefined,
-      undefined,
-      skip ? (collider) => !skip.has(collider.handle) : undefined,
+      {
+        solid,
+        excludeCollider: withoutFloor ? floor : undefined,
+        accepts: skip ? (collider) => !skip.has(collider.handle) : undefined,
+      },
     );
     if (!hit) return null;
     if (found) found.handle = hit.collider.handle;
     let normal: [number, number, number] = [hit.normal.x, hit.normal.y, hit.normal.z];
     if (normal[0] * direction[0] + normal[1] * direction[1] + normal[2] * direction[2] > 0)
       normal = [-normal[0], -normal[1], -normal[2]];
-    return { distance: toWorld(hit.timeOfImpact), normal };
+    return { distance: toWorld(hit.distance), normal };
   }
 
   /** First contact of the segment from→to: its fraction in [0, 1] and the surface normal facing it, or null. */
@@ -172,23 +157,13 @@ export class SolidQuery {
   }
 
   private boxNearest(point: readonly number[], radius: number): number | null {
-    const probe = this.point;
-    probe.x = toPhysics(point[0]);
-    probe.y = toPhysics(point[1]);
-    probe.z = toPhysics(point[2]);
     const found = this.physics.world.projectPoint(
-      probe,
-      true,
-      undefined,
-      undefined,
-      this.physics.floor as RapierCollider,
+      { x: toPhysics(point[0]), y: toPhysics(point[1]), z: toPhysics(point[2]) },
+      toPhysics(radius),
+      { excludeCollider: this.physics.floor },
     );
     if (!found) return null;
-    const distance = found.isInside
-      ? 0
-      : toWorld(
-          Math.hypot(found.point.x - probe.x, found.point.y - probe.y, found.point.z - probe.z),
-        );
+    const distance = toWorld(found.distance);
     return distance <= radius ? distance : null;
   }
 
@@ -258,19 +233,16 @@ export class SolidQuery {
   clear(footprint: FootprintQuery, y: number): boolean {
     const gap = HEADROOM_GAP,
       half = (footprint.height - gap) / 2;
-    const shape = new this.RAPIER.Cuboid(
-      toPhysics(footprint.rx),
-      toPhysics(half),
-      toPhysics(footprint.rz),
-    );
-    const blocked = this.physics.world.intersectionWithShape(
-      { x: toPhysics(footprint.x), y: toPhysics(y + gap + half), z: toPhysics(footprint.z) },
-      { x: 0, y: Math.sin(footprint.angle / 2), z: 0, w: Math.cos(footprint.angle / 2) },
-      shape,
-      undefined,
-      undefined,
-      this.physics.floor as RapierCollider,
-    );
+    const blocked =
+      this.physics.world.overlaps(
+        {
+          kind: 'box',
+          half: [toPhysics(footprint.rx), toPhysics(half), toPhysics(footprint.rz)],
+        },
+        { x: toPhysics(footprint.x), y: toPhysics(y + gap + half), z: toPhysics(footprint.z) },
+        yawRotation(footprint.angle),
+        { excludeCollider: this.physics.floor },
+      ).length > 0;
     return !blocked && (this.decor?.clear?.(footprint, y) ?? true);
   }
 

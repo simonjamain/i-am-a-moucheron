@@ -1,18 +1,13 @@
-// Medium tank on Rapier: scale, running gear against the hull mesh, springs, tracked
-// driving, walls, steps and falls, run headless against vendor/rapier.compat.mjs.
+// Medium tank on Havok: scale, running gear against the hull mesh, springs, tracked
+// driving, walls, steps and falls, run headless against Havok.
 // Feel still needs a real drive, see docs/physics-engine.md.
+import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
 import * as THREE from 'three/webgpu';
 import { ACTOR_UNIT, MAP } from '../../../common/scale.ts';
 import { VEHICLES, vehicleScale, vehicleUnit } from '../../../catalog/vehicles.ts';
 import { MODEL_DATA } from './tank.data.ts';
-import {
-  GRAVITY,
-  MODEL_UNIT,
-  loadRapier,
-  toPhysics,
-  toWorld,
-} from '../../../engine/physics/physics-world.ts';
+import { GRAVITY, MODEL_UNIT, toPhysics, toWorld } from '../../../engine/physics/physics-world.ts';
 import {
   GROUND_CLEARANCE,
   TANK_PHYSICS,
@@ -24,7 +19,7 @@ import {
   TankRig,
 } from './tank.physics.ts';
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const havok = await loadPhysics();
 const profile = VEHICLES.tank;
 const DT = 1 / 120;
 
@@ -141,7 +136,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 
 // Springs: at rest the hull sags by the design compression, level, on twelve springs.
 {
-  const rig = new TankRig(RAPIER),
+  const rig = new TankRig(havok),
     state = fresh();
   run(rig, state, {}, 3);
   assert.ok(Math.abs(state.p[1] - profile.gear) < 0.02 * ACTOR_UNIT, 'ride height');
@@ -166,7 +161,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 
 // Driving straight: progressive start, top speed, nose dives under braking, holds still.
 {
-  const rig = new TankRig(RAPIER),
+  const rig = new TankRig(havok),
     state = fresh(),
     marks = {};
   let squat = 0;
@@ -194,7 +189,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 
 // Tracked steering: pivots on the spot, and asks for less yaw as the speed grows.
 {
-  const rig = new TankRig(RAPIER),
+  const rig = new TankRig(havok),
     state = fresh();
   run(rig, state, {}, 2);
   run(rig, state, { turn: 1 }, 3);
@@ -205,7 +200,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   assert.ok(Math.hypot(toPhysics(state.p[0]), toPhysics(state.p[2])) < 0.6, 'pivots in place');
   run(rig, state, { turn: -1 }, 3);
   assert.ok(state.omega[1] < -0.8, 'right is the other way: ' + state.omega[1]);
-  const fast = new TankRig(RAPIER),
+  const fast = new TankRig(havok),
     fastState = fresh();
   run(fast, fastState, { forward: 1 }, 6);
   let worst = 1;
@@ -223,7 +218,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   assert.ok(lateral < 0.5 * GRAVITY, 'lateral ' + lateral);
   assert.ok(worst > 0.97, 'no rollover');
   // The same yaw command turns left going backwards too (the former arcade behaviour).
-  const back = new TankRig(RAPIER),
+  const back = new TankRig(havok),
     backState = fresh();
   run(back, backState, { forward: -0.6, turn: 1 }, 3);
   assert.ok(backState.omega[1] > 0.1, 'left stays left in reverse: ' + backState.omega[1]);
@@ -234,7 +229,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 // the tracks from the very first instant (the tank does not wait to reach its top speed).
 {
   const after = (controls, seconds) => {
-    const rig = new TankRig(RAPIER),
+    const rig = new TankRig(havok),
       state = fresh();
     run(rig, state, {}, 2);
     run(rig, state, controls, seconds);
@@ -253,7 +248,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   assert.ok(aheadRight.yaw < -0.5 * pivot.yaw, 'Z+D turns the other way: ' + aheadRight.yaw);
   assert.ok(backLeft.yaw > 0.5 * pivot.yaw && backLeft.along < -0.3, 'S+Q backs up turning');
   // At speed, Z+Q still turns, less tightly (the tracks keep their grip).
-  const rig = new TankRig(RAPIER),
+  const rig = new TankRig(havok),
     parked = fresh();
   run(rig, parked, { forward: 1 }, 12);
   const cruise = speed(parked);
@@ -269,14 +264,14 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 // A wall stops it; a step the size of two wheels is climbed, a higher one is not.
 {
   const wall = box(-10, 0, -21, 10, 3, -20),
-    rig = new TankRig(RAPIER),
+    rig = new TankRig(havok),
     state = fresh();
   run(rig, state, { forward: 1 }, 8, [wall]);
   assert.ok(toPhysics(state.p[2]) > -20 && toPhysics(state.p[2]) < -18, 'stopped at the wall');
   assert.ok(state.hp === 100 && state.v.every((x) => Math.abs(toPhysics(x)) < 0.4), 'no rebound');
   rig.dispose();
   const climb = (height) => {
-    const climber = new TankRig(RAPIER),
+    const climber = new TankRig(havok),
       climbing = fresh();
     run(climber, climbing, { forward: 1 }, 10, [box(-5, 0, -30, 5, height, -4)]);
     climber.dispose();
@@ -290,7 +285,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 // The game may move the vehicle: the rig follows its state; the springs lift the
 // compression off the wheels in the air.
 {
-  const rig = new TankRig(RAPIER),
+  const rig = new TankRig(havok),
     state = fresh();
   run(rig, state, { forward: 1 }, 2);
   state.p = [toWorld(30), profile.gear, toWorld(-30)];
@@ -314,7 +309,7 @@ const box = (x0, y0, z0, x1, y1, z1) =>
   const drop = (height) => {
     const top = height,
       solid = box(-10, 0, -40, 10, toPhysics(top), 10),
-      rig = new TankRig(RAPIER),
+      rig = new TankRig(havok),
       state = fresh(0, 0, top);
     run(rig, state, { forward: 1 }, 24, [solid]);
     rig.dispose();

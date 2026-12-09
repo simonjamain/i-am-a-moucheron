@@ -4,10 +4,10 @@ Deux boutons discrets à côté de « Debug » dans l'en-tête, **indépendants 
 la room** (qui remet la partie à zéro) ; chacun est local au navigateur et mémorisé
 (`localStorage`, `view.volumes` / `view.physics`) :
 
-- **Volumes** : volumes de tir des insectes ([Rapier](insects-rapier.md)), boîtes et triangles de collision du décor
+- **Volumes** : volumes de tir des insectes ([Havok](insects-physics.md)), boîtes et triangles de collision du décor
   ([collisions](collisions.md)), portées des défenses. Le mode debug de la room ne les
   affiche pas : le bouton est seul à décider.
-- **Physique** : les corps rigides Rapier des engins, vus par `src/engine/physics/physics-debug.ts`
+- **Physique** : les corps rigides Havok des engins, vus par `src/engine/physics/physics-debug.ts`
   (`PhysicsOverlay`, lignes dessinées au-dessus de la scène, sans test de profondeur).
 
 ## Légende de la vue physique
@@ -28,6 +28,6 @@ de la flèche de poids est une portance de 1 g.
 ## Pour un nouvel engin
 
 Le rig implémente `debugDraw(sink)` (`DebugRig`) et dessine en mètres physiques avec
-`drawColliders`, `drawWheels` (contrôleurs de roues Rapier), `arrow` et `cross`. Le client
+`drawColliders`, `drawWheels` (véhicules à rayons `RaycastVehicle`), `arrow` et `cross`. Le client
 dessine le rig de l'engin qu'il pilote (`fleet.drivenRig()`, dans
 `src/app/client/debug-views.ts`).

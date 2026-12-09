@@ -1,10 +1,10 @@
-# Vol des avions sur Rapier
+# Vol des avions sur Havok
 
 Les avions à voilure fixe (une partie `flight` dans leur recette, `FlightSpec` de
 `src/mechanics/flight/flight.components.ts`, et le composant `Wings` : biplan `fighter`, bombardier biplan
 `bomber`, `lightfighter`, `medbomber`, `interceptor`, `spitfire`) sont des corps
-rigides Rapier pilotés par des forces (`src/mechanics/flight/plane.physics.ts`, classe `PlaneRig`).
-Unités, chargement et engins sans pilote : [physique Rapier](physics-engine.md) ;
+rigides Havok pilotés par des forces (`src/mechanics/flight/plane.physics.ts`, classe `PlaneRig`).
+Unités, chargement et engins sans pilote : [physique Havok](physics-engine.md) ;
 hélicoptères : [vol des hélicoptères](heli-physics.md).
 
 ## Un modèle par avion
@@ -33,7 +33,7 @@ joueurs montrent les ressorts affaissés au sol et détendus en vol
 
 ## Modèle de vol
 
-Rapier n'a pas de modèle de vol : il intègre les forces que calcule le jeu. Le
+Havok n'a pas de modèle de vol : il intègre les forces que calcule le jeu. Le
 modèle suit les jeux de vol arcade
 [vazgriz/FlightSim](https://github.com/vazgriz/FlightSim) (portance et traînée
 induite selon l'angle d'attaque, direction par vitesse angulaire visée) et
@@ -65,11 +65,11 @@ la souris par « instructeur », `src/mechanics/flight/mouse-flight.rules.ts`).
 - **Train** : trois ressorts à rayon (deux roues, béquille) avec amortisseur,
   adhérence latérale, roulement et freinage quand les gaz sont à zéro ; la béquille
   a peu d'adhérence latérale, on s'oriente en avançant avec un filet de gaz.
-  L'avion suit la pente d'un sol irrégulier (`castRayAndGetNormal` sur le décor et
+  L'avion suit la pente d'un sol irrégulier (`castRay` sur le décor et
   les solides).
-- **Cellule** : un collider par boîte mesurée, CCD activé. Les impulsions de
-  contact donnent `state.impact` (variation de vitesse en m/s de référence) :
-  au-delà de 2,5 l'avion prend des dégâts, au-delà de `PLANE_CRASH_IMPACT` (16) il
+- **Cellule** : un collider par boîte mesurée. Les impulsions de contact du pas donnent
+  `state.impact` (la plus forte, en variation de vitesse en m/s de référence) :
+  au-delà de 2,5 l'avion prend des dégâts, au-delà de `PLANE_CRASH_IMPACT` (15) il
   est détruit. C'est la seule source de dégâts de collision de l'avion : ni vitesse
   d'approche comparée, ni repoussée après un choc.
 - **Murs** : quatre murs invisibles (`PhysicsWorld.addRoomWalls`, faces intérieures

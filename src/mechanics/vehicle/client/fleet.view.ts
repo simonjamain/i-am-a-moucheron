@@ -1,6 +1,6 @@
 // The room's vehicles as entities of a client ECS world (docs/ecs.md): one entity per vehicle
 // of the snapshot, with its model and what its model has (rotors, propellers, wheels…) as
-// components. Every vehicle has its rig in the world's Rapier world (src/mechanics/vehicle/vehicle-physics.system.ts):
+// components. Every vehicle has its rig in the world's physics world (src/mechanics/vehicle/vehicle-physics.system.ts):
 // the one this client pilots is owned by this side and simulated (`drive`); every other one
 // follows the pose it receives (`Follower`) as a kinematic body the driven one collides with.
 import { Model } from '../../../engine/render/model-component.ts';
@@ -17,7 +17,8 @@ import {
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
 import { Motion, SERVER, Transform } from '../../../engine/ecs/components.ts';
-import type { Rapier, Solid } from '../../../engine/physics/physics-world.ts';
+import type { Solid } from '../../../engine/physics/physics-world.ts';
+import type { Havok } from '../../../engine/physics/havok.ts';
 import {
   Drive,
   Piloting,
@@ -258,12 +259,12 @@ export class FleetView {
   }
 
   /**
-   * Gives the world its Rapier world once Rapier has loaded, and every vehicle its rig.
+   * Gives the world its physics world once Havok has loaded, and every vehicle its rig.
    * `solids` is the game's collider list, edited in place as stations come and go.
    */
-  usePhysics(RAPIER: Rapier, solids: readonly Solid[]): void {
+  usePhysics(havok: Havok, solids: readonly Solid[]): void {
     if (physicsWorld(this.world)) return;
-    usePhysics(this.world, RAPIER, solids);
+    usePhysics(this.world, havok, solids);
     // One simulated vehicle: its rig steps at once and writes back the stepped pose.
     physicsWorld(this.world)!.deferred = false;
     for (const entity of this.ids.values())

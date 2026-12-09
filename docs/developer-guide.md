@@ -23,7 +23,7 @@ façon de travailler (PR, tests, docs) dans [AGENTS](../AGENTS.md).
 
 Se poser ces questions dans l'ordre ; la première qui répond oui donne le dossier.
 
-1. Le code ne sait rien du jeu (vecteurs, réseau, rendu, ECS, Rapier) ? → `src/engine/`.
+1. Le code ne sait rien du jeu (vecteurs, réseau, rendu, ECS, Havok) ? → `src/engine/`.
 2. C'est un lieu, qui n'existe qu'une fois (le bureau, le purgatoire) ? → `src/world/`.
 3. Cela n'existe que pour un objet du jeu (sa recette, son modèle 3D, ses données Meshy) ?
    → `src/elements/<catégorie>/<élément>/`, par exemple `src/elements/defenses/sugar/`.
@@ -177,7 +177,7 @@ comme système, pas dans une boucle à part.
 - **Pas de branche par type** : un comportement varie par la recette ou par les composants
   d'une entité, jamais par `if (type === …)` dans une mécanique.
 - **Données ECS** : ce qu'un système parcourt (positions, vitesses, PV, minuteries) est un
-  champ numérique de composant ; `Refs` garde les objets (modèle 3D, corps Rapier) et ce qui
+  champ numérique de composant ; `Refs` garde les objets (modèle 3D, corps Havok) et ce qui
   ne change pas ([ECS](ecs.md#décisions)).
 - **Entrées** : tout ce qui vient du réseau se lit en `unknown` et se vérifie.
 - **Types** : TypeScript à types effacés ([TypeScript](typescript.md)). Une table indexée

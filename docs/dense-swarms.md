@@ -65,7 +65,7 @@ recalcule.
 Tous les moucherons vivants sont dessinés en un seul appel par `MidgeBatch`
 (`src/elements/creatures/midge/client/midge-batch.view.ts`) ; chaque ennemi garde un objet léger hors scène (identifiant,
 position, PV, effets). Les tirs légers testent la sphère du moucheron par intersection
-rayon–sphère dans Rapier (`InsectHitboxes`, `src/mechanics/insect-hits/insect-hitboxes.rules.ts`) ; les armes lourdes utilisent le
+rayon–sphère dans Havok (`InsectHitboxes`, `src/mechanics/insect-hits/insect-hitboxes.rules.ts`) ; les armes lourdes utilisent le
 même rayon après une boîte englobante balayée. Mesures de charge :
 [performances](performance.md).
 

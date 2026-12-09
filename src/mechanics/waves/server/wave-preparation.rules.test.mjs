@@ -1,3 +1,4 @@
+import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
 import { Game } from '../../../app/server/game.ts';
 import { ROOM_STEP_SECONDS } from '../../../common/server/room.ts';
@@ -172,11 +173,10 @@ console.log(
 // Use the live projectile step against three aligned sphere hitboxes: a round
 // stops at the first insect (no piercing bonus any more).
 const THREE = await import('three/webgpu');
-const { loadRapier } = await import('../../../engine/physics/physics-world.ts');
 const { SolidQuery } = await import('../../../engine/physics/solid-query.ts');
-// What the client's solidRayHit does for boxes: Rapier ray queries (src/engine/physics/solid-query.ts).
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
-const solidQuery = new SolidQuery(RAPIER);
+// What the client's solidRayHit does for boxes: Havok ray queries (src/engine/physics/solid-query.ts).
+const havok = await loadPhysics();
+const solidQuery = new SolidQuery(havok);
 const boxHitter = (colliders) => (ray, far) => {
   solidQuery.sync(colliders);
   return solidQuery.hit(ray.origin.toArray(), ray.direction.toArray(), far);

@@ -21,7 +21,7 @@ est la référence : en cas d'écart, le code fait foi.
 
 TypeScript à types effacés ([fonctionnement](docs/typescript.md)), client regroupé par Vite ;
 Three.js r187 (WebGPU) ;
-physique Rapier ; modèles procéduraux et Meshy embarqués ; décor du Cartoon Office Pack de
+physique Havok ; modèles procéduraux et Meshy embarqués ; décor du Cartoon Office Pack de
 BloxBits (acheté, réservé à ce jeu : [licence](src/world/office/client/office-pack-LICENSE.md)) ; sons Web
 Audio. Le serveur Node garde tout **en RAM**, sans base de données : un redémarrage efface
 les parties. Les joueurs rejoignent des salles Colyseus en WebTransport sur UDP (mouvements en
@@ -59,9 +59,9 @@ purgatoire ([file](docs/purgatory-queue.md), [ciel](docs/purgatory-sky.md), [dé
 **Architecture** — [guide du développeur](docs/developer-guide.md) ·
 [carte du code](docs/code-structure.md) · [ECS](docs/ecs.md) · [confiance envers les clients](docs/trust-model.md) ·
 [autorité et corps partagés](docs/walking-network.md) · [serveur et réseau](docs/networking.md) ·
-physique ([Rapier](docs/physics-engine.md), [avions](docs/plane-physics.md),
+physique ([Havok](docs/physics-engine.md), [avions](docs/plane-physics.md),
 [hélicoptères](docs/heli-physics.md), [rubans d'air](docs/air-ribbons.md),
-[collisions](docs/collisions.md), [insectes](docs/insects-rapier.md),
+[collisions](docs/collisions.md), [insectes](docs/insects-physics.md),
 [affichage debug](docs/physics-debug.md)) ·
 [performances](docs/performance.md) · [TypeScript](docs/typescript.md) ·
 [ajouter du contenu](docs/adding-content.md)

@@ -30,8 +30,8 @@ export const restWheels: System<Side> = (world, deltaSeconds, side) => {
     Rest.calm.set(vehicle, Rest.calm.get(vehicle) + deltaSeconds);
     if (Rest.calm.get(vehicle) < CALM_SECONDS) continue;
     for (const body of chassisOf(vehicle).bodies) {
-      body.setLinvel({ x: 0, y: 0, z: 0 }, false);
-      body.setAngvel({ x: 0, y: 0, z: 0 }, false);
+      body.setLinearVelocity({ x: 0, y: 0, z: 0 });
+      body.setAngularVelocity({ x: 0, y: 0, z: 0 });
       body.sleep();
     }
     Rest.frozen.set(vehicle, 1);

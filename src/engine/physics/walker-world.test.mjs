@@ -1,4 +1,4 @@
-// Walking through the room with Rapier's character controller (src/engine/physics/walker-world.ts):
+// Walking through the room with the character mover (src/engine/physics/walker-world.ts):
 // steps are climbed, walls slide, ledges are walked off, ceilings stop a jump, and the spawn
 // at floor level is lifted onto the surface.
 import assert from 'node:assert/strict';

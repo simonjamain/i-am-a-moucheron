@@ -1,6 +1,8 @@
-import type { Collider, World } from '@dimforge/rapier3d-compat';
+import type { Havok } from '../../engine/physics/havok.ts';
+import { RigidWorld, type Collider } from '../../engine/physics/rigid-world.ts';
+import { IDENTITY } from '../../engine/physics/rotation.ts';
 import type * as THREE from 'three/webgpu';
-import { toPhysics, toWorld, type Rapier } from '../../engine/physics/physics-world.ts';
+import { toPhysics, toWorld } from '../../engine/physics/physics-world.ts';
 import type { DebugSink } from '../../engine/physics/physics-debug.ts';
 import type { Three } from '../../common/types.ts';
 
@@ -99,18 +101,16 @@ interface Hitbox {
 }
 
 /**
- * Hit volumes of the living insects in a Rapier world: a sphere for a midge, a capsule for the
- * other species, moved to their models every frame. Only shots look at them (no collision, no
- * insect against insect). The colliders belong to no body: moving one costs about 0.5 µs of
- * engine time, 0.5 ms a frame for 900 insects.
+ * Hit volumes of the living insects in a rigid world (rigid-world.ts): a sphere for a midge, a
+ * capsule for the other species, moved to their models every frame. Only shots look at them (no
+ * collision, no insect against insect, the world never steps): each volume is a fixed collider
+ * moved by hand.
  */
 export class InsectHitboxes {
   private THREE: Three;
-  private RAPIER: Rapier;
-  private world: World;
+  private world: RigidWorld;
   private boxes = new Map<InsectId, Hitbox>();
   private ids = new Map<number, InsectId>();
-  private ray: InstanceType<Rapier['Ray']>;
   private position = { x: 0, y: 0, z: 0 };
   private rotation = { x: 0, y: 0, z: 0, w: 1 };
   private axes: Record<'x' | 'y' | 'z', THREE.Quaternion>;
@@ -119,12 +119,9 @@ export class InsectHitboxes {
   private worldScale: THREE.Vector3;
   private worldCentre: THREE.Vector3;
 
-  constructor(THREE: Three, RAPIER: Rapier) {
+  constructor(THREE: Three, havok: Havok) {
     this.THREE = THREE;
-    this.RAPIER = RAPIER;
-    this.world = new RAPIER.World({ x: 0, y: 0, z: 0 });
-    this.world.timestep = 1 / 60;
-    this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+    this.world = new RigidWorld(havok, { x: 0, y: 0, z: 0 });
     // A capsule stands along Y; these turn it onto a model axis.
     const up = new THREE.Vector3(0, 1, 0);
     this.axes = {
@@ -170,8 +167,6 @@ export class InsectHitboxes {
       if (live) this.place(box);
     }
     for (const [id, box] of this.boxes) if (!seen.has(id)) this.drop(id, box);
-    // The broad phase only sees moved colliders after a step (there are no bodies to move).
-    this.world.step();
   }
 
   /** First insect met by a ray within `maxDistance` (direction need not be a unit vector). */
@@ -183,32 +178,27 @@ export class InsectHitboxes {
   ): InsectHit | null {
     const length = direction.length();
     if (!(length > 1e-6) || !Number.isFinite(length) || !Number.isFinite(maxDistance)) return null;
-    const ray = this.ray;
-    ray.origin.x = toPhysics(origin.x);
-    ray.origin.y = toPhysics(origin.y);
-    ray.origin.z = toPhysics(origin.z);
-    ray.dir.x = direction.x / length;
-    ray.dir.y = direction.y / length;
-    ray.dir.z = direction.z / length;
+    const unit = { x: direction.x / length, y: direction.y / length, z: direction.z / length };
     const hit = this.world.castRay(
-      ray,
+      { x: toPhysics(origin.x), y: toPhysics(origin.y), z: toPhysics(origin.z) },
+      unit,
       toPhysics(maxDistance),
-      true,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      excluded ? (collider) => !excluded.has(this.ids.get(collider.handle) as InsectId) : undefined,
+      {
+        solid: true,
+        accepts: excluded
+          ? (collider) => !excluded.has(this.ids.get(collider.handle) as InsectId)
+          : undefined,
+      },
     );
     if (!hit) return null;
     const id = this.ids.get(hit.collider.handle);
     if (id === undefined) return null;
-    const distance = toWorld(hit.timeOfImpact);
+    const distance = toWorld(hit.distance);
     return {
       id,
       distance,
       point: this.worldCentre
-        .set(ray.dir.x, ray.dir.y, ray.dir.z)
+        .set(unit.x, unit.y, unit.z)
         .multiplyScalar(distance)
         .add(origin)
         .clone(),
@@ -217,10 +207,9 @@ export class InsectHitboxes {
 
   /** The first insect whose volume lies within `padding` of a point (an aircraft's nose), or null. */
   contact(point: THREE.Vector3, padding = 0): InsectId | null {
-    const found = this.world.intersectionWithShape(
+    const [found] = this.world.overlaps(
+      { kind: 'sphere', radius: Math.max(1e-6, toPhysics(padding)) },
       { x: toPhysics(point.x), y: toPhysics(point.y), z: toPhysics(point.z) },
-      { x: 0, y: 0, z: 0, w: 1 },
-      new this.RAPIER.Ball(Math.max(1e-6, toPhysics(padding))),
     );
     return found ? (this.ids.get(found.handle) ?? null) : null;
   }
@@ -229,41 +218,23 @@ export class InsectHitboxes {
   within(point: THREE.Vector3, radius: number): { id: InsectId; distance: number }[] {
     const found: { id: InsectId; distance: number }[] = [];
     const at = { x: toPhysics(point.x), y: toPhysics(point.y), z: toPhysics(point.z) };
-    this.world.intersectionsWithShape(
-      at,
-      { x: 0, y: 0, z: 0, w: 1 },
-      new this.RAPIER.Ball(Math.max(1e-6, toPhysics(radius))),
-      (collider) => {
-        const id = this.ids.get(collider.handle);
-        const projection = collider.projectPoint(at, true);
-        if (id !== undefined && projection)
-          found.push({
-            id,
-            distance: projection.isInside
-              ? 0
-              : toWorld(
-                  Math.hypot(
-                    projection.point.x - at.x,
-                    projection.point.y - at.y,
-                    projection.point.z - at.z,
-                  ),
-                ),
-          });
-        return true;
-      },
-    );
+    const reach = Math.max(1e-6, toPhysics(radius));
+    for (const collider of this.world.overlaps({ kind: 'sphere', radius: reach }, at, IDENTITY)) {
+      const id = this.ids.get(collider.handle),
+        projection = this.world.projectPoint(at, reach, { only: collider });
+      if (id !== undefined && projection)
+        found.push({ id, distance: toWorld(projection.distance) });
+    }
     return found;
   }
 
   /** The volumes' edges, for the "Volumes" view (physics metres, see physics-debug.ts). */
   debugDraw(sink: DebugSink): void {
-    const vertices = this.world.debugRender().vertices;
-    for (let vertexIndex = 0; vertexIndex + 5 < vertices.length; vertexIndex += 6)
-      sink(
-        [vertices[vertexIndex], vertices[vertexIndex + 1], vertices[vertexIndex + 2]],
-        [vertices[vertexIndex + 3], vertices[vertexIndex + 4], vertices[vertexIndex + 5]],
-        0xff5ad2,
-      );
+    for (const box of this.boxes.values())
+      if (box.enabled)
+        box.collider.body.edges((from, to) =>
+          sink([from.x, from.y, from.z], [to.x, to.y, to.z], 0xff5ad2),
+        );
   }
 
   dispose(): void {
@@ -274,16 +245,17 @@ export class InsectHitboxes {
 
   private create(model: THREE.Object3D): Hitbox {
     const shape = declaredShape(model) ?? fitShape(this.THREE, model);
-    const desc =
-      shape.halfHeight > 0
-        ? this.RAPIER.ColliderDesc.capsule(1e-3, 1e-3)
-        : this.RAPIER.ColliderDesc.ball(1e-3);
-    const collider = this.world.createCollider(desc);
+    const collider = this.world.createCollider({
+      shape:
+        shape.halfHeight > 0
+          ? { kind: 'capsule', halfHeight: 1e-3, radius: 1e-3 }
+          : { kind: 'sphere', radius: 1e-3 },
+    });
     return { model, shape, collider, size: 0, enabled: true };
   }
 
   private drop(id: InsectId, box: Hitbox): void {
-    this.world.removeCollider(box.collider, false);
+    this.world.removeCollider(box.collider);
     this.ids.delete(box.collider.handle);
     this.boxes.delete(id);
   }
@@ -310,8 +282,11 @@ export class InsectHitboxes {
     const radius = toPhysics(shape.radius * sizeFactor);
     if (radius !== box.size) {
       box.size = radius;
-      collider.setRadius?.(radius);
-      if (shape.halfHeight > 0) collider.setHalfHeight(toPhysics(shape.halfHeight * sizeFactor));
+      collider.setShape(
+        shape.halfHeight > 0
+          ? { kind: 'capsule', halfHeight: toPhysics(shape.halfHeight * sizeFactor), radius }
+          : { kind: 'sphere', radius },
+      );
     }
     // The shape's centre is in model units, turned by the model; the capsule then turns onto its axis.
     this.worldCentre.set(shape.centre[0], shape.centre[1], shape.centre[2]).multiplyScalar(scale);
@@ -320,15 +295,14 @@ export class InsectHitboxes {
     position.x = toPhysics(this.worldCentre.x);
     position.y = toPhysics(this.worldCentre.y);
     position.z = toPhysics(this.worldCentre.z);
-    collider.setTranslation(position);
+    const rotation = this.rotation;
     if (shape.halfHeight > 0) {
       this.worldRotation.multiply(this.axes[shape.axis]);
-      const rotation = this.rotation;
       rotation.x = this.worldRotation.x;
       rotation.y = this.worldRotation.y;
       rotation.z = this.worldRotation.z;
       rotation.w = this.worldRotation.w;
-      collider.setRotation(rotation);
     }
+    this.world.placeCollider(collider, position, rotation);
   }
 }

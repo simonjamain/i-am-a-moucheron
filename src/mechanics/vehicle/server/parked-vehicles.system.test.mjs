@@ -1,18 +1,19 @@
 // The server's ECS world for the vehicles nobody drives (src/mechanics/vehicle/server/parked-vehicles.system.ts): the ground
 // vehicles (the aircraft: test-ecs-host-aircraft.mjs), then the same through Game.
+import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
 import { Game } from '../../../app/server/game.ts';
 import { loadServerPhysics } from '../../../world/office/server/office.physics.ts';
 import { EcsVehicleHost, isHostedVehicle } from './parked-vehicles.system.ts';
 import { alive, has } from '../../../engine/ecs/ecs.ts';
 import { Rig, poseOf } from '../vehicle-physics.system.ts';
-import { loadRapier, toPhysics } from '../../../engine/physics/physics-world.ts';
+import { toPhysics } from '../../../engine/physics/physics-world.ts';
 import { VEHICLES, vehiclePad } from '../../../catalog/vehicles.ts';
 import { MAP } from '../../../common/scale.ts';
 import { vehicleById, vehicleEntity } from './room-vehicles.entities.ts';
 import { playerById } from '../../player/server/room-players.entities.ts';
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const havok = await loadPhysics();
 const TYPES = ['castor', 'tank', 'flaktruck'];
 const vehicle = (type, id, position, extra = {}) => ({
   id,
@@ -43,20 +44,20 @@ for (const type of TYPES)
     ['nose downhill', -1],
   ]) {
     const name = `${type} ${slopeName}`;
-    const host = new EcsVehicleHost(RAPIER, null, []);
+    const host = new EcsVehicleHost(havok, null, []);
     const slope = (7 * Math.PI) / 180;
     if (sign)
-      host.physics.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(60, 0.5, 400)
-          .setTranslation(0, -0.5 * Math.cos(slope), 0)
-          .setRotation({
-            x: Math.sin((sign * slope) / 2),
-            y: 0,
-            z: 0,
-            w: Math.cos((sign * slope) / 2),
-          })
-          .setFriction(1),
-      );
+      host.physics.world.createCollider({
+        shape: { kind: 'box', half: [60, 0.5, 400] },
+        position: { x: 0, y: -0.5 * Math.cos(slope), z: 0 },
+        rotation: {
+          x: Math.sin((sign * slope) / 2),
+          y: 0,
+          z: 0,
+          w: Math.cos((sign * slope) / 2),
+        },
+        friction: 1,
+      });
     host.sync([vehicle(type, 'g', [0, VEHICLES[type].gear + 0.002 + (sign ? 0.004 : 0), 0])]);
     const { updates } = run(host, 16);
     const last = updates.filter((update) => update.id === 'g').at(-1);
@@ -72,7 +73,7 @@ for (const type of TYPES)
 // Castor or DCA truck creep upwards in the clients' display. The report is zero before it even
 // sleeps.
 for (const type of TYPES) {
-  const host = new EcsVehicleHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(havok, null, []);
   host.sync([vehicle(type, 'g', [0, VEHICLES[type].gear, 0])]);
   const { updates } = run(host, 6);
   const mine = updates.filter((update) => update.id === 'g');
@@ -87,8 +88,8 @@ for (const type of TYPES) {
   // Asleep, it is no longer reported: nothing to send.
   assert.deepEqual(run(host, 2, 6000).updates, [], type + ' asleep: no updates');
   // The body itself carries no velocity either: waking it later starts from rest.
-  const linear = body(host, 'g').linvel(),
-    angular = body(host, 'g').angvel();
+  const linear = body(host, 'g').linearVelocity(),
+    angular = body(host, 'g').angularVelocity();
   assert.equal(
     Math.hypot(linear.x, linear.y, linear.z, angular.x, angular.y, angular.z),
     0,
@@ -98,11 +99,10 @@ for (const type of TYPES) {
 }
 
 // 3. A vehicle added to a world that has already stepped (bought, or left by its driver, at its
-// resting height) is simulated like the others: enabled (its suspension waits for a step of the
-// world, otherwise Rapier disables the body for good), settled, asleep, no velocity.
+// resting height) is simulated like the others: settled, asleep, no velocity.
 for (const type of TYPES)
   for (const settleSeconds of [0.25, 4]) {
-    const host = new EcsVehicleHost(RAPIER, null, []);
+    const host = new EcsVehicleHost(havok, null, []);
     const tankPad = vehiclePad('tank');
     const first = vehicle('tank', 'first', [tankPad.p[0] - 0.3, tankPad.p[1], tankPad.p[2]], {
       q: tankPad.q,
@@ -114,7 +114,6 @@ for (const type of TYPES)
     host.sync([first, late]);
     const { updates } = run(host, 6, time);
     const label = `${type} added after ${settleSeconds} s of stepping`;
-    assert.ok(body(host, 'late').isEnabled(), label + ': the body is simulated, not disabled');
     const last = updates.filter((update) => update.id === 'late').at(-1).state;
     assert.notEqual(last.p[1], late.state.p[1], label + ': its suspension settled it');
     assert.ok(host.asleep('late'), label + ': it comes to rest and sleeps');
@@ -124,7 +123,7 @@ for (const type of TYPES)
 
 // 3b. A gun shot on a parked tank wakes it; it comes back to rest and sleeps again.
 {
-  const host = new EcsVehicleHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(havok, null, []);
   host.sync([vehicle('tank', 't', [0, VEHICLES.tank.gear, 0])]);
   const { t: time } = run(host, 6);
   assert.ok(host.asleep('t'));
@@ -139,26 +138,36 @@ for (const type of TYPES)
 // 4. Taken by a driver (sync without it), its bodies leave the world; it keeps its entity,
 // bodiless, which a new parking rigs again where the driver left it.
 {
-  const host = new EcsVehicleHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(havok, null, []);
   host.sync([
     castor('a', [0, VEHICLES.castor.gear, 0]),
     castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0]),
   ]);
   run(host, 1);
-  assert.equal(host.physics.world.bodies.len(), 2);
+  assert.equal(
+    [...host.physics.world.bodies.values()].filter((body) => body.motion !== 'static').length,
+    2,
+  );
   host.sync([castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0])]);
   assert.ok(!host.has('a') && host.size === 1 && host.world.size === 2);
-  assert.equal(host.physics.world.bodies.len(), 1, 'its body left the world');
+  assert.equal(
+    [...host.physics.world.bodies.values()].filter((body) => body.motion !== 'static').length,
+    1,
+    'its body left the world',
+  );
   const entity = vehicleEntity(host.world, 'a', { p: [0, 0, 0] });
   assert.ok(!has(host.world, entity, Rig), 'bodiless');
   const parked = [MAP.metres(-20), VEHICLES.castor.gear, MAP.metres(5)];
   host.sync([castor('a', parked), castor('b', [MAP.metres(20), VEHICLES.castor.gear, 0])]);
   assert.equal(host.entity('a'), entity, 'the same entity');
   assert.ok(
-    Math.abs(body(host, 'a').translation().x - toPhysics(parked[0])) < 1e-3,
+    Math.abs(body(host, 'a').position().x - toPhysics(parked[0])) < 1e-3,
     'rigged where the driver left it',
   );
-  assert.equal(host.physics.world.bodies.len(), 2);
+  assert.equal(
+    [...host.physics.world.bodies.values()].filter((body) => body.motion !== 'static').length,
+    2,
+  );
   host.dispose();
   assert.equal(host.world.size, 0, 'its own world is cleared with it');
 }
@@ -167,7 +176,7 @@ for (const type of TYPES)
 // loses one. bitECS's own versioning lost entities once ids were recycled, and the next spawn
 // threw "Cannot add component" out of Game.advance (src/engine/ecs/ecs.ts keeps generations itself).
 {
-  const host = new EcsVehicleHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(havok, null, []);
   let seed = 7;
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   const all = Array.from({ length: 8 }, (_, vehicleIndex) =>

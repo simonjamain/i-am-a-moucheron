@@ -1,3 +1,4 @@
+import type { Havok } from '../../../engine/physics/havok.ts';
 import type { ControlFocus } from '../../../common/control-focus.ts';
 import type { Gunfire } from '../../machine-gun/client/gunfire.frame.ts';
 import type { Boarding } from '../../seating/client/boarding.frame.ts';
@@ -46,7 +47,7 @@ export interface PilotStepContext {
   mouseFire: boolean;
   office: ReturnType<typeof createOffice>;
   readonly omega: THREE.Vector3;
-  rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  havok: Havok | null;
   readonly remainingFuel: Boarding['remainingFuel'];
   readonly shoot: Gunfire['shoot'];
   snap: RoomSnapshot | null;
@@ -97,7 +98,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       };
       // The physics engine flies it (src/mechanics/rotor/helicopter.physics.ts), in the client's ECS world.
       {
-        ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
+        ctx.fleet.usePhysics(ctx.havok!, ctx.colliders);
         state.omega = ctx.omega.clone().applyQuaternion(ctx.me.quaternion).toArray();
         ctx.fleet.drive(
           ctx.localPlayer.vehicle,
@@ -145,7 +146,7 @@ export function createPilotStep(ctx: PilotStepContext) {
         manual = flightInput(ctx.keys, active);
       const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };
       const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
-      ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
+      ctx.fleet.usePhysics(ctx.havok!, ctx.colliders);
       ctx.fleet.drive(ctx.localPlayer.vehicle, state, drive, deltaSeconds, ctx.office.decor);
       if (state.hp <= 0) {
         ctx.crash();
@@ -199,7 +200,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       1,
     );
     let forward, stall, previousPosition, landing;
-    ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
+    ctx.fleet.usePhysics(ctx.havok!, ctx.colliders);
     // The rig writes back whether the aircraft rests on its wheels and its last impact.
     const state: DrivenState & { omega: number[]; landed?: boolean; impact?: number } = {
       p: ctx.me.position.toArray(),

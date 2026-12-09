@@ -287,7 +287,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       players.push({ id: pilot.id, p: [position.x, position.y + MAP.metres(0.9), position.z] });
     }
     return {
-      // Boxes and props (their triangles once the decor world exists), in Rapier (solid-query.ts).
+      // Boxes and props (their triangles once the decor world exists), in Havok (solid-query.ts).
       solidSegment: (from, to) => ctx.solids()?.segment(from, to) ?? null,
       solidNearest: (point, radius) => ctx.solids()?.nearest(point, radius) ?? null,
       roster,

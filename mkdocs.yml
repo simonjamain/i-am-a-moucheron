@@ -106,12 +106,12 @@ nav:
       - Autorité et corps partagés: walking-network.md
       - Entités, composants, systèmes (ECS): ecs.md
       - Serveur et réseau: networking.md
-      - Physique Rapier: physics-engine.md
-      - Vol des avions sur Rapier: plane-physics.md
-      - Vol des hélicoptères sur Rapier: heli-physics.md
+      - Physique Havok: physics-engine.md
+      - Vol des avions sur Havok: plane-physics.md
+      - Vol des hélicoptères sur Havok: heli-physics.md
       - Rubans d'air et décrochage: air-ribbons.md
       - Collisions sur les triangles: collisions.md
-      - Insectes et Rapier: insects-rapier.md
+      - Insectes et physique: insects-physics.md
       - Affichage de la physique: physics-debug.md
       - Performances: performance.md
       - TypeScript: typescript.md
