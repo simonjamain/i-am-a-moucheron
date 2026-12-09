@@ -1,8 +1,5 @@
 # Refactoring — une base propre pour la performance
 
-La [bascule sur Babylon, Havok et Colyseus](engine-switch.md) absorbe ce chantier : ses
-règles et sa cible restent, ses étapes se font dans les fichiers que la bascule réécrit.
-
 Le concept du jeu est validé par des parties régulières. Ce qui le gâche, ce sont les
 performances (le jeu saccade au bout d'un moment) et un code où chaque retour de joueur est
 risqué à implémenter. Le chantier pose la base définitive : un seul modèle ECS
@@ -48,7 +45,7 @@ travaillent de façon cadrée.
 
 1. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
    minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
-   pour ce qui n'est pas une donnée (modèle Three, corps Rapier) et pour ce qui ne change pas.
+   pour ce qui n'est pas une donnée (nœud Babylon, corps Havok) et pour ce qui ne change pas.
    Les fiches rangées dans un `Refs` (`Vehicle`, `Snapshot`) se décomposent à mesure que des
    systèmes les parcourent.
 2. **Mouvements par le relais commun.** Le mouvement d'un joueur passe en colonnes : son état

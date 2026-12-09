@@ -26,7 +26,7 @@ export async function createGameServer({
   GameRoom.game = game;
   const serveClient = clientAssets(dev);
   const webTransport = webTransportPort
-    ? listenWebTransport(
+    ? await listenWebTransport(
         webTransportPort,
         webTransportHost,
         await webTransportCertificate(certificateFiles),

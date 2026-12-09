@@ -3,11 +3,7 @@
 Jeu coopératif multijoueur dans le navigateur (Babylon.js, Havok, bitecs), serveur Node
 (Colyseus, WebTransport sur UDP).
 
-## En ce moment : bascule sur Babylon, Havok et Colyseus, fonctionnalités gelées
-
-Le jeu passe de Three.js, Rapier et du réseau maison à Babylon.js, Havok et Colyseus, sur une
-seule branche fusionnée à la fin : décisions, ordre et état dans
-[la note de la bascule](docs/tasks/engine-switch.md). Elle absorbe le refactoring ci-dessous.
+## En ce moment : refactoring, fonctionnalités gelées
 
 Le concept est validé en jeu ; ce qui le gâche, ce sont les performances et un code où chaque
 retour de joueur est risqué. Le chantier pose une base propre et définitive : plan, règles et

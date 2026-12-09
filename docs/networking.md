@@ -36,7 +36,8 @@ donne son empreinte SHA-256 aux navigateurs, qui l'épinglent (`serverCertificat
 au-delà de 10 jours, redémarrer le serveur.
 
 `GET /healthz` indique `storage: ram`, `transport` (`webtransport`, ou `websocket` sans port
-UDP) et le nombre de salles : il vérifie le processus, pas l'ouverture du pare-feu UDP.
+UDP ou quand la bibliothèque HTTP/3 native ne se charge pas : elle demande la glibc 2.38 ou plus
+récente, d'où l'image Debian trixie) et le nombre de salles : il vérifie le processus, pas l'ouverture du pare-feu UDP.
 
 ## Rejoindre une salle
 

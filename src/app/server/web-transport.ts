@@ -7,7 +7,7 @@
 // fingerprint the browser is given to trust it (local runs and tests).
 import { readFileSync } from 'node:fs';
 import { H3Transport, generateWebTransportCertificate } from '@colyseus/h3-transport';
-import { Http3Server } from '@fails-components/webtransport';
+import { Http3Server, quicheLoaded } from '@fails-components/webtransport';
 
 import type { WebTransportEndpoint } from '../../engine/net/game-connection.ts';
 
@@ -60,8 +60,29 @@ class SessionsOnly extends H3Transport {
   }
 }
 
-/** Accepts WebTransport sessions on UDP `port` of `hostname`; `close` stops it. */
-export function listenWebTransport(port: number, hostname: string, certificate: Certificate) {
+/**
+ * Whether the native HTTP/3 library loads on this machine (its prebuilt binary needs glibc 2.38
+ * or later). Its loader only logs a failure: importing the library again tells.
+ */
+async function http3Available(): Promise<boolean> {
+  await quicheLoaded;
+  // A name in a variable: the library's typings do not resolve through its exports.
+  const http3Library = '@fails-components/webtransport-transport-http3-quiche';
+  try {
+    await import(http3Library);
+    return true;
+  } catch (error) {
+    console.error('WebTransport unavailable, WebSocket only:', (error as Error).message);
+    return false;
+  }
+}
+
+/**
+ * Accepts WebTransport sessions on UDP `port` of `hostname`; `close` stops it. Null when HTTP/3
+ * cannot run here: players then join over WebSocket.
+ */
+export async function listenWebTransport(port: number, hostname: string, certificate: Certificate) {
+  if (!(await http3Available())) return null;
   const transport = new SessionsOnly({} as ConstructorParameters<typeof H3Transport>[0]);
   transport.start(port, hostname, certificate);
   const endpoint: WebTransportEndpoint = {

@@ -1,4 +1,4 @@
-ARG NODE_IMAGE=node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
+ARG NODE_IMAGE=node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -8,7 +8,7 @@ COPY src ./src
 COPY scripts/build-info.ts ./scripts/
 COPY vite.config.ts ./
 RUN npx vite build && npm prune --omit=dev \
-  && node -e "import('@fails-components/webtransport').then(m => m.quicheLoaded)"
+  && node -e "import('@fails-components/webtransport-transport-http3-quiche').catch((error) => { console.error(error); process.exit(1); })"
 
 FROM ${NODE_IMAGE} AS runtime
 LABEL org.opencontainers.image.title="i am a moucheron" \
