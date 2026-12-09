@@ -7,7 +7,7 @@ import type { HeavyWeapons } from '../../mechanics/heavy-gun/client/heavy-weapon
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
 import type { TopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import type { OfficeCollider } from '../../world/office/office.view.ts';
-import type { CastorBuilder } from '../../mechanics/builder/client/build-tool.ui.ts';
+import type { BuilderPose } from '../../mechanics/builder/client/build-tool.ui.ts';
 import type { AircraftFire } from '../../mechanics/machine-gun/aircraft-fire.rules.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
@@ -57,8 +57,8 @@ export interface HudFrameContext {
   readonly camera: TargetCamera;
   readonly canCapture: () => boolean;
   readonly canvas: HTMLElement;
-  readonly castorBuilder: () => CastorBuilder | null;
-  readonly castorTopView: () => boolean;
+  readonly builderPose: () => BuilderPose | null;
+  readonly rearTopView: () => boolean;
   clockOffset: number;
   msgUntil: number;
   readonly colliders: OfficeCollider[];
@@ -170,7 +170,7 @@ export function createHudFrame(ctx: HudFrameContext) {
         element.style.top = '50%';
         return;
       }
-      if (ctx.castorTopView()) {
+      if (ctx.rearTopView()) {
         element.classList.remove('offscreen');
         element.style.left = (ctx.topCursor.x * 0.5 + 0.5) * innerWidth + 'px';
         element.style.top = (-0.5 * ctx.topCursor.y + 0.5) * innerHeight + 'px';
@@ -450,7 +450,7 @@ export function createHudFrame(ctx: HudFrameContext) {
     ctx.$('commandHelp').classList.toggle('hidden', !ctx.joined);
     // No bank nor workshop in Saint Pierre's sky (docs/purgatory-sky.md).
     for (const button of ['shopOpen', 'bankOpen']) ctx.$(button).hidden = ctx.inHeaven();
-    const builder = ctx.castorBuilder(),
+    const builder = ctx.builderPose(),
       castorBuilding = !!builder;
     ctx.$('commandHelp').textContent = controlHints({
       vehicle: ctx.localPlayer.vehicle,

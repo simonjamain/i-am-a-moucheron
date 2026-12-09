@@ -2,7 +2,9 @@
 // joining, commands and their replies, other players' motion, refusals, drops and leaving.
 import assert from 'node:assert/strict';
 import { test, after } from 'node:test';
+import { matchMaker } from '@colyseus/core';
 import { createGameServer } from './index.js';
+import { PRESENCE_MS } from './game.ts';
 import { GameConnection } from '../../engine/net/game-connection.ts';
 import { initialState } from '../../mechanics/player/pilot.components.ts';
 import { playerById, roomPlayers } from '../../mechanics/player/server/room-players.entities.ts';
@@ -89,4 +91,21 @@ test('a dropped connection comes back to the same pilot', async () => {
     'and plays on',
   );
   player.leave();
+});
+
+test('a connected player stays while its page sends nothing', async () => {
+  // A page that compiles its shaders, or hidden in the background, may fall silent for long.
+  const silent = new GameConnection();
+  const joined = await silent.join({ code: 'SILENT', name: 'Muet' });
+  const room = app.game.rooms.get('SILENT');
+  const clock = app.game.now;
+  const start = clock();
+  app.game.now = () => start + PRESENCE_MS * 2;
+  try {
+    matchMaker.getLocalRoomById(silent['room'].roomId).step();
+    assert.ok(playerById(room.world, joined.id), 'its pilot is kept');
+  } finally {
+    app.game.now = clock;
+  }
+  silent.leave();
 });

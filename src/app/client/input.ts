@@ -13,6 +13,7 @@ import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.
 import type { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
+import type { BuilderSpec } from '../../mechanics/builder/builder.components.ts';
 import type { GameConnection } from '../../engine/net/game-connection.ts';
 import type { GameSound } from '../../mechanics/sound/client/game-sound.sound.ts';
 import type { FlightTuningUI } from '../../mechanics/flight/client/flight-tuning.ui.ts';
@@ -29,7 +30,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { clamp } from '../../engine/clamp.ts';
-import { VEHICLES, buildsFrom } from '../../catalog/vehicles.ts';
+import { VEHICLES } from '../../catalog/vehicles.ts';
 import { seatsOf } from '../../mechanics/seating/seat-posts.rules.ts';
 import { activeLayout } from '../../world/office/office-layouts.rules.ts';
 import { availableShell } from '../../mechanics/magazine/armament.rules.ts';
@@ -59,6 +60,8 @@ export interface InputContext {
   readonly action: RoomAction;
   aimedPurgatory: PurgatoryPost | null;
   readonly airView: () => boolean;
+  /** What the local player's vehicle builds (src/mechanics/builder/client/builder.frame.ts). */
+  readonly localBuilder: () => BuilderSpec | undefined;
   readonly api: RoomApi;
   readonly appearancePicker: {
     readonly value:
@@ -74,7 +77,7 @@ export interface InputContext {
   readonly clearControls: () => void;
   readonly canvas: HTMLElement;
   readonly captureMouse: () => Promise<void>;
-  readonly castorTopView: () => boolean;
+  readonly rearTopView: () => boolean;
   readonly clampTurretPitch: Boarding['clampTurretPitch'];
   readonly contextHUD: ContextHUD;
   readonly controlFocus: ControlFocus;
@@ -212,7 +215,7 @@ export function createInput(ctx: InputContext) {
       ctx.groundView.pitch = clamp(ctx.groundView.pitch + dy * 0.004 * scale, -1.52, 1.52);
       return;
     }
-    if (ctx.castorTopView()) {
+    if (ctx.rearTopView()) {
       moveTopCursor(ctx.topCursor, dx, dy, {
         width: innerWidth,
         height: innerHeight,
@@ -285,7 +288,7 @@ export function createInput(ctx: InputContext) {
       ctx.mouseFire = true;
   }
   function onCanvasWheel(event: WheelEvent) {
-    if (ctx.castorTopView() && ctx.controlFocus.active && ctx.canCapture()) {
+    if (ctx.rearTopView() && ctx.controlFocus.active && ctx.canCapture()) {
       event.preventDefault();
       ctx.localPlayer.topViewHeight = zoomTopView(ctx.localPlayer.topViewHeight, event.deltaY);
       return;
@@ -432,15 +435,11 @@ export function createInput(ctx: InputContext) {
     // the Castor volant, whose drops follow the helicopter's heading.
     if (ctx.groundDefenseUI.active && ctx.canCapture() && interactionKey === 'KeyR') {
       event.preventDefault();
-      if (!event.repeat && buildsFrom(ctx.localPlayer.vehicle?.type) !== 'airdrop')
+      if (!event.repeat && ctx.localBuilder()?.from !== 'airdrop')
         ctx.groundDefenseUI.rotation += Math.PI / 4;
       return;
     }
-    if (
-      interactionKey === 'KeyV' &&
-      buildsFrom(ctx.localPlayer.vehicle?.type) === 'airdrop' &&
-      !event.repeat
-    ) {
+    if (interactionKey === 'KeyV' && ctx.localBuilder()?.from === 'airdrop' && !event.repeat) {
       event.preventDefault();
       ctx.localPlayer.airViewOn = !ctx.localPlayer.airViewOn;
       if (!ctx.localPlayer.airViewOn) ctx.resetMouseAim();
@@ -455,11 +454,7 @@ export function createInput(ctx: InputContext) {
       );
       return;
     }
-    if (
-      interactionKey === 'KeyV' &&
-      buildsFrom(ctx.localPlayer.vehicle?.type) === 'rear' &&
-      !event.repeat
-    ) {
+    if (interactionKey === 'KeyV' && ctx.localBuilder()?.from === 'rear' && !event.repeat) {
       event.preventDefault();
       ctx.localPlayer.castorTacticalView = !ctx.localPlayer.castorTacticalView;
       resetTopCursor(ctx.topCursor);

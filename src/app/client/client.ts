@@ -8,6 +8,8 @@ import { createWorldQueries } from '../../world/client/world-queries.physics.ts'
 import { createPlacementFrame } from '../../mechanics/builder/client/placement.frame.ts';
 import { createWalkers } from '../../mechanics/walking/client/walkers.frame.ts';
 import { createBoarding } from '../../mechanics/seating/client/boarding.frame.ts';
+import { createBuilderFrame } from '../../mechanics/builder/client/builder.frame.ts';
+import { VEHICLE_PROFILES } from '../../catalog/vehicles.ts';
 import { createPurgatoryFrame } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';
 import { createInput } from './input.ts';
 import { createWalkNetwork } from '../../mechanics/walking/client/walk-network.frame.ts';
@@ -49,6 +51,7 @@ type ClientGame = ClientState &
   ReturnType<typeof createPlacementFrame> &
   ReturnType<typeof createWalkers> &
   ReturnType<typeof createBoarding> &
+  ReturnType<typeof createBuilderFrame> &
   ReturnType<typeof createPurgatoryFrame> &
   ReturnType<typeof createWalkNetwork> &
   ReturnType<typeof createConnection> &
@@ -94,6 +97,7 @@ install(createWorldQueries(game, game.colliders));
 install(createPlacementFrame(game));
 install(createWalkers(game));
 install(createBoarding(game));
+install(createBuilderFrame(game, VEHICLE_PROFILES));
 install(createPurgatoryFrame(game));
 createInput(game);
 install(createWalkNetwork(game));

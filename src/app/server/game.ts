@@ -72,7 +72,8 @@ import { SHOP } from '../../catalog/shop.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 
 export const clone = <Value>(value: Value): Value => structuredClone(value);
-// A pilot without any message for this long leaves the room.
+// A pilot without any message for this long leaves the room; a pilot whose connection is open
+// (or waiting to come back) is present all the same (src/app/server/game-room.ts).
 export const PRESENCE_MS = 12000;
 // A dropped connection keeps its pilot and seat this long, for the browser to reconnect
 // (src/app/server/game-room.ts); leaving on purpose ends it at once.
@@ -230,6 +231,12 @@ export class Game {
       player = room && playerById(room.world, id);
     requireGame(room && player, 'Connexion expirée. Rechargez la page.', 401);
     return { room: this.use(room), player };
+  }
+  /** Player `id` is still connected, even if its page is too busy to send anything. */
+  present(code: string, id: string) {
+    const room = this.rooms.get(code),
+      player = room && playerById(room.world, id);
+    if (player) player.seen = this.now();
   }
   disconnect(code: string, id: string) {
     const room = this.rooms.get(code),

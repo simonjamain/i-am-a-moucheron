@@ -56,10 +56,10 @@ cinq minutes à plein gaz (`FUEL_SECONDS`, `src/mechanics/magazine/logistics.rul
 la poussée sans figer le vol.
 
 Ce qui distingue un engin est un champ de sa recette (`VehicleProfile`, `src/mechanics/vehicle/vehicle-profile.components.ts`),
-jamais son nom : `wheels` (le châssis sur lequel il roule), `flight` (ses réglages de vol sur ailes), `rotor` (sa cellule d'hélicoptère), `articulated`, `support` (sphère de soutien) et `builds`,
-la construction. Le Castor construit derrière lui, depuis la place du pilote (`rear`, V : vue
-tactique) ; le Castor volant largue sous lui, depuis toutes les places (`airdrop`, V : vue
-verticale).
+jamais son nom : `wheels` (le châssis sur lequel il roule), `flight` (ses réglages de vol sur ailes), `rotor` (sa cellule d'hélicoptère), `articulated`, `support` (sphère de soutien) et `builder`,
+la construction (`src/mechanics/builder/builder.components.ts`). Le Castor construit derrière
+lui, depuis la place du pilote (`builder: { from: 'rear' }`, V : vue tactique) ; le Castor
+volant largue sous lui, depuis toutes les places (`from: 'airdrop'`, V : vue verticale).
 
 ## Cycle de vie et postes
 
@@ -81,8 +81,8 @@ verticale).
   `src/common/control-focus.ts`) : seul ce siège se libère, l'engin, son équipage et ses stocks
   restent. Une sortie en vol laisse le joueur en chute libre. Un engin sans pilote est
   simulé par le serveur jusqu'au repos (`src/mechanics/vehicle/server/parked-vehicles.system.ts`).
-- **Absences.** Un siège silencieux est masqué après `PRESENCE_MS` (12 s) ; une connexion
-  coupée le garde `RECONNECT_SECONDS` (30 s) pour un joueur qui se reconnecte
+- **Absences.** Un joueur connecté garde son siège même silencieux ; une connexion coupée le
+  garde `RECONNECT_SECONDS` (30 s) pour un joueur qui se reconnecte
   ([coupures](networking.md#coupures-et-départs)).
 - **Destruction.** Elle libère tous les occupants, qui passent au purgatoire, y compris
   quand le dernier mouvement signale la destruction sans commande de mort. Le serveur

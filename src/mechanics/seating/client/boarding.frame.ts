@@ -1,4 +1,3 @@
-import type { VehicleProfile } from '../../vehicle/vehicle-profile.components.ts';
 import { seatName } from '../seat-names.rules.ts';
 import type { AircraftFire } from '../../machine-gun/aircraft-fire.rules.ts';
 import type { Arena } from '../../walking/walk-arena.components.ts';
@@ -10,7 +9,6 @@ import type { WalkBody } from '../../walking/walk-arena.components.ts';
 import type { OwnBodyReport } from '../../walking/walk-arena.components.ts';
 import type { GunSalvos } from '../../machine-gun/salvos.rules.ts';
 import { InteractionTiming, type InteractionHandle } from '../../../common/interaction-timing.ts';
-import { buildsFrom } from '../../../catalog/vehicles.ts';
 import type { PostHighlight } from '../post-highlight.view.ts';
 import type { ObservationRealm } from '../../player/client/life.frame.ts';
 import type { XYZ } from '../../../common/types.ts';
@@ -24,14 +22,8 @@ import type { SolidQuery } from '../../../engine/physics/solid-query.ts';
 import type { createOffice } from '../../../world/office/office.view.ts';
 import type { PlanarPoint } from '../../base/sky-passage.rules.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
-import type { CastorBuilder } from '../../builder/client/build-tool.ui.ts';
 import { crewPostOf } from '../../turret/client/crew-posts.rules.ts';
-import {
-  VEHICLE_PROFILES,
-  VEHICLES,
-  isRotorcraft,
-  vehicleMaxHP,
-} from '../../../catalog/vehicles.ts';
+import { VEHICLE_PROFILES, isRotorcraft, vehicleMaxHP } from '../../../catalog/vehicles.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { FLAK } from '../../../common/scale.ts';
@@ -160,25 +152,6 @@ export function createBoarding(ctx: BoardingContext) {
     get: () => structuredClone(interactionTiming.records),
   });
   ctx.$('vehicleInteract').onclick = () => interactVehicle();
-  /** The V top view belongs to the Castor driver only. */
-  function castorTopView() {
-    return (
-      ctx.localPlayer.castorTacticalView &&
-      buildsFrom(ctx.localPlayer.vehicle?.type) === 'rear' &&
-      ctx.localPlayer.seat === 'pilot' &&
-      !ctx.localPlayer.respawnAt
-    );
-  }
-  /** Castor volant vertical view (V, pilot and passengers): the camera looks straight down under
-   * the helicopter, its nose at the top of the screen; the pilot flies with the keyboard only
-   * (A/E turn the helicopter). */
-  function airView() {
-    return (
-      ctx.localPlayer.airViewOn &&
-      buildsFrom(ctx.localPlayer.vehicle?.type) === 'airdrop' &&
-      !ctx.localPlayer.respawnAt
-    );
-  }
   function assignedBay() {
     return aircraftBay(pilotOf(ctx.snap, ctx.id)?.bay || 0);
   }
@@ -303,43 +276,6 @@ export function createBoarding(ctx: BoardingContext) {
               body: bodyMotion(self),
             }
           : null,
-    };
-  }
-  function castorBuilder(): CastorBuilder | null {
-    const vehicle = ctx.localPlayer.vehicle;
-    if (!vehicle || ctx.localPlayer.respawnAt) return null;
-    const profile: VehicleProfile = VEHICLES[vehicle.type];
-    // Castor volant: pilot and passengers drop below the helicopter.
-    if (profile.builds === 'airdrop' && vehicle.state.hp > 0) {
-      const x = ctx.me.position.x,
-        y = ctx.me.position.y - profile.gear,
-        z = ctx.me.position.z;
-      return {
-        air: true,
-        x,
-        y,
-        z,
-        yaw: headingOf(orientationOf(ctx.me).asArray()),
-        landingY: airdropSurface(ctx.solids(), x, z, Math.max(0, y)),
-        grounded: false,
-        parachute: false,
-      };
-    }
-    if (profile.builds !== 'rear' || ctx.localPlayer.seat !== 'pilot') return null;
-    const rear = new Vector3(0, 0, profile.length * 0.5 * ACTOR_UNIT)
-      .applyRotationQuaternionInPlace(orientationOf(ctx.me))
-      .addInPlace(ctx.me.position);
-    return {
-      x: ctx.me.position.x,
-      y: ctx.me.position.y - profile.gear,
-      z: ctx.me.position.z,
-      grounded: ctx.localPlayer.landed,
-      parachute: false,
-      rear: [rear.x, rear.z],
-      direction: new Vector3(0, 0, 1)
-        .applyRotationQuaternionInPlace(orientationOf(ctx.me))
-        .asArray()
-        .filter((_, axis) => axis !== 1),
     };
   }
   function crash() {
@@ -682,8 +618,6 @@ export function createBoarding(ctx: BoardingContext) {
     timing.finish(status);
   }
   return {
-    castorTopView,
-    airView,
     optimisticExit,
     chooseVehicle,
     vehicleAction,
@@ -691,7 +625,6 @@ export function createBoarding(ctx: BoardingContext) {
     useAimedPost,
     beginBoardingFeedback,
     finishBoardingFeedback,
-    castorBuilder,
     localMotion,
     remainingFuel,
     hasAmmo,

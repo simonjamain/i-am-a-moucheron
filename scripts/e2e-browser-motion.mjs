@@ -26,10 +26,11 @@ const browser = await chromium.launch();
 // each other on a shared runner. The scenario checks networking, not the picture.
 const SMALL_VIEWPORT = { width: 320, height: 240 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const until = async (test, ms, label) => {
+// `explain`: what to print when it times out, to tell a slow runner from a lost message.
+const until = async (test, ms, label, explain = async () => '') => {
   const start = Date.now();
   while (!(await test())) {
-    if (Date.now() - start > ms) throw Error('Timeout: ' + label);
+    if (Date.now() - start > ms) throw Error('Timeout: ' + label + (await explain()));
     await sleep(50);
   }
 };
@@ -63,6 +64,19 @@ try {
     async () => (await received(pages[0])) > 10 && (await received(pages[1])) > 10,
     60000,
     "each page receives the other's motion",
+    async () => {
+      const now = app.game.now();
+      const silence = roomPlayers(room.world)
+        .map((player) => player.name + ' silent for ' + (now - player.seen) + ' ms')
+        .join(', ');
+      const views = await Promise.all(
+        pages.map(
+          async (page) =>
+            (await net(page)) + ' (' + (await page.getAttribute('#net', 'title')) + ')',
+        ),
+      );
+      return '\nserver: ' + silence + '\npages: ' + views.join(' | ');
+    },
   );
   for (const page of pages) assert.deepEqual(page.errors, [], 'no page error');
   console.log(

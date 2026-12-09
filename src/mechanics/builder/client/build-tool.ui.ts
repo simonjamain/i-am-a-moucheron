@@ -55,7 +55,7 @@ interface AirCastor {
   landingY: number;
 }
 /** The Castor (ground truck or Castor volant) the player builds from. */
-export type CastorBuilder = GroundCastor | AirCastor;
+export type BuilderPose = GroundCastor | AirCastor;
 interface FootState {
   grounded?: boolean;
   parachute?: unknown;
@@ -109,7 +109,7 @@ interface GroundDefenseUIOptions {
   captureMouse: () => void;
   foot: () => FootState | null | undefined;
   aim?: () => AimPoint | null | undefined;
-  builder?: () => CastorBuilder | null | undefined;
+  builder?: () => BuilderPose | null | undefined;
   fortificationModel?: (pose: FortificationPose) => TransformNode | null | undefined;
   enabled: () => boolean;
   serverNow?: () => number;
@@ -138,7 +138,7 @@ export class GroundDefenseUI {
   dropModels: TransformNode;
   foot: () => FootState | null | undefined;
   fortificationModel: GroundDefenseUIOptions['fortificationModel'];
-  builder: () => CastorBuilder | null | undefined;
+  builder: () => BuilderPose | null | undefined;
   trailAnchor: number[] | null;
   trailSequence: number;
   aim: GroundDefenseUIOptions['aim'];
@@ -620,7 +620,7 @@ export class GroundDefenseUI {
   }
   // Castor volant: see-through preview where the construction will land,
   // straight below the helicopter and turned like it, with a vertical guide.
-  updateAirdrop(builder: CastorBuilder, snap: UISnapshot): void {
+  updateAirdrop(builder: BuilderPose, snap: UISnapshot): void {
     const candidate = (this.candidate = airdropPlacement({
       builder,
       mode: this.mode,

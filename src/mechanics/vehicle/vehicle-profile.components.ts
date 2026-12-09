@@ -12,6 +12,7 @@ import type { SeatName } from '../seating/seat-names.rules.ts';
 import type { CrewPost } from '../turret/crew-post.components.ts';
 import type { WheelsSpec } from '../wheels/wheels.components.ts';
 import type { FlightSpec } from '../flight/flight.components.ts';
+import type { BuilderSpec } from '../builder/builder.components.ts';
 
 /**
  * Static vehicle profile. Linear sizes in reference metres (span, length), gear height in
@@ -55,11 +56,8 @@ export interface VehicleProfile {
   rotor?: HeliGeometry;
   /** Mobile support sphere: healing, resupply, repair. */
   support?: boolean;
-  /**
-   * Builds the Castor constructions: behind it, from the pilot's seat (`rear`, V: tactical top
-   * view), or dropped straight below, from every seat (`airdrop`, V: vertical view).
-   */
-  builds?: 'rear' | 'airdrop';
+  /** Its crew builds the constructions (src/mechanics/builder/builder.components.ts). */
+  builder?: BuilderSpec;
   maxHP?: number;
   /** How the shop sells it. */
   shop?: ShopOffer;

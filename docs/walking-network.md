@@ -43,7 +43,7 @@ signature et l'ordre des documents, et sérialise signatures et embarquements.
 Le premier joueur présent au purgatoire, par ordre lexicographique
 d'identifiant, simule les PNJ ; le serveur publie cet hôte (`arena.host`). Un
 changement d'hôte importe le dernier snapshot des PNJ ; un hôte déconnecté
-expire après le délai de présence (12 s). Sans joueur au purgatoire, le serveur
+part quand sa connexion part ([coupures](networking.md#coupures-et-départs)). Sans joueur au purgatoire, le serveur
 fait avancer le service avec `advancePurgatory` (`src/mechanics/purgatory-queue/purgatory-queue.rules.ts`) à
 chaque requête et à chaque tick ; cette exception n'intègre aucun mouvement de
 joueur. Un onglet en arrière-plan ralentit un hôte humain.

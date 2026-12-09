@@ -5,7 +5,7 @@ import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { forwardOf } from '../../../engine/render/scene-nodes.ts';
 import { GroundDefenseUI } from './build-tool.ui.ts';
-import type { CastorBuilder } from './build-tool.ui.ts';
+import type { BuilderPose } from './build-tool.ui.ts';
 import { stationModel } from '../../../catalog/client/station-models.ts';
 import { topViewRay } from './top-view.view.ts';
 import type { TopCursor } from './top-view.view.ts';
@@ -29,8 +29,8 @@ export interface GroundDefenseControlsContext {
   readonly placingEquipment: boolean;
   readonly localPlayer: LocalPlayer;
   readonly topCursor: TopCursor;
-  readonly castorBuilder: () => CastorBuilder | null;
-  readonly castorTopView: () => boolean;
+  readonly builderPose: () => BuilderPose | null;
+  readonly rearTopView: () => boolean;
   readonly selfBase: () => WalkBody | undefined;
   readonly groundReport: () => OwnBodyReport | null;
   readonly aimPlacement: PlacementFrame['aimPlacement'];
@@ -48,9 +48,9 @@ export function createGroundDefenseControls(ctx: GroundDefenseControlsContext) {
     document,
     snapshot: () => ctx.snap,
     aim: () => {
-      const builder = ctx.castorBuilder();
+      const builder = ctx.builderPose();
       if (!builder) return ctx.cameraPlacement(BUILD_REACH);
-      const ray = ctx.castorTopView()
+      const ray = ctx.rearTopView()
         ? topViewRay(ctx.camera, ctx.topCursor)
         : {
             origin: ctx.camera.position,
@@ -59,12 +59,12 @@ export function createGroundDefenseControls(ctx: GroundDefenseControlsContext) {
       return ctx.aimPlacement(builder, ray.origin, ray.direction, BUILD_REACH);
     },
     foot: () => {
-      const builder = ctx.castorBuilder();
+      const builder = ctx.builderPose();
       if (builder) return builder;
       const base = ctx.selfBase();
       return base && { ...base, ...baseWorld(base) };
     },
-    builder: ctx.castorBuilder,
+    builder: ctx.builderPose,
     fortificationModel: (station) => stationModel(ctx.scene, station),
     serverNow: () => Date.now() + ctx.clockOffset,
     enabled: () => ctx.canCapture() && !ctx.placingEquipment,
@@ -73,7 +73,7 @@ export function createGroundDefenseControls(ctx: GroundDefenseControlsContext) {
       ctx.joined &&
       !ctx.spectating &&
       !ctx.localPlayer.respawnAt &&
-      ((ctx.localPlayer.onFoot && !ctx.localPlayer.vehicle) || !!ctx.castorBuilder()),
+      ((ctx.localPlayer.onFoot && !ctx.localPlayer.vehicle) || !!ctx.builderPose()),
     command: (body) =>
       ctx.action('ground-defense', {
         epoch: ctx.snap?.base.epoch,

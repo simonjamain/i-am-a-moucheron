@@ -27,7 +27,7 @@ export const CASTOR = {
   gear: 0.8 * ACTOR_UNIT,
   wheels: { rig: (havok, world) => new CastorRig(havok, CASTOR_PHYSICS, world), turnRate: 1.1 },
   support: true,
-  builds: 'rear',
+  builder: { from: 'rear' },
   magazines: { pilot: { ...machineGun('pilot', 0.16, { projectile: 'castorGun' }), rounds: 500 } },
   chaseCamera: { height: 6, distance: 11 },
   shop: {
