@@ -57,9 +57,11 @@ try {
   assert.equal(roomPlayers(room.world).length, 2);
   // Alpha joined alone and sends no command since: it learns of Bravo from the room's patches.
   await until(async () => /· 2 PILOTES$/.test(await net(pages[0])), 10000, 'Alpha sees Bravo');
+  // Software WebGL compiles every shader and draws every frame on the CPU, which also runs the
+  // motion timer: on a shared runner, the first motions after a join can take tens of seconds.
   await until(
     async () => (await received(pages[0])) > 10 && (await received(pages[1])) > 10,
-    20000,
+    60000,
     "each page receives the other's motion",
   );
   for (const page of pages) assert.deepEqual(page.errors, [], 'no page error');
