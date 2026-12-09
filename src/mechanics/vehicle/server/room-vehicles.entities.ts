@@ -3,8 +3,8 @@
 // lives in the entity's columns, the only copy, which the record reads and writes: its pose and
 // speeds (`Transform`, `Motion`, through its `state`), its hit points (`Durability`), its
 // departure from the pad (`Departure`), its supplies (`Supply`, `Ammo`), its wreck (`Wreckage`).
-// Its crew seats, its magazines, what it builds and what it serves come from its recipe once,
-// as it joins (`Seating`, `Magazines`, `Builder`, `SupplyPoint`).
+// Its crew seats, its magazines, its heavy gun's muzzle, what it builds and what it serves come
+// from its recipe once, as it joins (`Seating`, `Magazines`, `HeavyGun`, `Builder`, `SupplyPoint`).
 // What changes seldom is a small record replaced at each change (`Armament`, `ContactLatch`).
 // Hosted by the room's physics while nobody drives it, it also has a rig
 // (src/mechanics/vehicle/server/parked-vehicles.system.ts).
@@ -31,6 +31,7 @@ import { Seating } from '../../seating/seating.components.ts';
 import { Builder } from '../../builder/builder.components.ts';
 import { SupplyPoint, type SupplyPointSpec } from '../../supply-point/supply-point.components.ts';
 import { Magazines, type MagazinesSpec } from '../../magazine/magazine.components.ts';
+import { HeavyGun, type HeavyGunSpec } from '../../heavy-gun/heavy-gun.components.ts';
 import type {
   ReportedVehicleFields,
   VehicleArmament,
@@ -259,6 +260,10 @@ export class RoomVehicle {
   get magazines(): MagazinesSpec {
     return Magazines.get(this.entity) ?? {};
   }
+  /** Where its heavy rounds leave it, when it fires some. */
+  get heavyGun(): HeavyGunSpec | undefined {
+    return HeavyGun.get(this.entity);
+  }
   /** Its service sphere, when it serves the players near it. */
   get supplyPoint(): SupplyPointSpec | undefined {
     return SupplyPoint.get(this.entity);
@@ -402,6 +407,7 @@ export function addVehicle(world: GameWorld, vehicle: NewVehicle): RoomVehicle {
   Armaments.set(entity, { lastHeavy: {} });
   Seating.set(entity, VEHICLES[vehicle.type].seating);
   Magazines.set(entity, VEHICLE_PROFILES[vehicle.type].magazines);
+  HeavyGun.set(entity, VEHICLE_PROFILES[vehicle.type].heavyGun);
   Builder.set(entity, VEHICLE_PROFILES[vehicle.type].builder);
   SupplyPoint.set(entity, VEHICLE_PROFILES[vehicle.type].supplyPoint);
   const record = new RoomVehicle(entity, vehicle);
@@ -437,6 +443,7 @@ export function removeVehicle(world: GameWorld, id: string): void {
   ContactLatches.set(entity, undefined);
   Seating.set(entity, undefined);
   Magazines.set(entity, undefined);
+  HeavyGun.set(entity, undefined);
   Builder.set(entity, undefined);
   SupplyPoint.set(entity, undefined);
   despawn(world, entity);

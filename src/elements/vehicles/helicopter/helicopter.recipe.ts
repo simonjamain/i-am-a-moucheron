@@ -1,6 +1,6 @@
 import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
-import { HELI } from '../../../mechanics/rotor/helicopter.rules.ts';
+import { HELI, heliWeaponOrigin } from '../../../mechanics/rotor/helicopter.rules.ts';
 import { machineGun } from '../../../mechanics/magazine/magazine.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { REFERENCE_AIRFRAME } from '../../../mechanics/flight/reference-airframe.rules.ts';
@@ -19,6 +19,10 @@ export const HELICOPTER = {
     hullHalfWidth: 1.7,
   },
   guns: { turrets: [{ seat: 'copilot' }] },
+  // Rockets leave the pods by turns, left then right.
+  heavyGun: {
+    muzzle: (vehicle, weapon) => heliWeaponOrigin(vehicle, weapon, vehicle.rocketSide || 1),
+  },
   span: 16,
   length: 14,
   maxSpeed: REFERENCE_AIRFRAME.maxSpeed * 0.6,

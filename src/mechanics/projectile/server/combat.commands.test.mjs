@@ -1,10 +1,11 @@
-// What a seat may fire: the server reads the vehicle's magazines (`Magazines`, from its recipe's
-// `magazines` part), never the vehicle's name.
+// What a seat may fire and where it leaves: the server reads the vehicle's magazines
+// (`Magazines`) and its heavy gun (`HeavyGun`), from its recipe, never the vehicle's name.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Game } from '../../../app/server/game.ts';
 import { roomPlayers } from '../../player/server/room-players.entities.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
+import { inFlight } from '../../heavy-gun/server/ordnance.entities.ts';
 
 /** A player seated at `seat` of a new vehicle of `type`, resting on the office floor. */
 function aboard(type, seat) {
@@ -23,7 +24,7 @@ function aboard(type, seat) {
   player.vehicle_id = vehicle.id;
   player.seat = seat;
   const command = (name, body) => game.command('GUNNERS', id, name, body);
-  return { vehicle, command };
+  return { room, vehicle, command };
 }
 
 test("a machine gun's rounds are counted against its seat's magazine", () => {
@@ -49,4 +50,12 @@ test('a heavy weapon fires only from the seat its magazine names', () => {
     () => driver.command('heavy-fire', { shot: 'two', weapon: 'he', direction: [0, 0, -1] }),
     /Arme indisponible/,
   );
+});
+
+test("a heavy round leaves from the vehicle's muzzle, not its centre", () => {
+  const { room, vehicle, command } = aboard('tank', 'cannon');
+  command('heavy-fire', { shot: 'one', weapon: 'he', direction: [0, 0, -1] });
+  const [shell] = inFlight(room.world);
+  const fromCentre = Math.hypot(...shell.p.map((value, axis) => value - vehicle.state.p[axis]));
+  assert.ok(fromCentre > 0.01, 'the shell leaves the barrel, ahead of the hull');
 });

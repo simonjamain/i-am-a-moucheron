@@ -275,7 +275,7 @@ modèle (`Model`), dernier état reçu (`Snapshot`), pose suivie et lissée (`Fo
 l'engin piloté), et ce que le modèle possède (`Rotors`, `Propellers`,
 `ParkedWheels`, `SmokesWhenDamaged`, `WingRibbons`) décide des systèmes qui l'animent. Les
 armes viennent de sa recette (`guns`, de type `VehicleGunsSpec`, `src/mechanics/machine-gun/vehicle-guns.components.ts` : tourelles, visée du pilote, salves ; munition et cadence de chaque mitrailleuse lues dans ses magasins, `magazines`),
-donnée à l'entité à son apparition par `src/app/client/stage.ts` (`Guns`, `Turrets`,
+donnée à l'entité à son apparition par `src/app/client/stage.ts` (`Guns`, `HeavyGun`, `Turrets`,
 `PilotGuns`, `PilotTurret`, `GunRecoil`, `AnimatedGun`) : les systèmes visent et rejouent les
 tirs des autres joueurs sans demander son type à l'engin ; la visée de l'arme du pilote, locale
 ou rejouée, et ses salves lisent aussi l'entité (`pilotAim`, `firesSalvos`, `aimPilotGun`,

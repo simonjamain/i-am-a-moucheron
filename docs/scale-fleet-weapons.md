@@ -107,7 +107,9 @@ ces magasins dans son composant `Magazines` ; le serveur ne lit plus qu'eux. Les
 `src/mechanics/magazine/armament.rules.ts` reçoivent les magasins, jamais un type d'engin, et
 répondent seules à « qui tire quoi » (`canUseWeapon`), au stock (`ammoCapacity`, `fullAmmo`), à
 la munition de la gâchette d'une place (`triggerMagazine`), à la mitrailleuse du pilote
-(`pilotGunOf`) et à sa cadence. Le client les lit encore par type (`vehicleMagazines`) tant que
+(`pilotGunOf`) et à sa cadence. Un engin qui tire des projectiles lourds (roquettes, obus) dit
+d'où ils partent dans sa recette (`heavyGun`, `src/mechanics/heavy-gun/heavy-gun.components.ts`) :
+nacelles de l'hélicoptère, canon de la remorque, tourelle du char ; ses bombes tombent sous lui. Le client les lit encore par type (`vehicleMagazines`) tant que
 son HUD n'est pas un système. Dégâts par type dans [projectiles](projectiles.md).
 Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 

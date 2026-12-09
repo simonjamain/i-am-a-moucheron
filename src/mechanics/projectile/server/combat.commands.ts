@@ -124,6 +124,7 @@ export const combatMethods = {
         id: vehicle.id,
         type: vehicle.type,
         magazines: vehicle.magazines,
+        heavyGun: vehicle.heavyGun,
         state: vehicle.state,
         supplies: vehicle.supplies,
         copilot: occupantOf(room.world, vehicle.id, 'copilot')?.id,

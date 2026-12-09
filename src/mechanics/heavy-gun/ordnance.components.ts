@@ -1,6 +1,5 @@
 export { segmentBox } from '../../engine/physics/swept-geometry.ts';
 import { clampProximity } from '../turret/mobile-flak.rules.ts';
-import { vehicleMuzzle } from '../../catalog/gun-muzzles.ts';
 import { MAP } from '../../common/scale.ts';
 import { add, addScaled, distance, dot, normalize, scale, subtract } from '../../engine/vector.ts';
 import type { Vector } from '../../engine/vector.ts';
@@ -8,6 +7,7 @@ import { HEAVY, magazine } from '../magazine/armament.rules.ts';
 import type { HeavyKind } from '../magazine/armament.rules.ts';
 import type { VehicleType } from '../../catalog/vehicles.ts';
 import type { MagazinesSpec } from '../magazine/magazine.components.ts';
+import type { HeavyGunSpec } from './heavy-gun.components.ts';
 
 /** A heavy projectile's launch, as the room keeps it and its snapshots send it. */
 export interface Launch {
@@ -53,6 +53,8 @@ export interface OrdnanceVehicle {
   id: string;
   type: VehicleType;
   magazines: MagazinesSpec;
+  /** Where its heavy rounds leave it (none for a vehicle that only drops bombs). */
+  heavyGun?: HeavyGunSpec;
   state: { p: number[]; q: number[]; v: number[]; trailerAngle?: number };
   supplies: { sequence: number };
   rocketSide?: number;
@@ -123,7 +125,7 @@ export function createOrdnance({
   const position =
     weapon === 'bomb'
       ? add(vehicle.state.p, [0, -MAP.metres(1.5), 0])
-      : vehicleMuzzle(vehicle.type)(vehicle, weapon, aim);
+      : (vehicle.heavyGun?.muzzle(vehicle, weapon, aim) ?? [...vehicle.state.p]);
   const velocity =
     weapon === 'bomb' ? [...vehicle.state.v] : addScaled(vehicle.state.v, aim, profile.speed);
   return {
