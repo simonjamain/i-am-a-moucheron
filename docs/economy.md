@@ -56,11 +56,12 @@ réserve une emprise. Rien ne se pose dans le ciel du purgatoire
 
 `advancePaidService()` (`src/mechanics/supply-point/paid-service.rules.ts`) tourne sur le serveur une fois par seconde
 de temps de room. Sources : la station gratuite « Ravitaillement Alpha »
-(`initialStation`, conservée après remise à zéro), les stations achetées et les Castor
-vivants (terrestre et volant), chacun dans une sphère de **0,50 m réel**
-(`SERVICE_RADIUS`, `CASTOR_SERVICE_RADIUS`). Le service ne demande ni d’être posé ni
-d’être arrêté : un appareil en vol ou qui roule est servi. Un véhicule de soutien se
-sert lui-même.
+(`initialStation`, conservée après remise à zéro), les stations achetées et les engins vivants
+qui servent (le Castor et le Castor volant, d'après la partie `supplyPoint` de leur recette),
+chacun dans une sphère de **0,50 m réel** (`SERVICE_RADIUS` pour une station,
+`supplyPoint.radius` pour un engin, `src/mechanics/supply-point/supply-point.components.ts`).
+Le service ne demande ni d’être posé ni d’être arrêté : un appareil en vol ou qui roule est
+servi. Un engin qui sert se sert lui-même.
 
 | Fourniture (`SERVICE_RATES`)  | Prix                                            |
 | ----------------------------- | ----------------------------------------------- |

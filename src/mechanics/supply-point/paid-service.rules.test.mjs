@@ -3,9 +3,10 @@ import { fullAmmo, FUEL_SECONDS } from '../magazine/logistics.rules.ts';
 import { advancePaidService, fairServiceShares, withinService } from './paid-service.rules.ts';
 
 const station = { kind: 'refuel', x: 0, y: 0, z: 0 };
-const vehicle = (id, position = [0, 0.03, 0], type = 'fighter') => ({
+const vehicle = (id, position = [0, 0.03, 0], type = 'fighter', supplyPoint) => ({
   id,
   type,
+  supplyPoint,
   state: { p: position, landed: false, hp: 50, engine: 1, wing: 1, v: [2, 0, 0] },
   supplies: {
     fuel: 0,
@@ -49,7 +50,8 @@ assert.equal(solo.supplies.fuel, FUEL_SECONDS);
 assert.equal(solo.supplies.ammo.pilot, fullAmmo('fighter').pilot);
 assert.ok(partial.spent + full.spent > 0 && partial.spent + full.spent < 20);
 const mobile = vehicle('mobile', [0, 0.3, 0]);
-const castor = vehicle('castor', [0, 0.3, 0], 'castor');
+const castor = vehicle('castor', [0, 0.3, 0], 'castor', { radius: 0.5 });
 assert.ok(withinService(mobile, [], [castor]));
-assert.ok(withinService(castor, []), 'future Castor self-recharges');
+assert.ok(withinService(castor, []), 'a vehicle that serves serves itself');
+assert.ok(!withinService(vehicle('far-mobile', [0, 0.3, 0.6]), [], [castor]), 'out of its reach');
 console.log('Paid service: fair allocation, moving flight, no free recharge, capacities OK');

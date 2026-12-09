@@ -13,6 +13,7 @@ import type { CrewPost } from '../turret/crew-post.components.ts';
 import type { WheelsSpec } from '../wheels/wheels.components.ts';
 import type { FlightSpec } from '../flight/flight.components.ts';
 import type { BuilderSpec } from '../builder/builder.components.ts';
+import type { SupplyPointSpec } from '../supply-point/supply-point.components.ts';
 
 /**
  * Static vehicle profile. Linear sizes in reference metres (span, length), gear height in
@@ -54,8 +55,8 @@ export interface VehicleProfile {
   flight?: FlightSpec;
   /** Flies on a rotor (collective, rotorPower), on this airframe (src/mechanics/rotor/). */
   rotor?: HeliGeometry;
-  /** Mobile support sphere: healing, resupply, repair. */
-  support?: boolean;
+  /** It serves the players near it: healing, resupply, repair (src/mechanics/supply-point/). */
+  supplyPoint?: SupplyPointSpec;
   /** Its crew builds the constructions (src/mechanics/builder/builder.components.ts). */
   builder?: BuilderSpec;
   maxHP?: number;

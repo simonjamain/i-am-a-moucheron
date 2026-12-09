@@ -3,7 +3,8 @@
 // lives in the entity's columns, the only copy, which the record reads and writes: its pose and
 // speeds (`Transform`, `Motion`, through its `state`), its hit points (`Durability`), its
 // departure from the pad (`Departure`), its supplies (`Supply`, `Ammo`), its wreck (`Wreckage`).
-// Its crew seats and what it builds come from its recipe once, as it joins (`Seating`, `Builder`).
+// Its crew seats, what it builds and what it serves come from its recipe once, as it joins
+// (`Seating`, `Builder`, `SupplyPoint`).
 // What changes seldom is a small record replaced at each change (`Armament`, `ContactLatch`).
 // Hosted by the room's physics while nobody drives it, it also has a rig
 // (src/mechanics/vehicle/server/parked-vehicles.system.ts).
@@ -28,6 +29,7 @@ import {
 import { fullAmmo, type AmmoLoad } from '../../magazine/logistics.rules.ts';
 import { Seating } from '../../seating/seating.components.ts';
 import { Builder } from '../../builder/builder.components.ts';
+import { SupplyPoint, type SupplyPointSpec } from '../../supply-point/supply-point.components.ts';
 import type {
   ReportedVehicleFields,
   VehicleArmament,
@@ -252,6 +254,10 @@ export class RoomVehicle {
       Object.keys(vehicle.supplies.ammo),
     );
   }
+  /** Its service sphere, when it serves the players near it. */
+  get supplyPoint(): SupplyPointSpec | undefined {
+    return SupplyPoint.get(this.entity);
+  }
   /** Ready to take off from its pad (0: it left it). */
   get ready(): number {
     return Departure.ready.get(this.entity);
@@ -391,6 +397,7 @@ export function addVehicle(world: GameWorld, vehicle: NewVehicle): RoomVehicle {
   Armaments.set(entity, { lastHeavy: {} });
   Seating.set(entity, VEHICLES[vehicle.type].seating);
   Builder.set(entity, VEHICLE_PROFILES[vehicle.type].builder);
+  SupplyPoint.set(entity, VEHICLE_PROFILES[vehicle.type].supplyPoint);
   const record = new RoomVehicle(entity, vehicle);
   updateState(record.state, vehicle.state);
   Vehicle.set(entity, record);
@@ -424,6 +431,7 @@ export function removeVehicle(world: GameWorld, id: string): void {
   ContactLatches.set(entity, undefined);
   Seating.set(entity, undefined);
   Builder.set(entity, undefined);
+  SupplyPoint.set(entity, undefined);
   despawn(world, entity);
 }
 

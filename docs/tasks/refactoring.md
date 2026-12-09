@@ -58,14 +58,14 @@ travaillent de façon cadrée.
    que les joueurs voient bouger : ils se vérifient en jouant, avec l'utilisateur. Ils
    referment `PilotState`, `VehicleMotionState` et le mouvement relayé (`remoteMotion`, encore
    `Untyped`).
-3. **Mécaniques et éléments jusqu'au bout.** Une mécanique par PR (fait : `wheels`, `flight`, `rotor`, `seating`, `builder`) ; dans
+3. **Mécaniques et éléments jusqu'au bout.** Une mécanique par PR (fait : `wheels`, `flight`, `rotor`, `seating`, `builder`, `supply-point`) ; dans
    chacune, la partie de la recette qui la règle devient un type de la mécanique, l'objet en
    reçoit le composant à son apparition, ses systèmes ne traitent que ce que leur requête
    trouve, et les lectures de la recette par type (`VEHICLES[type]`, une trentaine) qui la
    concernent disparaissent ([ECS](../ecs.md#décisions), point 3). Elle range aussi ses
    systèmes dans leur rôle, apporte sa part du HUD et cesse d'importer `catalog/`. Les modules
    `.frame.ts` deviennent des systèmes de leur mécanique, ajoutés au `Schedule` du client.
-   Prochaines : `supply-point`, les armes.
+   Prochaines : les armes.
 4. **Reste de l'ancien code.** Nomment encore un élément : le directeur des vagues pour sa
    composition (`wave-preparation.rules.ts`, `waves.rules.ts`), la liste des insectes de
    débogage, et les points mesurés d'un modèle (`VEHICLE_ANCHORS.tank`, `.flaktruck`,
@@ -88,7 +88,7 @@ et le camion de DCA). À son apparition, l'objet reçoit les composants de ces p
 plus personne ne relit sa recette. L'aide, le panneau et les munitions près du réticule se
 déduisent de ce que l'élément assemble : roues (« Z/S : avancer/reculer »), mitrailleuse au
 siège (« Clic : mitrailleuse »), constructeur (« G : construire »), siège (« F : sortir »).
-Aujourd'hui, `wheels`, `flight`, `rotor`, `seating` et `builder` ont cette forme ; les autres champs sont encore à plat
+Aujourd'hui, `wheels`, `flight`, `rotor`, `seating`, `builder` et `supplyPoint` ont cette forme ; les autres champs sont encore à plat
 (`CASTOR … satisfies VehicleProfile`).
 
 Ce qui n'existe que chez un élément reste dans l'élément et la recette le donne à la mécanique :
@@ -110,7 +110,8 @@ et `magazine` séparés ou réunis.
   (`profile.wheels`, `profile.flight`, `profile.rotor` dans les `.hud.ts`, le choix conduire ou
   voler dans `pilot.frame.ts`) :
   ils passent par les composants de l'entité quand le HUD devient un système. De même pour
-  `profile.builder` (aide du HUD, pose et vues de dessus dans `builder.frame.ts`).
+  `profile.builder` (aide du HUD, pose et vues de dessus dans `builder.frame.ts`) et
+  `profile.supplyPoint` (aide du HUD, sphères de service tracées par `vehicle.frame.ts`).
 - L'outil de construction (`build-tool.ui.ts`, `ground-placement.rules.ts`) lit encore dans
   `catalog/` la liste des constructions et leurs modèles (`GROUND_BUILDS`, `createGroundModel`,
   `isTurret`, `isFortification`) : ils lui seront passés quand la mécanique `buildable`, qui
