@@ -39,41 +39,34 @@ for (let pilotIndex = 0; pilotIndex < 50; pilotIndex++)
   extra.join({ code: 'SNAP50', name: 'Pilot ' + pilotIndex });
 const snapshot50 = extra.snapshot(extra.rooms.get('SNAP50'));
 assert.equal(snapshot50.pilots.length, 50);
-// Rapid motion updates must not recompute the vacant-aircraft host when none
-// were submitted; a real vacant report still elects the first active pilot.
+// A vehicle moves by the motion of its pilot alone: not by a passenger's, nor by a motion
+// that names another vehicle; every vehicle left by its pilot is simulated by the server
+// (src/mechanics/vehicle/server/parked-vehicles.system.ts).
 const motionRoom = extra.rooms.get('SNAP50');
-const flightPilot = roomPlayers(motionRoom.world)[0];
+const [flightPilot, passenger] = roomPlayers(motionRoom.world);
 const flightVehicle = extra.createVehicle(motionRoom, 'fighter', 'purchase');
-flightPilot.mode = 'flight';
-flightPilot.vehicle_id = flightVehicle.id;
-flightPilot.seat = 'pilot';
-const originalLive = extra.live;
-extra.live = () => {
-  throw Error('motion-only sync must not elect a vacant-aircraft host');
-};
-extra.sync(motionRoom, flightPilot, { mode: 'flight', state: flightVehicle.state });
-extra.live = originalLive;
-// Every vehicle left by its pilot is simulated by the server (src/mechanics/vehicle/server/parked-vehicles.system.ts), the
-// helicopters included: no client's report for a vacant hull is accepted, host or not.
 const emptyVehicle = extra.createVehicle(motionRoom, 'helicopter', 'purchase');
-const elected = roomPlayers(motionRoom.world).sort((x, y) => x.id.localeCompare(y.id))[0];
-const nonElected = roomPlayers(motionRoom.world).find((player) => player.id !== elected.id);
-const vacantState = { ...stateView(emptyVehicle.state), p: [0.25, 0.8, 0.2] };
-for (const reporter of [nonElected, elected])
-  extra.sync(motionRoom, reporter, {
-    mode: reporter.mode,
-    state: reporter.state,
-    vacant: [{ id: emptyVehicle.id, state: vacantState }],
-  });
-assert.notDeepEqual(emptyVehicle.state.p, vacantState.p, 'the server alone moves a vacant hull');
-const parkedBiplan = extra.createVehicle(motionRoom, 'fighter', 'purchase');
-const before = structuredClone(parkedBiplan.state.p);
-extra.sync(motionRoom, elected, {
-  mode: elected.mode,
-  state: elected.state,
-  vacant: [{ id: parkedBiplan.id, state: { ...parkedBiplan.state, p: [0.25, 0.8, 0.2] } }],
+Object.assign(flightPilot, { mode: 'flight', vehicle_id: flightVehicle.id, seat: 'pilot' });
+Object.assign(passenger, { mode: 'flight', vehicle_id: flightVehicle.id, seat: 'rear' });
+const report = (player, vehicle, p) => ({
+  mode: 'flight',
+  pilotMotion: { ...player.state, fire: true },
+  vehicleMotion: { ...stateView(vehicle.state), id: vehicle.id, p, omega: [0, 0, 0] },
 });
-assert.deepEqual(parkedBiplan.state.p, before, 'the server alone moves a parked aircraft');
+const emptyBefore = structuredClone(emptyVehicle.state.p);
+assert.equal(
+  extra.sync(motionRoom, flightPilot, report(flightPilot, emptyVehicle, [5, 5, 5])),
+  false,
+);
+assert.deepEqual(emptyVehicle.state.p, emptyBefore, 'the server alone moves a vacant hull');
+assert.equal(extra.sync(motionRoom, passenger, report(passenger, flightVehicle, [6, 6, 6])), false);
+assert.notDeepEqual(flightVehicle.state.p, [6, 6, 6], 'a passenger does not move it');
+assert.equal(
+  extra.sync(motionRoom, flightPilot, report(flightPilot, flightVehicle, [7, 7, 7])),
+  true,
+);
+assert.deepEqual(flightVehicle.state.p, [7, 7, 7], 'its pilot does');
+assert.equal(flightPilot.state.fire, true, 'a pilot in flight fires');
 assert.equal(snapshot50.souls.length, 0);
 assert.equal(snapshot50.superSouls, undefined, 'no super purgatory');
 assert.equal(snapshot50.leaked, 0);
@@ -263,12 +256,24 @@ sp.mode = 'flight';
 sp.vehicle_id = newVehicle.id;
 sp.seat = 'pilot';
 sp.occupation = 3;
-const oldState = { ...sp.state, vehicle: oldVehicle.id, seat: 'pilot', p: [1, 2, 3] };
-const move = (occupation, state) =>
-  game.move('SESSION', owner, { mode: 'flight', incarnation: 0, occupation, state });
-assert.equal(move(1, oldState), false, 'stale occupation');
-assert.equal(move(3, oldState), false, 'old aircraft');
-assert.equal(move(3, { ...oldState, vehicle: newVehicle.id }), true);
+const oldMotion = { ...sp.state, vehicle: oldVehicle.id, seat: 'pilot', missile: null };
+const vehicleMotion = {
+  ...stateView(newVehicle.state),
+  id: newVehicle.id,
+  p: [1, 2, 3],
+  omega: [0, 0, 0],
+};
+const move = (occupation, pilotMotion) =>
+  game.move('SESSION', owner, {
+    mode: 'flight',
+    incarnation: 0,
+    occupation,
+    pilotMotion,
+    vehicleMotion,
+  });
+assert.equal(move(1, oldMotion), null, 'stale occupation');
+assert.equal(move(3, oldMotion), null, 'old aircraft');
+assert.equal(move(3, { ...oldMotion, vehicle: newVehicle.id }).vehicleMoved, true);
 assert.deepEqual(newVehicle.state.p, [1, 2, 3]);
 // Terminal records are removed; only materialized souls enter snapshots.
 for (let soulIndex = 0; soulIndex < 100; soulIndex++)

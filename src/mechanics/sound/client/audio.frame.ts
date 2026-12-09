@@ -4,7 +4,7 @@ import type { ObservationRealm } from '../../player/client/life.frame.ts';
 import type { Arena } from '../../walking/walk-arena.components.ts';
 import { InPurgatory, walkersOf } from '../../walking/walk-arena.components.ts';
 import type { GameWorld } from '../../../engine/ecs/ecs.ts';
-import type { LocalMotion } from '../../seating/client/boarding.frame.ts';
+import type { VehicleMotion } from '../../vehicle/room-vehicle.components.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { XYZ } from '../../../common/types.ts';
 import type { GroundDefenseUI } from '../../builder/client/build-tool.ui.ts';
@@ -37,7 +37,7 @@ export interface AudioFrameContext {
   joined: boolean;
   lastCountdownTick: number | null;
   lastSwarmAudioAt: number;
-  readonly localMotion: () => LocalMotion;
+  readonly vehicleMotion: () => VehicleMotion | null;
   readonly localPlayer: LocalPlayer;
   me: TransformNode;
   observationRealm: ObservationRealm;
@@ -142,9 +142,10 @@ export function createAudioFrame(ctx: AudioFrameContext) {
         const model = ctx.fleet.modelOf(vehicle.id);
         if (!model?.isEnabled()) continue;
         const state =
-            ctx.localPlayer.vehicle?.id === vehicle.id && ctx.localPlayer.seat === 'pilot'
-              ? ctx.localMotion()
-              : vehicle.state,
+            (ctx.localPlayer.vehicle?.id === vehicle.id &&
+              ctx.localPlayer.seat === 'pilot' &&
+              ctx.vehicleMotion()) ||
+            vehicle.state,
           forward = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(orientationOf(model)),
           speed = Vector3.FromArray(state.v).length() / MAP.ratio,
           intensity = diveIntensity(speed, forward.y, VEHICLES[vehicle.type].maxSpeed);

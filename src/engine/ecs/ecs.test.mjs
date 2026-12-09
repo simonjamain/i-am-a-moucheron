@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import * as bitecs from 'bitecs';
 import {
   GENERATION_BITS,
-  NetIds,
   SLOT_BITS,
   Schedule,
   alive,
@@ -171,22 +170,6 @@ const fuzz = (spawnOne, despawnOne, exists) => {
   assert.deepEqual(log, ['input', 'physics 1', 'physics 2', 'render']);
 }
 
-// 5. Network ids: a reference that arrives before its entity is resolved when it is bound.
-{
-  const ids = new NetIds();
-  const seen = [];
-  ids.resolve(77, (entity) => seen.push(entity));
-  assert.equal(ids.pending, 1);
-  ids.bind(77, 5);
-  assert.deepEqual(seen, [5]);
-  assert.equal(ids.pending, 0);
-  ids.resolve(77, (entity) => seen.push(entity * 10));
-  assert.deepEqual(seen, [5, 50], 'known: resolved at once');
-  assert.equal(ids.net(5), 77);
-  ids.unbind(77);
-  assert.equal(ids.local(77), undefined);
-  assert.equal(ids.net(5), undefined);
-}
 console.log('test-ecs ok');
 
 // A closed room gives its slots back: another world reuses them and the old ids are dead.

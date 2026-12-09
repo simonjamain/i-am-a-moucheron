@@ -5,8 +5,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { RoomView, RoomViewReader } from './room-view.ts';
 import type { JoinReply, RoomSnapshot, DamageEvent } from '../../common/room-snapshot.ts';
-import type { MotionState } from './network.ts';
-import { validMotion } from './network.ts';
 
 /** Where browsers open WebTransport, and the fingerprint they pin for a made certificate. */
 export interface WebTransportEndpoint {
@@ -17,14 +15,25 @@ export interface WebTransportEndpoint {
 export interface JoinedRoom extends JoinReply {
   snapshot: RoomSnapshot;
 }
-/** Another player's motion: its id, its state, when it arrived, its number and capture time. */
-export type MotionHandler = (
-  peer: string,
-  state: MotionState,
-  at: number,
-  seq: number,
-  captured: number | null,
-) => void;
+/**
+ * Another player's motion as the server relays it: its sender, its number, its capture time
+ * on the sender's clock (or null), and its parts, each the motion of one entity (the player,
+ * the vehicle it pilots), not checked yet: the game checks each.
+ */
+export interface RelayedMotion {
+  peer: string;
+  seq: number;
+  captured: number | null;
+  pilotMotion: unknown;
+  vehicleMotion: unknown;
+}
+/** Another player's motion, and when it arrived (performance clock, ms). */
+export type MotionHandler = (motion: RelayedMotion, at: number) => void;
+/** This player's motion as it leaves: its own, and the vehicle's it pilots (or null). */
+export interface OutgoingMotion {
+  pilotMotion: object;
+  vehicleMotion: object | null;
+}
 export interface GameConnectionOptions {
   onMotion?: MotionHandler;
   /** The room's state, read back from its view (at most every STATE_MS). */
@@ -35,13 +44,6 @@ export interface GameConnectionOptions {
   onReconnecting?: (reconnecting: boolean) => void;
 }
 /** Another player's motion as the server relays it (src/app/server/game-room.ts). */
-interface RelayedMotion {
-  peer: string;
-  seq: number;
-  /** Its capture time on its sender's clock, or null. */
-  captured: number | null;
-  state: MotionState;
-}
 interface Seat {
   webTransport?: WebTransportEndpoint;
   [field: string]: unknown;
@@ -187,14 +189,17 @@ export class GameConnection {
   }
 
   // Another player's motion, relayed by the server as it arrived: kept when it is newer.
-  private relayed({ peer, seq, captured, state }: RelayedMotion) {
-    if (peer === this.self || !(seq > (this.remoteSeq.get(peer) ?? -1)) || !validMotion(state))
-      return;
+  private relayed(motion: RelayedMotion) {
+    const { peer, seq } = motion;
+    if (peer === this.self || !(seq > (this.remoteSeq.get(peer) ?? -1))) return;
     const now = performance.now();
     this.remoteSeq.set(peer, seq);
     this.freshAt.set(peer, now);
     this.received++;
-    this.options.onMotion?.(peer, state, now, seq, Number.isFinite(captured) ? captured : null);
+    this.options.onMotion?.(
+      { ...motion, captured: Number.isFinite(motion.captured) ? motion.captured : null },
+      now,
+    );
   }
 
   // A patch arrived: the room's state goes to the game at most every STATE_MS.
@@ -248,7 +253,7 @@ export class GameConnection {
   }
 
   /** This player's motion, on the unreliable channel. */
-  send(state: MotionState): void {
+  send(motion: OutgoingMotion): void {
     if (!this.room || this.closed) return;
     this.room.sendUnreliable('motion', {
       seq: ++this.motionSeq,
@@ -257,7 +262,8 @@ export class GameConnection {
       incarnation: this.incarnation,
       occupation: this.occupation,
       mode: this.mode,
-      state,
+      pilotMotion: motion.pilotMotion,
+      vehicleMotion: motion.vehicleMotion,
     });
   }
 

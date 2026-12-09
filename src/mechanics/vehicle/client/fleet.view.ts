@@ -24,6 +24,7 @@ import type { Havok } from '../../../engine/physics/havok.ts';
 import {
   Drive,
   Piloting,
+  type AirControls,
   Rig,
   despawnVehicle,
   kickVehicle,
@@ -36,7 +37,7 @@ import {
   type VehicleRig,
 } from '../vehicle-physics.system.ts';
 import { vehicleDriving } from '../vehicle-steps.system.ts';
-import { Wheels } from '../../wheels/wheels.components.ts';
+import { Wheels, type DriveControls } from '../../wheels/wheels.components.ts';
 import { PoseSmoother } from '../../../engine/net/pose-smoother.ts';
 import { MAP } from '../../../common/scale.ts';
 import { VEHICLE_PROFILES, vehicleUnit, type VehicleType } from '../../../catalog/vehicles.ts';
@@ -47,27 +48,25 @@ import { updateInscriptions } from './vehicle-livery.view.ts';
 import { animateRunningGear } from '../../wheels/client/running-gear.view.ts';
 import type { SolidProbe } from '../../../engine/physics/solid-query.ts';
 import { addScaled } from '../../../engine/vector.ts';
+import type { VehicleMotionState } from '../room-vehicle.components.ts';
+import type { PilotState } from '../../player/pilot.components.ts';
 
 /** A vehicle as the snapshot gives it. */
 export interface SnapshotVehicle {
   id: string;
   type: VehicleType;
-  state: VehicleMotion & { hp: number; engine?: number | boolean; landed?: boolean };
+  state: VehicleMotionState;
   seats: { seat: string; pilot?: string }[];
   supplies?: { sequence?: number; fuel?: number; ammo?: Record<string, number> };
-}
-/** Where a vehicle is and how it moves: its pilot's relayed motion, or the server's state. */
-export interface VehicleMotion {
-  p: number[];
-  q: number[];
-  v?: number[];
-  [field: string]: unknown;
 }
 /** What the snapshot says of a vehicle this frame, and the motion it is displayed with. */
 export interface Received {
   vehicle: SnapshotVehicle;
-  motion: VehicleMotion;
-  /** Someone sits in the pilot's seat (the motion is theirs, not the server's). */
+  /** Where it is and how it moves: its pilot's relayed motion, or the server's state. */
+  motion: VehicleMotionState;
+  /** What its pilot does (fires, aims): relayed, or as the snapshot says; null without one. */
+  pilotMotion: PilotState | null;
+  /** The motion is its pilot's, relayed, not the server's (it is not extrapolated). */
   piloted: boolean;
   /** The player in the pilot's seat. */
   pilot?: { id: string };
@@ -137,7 +136,8 @@ type Decor = Parameters<typeof usePhysics>[3];
  * What the driver or pilot asks: `forward` and `turn` for a ground vehicle; `pitch`, `roll`,
  * `yaw` for a plane; a rotorcraft adds `collective` and its aim (`direction`).
  */
-export type Controls = Record<string, unknown>;
+/** A pilot's controls: a driver's, or an aircraft's (`Piloting`). */
+export type Controls = DriveControls | AirControls;
 /** The game's state of the driven vehicle: pose, speeds and what the rig reads or writes. */
 export type DrivenState = Record<string, unknown> & {
   p: number[];
@@ -300,9 +300,10 @@ export class FleetView {
     if (!entry) return;
     Object.assign(entry.state, state);
     if (has(world, entity, Wheels)) {
-      Drive.forward.set(entity, Number(controls.forward) || 0);
-      Drive.turn.set(entity, Number(controls.turn) || 0);
-    } else Piloting.set(entity, controls);
+      const { forward = 0, turn = 0 } = controls as DriveControls;
+      Drive.forward.set(entity, forward);
+      Drive.turn.set(entity, turn);
+    } else Piloting.set(entity, controls as AirControls);
     this.physicsSteps.run(world, deltaSeconds, this.side);
     Object.assign(state, entry.state);
     writePose(entity, state);
@@ -372,11 +373,11 @@ export class FleetView {
   }
 
   private entityOf(
-    vehicle: Pick<SnapshotVehicle, 'id' | 'type' | 'supplies'> & { state?: VehicleMotion },
+    vehicle: Pick<SnapshotVehicle, 'id' | 'type' | 'supplies'> & { state?: VehicleMotionState },
   ): Entity {
     const known = this.ids.get(vehicle.id);
     if (known !== undefined) return known;
-    const pose = vehicle.state ?? { p: [0, 0, 0], q: [0, 0, 0, 1] };
+    const pose = vehicle.state ?? { p: [0, 0, 0], q: [0, 0, 0, 1], v: [0, 0, 0] };
     const entity = spawnVehicle(this.world, {
       p: pose.p,
       q: pose.q,

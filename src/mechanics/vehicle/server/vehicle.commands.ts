@@ -28,7 +28,6 @@ import {
 import { inSky } from '../../base/sky-passage.rules.ts';
 import { hostVehicle, isHostedVehicle } from './parked-vehicles.system.ts';
 import { money } from '../../../common/balance.ts';
-import { validMotion } from '../../../engine/net/network.ts';
 import { decorFor, groundFor } from '../../../world/office/server/office.physics.ts';
 import { initialStation } from '../../shop/shop.rules.ts';
 import { requireGame } from '../../../engine/net/require-game.ts';
@@ -37,7 +36,7 @@ import { randomUUID } from 'node:crypto';
 import {
   addVehicle,
   roomVehicles,
-  updateState,
+  lastPilotMotion,
   vehicleById,
   vehicleOf,
   type RoomVehicle,
@@ -235,11 +234,7 @@ export const vehicleMethods = {
     if (path === 'vehicle-exit') {
       const vehicle = vehicleOf(room, player);
       requireGame(vehicle, 'Vous n’êtes pas à bord.');
-      if (player.seat === 'pilot' && request.state && validMotion(request.state))
-        updateState(vehicle.state, {
-          ...request.state,
-          hp: Math.min(vehicle.state.hp, request.state.hp),
-        });
+      if (player.seat === 'pilot') lastPilotMotion(vehicle, request.vehicleMotion);
       // Leaving is always possible. Touching the ground and (nearly) still: at the door;
       // otherwise where the vehicle is, carrying its speed.
       const grounded = !!vehicle.state.landed && Math.hypot(...vehicle.state.v) <= MAP.metres(3);

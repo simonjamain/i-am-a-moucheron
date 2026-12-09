@@ -5,6 +5,7 @@ import { seatName } from '../../mechanics/seating/seat-names.rules.ts';
 import { ArrivalSignals } from '../../mechanics/magazine/reserve-feedback.rules.ts';
 import type { EnemyFrame, FallingCorpse } from '../../mechanics/swarm/client/enemy.frame.ts';
 import type { MotionTrack } from '../../engine/net/network.ts';
+import type { PilotMotion } from '../../mechanics/player/pilot-motion.rules.ts';
 import type { FlyingRound } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
 import type { GameWorld } from '../../engine/ecs/ecs.ts';
 import { OnDeck, acceptArena } from '../../mechanics/walking/walk-arena.components.ts';
@@ -107,7 +108,7 @@ export interface SnapshotAcceptContext {
   localKills: Set<number>;
   readonly localPlayer: LocalPlayer;
   me: TransformNode;
-  readonly motionTracks: Map<string, MotionTrack>;
+  readonly motionTracks: Map<string, MotionTrack<PilotMotion>>;
   readonly networkStatus: () => void;
   readonly notify: (message: string, seconds?: number) => void;
   readonly omega: Vector3;
@@ -146,7 +147,7 @@ export interface SnapshotAcceptContext {
   readonly velocity: Vector3;
   readonly vipUI: VipPassUI;
   readonly waveCouncil: WaveCouncilUI;
-  readonly track: (peer: string) => MotionTrack;
+  readonly track: (peer: string) => MotionTrack<PilotMotion>;
 }
 
 const powerText = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');
@@ -228,7 +229,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.localPlayer.turret = -1;
       ctx.localPlayer.onFoot = true;
     } else if (wasDead && !ctx.deathPending) {
-      if (self?.state.p) ctx.spawnPos.fromArray(self.state.p);
+      if (self) ctx.spawnPos.fromArray(self.post.spawn.p);
       ctx.respawn();
     }
     ctx.rewardQueue.observe(
@@ -332,7 +333,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         );
       }
       if (previousVehicle && !ctx.localPlayer.vehicle) {
-        ctx.localPlayer.hp = self.state.hp ?? 100;
+        ctx.localPlayer.hp = self.health;
         ctx.sound.play('exit', ctx.camera.position, { ref: 8 });
       }
       ctx.localPlayer.onFoot = foot;
@@ -476,7 +477,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         ctx
           .track(pilot.id)
           .push(
-            pilot.state,
+            { ...pilot.state, missile: null },
             performance.now() - Math.max(0, snapshot.now - pilot.seen),
             pilot.seen,
             'snapshot',

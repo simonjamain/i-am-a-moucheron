@@ -39,20 +39,12 @@ const GROUND: MotionSpec = [
   ['epoch', 'text'],
   ['body', BODY],
 ];
-const SOUL: MotionSpec = [
-  ['x', 'real'],
-  ['z', 'real'],
-  ['vx', 'real'],
-  ['vz', 'real'],
-  ['face', 'real'],
-];
 /** What moves of a pilot (its reported state) or of a vehicle (its state). */
 export const MOTION_SPEC: MotionSpec = [
   ['p', 'vec3'],
   ['q', 'quat'],
   ['v', 'vec3'],
   ['hp', 'real'],
-  ['type', 'text'],
   ['collective', 'real'],
   ['rotorPower', 'real'],
   ['wing', 'count'],
@@ -60,16 +52,13 @@ export const MOTION_SPEC: MotionSpec = [
   ['fire', 'flag'],
   ['vehicle', 'text'],
   ['seat', 'text'],
-  ['soul', SOUL],
   ['landed', 'flag'],
   ['gas', 'real'],
   ['trailerAngle', 'real'],
   ['trailerPitch', 'real'],
   ['steer', 'real'],
   ['omega', 'vec3'],
-  ['turret', 'count'],
   ['turretDirection', 'vec3'],
-  ['aimPoint', 'vec3'],
   ['ground', GROUND],
   ['rounds', 'count'],
 ];

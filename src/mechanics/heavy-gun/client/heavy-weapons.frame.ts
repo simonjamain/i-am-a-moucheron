@@ -3,7 +3,6 @@ import { MissileExhaust } from '../missile-exhaust.view.ts';
 import type { RoomApi } from '../../../engine/net/room-command.ts';
 import { OnDeck, walkerOfPlayer } from '../../walking/walk-arena.components.ts';
 import type { GameWorld } from '../../../engine/ecs/ecs.ts';
-import type { LocalMotion } from '../../seating/client/boarding.frame.ts';
 import type { WaveEnemy } from '../../waves/waves.rules.ts';
 import type { ControlFocus } from '../../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
@@ -16,7 +15,8 @@ import type { LocalPlayer } from '../../player/local-player.components.ts';
 import type { HeavyProjectile, HeavyWorld } from '../heavy-sim.system.ts';
 import type { Launch, OrdnanceVehicle } from '../ordnance.components.ts';
 import { HeavyGun } from '../heavy-gun.components.ts';
-import type { MotionState } from '../../../engine/net/network.ts';
+import type { PilotMotion } from '../../player/pilot-motion.rules.ts';
+import type { VehicleMotion } from '../../vehicle/room-vehicle.components.ts';
 import type { VehicleRecord } from '../../vehicle/room-vehicle.components.ts';
 import type { ReloadVehicle } from '../../magazine/client/reload.hud.ts';
 import { HEAVY } from '../../magazine/armament.rules.ts';
@@ -69,13 +69,14 @@ export interface HeavyWeaponsContext {
   joined: boolean;
   readonly keys: Record<string, boolean>;
   localKills: Set<number>;
-  readonly localMotion: () => LocalMotion;
+  readonly pilotMotion: () => PilotMotion;
+  readonly vehicleMotion: () => VehicleMotion | null;
   readonly localPlayer: LocalPlayer;
   readonly makeBomb: () => TransformNode;
   me: TransformNode;
   readonly notify: (message: string, seconds?: number) => void;
-  /** Where another player is now, from its motion track (or the state it reported). */
-  readonly remoteMotion: (pilot: { id: string; state: object }) => MotionState;
+  /** A vehicle's motion as its pilot relays it, drawn now; null when none arrived lately. */
+  readonly relayedVehicleMotion: (vehicleId: string, pilotId: string) => VehicleMotion | null;
   readonly scene: Scene;
   readonly serverClock: ServerClock;
   shotSequence: number;
@@ -174,14 +175,8 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
             q: orientationOf(ctx.me).asArray(),
             v: ctx.velocity.asArray(),
           }
-        : pilot && pilot !== ctx.id
-          ? ctx.remoteMotion(
-              pilotOf(ctx.snap, pilot) || {
-                id: pilot,
-                state: aircraft.state,
-              },
-            )
-          : aircraft.state;
+        : (pilot && pilot !== ctx.id && ctx.relayedVehicleMotion(aircraft.id, pilot)) ||
+          aircraft.state;
     const side = -(rocketSides.get(aircraft.id) || -1),
       entity = ctx.fleet.entity(aircraft.id);
     return {
@@ -239,8 +234,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     if (!weapon || !isKeyOf(HEAVY, weapon) || (aircraft.supplies.ammo[weapon] || 0) < 1) return;
     if (reloadNow() < nextHeavyTime(aircraft, weapon)) return;
     if (weapon === 'missile' && activeMissile()) return;
-    const state = ctx.localMotion(),
-      shot = ctx.id + ':heavy:' + ++ctx.shotSequence,
+    const shot = ctx.id + ':heavy:' + ++ctx.shotSequence,
       direction = ctx.weaponDirection().asArray(),
       occupation = pilotOf(snap, ctx.id)?.occupation,
       now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
@@ -273,7 +267,8 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
           id: ctx.id,
           vehicle: aircraft.id,
           occupation,
-          state,
+          pilotMotion: ctx.pilotMotion(),
+          vehicleMotion: ctx.vehicleMotion(),
           weapon,
           proximity: ctx.localPlayer.mobileProximity,
           shot,
@@ -302,9 +297,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       const motion =
         pilot === ctx.id && ctx.localPlayer.seat === 'pilot'
           ? { p: ctx.me.position.asArray(), q: orientationOf(ctx.me).asArray() }
-          : pilot
-            ? ctx.remoteMotion(pilotOf(ctx.snap, pilot) || { id: pilot, state: vehicle.state })
-            : vehicle.state;
+          : (pilot && ctx.relayedVehicleMotion(vehicle.id, pilot)) || vehicle.state;
       return {
         id: vehicle.id,
         type: vehicle.type,

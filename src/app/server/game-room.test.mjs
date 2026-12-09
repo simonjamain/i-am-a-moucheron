@@ -22,9 +22,7 @@ const until = async (condition, what) => {
 
 test('two players share a room: motion, commands, refusals and leaving', async () => {
   const motions = [];
-  const alpha = new GameConnection({
-    onMotion: (peer, state, at, seq) => motions.push({ peer, state, seq }),
-  });
+  const alpha = new GameConnection({ onMotion: (motion) => motions.push(motion) });
   const bravo = new GameConnection();
   const alphaJoined = await alpha.join({ code: 'NETTEST', name: 'Alpha' });
   const bravoJoined = await bravo.join({ code: 'nettest', name: 'Bravo' });
@@ -33,11 +31,25 @@ test('two players share a room: motion, commands, refusals and leaving', async (
   await until(() => alpha.snapshot().pilots.length === 2, 'each sees the other pilot');
   const room = app.game.rooms.get('NETTEST');
 
-  // Motion goes by the unreliable channel and reaches the other player.
+  // Motion goes by the unreliable channel and reaches the other player, checked: a malformed
+  // one stops at the server, a field the game does not know does not travel, and the motion of
+  // a vehicle its sender does not pilot is not relayed.
   bravo.observe(bravo.snapshot(), bravoJoined.id);
-  bravo.send({ ...initialState(), p: [1, 2, 3] });
+  const own = { ...initialState(), missile: null };
+  bravo.send({
+    pilotMotion: { ...own, ground: { scene: 'base', body: 'flat' } },
+    vehicleMotion: null,
+  });
+  bravo.send({
+    pilotMotion: { ...own, fire: true, sneaky: 'field' },
+    vehicleMotion: { id: 'vehicle-x', p: [1, 2, 3], q: [0, 0, 0, 1], v: [0, 0, 0], hp: 50 },
+  });
   await until(() => motions.some((motion) => motion.peer === bravoJoined.id), 'motion arrives');
-  assert.equal(motions.at(-1).seq, 1, 'numbered as it was sent');
+  const [relayed] = motions;
+  assert.equal(relayed.seq, 2, 'numbered as it was sent, the malformed one dropped');
+  assert.equal(relayed.pilotMotion.fire, false, 'only a player in a seat with a gun fires');
+  assert.equal('sneaky' in relayed.pilotMotion, false);
+  assert.equal(relayed.vehicleMotion, null, 'a vehicle moves by its pilot alone');
 
   // A command whose answer is the room: the reply carries the state after it.
   const started = await alpha.request('start', {});

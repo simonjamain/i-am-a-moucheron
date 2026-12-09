@@ -19,11 +19,13 @@ import { bedAccess } from '../../mechanics/bed/bed.rules.ts';
 import { bedSpawn } from '../../mechanics/bed/bed.rules.ts';
 import { impactDamage } from '../../mechanics/walking/walker-fall.rules.ts';
 import { signLoan } from '../../mechanics/bank/bank.rules.ts';
-import { validMotion } from '../../engine/net/network.ts';
 import { clone } from './game.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
-import { updateState, vehicleOf } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
+import {
+  lastPilotMotion,
+  vehicleOf,
+} from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
 /** A command's handler: `{ reply }` answers at once; nothing: the room's state follows the reply. */
 export type CommandHandler = (
   game: Game,
@@ -232,7 +234,7 @@ export const COMMANDS = {
     ) {
       const vehicle = vehicleOf(room, player);
       if (vehicle) {
-        if (body.state && validMotion(body.state)) updateState(vehicle.state, body.state);
+        lastPilotMotion(vehicle, body.vehicleMotion);
         vehicle.state.hp = 0;
         vehicle.ready = 0;
         for (const mate of crewOf(room.world, vehicle.id))

@@ -1,22 +1,19 @@
 // A vehicle of a room, as the server keeps it and its snapshots send it.
 import type { VehicleType } from '../../catalog/vehicles.ts';
 
-/** The motion and condition of a vehicle, as its driver or the room's physics last set it. */
+/** The motion and condition of a vehicle, as its pilot or the room's physics last set it. */
 export type VehicleMotionState = ReportedVehicleFields & {
   p: number[];
   q: number[];
   v: number[];
+  /** Spin, in the world's axes (radians per second). */
   omega?: number[];
   hp: number;
 };
 
-/**
- * What its driver reports of a vehicle besides its motion (src/app/server/game.ts, `sync`).
- * The rest of the report (fire, rounds, aim) is kept and sent on without being read.
- */
+/** What its pilot reports of a vehicle besides its pose (`checkedVehicleMotion`). */
 export type ReportedVehicleFields = {
   landed?: boolean;
-  type?: string;
   wing?: number;
   engine?: number;
   /** Throttle, from 0 to 1. */
@@ -27,6 +24,15 @@ export type ReportedVehicleFields = {
   rotorPower?: number;
   trailerAngle?: number;
   trailerPitch?: number;
+};
+
+/**
+ * A vehicle's motion as its pilot sends it, every field present: the server keeps it, then
+ * relays it to the other players as the vehicle's own motion (docs/networking.md#mouvements).
+ */
+export type VehicleMotion = Required<VehicleMotionState> & {
+  /** The vehicle it moves. */
+  id: string;
 };
 
 /**

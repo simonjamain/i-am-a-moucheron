@@ -2,10 +2,10 @@
 // The bodies on foot across the network (docs/walking-network.md): this player's own body
 // (and the host's NPCs) reported to the server, the other players' bodies moved by the
 // motion they last sent.
-import type { Untyped } from '../../../common/types.ts';
 import type { GameWorld } from '../../../engine/ecs/ecs.ts';
 import type { RoomApi } from '../../../engine/net/room-command.ts';
 import type { GameConnection } from '../../../engine/net/game-connection.ts';
+import type { GroundReport } from '../../../engine/net/network.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
 import {
   InPurgatory,
@@ -16,7 +16,6 @@ import {
   type Arena,
   type OwnBodyReport,
   type Realm,
-  type WalkEntity,
 } from '../walk-arena.components.ts';
 
 export interface WalkNetworkContext {
@@ -30,8 +29,8 @@ export interface WalkNetworkContext {
   readonly baseArena: Arena | null;
   readonly soulArena: Arena | null;
   readonly clockOffset: number;
-  /** A player's last motion (relayed motion, still `Untyped`: step 2 redoes it). */
-  readonly remoteMotion: (pilot: { id: WalkEntity; state: null }) => Untyped;
+  /** Where another player's body walks, as its motion last relayed it (null: not walking). */
+  readonly relayedGround: (playerId: string) => GroundReport | null;
 }
 
 /** How often the host reports its NPCs, in milliseconds. */
@@ -64,13 +63,14 @@ export function createWalkNetwork(ctx: WalkNetworkContext) {
   function remoteBodies(arena: Arena, scene: 'base' | 'soul') {
     const realm: Realm = scene === 'soul' ? InPurgatory : OnDeck;
     for (const body of walkersOf(ctx.clientWorld, realm)) {
-      if (body.kind !== 'player' || body.entity === ctx.id) continue;
-      const state = ctx.remoteMotion({ id: body.entity, state: null }),
-        ground = state?.ground;
+      if (body.kind !== 'player' || !body.entity || body.entity === ctx.id) continue;
+      const ground = ctx.relayedGround(body.entity);
       if (ground?.scene === scene && ground.epoch === arena.epoch && ground.body?.id === body.id) {
         const motion = ground.body;
-        for (const key of ['x', 'z', 'vx', 'vz', 'face', 'y', 'vy'] as const)
-          if (Number.isFinite(motion[key])) body[key] = motion[key];
+        for (const key of ['x', 'z', 'vx', 'vz', 'face', 'y', 'vy'] as const) {
+          const value = motion[key];
+          if (typeof value === 'number' && Number.isFinite(value)) body[key] = value;
+        }
         if (motion.input) body.input = motion.input;
         body.parachute = !!motion.parachute;
         body.grounded = motion.grounded !== false;

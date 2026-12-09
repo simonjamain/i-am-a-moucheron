@@ -69,6 +69,8 @@ import { skyPassage } from '../../base/sky-passage.rules.ts';
 import { stationAccess } from '../../base/sortie.rules.ts';
 import { stationExit } from '../../base/sortie.rules.ts';
 import { pilotOf } from '../../player/pilot.components.ts';
+import type { PilotMotion } from '../../player/pilot-motion.rules.ts';
+import type { VehicleMotion } from '../../vehicle/room-vehicle.components.ts';
 import { aimPilotGun, pilotAim } from '../../machine-gun/client/vehicle-guns.system.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
@@ -148,9 +150,6 @@ export interface BoardingContext {
   vehicleBusy: boolean;
   readonly velocity: Vector3;
 }
-
-/** The local player's motion as sent to the server (`localMotion`). */
-export type LocalMotion = ReturnType<ReturnType<typeof createBoarding>['localMotion']>;
 
 export function createBoarding(ctx: BoardingContext) {
   const interactionTiming = new InteractionTiming();
@@ -234,7 +233,8 @@ export function createBoarding(ctx: BoardingContext) {
       tilted ? cam.position.add(forward.scale(ctx.groundView.distance * viewScale)) : target,
     );
   }
-  function localMotion() {
+  /** This player's own motion, as it leaves for the server (src/mechanics/player/pilot-motion.rules.ts). */
+  function pilotMotion(): PilotMotion {
     const arena = ctx.localPlayer.respawnAt
         ? ctx.soulArena
         : ctx.localPlayer.onFoot
@@ -246,35 +246,14 @@ export function createBoarding(ctx: BoardingContext) {
           ? ctx.selfBase()
           : undefined;
     return {
-      p: ctx.me.position.asArray(),
-      q: orientationOf(ctx.me).asArray(),
-      v: ctx.velocity.asArray(),
-      hp: Math.max(0, Math.min(vehicleMaxHP(ctx.localPlayer.vehicle?.type), ctx.localPlayer.hp)),
-      type: ctx.localPlayer.vehicle?.type,
-      collective:
-        isRotorcraft(ctx.localPlayer.vehicle?.type) && ctx.localPlayer.seat === 'pilot'
-          ? ctx.localPlayer.heliCollective
-          : ctx.localPlayer.vehicle?.state.collective || 0,
-      rotorPower: ctx.localPlayer.heliRotorPower,
-      wing: ctx.localPlayer.wing,
-      engine: ctx.localPlayer.engine,
-      fire: !ctx.localPlayer.respawnAt && ctx.localPlayer.shooting,
-      rounds: ctx.roundsFired,
-      skids: ctx.skidReport(performance.now()),
       vehicle: ctx.localPlayer.vehicle?.id || null,
       seat: ctx.localPlayer.seat,
-      soul: ctx.localPlayer.respawnAt ? ctx.soulBody : null,
-      landed: ctx.localPlayer.landed,
-      gas: ctx.localPlayer.gas,
-      trailerAngle: ctx.localPlayer.vehicle?.state.trailerAngle || 0,
-      trailerPitch: ctx.localPlayer.vehicle?.state.trailerPitch || 0,
-      steer: ctx.localPlayer.vehicle?.state.steer || 0,
-      omega: ctx.omega.asArray(),
-      turret: ctx.localPlayer.turret,
+      fire: !ctx.localPlayer.respawnAt && ctx.localPlayer.shooting,
+      rounds: ctx.roundsFired,
+      skids: ctx.skidReport(performance.now()) ?? [],
       turretDirection: weaponDirection().asArray(),
-      aimPoint: crewPostOf(ctx.localPlayer)?.sight === 'chin' ? heliAimPoint() : undefined,
       // Own guided missile, so that other players draw it where it really flies.
-      missile: ctx.ownMissileMotion(),
+      missile: ctx.ownMissileMotion() ?? null,
       ground:
         self && arena
           ? {
@@ -283,6 +262,40 @@ export function createBoarding(ctx: BoardingContext) {
               body: bodyMotion(self),
             }
           : null,
+    };
+  }
+  /**
+   * The motion of the vehicle this player is aboard, as this client moves it
+   * (src/mechanics/vehicle/vehicle-motion.rules.ts); null aboard none. The server keeps only
+   * its pilot's.
+   */
+  function vehicleMotion(): VehicleMotion | null {
+    const vehicle = ctx.localPlayer.vehicle;
+    if (!vehicle) return null;
+    return {
+      id: vehicle.id,
+      p: ctx.me.position.asArray(),
+      q: orientationOf(ctx.me).asArray(),
+      v: ctx.velocity.asArray(),
+      // The flight model keeps body rates; the vehicle's spin is kept in the world's axes.
+      omega: ctx.omega.applyRotationQuaternion(orientationOf(ctx.me)).asArray(),
+      hp: Math.max(0, Math.min(vehicleMaxHP(vehicle.type), ctx.localPlayer.hp)),
+      collective: isRotorcraft(vehicle.type) ? ctx.localPlayer.heliCollective : 0,
+      rotorPower: ctx.localPlayer.heliRotorPower,
+      wing: ctx.localPlayer.wing,
+      engine: ctx.localPlayer.engine,
+      landed: ctx.localPlayer.landed,
+      gas: ctx.localPlayer.gas,
+      trailerAngle: vehicle.state.trailerAngle || 0,
+      trailerPitch: vehicle.state.trailerPitch || 0,
+      steer: vehicle.state.steer || 0,
+    };
+  }
+  /** This player's motion every 50 ms: its own, and its vehicle's when it pilots one. */
+  function outgoingMotion() {
+    return {
+      pilotMotion: pilotMotion(),
+      vehicleMotion: ctx.localPlayer.seat === 'pilot' ? vehicleMotion() : null,
     };
   }
   function crash() {
@@ -382,7 +395,7 @@ export function createBoarding(ctx: BoardingContext) {
     const vehicle = ctx.localPlayer.vehicle;
     const pose = vehicle
       ? ctx.localPlayer.seat === 'pilot'
-        ? localMotion()
+        ? vehicleMotion()!
         : vehicle.state
       : null;
     // Out of a vehicle that touches the ground and is (nearly) still: at its door. Out of one
@@ -444,7 +457,7 @@ export function createBoarding(ctx: BoardingContext) {
   }
   function interactVehicle() {
     if (ctx.localPlayer.vehicle) {
-      vehicleAction('vehicle-exit', { state: localMotion() });
+      vehicleAction('vehicle-exit', { vehicleMotion: vehicleMotion() });
       return;
     }
     if (ctx.localPlayer.turret >= 0) {
@@ -633,7 +646,9 @@ export function createBoarding(ctx: BoardingContext) {
     useAimedPost,
     beginBoardingFeedback,
     finishBoardingFeedback,
-    localMotion,
+    pilotMotion,
+    vehicleMotion,
+    outgoingMotion,
     remainingFuel,
     hasAmmo,
     currentAmmoKey,

@@ -52,7 +52,7 @@ export function createRemoteShots(ctx: RemoteShotsContext) {
     model: unknown,
     role: string,
     shooter: string | null | undefined,
-    motion: { rounds?: unknown; skids?: unknown; [field: string]: unknown },
+    motion: { rounds?: unknown; skids?: unknown },
     deltaSeconds: number,
     interval: number,
     firing: boolean,

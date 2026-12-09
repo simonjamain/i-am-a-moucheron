@@ -244,8 +244,10 @@ export const economyMethods = {
       };
       player.post.walkSpawn = spawn;
       const worldPosition = baseWorld(spawn);
-      player.state.p = [worldPosition.x, worldPosition.y, worldPosition.z];
-      player.state.v = [0, 0, 0];
+      player.post.spawn = {
+        p: [worldPosition.x, worldPosition.y, worldPosition.z],
+        v: [0, 0, 0],
+      };
       if (player.bedId !== null && player.bedId !== undefined && !destination)
         player.post.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
       leaveDeck(room.world, player.id);

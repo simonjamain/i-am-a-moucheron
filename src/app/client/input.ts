@@ -9,7 +9,7 @@ import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
 import type { JoinedRoom } from '../../engine/net/game-connection.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import type { TopCursor } from '../../mechanics/builder/client/top-view.view.ts';
-import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.ts';
+import type { VehicleMotion } from '../../mechanics/vehicle/room-vehicle.components.ts';
 import type { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
@@ -109,7 +109,7 @@ export interface InputContext {
   readonly jumpPurgatory: () => boolean;
   readonly keyBindings: Map<string, string>;
   readonly keys: Record<string, boolean>;
-  readonly localMotion: () => LocalMotion;
+  readonly vehicleMotion: () => VehicleMotion | null;
   readonly localPlayer: LocalPlayer;
   me: TransformNode;
   readonly mouseDirection: Vector3;
@@ -351,9 +351,9 @@ export function createInput(ctx: InputContext) {
         } catch {}
       ctx.id = reply.id;
       ctx.room = reply.snapshot.code;
-      ctx.spawnPos.fromArray(reply.state.p);
+      ctx.spawnPos.fromArray(reply.spawn.p);
       ctx.me.position.copyFrom(ctx.spawnPos);
-      ctx.velocity.fromArray(reply.state.v);
+      ctx.velocity.fromArray(reply.spawn.v);
       localStorage.setItem('moucheron-name', ctx.$<HTMLInputElement>('name').value);
       ctx.joined = true;
       ctx.localPlayer.onFoot = true;
@@ -476,7 +476,7 @@ export function createInput(ctx: InputContext) {
     });
     if (exitAction) {
       event.preventDefault();
-      ctx.vehicleAction(exitAction, { state: ctx.localMotion() });
+      ctx.vehicleAction(exitAction, { vehicleMotion: ctx.vehicleMotion() });
       return;
     }
     if (interactionKey === 'KeyP' && !ctx.localPlayer.respawnAt && !event.repeat) {

@@ -36,7 +36,7 @@ try {
   );
   const seen: string[] = [];
   const alpha = new GameConnection();
-  const bravo = new GameConnection({ onMotion: (peer) => seen.push(peer) });
+  const bravo = new GameConnection({ onMotion: ({ peer }) => seen.push(peer) });
   players.push(alpha, bravo);
   const alphaJoined = await alpha.join({ code: ROOM, name: 'Alpha' });
   await bravo.join({ code: ROOM, name: 'Bravo' });
@@ -46,7 +46,10 @@ try {
   assert.equal(started.mission_started, 1, 'mission started');
   // Le mouvement d'Alpha arrive à Bravo, relayé en datagramme.
   alpha.observe(alpha.snapshot(), alphaJoined.id);
-  const pump = setInterval(() => alpha.send(initialState() as never), 50);
+  const pump = setInterval(
+    () => alpha.send({ pilotMotion: { ...initialState(), missile: null }, vehicleMotion: null }),
+    50,
+  );
   try {
     await until(() => seen.includes(alphaJoined.id), 'Alpha motion relayed to Bravo');
   } finally {

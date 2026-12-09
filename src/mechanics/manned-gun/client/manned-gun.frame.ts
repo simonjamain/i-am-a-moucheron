@@ -83,10 +83,10 @@ export function createMannedGunFrame(ctx: MannedGunFrameContext) {
         parts.rapidQueue?.clear();
         continue;
       }
-      const motion = self ? null : ctx.remoteMotion(occupant);
-      let direction = self
-        ? ctx.turretDirection()
-        : Vector3.FromArray(motion.turretDirection || [0, 0.3, -1]).normalize();
+      const motion = self || !occupant ? null : ctx.remoteMotion(occupant);
+      let direction = motion
+        ? Vector3.FromArray(motion.turretDirection).normalize()
+        : ctx.turretDirection();
       // Issue #113: the howitzer slews at its traverse/elevation rates and fires
       // where its barrel really points; other guns follow the aim directly.
       if (howitzer) direction = howitzer.aim(deltaSeconds, direction, orientationOf(gun));
@@ -188,8 +188,8 @@ export function createMannedGunFrame(ctx: MannedGunFrameContext) {
           }
         }
       } else if (firesBullets(station.kind)) {
-        ctx.fireRapidDca(station, gun, direction, deltaSeconds, interval, motion.fire, false);
-      } else if (motion.fire && (station.ammo ?? 0) >= 1 && performance.now() > parts.shotAt) {
+        ctx.fireRapidDca(station, gun, direction, deltaSeconds, interval, !!motion?.fire, false);
+      } else if (motion?.fire && (station.ammo ?? 0) >= 1 && performance.now() > parts.shotAt) {
         parts.shotAt = performance.now() + interval * 1000;
         parts.barrel++;
         if (firesServerShells(station.kind)) {

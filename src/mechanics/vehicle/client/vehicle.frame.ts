@@ -1,7 +1,6 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { seatName, isPassengerSeat } from '../../seating/seat-names.rules.ts';
 import { createVehicleGuns } from '../../machine-gun/client/vehicle-guns.system.ts';
-import type { Untyped } from '../../../common/types.ts';
 import type { SeatRequest } from '../room-vehicle.components.ts';
 import type { WalkBody } from '../../walking/walk-arena.components.ts';
 import type { CombatFrame } from '../../projectile/client/combat.frame.ts';
@@ -10,7 +9,9 @@ import type { Boarding } from '../../seating/client/boarding.frame.ts';
 import type { EquipmentStation } from '../../shop/shop.rules.ts';
 import type { FireBullet } from '../../machine-gun/client/gunfire.frame.ts';
 import type { RoomAction, RoomApi } from '../../../engine/net/room-command.ts';
-import type { LocalMotion } from '../../seating/client/boarding.frame.ts';
+import type { PilotMotion } from '../../player/pilot-motion.rules.ts';
+import type { PilotState } from '../../player/pilot.components.ts';
+import type { VehicleMotion } from '../room-vehicle.components.ts';
 import type { AircraftFire } from '../../machine-gun/aircraft-fire.rules.ts';
 import type { CombatEffects } from '../../heavy-gun/client/combat-effects.view.ts';
 import type { ControlFocus } from '../../../common/control-focus.ts';
@@ -106,7 +107,7 @@ export interface VehicleFrameContext {
   joined: boolean;
   readonly keys: Record<string, boolean>;
   readonly launchLocal: HeavyWeapons['launchLocal'];
-  readonly localMotion: () => LocalMotion;
+  readonly pilotMotion: () => PilotMotion;
   readonly localPlayer: LocalPlayer;
   readonly localShots: Map<string, HeavyProjectile>;
   me: TransformNode;
@@ -120,16 +121,13 @@ export interface VehicleFrameContext {
     model: unknown,
     role: string,
     shooter: string | null | undefined,
-    motion: {
-      rounds?: unknown;
-      skids?: unknown;
-      [field: string]: unknown;
-    },
+    motion: { rounds?: unknown; skids?: unknown },
     deltaSeconds: number,
     interval: number,
     firing: boolean,
   ) => (number | null)[];
-  readonly remoteMotion: (pilot: Untyped) => any;
+  readonly remoteMotion: (pilot: { id: string; state: PilotState }) => PilotState;
+  readonly relayedVehicleMotion: (vehicleId: string, pilotId: string) => VehicleMotion | null;
   readonly renderPaper: () => void;
   readonly selfBase: () => WalkBody | undefined;
   readonly serverClock: ServerClock;
@@ -348,14 +346,19 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
     }
     updateStations(deltaSeconds);
   }
-  /** A snapshot vehicle with the motion it is shown with: its pilot's relayed motion, or the server's state. */
+  /**
+   * A snapshot vehicle with the motion it is shown with: its pilot's relayed motion, or the
+   * server's state when none arrived lately.
+   */
   function receivedOf(vehicle: SnapshotVehicle): Received {
     const seat = vehicle.seats.find((seat) => seat.seat === 'pilot'),
-      pilot = pilotOf(ctx.snap, seat?.pilot);
+      pilot = pilotOf(ctx.snap, seat?.pilot),
+      relayed = pilot ? ctx.relayedVehicleMotion(vehicle.id, pilot.id) : null;
     return {
       vehicle,
-      motion: pilot ? ctx.remoteMotion(pilot) : vehicle.state,
-      piloted: !!pilot,
+      motion: relayed ?? vehicle.state,
+      pilotMotion: pilot ? ctx.remoteMotion(pilot) : null,
+      piloted: !!relayed,
       pilot,
     };
   }
@@ -390,7 +393,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       fireRate: ctx.snap?.balance?.fireRate ?? 1,
       pilots: ctx.snap.pilots,
       mouseDirection: ctx.mouseDirection,
-      localMotion: ctx.localMotion,
+      localMotion: ctx.pilotMotion,
       remoteMotion: ctx.remoteMotion,
       remoteFired: ctx.remoteFired,
       bullet: ctx.bullet,

@@ -24,8 +24,8 @@ import {
 } from '../../engine/ecs/ecs.ts';
 import { Authority, Motion, SERVER, Transform } from '../../engine/ecs/components.ts';
 import { PLANE_CRASH_IMPACT } from '../flight/plane.physics.ts';
-import { HELI_CRASH_IMPACT, HeliRig } from '../rotor/helicopter.physics.ts';
-import { PlaneRig } from '../flight/plane.physics.ts';
+import { HELI_CRASH_IMPACT, HeliRig, type HeliControls } from '../rotor/helicopter.physics.ts';
+import { PlaneRig, type PlaneControls } from '../flight/plane.physics.ts';
 import { Wheels, type WheeledRig, type WheeledState } from '../wheels/wheels.components.ts';
 import { Wings } from '../flight/flight.components.ts';
 import { Rotor } from '../rotor/rotorcraft.components.ts';
@@ -55,7 +55,9 @@ export const Rest = defineComponent('Rest', {
  * A pilot's controls of an aircraft this side flies (pitch, roll, yaw; collective and aim for a
  * rotorcraft): with them the rig flies it, without them it idles, engine off.
  */
-export const Piloting = new Refs<Record<string, unknown>>();
+export const Piloting = new Refs<AirControls>();
+/** A pilot's controls of an aircraft: a plane's or a rotorcraft's. */
+export type AirControls = PlaneControls | HeliControls;
 /**
  * What flies, on wings (`Wings`) or a rotor (`Rotor`): flown by `flyAircraft`, which only applies
  * the forces of the aircraft nobody aboard flies, the engine putting them to sleep itself.

@@ -1,7 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import type { FallingCorpse } from '../../swarm/client/enemy.frame.ts';
 import type { RoomApi } from '../../../engine/net/room-command.ts';
-import type { LocalMotion } from '../../seating/client/boarding.frame.ts';
+import type { VehicleMotion } from '../../vehicle/room-vehicle.components.ts';
 import type { GunSalvos } from '../../machine-gun/salvos.rules.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { WalkWorld } from '../../../common/scale.ts';
@@ -39,7 +39,7 @@ export interface LifeContext {
   readonly gunSalvos: GunSalvos<unknown>;
   id: string;
   readonly lastSelfPosition: Vector3;
-  readonly localMotion: () => LocalMotion;
+  readonly vehicleMotion: () => VehicleMotion | null;
   readonly localPlayer: LocalPlayer;
   readonly makeWalker: (entity: string, world: WalkWorld) => TransformNode;
   me: TransformNode;
@@ -80,7 +80,7 @@ export function createLife(ctx: LifeContext) {
         await ctx.api('death', {
           id: ctx.id,
           incarnation: pilotOf(ctx.snap, ctx.id)?.incarnation,
-          state: ctx.localMotion(),
+          vehicleMotion: ctx.vehicleMotion(),
         }),
       );
     } catch (error) {
