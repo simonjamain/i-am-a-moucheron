@@ -47,10 +47,8 @@ travaillent de façon cadrée.
 1. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
    minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
    pour ce qui n'est pas une donnée (nœud Babylon, corps Havok) et pour ce qui ne change pas.
-   Les fiches rangées dans un `Refs` (`Vehicle`, `Snapshot`, `Walker`) se décomposent à mesure
-   que des systèmes les parcourent. Celle des corps qui marchent porte encore `kind`
-   (`'player'`/`'enemy'`), que la file du purgatoire teste partout : en colonnes, il devient un
-   tag, à vérifier en jouant.
+   Les fiches rangées dans un `Refs` (`Vehicle`, `Snapshot`) se décomposent à mesure que des
+   systèmes les parcourent.
 2. **Mouvements par le relais commun.** Le mouvement d'un joueur passe en colonnes : son état
    rapporté (`state`) ne recopie plus la pose de l'engin qu'il pilote. Ce qui bouge passe par le
    relais commun ([mouvements](../networking.md#mouvements)), rendu générique pour d'autres
@@ -105,6 +103,11 @@ ou une arme lourde de `HEAVY`) ; `machine-gun` monte et rejoue les mitrailleuses
   `deliveries.entities.ts`), des calculs dans des `.components.ts` (`delivery.components.ts`,
   `walk-arena.components.ts`) ; ils se séparent quand leur mécanique est reprise.
 - Environ 70 fichiers de mécaniques importent encore `catalog/`.
+- Les corps qui marchent portent `kind` (`'player'`/`'enemy'`) dans leur identité, que la file
+  du purgatoire et l'arène testent une trentaine de fois, alors que le serveur pose déjà les
+  tags `PlayerSoul`, `InsectSoul` et `StaffSoul`. En faire des tags oblige les règles, qui
+  reçoivent des listes de corps, à recevoir le monde : à faire avec la prochaine
+  fonctionnalité du purgatoire, et à vérifier en jouant.
 - `src/engine/net/network.ts` importe `vehicleMaxHP` du catalogue pour valider un mouvement
   relayé : exception à retirer avec l'étape 2.
 - `NetIds` (`src/engine/ecs/`) ne sert qu'aux tests : il trouve un usage avec l'étape 2 ou
