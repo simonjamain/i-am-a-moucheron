@@ -49,9 +49,6 @@ export const STARTER_TYPES = (Object.keys(VEHICLES) as VehicleType[]).filter(
 export const isRotorcraft = (type: string | undefined): boolean =>
   type !== undefined && !!PROFILES[type]?.rotor;
 export const isSupportVehicle = (type: string): boolean => !!PROFILES[type]?.support;
-/** How a vehicle type builds (`VehicleProfile.builds`), if it does. */
-export const buildsFrom = (type: string | undefined): VehicleProfile['builds'] =>
-  type === undefined ? undefined : PROFILES[type]?.builds;
 /** A vehicle's hull points; a player on foot (no type) has 100. */
 export const vehicleMaxHP = (type: string | undefined): number =>
   (type === undefined ? undefined : PROFILES[type]?.maxHP) || 100;

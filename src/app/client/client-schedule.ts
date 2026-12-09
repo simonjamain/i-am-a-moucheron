@@ -95,7 +95,7 @@ export interface FrameContext {
   readonly camera: TargetCamera;
   readonly canCapture: () => boolean;
   readonly canvas: HTMLElement;
-  readonly castorTopView: () => boolean;
+  readonly rearTopView: () => boolean;
   readonly combatEffects: CombatEffects;
   readonly controlFocus: ControlFocus;
   readonly crashEffects: CrashEffects;
@@ -317,7 +317,7 @@ const pilotCamera: ClientSystem = (_world, deltaSeconds, { game, now }) => {
     Quaternion.RotationYawPitchRoll(game.freeLook.yaw, game.freeLook.pitch, 0),
   );
   if (game.airView()) return game.airViewCamera(deltaSeconds);
-  if (game.castorTopView()) {
+  if (game.rearTopView()) {
     const pose = topViewPose(game.me.position, game.localPlayer.topViewHeight);
     followMoving(
       game.camera.position,

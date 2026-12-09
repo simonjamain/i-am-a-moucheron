@@ -4,7 +4,8 @@ import { isRequestToken, type Received } from '../../../engine/net/received.ts';
 import { roomPlayers } from '../../player/server/room-players.entities.ts';
 import type { Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
-import { VEHICLES, buildsFrom } from '../../../catalog/vehicles.ts';
+import { VEHICLES } from '../../../catalog/vehicles.ts';
+import { Builder } from '../../builder/builder.components.ts';
 import { baseWorld } from '../../base/base.rules.ts';
 import { groundCommand } from '../ground-defense.rules.ts';
 import {
@@ -37,18 +38,19 @@ export const buildableMethods = {
     // The pilot may place a defense while driving, but the server uses only
     // its accepted vehicle position (never coordinates supplied by the client).
     const vehicle = vehicleOf(room, player);
+    const builder = vehicle && Builder.get(vehicle.entity);
     const castor =
       player.life === 'alive' &&
       player.mode === 'flight' &&
       player.seat === 'pilot' &&
       !!vehicle &&
-      buildsFrom(vehicle.type) === 'rear' &&
+      builder?.from === 'rear' &&
       vehicle.state.hp > 0;
     // Castor volant: its pilot and its three passengers drop constructions.
     const airborne =
       player.life === 'alive' &&
       !!vehicle &&
-      buildsFrom(vehicle.type) === 'airdrop' &&
+      builder?.from === 'airdrop' &&
       player.seat !== null &&
       vehicle.state.hp > 0;
     requireGame(

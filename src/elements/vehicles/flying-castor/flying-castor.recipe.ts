@@ -54,7 +54,7 @@ export const FLYING_CASTOR = {
     size: { span: 3.6, length: 9, height: 3.6 },
   },
   support: true,
-  builds: 'airdrop',
+  builder: { from: 'airdrop' },
   maxHP: 200,
   // An unarmed transport.
   magazines: {},
