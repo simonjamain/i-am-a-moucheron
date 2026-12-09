@@ -24,7 +24,7 @@ import { pilotGunOf, gunOf, triggerMagazine } from '../../magazine/armament.rule
 import { advanceAutomaticFire } from '../../machine-gun/salvos.rules.ts';
 import { airplaneSteering } from '../../../common/control-focus.ts';
 import { flightInput } from '../../../common/control-focus.ts';
-import { isRotorcraft } from '../../../catalog/vehicles.ts';
+import { isRotorcraft, vehicleMagazines } from '../../../catalog/vehicles.ts';
 import { mouseFlightControls } from '../../flight/mouse-flight.rules.ts';
 import { poseWheels } from '../../flight/aircraft-wheels.view.ts';
 import { aimPilotGun, pilotAim } from '../../machine-gun/client/vehicle-guns.system.ts';
@@ -134,14 +134,9 @@ export function createPilotStep(ctx: PilotStepContext) {
       ctx.localPlayer.gas = state.gas;
       ctx.localPlayer.shooting = false;
       // The pilot's trigger fires a heavy weapon (the helicopter's rockets), if it has one.
-      const trigger = triggerMagazine(ctx.localPlayer.vehicle.type, 'pilot');
-      if (
-        trigger &&
-        !gunOf(ctx.localPlayer.vehicle.type, trigger) &&
-        active &&
-        !ctx.keys.KeyC &&
-        ctx.mouseFire
-      )
+      const magazines = vehicleMagazines(ctx.localPlayer.vehicle.type),
+        trigger = triggerMagazine(magazines, 'pilot');
+      if (trigger && !gunOf(magazines, trigger) && active && !ctx.keys.KeyC && ctx.mouseFire)
         ctx.fireHeavy(trigger);
       return;
     }
@@ -167,7 +162,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       ctx.localPlayer.landed = state.landed;
       ctx.localPlayer.gas = state.gas;
       const type = ctx.localPlayer.vehicle.type,
-        gun = pilotGunOf(type);
+        gun = pilotGunOf(vehicleMagazines(type));
       ctx.localPlayer.shooting = !!gun && active && ctx.hasAmmo() && ctx.mouseFire;
       const burst = advanceAutomaticFire(
         ctx.localPlayer.cooldown,
@@ -247,7 +242,7 @@ export function createPilotStep(ctx: PilotStepContext) {
         ctx.localPlayer.gas *
         (ctx.localPlayer.engine && ctx.remainingFuel() > 0 ? 70 : 0);
     ctx.$('stallWarning').classList.toggle('hidden', stall > 0.8);
-    const gun = pilotGunOf(ctx.localPlayer.vehicle.type);
+    const gun = pilotGunOf(vehicleMagazines(ctx.localPlayer.vehicle.type));
     ctx.localPlayer.shooting = !!gun && active && ctx.hasAmmo() && ctx.mouseFire;
     const burst = advanceAutomaticFire(
       ctx.localPlayer.cooldown,

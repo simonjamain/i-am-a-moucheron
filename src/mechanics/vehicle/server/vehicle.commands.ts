@@ -7,7 +7,7 @@ import type { Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
 import { ACTOR_UNIT, MAP } from '../../../common/scale.ts';
 import { groundBuild } from '../../../catalog/ground-builds.ts';
-import { STARTER_TYPES } from '../../../catalog/vehicles.ts';
+import { STARTER_TYPES, VEHICLE_PROFILES, isRotorcraft } from '../../../catalog/vehicles.ts';
 import { notDropped } from '../../buildable/buildable.rules.ts';
 import { airdropCommand, airdropSurface, headingOf } from '../../delivery/airdrop.rules.ts';
 import { FUEL_SECONDS, burnFuel, fullAmmo } from '../../magazine/logistics.rules.ts';
@@ -108,7 +108,7 @@ export const vehicleMethods = {
       supplies.fuel = burnFuel(
         supplies.fuel,
         vehicle.state,
-        vehicle.type,
+        isRotorcraft(vehicle.type),
         (now - vehicle.updated) / 1000,
         room.balance,
       );
@@ -178,7 +178,7 @@ export const vehicleMethods = {
       created: this.now(),
       supplies: {
         fuel: FUEL_SECONDS * room.balance.fuel,
-        ammo: fullAmmo(type, room.balance),
+        ammo: fullAmmo(VEHICLE_PROFILES[type].magazines, room.balance),
         sequence: ++room.sequence,
       },
     });

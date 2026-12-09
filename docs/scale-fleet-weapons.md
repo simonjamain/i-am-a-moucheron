@@ -102,10 +102,13 @@ volant largue sous lui, depuis toutes les places (`from: 'airdrop'`, V : vue ver
 Les magasins de chaque engin sont dans sa recette (`magazines`, forme `Magazine` de
 `src/mechanics/magazine/magazine.components.ts`) : par clé de réserve, la place qui tire, le stock plein et, pour une
 mitrailleuse, sa cadence ; pour une arme lourde, un souffle élargi (`blastFactor`) ou une cadence
-ralentie (`intervalFactor`, les bombes du biplan). `src/mechanics/magazine/armament.rules.ts` les lit et répond seul
-à « qui tire quoi » (`canUseWeapon`), au stock (`ammoCapacity`, `fullAmmo`), à la munition de la
-gâchette d'une place (`triggerMagazine`), à la mitrailleuse du pilote (`pilotGunOf`) et à sa
-cadence. Dégâts par type dans [projectiles](projectiles.md).
+ralentie (`intervalFactor`, les bombes du biplan). À son arrivée dans la salle, un engin reçoit
+ces magasins dans son composant `Magazines` ; le serveur ne lit plus qu'eux. Les règles de
+`src/mechanics/magazine/armament.rules.ts` reçoivent les magasins, jamais un type d'engin, et
+répondent seules à « qui tire quoi » (`canUseWeapon`), au stock (`ammoCapacity`, `fullAmmo`), à
+la munition de la gâchette d'une place (`triggerMagazine`), à la mitrailleuse du pilote
+(`pilotGunOf`) et à sa cadence. Le client les lit encore par type (`vehicleMagazines`) tant que
+son HUD n'est pas un système. Dégâts par type dans [projectiles](projectiles.md).
 Une MG a environ 60 s de tir nominal (90 s pour celles du char).
 
 | Engin / poste                 | Arme (type)                          |   Stock | Cadence |
@@ -173,6 +176,8 @@ Le canon anti-matériel construit depuis le Castor (sa recette,
   laissés au serveur.
 - `src/app/server/heavy-impact.test.mjs` : armes lourdes.
 - `src/mechanics/magazine/armament.rules.test.mjs` : magasins de chaque engin, places qui les tirent.
+- `src/mechanics/projectile/server/combat.commands.test.mjs` : le serveur ne laisse tirer une
+  place que les magasins que lui donne l'engin.
 - `src/app/server/game-room.test.mjs` : commandes, refus et mouvements entre deux vrais clients.
 
 Ces contrôles ne prouvent ni le ressenti du pilotage, ni le rendu WebGL, ni une partie WAN.

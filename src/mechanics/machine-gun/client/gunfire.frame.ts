@@ -1,6 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { firesSalvos } from './vehicle-guns.system.ts';
 import { firesBullets } from '../../../catalog/fixed-flak.ts';
+import { vehicleMagazines } from '../../../catalog/vehicles.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { AircraftFire } from '../aircraft-fire.rules.ts';
@@ -110,7 +111,8 @@ export function createGunfire(ctx: GunfireContext) {
       )
         return;
       const projectile =
-        gunOf(ctx.localPlayer.vehicle.type, ctx.currentAmmoKey())?.projectile ?? 'mg';
+        gunOf(vehicleMagazines(ctx.localPlayer.vehicle.type), ctx.currentAmmoKey())?.projectile ??
+        'mg';
       const launch: RoundLaunch = {
         vehicle: ctx.localPlayer.vehicle.id,
         wave: ctx.snap?.wave,

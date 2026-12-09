@@ -19,7 +19,7 @@ import {
   worldOrientation,
   worldPosition,
 } from '../../../engine/render/scene-nodes.ts';
-import { VEHICLE_PROFILES, type VehicleType } from '../../../catalog/vehicles.ts';
+import { VEHICLE_PROFILES, vehicleMagazines, type VehicleType } from '../../../catalog/vehicles.ts';
 import type { CrewTurret, PilotAim, VehicleGunsSpec } from '../vehicle-guns.components.ts';
 import { gunOf, triggerMagazine } from '../../magazine/armament.rules.ts';
 import { aimGun } from '../../../engine/render/gun-mount.ts';
@@ -36,8 +36,8 @@ interface SeatGun {
   intervalSeconds: number;
 }
 const seatGun = (type: string, seat: string): SeatGun | undefined => {
-  const ammo = triggerMagazine(type, seat),
-    gun = gunOf(type, ammo);
+  const ammo = triggerMagazine(vehicleMagazines(type), seat),
+    gun = gunOf(vehicleMagazines(type), ammo);
   return gun && { ammo, intervalSeconds: gun.intervalSeconds };
 };
 

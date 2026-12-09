@@ -1,18 +1,18 @@
-import { vehicleMaxHP } from '../../catalog/vehicles.ts';
-import { magazine } from './armament.rules.ts';
+import { magazine, type MagazinesSpec } from './armament.rules.ts';
 import { ammoCapacity } from './logistics.rules.ts';
 import type { AmmoLoad } from './logistics.rules.ts';
 
 /** The vehicle fields read by the reserve alerts (a DCA turret has no fuel). */
 export interface ReserveVehicle {
-  type: string;
+  maxHp: number;
+  magazines: MagazinesSpec;
   state: { hp: number };
   supplies: { fuel?: number; ammo: AmmoLoad };
 }
 /** The vehicle fields read by the missile status line. */
 export interface MissileVehicle {
   id: number | string;
-  type: string;
+  magazines: MagazinesSpec;
   supplies: { ammo: AmmoLoad };
   nextMissileAt?: number;
 }
@@ -33,10 +33,10 @@ export function reserveAlerts(vehicle: ReserveVehicle | null | undefined): strin
       ? `${name} : ${value <= 0 ? 'épuisé' : Math.ceil((value / max) * 100) + ' %'}`
       : null;
   return [
-    low('PV', vehicle.state.hp, vehicleMaxHP(vehicle.type)),
+    low('PV', vehicle.state.hp, vehicle.maxHp),
     low('Carburant', vehicle.supplies.fuel as number, 300),
     ...Object.entries(vehicle.supplies.ammo).map(([key, value]) =>
-      low('Munitions ' + key, value, ammoCapacity(vehicle.type, key)),
+      low('Munitions ' + key, value, ammoCapacity(vehicle.magazines, key)),
     ),
   ].filter(Boolean) as string[];
 }
@@ -45,7 +45,7 @@ export function missileStatus(
   ordnance: readonly OrdnanceShot[],
   now: number,
 ): string {
-  if (!vehicle || !magazine(vehicle.type, 'missile')) return '';
+  if (!vehicle || !magazine(vehicle.magazines, 'missile')) return '';
   if (
     ordnance.some((shot) => shot.vehicle === vehicle.id && shot.weapon === 'missile' && !shot.done)
   )

@@ -1,8 +1,8 @@
 import { groundBuild } from '../../catalog/ground-builds.ts';
 import { MAP } from '../../common/scale.ts';
 import { formatDistance } from '../../common/units.ts';
-import { VEHICLE_PROFILES, vehicleMaxHP } from '../../catalog/vehicles.ts';
-import { HEAVY_BY_NAME, magazinesOf } from '../../mechanics/magazine/armament.rules.ts';
+import { VEHICLE_PROFILES, vehicleMagazines, vehicleMaxHP } from '../../catalog/vehicles.ts';
+import { HEAVY_BY_NAME } from '../../mechanics/magazine/armament.rules.ts';
 import { vehicleHints } from '../../mechanics/vehicle/client/vehicle.hud.ts';
 import { BUILD } from '../../mechanics/builder/client/builder.hud.ts';
 import { mannedGunHints } from '../../mechanics/manned-gun/client/manned-gun.hud.ts';
@@ -181,7 +181,7 @@ export function cursorAmmoText({
 }: CursorAmmoInput): string {
   const count = (value: number | null | undefined): number => Math.max(0, Math.floor(value || 0));
   const stock: HudAmmo = vehicle.supplies?.ammo || {};
-  const loads = Object.entries(magazinesOf(vehicle.type))
+  const loads = Object.entries(vehicleMagazines(vehicle.type))
     .filter(([, load]) => load?.seat === seat)
     .sort(([, first], [, second]) => Number(!first?.gun) - Number(!second?.gun));
   if (!loads.length)

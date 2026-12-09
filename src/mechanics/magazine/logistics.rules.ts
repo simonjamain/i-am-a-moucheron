@@ -1,5 +1,4 @@
-import { isRotorcraft } from '../../catalog/vehicles.ts';
-import { magazine, magazinesOf } from './armament.rules.ts';
+import { magazine, type MagazinesSpec } from './armament.rules.ts';
 import type { Vec3Like } from '../../common/types.ts';
 
 /** Room balance multipliers read by the supply rules. */
@@ -33,19 +32,19 @@ export interface SupplyState {
 }
 export const FUEL_SECONDS = 300;
 export const SERVICE_SECONDS = 10;
-/** Rounds of the magazine `key` of a vehicle type when full (src/mechanics/magazine/armament.rules.ts). */
+/** Rounds of the magazine `key` when full (src/mechanics/magazine/armament.rules.ts). */
 export function ammoCapacity(
-  type: string,
+  magazines: MagazinesSpec,
   key: string,
   balance: SupplyBalance | null = null,
 ): number {
-  const rounds = magazine(type, key)?.rounds ?? 0;
+  const rounds = magazine(magazines, key)?.rounds ?? 0;
   return balance ? Math.round(rounds * balance.ammo) : rounds;
 }
-/** A full load of every magazine of a vehicle type. */
-export function fullAmmo(type: string, balance: SupplyBalance | null = null): AmmoLoad {
+/** A full load of every magazine. */
+export function fullAmmo(magazines: MagazinesSpec, balance: SupplyBalance | null = null): AmmoLoad {
   return Object.fromEntries(
-    Object.keys(magazinesOf(type)).map((key) => [key, ammoCapacity(type, key, balance)]),
+    Object.keys(magazines).map((key) => [key, ammoCapacity(magazines, key, balance)]),
   );
 }
 export function inRadarCoverage(
@@ -66,24 +65,17 @@ export function inRadarCoverage(
 export function burnFuel(
   fuel: number,
   state: SupplyState,
-  type: string,
+  rotorcraft: boolean,
   deltaSeconds: number,
   balance: SupplyBalance | null = null,
 ): number {
   const capacity = FUEL_SECONDS * (balance?.fuel ?? 1);
   const rate = state.engine
-    ? isRotorcraft(type)
+    ? rotorcraft
       ? state.landed
         ? 0
         : -1
       : -Math.max(0, Math.min(1, state.gas ?? (state.landed ? 0 : 0.65)))
     : 0;
   return Math.max(0, Math.min(capacity, fuel + rate * deltaSeconds));
-}
-export function vehicleHue(sequence: number): number {
-  return (((sequence * 137.50776405003785) % 360) + 360) % 360;
-}
-export function installationCount(installations: readonly Installation[], kind: string): number {
-  return installations.filter((installation) => installation.kind === kind && !installation.free)
-    .length;
 }

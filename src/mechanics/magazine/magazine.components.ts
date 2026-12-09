@@ -1,5 +1,7 @@
 // What a vehicle's magazines are and how a recipe writes them (`magazines` of the vehicle
-// recipes in src/elements/vehicles/). Read through src/mechanics/magazine/armament.rules.ts.
+// recipes in src/elements/vehicles/); a room's vehicle carries them in its `Magazines`
+// component. Read through src/mechanics/magazine/armament.rules.ts.
+import { Refs } from '../../engine/ecs/ecs.ts';
 import type { SeatName } from '../seating/seat-names.rules.ts';
 import type { ProjectileId } from '../projectile/projectiles.rules.ts';
 
@@ -23,6 +25,10 @@ export interface Magazine {
   readonly blastFactor?: number;
   readonly intervalFactor?: number;
 }
+/** A vehicle's magazines, by supply key: the `magazines` part of its recipe. */
+export type MagazinesSpec = Readonly<Record<string, Magazine | undefined>>;
+/** The magazines of a room's vehicle, from its recipe as it joins. */
+export const Magazines = new Refs<MagazinesSpec>();
 /** Seconds between two rounds of a fighter's nose guns (one round per gun on the Spitfire). */
 export const NOSE_GUN_INTERVAL_SECONDS = 0.06;
 const GUNNER_INTERVAL_SECONDS = 0.09;
