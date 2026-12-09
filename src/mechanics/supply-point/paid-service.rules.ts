@@ -6,6 +6,7 @@ import { FORTIFICATIONS } from '../../catalog/fortifications.ts';
 import { distanceToSegment } from '../ground-walk/ground-navigation.rules.ts';
 import { FIXED_DCA, firesBullets } from '../../catalog/fixed-flak.ts';
 import { ammoCapacity, FUEL_SECONDS, SERVICE_SECONDS } from '../magazine/logistics.rules.ts';
+import type { MagazinesSpec } from '../magazine/magazine.components.ts';
 import type { AmmoLoad, Installation, SupplyBalance } from '../magazine/logistics.rules.ts';
 import type { GroundStructure } from '../buildable/ground-defense.rules.ts';
 import { distance } from '../../engine/vector.ts';
@@ -17,6 +18,8 @@ export interface ServicedVehicle {
   type: string;
   state: { p: readonly number[]; hp: number; engine?: number; wing?: number };
   supplies: { servicing?: boolean; fuel: number; ammo: AmmoLoad; revision: number };
+  /** Its magazines, refilled up to their full load. */
+  readonly magazines: MagazinesSpec;
   /** Its own service sphere, when it serves the players near it (it then serves itself too). */
   readonly supplyPoint?: SupplyPointSpec;
 }
@@ -180,7 +183,7 @@ export function advancePaidService(
       });
     for (const [key, current] of Object.entries(vehicle.supplies.ammo || {})) {
       const capAmmo = ammoCapacity(
-        vehicle.type,
+        vehicle.magazines,
         key,
         balance.ammo === undefined ? null : (balance as SupplyBalance),
       );

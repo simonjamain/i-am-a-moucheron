@@ -23,7 +23,12 @@ import type { createOffice } from '../../../world/office/office.view.ts';
 import type { PlanarPoint } from '../../base/sky-passage.rules.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
 import { crewPostOf } from '../../turret/client/crew-posts.rules.ts';
-import { VEHICLE_PROFILES, isRotorcraft, vehicleMaxHP } from '../../../catalog/vehicles.ts';
+import {
+  VEHICLE_PROFILES,
+  isRotorcraft,
+  vehicleMagazines,
+  vehicleMaxHP,
+} from '../../../catalog/vehicles.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { FLAK } from '../../../common/scale.ts';
@@ -592,7 +597,7 @@ export function createBoarding(ctx: BoardingContext) {
   }
   function currentAmmoKey() {
     return ctx.localPlayer.vehicle
-      ? triggerMagazine(ctx.localPlayer.vehicle.type, ctx.localPlayer.seat ?? '')
+      ? triggerMagazine(vehicleMagazines(ctx.localPlayer.vehicle.type), ctx.localPlayer.seat ?? '')
       : '';
   }
   function hasAmmo() {

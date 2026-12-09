@@ -45,7 +45,7 @@ import { crewPost } from '../../turret/client/crew-posts.rules.ts';
 
 /** Cadence a post without a machine gun keeps its (idle) clock at. */
 const GUNNER_INTERVAL = 0.09;
-import { VEHICLES, VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
+import { VEHICLES, VEHICLE_PROFILES, vehicleMagazines } from '../../../catalog/vehicles.ts';
 import { seatsOf } from '../../seating/seat-posts.rules.ts';
 import { advanceAutomaticFire } from '../../machine-gun/salvos.rules.ts';
 import { aimGun } from '../../../engine/render/gun-mount.ts';
@@ -326,7 +326,8 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         );
       else lookAt(ctx.camera, view.target, up);
       ctx.$('crosshair').classList.remove('hidden', 'offscreen');
-      const interval = gunOf(ownVehicle.type, ctx.currentAmmoKey())?.intervalSeconds ?? null;
+      const interval =
+        gunOf(vehicleMagazines(ownVehicle.type), ctx.currentAmmoKey())?.intervalSeconds ?? null;
       ctx.localPlayer.shooting =
         interval !== null &&
         !observing &&

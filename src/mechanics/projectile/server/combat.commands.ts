@@ -75,7 +75,7 @@ export const combatMethods = {
       player.life === 'alive' &&
         vehicle &&
         isKeyOf(HEAVY, weapon) &&
-        canUseWeapon(vehicle.type, player.seat ?? '', weapon),
+        canUseWeapon(vehicle.magazines, player.seat ?? '', weapon),
       'Arme indisponible.',
     );
     requireGame(
@@ -123,6 +123,7 @@ export const combatMethods = {
         ...vehicle.armament,
         id: vehicle.id,
         type: vehicle.type,
+        magazines: vehicle.magazines,
         state: vehicle.state,
         supplies: vehicle.supplies,
         copilot: occupantOf(room.world, vehicle.id, 'copilot')?.id,
@@ -235,8 +236,8 @@ export const combatMethods = {
         (!body.seat || body.seat === seat) &&
         typeof weapon === 'string' &&
         !isKeyOf(HEAVY, weapon) &&
-        canUseWeapon(vehicle.type, seat ?? '', weapon) &&
-        ammoCapacity(vehicle.type, weapon),
+        canUseWeapon(vehicle.magazines, seat ?? '', weapon) &&
+        ammoCapacity(vehicle.magazines, weapon),
       'Poste armé requis.',
     );
     let allowed = false;
@@ -274,8 +275,8 @@ export const combatMethods = {
     const vehicle = vehicleOf(room, player),
       key = typeof body.weapon === 'string' && body.weapon ? body.weapon : (player.seat ?? '');
     const gun =
-      vehicle && canUseWeapon(vehicle.type, player.seat ?? '', key)
-        ? gunOf(vehicle.type, key)
+      vehicle && canUseWeapon(vehicle.magazines, player.seat ?? '', key)
+        ? gunOf(vehicle.magazines, key)
         : undefined;
     const amount =
       (rapid

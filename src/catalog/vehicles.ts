@@ -1,4 +1,5 @@
 import type { VehicleProfile } from '../mechanics/vehicle/vehicle-profile.components.ts';
+import type { MagazinesSpec } from '../mechanics/magazine/magazine.components.ts';
 import { BOMBER } from '../elements/vehicles/bomber/bomber.recipe.ts';
 import { CASTOR } from '../elements/vehicles/castor/castor.recipe.ts';
 import { FIGHTER } from '../elements/vehicles/fighter/fighter.recipe.ts';
@@ -48,6 +49,12 @@ export const STARTER_TYPES = (Object.keys(VEHICLES) as VehicleType[]).filter(
 // Rotorcraft flight (H2 and Castor volant) and mobile support (both Castor).
 export const isRotorcraft = (type: string | undefined): boolean =>
   type !== undefined && !!PROFILES[type]?.rotor;
+/**
+ * A vehicle type's magazines (none for an unknown type). The client reads them by type until
+ * its HUD becomes a system; the server reads the `Magazines` component.
+ */
+export const vehicleMagazines = (type: string | undefined): MagazinesSpec =>
+  (type === undefined ? undefined : PROFILES[type]?.magazines) ?? {};
 /** A vehicle's hull points; a player on foot (no type) has 100. */
 export const vehicleMaxHP = (type: string | undefined): number =>
   (type === undefined ? undefined : PROFILES[type]?.maxHP) || 100;

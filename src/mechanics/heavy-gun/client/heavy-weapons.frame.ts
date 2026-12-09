@@ -32,7 +32,7 @@ import { unlitMaterial } from '../../../engine/render/materials.ts';
 import { nodeData, orientationOf } from '../../../engine/render/scene-nodes.ts';
 import { availableShell, triggerMagazine } from '../../magazine/armament.rules.ts';
 import { crewPostOf } from '../../turret/client/crew-posts.rules.ts';
-import { isRotorcraft } from '../../../catalog/vehicles.ts';
+import { isRotorcraft, vehicleMagazines } from '../../../catalog/vehicles.ts';
 import { baseWorld } from '../../base/base.rules.ts';
 import { createOrdnance } from '../ordnance.components.ts';
 import { heavyInterval } from '../../magazine/armament.rules.ts';
@@ -152,9 +152,10 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     // Only its shooter detonates a missile, where it is now.
     if (localShots.get(missile.shot) === missile) ctx.detonateLocalMissile(missile);
   }
-  function nextHeavyTime(vehicle: ReloadVehicle & { id: string }, weapon: string) {
+  function nextHeavyTime(vehicle: ReloadVehicle & { id: string; type: string }, weapon: string) {
     return heavyReadyAt(
       vehicle,
+      vehicleMagazines(vehicle.type),
       weapon,
       ctx.snap?.balance?.fireRate ?? 1,
       predictedReadyAt(vehicle, weapon),
@@ -183,6 +184,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     const side = -(rocketSides.get(aircraft.id) || -1);
     return {
       ...aircraft,
+      magazines: vehicleMagazines(aircraft.type),
       state: {
         ...aircraft.state,
         p: [...motion.p],
@@ -227,7 +229,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
     weapon ??= post?.shells
       ? availableShell(aircraft.supplies.ammo, ctx.localPlayer.selectedShell)
       : post?.heavyGun
-        ? triggerMagazine(aircraft.type, seat) || null
+        ? triggerMagazine(vehicleMagazines(aircraft.type), seat) || null
         : seat === 'pilot'
           ? 'bomb'
           : null;
@@ -241,7 +243,9 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       now = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
     predictedReloads.set(
       reloadKey(aircraft, weapon),
-      now + (heavyInterval(weapon, aircraft.type) * 1000) / (ctx.snap?.balance?.fireRate ?? 1),
+      now +
+        (heavyInterval(weapon, vehicleMagazines(aircraft.type)) * 1000) /
+          (ctx.snap?.balance?.fireRate ?? 1),
     );
     const vehicle = launchVehicle(aircraft);
     if (weapon === 'rocket') rocketSides.set(aircraft.id, vehicle.rocketSide);

@@ -1,8 +1,7 @@
 import { MAP } from '../../common/scale.ts';
 import { PROJECTILES, type ProjectileId } from '../projectile/projectiles.rules.ts';
-import { VEHICLE_PROFILES } from '../../catalog/vehicles.ts';
-import type { MachineGun, Magazine } from './magazine.components.ts';
-export type { MachineGun, Magazine } from './magazine.components.ts';
+import type { MachineGun, Magazine, MagazinesSpec } from './magazine.components.ts';
+export type { MachineGun, Magazine, MagazinesSpec } from './magazine.components.ts';
 /** A heavy (explosive or armour-piercing) weapon; distances in map units. */
 export interface HeavyWeapon {
   /** What the player fires, as the command help names it. */
@@ -68,9 +67,9 @@ export function availableShell(
 }
 // Seconds between two uses of a heavy weapon on a vehicle, stretched by its magazine
 // (the biplane bomber drops its bombs half as fast as the Stuka's rack).
-export function heavyInterval(weapon: string, type: string): number {
+export function heavyInterval(weapon: string, magazines: MagazinesSpec): number {
   const base = HEAVY_BY_NAME[weapon]?.interval ?? 0;
-  return base * (magazine(type, weapon)?.intervalFactor ?? 1);
+  return base * (magazine(magazines, weapon)?.intervalFactor ?? 1);
 }
 export function heavyDamage(weapon: string, distance: number, bonus = 1, radiusFactor = 1): number {
   const profile = HEAVY_BY_NAME[weapon];
@@ -83,30 +82,26 @@ export function heavyDamage(weapon: string, distance: number, bonus = 1, radiusF
       )
     : 0;
 }
-/** The magazines of a vehicle type, from its recipe, by supply key (none for an unknown one). */
-export const magazinesOf = (type: string): Readonly<Record<string, Magazine | undefined>> =>
-  VEHICLE_PROFILES[type]?.magazines ?? {};
-
-/** The magazine `key` of a vehicle type, if it has one. */
-export const magazine = (type: string, key: string): Magazine | undefined =>
-  Object.hasOwn(magazinesOf(type), key) ? magazinesOf(type)[key] : undefined;
+/** The magazine `key` among a vehicle's magazines, if it has one. */
+export const magazine = (magazines: MagazinesSpec, key: string): Magazine | undefined =>
+  Object.hasOwn(magazines, key) ? magazines[key] : undefined;
 
 /** Whether `seat` fires the weapon of the magazine `key`. */
-export const canUseWeapon = (type: string, seat: string, key: string): boolean =>
-  magazine(type, key)?.seat === seat;
+export const canUseWeapon = (magazines: MagazinesSpec, seat: string, key: string): boolean =>
+  magazine(magazines, key)?.seat === seat;
 
 /** The machine gun the pilot's trigger fires, if any (bombers' pilots have none). */
-export const pilotGunOf = (type: string): MachineGun | undefined =>
-  gunOf(type, triggerMagazine(type, 'pilot'));
+export const pilotGunOf = (magazines: MagazinesSpec): MachineGun | undefined =>
+  gunOf(magazines, triggerMagazine(magazines, 'pilot'));
 
 /** The machine gun of the magazine `key`, if it is one. */
-export const gunOf = (type: string, key: string): MachineGun | undefined =>
-  magazine(type, key)?.gun;
+export const gunOf = (magazines: MagazinesSpec, key: string): MachineGun | undefined =>
+  magazine(magazines, key)?.gun;
 
 /** The supply key the seat's trigger fires: its machine gun, else its trigger weapon ('' if none). */
-export function triggerMagazine(type: string, seat: string): string {
-  const magazines = Object.entries(magazinesOf(type));
+export function triggerMagazine(magazines: MagazinesSpec, seat: string): string {
+  const loads = Object.entries(magazines);
   const fired = (match: (load: Magazine) => boolean) =>
-    magazines.find(([, load]) => load?.seat === seat && match(load))?.[0];
+    loads.find(([, load]) => load?.seat === seat && match(load))?.[0];
   return fired((load) => load.gun !== undefined) ?? fired((load) => !!load.trigger) ?? '';
 }

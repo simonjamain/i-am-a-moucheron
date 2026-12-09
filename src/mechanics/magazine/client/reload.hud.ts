@@ -1,9 +1,8 @@
 import { canUseWeapon, gunOf, heavyInterval, triggerMagazine } from '../armament.rules.ts';
-import type { VehicleType } from '../../../catalog/vehicles.ts';
+import type { MagazinesSpec } from '../magazine.components.ts';
 
 /** Vehicle fields the reload arcs read (a room vehicle as the client sees it). */
 export interface ReloadVehicle {
-  type: VehicleType;
   state: { hp: number };
   nextMissileAt?: number;
   lastHeavy?: Partial<Record<HeavyLane, number>>;
@@ -19,6 +18,7 @@ export const heavyLane = (weapon: string): HeavyLane =>
   weapon === 'bomb' ? 'bomb' : weapon === 'missile' ? 'missile' : 'cannon';
 export function heavyReadyAt(
   vehicle: ReloadVehicle,
+  magazines: MagazinesSpec,
   weapon: string,
   fireRate = 1,
   predicted = 0,
@@ -28,7 +28,7 @@ export function heavyReadyAt(
     weapon === 'missile'
       ? vehicle.nextMissileAt || 0
       : (vehicle.lastHeavy?.[heavyLane(weapon)] ?? -Infinity) +
-          (heavyInterval(weapon, vehicle.type) * 1000) / fireRate,
+          (heavyInterval(weapon, magazines) * 1000) / fireRate,
   );
 }
 export function reloadProgress(now: number, readyAt: number, duration: number): number {
@@ -41,6 +41,7 @@ export function reloadProgress(now: number, readyAt: number, duration: number): 
 // Public seat contract chooses arcs; HE/AP share a barrel and thus a single arc.
 export function seatReloads({
   vehicle,
+  magazines,
   seat,
   now,
   fireRate = 1,
@@ -49,6 +50,7 @@ export function seatReloads({
   missileInFlight = false,
 }: {
   vehicle: ReloadVehicle | null | undefined;
+  magazines: MagazinesSpec;
   seat: string;
   now: number;
   fireRate?: number;
@@ -58,8 +60,8 @@ export function seatReloads({
 }): ReloadArc[] {
   if (!vehicle || vehicle.state.hp <= 0) return [];
   const arcs: ReloadArc[] = [];
-  const auto = triggerMagazine(vehicle.type, seat);
-  const interval = gunOf(vehicle.type, auto)?.intervalSeconds;
+  const auto = triggerMagazine(magazines, seat);
+  const interval = gunOf(magazines, auto)?.intervalSeconds;
   if (interval !== undefined) {
     arcs.push({
       weapon: auto,
@@ -67,9 +69,9 @@ export function seatReloads({
     });
   }
   for (const weapon of ['rocket', 'missile', 'bomb', 'he', 'proximity']) {
-    if (!canUseWeapon(vehicle.type, seat, weapon)) continue;
+    if (!canUseWeapon(magazines, seat, weapon)) continue;
     const duration =
-      ((weapon === 'missile' ? 2 : heavyInterval(weapon, vehicle.type)) * 1000) / fireRate;
+      ((weapon === 'missile' ? 2 : heavyInterval(weapon, magazines)) * 1000) / fireRate;
     arcs.push({
       weapon,
       progress:
@@ -77,7 +79,7 @@ export function seatReloads({
           ? 0
           : reloadProgress(
               now,
-              heavyReadyAt(vehicle, weapon, fireRate, predicted(weapon)),
+              heavyReadyAt(vehicle, magazines, weapon, fireRate, predicted(weapon)),
               duration,
             ),
     });

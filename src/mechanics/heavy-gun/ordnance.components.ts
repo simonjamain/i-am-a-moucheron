@@ -7,6 +7,7 @@ import type { Vector } from '../../engine/vector.ts';
 import { HEAVY, magazine } from '../magazine/armament.rules.ts';
 import type { HeavyKind } from '../magazine/armament.rules.ts';
 import type { VehicleType } from '../../catalog/vehicles.ts';
+import type { MagazinesSpec } from '../magazine/magazine.components.ts';
 
 /** A heavy projectile's launch, as the room keeps it and its snapshots send it. */
 export interface Launch {
@@ -51,6 +52,7 @@ export interface OrdnanceState {
 export interface OrdnanceVehicle {
   id: string;
   type: VehicleType;
+  magazines: MagazinesSpec;
   state: { p: number[]; q: number[]; v: number[]; trailerAngle?: number };
   supplies: { sequence: number };
   rocketSide?: number;
@@ -130,7 +132,7 @@ export function createOrdnance({
     vehicle: vehicle.id,
     sequence: vehicle.supplies.sequence,
     proximity: profile.proximity ? clampProximity(vehicle.proximity ?? 5) : undefined,
-    radiusFactor: magazine(vehicle.type, weapon)?.blastFactor ?? 1,
+    radiusFactor: magazine(vehicle.magazines, weapon)?.blastFactor ?? 1,
     shooter,
     occupation: vehicle.copilot === shooter ? vehicle.missileOccupation : undefined,
     p: position,

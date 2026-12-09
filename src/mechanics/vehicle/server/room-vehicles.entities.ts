@@ -3,8 +3,8 @@
 // lives in the entity's columns, the only copy, which the record reads and writes: its pose and
 // speeds (`Transform`, `Motion`, through its `state`), its hit points (`Durability`), its
 // departure from the pad (`Departure`), its supplies (`Supply`, `Ammo`), its wreck (`Wreckage`).
-// Its crew seats, what it builds and what it serves come from its recipe once, as it joins
-// (`Seating`, `Builder`, `SupplyPoint`).
+// Its crew seats, its magazines, what it builds and what it serves come from its recipe once,
+// as it joins (`Seating`, `Magazines`, `Builder`, `SupplyPoint`).
 // What changes seldom is a small record replaced at each change (`Armament`, `ContactLatch`).
 // Hosted by the room's physics while nobody drives it, it also has a rig
 // (src/mechanics/vehicle/server/parked-vehicles.system.ts).
@@ -26,10 +26,11 @@ import {
   vehicleMaxHP,
   type VehicleType,
 } from '../../../catalog/vehicles.ts';
-import { fullAmmo, type AmmoLoad } from '../../magazine/logistics.rules.ts';
+import type { AmmoLoad } from '../../magazine/logistics.rules.ts';
 import { Seating } from '../../seating/seating.components.ts';
 import { Builder } from '../../builder/builder.components.ts';
 import { SupplyPoint, type SupplyPointSpec } from '../../supply-point/supply-point.components.ts';
+import { Magazines, type MagazinesSpec } from '../../magazine/magazine.components.ts';
 import type {
   ReportedVehicleFields,
   VehicleArmament,
@@ -144,9 +145,9 @@ export const Supply = defineComponent('Supply', {
   revision: Float64Array,
   burntAt: Float64Array,
 });
-/** Every kind of ammunition a vehicle type carries (`fullAmmo`). */
+/** Every kind of ammunition a vehicle carries (the keys of its recipe's `magazines`). */
 const AMMO_KINDS = [
-  ...new Set(Object.keys(VEHICLES).flatMap((type) => Object.keys(fullAmmo(type)))),
+  ...new Set(Object.values(VEHICLE_PROFILES).flatMap(({ magazines }) => Object.keys(magazines))),
 ];
 /** Rounds left, by kind of ammunition; a vehicle uses the columns of its type's kinds. */
 export const Ammo = defineComponent(
@@ -253,6 +254,10 @@ export class RoomVehicle {
       vehicle.supplies.sequence,
       Object.keys(vehicle.supplies.ammo),
     );
+  }
+  /** Its magazines, by supply key. */
+  get magazines(): MagazinesSpec {
+    return Magazines.get(this.entity) ?? {};
   }
   /** Its service sphere, when it serves the players near it. */
   get supplyPoint(): SupplyPointSpec | undefined {
@@ -396,6 +401,7 @@ export function addVehicle(world: GameWorld, vehicle: NewVehicle): RoomVehicle {
   attach(world, entity, PilotReport, { hp: NaN });
   Armaments.set(entity, { lastHeavy: {} });
   Seating.set(entity, VEHICLES[vehicle.type].seating);
+  Magazines.set(entity, VEHICLE_PROFILES[vehicle.type].magazines);
   Builder.set(entity, VEHICLE_PROFILES[vehicle.type].builder);
   SupplyPoint.set(entity, VEHICLE_PROFILES[vehicle.type].supplyPoint);
   const record = new RoomVehicle(entity, vehicle);
@@ -430,6 +436,7 @@ export function removeVehicle(world: GameWorld, id: string): void {
   Armaments.set(entity, undefined);
   ContactLatches.set(entity, undefined);
   Seating.set(entity, undefined);
+  Magazines.set(entity, undefined);
   Builder.set(entity, undefined);
   SupplyPoint.set(entity, undefined);
   despawn(world, entity);

@@ -42,7 +42,7 @@ import { missileStatus } from '../../mechanics/magazine/reserve-feedback.rules.t
 import { reloadProgress } from '../../mechanics/magazine/client/reload.hud.ts';
 import { reserveAlerts } from '../../mechanics/magazine/reserve-feedback.rules.ts';
 import { seatReloads } from '../../mechanics/magazine/client/reload.hud.ts';
-import { vehicleMaxHP } from '../../catalog/vehicles.ts';
+import { vehicleMagazines, vehicleMaxHP } from '../../catalog/vehicles.ts';
 import { mannedGun } from '../../mechanics/manned-gun/manned-gun.rules.ts';
 import { aimPilotGun, pilotAim } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
 import { crewPostOf } from '../../mechanics/turret/client/crew-posts.rules.ts';
@@ -320,6 +320,7 @@ export function createHudFrame(ctx: HudFrameContext) {
       !modal && !ctx.localPlayer.respawnAt && reloading
         ? seatReloads({
             vehicle: reloading,
+            magazines: vehicleMagazines(reloading.type),
             seat: ctx.localPlayer.seat ?? '',
             now: ctx.reloadNow(),
             fireRate: ctx.snap?.balance?.fireRate ?? 1,
@@ -372,6 +373,8 @@ export function createHudFrame(ctx: HudFrameContext) {
       ctx.localPlayer.vehicle && !ctx.localPlayer.respawnAt
         ? reserveAlerts({
             ...ctx.localPlayer.vehicle,
+            maxHp: vehicleMaxHP(ctx.localPlayer.vehicle.type),
+            magazines: vehicleMagazines(ctx.localPlayer.vehicle.type),
             state: {
               ...ctx.localPlayer.vehicle.state,
               hp: stats?.hp ?? ctx.localPlayer.vehicle.state.hp,
@@ -382,14 +385,18 @@ export function createHudFrame(ctx: HudFrameContext) {
     if (ctx.localPlayer.turret >= 0 && !ctx.localPlayer.respawnAt)
       alerts.push(
         ...reserveAlerts({
-          type: 'dca',
+          maxHp: vehicleMaxHP(undefined),
+          magazines: {},
           state: { hp: ctx.localPlayer.hp },
           supplies: { ammo: { cannon: ctx.stations[ctx.localPlayer.turret]?.ammo ?? 0 } },
         }),
       );
     if (crewPostOf(ctx.localPlayer)?.missile) {
       const status = missileStatus(
-        ctx.localPlayer.vehicle,
+        ctx.localPlayer.vehicle && {
+          ...ctx.localPlayer.vehicle,
+          magazines: vehicleMagazines(ctx.localPlayer.vehicle.type),
+        },
         ctx.snap?.ordnance || [],
         Date.now() + ctx.clockOffset,
       );
@@ -419,13 +426,17 @@ export function createHudFrame(ctx: HudFrameContext) {
       setBar(
         ctx.$('cursorAmmoBar'),
         stats.ammo,
-        Math.max(1, ammoCapacity(vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance)),
+        Math.max(
+          1,
+          ammoCapacity(vehicleMagazines(vehicle.type), ctx.currentAmmoKey(), ctx.snap?.balance),
+        ),
       );
       ctx
         .$('cursorAmmoBar')
         .classList.toggle(
           'hidden',
-          ammoCapacity(vehicle.type, ctx.currentAmmoKey(), ctx.snap?.balance) <= 0,
+          ammoCapacity(vehicleMagazines(vehicle.type), ctx.currentAmmoKey(), ctx.snap?.balance) <=
+            0,
         );
       const fuelPercent = Math.max(
         0,

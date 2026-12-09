@@ -11,29 +11,29 @@ test('every magazine is fired from a seat its vehicle has', () => {
 });
 
 test('a seat fires only the magazines the table gives it', () => {
-  assert.equal(canUseWeapon('tank', 'cannon', 'he'), true);
-  assert.equal(canUseWeapon('tank', 'top', 'he'), false);
-  assert.equal(canUseWeapon('bomber', 'pilot', 'pilot'), false);
-  assert.equal(canUseWeapon('flyingcastor', 'pilot', 'pilot'), false);
-  assert.equal(canUseWeapon('tank', 'cannon', 'toString'), false);
+  assert.equal(canUseWeapon(VEHICLES.tank.magazines, 'cannon', 'he'), true);
+  assert.equal(canUseWeapon(VEHICLES.tank.magazines, 'top', 'he'), false);
+  assert.equal(canUseWeapon(VEHICLES.bomber.magazines, 'pilot', 'pilot'), false);
+  assert.equal(canUseWeapon(VEHICLES.flyingcastor.magazines, 'pilot', 'pilot'), false);
+  assert.equal(canUseWeapon(VEHICLES.tank.magazines, 'cannon', 'toString'), false);
 });
 
 test("a seat's trigger fires its machine gun first, else its trigger weapon", () => {
-  assert.equal(triggerMagazine('tank', 'cannon'), 'coax');
-  assert.equal(triggerMagazine('interceptor', 'pilot'), 'pilot');
-  assert.equal(triggerMagazine('helicopter', 'pilot'), 'rocket');
-  assert.equal(triggerMagazine('flaktruck', 'cannon'), 'proximity');
-  assert.equal(triggerMagazine('bomber', 'pilot'), '');
+  assert.equal(triggerMagazine(VEHICLES.tank.magazines, 'cannon'), 'coax');
+  assert.equal(triggerMagazine(VEHICLES.interceptor.magazines, 'pilot'), 'pilot');
+  assert.equal(triggerMagazine(VEHICLES.helicopter.magazines, 'pilot'), 'rocket');
+  assert.equal(triggerMagazine(VEHICLES.flaktruck.magazines, 'cannon'), 'proximity');
+  assert.equal(triggerMagazine(VEHICLES.bomber.magazines, 'pilot'), '');
 });
 
 test('a machine gun fires its own projectile, the standard one by default', () => {
-  assert.equal(gunOf('castor', 'pilot')?.projectile, 'castorGun');
-  assert.equal(gunOf('tank', 'coax')?.projectile, 'coax');
-  assert.equal(gunOf('medbomber', 'tail')?.projectile, 'mg');
-  assert.equal(gunOf('tank', 'he'), undefined);
+  assert.equal(gunOf(VEHICLES.castor.magazines, 'pilot')?.projectile, 'castorGun');
+  assert.equal(gunOf(VEHICLES.tank.magazines, 'coax')?.projectile, 'coax');
+  assert.equal(gunOf(VEHICLES.medbomber.magazines, 'tail')?.projectile, 'mg');
+  assert.equal(gunOf(VEHICLES.tank.magazines, 'he'), undefined);
 });
 
 test("a bombers' pilot has no machine gun, a fighter's pilot does", () => {
-  assert.equal(pilotGunOf('medbomber'), undefined);
-  assert.equal(pilotGunOf('interceptor')?.projectile, 'mg');
+  assert.equal(pilotGunOf(VEHICLES.medbomber.magazines), undefined);
+  assert.equal(pilotGunOf(VEHICLES.interceptor.magazines)?.projectile, 'mg');
 });

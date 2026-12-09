@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
 import { fullAmmo, FUEL_SECONDS } from '../magazine/logistics.rules.ts';
 import { advancePaidService, fairServiceShares, withinService } from './paid-service.rules.ts';
+import { VEHICLE_PROFILES } from '../../catalog/vehicles.ts';
 
 const station = { kind: 'refuel', x: 0, y: 0, z: 0 };
 const vehicle = (id, position = [0, 0.03, 0], type = 'fighter', supplyPoint) => ({
   id,
   type,
+  magazines: VEHICLE_PROFILES[type].magazines,
   supplyPoint,
   state: { p: position, landed: false, hp: 50, engine: 1, wing: 1, v: [2, 0, 0] },
   supplies: {
     fuel: 0,
     ammo: Object.fromEntries(
-      (type === 'castor' ? [] : Object.keys(fullAmmo(type))).map((key) => [key, 0]),
+      (type === 'castor' ? [] : Object.keys(VEHICLE_PROFILES[type].magazines)).map((key) => [
+        key,
+        0,
+      ]),
     ),
     revision: 0,
   },
@@ -47,7 +52,7 @@ const partial = advancePaidService([solo], [station], 20, {}, 5);
 const full = advancePaidService([solo], [station], 20 - partial.spent, {}, 5);
 assert.equal(solo.state.hp, 100);
 assert.equal(solo.supplies.fuel, FUEL_SECONDS);
-assert.equal(solo.supplies.ammo.pilot, fullAmmo('fighter').pilot);
+assert.equal(solo.supplies.ammo.pilot, fullAmmo(VEHICLE_PROFILES.fighter.magazines).pilot);
 assert.ok(partial.spent + full.spent > 0 && partial.spent + full.spent < 20);
 const mobile = vehicle('mobile', [0, 0.3, 0]);
 const castor = vehicle('castor', [0, 0.3, 0], 'castor', { radius: 0.5 });
