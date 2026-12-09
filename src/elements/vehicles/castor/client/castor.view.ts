@@ -41,7 +41,6 @@ export function makeCastorModel(scene: Scene): TransformNode {
   muzzle.position.fromArray(MODEL_DATA.muzzle);
   gunMount(turret, pitch, muzzle);
   model.metadata = {
-    preserveTexture: true,
     wheels,
     turrets: [turret],
     pilotMuzzles: [muzzle],

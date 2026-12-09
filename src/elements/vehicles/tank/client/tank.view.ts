@@ -30,7 +30,6 @@ export function makeTankModel(scene: Scene): TransformNode {
   prepareBelts(scene, tracks);
   const suspension = prepareSuspension(nodes, AXLE_PARTS);
   model.metadata = {
-    preserveTexture: true,
     runningGear: gear,
     // The tracks and road wheels follow the terrain under them.
     rideTerrain: (solids: SolidProbe | null, deltaSeconds: number) =>

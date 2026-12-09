@@ -3,8 +3,9 @@
 // truck's heading, so the driver sees the whole building reach around it. The mouse moves a cursor on the floor instead of
 // orbiting the camera: placement previews and the light machine gun both aim
 // at that floor point.
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../common/types.ts';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { rayFromCamera } from '../../../engine/render/scene-nodes.ts';
 
 /** Floor cursor in normalised screen coordinates (-1..1). */
 export interface TopCursor {
@@ -12,9 +13,9 @@ export interface TopCursor {
   y: number;
 }
 export interface TopViewPose {
-  eye: THREE.Vector3;
-  up: THREE.Vector3;
-  target: THREE.Vector3;
+  eye: Vector3;
+  up: Vector3;
+  target: Vector3;
 }
 export const TOP_VIEW_HEIGHT = 0.4; // metres above the truck: covers the 24 cm building reach
 export const TOP_VIEW_MIN_HEIGHT = 0.15;
@@ -50,49 +51,40 @@ export function moveTopCursor(
 
 // Eye straight above the truck; screen "up" is fixed north, east is on the right.
 export const NORTH = Object.freeze([0, 0, -1] as const);
-export function topViewPose(
-  THREE: Three,
-  position: THREE.Vector3,
-  height: number = TOP_VIEW_HEIGHT,
-): TopViewPose {
+export function topViewPose(position: Vector3, height: number = TOP_VIEW_HEIGHT): TopViewPose {
   return {
-    eye: position
-      .clone()
-      .add(
-        new THREE.Vector3(
-          0,
-          Math.max(
-            TOP_VIEW_MIN_HEIGHT,
-            Math.min(TOP_VIEW_MAX_HEIGHT, Number.isFinite(height) ? height : TOP_VIEW_HEIGHT),
-          ),
-          0,
+    eye: position.add(
+      new Vector3(
+        0,
+        Math.max(
+          TOP_VIEW_MIN_HEIGHT,
+          Math.min(TOP_VIEW_MAX_HEIGHT, Number.isFinite(height) ? height : TOP_VIEW_HEIGHT),
         ),
+        0,
       ),
-    up: new THREE.Vector3(...NORTH),
+    ),
+    up: new Vector3(...NORTH),
     target: position.clone(),
   };
 }
 
 // Ray from the camera through the cursor, for placement and for the floor point.
 export function topViewRay(
-  THREE: Three,
-  camera: THREE.Camera,
+  camera: Camera,
   cursor: TopCursor,
-): { origin: THREE.Vector3; direction: THREE.Vector3 } {
-  const ray = new THREE.Raycaster();
-  ray.setFromCamera(new THREE.Vector2(cursor.x, cursor.y), camera);
-  return { origin: ray.ray.origin.clone(), direction: ray.ray.direction.clone() };
+): { origin: Vector3; direction: Vector3 } {
+  const { origin, direction } = rayFromCamera(cursor.x, cursor.y, camera);
+  return { origin, direction };
 }
 
 // Intersection of that ray with the horizontal plane y = groundY.
 export function topViewGroundPoint(
-  THREE: Three,
-  camera: THREE.Camera,
+  camera: Camera,
   cursor: TopCursor,
   groundY: number,
-): THREE.Vector3 | null {
-  const { origin, direction } = topViewRay(THREE, camera, cursor);
+): Vector3 | null {
+  const { origin, direction } = topViewRay(camera, cursor);
   if (direction.y > -1e-6) return null;
   const distance = (groundY - origin.y) / direction.y;
-  return distance > 0 ? origin.addScaledVector(direction, distance) : null;
+  return distance > 0 ? origin.add(direction.scale(distance)) : null;
 }

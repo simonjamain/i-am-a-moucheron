@@ -10,8 +10,7 @@ import { rigWheels } from '../../../../mechanics/flight/aircraft-wheels.view.ts'
 export function makeFighterModel(scene: Scene): TransformNode {
   const { root: model, nodes, anchors } = buildMeshyRig(scene, BIPLANE_DATA, 'biplane');
   model.metadata = {
-    preserveTexture: true,
-    prop: nodes.prop,
+    props: [nodes.prop],
     pilotMuzzles: anchors.gun,
     vehicleType: 'fighter',
   };

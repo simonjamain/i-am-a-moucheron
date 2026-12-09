@@ -9,11 +9,10 @@ import type { Scene } from '@babylonjs/core/scene.js';
 export function makeInterceptorModel(scene: Scene): TransformNode {
   const { root: model, nodes, anchors } = buildMeshyRig(scene, STUKA, 'stuka');
   model.metadata = {
-    prop: nodes.prop,
+    props: [nodes.prop],
     pilotMuzzles: anchors.gun,
     muzzles: anchors.gun,
     vehicleType: 'interceptor',
-    preserveTexture: true,
   };
   rigWheels(model, nodes, 'interceptor');
   return model;

@@ -6,9 +6,13 @@
 import { CASTOR_SERVICE_RADIUS, SERVICE_RADIUS } from '../magazine/logistics.rules.ts';
 import { isSupportVehicle } from '../../catalog/vehicles.ts';
 import type { Installation } from '../magazine/logistics.rules.ts';
-import type { Three, Vec3Like } from '../../common/types.ts';
-import type * as THREE from 'three/webgpu';
-import { tsl } from '../../engine/render/gpu-passes.ts';
+import type { Vec3Like, XYZ } from '../../common/types.ts';
+import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { linearColor } from '../../engine/render/materials.ts';
+import { glslMaterial, WORLD_VERTEX } from '../../engine/render/shader-materials.ts';
 
 /** A refuel installation, optionally bound to a numbered placement slot. */
 export type ZoneInstallation = Installation & { slot?: number | string };
@@ -50,32 +54,37 @@ export function serviceZoneList(
   ];
 }
 
-function zoneMaterial(THREE: Three): THREE.NodeMaterial {
-  const { uniform, vec4, normalView, positionViewDirection, pow } = tsl(THREE);
-  const rim = normalView.normalize().dot(positionViewDirection.normalize()).abs().oneMinus();
-  const material = new THREE.NodeMaterial();
-  material.fragmentNode = vec4(
-    uniform(new THREE.Color(ZONE_COLOR)),
-    pow(rim, 2.5).mul(0.4).add(0.05),
-  );
-  material.transparent = true;
-  material.depthWrite = false;
-  material.side = THREE.DoubleSide;
-  material.fog = false;
+// Opaque at the rim, almost clear facing the eye: readable from inside the sphere.
+function zoneMaterial(scene: Scene): ShaderMaterial {
+  const material = glslMaterial(scene, 'service-zone', {
+    vertex: WORLD_VERTEX,
+    fragment: `precision highp float;
+uniform vec3 cameraPosition;
+uniform vec3 zoneColor;
+varying vec3 vPositionW;
+varying vec3 vNormalW;
+void main(void) {
+  float rim = 1.0 - abs(dot(normalize(vNormalW), normalize(cameraPosition - vPositionW)));
+  gl_FragColor = vec4(zoneColor, pow(rim, 2.5) * 0.4 + 0.05);
+  #include<logDepthFragment>
+}`,
+    uniforms: ['cameraPosition', 'zoneColor'],
+    transparent: true,
+    depthWrite: false,
+    doubleSided: true,
+  });
+  material.setColor3('zoneColor', linearColor(ZONE_COLOR));
   return material;
 }
 
 export class ServiceZones {
-  THREE: Three;
-  scene: THREE.Object3D;
-  geometry: THREE.SphereGeometry;
-  material: THREE.NodeMaterial;
-  meshes: Map<string, THREE.Mesh>;
-  constructor(THREE: Three, scene: THREE.Object3D) {
-    this.THREE = THREE;
-    this.scene = scene;
-    this.geometry = new THREE.SphereGeometry(1, 32, 16);
-    this.material = zoneMaterial(THREE);
+  /** The hidden sphere every zone copies. */
+  template: Mesh;
+  meshes: Map<string, Mesh>;
+  constructor(scene: Scene) {
+    this.template = CreateSphere('service-zone', { diameter: 2, segments: 16 }, scene);
+    this.template.material = zoneMaterial(scene);
+    this.template.setEnabled(false);
     this.meshes = new Map();
   }
 
@@ -83,28 +92,26 @@ export class ServiceZones {
   // (the displayed, smoothed Castor model instead of the raw snapshot).
   update(
     zones: readonly ServiceZone[],
-    position: (zone: ServiceZone) => THREE.Vector3 | null | undefined = () => null,
+    position: (zone: ServiceZone) => XYZ | null | undefined = () => null,
   ): void {
     const seen = new Set<string>();
     for (const zone of zones) {
       seen.add(zone.key);
       let mesh = this.meshes.get(zone.key);
       if (!mesh) {
-        mesh = new this.THREE.Mesh(this.geometry, this.material);
-        mesh.name = 'service-zone';
-        mesh.renderOrder = 10;
-        mesh.castShadow = mesh.receiveShadow = false;
-        this.scene.add(mesh);
+        mesh = this.template.clone('service-zone', null, true, false);
+        mesh.setEnabled(true);
+        mesh.alphaIndex = 10;
         this.meshes.set(zone.key, mesh);
       }
       const at = position(zone);
-      if (at) mesh.position.copy(at);
-      else mesh.position.fromArray(zone.p);
-      mesh.scale.setScalar(zone.radius);
+      if (at) mesh.position.set(at.x, at.y, at.z);
+      else mesh.position.fromArray(zone.p as number[]);
+      mesh.scaling.setAll(zone.radius);
     }
     for (const [key, mesh] of this.meshes)
       if (!seen.has(key)) {
-        this.scene.remove(mesh);
+        mesh.dispose(false, false);
         this.meshes.delete(key);
       }
   }

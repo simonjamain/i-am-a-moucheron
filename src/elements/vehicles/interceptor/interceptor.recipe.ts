@@ -9,7 +9,6 @@ import {
 export const INTERCEPTOR = {
   ...REFERENCE_AIRFRAME,
   name: 'Stuka — attaque au sol',
-  livery: { colour: '#8eb7c6' },
   // Stuka: long greenhouse canopy.
   seating: {
     posts: [seatPost('pilot', [0, 1.2, -0.75], 0.95, ['meshy-stuka-body'], 1)],

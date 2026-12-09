@@ -8,11 +8,10 @@ import type { Scene } from '@babylonjs/core/scene.js';
 export function makeSpitfireModel(scene: Scene): TransformNode {
   const { root: model, nodes, anchors } = buildMeshyRig(scene, SPITFIRE, 'spitfire');
   model.metadata = {
-    prop: nodes.prop,
+    props: [nodes.prop],
     pilotMuzzles: anchors.gun,
     muzzles: anchors.gun,
     vehicleType: 'spitfire',
-    preserveTexture: true,
   };
   rigWheels(model, nodes, 'spitfire');
   return model;

@@ -15,6 +15,26 @@ export function castShadow(mesh: AbstractMesh, cast = true, receive = cast): voi
 }
 export const castsShadow = (mesh: AbstractMesh): boolean => casters.has(mesh);
 
+/** A copy of `source` made by `clone`, casting and receiving as the source does. */
+export function cloneWithShadows<Node extends TransformNode>(
+  source: Node,
+  clone: (source: Node) => Node,
+): Node {
+  const copy = clone(source);
+  const sources = [source, ...source.getChildMeshes(false)],
+    copies = [copy, ...copy.getChildMeshes(false)];
+  sources.forEach((original, index) => {
+    const mesh = copies[index] as AbstractMesh | undefined;
+    if (mesh && 'receiveShadows' in original && 'receiveShadows' in mesh)
+      castShadow(
+        mesh,
+        castsShadow(original as AbstractMesh),
+        (original as AbstractMesh).receiveShadows,
+      );
+  });
+  return copy;
+}
+
 /** Stops every mesh under `root` (and itself) from casting. */
 export function stopCasting(root: TransformNode): void {
   for (const mesh of root.getChildMeshes(false)) casters.delete(mesh);

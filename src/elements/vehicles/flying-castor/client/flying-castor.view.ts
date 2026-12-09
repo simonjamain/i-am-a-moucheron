@@ -39,7 +39,6 @@ export function makeFlyingCastorModel(scene: Scene): TransformNode {
   });
   model.metadata = {
     engines,
-    preserveTexture: true,
     // Tandem rotors turn in opposite directions (no tail rotor).
     rotor: rotors[0],
     counterRotor: rotors[1],

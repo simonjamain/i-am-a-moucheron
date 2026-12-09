@@ -16,7 +16,6 @@ import type { Scene } from '@babylonjs/core/scene.js';
 export function makeFlakTruckModel(scene: Scene): TransformNode {
   const { root: model, nodes, anchors } = buildMeshyRig(scene, FLAKTRUCK, 'flaktruck');
   model.metadata = {
-    preserveTexture: true,
     turrets: [gunMount(nodes.cannon, nodes.cannonGun, anchors.muzzle[0])],
     trailer: nodes.trailer,
     // Wheels (parts of the rig): the tractor's six, steered and spun, and the trailer's four.

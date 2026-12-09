@@ -8,7 +8,7 @@ import type { InsectModels } from './insect-models.ts';
 import { SwarmView } from '../../mechanics/swarm/client/swarm.view.ts';
 import { insectScale } from '../../mechanics/insect-hits/insect-status.view.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
-import { nodeData } from '../../engine/render/scene-nodes.ts';
+import { disposeModel, nodeData } from '../../engine/render/scene-nodes.ts';
 
 /** Where the swarm's insect models come from: shared batches when they can draw the species. */
 export interface SwarmModels {
@@ -37,6 +37,6 @@ export function makeSwarmView(world: GameWorld, models: SwarmModels) {
       return model;
     },
     // Shared geometry and materials stay with their templates; the node and its meshes go.
-    (model) => model.dispose(false, false),
+    disposeModel,
   );
 }

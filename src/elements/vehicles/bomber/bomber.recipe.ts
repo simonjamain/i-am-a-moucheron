@@ -8,7 +8,6 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 export const BOMBER = {
   name: 'Bombardier biplan',
   livery: {
-    colour: '#c5ba92',
     nameplate: { width: 1.0, side: 0.46, height: 0.42, along: { pilot: -0.4 }, alongOthers: 1.4 },
   },
   // Biplane bomber: pilot's open cockpit, dorsal gun ring behind it.

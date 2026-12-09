@@ -3,8 +3,11 @@ import { blocksWalkers } from '../../catalog/ground-builds.ts';
 import { PORTALS, portalExit } from './routes.rules.ts';
 import { activeLayout } from '../../world/office/office-layouts.rules.ts';
 import { PheromoneTrails } from '../ground-walk/pheromone-trail.view.ts';
-import type * as THREE from 'three/webgpu';
-import type { EnemyType, Three } from '../../common/types.ts';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import type { EnemyType } from '../../common/types.ts';
+import { group } from '../../engine/render/scene-nodes.ts';
 import type { GroundStructure } from '../buildable/ground-defense.rules.ts';
 import type { PlacementPreview } from '../builder/ground-placement.rules.ts';
 import type { PredictedGroundPath } from './wave-ground-paths.rules.ts';
@@ -20,29 +23,20 @@ export interface ForecastSnapshot {
   preparation?: { id: unknown; groups?: readonly ForecastGroup[] } | null;
   groundDefense: { navigationRevision: number; structures: readonly GroundStructure[] };
 }
-export type TextLabel = (text: string, color?: string, scale?: number) => THREE.Object3D;
+export type TextLabel = (text: string, color?: string, scale?: number) => Mesh;
 
 export const entranceLabel = (group: { ground?: boolean; portalIndex: number }): string =>
   (group.ground ? 'S' : 'A') + (group.portalIndex + 1);
 
-type Disposable = THREE.Object3D & {
-  geometry?: THREE.BufferGeometry;
-  material?: THREE.Material & { map?: THREE.Texture | null };
-};
-function dispose(group: THREE.Object3D): void {
-  for (const child of [...group.children] as Disposable[]) {
-    child.geometry?.dispose();
-    child.material?.map?.dispose();
-    child.material?.dispose();
-    group.remove(child);
-  }
+// Each label owns its material and text texture.
+function dispose(holder: TransformNode): void {
+  for (const child of holder.getChildMeshes(true)) child.dispose(false, true);
 }
 
 export class WaveForecastScene {
-  THREE: Three;
   textLabel: TextLabel;
-  markers: THREE.Group;
-  lines: THREE.Group;
+  markers: TransformNode;
+  lines: TransformNode;
   trails: PheromoneTrails;
   prepId?: unknown;
   key?: string | null;
@@ -52,13 +46,11 @@ export class WaveForecastScene {
   draft?: boolean;
   worker?: Worker;
   entrances!: ForecastGroup[];
-  constructor(THREE: Three, scene: THREE.Object3D, textLabel: TextLabel) {
-    this.THREE = THREE;
+  constructor(scene: Scene, textLabel: TextLabel) {
     this.textLabel = textLabel;
-    this.markers = new THREE.Group();
-    this.lines = new THREE.Group();
-    scene.add(this.markers, this.lines);
-    this.trails = new PheromoneTrails(THREE, scene);
+    this.markers = group('wave-markers', scene);
+    this.lines = group('wave-lines', scene);
+    this.trails = new PheromoneTrails(scene);
   }
   update(
     snap: ForecastSnapshot | null | undefined,
@@ -137,7 +129,7 @@ export class WaveForecastScene {
         1,
       );
       label.position.set(x, y + 0.1, z);
-      this.markers.add(label);
+      label.parent = this.markers;
       if (group.ground) this.entrances.push(group);
     }
   }
@@ -151,7 +143,7 @@ export class WaveForecastScene {
       if (path.points.length) continue;
       const label = this.textLabel('Passage fermé', '#ffb08f', 0.8);
       label.position.set(path.origin[0], path.origin[1] + 0.19, path.origin[2]);
-      this.lines.add(label);
+      label.parent = this.lines;
     }
   }
 }

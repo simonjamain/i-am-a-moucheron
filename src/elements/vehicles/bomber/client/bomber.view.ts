@@ -15,10 +15,8 @@ export function makeBomberModel(scene: Scene): TransformNode {
   } = buildMeshyRig(scene, BIPLANE_BOMBER_DATA, 'biplane-bomber');
   const turrets = [gunMount(nodes.dorsal, nodes.dorsalGun, anchors.dorsalMuzzle[0])];
   model.metadata = {
-    preserveTexture: true,
     turrets,
     props: [nodes.prop],
-    prop: nodes.prop,
   };
   rigWheels(model, nodes, 'bomber');
   return model;

@@ -15,7 +15,6 @@ export function makeMediumBomberModel(scene: Scene): TransformNode {
   );
   const props = [nodes.propLeft, nodes.propRight];
   model.metadata = {
-    preserveTexture: true,
     turrets,
     props,
     prop: props[0],

@@ -154,6 +154,12 @@ export function rayFromCamera(
   return target;
 }
 
+/** Removes a model: its nodes, meshes and skeletons; shared geometry and materials stay. */
+export function disposeModel(root: TransformNode): void {
+  for (const mesh of root.getChildMeshes(false)) mesh.skeleton?.dispose();
+  root.dispose(false, false);
+}
+
 /** A group: a node that only holds and places others. */
 export const group = (
   name: string,

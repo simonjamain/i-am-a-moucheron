@@ -7,7 +7,6 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 export const MEDIUM_BOMBER = {
   name: 'Bombardier moyen',
   livery: {
-    colour: '#c5ba92',
     nameplate: {
       width: 1.35,
       side: 0.665,

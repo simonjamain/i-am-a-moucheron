@@ -26,7 +26,6 @@ export function makeHelicopterModel(scene: Scene): TransformNode {
   turret.metadata.muzzles = muzzles;
   let speed = 0;
   model.metadata = {
-    preserveTexture: true,
     turrets: [turret],
     rotor: nodes.rotor,
     tailRotor: nodes.tailRotor,

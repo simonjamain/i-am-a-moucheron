@@ -9,8 +9,7 @@ import { rigWheels } from '../../../../mechanics/flight/aircraft-wheels.view.ts'
 export function makeLightFighterModel(scene: Scene): TransformNode {
   const { root: model, nodes, anchors } = buildMeshyRig(scene, M1_DATA, 'm1');
   model.metadata = {
-    preserveTexture: true,
-    prop: nodes.prop,
+    props: [nodes.prop],
     pilotMuzzles: anchors.gun,
     vehicleType: 'lightfighter',
   };

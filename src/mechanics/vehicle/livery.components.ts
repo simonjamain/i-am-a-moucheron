@@ -1,4 +1,4 @@
-// How a vehicle is painted and named, as its recipe declares it (`livery`).
+// How a vehicle is named on its hull, as its recipe declares it (`livery`).
 
 /**
  * Where a vehicle's name plates sit, on both sides of its fuselage (model units): plate width,
@@ -12,9 +12,7 @@ export interface Nameplate {
   along: Readonly<Record<string, number>>;
   alongOthers: number;
 }
-/** A vehicle's paint and name plates, when they differ from the defaults. */
+/** A vehicle's name plates, when they differ from the defaults. */
 export interface Livery {
-  /** The colour of its livery (`paintVehicle`). */
-  colour?: string;
   nameplate?: Nameplate;
 }

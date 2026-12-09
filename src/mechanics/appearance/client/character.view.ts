@@ -25,7 +25,11 @@ import {
 import { decodeArray } from '../../../engine/render/encoded-arrays.ts';
 import { litMaterial } from '../../../engine/render/materials.ts';
 import { meshyTexture } from '../../../engine/render/meshy-texture.ts';
-import { worldOrientation, worldPosition } from '../../../engine/render/scene-nodes.ts';
+import {
+  disposeModel,
+  worldOrientation,
+  worldPosition,
+} from '../../../engine/render/scene-nodes.ts';
 import { castShadow } from '../../../engine/render/shadows.ts';
 
 /** One animation track of an imported clip: base64 times and values. */
@@ -398,8 +402,7 @@ export function createCharacter(scene: Scene, appearance: unknown = DEFAULT_APPE
     gait: () => current,
     /** Removes this character; the appearance's geometry and material stay shared. */
     dispose(): void {
-      skeleton.dispose();
-      container.dispose(false, false);
+      disposeModel(container);
     },
     // state: { speed (m/s), seated, falling, parachute, vy }
     update(deltaSeconds: number | null | undefined, state: CharacterState = {}): void {

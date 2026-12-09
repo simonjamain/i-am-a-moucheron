@@ -123,15 +123,19 @@ export function developImage(camera: Camera): ImageProcessingPostProcess {
 
 /**
  * A scene drawn over another's finished image (no clearing, display colours: no tone mapping,
- * only the conversion to sRGB). Its camera gets no `developImage`.
+ * only the conversion to sRGB). Its camera gets no `developImage`. `toneMapped`: its lit
+ * materials tone-map their own colours, as `developImage` would (a figure drawn over the game).
  */
-export function createOverlayScene(engine: Engine): Scene {
+export function createOverlayScene(engine: Engine, { toneMapped = false } = {}): Scene {
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   scene.autoClear = false;
   scene.autoClearDepthAndStencil = false;
   scene.skipPointerMovePicking = true;
-  scene.imageProcessingConfiguration.toneMappingEnabled = false;
-  scene.imageProcessingConfiguration.applyByPostProcess = false;
+  const imageProcessing = scene.imageProcessingConfiguration;
+  imageProcessing.toneMappingEnabled = toneMapped;
+  imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+  imageProcessing.exposure = toneMapped ? EXPOSURE : 1;
+  imageProcessing.applyByPostProcess = false;
   return scene;
 }
