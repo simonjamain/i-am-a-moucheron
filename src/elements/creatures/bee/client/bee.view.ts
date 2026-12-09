@@ -1,3 +1,4 @@
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { BEE_DATA as D } from './bee.data.ts';
 import {
   boneReach,
@@ -6,8 +7,6 @@ import {
   TAU,
 } from '../../../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers, CreaturePose } from '../../../../engine/render/rigged-creature.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
 
 // Bee (`guard`): user-supplied Meshy "Angry Low Poly Bee" with its 45-bone
 // SmartRig (no clip). Weights are cleaned at import (scripts/import-bee.py):
@@ -61,31 +60,30 @@ export const BEE_BONES = Object.freeze({
 });
 
 // Presentation matrix: model metres (feet at y = 0, head +Z) -> game units.
-export function presentation(THREE: Three): THREE.Matrix4 {
-  return centredPresentation(THREE, BEE_MODEL.centre, BEE_MODEL.scale);
+export function presentation(): Matrix {
+  return centredPresentation(BEE_MODEL.centre, BEE_MODEL.scale);
 }
 
 // Bind-pose span of a wing pair (model space): hinge -> farthest vertex, and
 // the hinge itself.
-const spans = new WeakMap<Three, THREE.Vector3[]>();
-function wingSpan(THREE: Three, side: number): THREE.Vector3 {
-  let list = spans.get(THREE);
+let spans: Vector3[] | null = null;
+function wingSpan(side: number): Vector3 {
+  let list = spans;
   if (!list) {
-    const geometry = BEE_CREATURE.geometry(THREE);
-    const { bind } = BEE_CREATURE.helpers(THREE);
+    const arrays = BEE_CREATURE.arrays();
+    const { bind } = BEE_CREATURE.helpers;
     list = BEE_BONES.wings.map((name) =>
-      boneReach(THREE, geometry, BEE_CREATURE.boneIndex(name), bind(name)),
+      boneReach(arrays, BEE_CREATURE.boneIndex(name), bind(name)),
     );
-    spans.set(THREE, list);
+    spans = list;
   }
   return list[side];
 }
 
 // Model-space rotation deltas of the flight cycle at loop phase t in [0, 1).
 export function beeFlightPose(
-  THREE: Three,
   phase: number,
-  { euler }: Pick<CreatureHelpers, 'euler'> = BEE_CREATURE.helpers(THREE),
+  { euler }: Pick<CreatureHelpers, 'euler'> = BEE_CREATURE.helpers,
 ): CreaturePose {
   const flight = BEE_FLIGHT;
   const beat = TAU * flight.beats * phase;
@@ -97,14 +95,14 @@ export function beeFlightPose(
   const twist = -flight.wingTwist * Math.sin(beat);
   for (const [wingIndex, name] of BEE_BONES.wings.entries()) {
     const mirror = wingIndex ? -1 : 1;
-    const direction = new THREE.Vector3(
+    const direction = new Vector3(
       mirror * Math.cos(elevation) * Math.cos(sweep),
       Math.sin(elevation),
       -Math.cos(elevation) * Math.sin(sweep),
     );
-    const turn = new THREE.Quaternion().setFromUnitVectors(wingSpan(THREE, wingIndex), direction);
+    const turn = Quaternion.FromUnitVectorsToRef(wingSpan(wingIndex), direction, new Quaternion());
     pose[name] = {
-      rotation: new THREE.Quaternion().setFromAxisAngle(direction, mirror * twist).multiply(turn),
+      rotation: Quaternion.RotationAxis(direction, mirror * twist).multiply(turn),
     };
   }
   // Body: a little bob on each downstroke and a slow wobble.

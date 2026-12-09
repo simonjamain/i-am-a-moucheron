@@ -1,12 +1,14 @@
 // Rigged ground walkers (ant, egg-laying spider, spiderling, cockroach, rat) drawn as one InstancedMesh
 // per species through their baked walk cycle (src/mechanics/swarm/creature-batch.view.ts). Gameplay
-// keeps a cheap Object3D proxy per creature, outside the scene: its heading
+// keeps a cheap node proxy per creature, without a mesh: its heading
 // follows its horizontal movement and its gait phase advances with the
 // distance travelled, so feet stay planted whatever the server speed. A
 // creature that stops (glue, bait, stall) settles into the nearest planted pose.
 import { CreatureBatch, type CreatureVat } from '../../mechanics/swarm/creature-batch.view.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { orientationOf } from '../../engine/render/scene-nodes.ts';
 import {
   ANT_CREATURE,
   ANT_BONES,
@@ -61,54 +63,42 @@ export const walkerStride = (type: WalkerType, scale = 1): number =>
 export const SETTLE_RATE = 6; // 1/s towards the nearest planted pose when stopped
 
 export class WalkerBatch {
-  THREE: Three;
-  scene: THREE.Object3D;
-  enabled: boolean;
+  scene: Scene;
   batches: Partial<Record<WalkerType, CreatureBatch>>;
-  // Scratch objects, only allocated when the batch is enabled.
-  forward!: THREE.Vector3;
-  heading!: THREE.Vector3;
-  target!: THREE.Quaternion;
-  matrix!: THREE.Matrix4;
+  forward = new Vector3(0, 0, -1);
+  heading = new Vector3();
+  target = new Quaternion();
+  matrix = new Matrix();
   constructor(
-    THREE: Three,
-    scene: THREE.Object3D,
+    scene: Scene,
     {
-      enabled = true,
       shadows = true,
       vats = {},
     }: {
-      enabled?: boolean;
       shadows?: boolean;
       vats?: Partial<Record<WalkerType, CreatureVat | null>>;
     } = {},
   ) {
-    this.THREE = THREE;
     this.scene = scene;
-    this.enabled = enabled;
     this.batches = {};
-    if (!enabled) return;
     for (const [type, walker] of Object.entries(WALKERS) as [
       WalkerType,
       (typeof WALKERS)[WalkerType],
     ][])
-      this.batches[type] = new CreatureBatch(THREE, scene, walker.creature, {
+      this.batches[type] = new CreatureBatch(scene, walker.creature, {
         name: walker.creature.name + 's',
         shadows,
         vat: vats[type],
       });
-    this.forward = new THREE.Vector3(0, 0, -1);
-    this.heading = new THREE.Vector3();
-    this.target = new THREE.Quaternion();
-    this.matrix = new THREE.Matrix4();
   }
   handles(type: string): type is WalkerType {
     return !!WALKERS[type as WalkerType];
   }
-  create(type: WalkerType, phase = 0): THREE.Object3D {
+  create(type: WalkerType, phase = 0): TransformNode {
     const walker = WALKERS[type];
-    const model = new this.THREE.Object3D();
-    model.userData = {
+    const model = new TransformNode(walker.creature.name, this.scene);
+    model.rotationQuaternion = new Quaternion();
+    model.metadata = {
       enemyType: type,
       instancedWalker: true,
       hitEllipsoid: [...walker.hit.radii],
@@ -121,19 +111,20 @@ export class WalkerBatch {
       legs: [],
       disposables: [],
     };
-    // This object is only an inexpensive logical transform; it never enters the scene.
+    // This node is only an inexpensive logical transform; the batch draws it.
     return model;
   }
   // Horizontal move (dx, dz) since the previous frame: turn towards it and
   // advance the gait by the distance covered; ease to a planted pose at rest.
-  step(model: THREE.Object3D, dx: number, dz: number, deltaSeconds: number): void {
-    const data = model.userData;
+  step(model: TransformNode, dx: number, dz: number, deltaSeconds: number): void {
+    const data = model.metadata;
     const moved = Math.hypot(dx, dz);
     if (data.hasPosition && moved > 1e-9) {
       this.heading.set(dx, 0, dz).normalize();
-      this.target.setFromUnitVectors(this.forward, this.heading);
-      model.quaternion.slerp(this.target, 0.25);
-      const cycles = moved / walkerStride(data.enemyType, model.scale.x);
+      Quaternion.FromUnitVectorsToRef(this.forward, this.heading, this.target);
+      const rotation = orientationOf(model);
+      Quaternion.SlerpToRef(rotation, this.target, 0.25, rotation);
+      const cycles = moved / walkerStride(data.enemyType, model.scaling.x);
       data.walkPhase =
         (data.walkPhase +
           Math.min(cycles, WALKERS[data.enemyType as WalkerType].model.maxRate * deltaSeconds)) %
@@ -147,38 +138,38 @@ export class WalkerBatch {
   // Debug dummy (debug-enemies.rules.ts): stays put facing its heading on the floor plane, walking
   // in place at `speed` (metres per second) as if it covered that distance.
   treadmill(
-    model: THREE.Object3D,
+    model: TransformNode,
     headingX: number,
     headingZ: number,
     speed: number,
     deltaSeconds: number,
   ): void {
-    const data = model.userData;
+    const data = model.metadata;
     if (Math.hypot(headingX, headingZ) > 1e-9) {
       this.heading.set(headingX, 0, headingZ).normalize();
-      model.quaternion.setFromUnitVectors(this.forward, this.heading);
+      Quaternion.FromUnitVectorsToRef(this.forward, this.heading, orientationOf(model));
     }
-    const cycles = (speed * deltaSeconds) / walkerStride(data.enemyType, model.scale.x);
+    const cycles = (speed * deltaSeconds) / walkerStride(data.enemyType, model.scaling.x);
     data.walkPhase =
       (data.walkPhase +
         Math.min(cycles, WALKERS[data.enemyType as WalkerType].model.maxRate * deltaSeconds)) %
       1;
   }
-  flush(insects: ReadonlyMap<unknown, THREE.Object3D>): void {
-    if (!this.enabled) return;
+  flush(insects: ReadonlyMap<unknown, TransformNode>): void {
     const counts: Record<string, number> = {};
     for (const model of insects.values()) {
-      const type = model.userData.enemyType;
-      if (model.userData.instancedWalker && model.visible) counts[type] = (counts[type] || 0) + 1;
+      const type = model.metadata?.enemyType;
+      if (model.metadata?.instancedWalker && model.isEnabled())
+        counts[type] = (counts[type] || 0) + 1;
     }
     for (const [type, batch] of Object.entries(this.batches) as [WalkerType, CreatureBatch][])
       batch.begin(counts[type] || 0);
     for (const model of insects.values()) {
-      if (!model.userData.instancedWalker || !model.visible) continue;
-      this.matrix.compose(model.position, model.quaternion, model.scale);
-      this.batches[model.userData.enemyType as WalkerType]!.add(
+      if (!model.metadata?.instancedWalker || !model.isEnabled()) continue;
+      Matrix.ComposeToRef(model.scaling, orientationOf(model), model.position, this.matrix);
+      this.batches[model.metadata.enemyType as WalkerType]!.add(
         this.matrix,
-        model.userData.walkPhase,
+        model.metadata.walkPhase,
       );
     }
     for (const batch of Object.values(this.batches)) batch.end(0);

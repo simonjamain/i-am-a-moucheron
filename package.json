@@ -24,6 +24,7 @@
     "vite": "8.4.0"
   },
   "dependencies": {
+    "@babylonjs/core": "^9.39.0",
     "@babylonjs/havok": "^1.3.14",
     "@colyseus/core": "0.18.30",
     "@colyseus/h3-transport": "0.18.7",

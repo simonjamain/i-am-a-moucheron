@@ -1,24 +1,36 @@
-import type * as THREE from 'three/webgpu';
-import type { Three, XYZ } from '../../common/types.ts';
+import type { XYZ } from '../../common/types.ts';
 
+/** Axis-aligned bounds. */
+export interface Bounds {
+  min: XYZ;
+  max: XYZ;
+}
 /** Yaw frame: rotation (its cosine and sine) around the box origin (x, z). */
 export interface OrientedFrame {
   x: number;
   z: number;
   cosine: number;
   sine: number;
-  /** Local axis-aligned rectangle (a Box3 at runtime). */
-  bounds: THREE.Box3;
+  /** Local axis-aligned rectangle. */
+  bounds: Bounds;
 }
 /** Axis-aligned bounds, optionally carrying a yaw frame for narrow-phase tests. */
-export interface Collider {
-  min: XYZ;
-  max: XYZ;
+export interface Collider extends Bounds {
   oriented?: OrientedFrame;
 }
-export type OrientedBox3 = THREE.Box3 & { oriented: OrientedFrame };
 
-// Optional yaw frame on a Box3: min/max remain a broad-phase world AABB.
+/** Bounds from their two corners. */
+export function boundsOf(
+  minX: number,
+  minY: number,
+  minZ: number,
+  maxX: number,
+  maxY: number,
+  maxZ: number,
+): Bounds {
+  return { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ } };
+}
+// Optional yaw frame on a collider: min/max remain a broad-phase world AABB.
 // Narrow-phase queries use the local rectangle, preserving ordinary boxes.
 export function colliderPoint(box: Collider, point: readonly number[]): readonly number[] {
   const frame = box.oriented;
@@ -45,7 +57,7 @@ export function colliderNormal(box: Collider, point: readonly number[]): [number
     ? [frame.cosine * nx + frame.sine * nz, ny, -frame.sine * nx + frame.cosine * nz]
     : [nx, ny, nz];
 }
-export function colliderBounds(box: Collider): Collider {
+export function colliderBounds(box: Collider): Bounds {
   return box.oriented?.bounds || box;
 }
 export function colliderContainsXZ(box: Collider, x: number, z: number, margin = 0): boolean {
@@ -58,53 +70,75 @@ export function colliderContainsXZ(box: Collider, x: number, z: number, margin =
     local[2] <= bounds.max.z + margin
   );
 }
-export function rayCollider(
-  THREE: Three,
-  ray: THREE.Ray,
-  box: THREE.Box3 & { oriented?: OrientedFrame },
-  target: THREE.Vector3,
-): THREE.Vector3 | null {
+/** True when `point` is inside `box` (its yaw frame included). */
+export function colliderContains(box: Collider, point: XYZ, margin = 0): boolean {
+  return (
+    point.y >= box.min.y - margin &&
+    point.y <= box.max.y + margin &&
+    (box.oriented
+      ? colliderContainsXZ(box, point.x, point.z, margin)
+      : point.x >= box.min.x - margin &&
+        point.x <= box.max.x + margin &&
+        point.z >= box.min.z - margin &&
+        point.z <= box.max.z + margin)
+  );
+}
+/** `box` grown by `radius` on every side (a new collider). */
+export function expandedCollider(box: Collider, radius: number): Collider {
+  const grow = (bounds: Bounds): Bounds =>
+    boundsOf(
+      bounds.min.x - radius,
+      bounds.min.y - radius,
+      bounds.min.z - radius,
+      bounds.max.x + radius,
+      bounds.max.y + radius,
+      bounds.max.z + radius,
+    );
+  const grown: Collider = grow(box);
+  if (box.oriented) grown.oriented = { ...box.oriented, bounds: grow(box.oriented.bounds) };
+  return grown;
+}
+/** Distance along a ray (unit or not) to where it enters `bounds`, or leaves it when it starts inside; null when it misses. */
+function rayBounds(
+  origin: readonly number[],
+  direction: readonly number[],
+  bounds: Bounds,
+): number | null {
+  let near = -Infinity,
+    far = Infinity;
+  const low = [bounds.min.x, bounds.min.y, bounds.min.z],
+    high = [bounds.max.x, bounds.max.y, bounds.max.z];
+  for (let axis = 0; axis < 3; axis++) {
+    if (direction[axis] === 0) {
+      if (origin[axis] < low[axis] || origin[axis] > high[axis]) return null;
+      continue;
+    }
+    const first = (low[axis] - origin[axis]) / direction[axis],
+      second = (high[axis] - origin[axis]) / direction[axis];
+    near = Math.max(near, Math.min(first, second));
+    far = Math.min(far, Math.max(first, second));
+  }
+  if (near > far || far < 0) return null;
+  return near >= 0 ? near : far;
+}
+/** Where a ray meets `box` (see rayBounds), as a ray parameter; its yaw frame included. */
+export function rayCollider(origin: XYZ, direction: XYZ, box: Collider): number | null {
   const frame = box.oriented;
-  if (!frame) return ray.intersectBox(box, target);
-  const origin = colliderPoint(box, ray.origin.toArray());
-  const direction = ray.direction;
-  const localRay = new THREE.Ray(
-    new THREE.Vector3(...origin),
-    new THREE.Vector3(
+  if (!frame)
+    return rayBounds([origin.x, origin.y, origin.z], [direction.x, direction.y, direction.z], box);
+  return rayBounds(
+    colliderPoint(box, [origin.x, origin.y, origin.z]),
+    [
       frame.cosine * direction.x - frame.sine * direction.z,
       direction.y,
       frame.sine * direction.x + frame.cosine * direction.z,
-    ),
+    ],
+    frame.bounds,
   );
-  if (!localRay.intersectBox(frame.bounds, target)) return null;
-  const x = target.x,
-    z = target.z;
-  target.x = frame.x + frame.cosine * x + frame.sine * z;
-  target.z = frame.z - frame.sine * x + frame.cosine * z;
-  return target;
 }
-// Box3 adapters retain orientation through the existing clone/expand/contains
-// paths used by aircraft and vacant hulls. Ray queries explicitly use the frame.
-export function orientedBox(THREE: Three, broad: THREE.Box3, frame: OrientedFrame): OrientedBox3 {
-  const box = broad as OrientedBox3;
-  box.oriented = frame;
-  box.containsPoint = function (this: OrientedBox3, point: THREE.Vector3) {
-    return (
-      point.y >= this.min.y && point.y <= this.max.y && colliderContainsXZ(this, point.x, point.z)
-    );
-  };
-  box.clone = function (this: OrientedBox3) {
-    return orientedBox(THREE, new THREE.Box3().copy(this), {
-      ...this.oriented,
-      bounds: this.oriented.bounds.clone(),
-    });
-  };
-  box.expandByScalar = function (this: OrientedBox3, radius: number) {
-    THREE.Box3.prototype.expandByScalar.call(this, radius);
-    this.oriented.bounds.expandByScalar(radius);
-    return this;
-  };
-  return box;
+/** `broad` (a world AABB for the broad phase) with the yaw frame of its narrow-phase tests. */
+export function orientedCollider<B extends Bounds>(broad: B, frame: OrientedFrame): B & Collider {
+  return Object.assign(broad, { oriented: frame });
 }
 
 function rectangleCorners(

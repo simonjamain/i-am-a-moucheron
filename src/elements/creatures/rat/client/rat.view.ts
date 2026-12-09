@@ -5,24 +5,23 @@ import {
   groundPresentation,
   REST_PHASES,
 } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { decodeArray, decodeBytes } from '../../../../engine/render/encoded-arrays.ts';
 
 /** A bone's model-space rotation and position (one clip key, or the bind pose). */
 export interface RatBoneTransform {
-  rotation: THREE.Quaternion;
-  position: THREE.Vector3;
+  rotation: Quaternion;
+  position: Vector3;
 }
 /** A hind toe: bone index and its dominant-weight vertices around the toe pivot. */
 interface RatToe {
   index: number;
-  points: THREE.Vector3[];
+  points: Vector3[];
 }
 interface RatClip {
   frames: RatBoneTransform[][];
   bind: RatBoneTransform[];
-  rest: THREE.Vector3[];
+  rest: Vector3[];
   toes: RatToe[];
   signs?: number[];
 }
@@ -69,10 +68,9 @@ export const RAT_BONES = Object.freeze({
   ],
 });
 
-const clipCache = new WeakMap<Three, RatClip>();
-// Decoded clip and bind transforms, per three.js instance.
-function clip(THREE: Three): RatClip {
-  let cached = clipCache.get(THREE);
+let cached: RatClip | null = null;
+// Decoded clip and bind transforms.
+function clip(): RatClip {
   if (cached) return cached;
   const values = decodeArray(D.clip.transforms, Float32Array);
   const boneCount = D.bones.length;
@@ -80,91 +78,91 @@ function clip(THREE: Three): RatClip {
     D.bones.map((bone, boneIndex) => {
       const offset = (frameIndex * boneCount + boneIndex) * 7;
       return {
-        rotation: new THREE.Quaternion(
+        rotation: new Quaternion(
           values[offset],
           values[offset + 1],
           values[offset + 2],
           values[offset + 3],
         ),
-        position: new THREE.Vector3(values[offset + 4], values[offset + 5], values[offset + 6]),
+        position: new Vector3(values[offset + 4], values[offset + 5], values[offset + 6]),
       };
     }),
   );
   const inverse = decodeArray(D.inverseBindMatrices, Float32Array);
   const bind = D.bones.map((bone, boneIndex) => {
-    const matrix = new THREE.Matrix4().fromArray(inverse, boneIndex * 16).invert();
-    return {
-      rotation: new THREE.Quaternion().setFromRotationMatrix(matrix),
-      position: new THREE.Vector3().setFromMatrixPosition(matrix),
-    };
+    const rotation = new Quaternion(),
+      position = new Vector3();
+    Matrix.FromArray(inverse, boneIndex * 16)
+      .invert()
+      .decompose(undefined, rotation, position);
+    return { rotation, position };
   });
-  const rest = D.bones.map((bone) => new THREE.Vector3().fromArray(bone.t));
+  const rest = D.bones.map((bone) => Vector3.FromArray(bone.t));
   // Toe vertices (dominant weight, bind positions) relative to the toe pivot.
   const positions = decodeArray(D.positions, Float32Array);
   const joints = decodeBytes(D.joints);
   const toes = RAT_BONES.paws.slice(2).map((chain) => {
     const toeBone = D.bones.findIndex((bone) => bone.name === chain[3]);
-    const points: THREE.Vector3[] = [];
+    const points: Vector3[] = [];
     for (let vertexIndex = 0; vertexIndex < joints.length / 4; vertexIndex++)
       if (joints[vertexIndex * 4] === toeBone)
         points.push(
-          new THREE.Vector3().fromArray(positions, vertexIndex * 3).sub(bind[toeBone].position),
+          Vector3.FromArray(positions, vertexIndex * 3).subtractInPlace(bind[toeBone].position),
         );
     return { index: toeBone, points };
   });
   cached = { frames, bind, rest, toes };
-  clipCache.set(THREE, cached);
   return cached;
 }
 
 // Model-space world transforms of every bone at loop phase t, as in the clip
 // (key interpolation).
-export function ratClipWorld(THREE: Three, phase: number): RatBoneTransform[] {
-  const { frames } = clip(THREE);
+export function ratClipWorld(phase: number): RatBoneTransform[] {
+  const { frames } = clip();
   const framePosition = (((phase % 1) + 1) % 1) * frames.length;
   const frameBefore = Math.floor(framePosition) % frames.length,
     frameAfter = (frameBefore + 1) % frames.length,
     fraction = framePosition - Math.floor(framePosition);
   return frames[frameBefore].map((transform, boneIndex) => ({
-    rotation: transform.rotation.clone().slerp(frames[frameAfter][boneIndex].rotation, fraction),
-    position: transform.position.clone().lerp(frames[frameAfter][boneIndex].position, fraction),
+    rotation: Quaternion.Slerp(
+      transform.rotation,
+      frames[frameAfter][boneIndex].rotation,
+      fraction,
+    ),
+    position: Vector3.Lerp(transform.position, frames[frameAfter][boneIndex].position, fraction),
   }));
 }
 
 // Lowest toe point (model y) for a toe world rotation q and pivot p.
 function toeLow(
-  THREE: Three,
   toe: RatToe,
-  bindRotation: THREE.Quaternion,
-  rotation: THREE.Quaternion,
-  pivot: THREE.Vector3,
+  bindRotation: Quaternion,
+  rotation: Quaternion,
+  pivot: Vector3,
 ): number {
-  const turn = rotation.clone().multiply(bindRotation.clone().invert());
-  const turned = new THREE.Vector3();
+  const turn = rotation.multiply(Quaternion.Inverse(bindRotation));
+  const turned = new Vector3();
   let low = Infinity;
   for (const point of toe.points)
-    low = Math.min(low, turned.copy(point).applyQuaternion(turn).y + pivot.y);
+    low = Math.min(low, point.applyRotationQuaternionToRef(turn, turned).y + pivot.y);
   return low;
 }
 // Smallest turn about the model X axis, in direction `sign`, that lifts a toe
 // above the sole plane (angle Infinity when none does).
 function liftToe(
-  THREE: Three,
   toe: RatToe,
-  bindRotation: THREE.Quaternion,
+  bindRotation: Quaternion,
   transform: RatBoneTransform,
   sign: number,
-): { angle: number; rotation: THREE.Quaternion } {
-  if (toeLow(THREE, toe, bindRotation, transform.rotation, transform.position) >= RAT_MODEL.sole)
+): { angle: number; rotation: Quaternion } {
+  if (toeLow(toe, bindRotation, transform.rotation, transform.position) >= RAT_MODEL.sole)
     return { angle: 0, rotation: transform.rotation };
-  const axis = new THREE.Vector3(sign, 0, 0);
+  const axis = new Vector3(sign, 0, 0);
   let best = { angle: Infinity, rotation: transform.rotation },
     bestLow = -Infinity;
   for (let angle = 0.025; angle <= 2; angle += 0.025) {
-    const candidate = new THREE.Quaternion()
-      .setFromAxisAngle(axis, angle)
-      .multiply(transform.rotation);
-    const low = toeLow(THREE, toe, bindRotation, candidate, transform.position);
+    const candidate = Quaternion.RotationAxis(axis, angle).multiply(transform.rotation);
+    const low = toeLow(toe, bindRotation, candidate, transform.position);
     if (low >= RAT_MODEL.sole) return { angle, rotation: candidate };
     if (low > bestLow) ((bestLow = low), (best = { angle: Infinity, rotation: candidate }));
   }
@@ -175,24 +173,23 @@ function liftToe(
 // always the same way for a given paw (the one needing the least over the
 // clip). The front toes whirl too fast during their swing for a smooth fix;
 // they keep the clip and dip a little into the ground at lift-off.
-export function ratWorld(THREE: Three, phase: number): RatBoneTransform[] {
-  const decoded = clip(THREE);
+export function ratWorld(phase: number): RatBoneTransform[] {
+  const decoded = clip();
   const { bind, toes } = decoded;
   if (!decoded.signs)
     decoded.signs = toes.map((toe) => {
       const worst = (sign: number) =>
         Math.max(
           ...decoded.frames.map(
-            (frame) => liftToe(THREE, toe, bind[toe.index].rotation, frame[toe.index], sign).angle,
+            (frame) => liftToe(toe, bind[toe.index].rotation, frame[toe.index], sign).angle,
           ),
         );
       return worst(1) <= worst(-1) ? 1 : -1;
     });
-  const world = ratClipWorld(THREE, phase);
+  const world = ratClipWorld(phase);
   toes.forEach((toe, toeIndex) => {
     const transform = world[toe.index];
     transform.rotation = liftToe(
-      THREE,
       toe,
       bind[toe.index].rotation,
       transform,
@@ -205,39 +202,38 @@ export function ratWorld(THREE: Three, phase: number): RatBoneTransform[] {
 // inverse(parent bind) * delta * bind, so the world rotation of a bone is the
 // product of its ancestors' deltas times its bind rotation; positions are
 // offsets of the local translation expressed in the parent's bind axes.
-export function ratWalkPose(THREE: Three, phase: number): CreaturePose {
-  const { bind, rest } = clip(THREE);
-  const world = ratWorld(THREE, phase);
+export function ratWalkPose(phase: number): CreaturePose {
+  const { bind, rest } = clip();
+  const world = ratWorld(phase);
   const total = world.map((transform, boneIndex) =>
-    transform.rotation.clone().multiply(bind[boneIndex].rotation.clone().invert()),
+    transform.rotation.multiply(Quaternion.Inverse(bind[boneIndex].rotation)),
   );
   const pose: CreaturePose = {};
   D.bones.forEach((bone, boneIndex) => {
     const parent = bone.parent;
     const rotation =
       parent >= 0
-        ? total[parent].clone().invert().multiply(total[boneIndex])
+        ? Quaternion.Inverse(total[parent]).multiply(total[boneIndex])
         : total[boneIndex].clone();
     const local =
       parent >= 0
         ? world[boneIndex].position
-            .clone()
-            .sub(world[parent].position)
-            .applyQuaternion(world[parent].rotation.clone().invert())
+            .subtract(world[parent].position)
+            .applyRotationQuaternionInPlace(Quaternion.Inverse(world[parent].rotation))
         : world[boneIndex].position.clone();
-    const offset = local.sub(rest[boneIndex]);
-    if (parent >= 0) offset.applyQuaternion(bind[parent].rotation);
-    pose[bone.name] = { rotation, offset: offset.toArray() };
+    const offset = local.subtractInPlace(rest[boneIndex]);
+    if (parent >= 0) offset.applyRotationQuaternionInPlace(bind[parent].rotation);
+    pose[bone.name] = { rotation, offset: offset.asArray() };
   });
   return pose;
 }
 
 export const RAT_CREATURE = defineCreature(D, {
   name: 'rat',
-  presentation: (THREE) =>
-    new THREE.Matrix4()
-      .makeTranslation(0, RAT_MODEL.raise - RAT_MODEL.sink, RAT_MODEL.back)
-      .multiply(groundPresentation(THREE, RAT_MODEL.scale)),
+  presentation: () =>
+    groundPresentation(RAT_MODEL.scale).multiply(
+      Matrix.Translation(0, RAT_MODEL.raise - RAT_MODEL.sink, RAT_MODEL.back),
+    ),
   pose: ratWalkPose,
   rest: REST_PHASES[0],
   frames: RAT_MODEL.frames,

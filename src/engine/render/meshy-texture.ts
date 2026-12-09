@@ -1,8 +1,15 @@
 // Shared loader for offline-embedded Meshy UV atlases. No runtime GLTF decoder.
-// Instances share immutable geometry and the original atlas; moving groups are local.
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+// Instances share immutable geometry and the original atlas (a hidden template mesh per part
+// keeps them alive); moving groups are local.
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { decodeArray } from './encoded-arrays.ts';
+import { meshFromArrays } from './geometry.ts';
+import { litMaterial } from './materials.ts';
+import { castShadow } from './shadows.ts';
 
 /** One embedded part: base64 int16 positions, uint16 UVs and uint16 indices. */
 export interface MeshyPartData {
@@ -18,53 +25,68 @@ export interface MeshyTexturedData {
 }
 export interface MeshyPartResource<P extends MeshyPartData = MeshyPartData> {
   part: P;
-  geometry: THREE.BufferGeometry;
-  material: THREE.MeshStandardMaterial;
+  /** Hidden mesh holding the part's geometry; `meshyMesh` draws copies of it. */
+  template: Mesh;
+  material: PBRMaterial;
 }
-const caches = new WeakMap<Three, WeakMap<MeshyTexturedData, MeshyPartResource[]>>();
+const caches = new WeakMap<Scene, WeakMap<MeshyTexturedData, MeshyPartResource[]>>();
 
 function unpack(encoded: string, signed: boolean, scale: number): Float32Array {
   const values = signed ? decodeArray(encoded, Int16Array) : decodeArray(encoded, Uint16Array);
   return Float32Array.from(values, (value) => value * scale);
 }
 
+/** A Meshy atlas texture (rows from the top, as the importers write UVs). */
+export function meshyTexture(scene: Scene, source: string): Texture {
+  return new Texture(typeof document === 'undefined' ? null : source, scene, {
+    invertY: false,
+  });
+}
+
 export function texturedMeshyParts<D extends MeshyTexturedData>(
-  THREE: Three,
+  scene: Scene,
   data: D,
 ): MeshyPartResource<D['parts'][number]>[] {
-  let byModel = caches.get(THREE);
+  let byModel = caches.get(scene);
   if (!byModel) {
     byModel = new WeakMap<MeshyTexturedData, MeshyPartResource[]>();
-    caches.set(THREE, byModel);
+    caches.set(scene, byModel);
   }
   let resources = byModel.get(data);
   if (!resources) {
-    const texture =
-      typeof document === 'undefined'
-        ? new THREE.Texture()
-        : new THREE.TextureLoader().load(data.texture);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.flipY = false;
-    const material = new THREE.MeshStandardMaterial({
-      map: texture,
+    const material = litMaterial(scene, 'meshy', {
+      map: meshyTexture(scene, data.texture),
       roughness: 0.85,
-      flatShading: true,
-      side: data.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+      doubleSided: data.doubleSided,
     });
     resources = data.parts.map((part) => {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        'position',
-        new THREE.BufferAttribute(unpack(part.positions, true, 0.0005), 3),
+      const template = meshFromArrays(
+        'meshy-template',
+        scene,
+        {
+          positions: unpack(part.positions, true, 0.0005),
+          uvs: unpack(part.uv, false, 1 / 65535),
+          indices: decodeArray(part.indices, Uint16Array),
+        },
+        { flat: true },
       );
-      geometry.setAttribute('uv', new THREE.BufferAttribute(unpack(part.uv, false, 1 / 65535), 2));
-      geometry.setIndex(new THREE.BufferAttribute(decodeArray(part.indices, Uint16Array), 1));
-      geometry.computeVertexNormals();
-      geometry.computeBoundingBox();
-      geometry.computeBoundingSphere();
-      return { part, geometry, material };
+      template.material = material;
+      template.setEnabled(false);
+      return { part, template, material };
     });
     byModel.set(data, resources);
   }
   return resources;
+}
+
+/** A shown copy of a part (shared geometry and material), casting and receiving shadows. */
+export function meshyMesh(
+  resource: MeshyPartResource,
+  name: string,
+  parent: TransformNode | null = null,
+): Mesh {
+  const mesh = resource.template.clone(name, parent, true, false);
+  mesh.setEnabled(true);
+  castShadow(mesh);
+  return mesh;
 }

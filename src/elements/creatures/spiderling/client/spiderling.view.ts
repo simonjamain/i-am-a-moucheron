@@ -1,3 +1,4 @@
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { SPIDERLING_DATA as D } from './spiderling.data.ts';
 import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
@@ -7,7 +8,6 @@ import {
   REST_PHASES,
 } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
 import type { GaitHelpers, Pose } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
-import type { Three } from '../../../../common/types.ts';
 
 // lowest() of the creature helpers may return null; the gait expects a bone tip.
 type WalkerHelpers = CreatureHelpers & GaitHelpers;
@@ -57,7 +57,7 @@ export const SPIDERLING_BONES = Object.freeze({
   ],
 });
 
-export function spiderlingWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers): Pose {
+export function spiderlingWalkPose(phase: number, helpers: WalkerHelpers): Pose {
   const euler = helpers.euler;
   const step = TAU * 2 * phase;
   const cycle = TAU * phase;
@@ -65,10 +65,10 @@ export function spiderlingWalkPose(THREE: Three, phase: number, helpers: WalkerH
   // Light body: a quick bounce on each step and a small roll.
   const body = {
     pivot: helpers.bind(SPIDERLING_BONES.root),
-    offset: new THREE.Vector3(0, 0.04 * (0.5 - 0.5 * Math.cos(step)), 0),
+    offset: new Vector3(0, 0.04 * (0.5 - 0.5 * Math.cos(step)), 0),
     rotation: euler(0.015 * Math.sin(step + 1), 0, 0.03 * Math.sin(cycle)),
   };
-  pose[SPIDERLING_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
+  pose[SPIDERLING_BONES.root] = { offset: body.offset.asArray(), rotation: body.rotation };
   walkLegs(
     pose,
     helpers,
@@ -98,10 +98,10 @@ export function spiderlingWalkPose(THREE: Three, phase: number, helpers: WalkerH
 
 export const SPIDERLING_CREATURE = defineCreature(D, {
   name: 'bebe-araignee',
-  presentation: (THREE) =>
-    new THREE.Matrix4()
-      .makeTranslation(0, SPIDERLING_MODEL.raise, 0)
-      .multiply(groundPresentation(THREE, SPIDERLING_MODEL.scale)),
+  presentation: () =>
+    groundPresentation(SPIDERLING_MODEL.scale).multiply(
+      Matrix.Translation(0, SPIDERLING_MODEL.raise, 0),
+    ),
   pose: spiderlingWalkPose,
   rest: REST_PHASES[0],
   frames: SPIDERLING_MODEL.frames,

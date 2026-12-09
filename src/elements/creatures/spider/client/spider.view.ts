@@ -1,3 +1,4 @@
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { SPIDER_DATA as D } from './spider.data.ts';
 import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
@@ -7,7 +8,6 @@ import {
   REST_PHASES,
 } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
 import type { GaitHelpers, Pose } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
-import type { Three } from '../../../../common/types.ts';
 
 // lowest() of the creature helpers may return null; the gait expects a bone tip.
 type WalkerHelpers = CreatureHelpers & GaitHelpers;
@@ -45,7 +45,7 @@ export const SPIDER_BONES = Object.freeze({
   ],
 });
 
-export function spiderWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers): Pose {
+export function spiderWalkPose(phase: number, helpers: WalkerHelpers): Pose {
   const euler = helpers.euler;
   const step = TAU * 2 * phase;
   const cycle = TAU * phase;
@@ -53,10 +53,10 @@ export function spiderWalkPose(THREE: Three, phase: number, helpers: WalkerHelpe
   // Heavy body: a low bounce on each step and a slow roll towards the planted set.
   const body = {
     pivot: helpers.bind(SPIDER_BONES.root),
-    offset: new THREE.Vector3(0, 0.03 * (0.5 - 0.5 * Math.cos(step)), 0),
+    offset: new Vector3(0, 0.03 * (0.5 - 0.5 * Math.cos(step)), 0),
     rotation: euler(0.01 * Math.sin(step + 1), 0, 0.025 * Math.sin(cycle)),
   };
-  pose[SPIDER_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
+  pose[SPIDER_BONES.root] = { offset: body.offset.asArray(), rotation: body.rotation };
   walkLegs(
     pose,
     helpers,
@@ -79,7 +79,7 @@ export function spiderWalkPose(THREE: Three, phase: number, helpers: WalkerHelpe
 
 export const SPIDER_CREATURE = defineCreature(D, {
   name: 'araignee',
-  presentation: (THREE) => groundPresentation(THREE, SPIDER_MODEL.scale),
+  presentation: () => groundPresentation(SPIDER_MODEL.scale),
   pose: spiderWalkPose,
   rest: REST_PHASES[0],
   frames: SPIDER_MODEL.frames,

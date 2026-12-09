@@ -1,3 +1,4 @@
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { BEETLE_DATA as D } from './beetle.data.ts';
 import {
   boneReach,
@@ -6,8 +7,6 @@ import {
   TAU,
 } from '../../../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers, CreaturePose } from '../../../../engine/render/rigged-creature.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
 
 // Armoured beetle (`brute`): user-supplied Meshy "Low Poly Cockroach" (a blue
 // and orange beetle) with its 48-bone SmartRig plus two hind-wing bones added at
@@ -55,34 +54,32 @@ export const BEETLE_BONES = Object.freeze({
 });
 
 // Presentation matrix: model metres (feet at y = 0, head +Z) -> game units.
-export function presentation(THREE: Three): THREE.Matrix4 {
-  return centredPresentation(THREE, BEETLE_MODEL.centre, BEETLE_MODEL.scale);
+export function presentation(): Matrix {
+  return centredPresentation(BEETLE_MODEL.centre, BEETLE_MODEL.scale);
 }
 
 // Bind-pose span of a hind wing (model space): hinge -> farthest vertex.
-const spans = new WeakMap<Three, THREE.Vector3[]>();
-function wingSpan(THREE: Three, side: number): THREE.Vector3 {
-  let list = spans.get(THREE);
+let spans: Vector3[] | null = null;
+function wingSpan(side: number): Vector3 {
+  let list = spans;
   if (!list) {
-    const geometry = BEETLE_CREATURE.geometry(THREE);
+    const arrays = BEETLE_CREATURE.arrays();
     list = BEETLE_BONES.wings.map((name, wingIndex) =>
       boneReach(
-        THREE,
-        geometry,
+        arrays,
         BEETLE_CREATURE.boneIndex(name),
-        new THREE.Vector3().fromArray(D.source.addedWingBones[wingIndex].hinge),
+        Vector3.FromArray(D.source.addedWingBones[wingIndex].hinge),
       ),
     );
-    spans.set(THREE, list);
+    spans = list;
   }
   return list[side];
 }
 
 // Model-space rotation deltas of the flight cycle at loop phase t in [0, 1).
 export function beetleFlightPose(
-  THREE: Three,
   phase: number,
-  { euler }: Pick<CreatureHelpers, 'euler'> = BEETLE_CREATURE.helpers(THREE),
+  { euler }: Pick<CreatureHelpers, 'euler'> = BEETLE_CREATURE.helpers,
 ): CreaturePose {
   const flight = BEETLE_FLIGHT;
   const beat = TAU * flight.beats * phase; // wing stroke angle
@@ -96,14 +93,14 @@ export function beetleFlightPose(
   const twist = -flight.wingTwist * Math.sin(beat);
   for (const [wingIndex, name] of BEETLE_BONES.wings.entries()) {
     const mirror = wingIndex ? -1 : 1;
-    const direction = new THREE.Vector3(
+    const direction = new Vector3(
       mirror * Math.cos(elevation) * Math.cos(sweep),
       Math.sin(elevation),
       -Math.cos(elevation) * Math.sin(sweep),
     );
-    const turn = new THREE.Quaternion().setFromUnitVectors(wingSpan(THREE, wingIndex), direction);
+    const turn = Quaternion.FromUnitVectorsToRef(wingSpan(wingIndex), direction, new Quaternion());
     pose[name] = {
-      rotation: new THREE.Quaternion().setFromAxisAngle(direction, mirror * twist).multiply(turn),
+      rotation: Quaternion.RotationAxis(direction, mirror * twist).multiply(turn),
     };
   }
   // Heavy body: nose slightly up, a small lift on each downstroke, slow roll.

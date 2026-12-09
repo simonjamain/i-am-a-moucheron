@@ -55,4 +55,13 @@ ravitaillement, file du purgatoire) comprises.
   direction qu'avant (le test demande un lacet de 0,25 rad/s au lieu de 0,3) ; un choc d'avion
   donne environ 5 % de moins (`PLANE_CRASH_IMPACT` passe de 16 à 15) ; la tolérance de ligne
   droite du Castor est de 0,1 m.
-- Prochaine action : étape 4, Babylon.
+- Étape 4 en cours, dans cet ordre :
+  1. hors rendu (règles, physique, serveur, tests) : plus de Three.js ; les solides sont des
+     enregistrements `{ min, max }` (`oriented-collider.ts`), les calculs prennent les vecteurs,
+     quaternions et matrices de Babylon (`@babylonjs/core/Maths`) ;
+  2. socle du rendu (`src/engine/render/`) : moteur WebGPU ou WebGL 2 de Babylon, scène en repère
+     main droite (`useRightHandedSystem`, les coordonnées et quaternions du jeu ne changent
+     pas), tone mapping ACES et exposition 1,1, brouillard, ombres, primitives, modèles Meshy
+     et squelettes, matériaux écrits en TSL réécrits en `ShaderMaterial` ;
+  3. chaque vue, guidée par `npm run typecheck` ; plus de module `THREE` passé en paramètre ;
+  4. captures avant/après (salon, bureau, vague) en WebGL 2 logiciel, doc, `three` retiré.
