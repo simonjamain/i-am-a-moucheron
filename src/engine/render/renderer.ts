@@ -60,8 +60,14 @@ export function untonedColor(color: ColorValue): Color3 {
   return Color3.FromArray(guess);
 }
 
-/** The engine drawing into `canvas` at the screen's pixel ratio (capped). */
-export function createEngine(canvas: HTMLCanvasElement, options: { alpha?: boolean } = {}): Engine {
+/**
+ * The engine drawing into `canvas` at the screen's pixel ratio (capped). `preserveDrawingBuffer`:
+ * the canvas keeps its picture after a frame, to be read back.
+ */
+export function createEngine(
+  canvas: HTMLCanvasElement,
+  options: { alpha?: boolean; preserveDrawingBuffer?: boolean } = {},
+): Engine {
   const engine = new Engine(
     canvas,
     true,
@@ -69,6 +75,7 @@ export function createEngine(canvas: HTMLCanvasElement, options: { alpha?: boole
       useExactSrgbConversions: true,
       premultipliedAlpha: false,
       alpha: options.alpha ?? false,
+      preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
       stencil: true,
       powerPreference: 'high-performance',
     },

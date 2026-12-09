@@ -5,7 +5,7 @@ import type { WallStructure } from '../barricade.rules.ts';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { meshFromArrays } from '../../../../engine/render/geometry.ts';
+import { instancedCopy, meshFromArrays } from '../../../../engine/render/geometry.ts';
 import { linearColor, litMaterial } from '../../../../engine/render/materials.ts';
 
 /** One brick of a wall run: centre x, row base y, width (office metres), palette index. */
@@ -76,7 +76,7 @@ export function createBrickWall(
 ): Mesh {
   const length = Math.hypot(structure.b[0] - structure.a[0], structure.b[1] - structure.a[1]);
   const bricks = brickLayout(length);
-  const mesh = brickTemplate(scene).clone('brick-wall', null, true, false);
+  const mesh = instancedCopy(brickTemplate(scene), 'brick-wall');
   const matrices = new Float32Array(bricks.length * 16),
     colors = new Float32Array(bricks.length * 4);
   const matrix = new Matrix(),

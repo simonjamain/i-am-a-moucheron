@@ -6,18 +6,24 @@
 // The walking rules (bounds, ropes, desks) stay in src/mechanics/purgatory-queue/purgatory-queue.rules.ts: the
 // furniture stands outside the walkable rectangle or behind the counter, so the
 // shared physics is unchanged.
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../common/types.ts';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import type { Bounds } from '../../../engine/physics/oriented-collider.ts';
+import { facingPlane } from '../../../engine/render/geometry.ts';
+import { linearColor, litMaterial } from '../../../engine/render/materials.ts';
+import { castShadow } from '../../../engine/render/shadows.ts';
 import type { Prop, OfficeModel } from '../../office/office-props.rules.ts';
 import { FACE } from '../../office/office-props.rules.ts';
 import { addOfficeProps } from '../../office/office-pack.view.ts';
-import { HUMANOID_UNITS, MAP, PERSON_HEIGHT } from '../../../common/scale.ts';
+import { HUMANOID_UNITS, PERSON_HEIGHT } from '../../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../../mechanics/walking/arena-frame.rules.ts';
-import {
-  PURGATORY_CLOUD,
-  SKY_FLOOR,
-  purgatorySolids,
-} from '../../../mechanics/base/sky-passage.rules.ts';
+import { PURGATORY_CLOUD, purgatorySolids } from '../../../mechanics/base/sky-passage.rules.ts';
 import {
   CLIPBOARD_AT,
   VIP_DESK,
@@ -29,11 +35,9 @@ import {
   createCloudFloor,
   createSkyClouds,
   createSkyDome,
-  createSkyFog,
-  SKY_LOOK,
   SUN_DIRECTION,
 } from '../purgatory-clouds.view.ts';
-import type { CloudFloorSpec, SkyClouds, SkyDome } from '../purgatory-clouds.view.ts';
+import type { CloudFloorSpec } from '../purgatory-clouds.view.ts';
 import {
   VIP_GUARD as GUARD_RIG,
   VIP_GUARD_MODEL,
@@ -153,59 +157,61 @@ function cssToken(name: string, fallback: string): string {
 }
 /** A board with lines of typed text, front toward +Z, centred at its base. */
 function signBoard(
-  THREE: Three,
+  scene: Scene,
   lines: readonly string[],
   width: number,
   height: number,
-): { mesh: THREE.Mesh; setLines(nextLines: readonly string[]): void } {
-  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
-  const texture = canvas ? new THREE.CanvasTexture(canvas) : new THREE.Texture();
-  texture.colorSpace = THREE.SRGBColorSpace;
+): { mesh: Mesh; setLines(nextLines: readonly string[]): void } {
+  const canvasHeight = Math.round((1024 * height) / width);
+  const texture = new DynamicTexture(
+    'purgatoire-panneau',
+    { width: 1024, height: canvasHeight },
+    scene,
+    true,
+  );
   const draw = (text: readonly string[]) => {
-    if (!canvas) return;
-    canvas.width = 1024;
-    canvas.height = Math.round((1024 * height) / width);
-    const ctx = canvas.getContext('2d')!;
+    const ctx = texture.getContext() as CanvasRenderingContext2D;
+    const canvasWidth = 1024;
     ctx.fillStyle = cssToken('--paper', '#f7f1e1');
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
     ctx.strokeStyle = cssToken('--paper-line', '#c9bfa4');
     ctx.lineWidth = 10;
-    ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
+    ctx.strokeRect(14, 14, canvasWidth - 28, canvasHeight - 28);
     ctx.fillStyle = cssToken('--ink', '#1b1510');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const font = cssToken('--typewriter', "'Courier New', monospace");
-    const size = Math.min(canvas.height / (text.length + 0.6), 96);
+    const size = Math.min(canvasHeight / (text.length + 0.6), 96);
     text.forEach((line, lineIndex) => {
       const fontSize = lineIndex === 0 ? size : size * 0.62;
       ctx.font = `bold ${Math.round(fontSize)}px ${font}`;
-      let lineWidth = ctx.measureText(line).width;
-      if (lineWidth > canvas.width - 60)
-        ctx.font = `bold ${Math.round((fontSize * (canvas.width - 60)) / lineWidth)}px ${font}`;
-      lineWidth = 0;
-      ctx.fillText(
-        line,
-        canvas.width / 2,
-        ((lineIndex + 0.5) / text.length) * canvas.height + lineWidth,
-      );
+      const lineWidth = ctx.measureText(line).width;
+      if (lineWidth > canvasWidth - 60)
+        ctx.font = `bold ${Math.round((fontSize * (canvasWidth - 60)) / lineWidth)}px ${font}`;
+      ctx.fillText(line, canvasWidth / 2, ((lineIndex + 0.5) / text.length) * canvasHeight);
     });
-    texture.needsUpdate = true;
+    texture.update();
   };
   draw(lines);
-  const face = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 });
-  const edge = new THREE.MeshStandardMaterial({ color: PURGATORY_LOOK.board, roughness: 0.8 });
-  const geometry = new THREE.BoxGeometry(width, height, 0.05);
-  geometry.translate(0, height / 2, 0);
-  // Box faces: +X, -X, +Y, -Y, +Z (front), -Z.
-  const mesh = new THREE.Mesh(geometry, [edge, edge, edge, edge, face, edge]);
-  mesh.name = 'purgatoire-panneau';
-  mesh.castShadow = true;
+  const mesh = CreateBox('purgatoire-panneau', { width, height, depth: 0.05 }, scene);
+  mesh.position.y = height / 2;
+  mesh.bakeCurrentTransformIntoVertices();
+  mesh.material = litMaterial(scene, 'purgatoire-panneau-bord', {
+    color: PURGATORY_LOOK.board,
+    roughness: 0.8,
+  });
+  castShadow(mesh);
+  // The printed face, just in front of the board's front.
+  const face = facingPlane('purgatoire-panneau-face', scene, width, height);
+  face.material = litMaterial(scene, 'purgatoire-panneau-face', { map: texture, roughness: 0.9 });
+  face.parent = mesh;
+  face.position.set(0, height / 2, 0.0255);
   return { mesh, setLines: draw };
 }
 export interface PurgatorySceneOptions {
   /** A coloured box with its own material (`boxWithOwnMaterial`, primitives.ts). */
   box(
-    parent: THREE.Object3D,
+    parent: TransformNode,
     width: number,
     height: number,
     depth: number,
@@ -213,9 +219,7 @@ export interface PurgatorySceneOptions {
     x: number,
     y: number,
     z: number,
-  ): THREE.Mesh;
-  /** False for the software renderer: no shader clouds. */
-  shaders: boolean;
+  ): Mesh;
 }
 export interface PurgatoryState {
   /** x Saint Pierre walks to (the window he serves). */
@@ -234,110 +238,86 @@ export interface PurgatoryState {
   guardSoul?: { x: number; z: number; face?: number } | null;
 }
 export interface PurgatoryScene {
-  /** A scene holding `place` alone (tests, review pages); the game moves `place` into its world. */
-  scene: THREE.Scene;
-  /** Everything of the purgatory, in world coordinates: sky dome and decor. */
-  place: THREE.Group;
-  /** The sky's look, for the world scene while the camera is in the sky. */
-  /** The sky's look; `fogNode` (WebGPU) also melts what lies under the sky floor. */
-  look: { background: THREE.Color; fog: THREE.Fog; fogNode: THREE.Node | null };
+  /** Everything of the purgatory, in world coordinates: sky dome and decor (hidden at first). */
+  place: TransformNode;
   /** The decor's group: local units (arena units), placed at PURGATORY_FRAME. */
-  root: THREE.Group;
+  root: TransformNode;
   /** World boxes: the counter and the cloud's walkable floor (walker, camera). */
-  colliders: THREE.Box3[];
-  saint: THREE.Object3D;
+  colliders: Bounds[];
+  saint: TransformNode;
   /** The VIP lane's guard (aimed at and clicked to buy the pass). */
-  guard: THREE.Object3D;
+  guard: TransformNode;
   /** The clipboards of the two windows (aimed at and clicked to open the papers). */
-  clipboards: { desk: THREE.Object3D; vip: THREE.Object3D };
+  clipboards: { desk: TransformNode; vip: TransformNode };
   /** World height the queue's insects hover at (the cloud's floor). */
   hover: number;
   update(deltaSeconds: number, now: number, state: PurgatoryState): void;
-  /** Draw the sky clouds' layer for this camera (before rendering the scene). */
-  prerender(renderer: THREE.WebGPURenderer, camera: THREE.Camera): void;
+  /** Shows the purgatory (its decor, lights and sky clouds) or hides it. */
+  setShown(shown: boolean): void;
 }
 
-export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOptions): PurgatoryScene {
-  const world = new THREE.Scene();
-  world.name = 'purgatoire';
-  const place = new THREE.Group();
-  place.name = 'purgatoire-lieu';
-  world.add(place);
+export function createPurgatoryScene(world: Scene, options: PurgatorySceneOptions): PurgatoryScene {
+  const place = new TransformNode('purgatoire-lieu', world);
   const frame = PURGATORY_FRAME,
     unit = frame.unit;
   // Everything below is built in local (arena) units inside this group.
-  const scene = new THREE.Group();
-  scene.name = 'purgatoire-repere';
+  const scene = new TransformNode('purgatoire-repere', world);
   scene.position.set(frame.originX, frame.originY, frame.originZ);
-  scene.scale.setScalar(unit);
-  place.add(scene);
+  scene.scaling.setAll(unit);
+  scene.parent = place;
   const palette = PURGATORY_LOOK;
-  // Sky: dome, light from the sun direction, haze far away (world distances).
-  // Without shaders (software renderer) the sky is a plain colour.
-  const dome: SkyDome | null = options.shaders ? createSkyDome(THREE, 140 * unit) : null;
-  if (dome) place.add(dome.mesh);
-  // The sky's haze: far enough to see Saint Pierre's cloud from the sky floor (150 m
-  // below it) and aircraft around, near enough to melt what lies far away.
-  const look = {
-    background: new THREE.Color(SKY_LOOK.horizon),
-    fog: new THREE.Fog(SKY_LOOK.fog, MAP.metres(400), MAP.metres(2500)),
-    fogNode: options.shaders
-      ? (createSkyFog(
-          THREE,
-          MAP.metres(400),
-          MAP.metres(2500),
-          SKY_FLOOR,
-          MAP.metres(30),
-        ) as THREE.Node)
-      : null,
-  };
-  world.background = look.background;
-  world.fog = look.fog;
-  world.fogNode = look.fogNode;
-  scene.add(new THREE.HemisphereLight(palette.hemisphereSky, palette.hemisphereGround, 1.5));
-  const sun = new THREE.DirectionalLight(palette.sun, 1.9);
-  sun.position.set(
-    ...(SUN_DIRECTION.map((component) => component * 30) as [number, number, number]),
+  // Sky: dome, light from the sun direction; the haze is the world's fog in its sky style
+  // (src/world/client/world-fog.view.ts).
+  const dome = createSkyDome(world, 140 * unit);
+  dome.mesh.parent = place;
+  // Babylon's hemispheric light lights π times more than three.js's did.
+  const sky = new HemisphericLight('purgatoire-ciel', new Vector3(0, 1, 0), world);
+  sky.diffuse = linearColor(palette.hemisphereSky);
+  sky.groundColor = linearColor(palette.hemisphereGround);
+  sky.intensity = 1.5 / Math.PI;
+  sky.parent = scene;
+  const sun = new DirectionalLight(
+    'purgatoire-soleil',
+    new Vector3(...SUN_DIRECTION).scale(-1).normalize(),
+    world,
   );
-  scene.add(sun, sun.target);
+  sun.diffuse = linearColor(palette.sun);
+  sun.intensity = 1.9;
+  sun.parent = scene;
+  const lights = [sky, sun];
   // The ground: the cartoon cloud (flat top over the hall, puffs around), on which
-  // the souls walk. With shaders, volumetric clouds float in the sky around it.
-  scene.add(createCloudFloor(THREE, CLOUD_FLOOR, PURGATORY_HALL));
-  let sky: SkyClouds | null = null;
-  if (options.shaders) {
-    sky = createSkyClouds(THREE);
-    // The clouds' own layer scene: the same placement as the decor.
-    sky.group.position.set(frame.originX, frame.originY, frame.originZ);
-    sky.group.scale.setScalar(unit);
-  }
+  // the souls walk. Volumetric clouds float in the sky around it.
+  createCloudFloor(world, CLOUD_FLOOR, PURGATORY_HALL).parent = scene;
+  const clouds = createSkyClouds(world);
+  // The clouds' own layer: the same placement as the decor.
+  clouds.group.parent = scene;
+  dome.setClouds(clouds.layer);
   // Furniture of the office pack, at human scale.
-  const furniture = new THREE.Group();
-  furniture.name = 'purgatoire-mobilier';
-  furniture.scale.setScalar(HUMANOID_SCALE);
-  addOfficeProps(THREE, purgatoryProps(), furniture);
-  scene.add(furniture);
+  const furniture = new TransformNode('purgatoire-mobilier', world);
+  furniture.scaling.setAll(HUMANOID_SCALE);
+  furniture.parent = scene;
+  addOfficeProps(world, purgatoryProps(), furniture);
   // The clipboards that open the papers: at each serving window, turned toward
   // the souls, beside the middle and overhanging the desk's front edge a little.
-  const clipboard = (x: number) => {
-    const board = createClipboard(THREE);
-    board.scale.setScalar(HUMANOID_SCALE * CLIPBOARD_SCALE);
+  const clipboard = (x: number, parent: TransformNode) => {
+    const board = createClipboard(world);
+    board.scaling.setAll(HUMANOID_SCALE * CLIPBOARD_SCALE);
     board.position.set(x + COUNTER.clipboardX, DESK_TOP, COUNTER.clipboardZ);
     board.rotation.y = COUNTER.clipboardYaw;
+    board.parent = parent;
     return board;
   };
-  const deskClipboard = clipboard(0);
-  scene.add(deskClipboard);
-  const saintPierre = new SaintPierre(THREE),
+  const deskClipboard = clipboard(0, scene);
+  const saintPierre = new SaintPierre(world),
     saint = saintPierre.container;
   saint.position.set(0, 0, COUNTER.saintZ);
-  scene.add(saint);
+  saint.parent = scene;
   // VIP lane: ropes on brass posts from the physics' obstacles, the guard at the
   // gate. No plate nor ring: the lane says what it is, and the window's zone is
   // invisible (src/mechanics/purgatory-queue/purgatory-queue.rules.ts, VIP_ZONE).
-  const vipDecor = new THREE.Group();
-  vipDecor.name = 'purgatoire-vip';
-  scene.add(vipDecor);
-  let vipGate: THREE.Mesh | null = null;
+  const vipDecor = new TransformNode('purgatoire-vip', world);
+  vipDecor.parent = scene;
+  let vipGate: Mesh | null = null;
   for (const lanePoint of VIP_LANE) {
     const lengthwise = lanePoint.depth > lanePoint.width,
       length = lengthwise ? lanePoint.depth : lanePoint.width;
@@ -368,38 +348,34 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
         lanePoint.z + (lengthwise ? along : 0),
       );
   }
-  const vipClipboard = clipboard(VIP_DESK.x);
-  vipDecor.add(vipClipboard);
+  const vipClipboard = clipboard(VIP_DESK.x, vipDecor);
   // A small standing sign by the gate, on the guard's side.
-  const notice = signBoard(THREE, ['COUPE-FILE', 'Laissez-passer auprès du vigile'], 1.3, 0.5);
+  const notice = signBoard(world, ['COUPE-FILE', 'Laissez-passer auprès du vigile'], 1.3, 0.5);
   notice.mesh.position.y = 1.05;
-  const stand = new THREE.Group();
-  stand.name = 'purgatoire-pupitre';
-  stand.add(notice.mesh);
+  const stand = new TransformNode('purgatoire-pupitre', world);
+  notice.mesh.parent = stand;
   options.box(stand, 0.07, 1.1, 0.07, palette.brass, 0, 0.55, -0.04);
   options.box(stand, 0.5, 0.04, 0.5, palette.brass, 0, 0.02, -0.04);
   stand.position.set(VIP_GUARD.x + 0.9, 0, VIP_GATE_Z + 1.4);
   stand.rotation.y = -0.35;
-  vipDecor.add(stand);
-  const guard = GUARD_RIG.createRig(THREE);
+  stand.parent = vipDecor;
+  const guard = GUARD_RIG.createRig(world);
   // Facing the lane's entrance (-X), beside the gate.
   guard.container.position.set(VIP_GUARD.x, 0, VIP_GUARD.z);
   guard.container.rotation.y = -Math.PI / 2;
-  guard.mesh.castShadow = true;
-  vipDecor.add(guard.container);
-  scene.updateMatrixWorld(true);
+  castShadow(guard.mesh);
+  guard.container.parent = vipDecor;
+  function setShown(shown: boolean) {
+    place.setEnabled(shown);
+    // Lights are switched one by one: Babylon only re-lists a mesh's lights when one changes.
+    for (const light of lights) light.setEnabled(shown);
+    clouds.setShown(shown);
+  }
+  setShown(false);
   return {
-    scene: world,
     place,
-    look,
     root: scene,
-    colliders: purgatorySolids().map(
-      (bounds) =>
-        new THREE.Box3(
-          new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.min.z),
-          new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.max.z),
-        ),
-    ),
+    colliders: purgatorySolids(),
     saint,
     guard: guard.container,
     clipboards: { desk: deskClipboard, vip: vipClipboard },
@@ -419,7 +395,7 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
       }
       const at = state.saintSoul ? null : state.servedAt;
       saintPierre.update(deltaSeconds, now / 1000, {
-        speed: deltaSeconds > 0 ? before.distanceTo(saint.position) / deltaSeconds : 0,
+        speed: deltaSeconds > 0 ? Vector3.Distance(before, saint.position) / deltaSeconds : 0,
         // Model facing +Z: a yaw toward the served soul, from where he stands.
         look: at ? Math.atan2(at.x - saint.position.x, at.z - saint.position.z) : 0,
         stamping: !!state.stamping && !state.saintSoul,
@@ -432,21 +408,10 @@ export function createPurgatoryScene(THREE: Three, options: PurgatorySceneOption
         guard.container.rotation.y = -Math.PI / 2;
       }
       // The rope gate swings aside for this soul once its pass is paid.
-      if (vipGate) vipGate.visible = !state.vip;
+      vipGate?.setEnabled(!state.vip);
       guard.pose(now / 1000 / VIP_GUARD_MODEL.cycle);
-      sky?.update(now / 1000);
+      clouds.update(now / 1000);
     },
-    prerender(renderer, camera) {
-      // Follow the camera now (a matrix updated in onBeforeRender lags one frame).
-      camera.updateMatrixWorld();
-      const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
-      if (dome) {
-        dome.mesh.position.copy(eye);
-        dome.mesh.updateMatrixWorld();
-      }
-      if (!sky || !dome) return;
-      const layer = sky.render(renderer, camera);
-      dome.setClouds(layer.texture, layer.width, layer.height);
-    },
+    setShown,
   };
 }

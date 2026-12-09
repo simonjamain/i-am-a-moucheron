@@ -50,6 +50,8 @@ export interface LitOptions extends CommonOptions {
 
 function applyCommon(material: PBRMaterial, options: CommonOptions): PBRMaterial {
   material.metallic = 0;
+  // Enough for the office (sky, sun, lamps) or the purgatory; hidden lights do not count.
+  material.maxSimultaneousLights = 8;
   material.useLogarithmicDepth = true;
   material.albedoColor = linearColor(options.color ?? '#ffffff');
   if (options.map) material.albedoTexture = options.map;

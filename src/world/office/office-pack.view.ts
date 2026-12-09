@@ -2,11 +2,24 @@
 // mesh per model, all sharing the pack's single atlas material. Geometry comes
 // from the embedded module (scripts/import-office-pack.py); licence of the models:
 // src/world/office/client/office-pack-LICENSE.md.
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial.js';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { SubMesh } from '@babylonjs/core/Meshes/subMesh.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import type { Prop, OfficeModel } from './office-props.rules.ts';
 import { LAMP_LOOK } from './office-lights.view.ts';
-import { texturedMeshyParts, type MeshyTexturedData } from '../../engine/render/meshy-texture.ts';
+import {
+  texturedMeshyParts,
+  type MeshyPartResource,
+  type MeshyTexturedData,
+} from '../../engine/render/meshy-texture.ts';
+import { instancedCopy, meshFromArrays } from '../../engine/render/geometry.ts';
+import { linearColor } from '../../engine/render/materials.ts';
+import { castShadow } from '../../engine/render/shadows.ts';
 import { MODEL_DATA } from './office-pack.data.ts';
 
 const DATA = MODEL_DATA as unknown as MeshyTexturedData;
@@ -20,59 +33,67 @@ export const GLOWING: Partial<Record<OfficeModel, { uv: readonly number[]; color
 };
 /** Emissive strength of lit parts, over their atlas colour. */
 export const GLOW_INTENSITY = 1.6;
-type Batch = { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] };
-const glowing = new WeakMap<THREE.BufferGeometry, Batch>();
-// Same geometry with its lit triangles last, as a second group with a glowing material.
-function glowBatch(
-  THREE: Three,
-  model: OfficeModel,
-  geometry: THREE.BufferGeometry,
-  material: THREE.Material,
-): Batch {
+const glowing = new WeakMap<Mesh, Mesh>();
+/**
+ * The part's template, or for a glowing model a hidden copy with its lit triangles last, drawn
+ * with a second, glowing material.
+ */
+function glowTemplate(model: OfficeModel, resource: MeshyPartResource): Mesh {
   const spec = GLOWING[model];
-  if (!spec) return { geometry, material };
-  const cached = glowing.get(geometry);
+  const { template, material } = resource;
+  if (!spec) return template;
+  const cached = glowing.get(template);
   if (cached) return cached;
-  const index = geometry.index!.array,
-    uv = geometry.getAttribute('uv');
+  const scene = template.getScene();
+  const positions = template.getVerticesData(VertexBuffer.PositionKind)!,
+    uvs = template.getVerticesData(VertexBuffer.UVKind)!,
+    normals = template.getVerticesData(VertexBuffer.NormalKind)!,
+    indices = template.getIndices()!;
   const [u0, v0, u1, v1] = spec.uv;
   const plain: number[] = [],
     lit: number[] = [];
-  for (let triangleStart = 0; triangleStart < index.length; triangleStart += 3) {
+  for (let triangleStart = 0; triangleStart < indices.length; triangleStart += 3) {
     let averageU = 0,
       averageV = 0;
     for (let corner = 0; corner < 3; corner++) {
-      averageU += uv.getX(index[triangleStart + corner]) / 3;
-      averageV += uv.getY(index[triangleStart + corner]) / 3;
+      averageU += uvs[indices[triangleStart + corner] * 2] / 3;
+      averageV += uvs[indices[triangleStart + corner] * 2 + 1] / 3;
     }
     (averageU >= u0 && averageU <= u1 && averageV >= v0 && averageV <= v1 ? lit : plain).push(
-      index[triangleStart],
-      index[triangleStart + 1],
-      index[triangleStart + 2],
+      indices[triangleStart],
+      indices[triangleStart + 1],
+      indices[triangleStart + 2],
     );
   }
-  const split = geometry.clone();
-  split.setIndex([...plain, ...lit]);
-  split.addGroup(0, plain.length, 0);
-  split.addGroup(plain.length, lit.length, 1);
-  const glow = (material as THREE.MeshStandardMaterial).clone();
-  glow.emissive = new THREE.Color(spec.color);
-  glow.emissiveMap = glow.map;
-  glow.emissiveIntensity = GLOW_INTENSITY;
-  glow.name = 'office-glow-' + model;
-  const batch = { geometry: split, material: [material, glow] };
-  glowing.set(geometry, batch);
-  return batch;
+  const split = meshFromArrays('office-glow-template-' + model, scene, {
+    positions,
+    uvs,
+    normals,
+    indices: [...plain, ...lit],
+  });
+  const glow = material.clone('office-glow-' + model) as PBRMaterial;
+  glow.emissiveColor = linearColor(spec.color).scale(GLOW_INTENSITY);
+  glow.emissiveTexture = material.albedoTexture;
+  const materials = new MultiMaterial('office-' + model, scene);
+  materials.subMaterials.push(material, glow);
+  split.material = materials;
+  split.subMeshes = [];
+  const vertexCount = positions.length / 3;
+  new SubMesh(0, 0, vertexCount, 0, plain.length, split);
+  new SubMesh(1, 0, vertexCount, plain.length, lit.length, split);
+  split.setEnabled(false);
+  glowing.set(template, split);
+  return split;
 }
 
-/** Adds the props to `parent` (one InstancedMesh per model); returns the meshes. */
+/** Adds the props under `parent` (one mesh per model, a thin instance per prop); returns the meshes. */
 export function addOfficeProps(
-  THREE: Three,
+  scene: Scene,
   props: readonly Prop[],
-  parent: THREE.Object3D,
-): THREE.InstancedMesh[] {
+  parent: TransformNode,
+): Mesh[] {
   const parts = new Map(
-    texturedMeshyParts(THREE, DATA).map((resolved) => [resolved.part.part as string, resolved]),
+    texturedMeshyParts(scene, DATA).map((resolved) => [resolved.part.part as string, resolved]),
   );
   const byModel = new Map<string, Prop[]>();
   for (const prop of props) {
@@ -80,28 +101,29 @@ export function addOfficeProps(
     if (!list) byModel.set(prop.model, (list = []));
     list.push(prop);
   }
-  const meshes: THREE.InstancedMesh[] = [];
-  const matrix = new THREE.Matrix4(),
-    rotation = new THREE.Quaternion(),
-    up = new THREE.Vector3(0, 1, 0),
-    one = new THREE.Vector3(1, 1, 1),
-    at = new THREE.Vector3();
+  const meshes: Mesh[] = [];
+  const matrix = new Matrix(),
+    rotation = new Quaternion(),
+    up = new Vector3(0, 1, 0),
+    one = new Vector3(1, 1, 1),
+    position = new Vector3();
   for (const [model, list] of byModel) {
     const part = parts.get(model);
     if (!part) throw new Error('office pack model missing: ' + model);
-    const batch = glowBatch(THREE, model as OfficeModel, part.geometry, part.material);
-    const mesh = new THREE.InstancedMesh(batch.geometry, batch.material, list.length);
-    mesh.name = 'office-prop-' + model;
+    const mesh = instancedCopy(
+      glowTemplate(model as OfficeModel, part),
+      'office-prop-' + model,
+      parent,
+    );
+    const matrices = new Float32Array(list.length * 16);
     list.forEach((prop, propIndex) => {
-      rotation.setFromAxisAngle(up, prop.yaw);
-      mesh.setMatrixAt(propIndex, matrix.compose(at.set(prop.x, prop.y, prop.z), rotation, one));
+      Quaternion.RotationAxisToRef(up, prop.yaw, rotation);
+      Matrix.ComposeToRef(one, rotation, position.set(prop.x, prop.y, prop.z), matrix);
+      matrix.copyToArray(matrices, propIndex * 16);
     });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingBox();
-    mesh.computeBoundingSphere();
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.userData.meshyShared = true;
-    parent.add(mesh);
+    mesh.thinInstanceSetBuffer('matrix', matrices, 16);
+    mesh.thinInstanceRefreshBoundingInfo();
+    castShadow(mesh);
     meshes.push(mesh);
   }
   return meshes;

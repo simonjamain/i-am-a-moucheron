@@ -1,20 +1,35 @@
 // The purgatory's sky (docs/purgatory-scene.md): a blue dome, the cloud the
 // furniture stands on, and a few volumetric clouds drifting around it.
-// - The sky dome is a gradient material (zenith, horizon, haze below), written in TSL.
+// - The sky dome is a gradient shader (zenith, horizon), drawn behind everything.
 // - The ground cloud is a flat walkable top edged with puffs, lit by the
 //   same lighting as every other object.
-// - The sky clouds are raymarched in a TSL fragment shader, each inside its own box:
+// - The sky clouds are raymarched in a GLSL fragment shader, each inside its own box:
 //   noise density, a short march toward the sun, Beer-powder absorption,
 //   two-lobe Henyey-Greenstein phase and a silver lining. They are drawn at
-//   half resolution into their own target (SkyClouds.render), before the
-//   frame, and the dome composites that layer behind everything else: the
-//   clouds never stand in front of the ground cloud or the furniture.
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
-import { cloudNodes } from '../../engine/render/cloud-nodes.ts';
-import { tsl, type Node } from '../../engine/render/gpu-passes.ts';
+//   half resolution into their own target before the frame, and the dome composites
+//   that layer behind everything else: the clouds never stand in front of the ground
+//   cloud or the furniture.
+import { Constants } from '@babylonjs/core/Engines/constants.js';
+import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
+import { Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { Matrix, Quaternion, Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateIcoSphere } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { CLOUD_NOISE, cloudFbm, henyeyGreenstein } from '../../engine/render/cloud-nodes.ts';
+import { glslMaterial, WORLD_VERTEX } from '../../engine/render/shader-materials.ts';
+import { linearColor, litMaterial } from '../../engine/render/materials.ts';
+import { meshFromArrays } from '../../engine/render/geometry.ts';
+import { castShadow } from '../../engine/render/shadows.ts';
+import { nodeData } from '../../engine/render/scene-nodes.ts';
+import { MAP } from '../../common/scale.ts';
+import { SKY_FLOOR } from '../../mechanics/base/sky-passage.rules.ts';
 
-/** Colours of the sky (linear tints are derived by three.js from sRGB). */
+/** Colours of the sky (display colours; the shaders get their linear values). */
 export const SKY_LOOK = Object.freeze({
   zenith: '#2f7fd8',
   horizon: '#a9d6fb',
@@ -25,94 +40,98 @@ export const SKY_LOOK = Object.freeze({
 });
 /** World direction toward the sun (shared by the light and the clouds). */
 export const SUN_DIRECTION = Object.freeze([0.35, 0.8, 0.48]);
+/**
+ * The sky's haze (world distances, src/world/client/world-fog.view.ts): far enough to see Saint
+ * Pierre's cloud from the sky floor (150 m below it) and aircraft around, near enough to melt
+ * what lies far away; everything melts within `depth` below the sky floor.
+ */
+export const SKY_HAZE = Object.freeze({
+  near: MAP.metres(400),
+  far: MAP.metres(2500),
+  floor: SKY_FLOOR,
+  depth: MAP.metres(30),
+});
 
 // ------------------------------------------------------------------ dome
 
 export interface SkyDome {
-  mesh: THREE.Mesh;
-  /** Show this cloud layer (screen-sized, premultiplied) behind the scene. */
-  setClouds(layer: THREE.Texture | null, width: number, height: number): void;
+  mesh: Mesh;
+  /** Show this cloud layer (screen-sized, premultiplied, linear) behind the scene. */
+  setClouds(layer: RenderTargetTexture | null): void;
 }
-/** A sphere drawn behind everything, following the camera (call follow()). */
-export function createSkyDome(THREE: Three, radius: number): SkyDome {
-  const look = SKY_LOOK;
-  const {
-    uniform,
-    texture,
-    vec4,
-    float,
-    positionLocal,
-    screenUV,
-    mix,
-    smoothstep,
-    pow,
-    select,
-    max,
-  } = tsl(THREE);
-  const uniforms = {
-    zenith: uniform(new THREE.Color(look.zenith)),
-    horizon: uniform(new THREE.Color(look.horizon)),
-    sunColor: uniform(new THREE.Color(look.sun)),
-    sunDirection: uniform(new THREE.Vector3(...SUN_DIRECTION).normalize()),
-    hasClouds: uniform(0),
-  };
-  const clouds = texture(new THREE.Texture());
-  const direction = positionLocal.normalize();
-  const up = direction.y;
+const DOME_FRAGMENT = `precision highp float;
+uniform vec3 zenith;
+uniform vec3 horizon;
+uniform vec3 sunColor;
+uniform vec3 sunDirection;
+uniform float hasClouds;
+uniform vec2 screenSize;
+uniform sampler2D clouds;
+uniform vec3 cameraPosition;
+varying vec3 vPositionW;
+void main(void) {
+  vec3 direction = normalize(vPositionW - cameraPosition);
   // Blue all around, below the horizon too (docs/purgatory-sky.md): the sky has no
   // ground, and the office's clouds only show by whitening the view near them.
-  const sky = mix(uniforms.horizon, uniforms.zenith, pow(smoothstep(0, 1, up.abs()), 0.65));
-  const sun = max(direction.dot(uniforms.sunDirection.normalize()), 0);
-  const lit = sky.add(uniforms.sunColor.mul(pow(sun, 900).mul(1.6).add(pow(sun, 12).mul(0.18))));
-  // Cloud layer (premultiplied colour, linear) over the sky.
-  // screenUV and render-target rows both run top to bottom.
-  const layer = clouds.sample(screenUV);
-  const final = select(
-    uniforms.hasClouds.greaterThan(0.5),
-    lit.mul(float(1).sub(layer.a)).add(layer.rgb),
-    lit,
-  );
-  const material = new THREE.NodeMaterial();
-  material.fragmentNode = vec4(final, 1);
-  material.side = THREE.BackSide;
-  material.depthWrite = false;
-  material.fog = false;
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), material);
-  mesh.name = 'purgatoire-ciel';
-  mesh.renderOrder = -10;
-  mesh.frustumCulled = false;
-  mesh.onBeforeRender = (_r, _s, camera) => mesh.position.copy(camera.position);
+  vec3 sky = mix(horizon, zenith, pow(smoothstep(0.0, 1.0, abs(direction.y)), 0.65));
+  float sun = max(dot(direction, normalize(sunDirection)), 0.0);
+  vec3 lit = sky + sunColor * (pow(sun, 900.0) * 1.6 + pow(sun, 12.0) * 0.18);
+  if (hasClouds > 0.5) {
+    vec4 layer = texture2D(clouds, gl_FragCoord.xy / screenSize);
+    lit = lit * (1.0 - layer.a) + layer.rgb;
+  }
+  gl_FragColor = vec4(lit, 1.0);
+  // On the far plane: whatever else is drawn covers it.
+  gl_FragDepth = 1.0;
+}`;
+/** A sphere drawn behind everything, centred on the camera. */
+export function createSkyDome(scene: Scene, radius: number): SkyDome {
+  const look = SKY_LOOK;
+  const mesh = CreateSphere('purgatoire-ciel', { diameter: radius * 2, segments: 16 }, scene);
+  const material = glslMaterial(scene, 'purgatoire-ciel', {
+    vertex: WORLD_VERTEX,
+    fragment: DOME_FRAGMENT,
+    uniforms: [
+      'zenith',
+      'horizon',
+      'sunColor',
+      'sunDirection',
+      'hasClouds',
+      'screenSize',
+      'cameraPosition',
+    ],
+    samplers: ['clouds'],
+    depthWrite: false,
+    doubleSided: true,
+  });
+  material.depthFunction = Constants.LEQUAL;
+  material.setColor3('zenith', linearColor(look.zenith));
+  material.setColor3('horizon', linearColor(look.horizon));
+  material.setColor3('sunColor', linearColor(look.sun));
+  material.setVector3('sunDirection', new Vector3(...SUN_DIRECTION).normalize());
+  material.setFloat('hasClouds', 0);
+  mesh.material = material;
+  mesh.alwaysSelectAsActiveMesh = true;
+  nodeData(mesh).projectileSolid = false;
+  const engine = scene.getEngine(),
+    screenSize = new Vector2();
+  // Before the frame's meshes are placed, so the dome never lags the camera.
+  const follow = scene.onBeforeRenderObservable.add(() => {
+    const camera = scene.activeCamera;
+    if (camera) mesh.position.copyFrom(camera.globalPosition);
+    material.setVector2(
+      'screenSize',
+      screenSize.set(engine.getRenderWidth(), engine.getRenderHeight()),
+    );
+  });
+  mesh.onDisposeObservable.add(() => scene.onBeforeRenderObservable.remove(follow));
   return {
     mesh,
-    setClouds(layer, _width, _height) {
-      if (layer) clouds.value = layer;
-      uniforms.hasClouds.value = layer ? 1 : 0;
+    setClouds(layer) {
+      if (layer) material.setTexture('clouds', layer);
+      material.setFloat('hasClouds', layer ? 1 : 0);
     },
   };
-}
-
-/**
- * The sky's haze as a fog node (WebGPU): things melt into the sky's own colour in
- * their direction (the dome's gradient), with distance (`near` to `far`) and below
- * the sky floor (`floor`, over `depth`): what lies under the office's clouds never
- * shows from the sky, which stays blue all around.
- */
-export function createSkyFog(
-  THREE: Three,
-  near: number,
-  far: number,
-  floor: number,
-  depth: number,
-) {
-  const { uniform, positionWorld, cameraPosition, mix, smoothstep, pow, max, fog } = tsl(THREE);
-  const zenith = uniform(new THREE.Color(SKY_LOOK.zenith)),
-    horizon = uniform(new THREE.Color(SKY_LOOK.horizon));
-  const ray = positionWorld.sub(cameraPosition);
-  const up = ray.normalize().y;
-  const color = mix(horizon, zenith, pow(smoothstep(0, 1, up.abs()), 0.65));
-  const range = smoothstep(near, far, ray.length());
-  const under = smoothstep(floor, floor - depth, positionWorld.y);
-  return fog(color, max(range, under));
 }
 
 // ------------------------------------------------------------ ground cloud
@@ -231,64 +250,69 @@ export function cloudHeight(x: number, z: number, hall: CloudFloorSpec): number 
  * lumpy around it, with a soft white-to-blue mottling, edged with puffs.
  */
 export function createCloudFloor(
-  THREE: Three,
+  scene: Scene,
   spec: CloudFloorSpec,
   hall: CloudFloorSpec,
-): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'purgatoire-nuage';
-  const material = new THREE.MeshStandardMaterial({ color: SKY_LOOK.cloud, roughness: 1 });
+): TransformNode {
+  const group = new TransformNode('purgatoire-nuage', scene);
+  const material = litMaterial(scene, 'purgatoire-nuage', { color: SKY_LOOK.cloud, roughness: 1 });
   const width = spec.maxX - spec.minX,
     depth = spec.maxZ - spec.minZ;
-  const grid = new THREE.PlaneGeometry(width, depth, Math.ceil(width), Math.ceil(depth));
-  grid.rotateX(-Math.PI / 2);
-  grid.translate((spec.minX + spec.maxX) / 2, 0, (spec.minZ + spec.maxZ) / 2);
-  const position = grid.getAttribute('position');
-  const colors = new Float32Array(position.count * 3);
-  const white = new THREE.Color(SKY_LOOK.cloud),
-    blue = new THREE.Color(SKY_LOOK.shade),
-    colour = new THREE.Color();
-  for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++) {
-    const x = position.getX(vertexIndex),
-      z = position.getZ(vertexIndex);
-    position.setY(vertexIndex, cloudHeight(x, z, hall) - 0.02);
-    const mottle = noise2(x * 0.18 + 40, z * 0.18) * 0.6 + noise2(x * 0.6, z * 0.6 + 9) * 0.4;
-    const blend = Math.min(1, Math.max(0, (mottle - 0.3) / 0.5));
-    colour.copy(white).lerp(blue, blend * blend * (3 - 2 * blend) * 0.7);
-    colour.toArray(colors, vertexIndex * 3);
-  }
-  grid.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  grid.computeVertexNormals();
-  const topMaterial = material.clone();
-  topMaterial.color.set('#ffffff');
-  topMaterial.vertexColors = true;
-  const top = new THREE.Mesh(grid, topMaterial);
-  top.name = 'purgatoire-nuage-sol';
-  top.receiveShadow = true;
-  group.add(top);
+  const columns = Math.ceil(width),
+    rows = Math.ceil(depth);
+  const positions: number[] = [],
+    colors: number[] = [],
+    indices: number[] = [];
+  const white = linearColor(SKY_LOOK.cloud),
+    blue = linearColor(SKY_LOOK.shade);
+  for (let row = 0; row <= rows; row++)
+    for (let column = 0; column <= columns; column++) {
+      const x = spec.minX + (column / columns) * width,
+        z = spec.minZ + (row / rows) * depth;
+      positions.push(x, cloudHeight(x, z, hall) - 0.02, z);
+      const mottle = noise2(x * 0.18 + 40, z * 0.18) * 0.6 + noise2(x * 0.6, z * 0.6 + 9) * 0.4;
+      const blend = Math.min(1, Math.max(0, (mottle - 0.3) / 0.5));
+      const colour = white.add(blue.subtract(white).scale(blend * blend * (3 - 2 * blend) * 0.7));
+      colors.push(colour.r, colour.g, colour.b, 1);
+      if (row < rows && column < columns) {
+        const corner = row * (columns + 1) + column,
+          below = corner + columns + 1;
+        // Counter-clockwise seen from above (+Y).
+        indices.push(corner, below, corner + 1, corner + 1, below, below + 1);
+      }
+    }
+  const top = meshFromArrays('purgatoire-nuage-sol', scene, { positions, colors, indices });
+  const topMaterial = litMaterial(scene, 'purgatoire-nuage-sol', { roughness: 1 });
+  top.material = topMaterial;
+  top.parent = group;
+  castShadow(top, false, true);
   const puffs = cloudPuffs(spec);
-  const ball = new THREE.IcosahedronGeometry(1, 1);
-  const mesh = new THREE.InstancedMesh(ball, material, puffs.length);
-  mesh.name = 'purgatoire-nuage-boules';
-  const matrix = new THREE.Matrix4(),
-    rotation = new THREE.Quaternion(),
-    puffPosition = new THREE.Vector3(),
-    scale = new THREE.Vector3();
+  const balls = CreateIcoSphere(
+    'purgatoire-nuage-boules',
+    { radius: 1, subdivisions: 2, flat: false },
+    scene,
+  );
+  balls.material = material;
+  balls.parent = group;
+  const matrices = new Float32Array(puffs.length * 16);
+  const matrix = new Matrix(),
+    rotation = new Quaternion(),
+    up = new Vector3(0, 1, 0),
+    puffPosition = new Vector3(),
+    scale = new Vector3();
   puffs.forEach((puff, puffIndex) => {
-    rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), seeded(puffIndex + 50) * Math.PI);
-    mesh.setMatrixAt(
-      puffIndex,
-      matrix.compose(
-        puffPosition.set(puff.x, puff.y, puff.z),
-        rotation,
-        scale.set(puff.radius, puff.radius * puff.squash, puff.radius),
-      ),
+    Quaternion.RotationAxisToRef(up, seeded(puffIndex + 50) * Math.PI, rotation);
+    Matrix.ComposeToRef(
+      scale.set(puff.radius, puff.radius * puff.squash, puff.radius),
+      rotation,
+      puffPosition.set(puff.x, puff.y, puff.z),
+      matrix,
     );
+    matrix.copyToArray(matrices, puffIndex * 16);
   });
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.computeBoundingSphere();
-  mesh.receiveShadow = true;
-  group.add(mesh);
+  balls.thinInstanceSetBuffer('matrix', matrices, 16);
+  balls.thinInstanceRefreshBoundingInfo();
+  castShadow(balls, false, true);
   return group;
 }
 
@@ -315,191 +339,184 @@ export const SKY_CLOUDS: readonly SkyCloudSpec[] = Object.freeze([
 ]);
 /** Resolution of the cloud layer, per screen axis. */
 export const CLOUD_LAYER_SCALE = 0.5;
+/** Only the cloud layer draws the cloud boxes (the cameras' masks leave this bit out). */
+const CLOUD_LAYER_MASK = 0x10000000;
 export interface SkyClouds {
-  group: THREE.Group;
+  group: TransformNode;
+  /** The half-resolution layer the clouds are drawn into before each frame, while shown. */
+  layer: RenderTargetTexture;
   update(time: number): void;
-  /**
-   * Draw the clouds seen by `camera` into the half-resolution layer (call it
-   * before the frame); returns the layer and the drawing buffer size.
-   */
-  render(
-    renderer: THREE.WebGPURenderer,
-    camera: THREE.Camera,
-  ): { texture: THREE.Texture; width: number; height: number };
+  /** Draws the layer before each frame (true) or stops (false). */
+  setShown(shown: boolean): void;
 }
-/**
- * Raymarched cumulus filling one box: the TSL fragment shader of a cloud with these
- * (shared and per-cloud) uniform nodes. The box is drawn from the inside (back faces).
- */
-function cloudMaterial(
-  THREE: Three,
-  shared: Record<'time' | 'sunColor' | 'shade' | 'tint', Node>,
-  seed: number,
-  sunLocal: THREE.Vector3,
-): THREE.NodeMaterial {
-  const {
-    Fn,
-    If,
-    Break,
-    Discard,
-    Loop,
-    uniform,
-    vec3,
-    vec4,
-    float,
-    positionLocal,
-    cameraPosition,
-    modelWorldMatrixInverse,
-    screenCoordinate,
-    smoothstep,
-    mix,
-    max,
-    min,
-    exp,
-    pow,
-  } = tsl(THREE);
-  const { hash3, fbm, henyeyGreenstein } = cloudNodes(THREE);
-  const sunDirection = uniform(sunLocal);
-  const density = uniform(1.6);
-  const fade = uniform(1);
-  // Cumulus: a dome with a flatter base, eroded by noise.
-  const cloud = (point: Node, octaves: number): Node => {
-    const body = float(1).sub(point.mul(vec3(2, 2.4, 2)).length());
-    const base = smoothstep(-0.42, -0.22, point.y);
-    const noisePoint = point
-      .mul(3.2)
-      .add(vec3(seed * 7, 0, seed * 3))
-      .add(vec3(shared.time.mul(0.02), 0, shared.time.mul(0.012)));
-    const cloudDensity = body.add(fbm(noisePoint, octaves).sub(0.5).mul(0.9));
-    return cloudDensity.mul(base).mul(density).clamp(0, 1);
-  };
-  const STEPS = 22;
-  const march = Fn(() => {
-    // Ray in the box's frame (unit cube, centred).
-    const origin = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
-    const rayDirection = positionLocal.sub(origin).normalize();
-    const inverseDirection = vec3(1).div(rayDirection);
-    const toMinimum = vec3(-0.5).sub(origin).mul(inverseDirection),
-      toMaximum = vec3(0.5).sub(origin).mul(inverseDirection);
-    const nearCorner = min(toMinimum, toMaximum),
-      farCorner = max(toMinimum, toMaximum);
-    const near = max(max(max(nearCorner.x, nearCorner.y), nearCorner.z), 0).toVar();
-    const far = min(min(farCorner.x, farCorner.y), farCorner.z);
-    const stepLength = far.sub(near).div(STEPS);
-    const distance = near
-      .add(stepLength.mul(hash3(vec3(screenCoordinate.xy, shared.time))))
-      .toVar();
-    const toSun = sunDirection.normalize();
-    const sunCosine = rayDirection.dot(toSun);
-    const phase = henyeyGreenstein(sunCosine, 0.55)
-      .mul(0.7)
-      .add(henyeyGreenstein(sunCosine, -0.3).mul(0.3));
-    const color = vec3(0).toVar();
-    const alpha = float(0).toVar();
-    Loop(STEPS, () => {
-      If(alpha.greaterThan(0.97).or(distance.greaterThan(far)), () => {
-        Break();
-      });
-      const samplePoint = origin.add(rayDirection.mul(distance));
-      const sampleDensity = cloud(samplePoint, 3);
-      If(sampleDensity.greaterThan(0.01), () => {
-        const toward = cloud(samplePoint.add(toSun.mul(0.12)), 2)
-          .add(cloud(samplePoint.add(toSun.mul(0.24)), 2))
-          .mul(1.5);
-        const beer = exp(toward.mul(-2.4));
-        const powder = float(1).sub(exp(sampleDensity.mul(-6)));
-        const light = beer.mul(mix(1, powder, 0.5));
-        const sampleColour = mix(shared.shade, shared.tint, light)
-          .add(shared.sunColor.mul(phase).mul(light).mul(1.3))
-          // Silver lining on thin edges facing the sun.
-          .add(
-            shared.sunColor
-              .mul(pow(max(sunCosine, 0), 6))
-              .mul(float(1).sub(sampleDensity))
-              .mul(0.6),
-          );
-        const stepOpacity = float(1).sub(exp(sampleDensity.mul(stepLength).mul(-22)));
-        color.addAssign(sampleColour.mul(stepOpacity).mul(float(1).sub(alpha)));
-        alpha.addAssign(stepOpacity.mul(float(1).sub(alpha)));
-      });
-      distance.addAssign(stepLength);
-    });
-    If(alpha.lessThan(0.004), () => {
-      Discard();
-    });
-    return vec4(color.div(max(alpha, 1e-4)), alpha.mul(fade));
+
+const STEPS = 22;
+// Cumulus: a dome with a flatter base, eroded by noise.
+const cloudDensity = (octaves: number) => `float cloudDensity${octaves}(vec3 point) {
+  float body = 1.0 - length(point * vec3(2.0, 2.4, 2.0));
+  float base = smoothstep(-0.42, -0.22, point.y);
+  vec3 noisePoint = point * 3.2 + vec3(seed * 7.0, 0.0, seed * 3.0) + vec3(time * 0.02, 0.0, time * 0.012);
+  float density = body + (${cloudFbm('noisePoint', octaves)} - 0.5) * 0.9;
+  return clamp(density * base * densityScale, 0.0, 1.0);
+}`;
+const CLOUD_VERTEX = `precision highp float;
+attribute vec3 position;
+uniform mat4 world;
+uniform mat4 viewProjection;
+varying vec3 vLocal;
+#include<logDepthDeclaration>
+void main(void) {
+  vLocal = position;
+  gl_Position = viewProjection * world * vec4(position, 1.0);
+  #include<logDepthVertex>
+}`;
+const CLOUD_FRAGMENT = `precision highp float;
+uniform float time;
+uniform float seed;
+uniform float densityScale;
+uniform float fade;
+uniform vec3 sunColor;
+uniform vec3 shade;
+uniform vec3 tint;
+uniform vec3 sunDirection;
+uniform vec3 cameraLocal;
+varying vec3 vLocal;
+${CLOUD_NOISE}
+${cloudDensity(3)}
+${cloudDensity(2)}
+void main(void) {
+  // Ray in the box's frame (unit cube, centred).
+  vec3 origin = cameraLocal;
+  vec3 rayDirection = normalize(vLocal - origin);
+  vec3 inverseDirection = 1.0 / rayDirection;
+  vec3 toMinimum = (vec3(-0.5) - origin) * inverseDirection;
+  vec3 toMaximum = (vec3(0.5) - origin) * inverseDirection;
+  vec3 nearCorner = min(toMinimum, toMaximum), farCorner = max(toMinimum, toMaximum);
+  float near = max(max(max(nearCorner.x, nearCorner.y), nearCorner.z), 0.0);
+  float far = min(min(farCorner.x, farCorner.y), farCorner.z);
+  float stepLength = (far - near) / ${STEPS}.0;
+  float distance = near + stepLength * cloudHash3(vec3(gl_FragCoord.xy, time));
+  vec3 toSun = normalize(sunDirection);
+  float sunCosine = dot(rayDirection, toSun);
+  float phase = ${henyeyGreenstein('sunCosine', 0.55)} * 0.7 + ${henyeyGreenstein('sunCosine', -0.3)} * 0.3;
+  vec3 color = vec3(0.0);
+  float alpha = 0.0;
+  for (int step = 0; step < ${STEPS}; step++) {
+    if (alpha > 0.97 || distance > far) break;
+    vec3 samplePoint = origin + rayDirection * distance;
+    float sampleDensity = cloudDensity3(samplePoint);
+    if (sampleDensity > 0.01) {
+      float toward = (cloudDensity2(samplePoint + toSun * 0.12) + cloudDensity2(samplePoint + toSun * 0.24)) * 1.5;
+      float beer = exp(toward * -2.4);
+      float powder = 1.0 - exp(sampleDensity * -6.0);
+      float light = beer * mix(1.0, powder, 0.5);
+      vec3 sampleColour = mix(shade, tint, light) + sunColor * phase * light * 1.3
+        // Silver lining on thin edges facing the sun.
+        + sunColor * pow(max(sunCosine, 0.0), 6.0) * (1.0 - sampleDensity) * 0.6;
+      float stepOpacity = 1.0 - exp(sampleDensity * stepLength * -22.0);
+      color += sampleColour * stepOpacity * (1.0 - alpha);
+      alpha += stepOpacity * (1.0 - alpha);
+    }
+    distance += stepLength;
+  }
+  if (alpha < 0.004) discard;
+  // Premultiplied: the layer composites as colour + sky × (1 - alpha).
+  gl_FragColor = vec4(color, alpha) * fade;
+  #include<logDepthFragment>
+}`;
+
+/** Raymarched cumulus filling one box, drawn from the inside (its back faces). */
+function cloudMaterial(scene: Scene, seed: number, sunLocal: Vector3): ShaderMaterial {
+  const material = glslMaterial(scene, 'purgatoire-nuage-ciel', {
+    vertex: CLOUD_VERTEX,
+    fragment: CLOUD_FRAGMENT,
+    attributes: ['position'],
+    uniforms: [
+      'time',
+      'seed',
+      'densityScale',
+      'fade',
+      'sunColor',
+      'shade',
+      'tint',
+      'sunDirection',
+      'cameraLocal',
+    ],
+    transparent: true,
+    depthWrite: false,
   });
-  const material = new THREE.NodeMaterial();
-  material.fragmentNode = march();
-  material.transparent = true;
-  material.depthWrite = false;
-  material.side = THREE.BackSide;
-  material.fog = false;
+  material.alphaMode = Constants.ALPHA_PREMULTIPLIED_PORTERDUFF;
+  material.cullBackFaces = false;
+  material.setFloat('seed', seed);
+  material.setFloat('densityScale', 1.6);
+  material.setFloat('fade', 1);
+  material.setFloat('time', 0);
+  material.setColor3('sunColor', linearColor(SKY_LOOK.sun));
+  material.setColor3('shade', linearColor(SKY_LOOK.shade));
+  material.setColor3('tint', linearColor(SKY_LOOK.cloud));
+  material.setVector3('sunDirection', sunLocal);
   return material;
 }
 
-/** Raymarched clouds, one box each (drawn after the opaque scene). */
+/** Raymarched clouds, one box each, drawn into their own half-resolution layer. */
 export function createSkyClouds(
-  THREE: Three,
+  scene: Scene,
   specs: readonly SkyCloudSpec[] = SKY_CLOUDS,
 ): SkyClouds {
-  const group = new THREE.Group();
-  group.name = 'purgatoire-nuages-ciel';
-  const layerScene = new THREE.Scene();
-  layerScene.add(group);
-  let target: THREE.RenderTarget | null = null;
-  const size = new THREE.Vector2(),
-    clear = new THREE.Color();
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  const sun = new THREE.Vector3(...SUN_DIRECTION).normalize();
-  const { uniform } = tsl(THREE);
-  const shared = {
-    time: uniform(0),
-    sunColor: uniform(new THREE.Color(SKY_LOOK.sun)),
-    shade: uniform(new THREE.Color(SKY_LOOK.shade)),
-    tint: uniform(new THREE.Color(SKY_LOOK.cloud)),
-  };
-  specs.forEach((spec, specIndex) => {
+  const group = new TransformNode('purgatoire-nuages-ciel', scene);
+  const sun = new Vector3(...SUN_DIRECTION).normalize();
+  const template = CreateBox('purgatoire-nuage-ciel', { size: 1 }, scene);
+  template.setEnabled(false);
+  const boxes = specs.map((spec, specIndex) => {
     // The box is only scaled: the sun direction in its frame.
     const material = cloudMaterial(
-      THREE,
-      shared,
+      scene,
       specIndex * 1.37 + 0.5,
-      new THREE.Vector3(sun.x * spec.width, sun.y * spec.height, sun.z * spec.depth).normalize(),
+      new Vector3(sun.x * spec.width, sun.y * spec.height, sun.z * spec.depth).normalize(),
     );
-    const mesh = new THREE.Mesh(box, material);
-    mesh.name = 'purgatoire-nuage-ciel-' + specIndex;
+    const mesh = template.clone('purgatoire-nuage-ciel-' + specIndex, group, true, false);
+    mesh.setEnabled(true);
+    mesh.material = material;
     mesh.position.set(spec.x, spec.y, spec.z);
-    mesh.scale.set(spec.width, spec.height, spec.depth);
-    mesh.userData.base = mesh.position.clone();
-    mesh.renderOrder = -5;
-    group.add(mesh);
+    mesh.scaling.set(spec.width, spec.height, spec.depth);
+    mesh.layerMask = CLOUD_LAYER_MASK;
+    mesh.alwaysSelectAsActiveMesh = true;
+    return { mesh, material, base: mesh.position.clone() };
+  });
+  const layer = new RenderTargetTexture(
+    'purgatoire-nuages-calque',
+    { ratio: CLOUD_LAYER_SCALE },
+    scene,
+    { type: Constants.TEXTURETYPE_HALF_FLOAT, generateMipMaps: false },
+  );
+  layer.renderList = boxes.map((box) => box.mesh);
+  layer.clearColor = new Color4(0, 0, 0, 0);
+  layer.wrapU = layer.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
+  const inverse = new Matrix(),
+    eye = new Vector3();
+  layer.onBeforeRenderObservable.add(() => {
+    const camera = scene.activeCamera;
+    if (!camera) return;
+    for (const box of boxes) {
+      box.mesh.computeWorldMatrix(true).invertToRef(inverse);
+      Vector3.TransformCoordinatesToRef(camera.globalPosition, inverse, eye);
+      box.material.setVector3('cameraLocal', eye);
+    }
   });
   return {
     group,
+    layer,
     update(time) {
-      shared.time.value = time;
-      group.children.forEach((mesh, layerIndex) => {
-        const base = mesh.userData.base as THREE.Vector3;
-        mesh.position.x = base.x + Math.sin(time * 0.02 + layerIndex) * 4;
+      boxes.forEach((box, boxIndex) => {
+        box.material.setFloat('time', time);
+        box.mesh.position.x = box.base.x + Math.sin(time * 0.02 + boxIndex) * 4;
       });
     },
-    render(renderer, camera) {
-      renderer.getDrawingBufferSize(size);
-      const width = Math.max(1, Math.round(size.x * CLOUD_LAYER_SCALE)),
-        height = Math.max(1, Math.round(size.y * CLOUD_LAYER_SCALE));
-      if (!target) target = new THREE.RenderTarget(width, height, { type: THREE.HalfFloatType });
-      else if (target.width !== width || target.height !== height) target.setSize(width, height);
-      const previous = renderer.getRenderTarget(),
-        alpha = renderer.getClearAlpha();
-      renderer.getClearColor(clear);
-      renderer.setRenderTarget(target);
-      renderer.setClearColor(0x000000, 0);
-      renderer.clear(true, true, false);
-      renderer.render(layerScene, camera);
-      renderer.setRenderTarget(previous);
-      renderer.setClearColor(clear, alpha);
-      return { texture: target.texture, width: size.x, height: size.y };
+    setShown(shown) {
+      const targets = scene.customRenderTargets;
+      const index = targets.indexOf(layer);
+      if (shown && index < 0) targets.push(layer);
+      if (!shown && index >= 0) targets.splice(index, 1);
     },
   };
 }

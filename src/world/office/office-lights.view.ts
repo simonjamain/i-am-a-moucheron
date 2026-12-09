@@ -2,15 +2,25 @@
 // the sky and sun shared by every layout. See docs/office-lighting.md.
 //
 // A layout with lamps is lit by them: each fan throws a soft cone of warm light
-// downward whose shadows (furniture, walls) are rendered once, when the room is
-// built (`bakeOfficeShadows`), then frozen. The sun then only falls from above,
-// for the moving things: once the room is baked, the furniture no longer casts
-// into its shadow map, which keeps the landing shadows of aircraft and insects.
-// A layout without lamps keeps the legacy slanted sun on everything.
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+// downward whose shadows (furniture, walls) are drawn once, on the first frame where the
+// room is ready, then frozen. The sun then only falls from above, for the moving things:
+// the furniture does not cast into its shadow map, which keeps the landing shadows of
+// aircraft and insects. A layout without lamps keeps the legacy slanted sun on everything.
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+import { Light } from '@babylonjs/core/Lights/light.js';
+import { PointLight } from '@babylonjs/core/Lights/pointLight.js';
+import { SpotLight } from '@babylonjs/core/Lights/spotLight.js';
+import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
+import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { type Prop } from './office-props.rules.ts';
 import { applyShadowPreset } from '../../engine/render/shadow-settings.ts';
+import { linearColor } from '../../engine/render/materials.ts';
+import { castsShadow, shadowMap, stopCasting } from '../../engine/render/shadows.ts';
 
 export const LAMP_LOOK = Object.freeze({
   /** Lit ceiling fan: warm cone from its globe. */
@@ -22,13 +32,16 @@ export const LAMP_LOOK = Object.freeze({
     /** Height of the globe below the hanging point (metres). */
     globe: 0.45,
     shadowMap: 1024,
-    blur: 4,
-    bias: -0.0015,
+    /** Depth offset against self-shadowing (Babylon's, positive). */
+    bias: 0.0015,
   }),
   /** Desk lamp: small warm light under its shade, no shadow. */
   desk: Object.freeze({ color: '#ffc27a', power: 0.8, head: [0, 0.31, -0.25] as const }),
-  /** Sky and sun of a lamp-lit room: dim sky, sun from above for movers only. */
-  sky: Object.freeze({ color: '#f3efe2', ground: '#6b6a5a', intensity: 0.75 }),
+  /**
+   * Sky and sun of a lamp-lit room: dim sky, sun from above for movers only. Babylon's
+   * hemispheric light lights π times more than three.js's did: the sky's 0.75 becomes 0.75 / π.
+   */
+  sky: Object.freeze({ color: '#f3efe2', ground: '#6b6a5a', intensity: 0.75 / Math.PI }),
   sun: Object.freeze({ color: '#e6ecfb', intensity: 1.6, position: [0.6, 8, -1.6] as const }),
   /** Legacy sky and slanted sun, for layouts without lamps. */
   legacySky: Object.freeze({ color: '#eff3dd', ground: '#50634e' }),
@@ -65,118 +78,85 @@ export function officeLamps(props: readonly Prop[]): Lamp[] {
   return lamps;
 }
 
-/** Adds the lamps' lights to `parent`; returns the shadow-casting cones. */
-export function addOfficeLights(
-  THREE: Three,
-  lamps: readonly Lamp[],
-  parent: THREE.Object3D,
-): THREE.SpotLight[] {
-  const cones: THREE.SpotLight[] = [];
+/**
+ * Adds the lamps' lights under `room`. The fans' cones draw the room's casting meshes once, then
+ * keep that picture; the room then stops casting into the sun's map.
+ */
+export function addOfficeLights(scene: Scene, lamps: readonly Lamp[], room: TransformNode): void {
   const { fan, desk } = LAMP_LOOK;
+  const roomCasters = new Set<AbstractMesh>(room.getChildMeshes(false).filter(castsShadow));
+  let cones = 0;
   for (const lamp of lamps) {
     if (lamp.kind === 'desk') {
-      const bulb = new THREE.PointLight(desk.color, desk.power, 0, 2);
-      bulb.position.set(lamp.x, lamp.y, lamp.z);
-      parent.add(bulb);
+      const bulb = new PointLight('desk-lamp', new Vector3(lamp.x, lamp.y, lamp.z), scene);
+      bulb.diffuse = linearColor(desk.color);
+      bulb.intensity = desk.power;
+      bulb.parent = room;
       continue;
     }
-    const cone = new THREE.SpotLight(fan.color, fan.cone, 0, fan.angle, fan.penumbra, 2);
-    cone.name = 'lamp-cone';
-    cone.position.set(lamp.x, lamp.y, lamp.z);
-    cone.target.position.set(lamp.x, 0, lamp.z);
-    cone.castShadow = true;
-    cone.shadow.mapSize.set(fan.shadowMap, fan.shadowMap);
-    cone.shadow.radius = fan.blur;
-    cone.shadow.bias = fan.bias;
-    cone.shadow.camera.near = 0.05;
-    // Rendered once (bakeOfficeShadows, or the first frame), never again.
-    cone.shadow.autoUpdate = false;
-    cone.shadow.needsUpdate = true;
-    parent.add(cone, cone.target);
-    cones.push(cone);
+    const cone = new SpotLight(
+      'lamp-cone',
+      new Vector3(lamp.x, lamp.y, lamp.z),
+      new Vector3(0, -1, 0),
+      // Babylon's angles are the cone's full aperture; the edge fades over the penumbra.
+      fan.angle * 2,
+      1,
+      scene,
+    );
+    cone.innerAngle = fan.angle * 2 * (1 - fan.penumbra);
+    // Smooth edge and inverse-square fall-off, with no range.
+    cone.falloffType = Light.FALLOFF_GLTF;
+    cone.diffuse = linearColor(fan.color);
+    cone.intensity = fan.cone;
+    cone.shadowMinZ = 0.05;
+    cone.parent = room;
+    const shadows = shadowMap(cone, { size: fan.shadowMap, bias: fan.bias });
+    const picture = shadows.getShadowMap()!;
+    picture.renderListPredicate = (mesh) => roomCasters.has(mesh);
+    // Drawn once all the room is ready, never again.
+    picture.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    cones++;
   }
-  return cones;
+  if (cones) stopCasting(room);
 }
 
 /**
  * Sky and sun for the room (they belong to the scene): dim sky and sun from
  * above when the room has lamps, otherwise the legacy slanted sun.
  */
-export function lightRoom(THREE: Three, scene: THREE.Scene, lit: boolean): void {
-  let sky = scene.children.find((child) => (child as THREE.HemisphereLight).isHemisphereLight) as
-    THREE.HemisphereLight | undefined;
-  let sun = scene.children.find((child) => (child as THREE.DirectionalLight).isDirectionalLight) as
-    THREE.DirectionalLight | undefined;
+export function lightRoom(scene: Scene, lit: boolean): void {
+  let sky = scene.lights.find(
+    (light): light is HemisphericLight => light instanceof HemisphericLight,
+  );
+  let sun = scene.lights.find(
+    (light): light is DirectionalLight => light instanceof DirectionalLight,
+  );
   if (!sky || !sun) {
-    sky = new THREE.HemisphereLight();
-    sun = new THREE.DirectionalLight();
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, {
-      left: -5,
-      right: 5,
-      top: 5,
-      bottom: -5,
-      near: 0.01,
-      far: 15,
-    });
-    sun.shadow.bias = -0.00001;
-    scene.add(sky, sun);
+    sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
+    sun = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
+    // A fixed 10 m square around the room's centre, 15 m deep.
+    sun.autoUpdateExtends = false;
+    sun.autoCalcShadowZBounds = false;
+    sun.orthoLeft = -5;
+    sun.orthoRight = 5;
+    sun.orthoTop = 5;
+    sun.orthoBottom = -5;
+    sun.shadowMinZ = 0.01;
+    sun.shadowMaxZ = 15;
+    shadowMap(sun, { size: 2048, bias: 0.00001 });
   }
-  applyShadowPreset(THREE, null, scene);
+  applyShadowPreset(scene, sun.getShadowGenerator() as ShadowGenerator | null);
   const look = LAMP_LOOK;
+  const [skyColor, groundColor, sunColor, position] = lit
+    ? [look.sky.color, look.sky.ground, look.sun.color, look.sun.position]
+    : [look.legacySky.color, look.legacySky.ground, look.legacySun.color, look.legacySun.position];
+  sky.diffuse = linearColor(skyColor);
+  sky.groundColor = linearColor(groundColor);
+  sun.diffuse = linearColor(sunColor);
+  sun.position = new Vector3(...position);
+  sun.direction = sun.position.scale(-1).normalize();
   if (lit) {
-    sky.color.set(look.sky.color);
-    sky.groundColor.set(look.sky.ground);
-    sky.intensity = look.sky.intensity;
-    sun.color.set(look.sun.color);
+    sky.intensity = look.sky.intensity / Math.PI;
     sun.intensity = look.sun.intensity;
-    sun.position.set(...look.sun.position);
-  } else {
-    sky.color.set(look.legacySky.color);
-    sky.groundColor.set(look.legacySky.ground);
-    sun.color.set(look.legacySun.color);
-    sun.position.set(...look.legacySun.position);
   }
-  sun.shadow.camera.far = 15;
-  sun.shadow.camera.updateProjectionMatrix();
-}
-
-/**
- * Renders the lamps' shadow maps once, with the room alone (no aircraft or
- * insect in them), then stops the room from casting into the sun's map, which
- * keeps only the moving things. Returns false when there is nothing to bake.
- */
-export function bakeOfficeShadows(
-  THREE: Three,
-  renderer: THREE.WebGPURenderer | null | undefined,
-  root: THREE.Object3D,
-): boolean {
-  const cones: THREE.SpotLight[] = [];
-  root.traverse((part) => {
-    if ((part as THREE.SpotLight).isSpotLight && part.castShadow)
-      cones.push(part as THREE.SpotLight);
-  });
-  if (!cones.length || !(renderer as { isWebGPURenderer?: boolean } | null)?.isWebGPURenderer)
-    return false;
-  if (!renderer) return false;
-  const parent = root.parent;
-  const stage = new THREE.Scene();
-  stage.add(root);
-  const target = new THREE.RenderTarget(1, 1);
-  const previous = renderer.getRenderTarget();
-  // One update now, then never again: the lamps' maps keep the room as it is.
-  for (const cone of cones) {
-    cone.shadow.autoUpdate = false;
-    cone.shadow.needsUpdate = true;
-  }
-  renderer.setRenderTarget(target);
-  renderer.render(stage, new THREE.PerspectiveCamera());
-  renderer.setRenderTarget(previous);
-  target.dispose();
-  if (parent) parent.add(root);
-  root.traverse((part) => {
-    if ((part as THREE.Mesh).isMesh) part.castShadow = false;
-  });
-  return true;
 }

@@ -8,7 +8,7 @@ import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { Vec3Like } from '../../common/types.ts';
-import { meshFromArrays } from '../../engine/render/geometry.ts';
+import { instancedCopy, meshFromArrays } from '../../engine/render/geometry.ts';
 import { type ColorValue, unlitMaterial } from '../../engine/render/materials.ts';
 import { nodeData } from '../../engine/render/scene-nodes.ts';
 
@@ -236,8 +236,7 @@ export class PheromoneTrails {
         draft ? 0.75 : 0.72,
       );
       const count = Math.min(TRAIL.maxChevrons, Math.ceil(total / TRAIL.spacing) + 1);
-      const chevrons = this.chevron.clone('pheromone-chevrons', null, true, false);
-      chevrons.setEnabled(true);
+      const chevrons = instancedCopy(this.chevron, 'pheromone-chevrons');
       chevrons.material = unlitMaterial(this.scene, 'pheromone-chevrons', {
         color: draft ? TRAIL.color : '#fff4d6',
         opacity: 0.9,

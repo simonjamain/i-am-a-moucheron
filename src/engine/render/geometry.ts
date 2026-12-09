@@ -4,6 +4,7 @@
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { Material } from '@babylonjs/core/Materials/material.js';
+import type { Node } from '@babylonjs/core/node.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
 /** Vertex arrays: xyz positions, optional triangle indices (else consecutive triples), uv, xyz normals, rgba colours. */
@@ -38,7 +39,10 @@ export function vertexDataOf(arrays: VertexArrays, flat = false): VertexData {
  * Smooth normals: at each vertex, the sum of its triangles' normals weighted by their areas
  * (triangles counter-clockwise from the front).
  */
-export function vertexNormals(positions: ArrayLike<number>, indices: ArrayLike<number>): Float32Array {
+export function vertexNormals(
+  positions: ArrayLike<number>,
+  indices: ArrayLike<number>,
+): Float32Array {
   const normals = new Float32Array(positions.length);
   for (let face = 0; face < indices.length; face += 3) {
     const first = indices[face] * 3,
@@ -128,4 +132,41 @@ export function facingPlane(name: string, scene: Scene, width: number, height: n
     normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
     indices: [0, 1, 2, 0, 2, 3],
   });
+}
+
+/** A flat ring on the ground plane (y = 0) between two radii, facing up. */
+export function groundRing(
+  name: string,
+  scene: Scene,
+  innerRadius: number,
+  outerRadius: number,
+  segments: number,
+): Mesh {
+  const positions: number[] = [],
+    normals: number[] = [],
+    indices: number[] = [];
+  for (let segment = 0; segment <= segments; segment++) {
+    const angle = (segment / segments) * Math.PI * 2;
+    const cosine = Math.cos(angle),
+      sine = Math.sin(angle);
+    positions.push(innerRadius * cosine, 0, -innerRadius * sine);
+    positions.push(outerRadius * cosine, 0, -outerRadius * sine);
+    normals.push(0, 1, 0, 0, 1, 0);
+    if (segment < segments) {
+      const inner = segment * 2;
+      indices.push(inner, inner + 1, inner + 3, inner, inner + 3, inner + 2);
+    }
+  }
+  return meshFromArrays(name, scene, { positions, normals, indices });
+}
+
+/**
+ * A shown copy of `template` with geometry of its own, to carry thin instances: Babylon keeps
+ * their buffers in the geometry, which plain clones share.
+ */
+export function instancedCopy(template: Mesh, name: string, parent: Node | null = null): Mesh {
+  const mesh = template.clone(name, parent, true, false);
+  mesh.makeGeometryUnique();
+  mesh.setEnabled(true);
+  return mesh;
 }
