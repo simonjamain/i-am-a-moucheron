@@ -3,7 +3,7 @@ import type { ControlFocus } from '../../../common/control-focus.ts';
 import type { Gunfire } from '../../machine-gun/client/gunfire.frame.ts';
 import type { Boarding } from '../../seating/client/boarding.frame.ts';
 import type { HeavyWeapons } from '../../heavy-gun/client/heavy-weapons.frame.ts';
-import type { LocalMotion } from '../../seating/client/boarding.frame.ts';
+import type { VehicleMotion } from '../../vehicle/room-vehicle.components.ts';
 import type { OfficeCollider } from '../../../world/office/office.view.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { createOffice } from '../../../world/office/office.view.ts';
@@ -43,7 +43,7 @@ export interface PilotStepContext {
   flightTuning: FlightTuning;
   readonly hasAmmo: () => boolean;
   readonly keys: Record<string, boolean>;
-  readonly localMotion: () => LocalMotion;
+  readonly vehicleMotion: () => VehicleMotion | null;
   readonly localPlayer: LocalPlayer;
   me: TransformNode;
   readonly mouseDirection: Vector3;
@@ -67,7 +67,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       // Vertical view: keyboard only, the mouse no longer steers.
       const keyboardOnly = ctx.airView();
       const state = {
-        ...ctx.localMotion(),
+        ...ctx.vehicleMotion()!,
         collective: ctx.localPlayer.heliCollective,
         rotorPower: ctx.localPlayer.heliRotorPower,
         fuelAvailable: ctx.remainingFuel() > 0,
@@ -143,7 +143,7 @@ export function createPilotStep(ctx: PilotStepContext) {
     if (VEHICLE_PROFILES[ctx.localPlayer.vehicle.type].wheels) {
       const active = ctx.controlFocus.active && ctx.canCapture(),
         manual = flightInput(ctx.keys, active);
-      const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };
+      const state = { ...ctx.vehicleMotion()!, fuelAvailable: ctx.remainingFuel() > 0 };
       const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
       ctx.fleet.usePhysics(ctx.havok!, ctx.colliders);
       ctx.fleet.drive(ctx.localPlayer.vehicle, state, drive, deltaSeconds, ctx.office.decor);

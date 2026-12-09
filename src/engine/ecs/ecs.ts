@@ -246,49 +246,6 @@ export class Schedule<C> {
   }
 }
 
-// ------------------------------------------------------------------- network ids
-/**
- * Server entity ids (`NetId`, same format) and their copies on this side. A reference that
- * arrives before its entity waits here and is resolved when the entity is bound.
- */
-export class NetIds {
-  private readonly toLocal = new Map<number, Entity>();
-  private readonly toNet = new Map<Entity, number>();
-  private readonly waiting = new Map<number, ((entity: Entity) => void)[]>();
-
-  bind(net: number, entity: Entity): void {
-    this.toLocal.set(net, entity);
-    this.toNet.set(entity, net);
-    const callbacks = this.waiting.get(net);
-    if (!callbacks) return;
-    this.waiting.delete(net);
-    for (const callback of callbacks) callback(entity);
-  }
-  unbind(net: number): void {
-    const entity = this.toLocal.get(net);
-    if (entity !== undefined) this.toNet.delete(entity);
-    this.toLocal.delete(net);
-    this.waiting.delete(net);
-  }
-  local(net: number): Entity | undefined {
-    return this.toLocal.get(net);
-  }
-  net(entity: Entity): number | undefined {
-    return this.toNet.get(entity);
-  }
-  /** Calls back now if the entity is known, otherwise once it is bound. */
-  resolve(net: number, callback: (entity: Entity) => void): void {
-    const entity = this.toLocal.get(net);
-    if (entity !== undefined) return callback(entity);
-    const list = this.waiting.get(net);
-    if (list) list.push(callback);
-    else this.waiting.set(net, [callback]);
-  }
-  get pending(): number {
-    return this.waiting.size;
-  }
-}
-
 // ------------------------------------------------------------------- fixed step
 /**
  * Fixed-step clock: how many steps of `step` seconds are owed at `now` (ms). A stalled caller

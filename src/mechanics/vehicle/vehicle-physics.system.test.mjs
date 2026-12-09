@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { boundsOf } from '../../engine/physics/oriented-collider.ts';
 import { MAP } from '../../common/scale.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
-import { NetIds, createGameWorld, spawn } from '../../engine/ecs/ecs.ts';
+import { createGameWorld, spawn } from '../../engine/ecs/ecs.ts';
 import {
   Rest,
   Drive,
@@ -51,14 +51,16 @@ const close = (actual, expected, label) =>
     assert.ok(Math.abs(component - expected[axis]) < 1e-3, `${label}: ${actual} vs ${expected}`),
   );
 
-// A client: its world, its net ids, and a constructor for entities it learns about.
+// A client: its world, its copies of the server's entities, and a constructor for those it
+// learns about.
 const client = (withPhysics) => {
   const world = createGameWorld();
   if (withPhysics) usePhysics(world, havok);
-  const ids = new NetIds();
-  const local = (net) => {
+  const copies = new Map();
+  const ids = { local: (server) => copies.get(server) };
+  const local = (server) => {
     const vehicleEntity = spawnVehicle(world, { p: [0, 0, 0] });
-    ids.bind(net, vehicleEntity);
+    copies.set(server, vehicleEntity);
     return vehicleEntity;
   };
   return { world, ids, local };

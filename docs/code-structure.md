@@ -105,8 +105,7 @@ renvois. Un module ne lit au démarrage que ce que les modules d'avant ont donn�
 il le lit quand il tourne. Une constante, un conteneur ou un bouton de la page qui ne sert
 qu'à un module vit dans ce module, pas dans `game` ni dans `client.ts`. L'état du joueur
 local (engin, siège, tourelle, à pied, points de vie, visées, vues) est dans `localPlayer`
-(`LocalPlayer`). Ce qui n'a pas encore de type porte le nom `Untyped` (`any`), pour qu'on
-le retrouve.
+(`LocalPlayer`).
 
 L'instantané d'une salle a un type partagé, `RoomSnapshot` (`src/common/room-snapshot.ts`) :
 le serveur construit le sien contre ce type (`Game.roomSnapshot`), le client le lit tel quel

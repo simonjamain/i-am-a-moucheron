@@ -37,9 +37,8 @@ s'effacent à l'exécution. Seule exception, le point d'entrée du serveur,
    (`export type Primitives = ReturnType<typeof createPrimitives>`) et on le restreint chez
    l'appelant (`Pick<Primitives, 'box' | 'cylinder'>`) plutôt que de recopier les signatures
    dans une interface locale.
-7. **Pas de `any`** : `Untyped` (`src/common/types.ts`) nomme les rares valeurs qu'on ne type
-   pas encore ; une entrée réseau se reçoit en `unknown` et se vérifie (`Received`,
-   `src/engine/net/received.ts`).
+7. **Pas de `any`** : une valeur dont on ne connaît pas encore la forme, comme une entrée
+   réseau, se reçoit en `unknown` et se vérifie (`Received`, `src/engine/net/received.ts`).
 
 ## Données générées
 

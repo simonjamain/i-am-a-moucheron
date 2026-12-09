@@ -1,5 +1,4 @@
 import { ServerClock } from './server-clock.ts';
-import { vehicleMaxHP } from '../../catalog/vehicles.ts';
 import { addScaled, distance, dot, lerp, normalize, scale } from '../vector.ts';
 import type { Vector } from '../vector.ts';
 
@@ -13,48 +12,48 @@ export interface GroundBody {
   y?: number | null;
   vy?: number;
   id?: unknown;
+  input?: { x: number; z: number };
+  parachute?: boolean;
+  grounded?: boolean;
 }
-/** Purgatory soul position relayed with motion. */
-export interface SoulBody {
-  x: number;
-  z: number;
-  vx: number;
-  vz: number;
-  face: number;
+/** A walking player's body, relayed with its motion: on the deck or in the purgatory. */
+export interface GroundReport {
+  scene: 'base' | 'soul';
+  epoch: string;
+  body: GroundBody;
 }
-/** One relayed motion state (vehicle pose plus optional ground body or soul). */
-export interface MotionState {
-  p: number[];
-  q: number[];
-  v: number[];
-  hp: number;
-  /** The vehicle's type; none on foot. */
-  type?: string;
-  wing: number;
-  engine: number;
-  fire: boolean;
-  ground?: { scene: 'base' | 'soul'; epoch: string; body: GroundBody } | null;
-  soul?: SoulBody | null;
-  /** The guided missile its copilot steers, so that the others see it where it flies. */
-  missile?: { shot: unknown; p: number[]; v: number[] };
+/**
+ * What a motion track follows: a pose (a vehicle's) or a walking body (a player's), and the
+ * hit points whose fall to zero starts a new life. Each kind of motion adds its own fields.
+ */
+export interface TrackedMotion {
+  p?: number[];
+  q?: number[];
+  v?: number[];
+  hp?: number;
+  ground?: GroundReport | null;
 }
 /** Where a motion sample comes from: the server's 20 Hz relay, or a room snapshot. */
 export type MotionSource = 'relay' | 'snapshot';
-interface MotionSample {
-  state: MotionState;
+interface MotionSample<Motion> {
+  state: Motion;
   time: number;
   captured: boolean;
 }
 /** Parsed JSON object whose fields are not checked yet. */
-type UncheckedFields = { readonly [field: string]: unknown };
-const isFields = (value: unknown): value is UncheckedFields =>
+export type UncheckedFields = { readonly [field: string]: unknown };
+export const isFields = (value: unknown): value is UncheckedFields =>
   value !== null && typeof value === 'object';
-const finite = (value: unknown, limit = Infinity): value is number =>
+export const finite = (value: unknown, limit = Infinity): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < limit;
-const finiteArray = (value: unknown, length: number): value is number[] =>
+/** `length` finite numbers below 10 000 in size (a position, a velocity). */
+export const finiteArray = (value: unknown, length: number): value is number[] =>
   Array.isArray(value) &&
   value.length === length &&
   value.every((coordinate) => finite(coordinate, 10000));
+/** Four finite numbers of a length close to 1. */
+export const isOrientation = (value: unknown): value is number[] =>
+  finiteArray(value, 4) && Math.hypot(...value) > 0.5 && Math.hypot(...value) < 1.5;
 const finiteFields = <Field extends string>(
   value: unknown,
   fields: readonly Field[],
@@ -62,36 +61,12 @@ const finiteFields = <Field extends string>(
 ): value is Record<Field, number> =>
   isFields(value) && fields.every((field) => finite(value[field], limit));
 const BODY_FIELDS = ['x', 'z', 'vx', 'vz', 'face'] as const;
-// `state` is untrusted JSON from a peer or the server: every field is checked here.
-export function validMotion(state: unknown): state is MotionState {
-  if (!isFields(state)) return false;
-  const { p, q, v, hp, type, wing, engine, fire, ground, soul } = state;
-  return (
-    finiteArray(p, 3) &&
-    finiteArray(q, 4) &&
-    Math.hypot(...q) > 0.5 &&
-    Math.hypot(...q) < 1.5 &&
-    finiteArray(v, 3) &&
-    finite(hp) &&
-    hp >= 0 &&
-    hp <= vehicleMaxHP(typeof type === 'string' ? type : undefined) &&
-    (wing === 0 || wing === 1) &&
-    (engine === 0 || engine === 1) &&
-    typeof fire === 'boolean' &&
-    (!ground ||
-      (isFields(ground) &&
-        (ground.scene === 'base' || ground.scene === 'soul') &&
-        typeof ground.epoch === 'string' &&
-        finiteFields(ground.body, BODY_FIELDS, 1000000))) &&
-    (!soul ||
-      (finiteFields(soul, BODY_FIELDS) &&
-        Math.abs(soul.x) <= 10.1 &&
-        soul.z >= 0 &&
-        soul.z <= 200.1 &&
-        Math.abs(soul.vx) < 40 &&
-        Math.abs(soul.vz) < 40))
-  );
-}
+// Untrusted JSON from a peer or the server: every field read below is checked here.
+export const validGround = (ground: unknown): ground is GroundReport =>
+  isFields(ground) &&
+  (ground.scene === 'base' || ground.scene === 'soul') &&
+  typeof ground.epoch === 'string' &&
+  finiteFields(ground.body, BODY_FIELDS, 1000000);
 const mix = (from: number, to: number, fraction: number): number => from + (to - from) * fraction;
 /** Spherical interpolation between two orientations, along the shorter arc. */
 function slerp(from: Vector, to: Vector, fraction: number): number[] {
@@ -121,9 +96,10 @@ const quantile = (values: readonly number[], fraction: number): number => {
   const sorted = [...values].sort((first, second) => first - second);
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))];
 };
-export class MotionTrack {
+/** The samples of one entity's motion, drawn a little in the past (see above). */
+export class MotionTrack<Motion extends TrackedMotion = TrackedMotion> {
   teleportDistance: number;
-  samples: MotionSample[];
+  samples: MotionSample<Motion>[];
   source: MotionSource;
   seq: number;
   lastReceived: number;
@@ -144,14 +120,8 @@ export class MotionTrack {
     this.delay = null;
     this.delayAt = null;
   }
-  push(
-    state: MotionState,
-    time: number,
-    seq: number,
-    source: MotionSource,
-    captured?: number,
-  ): boolean {
-    if (!validMotion(state) || !Number.isFinite(time) || !Number.isFinite(seq)) return false;
+  push(state: Motion, time: number, seq: number, source: MotionSource, captured?: number): boolean {
+    if (!Number.isFinite(time) || !Number.isFinite(seq)) return false;
     if (source === this.source && seq <= this.seq) return false;
     if (source !== this.source) {
       this.samples = [];
@@ -177,9 +147,10 @@ export class MotionTrack {
     if (last && time <= last.time) time = last.time + 0.01;
     if (
       last &&
-      (distance(state.p, last.state.p) > this.teleportDistance ||
-        !!state.soul !== !!last.state.soul ||
-        state.hp <= 0 !== last.state.hp <= 0)
+      ((state.p && last.state.p && distance(state.p, last.state.p) > this.teleportDistance) ||
+        (state.hp !== undefined &&
+          last.state.hp !== undefined &&
+          state.hp <= 0 !== last.state.hp <= 0))
     )
       this.samples = [];
     this.samples.push({
@@ -210,7 +181,7 @@ export class MotionTrack {
     this.delayAt = now;
     return this.delay;
   }
-  sample(now: number): MotionState | null {
+  sample(now: number): Motion | null {
     const list = this.samples;
     if (!list.length) return null;
     const target = now - this.displayDelay(now);
@@ -229,8 +200,8 @@ export class MotionTrack {
         previous = list.at(-2) || latest,
         aheadSeconds = Math.min(0.15, Math.max(0, (target - latest.time) / 1000)),
         state = structuredClone(latest.state);
-      state.p = addScaled(state.p, state.v, aheadSeconds);
-      if (latest.time > previous.time)
+      if (state.p && state.v) state.p = addScaled(state.p, state.v, aheadSeconds);
+      if (state.q && previous.state.q && latest.state.q && latest.time > previous.time)
         state.q = slerp(
           previous.state.q,
           latest.state.q,
@@ -242,10 +213,6 @@ export class MotionTrack {
         if (Number.isFinite(state.ground.body.y))
           state.ground.body.y! += (state.ground.body.vy || 0) * aheadSeconds;
       }
-      if (state.soul) {
-        state.soul.x = Math.max(-10, Math.min(10, state.soul.x + state.soul.vx * aheadSeconds));
-        state.soul.z = Math.max(0, Math.min(200, state.soul.z + state.soul.vz * aheadSeconds));
-      }
       return state;
     }
     const fraction =
@@ -253,9 +220,9 @@ export class MotionTrack {
           ? 0
           : Math.max(0, Math.min(1, (target - before.time) / (after.time - before.time))),
       blended = structuredClone(before.state);
-    blended.p = lerp(blended.p, after.state.p, fraction);
-    blended.q = slerp(before.state.q, after.state.q, fraction);
-    blended.v = lerp(blended.v, after.state.v, fraction);
+    if (blended.p && after.state.p) blended.p = lerp(blended.p, after.state.p, fraction);
+    if (before.state.q && after.state.q) blended.q = slerp(before.state.q, after.state.q, fraction);
+    if (blended.v && after.state.v) blended.v = lerp(blended.v, after.state.v, fraction);
     if (
       blended.ground &&
       after.state.ground &&
@@ -278,15 +245,6 @@ export class MotionTrack {
         Math.cos(after.state.ground.body.face - blended.ground.body.face),
       );
       blended.ground.body.face += delta * fraction;
-    }
-    if (blended.soul && after.state.soul) {
-      for (const field of ['x', 'z', 'vx', 'vz'] as const)
-        blended.soul[field] = mix(blended.soul[field], after.state.soul[field], fraction);
-      const delta = Math.atan2(
-        Math.sin(after.state.soul.face - blended.soul.face),
-        Math.cos(after.state.soul.face - blended.soul.face),
-      );
-      blended.soul.face += delta * fraction;
     }
     return blended;
   }

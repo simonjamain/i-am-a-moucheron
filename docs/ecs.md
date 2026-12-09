@@ -165,10 +165,9 @@ pour un corps physique les roues (`src/mechanics/wheels/`), assemblées par `rig
 - **Local : 20 bits d'emplacement et 12 bits de génération** dans un entier de 32 bits
   (`slotOf`, `generationOf`), la répartition par défaut d'EnTT en 32 bits. Une génération
   augmente à chaque réutilisation de l'emplacement ; `alive(world, entity)` détecte un identifiant périmé.
-- **Réseau : l'identifiant du serveur**, de même format. `NetIds` (`src/engine/ecs/ecs.ts`)
-  relie un identifiant du serveur à l'entité locale et garde en attente une référence reçue
-  avant son entité ; seuls les tests s'en servent aujourd'hui, le jeu désignant ses engins
-  et ses joueurs par leur identifiant de partie.
+- **Réseau : l'identifiant de partie.** Le réseau ne transporte aucun identifiant d'entité :
+  joueurs, engins et défenses se désignent par leur identifiant de partie (`id`), que chaque
+  côté relie à sa propre entité.
 - **Réutilisation différée (à décider avec des mesures).** bitECS réutilise un emplacement
   aussitôt. Quake refuse de réutiliser un emplacement libéré depuis moins de 0,5 s
   (`ED_Alloc`, `sv.time - e->freetime > 0.5`, sauf pendant les 2 premières secondes) pour qu'un
@@ -370,7 +369,7 @@ les mesures varient du simple au double d'un essai à l'autre sur cette machine.
 ## Migration
 
 La coexistence avec l'ancien code est transitoire : chaque PR supprime l'ancien code de la
-tranche qu'elle migre. Étapes restantes et ordre : [note du chantier](tasks/refactoring.md).
+tranche qu'elle migre. Étapes faites, suite et dette : [note du chantier](tasks/refactoring.md).
 
 ## Points ouverts
 

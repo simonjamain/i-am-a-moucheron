@@ -83,16 +83,35 @@ changement.
 
 ## Mouvements
 
-Le navigateur envoie son mouvement toutes les 50 ms (20 Hz) par le canal non fiable
-(`sendUnreliable('motion')`), numéroté et daté de sa capture (`at`). La salle ignore un mouvement
-plus ancien que le dernier reçu, au-delà de 60 par seconde, ou de forme invalide (`validMotion`) ;
-le `Game` (`move`) ignore celui qui précède le dernier changement de vie, de poste ou de mode du
-joueur (incarnation, occupation, mode, engin, siège), puis l'applique au monde. La salle le
-relaie aussitôt à chaque autre joueur, seul dans son datagramme, avec son numéro et son heure de
-capture, sur lesquels le destinataire espace ses échantillons. Un joueur en WebSocket le reçoit
-sur ce canal fiable. Le mouvement relayé (un objet MessagePack, environ 700 octets au plus)
-tient dans un datagramme ; la vue de la salle en garde la position, qui sert de secours quand le
-relais se tait (`fresh`, 750 ms).
+Le navigateur envoie toutes les 50 ms (20 Hz), par le canal non fiable
+(`sendUnreliable('motion')`), un message numéroté et daté de sa capture (`at`) qui porte deux
+mouvements, chacun celui d'une entité :
+
+- `pilotMotion`, celui du joueur (`PilotMotion`, `src/mechanics/player/pilot-motion.rules.ts`) :
+  engin et siège, tir, coups tirés et ricochets, direction de visée, corps qui marche (`ground`)
+  et missile guidé ;
+- `vehicleMotion`, celui de l'engin qu'il pilote (`VehicleMotion`,
+  `src/mechanics/vehicle/vehicle-motion.rules.ts`), `null` hors du siège du pilote : pose,
+  vitesses, rotation (dans les axes du monde), PV et commandes (gaz, direction, collectif,
+  remorque…).
+
+La salle vérifie chaque mouvement champ par champ (`checkedPilotMotion`,
+`checkedVehicleMotion`) : un champ inconnu ne passe pas, une commande hors de sa plage y
+revient, une absente prend sa valeur de repos, une pose ou un corps malformé refuse le message.
+Elle ignore aussi un message plus ancien que le dernier reçu ou au-delà de 60 par seconde. Le
+`Game` (`move`) ignore celui qui précède le dernier changement de vie, de poste ou de mode du
+joueur (incarnation, occupation, mode, engin, siège), garde le mouvement du joueur (`state`) et
+n'applique celui de l'engin (`moveByPilot`) que si le joueur en est le pilote et vole.
+
+La salle relaie aussitôt à chaque autre joueur, seul dans son datagramme, avec son numéro et son
+heure de capture, ce qu'elle a gardé : le mouvement du joueur tel que le serveur le tient (un
+tir sans arme n'en est pas un) et celui de l'engin s'il a été appliqué, sinon `null`. Un joueur
+en WebSocket le reçoit sur ce canal fiable. Le destinataire vérifie à son tour les deux
+mouvements et les suit chacun sur sa piste (`MotionTrack`, `src/engine/net/network.ts`) : une
+par joueur, une par engin et pilote qui le relaie (`src/app/client/connection.ts`). Le relais
+(un objet MessagePack, environ 700 octets au plus) tient dans un datagramme. Quand il se tait
+plus de 750 ms, l'engin se dessine à l'état que la vue de la salle en donne, extrapolé, et le
+joueur à son mouvement gardé par le serveur (`fresh`).
 
 Dette connue : chaque mouvement part entier, sans image clé ni delta ; à 50 joueurs, compter de
 l'ordre de 0,5 Mo/s reçus par joueur.

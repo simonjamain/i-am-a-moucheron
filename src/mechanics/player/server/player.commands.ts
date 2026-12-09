@@ -1,22 +1,27 @@
 // Methods of Game for this domain; `this` is the Game (attached to its prototype), known by what
 // these methods read of it (`PlayerRules`).
-import { TRAILER_LIMITS } from '../../vehicle/trailer.rules.ts';
 import type { Received } from '../../../engine/net/received.ts';
 import type { Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../pilot.components.ts';
 import type { WalkBody } from '../../walking/walk-arena.components.ts';
 import type { RoomVehicle } from '../../vehicle/server/room-vehicles.entities.ts';
-import { stateView, vehicleOf, replaceState } from '../../vehicle/server/room-vehicles.entities.ts';
+import { moveByPilot, stateView, vehicleOf } from '../../vehicle/server/room-vehicles.entities.ts';
 import { freshPost, initialState } from '../pilot.components.ts';
 import { leaveDeck, deckWalker, baseWorld } from '../../base/base.rules.ts';
 import { leaveQueue } from '../../purgatory-queue/server/souls.entities.ts';
-import { requireGame } from '../../../engine/net/require-game.ts';
-import { validMotion } from '../../../engine/net/network.ts';
-import type { MotionState } from '../../../engine/net/network.ts';
-import { vehicleMaxHP } from '../../../catalog/vehicles.ts';
-import { isFiniteNumber, isInteger, isVector } from '../../../engine/net/received.ts';
+import type { VehicleMotion } from '../../vehicle/room-vehicle.components.ts';
+import type { PilotState } from '../pilot.components.ts';
 import { stationOf } from '../../station/server/stations.entities.ts';
 import { MAP } from '../../../common/scale.ts';
+
+/** A player's report of its motion and of the vehicle it pilots, both checked beforehand. */
+export interface MotionReport {
+  mode: string;
+  incarnation?: number;
+  occupation?: number;
+  pilotMotion: PilotState;
+  vehicleMotion: VehicleMotion | null;
+}
 
 /** What these methods read of the Game. */
 interface PlayerRules {
@@ -75,74 +80,38 @@ export const playerMethods = {
     player.state = initialState();
     player.post = freshPost();
   },
-  sync(this: PlayerRules, room: Room, player: Pilot, body: Received) {
-    if (player.awaitingPurgatory) return;
+  /**
+   * A player's report, checked beforehand: its own motion is kept, and the motion of the
+   * vehicle it pilots is applied to the vehicle. True when the vehicle's was applied (the room
+   * then relays it as the vehicle's own motion).
+   */
+  sync(this: PlayerRules, room: Room, player: Pilot, report: MotionReport): boolean {
+    if (player.awaitingPurgatory) return false;
     if (
-      (body.incarnation !== undefined && body.incarnation !== player.incarnation) ||
-      (body.occupation !== undefined && body.occupation !== player.occupation)
+      (report.incarnation !== undefined && report.incarnation !== player.incarnation) ||
+      (report.occupation !== undefined && report.occupation !== player.occupation)
     )
-      return;
-    requireGame(validMotion(body.state), 'État invalide.', 400);
-    const reported = body.state as MotionState & Received,
-      old = player.state,
-      flying = player.life === 'alive' && player.mode === 'flight' && body.mode === 'flight';
-    const safe = {
-      ...old,
-      p: flying ? reported.p : old.p,
-      q: flying ? reported.q : old.q,
-      v: flying ? reported.v : old.v,
-      hp: Math.max(0, Math.min(vehicleMaxHP(vehicleOf(room, player)?.type ?? ''), reported.hp)),
-      type: vehicleOf(room, player)?.type,
-      rotorPower: isFiniteNumber(reported.rotorPower)
-        ? Math.max(0, Math.min(1, reported.rotorPower))
-        : 1,
-      collective: isFiniteNumber(reported.collective)
-        ? Math.max(-1, Math.min(1, reported.collective))
-        : 0,
-      wing: reported.wing,
-      engine: reported.engine,
-      fire: (flying || ['crew', 'turret'].includes(player.mode)) && reported.fire,
+      return false;
+    const flying = player.life === 'alive' && player.mode === 'flight' && report.mode === 'flight';
+    const { pilotMotion } = report;
+    player.state = {
+      vehicle: player.vehicle_id,
+      seat: player.seat,
+      fire: (flying || ['crew', 'turret'].includes(player.mode)) && pilotMotion.fire,
       // Rounds fired so far and the ricochets off moving surfaces reported lately: the other
-      // players replay them (src/mechanics/machine-gun/remote-rounds.rules.ts). Only their shape is checked.
-      rounds:
-        isInteger(reported.rounds) && reported.rounds >= 0
-          ? Math.min(reported.rounds, 2 ** 31 - 1)
-          : 0,
-      skids: Array.isArray(reported.skids)
-        ? reported.skids.filter((skid: unknown) => isVector(skid, 8)).slice(0, 8)
-        : undefined,
-      ground: reported.ground || null,
-      gas: isFiniteNumber(reported.gas)
-        ? Math.max(0, Math.min(1, reported.gas))
-        : (old.gas ?? 0.65),
-      omega: isVector(reported.omega) ? reported.omega : old.omega || [0, 0, 0],
-      trailerAngle: isFiniteNumber(reported.trailerAngle)
-        ? Math.max(-TRAILER_LIMITS.yaw, Math.min(TRAILER_LIMITS.yaw, reported.trailerAngle))
-        : 0,
-      trailerPitch: isFiniteNumber(reported.trailerPitch)
-        ? Math.max(-TRAILER_LIMITS.pitch, Math.min(TRAILER_LIMITS.pitch, reported.trailerPitch))
-        : 0,
-      steer: isFiniteNumber(reported.steer) ? Math.max(-1, Math.min(1, reported.steer)) : 0,
-      landed: flying ? !!reported.landed : !!old.landed,
-      aimPoint:
-        isVector(reported.aimPoint) &&
-        reported.aimPoint.every((component) => Math.abs(component) < 10000)
-          ? [...reported.aimPoint]
-          : undefined,
-      turretDirection: isVector(reported.turretDirection) ? reported.turretDirection : [0, 0.3, -1],
+      // players replay them (src/mechanics/machine-gun/remote-rounds.rules.ts).
+      rounds: pilotMotion.rounds,
+      skids: pilotMotion.skids,
+      turretDirection: pilotMotion.turretDirection,
+      ground: pilotMotion.ground,
     };
-    player.state = safe;
-    const vehicle = vehicleOf(room, player);
-    if (vehicle && player.seat === 'pilot' && flying) {
-      replaceState(vehicle.state, {
-        ...safe,
-        hp: safe.hp === vehicle.reportedHP ? vehicle.state.hp : Math.min(vehicle.state.hp, safe.hp),
-        type: vehicle.type,
-      });
-      vehicle.reportedHP = safe.hp;
-      if (!vehicle.state.landed || vehicle.state.hp <= 0) vehicle.ready = 0;
-    }
-    this.groundReport(room, player, body.ground);
+    const vehicle = vehicleOf(room, player),
+      vehicleMotion = report.vehicleMotion;
+    const piloted =
+      !!vehicle && player.seat === 'pilot' && flying && vehicleMotion?.id === vehicle.id;
+    if (piloted) moveByPilot(vehicle, vehicleMotion);
+    this.groundReport(room, player, pilotMotion.ground);
+    return piloted;
   },
   /** A walking or dead player's report of its body (and, as the scene's host, of its NPCs). */
   groundReport(this: PlayerRules, room: Room, player: Pilot, report: unknown) {

@@ -19,9 +19,3 @@ export interface XYZ {
  * place a new species must be added.
  */
 export type { EnemyType } from '../mechanics/waves/waves.rules.ts';
-
-/**
- * A value not typed yet (vehicle models, arenas, papers on the client): named so that what is left to type
- * can be found. Snapshots are typed (`RoomSnapshot`, src/common/room-snapshot.ts).
- */
-export type Untyped = any;

@@ -8,7 +8,12 @@ import {
 } from '../../mechanics/ground-walk/server/ground-walk.entities.ts';
 import { PlayerSoul, souls } from '../../mechanics/purgatory-queue/server/souls.entities.ts';
 import { ROOM_STEP_SECONDS, closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
-import { freshPost, initialState, type Pilot } from '../../mechanics/player/pilot.components.ts';
+import {
+  freshPost,
+  initialState,
+  type Pilot,
+  type PilotState,
+} from '../../mechanics/player/pilot.components.ts';
 import type { CommandHandler } from './commands.ts';
 import { isKeyOf, type Received } from '../../engine/net/received.ts';
 import type {
@@ -42,7 +47,7 @@ import { vehicleMethods } from '../../mechanics/vehicle/server/vehicle.commands.
 import { buildableMethods } from '../../mechanics/buildable/server/buildable.commands.ts';
 import { mannedGunMethods } from '../../mechanics/manned-gun/server/manned-gun.commands.ts';
 import { waveMethods } from '../../mechanics/waves/server/wave.commands.ts';
-import { playerMethods } from '../../mechanics/player/server/player.commands.ts';
+import { playerMethods, type MotionReport } from '../../mechanics/player/server/player.commands.ts';
 import { appearanceId } from '../../mechanics/appearance/appearance.rules.ts';
 import { LAB_FUNDS, money } from '../../common/balance.ts';
 import {
@@ -87,16 +92,8 @@ export function roomCode(options: unknown): string {
   requireGame(/^[A-Z0-9]{3,10}$/.test(code), 'Code : 3 à 10 lettres ou chiffres.', 400);
   return code;
 }
-/** A player's motion as its connection sends it (src/engine/net/game-connection.ts). */
-export interface MotionReport {
-  incarnation: number;
-  occupation: number;
-  mode: string;
-  state: MotionState & { vehicle?: string | null; seat?: string | null; ground?: unknown };
-}
 export const rosterCore = (room: Room): string =>
   [room.code, room.base.epoch, room.wave, room.started, room.balanceRevision].join(':');
-import type { MotionState } from '../../engine/net/network.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import {
   roomVehicles,
@@ -226,7 +223,7 @@ export class Game {
     const player = addPlayer(room.world, pilot);
     room.identityTokens.set(pilot.id, resumeKey);
     room.touched = this.now();
-    return clone({ id: player.id, resumeKey, state: player.state });
+    return clone({ id: player.id, resumeKey, spawn: player.post.spawn });
   }
   player(code: string, id: string) {
     const room = this.rooms.get(code),
@@ -434,28 +431,32 @@ export class Game {
     return handler(this, room, player, body);
   }
   /**
-   * Player `id`'s motion, applied unless it was sent before the player's last change of life,
-   * post or mode (its `incarnation`, `occupation`, `mode`, vehicle and seat no longer match):
-   * true when applied.
+   * Player `id`'s motion (checked beforehand), applied unless it was sent before the player's
+   * last change of life, post or mode (its `incarnation`, `occupation`, `mode`, vehicle and seat
+   * no longer match): null when refused, else whether the vehicle's motion was applied too.
    */
-  move(code: string, id: string, motion: MotionReport): boolean {
+  /**
+   * Keeps player `id`'s motion: what it keeps of its own (`kept`), and whether it moved its
+   * vehicle; null when the motion is of another life or seat.
+   */
+  move(
+    code: string,
+    id: string,
+    motion: MotionReport,
+  ): { kept: PilotState; vehicleMoved: boolean } | null {
     const { room, player } = this.player(code, id);
     if (
       motion.incarnation !== player.incarnation ||
       motion.occupation !== player.occupation ||
       motion.mode !== player.mode ||
-      (motion.state.vehicle || null) !== player.vehicle_id ||
-      (motion.state.seat || null) !== player.seat
+      motion.pilotMotion.vehicle !== player.vehicle_id ||
+      motion.pilotMotion.seat !== player.seat
     )
-      return false;
+      return null;
     player.seen = this.now();
     room.touched = this.now();
-    this.sync(room, player, {
-      mode: player.mode,
-      state: motion.state,
-      ground: motion.state.ground,
-    });
-    return true;
+    const vehicleMoved = this.sync(room, player, motion);
+    return { kept: player.state, vehicleMoved };
   }
   /** The damage events room `code` keeps for player `id`, newest last. */
   damageOf(code: string, id: string) {

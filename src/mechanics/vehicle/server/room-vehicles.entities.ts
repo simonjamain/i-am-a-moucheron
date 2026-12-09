@@ -18,6 +18,7 @@ import {
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
 import { Motion, Transform } from '../../../engine/ecs/components.ts';
+import { checkedVehicleMotion } from '../vehicle-motion.rules.ts';
 import { Durability } from '../../../common/server/components.ts';
 import { spawnVehicle, type Pose } from '../vehicle-physics.system.ts';
 import {
@@ -35,6 +36,7 @@ import { HeavyGun, type HeavyGunSpec } from '../../heavy-gun/heavy-gun.component
 import type {
   ReportedVehicleFields,
   VehicleArmament,
+  VehicleMotion,
   VehicleMotionState,
   VehicleRecord,
 } from '../room-vehicle.components.ts';
@@ -123,6 +125,33 @@ export function replaceState(state: VehicleMotionState, fields: object): void {
 }
 
 /** The state as snapshots send it. */
+/**
+ * The motion its pilot reports, applied to the vehicle (checked beforehand,
+ * src/mechanics/vehicle/vehicle-motion.rules.ts). Its hit points only fall: a report keeping the
+ * same figure leaves those the room took away since.
+ */
+export function moveByPilot(vehicle: RoomVehicle, motion: VehicleMotion): void {
+  const { id: _id, ...state } = motion;
+  const hp = Math.min(vehicleMaxHP(vehicle.type), state.hp);
+  replaceState(vehicle.state, {
+    ...state,
+    hp: hp === vehicle.reportedHP ? vehicle.state.hp : Math.min(vehicle.state.hp, hp),
+  });
+  vehicle.reportedHP = hp;
+  if (!vehicle.state.landed || vehicle.state.hp <= 0) vehicle.ready = 0;
+}
+
+/**
+ * The last motion of a pilot who leaves or dies (a command's `vehicleMotion`, unchecked): the
+ * vehicle stays where its pilot last saw it. Its hit points only fall.
+ */
+export function lastPilotMotion(vehicle: RoomVehicle, reported: unknown): void {
+  const motion = checkedVehicleMotion(reported);
+  if (motion?.id !== vehicle.id) return;
+  const { id: _id, ...state } = motion;
+  updateState(vehicle.state, { ...state, hp: Math.min(vehicle.state.hp, state.hp) });
+}
+
 export const stateView = (state: VehicleMotionState): VehicleMotionState => ({
   ...state,
   p: state.p,

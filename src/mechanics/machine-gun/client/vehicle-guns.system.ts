@@ -33,7 +33,8 @@ import { hullGunDirection } from '../hull-gun.rules.ts';
 import { nearestWeaponMuzzle, nextPilotMuzzle } from '../muzzle.view.ts';
 import { GunSalvos } from '../salvos.rules.ts';
 import { Model } from '../../../engine/render/model-component.ts';
-import { Snapshot, type Received, type VehicleMotion } from '../../vehicle/client/fleet.view.ts';
+import { Snapshot, type Received } from '../../vehicle/client/fleet.view.ts';
+import type { PilotState } from '../../player/pilot.components.ts';
 
 /** The machine gun a seat fires: its supply key and rate (none for a seat without one). */
 interface SeatGun {
@@ -135,16 +136,17 @@ export interface GunsFrame {
   drivenId: string | null;
   /** Fire rate multiplier of the room's balance. */
   fireRate: number;
-  pilots: readonly { id: string }[];
+  pilots: readonly { id: string; state: PilotState }[];
   mouseDirection: Vector3;
-  localMotion(): VehicleMotion;
-  remoteMotion(player: { id: string }): VehicleMotion;
+  /** What this client's player does, and another's as relayed (src/app/client/connection.ts). */
+  localMotion(): PilotState;
+  remoteMotion(player: { id: string; state: PilotState }): PilotState;
   /** The rounds a remote shooter fired since the last frame (src/mechanics/machine-gun/client/remote-shots.view.ts). */
   remoteFired(
     model: TransformNode,
     key: string,
     shooterId: string | null | undefined,
-    motion: VehicleMotion,
+    motion: PilotState,
     deltaSeconds: number,
     intervalSeconds: number,
     firing: boolean,
@@ -166,17 +168,18 @@ export interface GunsFrame {
 /** The guns' systems, run after the fleet's on its world. */
 export function createVehicleGuns() {
   const forward = () => new Vector3(0, 0, -1);
-  const directionOf = (motion: VehicleMotion) =>
-    Vector3.FromArray((motion.turretDirection as number[] | undefined) ?? [0, 0, -1]);
+  /** Where a player aims (ahead without one). */
+  const directionOf = (motion: PilotState | null) =>
+    motion ? Vector3.FromArray(motion.turretDirection) : forward();
   const parentRotation = (mount: TransformNode) => worldOrientation(mount.parent as TransformNode);
   const ammoOf = (received: Received, key: string) => received.vehicle.supplies?.ammo?.[key] ?? 0;
 
   function aimPilotTurrets(world: GameWorld, frame: GunsFrame): void {
     for (const slot of slots(world, [PilotTurret, Snapshot])) {
-      const { vehicle, motion } = Snapshot.get(slot)!;
+      const { vehicle, pilotMotion } = Snapshot.get(slot)!;
       const mount = PilotTurret.get(slot)!;
       const direction =
-        vehicle.id === frame.drivenId ? frame.mouseDirection.clone() : directionOf(motion);
+        vehicle.id === frame.drivenId ? frame.mouseDirection.clone() : directionOf(pilotMotion);
       aimGun(mount, direction, parentRotation(mount));
     }
   }
@@ -217,7 +220,7 @@ export function createVehicleGuns() {
           motion,
           deltaSeconds,
           turret.gun.intervalSeconds / frame.fireRate,
-          !!motion.fire && ammoOf(received, turret.gun.ammo) >= 1,
+          motion.fire && ammoOf(received, turret.gun.ammo) >= 1,
         );
         for (const round of rounds)
           frame.bullet(
@@ -233,10 +236,10 @@ export function createVehicleGuns() {
     }
   }
 
-  // Without a received turret direction, the hull gun fires along the nose.
-  const pilotDirection = (aim: PilotAim, model: TransformNode, motion: VehicleMotion) =>
+  // Without a pilot's motion, the hull gun fires along the nose.
+  const pilotDirection = (aim: PilotAim, model: TransformNode, motion: PilotState | null) =>
     aimPilotGun(
-      aim === 'hullTurret' && !motion.turretDirection ? 'nose' : aim,
+      aim === 'hullTurret' && !motion ? 'nose' : aim,
       orientationOf(model),
       directionOf(motion),
     );
@@ -245,21 +248,22 @@ export function createVehicleGuns() {
   function pilotGuns(world: GameWorld, deltaSeconds: number, frame: GunsFrame): void {
     for (const slot of slots(world, [PilotGuns, Snapshot, Model])) {
       const received = Snapshot.get(slot)!;
-      const { vehicle, motion, pilot } = received;
+      const { vehicle, pilotMotion, pilot } = received;
       const gun = PilotGuns.get(slot)!;
       const model = Model.get(slot)!;
       const remote = vehicle.id !== frame.drivenId;
-      const rounds = remote
-        ? frame.remoteFired(
-            model,
-            'pilot:' + (pilot?.id || ''),
-            gun.salvo ? null : pilot?.id,
-            motion,
-            deltaSeconds,
-            gun.intervalSeconds / frame.fireRate,
-            !!motion.fire && ammoOf(received, gun.ammo) >= 1,
-          )
-        : [];
+      const rounds =
+        remote && pilotMotion
+          ? frame.remoteFired(
+              model,
+              'pilot:' + (pilot?.id || ''),
+              gun.salvo ? null : pilot?.id,
+              pilotMotion,
+              deltaSeconds,
+              gun.intervalSeconds / frame.fireRate,
+              pilotMotion.fire && ammoOf(received, gun.ammo) >= 1,
+            )
+          : [];
       for (const round of rounds) {
         if (gun.salvo) {
           model.computeWorldMatrix(true);
@@ -275,7 +279,7 @@ export function createVehicleGuns() {
         if (muzzle)
           frame.bullet(
             muzzle,
-            pilotDirection(gun.aim, model, motion),
+            pilotDirection(gun.aim, model, pilotMotion),
             frame.vehicleColor(vehicle),
             false,
             false,
@@ -284,7 +288,7 @@ export function createVehicleGuns() {
           );
       }
       gun.salvos?.update(
-        remote && motion.fire ? vehicle.id : null,
+        remote && pilotMotion?.fire ? vehicle.id : null,
         frame.now,
         (muzzleIndex: number) =>
           frame.bullet(

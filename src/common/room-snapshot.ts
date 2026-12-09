@@ -8,7 +8,7 @@ import type { Parcel } from '../mechanics/delivery/delivery.components.ts';
 import type { GroundDefenseSnapshot } from '../mechanics/buildable/ground-defense.rules.ts';
 import type { GroundPose } from '../mechanics/waves/waves.rules.ts';
 import type { Launch } from '../mechanics/heavy-gun/ordnance.components.ts';
-import type { Pilot, PilotState } from '../mechanics/player/pilot.components.ts';
+import type { Pilot, PilotPost } from '../mechanics/player/pilot.components.ts';
 import type { SeatRequest, VehicleRecord } from '../mechanics/vehicle/room-vehicle.components.ts';
 import type { VehicleType } from '../catalog/vehicles.ts';
 import type { ArenaWire } from '../mechanics/purgatory-queue/purgatory-queue.rules.ts';
@@ -42,7 +42,8 @@ export interface JoinReply {
   id: string;
   /** Kept by the browser: its bed, colour and room rights in this room across visits. */
   resumeKey: string;
-  state: PilotState;
+  /** Where its view starts, and its speed then. */
+  spawn: PilotPost['spawn'];
 }
 
 /** A player waiting in the purgatory's queue, with their body there. */

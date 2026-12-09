@@ -17,7 +17,7 @@ import type { FleetView } from '../../vehicle/client/fleet.view.ts';
 import type { CombatEffects } from '../../heavy-gun/client/combat-effects.view.ts';
 import type { Launch } from '../../heavy-gun/ordnance.components.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
-import type { MotionState } from '../../../engine/net/network.ts';
+import type { PilotMotion } from '../../player/pilot-motion.rules.ts';
 import type { RoomCommandError } from '../../../engine/net/room-command.ts';
 import type { SolidTarget } from '../../insect-hits/insect-hits.rules.ts';
 import type {
@@ -92,7 +92,7 @@ export interface CombatFrameContext {
   readonly notify: (message: string, seconds?: number) => void;
   readonly predictedReloads: Map<string, number>;
   readonly reloadNow: () => number;
-  readonly remoteMotion: (pilot: Pilot) => MotionState;
+  readonly remoteMotion: (pilot: Pilot) => PilotMotion;
   readonly reportSkyHits: PurgatoryFrame['reportSkyHits'];
   readonly serverClock: ServerClock;
   readonly skyBlastHits: PurgatoryFrame['skyBlastHits'];

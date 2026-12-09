@@ -36,6 +36,9 @@ import {
 import { requireGame } from '../../../engine/net/require-game.ts';
 import { realmOf } from '../../player/pilot.components.ts';
 import { vehicleById, vehicleOf } from '../../vehicle/server/room-vehicles.entities.ts';
+import { checkedPilotMotion } from '../../player/pilot-motion.rules.ts';
+import { checkedVehicleMotion } from '../../vehicle/vehicle-motion.rules.ts';
+import type { MotionReport } from '../../player/server/player.commands.ts';
 import type { Launch } from '../../heavy-gun/ordnance.components.ts';
 import type { WavePlan } from '../../waves/waves.rules.ts';
 import { RapidFire, stationOf, stationAt } from '../../station/server/stations.entities.ts';
@@ -54,7 +57,7 @@ import { groundPoses } from '../../ground-walk/server/ground-walk.entities.ts';
 interface CombatRules {
   now(): number;
   plan(room: Room): WavePlan;
-  sync(room: Room, player: Pilot, body: Received): void;
+  sync(room: Room, player: Pilot, report: MotionReport): boolean;
   kill(room: Room, player: Pilot, incarnation: unknown): void;
   once(room: Room, key: string, action: () => void, ledger?: Set<string>): void;
   hit(room: Room, player: Pilot, body: Received): void;
@@ -83,11 +86,14 @@ export const combatMethods = {
         (body.occupation === undefined || body.occupation === player.occupation),
       'Poste modifié.',
     );
-    if (body.state)
+    // The shooter's motion as it fired: the round leaves from where the others see it.
+    const pilotMotion = checkedPilotMotion(body.pilotMotion);
+    if (pilotMotion)
       this.sync(room, player, {
-        state: body.state,
         mode: player.mode,
         occupation: player.occupation,
+        pilotMotion,
+        vehicleMotion: checkedVehicleMotion(body.vehicleMotion),
       });
     if (weapon === 'missile') {
       requireGame(

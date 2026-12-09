@@ -1,12 +1,14 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
-import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { Engine } from '@babylonjs/core/Engines/engine.js';
 import { createAppearancePicker } from '../../mechanics/appearance/client/appearance-picker.ui.ts';
-import type { Untyped } from '../../common/types.ts';
 import { MAP } from '../../common/scale.ts';
-import { MotionTrack } from '../../engine/net/network.ts';
-import { GameConnection } from '../../engine/net/game-connection.ts';
+import { MotionTrack, type GroundReport } from '../../engine/net/network.ts';
+import { GameConnection, type OutgoingMotion } from '../../engine/net/game-connection.ts';
+import { checkedPilotMotion, type PilotMotion } from '../../mechanics/player/pilot-motion.rules.ts';
+import { checkedVehicleMotion } from '../../mechanics/vehicle/vehicle-motion.rules.ts';
+import type { PilotState } from '../../mechanics/player/pilot.components.ts';
+import type { VehicleMotion } from '../../mechanics/vehicle/room-vehicle.components.ts';
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface ConnectionContext {
@@ -28,18 +30,40 @@ export interface ConnectionContext {
   room: string;
   snap: RoomSnapshot | null;
   /** This player's motion, sent to the server every MOTION_SEND_MS. */
-  readonly localMotion: () => LocalMotion;
+  readonly outgoingMotion: () => OutgoingMotion;
 }
 
 /** How often this player's motion leaves for the server, in milliseconds. */
 const MOTION_SEND_MS = 50;
+/** A vehicle's relayed motion is drawn while it keeps arriving; then the snapshot's state is. */
+const VEHICLE_FRESH_MS = 750;
+
+/** The track of a vehicle's motion as one pilot relays it. */
+const vehicleKey = (vehicleId: string, pilotId: string) => vehicleId + '|' + pilotId;
 
 export function createConnection(ctx: ConnectionContext) {
-  // Other players' relayed motions, interpolated (src/engine/net/network.ts).
-  const motionTracks = new Map<string, MotionTrack>();
-  /** A relayed motion's state as it is drawn now: interpolated when it has a track. */
-  function remoteMotion(motion: Untyped) {
-    return motionTracks.get(motion.id)?.sample(performance.now()) || motion.state;
+  // Other players' relayed motions, interpolated (src/engine/net/network.ts): one track per
+  // player, and one per vehicle and the pilot who relays it.
+  const motionTracks = new Map<string, MotionTrack<PilotMotion>>();
+  const vehicleTracks = new Map<string, MotionTrack<VehicleMotion>>();
+  /** Another player's own motion as it is drawn now: interpolated, or as the snapshot says. */
+  function remoteMotion(pilot: { id: string; state: PilotState }): PilotMotion {
+    return (
+      motionTracks.get(pilot.id)?.sample(performance.now()) ?? { ...pilot.state, missile: null }
+    );
+  }
+  /** Where another player's body walks, as its motion last relayed it. */
+  function relayedGround(playerId: string): GroundReport | null {
+    return motionTracks.get(playerId)?.sample(performance.now())?.ground ?? null;
+  }
+  /**
+   * A vehicle's motion as its pilot relays it, drawn now; null when none arrived lately (the
+   * snapshot's state is then drawn).
+   */
+  function relayedVehicleMotion(vehicleId: string, pilotId: string): VehicleMotion | null {
+    const track = vehicleTracks.get(vehicleKey(vehicleId, pilotId));
+    if (!track || performance.now() - track.lastReceived > VEHICLE_FRESH_MS) return null;
+    return track.sample(performance.now());
   }
   // The home screen: the room code from the link, the name from the last visit.
   const room = new URLSearchParams(location.search).get('room');
@@ -68,14 +92,26 @@ export function createConnection(ctx: ConnectionContext) {
     },
   });
   setInterval(() => {
-    if (ctx.joined) ctx.peerMotion?.send(ctx.localMotion());
+    if (ctx.joined) ctx.peerMotion?.send(ctx.outgoingMotion());
   }, MOTION_SEND_MS);
   addEventListener('pagehide', () => ctx.peerMotion?.leave());
-  function track(peer: string): MotionTrack {
+  function track(peer: string): MotionTrack<PilotMotion> {
     let motion = motionTracks.get(peer);
     if (!motion) {
       motion = new MotionTrack({ teleportDistance: MAP.metres(35) });
       motionTracks.set(peer, motion);
+    }
+    return motion;
+  }
+  function vehicleTrack(vehicleId: string, pilotId: string): MotionTrack<VehicleMotion> {
+    const key = vehicleKey(vehicleId, pilotId);
+    let motion = vehicleTracks.get(key);
+    if (!motion) {
+      // Tracks no motion fed lately are dropped as a new one starts (a pilot changed vehicle).
+      for (const [otherKey, other] of vehicleTracks)
+        if (performance.now() - other.lastReceived > 5000) vehicleTracks.delete(otherKey);
+      motion = new MotionTrack({ teleportDistance: MAP.metres(35) });
+      vehicleTracks.set(key, motion);
     }
     return motion;
   }
@@ -104,8 +140,13 @@ export function createConnection(ctx: ConnectionContext) {
   /** A new connection to the room, wired to the game: motion, state and loss. */
   function openConnection(): GameConnection {
     const connection: GameConnection = new GameConnection({
-      onMotion: (peer, state, time, seq, captured) =>
-        track(peer).push(state, time, seq, 'relay', captured ?? undefined),
+      onMotion: ({ peer, seq, captured, pilotMotion, vehicleMotion }, time) => {
+        const own = checkedPilotMotion(pilotMotion),
+          vehicle = vehicleMotion ? checkedVehicleMotion(vehicleMotion) : null;
+        if (own) track(peer).push(own, time, seq, 'relay', captured ?? undefined);
+        if (vehicle)
+          vehicleTrack(vehicle.id, peer).push(vehicle, time, seq, 'relay', captured ?? undefined);
+      },
       onState: (state) => {
         if (connection !== ctx.peerMotion || !ctx.joined || ctx.vehicleBusy) return;
         stamp(state);
@@ -162,5 +203,7 @@ export function createConnection(ctx: ConnectionContext) {
     track,
     motionTracks,
     remoteMotion,
+    relayedGround,
+    relayedVehicleMotion,
   };
 }

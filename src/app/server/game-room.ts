@@ -14,7 +14,8 @@ import type { Game } from './game.ts';
 import { RECONNECT_SECONDS, roomCode, rosterCore } from './game.ts';
 import { ROOM_STEP_SECONDS, type Room as GameRoomState } from '../../common/server/room.ts';
 import { newRoomView, writeRoomView, type RoomView } from '../../engine/net/room-view.ts';
-import { validMotion } from '../../engine/net/network.ts';
+import { checkedPilotMotion } from '../../mechanics/player/pilot-motion.rules.ts';
+import { checkedVehicleMotion } from '../../mechanics/vehicle/vehicle-motion.rules.ts';
 import type { Received } from '../../engine/net/received.ts';
 import type { JoinReply } from '../../common/room-snapshot.ts';
 
@@ -179,28 +180,52 @@ export class GameRoom extends Room<{ state: RoomView }> {
   }
 
   /**
-   * A player's motion: applied to the world, then sent on to the other players at once, one
-   * datagram each (the WebSocket's reliable channel for those without WebTransport), with its
-   * number and capture time on its sender's clock, which receivers space its samples by.
+   * A player's motion, and the motion of the vehicle it pilots: checked, applied to the world,
+   * then sent on to the other players at once, one datagram each (the WebSocket's reliable
+   * channel for those without WebTransport), with its number and capture time on its sender's
+   * clock, which receivers space its samples by. The vehicle's goes on only when it was applied.
    */
   motion(client: Client, message: unknown) {
     const member = this.members.get(client.sessionId);
     if (!member || !isFields(message) || !this.allowed(member, 'motions')) return;
-    const { seq, at, state } = message;
-    if (!Number.isSafeInteger(seq) || (seq as number) <= member.motionSeq || !validMotion(state))
+    const { seq, at, incarnation, occupation, mode } = message;
+    const pilotMotion = checkedPilotMotion(message.pilotMotion),
+      vehicleMotion =
+        message.vehicleMotion === null || message.vehicleMotion === undefined
+          ? null
+          : checkedVehicleMotion(message.vehicleMotion);
+    if (
+      !Number.isSafeInteger(seq) ||
+      (seq as number) <= member.motionSeq ||
+      !pilotMotion ||
+      (message.vehicleMotion && !vehicleMotion) ||
+      typeof incarnation !== 'number' ||
+      typeof occupation !== 'number' ||
+      typeof mode !== 'string'
+    )
       return;
+    let moved;
     try {
-      if (!this.game.move(this.code, member.id, message as never)) return;
+      moved = this.game.move(this.code, member.id, {
+        incarnation,
+        occupation,
+        mode,
+        pilotMotion,
+        vehicleMotion,
+      });
     } catch (error) {
       if ((error as StatusError).status === 401) client.leave();
       return;
     }
+    if (!moved) return;
     member.motionSeq = seq as number;
     const relayed = getMessageBytes.raw(Protocol.ROOM_DATA, 'motion', {
       peer: member.id,
       seq,
       captured: Number.isFinite(at) ? at : null,
-      state,
+      // What the server keeps of it (a fire without a gun is not one), and the missile.
+      pilotMotion: { ...moved.kept, missile: pilotMotion.missile },
+      vehicleMotion: moved.vehicleMoved ? vehicleMotion : null,
     });
     for (const other of this.clients)
       if (other !== client && other.state === ClientState.JOINED)

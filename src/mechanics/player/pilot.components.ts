@@ -1,44 +1,36 @@
 // A player of a room, as the server keeps it and its snapshots send it.
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import type { WalkSpawn } from '../base/base.rules.ts';
-import type { MotionState } from '../../engine/net/network.ts';
-import type { ReportedVehicleFields } from '../vehicle/room-vehicle.components.ts';
+import type { GroundReport } from '../../engine/net/network.ts';
 
 /**
- * A player's motion as its client last reported it, each field checked (src/mechanics/player/server/player.commands.ts,
- * `sync`). Aboard a vehicle, it also holds the vehicle's pose and controls.
+ * A player's own motion, as its client reports it (src/mechanics/player/pilot-motion.rules.ts)
+ * and the server keeps it. The vehicle it pilots has its own motion, sent alongside.
  */
-export interface PilotState extends ReportedVehicleFields {
-  p: number[];
-  q: number[];
-  v: number[];
-  hp: number;
-  wing: number;
-  engine: number;
+export interface PilotState {
+  /** The vehicle and seat it reports from: a motion from a former post is refused. */
+  vehicle: string | null;
+  seat: string | null;
   fire: boolean;
-  omega?: number[];
   /** Machine-gun rounds fired so far (src/mechanics/machine-gun/remote-rounds.rules.ts). */
-  rounds?: number;
+  rounds: number;
   /** Ricochets off moving surfaces reported lately. */
-  skids?: number[][];
+  skids: number[][];
+  /** Where its gun points (a unit direction, world axes). */
+  turretDirection: number[];
   /** Its body on the deck or in the purgatory, while it walks. */
-  ground?: MotionState['ground'];
-  /** Where a chin gunner aims. */
-  aimPoint?: number[];
-  turretDirection?: number[];
-  vehicle?: string | null;
-  seat?: string | null;
+  ground: GroundReport | null;
 }
 
 /** The motion of a player who just arrived, died or came back to life. */
 export const initialState = (): PilotState => ({
-  p: [OFFICE_LAYOUT.base.originX, OFFICE_LAYOUT.base.departureY, OFFICE_LAYOUT.base.originZ - 8],
-  q: [0, 0, 0, 1],
-  v: [0, 0, -12],
-  hp: 100,
-  wing: 1,
-  engine: 1,
+  vehicle: null,
+  seat: null,
   fire: false,
+  rounds: 0,
+  skids: [],
+  turretDirection: [0, 0.3, -1],
+  ground: null,
 });
 
 /** A player's paperwork and post, kept by the server (its client never reports them). */
@@ -53,6 +45,8 @@ export interface PilotPost {
   walkSpawn: WalkSpawn | null;
   /** Shown once it is back on the deck (its bed was gone). */
   spawnMessage: string | null;
+  /** Where its view starts when it lives again, and its speed then. */
+  spawn: { p: number[]; v: number[] };
 }
 /** The post of a player who just arrived, died or came back to life. */
 export const freshPost = (): PilotPost => ({
@@ -61,6 +55,10 @@ export const freshPost = (): PilotPost => ({
   equipmentBoarding: null,
   walkSpawn: null,
   spawnMessage: null,
+  spawn: {
+    p: [OFFICE_LAYOUT.base.originX, OFFICE_LAYOUT.base.departureY, OFFICE_LAYOUT.base.originZ - 8],
+    v: [0, 0, -12],
+  },
 });
 
 /** A player of the room. */
