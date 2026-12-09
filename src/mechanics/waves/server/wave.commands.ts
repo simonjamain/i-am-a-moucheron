@@ -3,7 +3,6 @@
 import type { Received } from '../../../engine/net/received.ts';
 import type { Room } from '../../../common/server/room.ts';
 import type { WavePlan } from '../waves.rules.ts';
-import { wavePlan } from '../waves.rules.ts';
 import { roomPlayers } from '../../player/server/room-players.entities.ts';
 import { prepareRoster, forecast } from './wave-preparation.rules.ts';
 import { randomUUID } from 'node:crypto';
@@ -23,7 +22,8 @@ interface WaveRules {
 
 export const waveMethods = {
   plan(this: WaveRules, room: Room): WavePlan {
-    return room.plan || wavePlan(room.code, room.wave, room.started);
+    // No wave drawn yet: no insects.
+    return room.plan ?? { budget: 0, roster: [] };
   },
   prepareWave(this: WaveRules, room: Room) {
     // N counts every pilot of the room, those in purgatory included.

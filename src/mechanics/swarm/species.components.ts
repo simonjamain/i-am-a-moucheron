@@ -1,6 +1,7 @@
 // What every insect species' recipe declares.
 import type { MaterialId } from '../projectile/materials.rules.ts';
 import type { PowerStats } from './enemy-power.rules.ts';
+import type { WaveSpec } from '../waves/wave-draw.components.ts';
 
 /** Statistics typed in per species; `power` is derived (see ENEMY_TYPES). */
 export interface SpeciesStats extends PowerStats {
@@ -25,8 +26,8 @@ export interface CrowdTraits {
    */
   flock?: { readonly hitRadius: number };
   /**
-   * The director draws it by swarms of this many: always on offer, never spread apart by its
-   * neighbours, too many for each kill to be announced.
+   * It comes in swarms of about this many: never spread apart by its neighbours, too many for
+   * each kill to be announced; the wave's population ceiling is 180 of the largest swarm.
    */
   swarm?: number;
   /** Dodges erratically along its route, never pushing its neighbours aside. */
@@ -42,6 +43,8 @@ export interface SpeciesRecipe {
   species: SpeciesStats;
   walker?: WalkerTraits;
   crowd?: CrowdTraits;
+  /** How the wave director draws it (none: only born from another species). */
+  wave?: WaveSpec;
   /** Its symbol on the wave forecast. */
   symbol: string;
   /** Size of its model and hit volume in the office, relative to the others' statistics. */

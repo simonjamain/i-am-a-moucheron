@@ -67,10 +67,10 @@ travaillent de façon cadrée.
    `.frame.ts` deviennent des systèmes de leur mécanique, ajoutés au `Schedule` du client.
    Avec les armes, les mécaniques prévues pour cette étape sont reprises ; les lectures par
    type qui restent sont dans la dette connue et se reprennent avec leur mécanique.
-4. **Reste de l'ancien code.** Nomment encore un élément : le directeur des vagues pour sa
-   composition (`wave-preparation.rules.ts`, `waves.rules.ts`), la liste des insectes de
-   débogage (fait : les points mesurés du char, du D2 et du H2 sont dans leurs éléments, que
-   leur recette donne aux mécaniques par `heavyGun` et `articulated`). Les
+4. **Reste de l'ancien code.** Fait : les points mesurés du char, du D2 et du H2 sont dans
+   leurs éléments, que leur recette donne aux mécaniques (`heavyGun`, `articulated`) ; le
+   directeur des vagues lit la partie `wave` de chaque recette d'espèce, et la liste des
+   insectes de débogage se déduit des recettes. Restent les
    `kind === 'enemy'`/`'player'` des corps qui marchent touchent la file du purgatoire : ils
    passent en tags et se vérifient en jouant.
 

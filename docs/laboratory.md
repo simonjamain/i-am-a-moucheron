@@ -30,7 +30,8 @@ code garde le nom `lab` (commande serveur `lab`, `src/app/client/lab-ui.ts`).
 ## Poser des ennemis
 
 Pendant une **vague**, le marchand (**P**) affiche deux colonnes supplémentaires, avec
-une carte par espèce (bébé araignée compris, `DEBUG_ENEMY_TYPES`) :
+une carte par espèce, terrestres puis volantes dans l’ordre des recettes (bébé araignée
+compris, `DEBUG_ENEMY_TYPES`) :
 
 - **Mannequins** : l’ennemi se pose au point visé — sur le sol ou le meuble visé pour un
   marcheur, en vol stationnaire à 10 cm devant la caméra (ou plus près d’une surface)

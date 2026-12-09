@@ -49,15 +49,15 @@ avec `debugSwarmRoster` (`src/mechanics/waves/waves.rules.ts`).
 frise (entrées, horaires, espèces) et la « MENACE », somme des puissances du roster
 réellement envoyé.
 
-- **Paquets.** La vague est faite de paquets compacts (`PACKS`, `packSize`) dont la
+- **Paquets.** La vague est faite de paquets compacts (partie `wave.pack` de chaque recette d'espèce, `packSize`) dont la
   taille croît avec le budget : moucherons de 20 à 400, fourmis de 8 à 200, moustiques
   de 6 à 60, cafards 2 à 8, abeilles 1 à 4, scarabées 1 à 2, araignées et rats seuls.
   Une colonne de fourmis sort à 0 s, une nuée de moucherons à 1–2 s ; le reste suit à
   intervalles courts, les ennemis isolés arrivant par grappes.
 - **Aucun déblocage.** Toute espèce dont la puissance tient dans le budget restant peut
   être tirée dès la vague 1 ; les espèces fortes sont tirées plus souvent quand le budget
-  grandit. Le directeur ne lit dans `ENEMY_UNLOCK_WAVE` que la liste et l’ordre des
-  espèces ; ses numéros de vague ne servent qu’au repli `wavePlan`.
+  grandit. Le directeur tire les espèces qui ont une partie `wave`, dans l’ordre des
+  recettes (`WAVE_DRAWS`).
 - **Parcours.** Les foules d’une même espèce partagent le plus souvent entrée et
   parcours ; les espèces fortes ont chacune le leur. Les membres d’un paquet partent l’un
   après l’autre (`memberGap`) ; la prévision annonce un groupe par paquet. Au sol, voir
