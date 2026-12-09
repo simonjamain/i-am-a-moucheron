@@ -1,8 +1,8 @@
 # Dossiers, réserves et livraisons
 
 Règles partagées des documents à signer, des réserves de carburant et de munitions,
-du radar et des colis. Le serveur Node les applique en RAM par commandes UDP fiables
-([serveur UDP](udp-server.md)) ; tout disparaît au redémarrage. Les règles communes sont
+du radar et des colis. Le serveur Node les applique en RAM par commandes fiables
+([serveur et réseau](networking.md)) ; tout disparaît au redémarrage. Les règles communes sont
 dans `src/mechanics/magazine/logistics.rules.ts`, `src/mechanics/machine-gun/aircraft-fire.rules.ts`, `src/mechanics/paperwork/client/contracts.rules.ts` et
 `src/mechanics/delivery/delivery.components.ts`.
 
@@ -97,8 +97,6 @@ limite de 24 équipements ne concerne que la pose à pied.
 
 - `src/mechanics/supply-point/paid-service.rules.test.mjs` : plein et recharge payés, partage équitable, vol
   en mouvement, capacités.
-- `src/app/server/fire-reply.test.mjs` : réponses aux tirs d’un engin, décodées avec les
-  patchs d’instantané.
 - `src/mechanics/paperwork/client/seat-contracts.test.mjs` : variantes des contrats de poste.
 
 Signature des papiers (souris, toucher) et latence WAN se jugent en partie réelle.

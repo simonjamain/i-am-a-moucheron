@@ -38,8 +38,8 @@ travaillent de façon cadrée.
 - Le code est rangé en mécaniques, éléments, monde et catalogue, contrôlé par
   `npm run check:structure` ; `client.ts` et `game.ts` ne gardent que l'assemblage et la vie
   d'une salle ([architecture](../code-structure.md)).
-- Un seul transport (WebRTC sur UDP, secours TCP par WebSocket) ; le serveur pousse l'état de
-  la salle ; les entrées réseau se lisent en `unknown` et se vérifient.
+- Un seul transport (Colyseus en WebTransport sur UDP, secours WebSocket) ; le serveur envoie
+  l'état de la salle ; les entrées réseau se lisent en `unknown` et se vérifient.
 - Les recettes des éléments remplacent les tables par type pour la boutique, les
   constructions, les armes, postes, magasins et livrées ; plus de nom d'une lettre.
 - Un [guide du développeur](../developer-guide.md) met une contribution sur des rails.
@@ -53,8 +53,8 @@ travaillent de façon cadrée.
    systèmes les parcourent.
 2. **Mouvements par le relais commun.** Le mouvement d'un joueur passe en colonnes : son état
    rapporté (`state`) ne recopie plus la pose de l'engin qu'il pilote. Ce qui bouge passe par le
-   relais commun (`src/engine/net/motion-relay.ts`, un lot par salle, deltas contre une image
-   clé), rendu générique pour d'autres entités que les joueurs ; les événements rares
+   relais commun ([mouvements](../networking.md#mouvements)), rendu générique pour d'autres
+   entités que les joueurs ; les événements rares
    (construction, tir, livraison) restent en JSON fiable. Décision de l'utilisateur : pas de
    paquet par destinataire ni d'accusés ([ECS](../ecs.md), point 9). Ces points changent ce
    que les joueurs voient bouger : ils se vérifient en jouant, avec l'utilisateur. Ils

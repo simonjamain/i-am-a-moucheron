@@ -16,8 +16,6 @@ export type PilotState = ReturnType<typeof initialState> & Record<string, any>;
 /** A player of the room. */
 export interface Pilot {
   id: string;
-  /** The player's number in the room's motion batches. */
-  motionIndex: number;
   bedId: number | null | undefined;
   room: string;
   name: string;

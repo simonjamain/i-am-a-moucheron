@@ -104,12 +104,12 @@ const game = new Game({ now: () => now }),
 const room = game.rooms.get('PREP');
 const request = (id, path, body = {}) => {
   for (const pilot of roomPlayers(room.world)) pilot.seen = now;
-  return game.command(room.code, id, path, body);
+  return game.command(room.code, id, path, body)?.reply ?? game.snapshot(room);
 };
 // The room's state as the player's connection receives it.
 const stateOf = (id) => {
   for (const pilot of roomPlayers(room.world)) pilot.seen = now;
-  return game.state(room.code, id);
+  return game.snapshot(room);
 };
 let snap = request(host.id, 'start'),
   prep = snap.preparation;
@@ -139,7 +139,7 @@ for (const key of ['cards', 'votes', 'winner']) assert.equal(prep[key], undefine
 for (const key of ['blueprints', 'blueprintLevels', 'activeBlueprints'])
   assert.equal(snap[key], undefined, key);
 const late = game.join({ code: 'PREP' });
-assert.deepEqual(late.snapshot.preparation, snap.preparation);
+assert.deepEqual(stateOf(late.id).preparation, snap.preparation);
 // Any player launches early; a stale or repeated launch starts nothing more.
 now += 15000;
 snap = request(guest.id, 'start', { preparation: prep.id });

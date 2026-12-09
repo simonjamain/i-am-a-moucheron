@@ -22,7 +22,9 @@ ravitaillement, file du purgatoire) comprises.
   `@colyseus/schema`). Le monde bitecs reste la **seule vérité** côté serveur : le jeu n'écrit
   que dans ses colonnes ; un seul système recopie à chaque pas ce qui part vers les joueurs
   dans le Schema de la salle, qui n'est qu'une vitrine réseau et remplace l'ancien format
-  binaire. Ce qui bouge vite (poses) passe en champs `@unreliable`, en datagrammes.
+  binaire. La vue reste fiable : WebTransport jette entier un datagramme trop gros, et un patch
+  de plusieurs pilotes dépasse vite les 1 200 octets d'un datagramme. Le mouvement d'un joueur
+  part donc à part, relayé tel quel aux autres, un datagramme par mouvement.
 - **Transport : WebTransport** (HTTP/3 sur UDP, `@colyseus/h3-transport`), repli WebSocket
   pour un navigateur qui ne l'a pas. Le code WebRTC maison (`node-datachannel`, signalisation,
   plage de ports) disparaît.
@@ -46,5 +48,6 @@ ravitaillement, file du purgatoire) comprises.
 ## État
 
 - Branche : `ccr-bdb3f54d-6shbr6`, partie de `main` à `abb96f08`.
-- Fait : étape 1.
-- Prochaine action : étape 2, le serveur Colyseus.
+- Fait : étapes 1 et 2 (Colyseus, WebTransport et repli WebSocket, [réseau](../networking.md)) ;
+  `npm run check` et `npm run e2e` verts, `Docker build` à vérifier par la CI.
+- Prochaine action : étape 3, Havok.

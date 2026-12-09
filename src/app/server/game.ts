@@ -1,5 +1,4 @@
 import { COMMANDS } from './commands.ts';
-import type { SessionRosterMeta } from './session.ts';
 import { ROOM_SCHEDULE } from './room-schedule.ts';
 import { inFlight } from '../../mechanics/heavy-gun/server/ordnance.entities.ts';
 import { parcels } from '../../mechanics/delivery/server/deliveries.entities.ts';
@@ -28,13 +27,6 @@ import {
 } from '../../mechanics/player/server/room-players.entities.ts';
 
 /** The methods each mechanic attaches to Game's prototype (src/mechanics/<mechanic>/server/*.commands.ts). */
-/** What a connection already holds of the wave's roster, and whether its state may be shared. */
-export interface SnapshotOptions {
-  rosterKey?: string | null;
-  rosterMeta?: SessionRosterMeta | null;
-  /** A pushed state may reuse the room's snapshot of a moment ago (`snapshotShareMs`). */
-  share?: boolean;
-}
 type DomainMethods = typeof combatMethods &
   typeof economyMethods &
   typeof buildableMethods &
@@ -77,17 +69,33 @@ import {
 import { queueView } from '../../mechanics/purgatory-queue/purgatory-queue.rules.ts';
 import { initialStation } from '../../mechanics/shop/shop.rules.ts';
 import { SHOP } from '../../catalog/shop.ts';
-import { snapshotRosterCore, snapshotRosterKey } from '../../engine/net/snapshot-wire.ts';
 import type { Collider } from '../../engine/physics/oriented-collider.ts';
 
 export const clone = <Value>(value: Value): Value => structuredClone(value);
-// Production sharing window of pushed states between players of a room.
-export const SNAPSHOT_SHARE_MS = 50;
 // A pilot without any message for this long leaves the room.
 export const PRESENCE_MS = 12000;
-// Resumable games keep a silent pilot (hidden after PRESENCE_MS) and its seat
-// this long, so that a reconnecting player gets it back. 'leave' ends it at once.
-export const RESUME_MS = 30000;
+// A dropped connection keeps its pilot and seat this long, for the browser to reconnect
+// (src/app/server/game-room.ts); leaving on purpose ends it at once.
+export const RECONNECT_SECONDS = 30;
+
+/** The wave a roster belongs to: another name means another roster, not a longer one. */
+/** The room code a request names: 3 to 10 letters or digits, BUREAU by default. */
+export function roomCode(options: unknown): string {
+  const named = options && typeof options === 'object' && (options as Received).code;
+  const code = String(named || 'BUREAU').toUpperCase();
+  requireGame(/^[A-Z0-9]{3,10}$/.test(code), 'Code : 3 à 10 lettres ou chiffres.', 400);
+  return code;
+}
+/** A player's motion as its connection sends it (src/engine/net/game-connection.ts). */
+export interface MotionReport {
+  incarnation: number;
+  occupation: number;
+  mode: string;
+  state: MotionState & { vehicle?: string | null; seat?: string | null; ground?: unknown };
+}
+export const rosterCore = (room: Room): string =>
+  [room.code, room.base.epoch, room.wave, room.started, room.balanceRevision].join(':');
+import type { MotionState } from '../../engine/net/network.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import {
   roomVehicles,
@@ -100,8 +108,6 @@ export interface Game extends DomainMethods {}
 export class Game {
   rooms: Map<string, Room>;
   now: () => number;
-  snapshotShareMs: number;
-  resumable: boolean;
   fixedSolids: Collider[] | null;
   roomTTL: number;
   maxRooms: number;
@@ -110,25 +116,14 @@ export class Game {
     solids = null,
     roomTTL = 30 * 60_000,
     maxRooms = 128,
-    snapshotShareMs = 0,
-    resumable = false,
   }: {
     now?: () => number;
     solids?: Collider[] | null;
     roomTTL?: number;
     maxRooms?: number;
-    snapshotShareMs?: number;
-    resumable?: boolean;
   } = {}) {
     this.rooms = new Map();
     this.now = now;
-    // > 0: the pushed states of one room share a snapshot built at most this many
-    // ms earlier (see snapshot()). 0 keeps one exact snapshot per command.
-    this.snapshotShareMs = snapshotShareMs;
-    // true: a closed connection leaves its pilot in place for the presence
-    // delay (PRESENCE_MS), so that a new connection can resume it (join with
-    // `resume`). false: the pilot expires and releases its seat at once.
-    this.resumable = resumable;
     // Colliders of the room being handled; a fixed list (tests) overrides them.
     this.fixedSolids = solids;
     this.roomTTL = roomTTL;
@@ -148,17 +143,8 @@ export class Game {
   live(room: Room) {
     return roomPlayers(room.world).filter((player) => player.seen > this.now() - PRESENCE_MS);
   }
-  // A number from 1 to 65535 that no present pilot of the room has (src/engine/net/motion-wire.ts).
-  motionIndex(room: Room) {
-    const used = new Set(roomPlayers(room.world).map((player) => player.motionIndex));
-    do room.motionSequence = (room.motionSequence % 65535) + 1;
-    while (used.has(room.motionSequence));
-    return room.motionSequence;
-  }
-  join(body: Received): JoinReply {
-    const code = String(body.code || 'BUREAU').toUpperCase();
-    requireGame(/^[A-Z0-9]{3,10}$/.test(code), 'Code : 3 à 10 lettres ou chiffres.', 400);
-    this.sweep();
+  /** The room `code` ("BUREAU" when absent), opened with plan `layout` when it does not exist. */
+  open(code: string, layout: unknown): Room {
     let room = this.rooms.get(code);
     if (!room) {
       requireGame(this.rooms.size < this.maxRooms, 'Le serveur est complet.', 503);
@@ -168,39 +154,25 @@ export class Game {
         (room = newRoom(
           code,
           this.now(),
-          typeof body.layout === 'string' && isLayoutId(body.layout)
-            ? body.layout
-            : DEFAULT_LAYOUT_ID,
+          typeof layout === 'string' && isLayoutId(layout) ? layout : DEFAULT_LAYOUT_ID,
         )),
       );
     }
+    return room;
+  }
+  /** The room closed: its world is released. */
+  close(code: string): void {
+    const room = this.rooms.get(code);
+    if (!room) return;
+    closeRoomWorld(room);
+    this.rooms.delete(code);
+  }
+  /** A new pilot joins room `body.code` (opened if need be), named and dressed by `body`. */
+  join(body: Received): JoinReply {
+    const code = roomCode(body);
+    const room = this.open(code, body.layout);
     this.use(room);
     this.advance(room);
-    // Reconnection: reattach the same pilot (body, seat, life, papers) while it
-    // is still present. Never creates another pilot: the caller reloads instead.
-    if (body.resume !== undefined) {
-      const resumed =
-        typeof body.resume === 'string' ? playerById(room.world, body.resume) : undefined;
-      requireGame(
-        this.resumable &&
-          typeof body.resume === 'string' &&
-          resumed &&
-          resumed.seen > this.now() - RESUME_MS &&
-          typeof body.resumeKey === 'string' &&
-          room.identityTokens.get(resumed.id) === body.resumeKey,
-        'Session expirée : rechargez la page.',
-        410,
-      );
-      resumed.seen = this.now();
-      room.touched = this.now();
-      return clone({
-        id: resumed.id,
-        resumeKey: body.resumeKey,
-        resumed: true,
-        state: resumed.state,
-        snapshot: this.snapshot(room),
-      });
-    }
     const active = this.live(room),
       used = new Set(active.map((activePilot) => activePilot.bay));
     requireGame(active.length < 100, 'La partie est complète (100 pilotes).');
@@ -224,8 +196,6 @@ export class Game {
     }
     const pilot = {
       id: randomUUID(),
-      // The pilot's number in the room's motion batches (2 bytes instead of its id, 16).
-      motionIndex: this.motionIndex(room),
       bedId: room.bedContracts.get(resumeKey),
       room: code,
       name:
@@ -253,7 +223,7 @@ export class Game {
     const player = addPlayer(room.world, pilot);
     room.identityTokens.set(pilot.id, resumeKey);
     room.touched = this.now();
-    return clone({ id: player.id, resumeKey, state: player.state, snapshot: this.snapshot(room) });
+    return clone({ id: player.id, resumeKey, state: player.state });
   }
   player(code: string, id: string) {
     const room = this.rooms.get(code),
@@ -266,18 +236,9 @@ export class Game {
       player = room && playerById(room.world, id);
     if (!room || !player) return;
     this.use(room);
-    // A resumable pilot stays until its presence expires (advance() then
-    // releases its seat and refunds its orders), unless a connection resumes it.
-    if (this.resumable) return;
+    // The seat is freed at once; the next step removes the pilot and refunds its orders.
     this.release(room, player);
     player.seen = this.now() - (PRESENCE_MS + 1);
-  }
-  sweep() {
-    for (const [code, room] of this.rooms)
-      if (!this.live(room).length && this.now() - room.touched > this.roomTTL) {
-        closeRoomWorld(room);
-        this.rooms.delete(code);
-      }
   }
 
   // `report` is the player's motion report, as received: relayBodyReport checks its shape.
@@ -349,49 +310,10 @@ export class Game {
         bedId: null,
       });
   }
-  // Room snapshot for one player. The room part (everything but the roster) is
-  // cloned once; with snapshotShareMs and `share`, the pushed states of all players
-  // reuse it for at most that long instead of rebuilding and cloning the room
-  // per player. A command's reply rebuilds it, so its effects are seen at once.
-  snapshot(
-    room: Room,
-    { rosterKey = null, rosterMeta = null, share = false }: SnapshotOptions = {},
-  ): RoomSnapshot {
-    const now = this.now(),
-      cached = room.sharedSnapshot;
-    let roomSnapshot;
-    if (
-      share &&
-      this.snapshotShareMs > 0 &&
-      cached &&
-      cached.key === snapshotRosterKey(room) &&
-      now >= cached.at &&
-      now - cached.at < this.snapshotShareMs
-    )
-      roomSnapshot = cached.room;
-    else {
-      this.advance(room);
-      roomSnapshot = this.roomSnapshot(room);
-      room.sharedSnapshot =
-        this.snapshotShareMs > 0
-          ? { at: now, key: snapshotRosterKey(room), room: roomSnapshot }
-          : null;
-    }
-    const plan = this.plan(room);
-    return {
-      ...roomSnapshot,
-      ...(rosterKey === snapshotRosterKey(room)
-        ? {}
-        : rosterMeta?.core === snapshotRosterCore(room) &&
-            (rosterMeta.revision ?? Infinity) < room.rosterRevision &&
-            typeof rosterMeta.total === 'number' &&
-            rosterMeta.total < plan.roster.length
-          ? { rosterAdd: clone(plan.roster.slice(rosterMeta.total)) }
-          : { roster: clone(plan.roster) }),
-      // The reply time stays exact: clients time the swarm from it.
-      now,
-      sentAt: now,
-    };
+  /** The room as its players see it: its state and the wave's roster (src/engine/net/room-view.ts). */
+  snapshot(room: Room): RoomSnapshot {
+    this.advance(room);
+    return { ...this.roomSnapshot(room), roster: this.plan(room).roster, damage: [] };
   }
   roomSnapshot(room: Room): RoomState {
     this.use(room);
@@ -469,16 +391,13 @@ export class Game {
       arena: queueView(room.world, room.purgatory),
       base: arenaView(room.world, OnDeck, room.base),
       staff: room.staff,
-      damage: [] as Room['damageEvents'],
     });
   }
-  command(
-    code: string,
-    id: string,
-    path: string,
-    body: Received = {},
-    options: SnapshotOptions = {},
-  ) {
+  /**
+   * Player `id` of room `code` sends command `path`: its handler's reply, or undefined when the
+   * room's state is the answer (the room then sends it before the reply).
+   */
+  command(code: string, id: string, path: string, body: Received = {}): { reply: unknown } | void {
     const { room, player } = this.player(code, id);
     this.advance(room);
     requireGame(!!playerById(room.world, id), 'Connexion expirée. Rechargez la page.', 401);
@@ -492,7 +411,6 @@ export class Game {
           'reset',
           'lab',
           'start',
-          'leave',
           // A shell still in flight when its shooter dies keeps its effect.
           'heavy-impact',
           'heavy-bounce',
@@ -502,26 +420,36 @@ export class Game {
     );
     requireGame(isKeyOf(COMMANDS, path), 'Action inconnue.', 404);
     const handler: CommandHandler = COMMANDS[path];
-    const answer = handler(this, room, player, body, options);
-    if (answer) return answer.reply;
-    return this.stateOf(room, player, options);
+    return handler(this, room, player, body);
   }
   /**
-   * The room's state as one player's connection pushes it (GameSession.pushState): players of a
-   * room share one snapshot built at most `snapshotShareMs` earlier.
+   * Player `id`'s motion, applied unless it was sent before the player's last change of life,
+   * post or mode (its `incarnation`, `occupation`, `mode`, vehicle and seat no longer match):
+   * true when applied.
    */
-  state(code: string, id: string, options: SnapshotOptions = {}) {
+  move(code: string, id: string, motion: MotionReport): boolean {
     const { room, player } = this.player(code, id);
-    this.advance(room);
-    requireGame(!!playerById(room.world, id), 'Connexion expirée. Rechargez la page.', 401);
-    return this.stateOf(room, player, { ...options, share: true });
+    if (
+      motion.incarnation !== player.incarnation ||
+      motion.occupation !== player.occupation ||
+      motion.mode !== player.mode ||
+      (motion.state.vehicle || null) !== player.vehicle_id ||
+      (motion.state.seat || null) !== player.seat
+    )
+      return false;
+    player.seen = this.now();
+    room.touched = this.now();
+    this.sync(room, player, {
+      mode: player.mode,
+      state: motion.state,
+      ground: motion.state.ground,
+    });
+    return true;
   }
-  private stateOf(room: Room, player: Pilot, options: SnapshotOptions) {
-    const result = this.snapshot(room, options);
-    result.damage = clone(
-      room.damageEvents.filter((damageEvent) => damageEvent.target === player.id),
-    );
-    return result;
+  /** The damage events room `code` keeps for player `id`, newest last. */
+  damageOf(code: string, id: string) {
+    const room = this.rooms.get(code);
+    return room ? room.damageEvents.filter((damageEvent) => damageEvent.target === id) : [];
   }
 
   once(room: Room, key: string, action: () => void, ledger: Set<string> = room.hits) {

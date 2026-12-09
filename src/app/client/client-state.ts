@@ -32,7 +32,7 @@ import type { FlyingRound } from '../../mechanics/machine-gun/client/gunfire.fra
 import { loadFlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';
 import type { SkyTargets } from '../../mechanics/projectile/sky-targets.rules.ts';
 import type { ShopThumbnails } from '../../catalog/client/shop-thumbs.ts';
-import type { UdpClient } from '../../engine/net/udp-client.ts';
+import type { GameConnection } from '../../engine/net/game-connection.ts';
 import type { createOffice } from '../../world/office/office.view.ts';
 import type { FlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';
 import type { PlanarPoint } from '../../mechanics/base/sky-passage.rules.ts';
@@ -68,8 +68,7 @@ export interface ClientState {
   reconnecting: boolean;
   identityKey: string | null;
   /** The connection to the server: UDP, or its TCP fallback. */
-  peerMotion: UdpClient | null;
-  transport: 'udp' | 'tcp';
+  peerMotion: GameConnection | null;
   // Observation and death
   spectating: boolean;
   observationCamera: THREE.PerspectiveCamera | null;
@@ -229,7 +228,6 @@ export function createClientState(): Omit<ClientState, 'office'> {
     mousePrevious: null,
     aimMouse: null,
     walkingSight: false,
-    transport: 'udp',
     msgUntil: 0,
     paperShown: false,
     paperLingerUntil: 0,

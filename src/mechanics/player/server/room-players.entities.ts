@@ -33,10 +33,9 @@ export const PlayerPost = defineComponent('PlayerPost', {
   occupation: Float64Array,
   boardPaper: Float64Array,
 });
-/** Last message from its client (server ms), its number in the motion batches. */
+/** Last message from its client (server ms). */
 export const PlayerPresence = defineComponent('PlayerPresence', {
   seen: Float64Array,
-  motionIndex: Float64Array,
 });
 /** Its bay on the deck, its colour's rank, its bed (NaN: none). */
 export const PlayerBerth = defineComponent('PlayerBerth', {
@@ -129,13 +128,6 @@ export class RoomPlayer implements Pilot {
   set seen(at: number) {
     PlayerPresence.seen.set(this.#entity, at);
   }
-  /** The player's number in the room's motion batches. */
-  get motionIndex(): number {
-    return PlayerPresence.motionIndex.get(this.#entity);
-  }
-  set motionIndex(index: number) {
-    PlayerPresence.motionIndex.set(this.#entity, index);
-  }
   get bay(): number {
     return PlayerBerth.bay.get(this.#entity);
   }
@@ -175,7 +167,6 @@ export class RoomPlayer implements Pilot {
 /** The player as snapshots and replies send it. */
 export const playerView = (player: RoomPlayer): Pilot => ({
   id: player.id,
-  motionIndex: player.motionIndex,
   bedId: player.bedId,
   room: player.room,
   name: player.name,
@@ -235,7 +226,6 @@ const playerNumbers = (fields: PlayerFields) => ({
   occupation: fields.occupation,
   board_paper: fields.board_paper,
   seen: fields.seen,
-  motionIndex: fields.motionIndex,
   bay: fields.bay,
   colorSequence: fields.colorSequence,
   bedId: fields.bedId,

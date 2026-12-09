@@ -38,7 +38,7 @@ import type { CrashEffects } from '../../mechanics/durability/crash-effects.view
 import type { WaveCouncilUI } from '../../mechanics/waves/client/wave-council.ui.ts';
 import type { LabUI } from './lab-ui.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
-import { UdpClient } from '../../engine/net/udp-client.ts';
+import type { GameConnection } from '../../engine/net/game-connection.ts';
 import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
@@ -110,7 +110,7 @@ export interface SnapshotAcceptContext {
   readonly omega: THREE.Vector3;
   paperContext: string;
   paperSuppressed: boolean;
-  peerMotion: UdpClient | null;
+  peerMotion: GameConnection | null;
   readonly purchaseUI: PurchaseUI;
   readonly rapidImpacts: object[];
   readonly reconcileEquipment: EconomyFrame['reconcileEquipment'];
@@ -469,8 +469,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.soulArena = acceptPurgatory(ctx.clientWorld, ctx.soulArena, snapshot.arena, ctx.id);
       ctx.soulArenaRevision = soulRevision;
     }
-    // The connection takes the motion indexes: its batches name pilots by them
-    // (src/engine/net/motion-wire.ts).
+    // Pilots who left are forgotten by the connection.
     ctx.peerMotion?.reconcile(snapshot.pilots);
     const active = new Set(snapshot.pilots.map((pilot) => pilot.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);

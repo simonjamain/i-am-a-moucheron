@@ -24,18 +24,18 @@ Three.js r187 (WebGPU) ;
 physique Rapier ; modèles procéduraux et Meshy embarqués ; décor du Cartoon Office Pack de
 BloxBits (acheté, réservé à ce jeu : [licence](src/world/office/client/office-pack-LICENSE.md)) ; sons Web
 Audio. Le serveur Node garde tout **en RAM**, sans base de données : un redémarrage efface
-les parties. Les joueurs se connectent en étoile par WebRTC sur UDP (mouvements sans
-retransmission, commandes importantes fiables) ; un réseau sans UDP joue en TCP sur un
-WebSocket, avec le même protocole. Aucun gameplay ne passe en HTTP.
+les parties. Les joueurs rejoignent des salles Colyseus en WebTransport sur UDP (mouvements en
+datagrammes, commandes et état de la salle fiables) ; un navigateur ou un réseau sans
+WebTransport joue par un WebSocket. Aucun gameplay ne passe en HTTP.
 
 ```sh
 npm ci
-npm start      # Node 22.18+ ; HTTP sur le port 3000, UDP sur 41000–41099
+npm start      # Node 22.18+ ; HTTP sur le port 3000, WebTransport sur UDP 4433
 npm run dev    # serveur de développement, client rechargé à chaud
 npm run check  # format, types, tests, liens de la doc et rangement des fichiers
 ```
 
-Variables et déploiement réseau : [serveur et transport](docs/udp-server.md). Contrôles,
+Variables et déploiement réseau : [serveur et réseau](docs/networking.md). Contrôles,
 CI et déploiement automatique depuis `main` : [exploitation](docs/operations.md).
 
 ## Documentation
@@ -58,7 +58,7 @@ purgatoire ([file](docs/purgatory-queue.md), [ciel](docs/purgatory-sky.md), [dé
 
 **Architecture** — [guide du développeur](docs/developer-guide.md) ·
 [carte du code](docs/code-structure.md) · [ECS](docs/ecs.md) · [confiance envers les clients](docs/trust-model.md) ·
-[autorité et corps partagés](docs/walking-network.md) · [serveur et transport](docs/udp-server.md) ·
+[autorité et corps partagés](docs/walking-network.md) · [serveur et réseau](docs/networking.md) ·
 physique ([Rapier](docs/physics-engine.md), [avions](docs/plane-physics.md),
 [hélicoptères](docs/heli-physics.md), [rubans d'air](docs/air-ribbons.md),
 [collisions](docs/collisions.md), [insectes](docs/insects-rapier.md),

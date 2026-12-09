@@ -102,19 +102,14 @@ un modèle de données sur lequel les traiter.
    dans `src/` ; le rendu et les entrées restent côté client, la salle et l'argent côté
    serveur. Aucun anti-triche ([confiance](trust-model.md)) : le serveur applique la pose que
    lui envoie le propriétaire d'un engin.
-9. **Un seul relais des mouvements, commun à la salle** (`src/engine/net/motion-relay.ts`,
-   [mouvements](udp-server.md#mouvements)) : le serveur encode une fois par salle un lot que
-   tous ses joueurs reçoivent. Chaque état part entier comme image clé au plus une fois par
-   seconde, sinon comme les champs qui diffèrent de cette image clé, avec leur valeur entière
-   (pas un écart) : un paquet perdu ne coûte rien, le suivant suffit, sans accusé de
-   réception. Mesuré : un pilote passe d'environ 150 à 80 octets par envoi, un joueur à pied
-   de 210 à 60. Des deltas contre l'état acquitté par chaque destinataire ont été écartés : un
-   encodage par joueur et des accusés pour des paquets à peine plus petits, puisqu'un corps en
-   mouvement change de pose et de vitesses à chaque envoi ; leur seul vrai gain, n'envoyer à
-   chacun que ce qui le concerne, ne sert pas dans une salle où tout le monde voit tout le
-   monde. Ce qui bouge passera par ce relais, rendu générique, plutôt que par un second
-   mécanisme. La sérialisation de bitECS n'est pas utilisée : son mode différentiel compare
-   avec l'envoi précédent et coûte 13 octets pour un seul flottant modifié (mesuré).
+9. **Un seul relais des mouvements, commun à la salle** ([mouvements](networking.md#mouvements)) :
+   le serveur encode une fois chaque mouvement reçu et envoie les mêmes octets à tous les
+   autres joueurs, un datagramme chacun, sans accusé de réception : un paquet perdu ne coûte
+   rien, le suivant suffit. Décision de l'utilisateur : pas de paquet par destinataire ni
+   d'accusés. L'état de la salle part à côté, en patchs Colyseus de sa vue Schema (une vitrine
+   écrite depuis le monde, [la vue](networking.md#la-vue-de-la-salle)). La sérialisation de
+   bitECS n'est pas utilisée : son mode différentiel compare avec l'envoi précédent et coûte
+   13 octets pour un seul flottant modifié (mesuré).
 
 ## Ajouter un type d'entité
 

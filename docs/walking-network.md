@@ -1,8 +1,8 @@
 # Autorité et corps partagés
 
 Qui simule quoi dans une partie à plusieurs, et comment les corps des joueurs
-sont partagés. Le transport (canaux, lots de mouvements, commandes fiables,
-reprise de session) est décrit dans [serveur et transport](udp-server.md) ; la
+sont partagés. Le transport (salles, mouvements relayés, commandes, coupures) est décrit
+dans [serveur et réseau](networking.md) ; la
 règle de confiance dans [confiance envers les clients](trust-model.md).
 
 ## Répartition

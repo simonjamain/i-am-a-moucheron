@@ -20,7 +20,7 @@ import { bedSpawn } from '../../mechanics/bed/bed.rules.ts';
 import { impactDamage } from '../../mechanics/walking/walker-fall.rules.ts';
 import { signLoan } from '../../mechanics/bank/bank.rules.ts';
 import { validMotion } from '../../engine/net/network.ts';
-import { RESUME_MS, clone, type SnapshotOptions } from './game.ts';
+import { clone } from './game.ts';
 import { requireGame } from '../../engine/net/require-game.ts';
 import { isSigned } from '../../engine/net/received.ts';
 import { updateState, vehicleOf } from '../../mechanics/vehicle/server/room-vehicles.entities.ts';
@@ -30,15 +30,9 @@ export type CommandHandler = (
   room: Room,
   player: Pilot,
   body: Received,
-  options: SnapshotOptions,
 ) => { reply: unknown } | void;
 
 export const COMMANDS = {
-  leave(game, room, player) {
-    // Deliberate departure (tab closed): free the seat at once; the next step removes the player.
-    game.release(room, player);
-    player.seen = game.now() - (RESUME_MS + 1);
-  },
   'enter-purgatory'(game, room, player, body) {
     requireGame(body.incarnation === player.incarnation && player.life === 'dead', 'Décès périmé.');
     if (player.state.awaitingPurgatory) {
@@ -82,9 +76,9 @@ export const COMMANDS = {
       // Any player may launch the announced wave before the countdown ends.
       game.startWave(room);
   },
-  reset(game, room, player, body, options) {
-    if (body.epoch !== undefined && body.epoch !== room.base.epoch)
-      return { reply: game.snapshot(room, options) };
+  reset(game, room, player, body) {
+    // A reset asked for a game that already changed leaves it as it is.
+    if (body.epoch !== undefined && body.epoch !== room.base.epoch) return;
     game.resetRoom(room);
   },
   'bank-sign'(game, room, player, body) {

@@ -12,8 +12,6 @@ import { baseWorld } from '../../mechanics/base/base.rules.ts';
 import { vehicleEntry } from '../../mechanics/seating/vehicle-doors.rules.ts';
 import { ACTOR_UNIT } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
-import { GameSession } from './session.ts';
-import { ReplyAssembler } from '../../engine/net/udp-protocol.ts';
 import {
   roomVehicles,
   stateView,
@@ -26,11 +24,13 @@ import {
 } from '../../mechanics/player/server/room-players.entities.ts';
 
 let now = 100000;
-const game = new Game({ now: () => now, roomTTL: 30000 });
+const game = new Game({ now: () => now });
 const alpha = game.join({ code: 'RAMTEST', name: 'Alpha' }),
   bravo = game.join({ code: 'RAMTEST', name: 'Bravo' });
 let room = game.rooms.get('RAMTEST');
-const call = (id, path, body = {}) => game.command('RAMTEST', id, path, body);
+// A command answers its reply, or the room as it is (src/app/server/game-room.ts).
+const call = (id, path, body = {}) =>
+  game.command('RAMTEST', id, path, body)?.reply ?? game.snapshot(game.rooms.get('RAMTEST'));
 assert.equal(roomPlayers(room.world).length, 2);
 // Snapshot shape must remain compatible with many players and signed purchases.
 const extra = new Game({ now: () => now });
@@ -82,7 +82,7 @@ let started = call(alpha.id, 'start');
 assert.equal(started.next_wave_at, now + 60000);
 now += 60000;
 for (const pilot of roomPlayers(room.world)) pilot.seen = now;
-started = game.state('RAMTEST', alpha.id);
+started = game.snapshot(room);
 assert.equal(started.phase, 'combat');
 assert.equal(started.wave, 1);
 const firstTotal = started.total;
@@ -253,21 +253,8 @@ call(bravo.id, 'reset');
 assert.notEqual(room.base.epoch, epoch);
 assert.equal(room.dollars, 0);
 assert.equal(souls(room.world).length, 0);
-// Session binding ignores claimed identity and retains an execution high-water
-// mark after its bounded response cache evicts an old command.
-const packets = [],
-  session = new GameSession(game, {
-    send: (packet) => packets.push(packet),
-    relay: () => {
-      relayed++;
-    },
-    close: () => {},
-    now: () => now,
-  });
-const command = (id, path, body = {}) => session.command(JSON.stringify({ v: 1, id, path, body }));
-command(1, 'join', { code: 'SESSION' });
-const owner = session.player.id;
-let relayed = 0;
+// A motion sent before its player's last change of post, or for its old aircraft, moves nothing.
+const owner = game.join({ code: 'SESSION' }).id;
 const sessionRoom = game.rooms.get('SESSION'),
   sp = playerById(sessionRoom.world, owner);
 const [oldVehicle, newVehicle] = [...roomVehicles(sessionRoom.world)];
@@ -276,40 +263,12 @@ sp.vehicle_id = newVehicle.id;
 sp.seat = 'pilot';
 sp.occupation = 3;
 const oldState = { ...sp.state, vehicle: oldVehicle.id, seat: 'pilot', p: [1, 2, 3] };
-session.motion(
-  JSON.stringify({ v: 1, seq: 1, mode: 'flight', incarnation: 0, occupation: 1, state: oldState }),
-);
-session.motion(
-  JSON.stringify({ v: 1, seq: 2, mode: 'flight', incarnation: 0, occupation: 3, state: oldState }),
-);
-assert.equal(relayed, 0, 'stale occupation and old aircraft cannot move new aircraft');
-session.motion(
-  JSON.stringify({
-    v: 1,
-    seq: 3,
-    mode: 'flight',
-    incarnation: 0,
-    occupation: 3,
-    state: { ...oldState, vehicle: newVehicle.id },
-  }),
-);
-assert.equal(relayed, 1);
+const move = (occupation, state) =>
+  game.move('SESSION', owner, { mode: 'flight', incarnation: 0, occupation, state });
+assert.equal(move(1, oldState), false, 'stale occupation');
+assert.equal(move(3, oldState), false, 'old aircraft');
+assert.equal(move(3, { ...oldState, vehicle: newVehicle.id }), true);
 assert.deepEqual(newVehicle.state.p, [1, 2, 3]);
-game.sync(sessionRoom, sp, {
-  mode: 'flight',
-  incarnation: 0,
-  occupation: 1,
-  state: { ...oldState, p: [9, 9, 9] },
-});
-assert.deepEqual(newVehicle.state.p, [1, 2, 3], 'late reliable sync also fenced');
-for (let id = 2; id < 40; id++) command(id, 'fan', { id: 'some-other-player' });
-const fan = game.rooms.get('SESSION').fan;
-command(2, 'fan');
-assert.equal(game.rooms.get('SESSION').fan, fan);
-const last = JSON.parse(packets.at(-1));
-assert.equal(new ReplyAssembler().receive(last).status, 409);
-assert.equal(roomPlayers(game.rooms.get('SESSION').world).length, 1);
-assert.ok(!!playerById(game.rooms.get('SESSION').world, owner));
 // Terminal records are removed; only materialized souls enter snapshots.
 for (let soulIndex = 0; soulIndex < 100; soulIndex++)
   addSoul(sessionRoom, 'enemy', 'e' + soulIndex, 'Moucheron');
@@ -330,47 +289,8 @@ now += 16000;
 sp.seen = now;
 game.advance(sessionRoom);
 assert.equal(vehicleById(sessionRoom.world, oldVehicle.id) !== undefined, false);
-session.stop();
 game.disconnect('RAMTEST', alpha.id);
 game.disconnect('RAMTEST', bravo.id);
-now += 31000;
-// Command bursts above the rate limit are refused (429), never fatal and never executed.
-{
-  const sent = [];
-  let closed = 0;
-  const burst = new GameSession(new Game({ now: () => now }), {
-    send: (packet) => sent.push(packet),
-    relay: () => {},
-    close: () => closed++,
-    now: () => now,
-  });
-  // One assembler per connection: snapshot deltas depend on earlier replies.
-  const assembler = new ReplyAssembler(),
-    replies = new Map();
-  let read = 0;
-  const decode = (id) => {
-    for (; read < sent.length; read++) {
-      const reply = assembler.receive(JSON.parse(sent[read]));
-      if (reply) replies.set(JSON.parse(sent[read]).id, reply);
-    }
-    return replies.get(id);
-  };
-  burst.command(JSON.stringify({ v: 1, id: 1, path: 'join', body: { code: 'BURST' } }));
-  for (let id = 2; id <= 125; id++)
-    burst.command(JSON.stringify({ v: 1, id, path: 'ground-report', body: {} }));
-  assert.equal(burst.closed, false, 'a command burst keeps the session open');
-  assert.equal(closed, 0);
-  assert.equal(decode(125).status, 429, 'commands over the rate are refused with 429');
-  assert.ok(!burst.replies.has(125), 'a refused command is not cached as executed');
-  now += 1000;
-  decode(125);
-  replies.delete(125);
-  burst.command(JSON.stringify({ v: 1, id: 125, path: 'ground-report', body: {} }));
-  assert.notEqual(decode(125)?.status, 429);
-  burst.stop();
-}
-game.sweep();
-assert.equal(game.rooms.size, 0);
 console.log(
-  'RAM domain: waves/rewards, purchases, boarding, atomic exchanges, ammo/fuel, friendly fire, worlds/papers, reset, TTL, session replay.',
+  'RAM domain: waves/rewards, purchases, boarding, atomic exchanges, ammo/fuel, friendly fire, worlds/papers, reset, stale motions.',
 );

@@ -46,7 +46,7 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
   `src/app/client/client-schedule.ts` (`createClientSchedule`) ceux d'une image.
 - **Commandes** : les commandes qu'un joueur envoie à sa salle sont la table `COMMANDS`
   (`src/app/server/commands.ts`), un gestionnaire par chemin ; il répond tout de suite en
-  renvoyant `{ reply }`, sinon l'état de la salle suit sa réponse ([état poussé](udp-server.md#état-poussé)).
+  renvoyant `{ reply }`, sinon l'état de la salle suit sa réponse ([commandes](networking.md#commandes)).
 - **Tests** : `<module>.test.mjs` à côté du module testé, trouvé par `node --test`.
 - **Une petite mécanique** peut tenir dans un seul fichier : pas de découpage par principe.
 
@@ -136,5 +136,5 @@ serveur et retour.
 | Serveur              | Règles partagées : salles, vagues, sièges, argent, achats, contrats, stocks, dégâts appliqués, réapparition. Il simule aussi les insectes au sol, les tourelles automatiques, les engins sans pilote et les PNJ sans hôte. |
 | Aucun anti-triche    | Voir [confiance envers les clients](trust-model.md).                                                                                                                                                                       |
 
-Détails : [autorité et corps partagés](walking-network.md), [transport](udp-server.md).
+Détails : [autorité et corps partagés](walking-network.md), [réseau](networking.md).
 Le serveur n'a ni base de données ni accès disque en jeu.

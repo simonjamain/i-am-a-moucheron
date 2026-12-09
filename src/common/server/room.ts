@@ -16,7 +16,7 @@ import {
 import type { SwarmPose, WaveEnemy, WavePlan } from '../../mechanics/waves/waves.rules.ts';
 import { newArena } from '../../mechanics/walking/walk-arena.components.ts';
 import type { EcsVehicleHost } from '../../mechanics/vehicle/server/parked-vehicles.system.ts';
-import type { RoomEffect, RoomState } from '../room-snapshot.ts';
+import type { RoomEffect } from '../room-snapshot.ts';
 import type { Preparation } from '../../mechanics/waves/preparation.components.ts';
 import type { SeatRequest } from '../../mechanics/vehicle/room-vehicle.components.ts';
 import type { Purchase } from '../../mechanics/shop/shop.rules.ts';
@@ -88,8 +88,6 @@ export function newRoom(code: string, now: number, layout: string = DEFAULT_LAYO
     dollars: 0,
     rewardCount: 0,
     bank: newBank(),
-    // Last motion index given (see Game.motionIndex).
-    motionSequence: 0,
     requests: new Map<string, SeatRequest>(),
     playerColors: new Map<string, number>(),
     playerSequence: 0,
@@ -152,8 +150,6 @@ export type Room = ReturnType<typeof newRoom> & {
   };
   lastPaidServiceAt?: number;
   debugEnemySeq?: number;
-  /** The last sync snapshot, shared by the room's players for a moment (Game.snapshot). */
-  sharedSnapshot?: { at: number; key: string; room: RoomState } | null;
   /** Rewards earned below one dollar, carried to the next (Game.reward). */
   rewardFraction?: number;
 };

@@ -7,7 +7,7 @@ import { escapedEnemies } from '../../mechanics/ground-walk/server/ground-walk.e
 import { isFortification } from '../../catalog/fortifications.ts';
 import { money } from '../../common/balance.ts';
 import { settleLoans } from '../../mechanics/bank/bank.rules.ts';
-import { PRESENCE_MS, RESUME_MS } from './game.ts';
+import { PRESENCE_MS } from './game.ts';
 import type { Game } from './game.ts';
 import type { RoomTick } from '../../common/server/room.ts';
 import { Schedule, type System } from '../../engine/ecs/ecs.ts';
@@ -53,7 +53,7 @@ const crewOfWrecks: RoomSystem = (_world, _seconds, { game, room, now }) => {
 /** Players silent for too long leave the room; their unplaced orders are refunded. */
 const absentPlayers: RoomSystem = (_world, _seconds, { game, room, now }) => {
   for (const pilot of roomPlayers(room.world))
-    if (pilot.seen <= now - (game.resumable ? RESUME_MS : PRESENCE_MS)) {
+    if (pilot.seen <= now - PRESENCE_MS) {
       const id = pilot.id;
       game.release(room, pilot);
       leaveQueue(room.world, id);

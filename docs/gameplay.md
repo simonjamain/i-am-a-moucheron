@@ -10,9 +10,9 @@ Jeu coopératif à la troisième personne : les joueurs d’une room défendent 
 poubelle d’un bureau contre des vagues d’insectes, à pied, en avion, en hélicoptère,
 en char ou depuis des installations. La partie vit en mémoire du serveur Node et
 disparaît à son redémarrage. Les mouvements sont simulés par chaque client et
-relayés par WebRTC/UDP (repli WebSocket) ; signatures, achats et impacts passent
+relayés en WebTransport sur UDP (repli WebSocket) ; signatures, achats et impacts passent
 par un canal fiable. Voir [réseau et corps partagés](walking-network.md),
-[serveur UDP](udp-server.md) et [confiance envers les clients](trust-model.md).
+[serveur et réseau](networking.md) et [confiance envers les clients](trust-model.md).
 
 Le décor est en mètres réels ; personnages, véhicules et distances de référence
 sont multipliés par le ratio de carte (3/1000 au bureau : un personnage de 1,80 m

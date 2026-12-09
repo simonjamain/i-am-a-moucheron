@@ -135,7 +135,6 @@ sans jamais blesser.
   ricochets de ses 600 dernières ms (`[numéro, rebond, position(3), vitesse(3)]`, huit au
   plus), répétés tant qu'ils sont récents ; le spectateur applique chaque entrée une
   fois, à la balle de ce numéro.
-- Format du lot binaire de mouvement : `MOTION_BATCH_VERSION` (`src/engine/net/motion-wire.ts`).
 
 Limites : les balles du Spitfire, des tourelles et de la DCA n'ont pas de numéro, donc
 pas de ricochets rejoués sur les surfaces mobiles ; le traceur distant part du canon
@@ -156,6 +155,5 @@ réseau.
 - `src/mechanics/projectile/ricochet.rules.test.mjs` : règle du ricochet.
 - `src/app/server/heavy-impact.test.mjs` : armes lourdes simulées par le tireur, impacts
   rapportés au serveur.
-- `src/app/server/fire-reply.test.mjs` : réponses aux lots de tirs.
 
 Traceurs, effets et tirs distants se jugent en partie réelle.

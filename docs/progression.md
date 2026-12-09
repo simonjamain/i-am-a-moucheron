@@ -118,7 +118,6 @@ pas d’amélioration achetable. Les constructions du Castor ont leur propre tar
 
 - `src/mechanics/waves/server/wave-preparation.rules.test.mjs` : prévision, budget, paquets, lancement anticipé
   par tout joueur ou à l’échéance, remise à zéro.
-- `src/app/server/roster-sync.test.mjs` : roster partagé, dégâts, révisions de vague et
-  ajouts au roster.
+- `src/engine/net/room-view.test.mjs` : roster partagé et ajouts au roster.
 
 Le ressenti des vagues reste à confirmer en partie réelle.

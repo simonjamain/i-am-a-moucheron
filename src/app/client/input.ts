@@ -6,14 +6,14 @@ import type { Purchase } from '../../mechanics/shop/client/purchase.frame.ts';
 import type { Boarding } from '../../mechanics/seating/client/boarding.frame.ts';
 import type { Arena } from '../../mechanics/walking/walk-arena.components.ts';
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
-import type { JoinReply } from '../../common/room-snapshot.ts';
+import type { JoinedRoom } from '../../engine/net/game-connection.ts';
 import type { RoomAction, RoomApi } from '../../engine/net/room-command.ts';
 import type { TopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import type { LocalMotion } from '../../mechanics/seating/client/boarding.frame.ts';
 import type { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
 import type { ControlFocus } from '../../common/control-focus.ts';
 import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
-import type { UdpClient } from '../../engine/net/udp-client.ts';
+import type { GameConnection } from '../../engine/net/game-connection.ts';
 import type { GameSound } from '../../mechanics/sound/client/game-sound.sound.ts';
 import type { FlightTuningUI } from '../../mechanics/flight/client/flight-tuning.ui.ts';
 import type { FlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';
@@ -97,7 +97,7 @@ export interface InputContext {
   readonly holdZoom: HoldZoom;
   id: string;
   identityKey: string | null;
-  /** The UDP (or its TCP fallback) connection when the server runs one, WebRTC otherwise. */
+  /** The connection to the room: WebTransport, or its WebSocket fallback. */
   readonly inHeaven: () => boolean;
   joined: boolean;
   readonly jumpPurgatory: () => boolean;
@@ -111,7 +111,7 @@ export interface InputContext {
   mousePrevious: [number, number] | null;
   aimMouse: [number, number] | null;
   readonly notify: (message: string, seconds?: number) => void;
-  peerMotion: UdpClient | null;
+  peerMotion: GameConnection | null;
   readonly placePurchased: () => Promise<void>;
   placingEquipment: boolean;
   readonly releaseMouse: () => void;
@@ -346,7 +346,7 @@ export function createInput(ctx: InputContext) {
         resumeKey,
         appearance: ctx.appearancePicker.value,
         layout: activeLayout().id,
-      })) as JoinReply;
+      })) as JoinedRoom;
       ctx.identityKey = reply.resumeKey || null;
       if (reply.resumeKey)
         try {
