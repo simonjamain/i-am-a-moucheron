@@ -15,7 +15,10 @@ import type { LocalPlayer } from '../../player/local-player.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { MAP } from '../../../common/scale.ts';
 import { PURGATORY_FRAME } from '../../walking/arena-frame.rules.ts';
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { orientationOf } from '../../../engine/render/scene-nodes.ts';
 import { VEHICLES, VEHICLE_PROFILES, isRotorcraft } from '../../../catalog/vehicles.ts';
 import { diveIntensity } from '../../heavy-gun/blast.rules.ts';
 import { swarmAudioGroups } from './swarm.sound.ts';
@@ -26,19 +29,19 @@ export interface AudioFrameContext {
   activeSwarmAudioKeys: Set<string>;
   // Paper, signature and transfers
   readonly airRibbons: AirRibbons;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   clockOffset: number;
   readonly fleet: FleetView;
   readonly groundDefenseUI: GroundDefenseUI;
-  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  readonly insects: Map<number, TransformNode>;
   joined: boolean;
   lastCountdownTick: number | null;
   lastSwarmAudioAt: number;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  me: THREE.Object3D;
+  me: TransformNode;
   observationRealm: ObservationRealm;
-  readonly purgCamera: THREE.PerspectiveCamera;
+  readonly purgCamera: TargetCamera;
   readonly purgWorld: (
     point: {
       x: number;
@@ -63,11 +66,11 @@ export function createAudioFrame(ctx: AudioFrameContext) {
       changed = ctx.sound.scene !== sceneName;
     ctx.sound.distanceScale = purg ? PURGATORY_FRAME.unit : ACTOR_UNIT;
     ctx.sound.setScene(sceneName);
-    activeCamera.updateMatrixWorld();
+    const view = activeCamera.rotationQuaternion!;
     ctx.sound.listener(
       activeCamera.position,
-      new THREE.Vector3(0, 0, -1).applyQuaternion(activeCamera.quaternion),
-      new THREE.Vector3(0, 1, 0).applyQuaternion(activeCamera.quaternion),
+      new Vector3(0, 0, -1).applyRotationQuaternionInPlace(view),
+      new Vector3(0, 1, 0).applyRotationQuaternionInPlace(view),
     );
     if (changed) {
       const position = purg
@@ -115,7 +118,7 @@ export function createAudioFrame(ctx: AudioFrameContext) {
       // the loudest ones real and the others virtual.
       const planes = [...ctx.fleet.models()].filter(
         ([key, model]) =>
-          model.visible &&
+          model.isEnabled() &&
           key !== ctx.localPlayer.vehicle?.id &&
           (ctx.snap?.vehicles.find((vehicle) => vehicle.id === key)?.seats.length ?? 0) > 0,
       );
@@ -130,21 +133,20 @@ export function createAudioFrame(ctx: AudioFrameContext) {
             0.8 +
             Math.min(
               1.2,
-              new THREE.Vector3().fromArray(vehicle?.state.v || [0, 0, 0]).length() /
-                MAP.metres(50),
+              Vector3.FromArray(vehicle?.state.v || [0, 0, 0]).length() / MAP.metres(50),
             ),
           ref: 10,
         });
       }
       for (const vehicle of ctx.snap?.vehicles || []) {
         const model = ctx.fleet.modelOf(vehicle.id);
-        if (!model?.visible) continue;
+        if (!model?.isEnabled()) continue;
         const state =
             ctx.localPlayer.vehicle?.id === vehicle.id && ctx.localPlayer.seat === 'pilot'
               ? ctx.localMotion()
               : vehicle.state,
-          forward = new THREE.Vector3(0, 0, -1).applyQuaternion(model.quaternion),
-          speed = new THREE.Vector3().fromArray(state.v).length() / MAP.ratio,
+          forward = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(orientationOf(model)),
+          speed = Vector3.FromArray(state.v).length() / MAP.ratio,
           intensity = diveIntensity(speed, forward.y, VEHICLES[vehicle.type].maxSpeed);
         if (VEHICLE_PROFILES[vehicle.type]?.diveSiren && vehicle.seats.length && intensity > 0.01) {
           const key = 'dive-' + vehicle.id;
@@ -160,7 +162,7 @@ export function createAudioFrame(ctx: AudioFrameContext) {
       for (const vehicle of ctx.snap?.vehicles || []) {
         const flow = ctx.airRibbons.levels.get(vehicle.id),
           model = ctx.fleet.modelOf(vehicle.id);
-        if (!flow || flow.level < 0.03 || !model?.visible || !vehicle.seats.length) continue;
+        if (!flow || flow.level < 0.03 || !model?.isEnabled() || !vehicle.seats.length) continue;
         const own = ctx.localPlayer.vehicle?.id === vehicle.id;
         const key = 'airflow-' + vehicle.id;
         keep.add(key);

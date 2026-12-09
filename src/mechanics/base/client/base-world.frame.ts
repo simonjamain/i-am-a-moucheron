@@ -14,7 +14,12 @@ import type { LocalPlayer } from '../../player/local-player.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { MAP } from '../../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../../world/office/office-layout.rules.ts';
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { Material } from '@babylonjs/core/Materials/material.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { disposeModel, eulerRotation, nodeData } from '../../../engine/render/scene-nodes.ts';
+import { makeParachute } from '../../walking/client/parachute.view.ts';
 import { WALK_WORLDS } from '../../../common/scale.ts';
 import { advanceBase } from '../base.rules.ts';
 import { baseWorld } from '../base.rules.ts';
@@ -29,24 +34,23 @@ export interface BaseWorldContext {
   baseArena: Arena | null;
   baseAudioSeq: number;
   readonly soulIntent: () => { x: number; z: number };
-  readonly basePeople: Map<string, THREE.Object3D>;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly basePeople: Map<string, TransformNode>;
+  readonly camera: TargetCamera;
   clockOffset: number;
   readonly groundCamera: Boarding['groundCamera'];
   id: string;
   readonly localPlayer: LocalPlayer;
-  readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Group<THREE.Object3DEventMap>;
-  readonly material: (color: THREE.ColorRepresentation) => THREE.MeshStandardMaterial;
+  readonly makeWalker: (entity: string, world: WalkWorld) => TransformNode;
+  readonly material: (color: string) => Material;
   readonly notify: (message: string, seconds?: number) => void;
   readonly poseWalker: (
-    model: THREE.Object3D,
+    model: TransformNode,
     body: WalkBody,
     deltaSeconds: number,
     state?: object,
   ) => number;
   readonly remoteBodies: (arena: Arena, scene: 'base' | 'soul') => void;
   readonly renderPaper: () => void;
-  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   readonly selfBase: () => WalkBody | undefined;
   shotSequence: number;
   snap: RoomSnapshot | null;
@@ -123,42 +127,23 @@ export function createBaseWorld(ctx: BaseWorldContext) {
       let model = ctx.basePeople.get(body.entity!);
       if (!model) {
         model = ctx.makeWalker(body.entity!, WALK_WORLDS.office);
-        ctx.scene.add(model);
         ctx.basePeople.set(body.entity!, model);
         const worldPosition = baseWorld(body);
         model.position.set(worldPosition.x, worldPosition.y, worldPosition.z);
-        model.rotation.y = ctx.walkerYaw(WALK_WORLDS.office, body.face);
+        eulerRotation(model).y = ctx.walkerYaw(WALK_WORLDS.office, body.face);
       }
       const bodyPosition = baseWorld(body);
-      model.position.lerp(
-        new THREE.Vector3(bodyPosition.x, bodyPosition.y, bodyPosition.z),
+      Vector3.LerpToRef(
+        model.position,
+        new Vector3(bodyPosition.x, bodyPosition.y, bodyPosition.z),
         1 - Math.exp(-20 * deltaSeconds),
+        model.position,
       );
       // Our own body is simulated every frame: its height is not eased, so a jump keeps its apex.
       if (body.entity === ctx.id) model.position.y = bodyPosition.y;
-      if (!model.userData.chute) {
-        const chute = new THREE.Group();
-        const canopy = new THREE.Mesh(
-          new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-          ctx.material('#eee6bb'),
-        );
-        canopy.position.y = 4;
-        chute.add(canopy);
-        for (const x of [-1, 1])
-          for (const z of [-1, 1]) {
-            const rope = new THREE.Line(
-              new THREE.BufferGeometry().setFromPoints([
-                new THREE.Vector3(x, 4, z),
-                new THREE.Vector3(x * 0.3, 1.6, z * 0.2),
-              ]),
-              new THREE.LineBasicMaterial({ color: '#eee9cb' }),
-            );
-            chute.add(rope);
-          }
-        model.add(chute);
-        model.userData.chute = chute;
-      }
-      model.userData.chute.visible = !!body.parachute;
+      const parts = nodeData(model);
+      parts.chute ??= makeParachute(model.getScene(), ctx.material, model);
+      (parts.chute as TransformNode).setEnabled(!!body.parachute);
       // The facing snaps to the input; the model turns toward it smoothly.
       const speed = ctx.poseWalker(model, body, deltaSeconds, {
         falling: body.grounded === false,
@@ -170,7 +155,7 @@ export function createBaseWorld(ctx: BaseWorldContext) {
     }
     for (const [id, basePerson] of ctx.basePeople)
       if (!active.has(id)) {
-        ctx.scene.remove(basePerson);
+        disposeModel(basePerson);
         ctx.basePeople.delete(id);
       }
     if (

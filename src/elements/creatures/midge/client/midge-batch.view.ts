@@ -35,7 +35,6 @@ export class MidgeBatch {
       hitTolerance: MIDGE_HIT_TOLERANCE,
       wings: [],
       legs: [],
-      disposables: [],
     };
     // This node is only an inexpensive logical transform; the batch draws it.
     return model;

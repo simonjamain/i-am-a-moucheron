@@ -2,7 +2,8 @@
 // One person on foot, whatever the world (office or purgatories): same model, size,
 // facing, gait, footsteps and camera, from scale.ts WALK_WORLDS. Each wears the
 // appearance its pilot picked on the home screen.
-import type * as THREE from 'three/webgpu';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { eulerRotation, nodeData } from '../../../engine/render/scene-nodes.ts';
 import type { WalkWorld } from '../../../common/scale.ts';
 import type { XYZ } from '../../../common/types.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
@@ -23,7 +24,7 @@ export interface WalkersContext {
   readonly id: string;
   readonly snap: { readonly pilots?: readonly Pilot[] } | null;
   readonly sound: GameSound;
-  readonly humanoid: (appearance?: unknown) => THREE.Group;
+  readonly humanoid: (appearance?: unknown) => TransformNode;
   readonly clientWorld: GameWorld;
   readonly baseArena: Arena | null;
   readonly soulArena: Arena | null;
@@ -49,13 +50,13 @@ export function createWalkers(ctx: WalkersContext) {
     }
     return availableAppearance(pilotId === null ? undefined : appearanceById.get(pilotId));
   }
-  function wearAppearance(model: THREE.Object3D | null | undefined, pilotId: string | null) {
-    model?.userData.setAppearance?.(appearanceOf(pilotId));
+  function wearAppearance(model: TransformNode | null | undefined, pilotId: string | null) {
+    if (model) nodeData(model).setAppearance?.(appearanceOf(pilotId));
   }
   function makeWalker(entity: string, world: WalkWorld) {
     const model = ctx.humanoid(appearanceOf(entity));
-    model.scale.setScalar(humanoidScale(world));
-    model.userData.walkWorld = world;
+    model.scaling.setAll(humanoidScale(world));
+    nodeData(model).walkWorld = world;
     return model;
   }
   function walkerYaw(world: WalkWorld, face: number) {
@@ -64,16 +65,17 @@ export function createWalkers(ctx: WalkersContext) {
   // Turns the model toward the body's facing and plays its animation; returns the
   // ground speed in m/s. `state`: { falling, parachute } (character.view.ts).
   function poseWalker(
-    model: THREE.Object3D,
+    model: TransformNode,
     body: WalkBody,
     deltaSeconds: number,
     state: object = {},
   ) {
-    const world = model.userData.walkWorld;
+    const world = nodeData(model).walkWorld;
     wearAppearance(model, body.entity);
-    model.rotation.y = turnToward(model.rotation.y, walkerYaw(world, body.face || 0), deltaSeconds);
+    const rotation = eulerRotation(model);
+    rotation.y = turnToward(rotation.y, walkerYaw(world, body.face || 0), deltaSeconds);
     const speed = walkSpeed(world, body);
-    model.userData.animate?.(deltaSeconds, { speed, ...state });
+    nodeData(model).animate?.(deltaSeconds, { speed, ...state });
     return speed;
   }
   function walkerSteps(body: WalkBody, speed: number, at: XYZ, key: string, ref?: number) {

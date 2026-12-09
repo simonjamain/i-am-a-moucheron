@@ -8,7 +8,7 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import { enemySizeFactor } from '../../catalog/species.ts';
 import { facingPlane } from '../../engine/render/geometry.ts';
 import { setColor, unlitMaterial } from '../../engine/render/materials.ts';
-import { group, nodeData } from '../../engine/render/scene-nodes.ts';
+import { group, nodeData, worldPosition } from '../../engine/render/scene-nodes.ts';
 
 export interface WoundState {
   fraction: number;
@@ -45,12 +45,18 @@ const materialOf = (mesh: Mesh): PBRMaterial => mesh.material as PBRMaterial;
 export class InsectStatus {
   scene: Scene;
   scale: number;
+  /** Where the markers hang (hidden with it); the scene's root by default. */
+  parent: TransformNode | null;
   items: Map<InsectId, StatusItem>;
   /** Hidden shapes whose geometry every item shares. */
   templates: { plane: Mesh; puff: Mesh; flame: Mesh };
-  constructor(scene: Scene, { scale = 1 }: { scale?: number } = {}) {
+  constructor(
+    scene: Scene,
+    { scale = 1, parent = null }: { scale?: number; parent?: TransformNode | null } = {},
+  ) {
     this.scene = scene;
     this.scale = scale;
+    this.parent = parent;
     this.items = new Map();
     const plane = facingPlane('status-plane', scene, 1, 1);
     const puff = CreateDisc('status-puff', { radius: 0.5, tessellation: 8 }, scene);
@@ -62,7 +68,7 @@ export class InsectStatus {
   }
   create(id: InsectId): StatusItem {
     const scene = this.scene,
-      root = group('insect-status', scene),
+      root = group('insect-status', scene, this.parent),
       bar = group('insect-status-bar', scene, root);
     const make = (template: Mesh, parent: TransformNode, color: string, opacity = 1): Mesh => {
       const mesh = template.clone('insect-status-part', parent, true, false);
@@ -104,9 +110,11 @@ export class InsectStatus {
     }
     const item = this.items.get(id) || this.create(id),
       unit = this.scale * size;
-    item.root.position.copyFrom(model.position);
+    // The model's world position: an anchor may hang in a scaled decor (Saint Pierre).
+    const at = worldPosition(model);
+    item.root.position.copyFrom(at);
     item.root.rotationQuaternion = camera.absoluteRotation.clone();
-    const distance = Vector3.Distance(camera.globalPosition, model.position),
+    const distance = Vector3.Distance(camera.globalPosition, at),
       width = Math.max(1.4 * unit, Math.min(5 * unit, distance * 0.018));
     item.bar.position.set(0, 1.6 * unit, 0);
     item.back.scaling.set(width, width * 0.13, 1);

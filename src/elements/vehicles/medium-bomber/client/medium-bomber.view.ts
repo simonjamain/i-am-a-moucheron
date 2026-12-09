@@ -17,7 +17,6 @@ export function makeMediumBomberModel(scene: Scene): TransformNode {
   model.metadata = {
     turrets,
     props,
-    prop: props[0],
   };
   rigWheels(model, nodes, 'medbomber');
   return model;

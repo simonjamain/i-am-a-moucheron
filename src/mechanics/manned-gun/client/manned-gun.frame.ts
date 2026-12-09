@@ -1,4 +1,13 @@
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import {
+  lookAt,
+  nodeData,
+  orientationOf,
+  worldOrientation,
+  worldPosition,
+} from '../../../engine/render/scene-nodes.ts';
 import { MAP } from '../../../common/scale.ts';
 import { firesBullets, isFixedDca } from '../../../catalog/fixed-flak.ts';
 import { GUN_MUZZLES, firesServerShells } from '../../../catalog/gun-muzzles.ts';
@@ -56,35 +65,37 @@ export function createMannedGunFrame(ctx: MannedGunFrameContext) {
             pilot.life === 'alive' && pilot.mode === 'turret' && pilot.state.turret === index,
         );
       // A sighted gun (the heavy flak) puts its gunner's view in its sight.
-      const sight = gun.userData.sight as ((camera: THREE.Camera) => void) | undefined;
+      const parts = nodeData(gun);
+      const sight = parts.sight as ((camera: TargetCamera) => void) | undefined;
       const proximityFuse = fuseOf(station.kind) === 'proximity';
       const self = index === ctx.localPlayer.turret;
-      gun.userData.person.visible = !!occupant && isFixedDca(station.kind) && !(self && sight);
-      if (occupant && gun.userData.person.visible) {
-        ctx.wearAppearance(gun.userData.person, occupant.id);
-        gun.userData.person.userData.animate?.(deltaSeconds, { seated: true });
+      const person: TransformNode = parts.person;
+      const seated = !!occupant && isFixedDca(station.kind) && !(self && sight);
+      person.setEnabled(seated);
+      if (occupant && seated) {
+        ctx.wearAppearance(person, occupant.id);
+        nodeData(person).animate?.(deltaSeconds, { seated: true });
       }
-      const howitzer = gun.userData.howitzer;
+      const howitzer = parts.howitzer;
       howitzer?.tick(deltaSeconds); // recoil keeps returning to battery after the gunner leaves
       if (!self && !occupant) {
-        gun.userData.rapidCooldown = 0;
-        gun.userData.rapidQueue?.clear();
+        parts.rapidCooldown = 0;
+        parts.rapidQueue?.clear();
         continue;
       }
       const motion = self ? null : ctx.remoteMotion(occupant);
       let direction = self
         ? ctx.turretDirection()
-        : new THREE.Vector3().fromArray(motion.turretDirection || [0, 0.3, -1]).normalize();
+        : Vector3.FromArray(motion.turretDirection || [0, 0.3, -1]).normalize();
       // Issue #113: the howitzer slews at its traverse/elevation rates and fires
       // where its barrel really points; other guns follow the aim directly.
-      if (howitzer) direction = howitzer.aim(deltaSeconds, direction, gun.quaternion);
+      if (howitzer) direction = howitzer.aim(deltaSeconds, direction, orientationOf(gun));
       else {
-        gun.userData.yaw.userData.pitch = gun.userData.pitch;
-        aimGun(THREE, gun.userData.yaw, direction, gun.quaternion);
+        nodeData(parts.yaw).pitch = parts.pitch;
+        aimGun(parts.yaw, direction, orientationOf(gun));
       }
-      gun.updateWorldMatrix(true, true);
-      const muzzleNode = gun.userData.muzzles[gun.userData.barrel % gun.userData.muzzles.length];
-      const muzzle = muzzleNode.getWorldPosition(new THREE.Vector3());
+      const muzzleNode: TransformNode = parts.muzzles[parts.barrel % parts.muzzles.length];
+      const muzzle = worldPosition(muzzleNode);
       const interval =
         (mannedGun(station.kind)?.interval ?? 0) / (ctx.snap?.balance?.fireRate ?? 1);
       if (self) {
@@ -101,25 +112,21 @@ export function createMannedGunFrame(ctx: MannedGunFrameContext) {
             howitzer ? howitzer.maxPitch : 1.35,
           );
         }
-        ctx.camera.up.set(0, 1, 0);
         if (howitzer) {
           // Gunner's view from behind the breech, looking where the crew aims.
           const aim = ctx.turretDirection(),
-            back = new THREE.Vector3(aim.x, 0, aim.z).normalize();
+            back = new Vector3(aim.x, 0, aim.z).normalize();
           ctx.camera.position
             .set(station.x, station.y + MAP.metres(2.6), station.z)
-            .addScaledVector(back, -MAP.metres(4.5));
-          ctx.camera.lookAt(ctx.camera.position.clone().addScaledVector(aim, MAP.metres(100)));
+            .addInPlace(back.scale(-MAP.metres(4.5)));
+          lookAt(ctx.camera, ctx.camera.position.add(aim.scale(MAP.metres(100))));
         } else if (sight) {
           sight(ctx.camera);
         } else {
           ctx.camera.position.set(station.x, station.y + MAP.metres(5), station.z);
           if (isFixedDca(station.kind))
-            gun.userData.pitch.getWorldQuaternion(ctx.camera.quaternion);
-          else
-            ctx.camera.lookAt(
-              ctx.camera.position.clone().addScaledVector(direction, MAP.metres(100)),
-            );
+            worldOrientation(parts.pitch, ctx.camera.rotationQuaternion!);
+          else lookAt(ctx.camera, ctx.camera.position.add(direction.scale(MAP.metres(100))));
         }
         ctx.localPlayer.shooting =
           ((ctx.controlFocus.active && ctx.mouseFire) || ctx.uiWeaponFire) &&
@@ -134,9 +141,9 @@ export function createMannedGunFrame(ctx: MannedGunFrameContext) {
             ctx.localPlayer.shooting,
             true,
           );
-        } else if (ctx.localPlayer.shooting && performance.now() > gun.userData.shotAt) {
-          gun.userData.shotAt = performance.now() + interval * 1000;
-          gun.userData.barrel++;
+        } else if (ctx.localPlayer.shooting && performance.now() > parts.shotAt) {
+          parts.shotAt = performance.now() + interval * 1000;
+          parts.barrel++;
           const incarnation = pilotOf(ctx.snap, ctx.id)?.incarnation;
           if (firesServerShells(station.kind)) {
             howitzer?.fire();
@@ -144,7 +151,7 @@ export function createMannedGunFrame(ctx: MannedGunFrameContext) {
             ctx.combatEffects.muzzle(muzzle, direction, muzzleNode);
             ctx.sound.play('flak', muzzle, { ref: 35 });
             const shot = ctx.id + ':' + weapon + ':' + ++ctx.shotSequence,
-              aim = direction.clone().normalize().toArray(),
+              aim = direction.normalizeToNew().asArray(),
               launchAt = ctx.serverClock.now(performance.now()) ?? Date.now() + ctx.clockOffset;
             ctx.launchLocal({
               shot,
@@ -182,13 +189,9 @@ export function createMannedGunFrame(ctx: MannedGunFrameContext) {
         }
       } else if (firesBullets(station.kind)) {
         ctx.fireRapidDca(station, gun, direction, deltaSeconds, interval, motion.fire, false);
-      } else if (
-        motion.fire &&
-        (station.ammo ?? 0) >= 1 &&
-        performance.now() > gun.userData.shotAt
-      ) {
-        gun.userData.shotAt = performance.now() + interval * 1000;
-        gun.userData.barrel++;
+      } else if (motion.fire && (station.ammo ?? 0) >= 1 && performance.now() > parts.shotAt) {
+        parts.shotAt = performance.now() + interval * 1000;
+        parts.barrel++;
         if (firesServerShells(station.kind)) {
           // The shell itself arrives with the recorded launch.
           howitzer?.fire();

@@ -4,7 +4,7 @@
 import { WaveCouncilUI } from './wave-council.ui.ts';
 import type { RoomAction } from '../../../engine/net/room-command.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
-import * as THREE from 'three/webgpu';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { WaveForecastScene } from '../wave-forecast.view.ts';
 
 export interface WaveLaunchContext {
@@ -13,13 +13,13 @@ export interface WaveLaunchContext {
   readonly clockOffset: number;
   readonly action: RoomAction;
   readonly releaseMouse: () => void;
-  readonly scene: THREE.Scene;
-  readonly textLabel: ConstructorParameters<typeof WaveForecastScene>[2];
+  readonly scene: Scene;
+  readonly textLabel: ConstructorParameters<typeof WaveForecastScene>[1];
 }
 
 export function createWaveLaunch(ctx: WaveLaunchContext) {
   // Where the next wave's insects will come from, marked in the office (wave-forecast.view.ts).
-  const forecastScene = new WaveForecastScene(THREE, ctx.scene, ctx.textLabel);
+  const forecastScene = new WaveForecastScene(ctx.scene, ctx.textLabel);
   const waveCouncil = new WaveCouncilUI({
     document,
     command: ctx.action,

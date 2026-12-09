@@ -10,6 +10,8 @@ import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imagePro
 import { ImageProcessingPostProcess } from '@babylonjs/core/PostProcesses/imageProcessingPostProcess.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
 import { linearColor, type ColorValue } from './materials.ts';
 
@@ -145,4 +147,23 @@ export function createOverlayScene(engine: Engine, { toneMapped = false } = {}):
   imageProcessing.exposure = toneMapped ? EXPOSURE : 1;
   imageProcessing.applyByPostProcess = false;
   return scene;
+}
+
+/** Vertical field of view of the game's views (degrees). */
+export const VIEW_FOV_DEGREES = 62;
+/**
+ * A camera the game draws its scene through (the player's, the soul's, the observer's): 62°
+ * vertical field of view, from 0.05 mm to 40 office metres (logarithmic depth), oriented by its
+ * quaternion, with its own `developImage`.
+ */
+export function createViewCamera(scene: Scene, name: string): TargetCamera {
+  const camera = new TargetCamera(name, Vector3.Zero(), scene, false);
+  camera.fov = (VIEW_FOV_DEGREES * Math.PI) / 180;
+  camera.minZ = 0.00005;
+  camera.maxZ = 40;
+  camera.rotationQuaternion = new Quaternion();
+  // The rotation alone says where the camera looks and which way is up (`lookAt` takes the up).
+  camera.updateUpVectorFromRotation = true;
+  developImage(camera);
+  return camera;
 }

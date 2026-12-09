@@ -27,7 +27,18 @@ import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { gunOf } from '../../magazine/armament.rules.ts';
 import { MAP } from '../../../common/scale.ts';
 import type { HeavyProjectile } from '../../heavy-gun/heavy-sim.system.ts';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { ColorValue } from '../../../engine/render/materials.ts';
+import { clamp } from '../../../engine/clamp.ts';
+import {
+  lookAt,
+  nodeData,
+  orientationOf,
+  worldOrientation,
+} from '../../../engine/render/scene-nodes.ts';
+import type { XYZ } from '../../../common/types.ts';
 import { createMannedGunFrame } from '../../manned-gun/client/manned-gun.frame.ts';
 import { TRACER_COLOR } from '../../machine-gun/tracers.view.ts';
 import { crewPost } from '../../turret/client/crew-posts.rules.ts';
@@ -67,7 +78,7 @@ export interface VehicleFrameContext {
   readonly aircraftFire: AircraftFire;
   boardingOpen: boolean;
   readonly bullet: FireBullet;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly canCapture: () => boolean;
   readonly clampTurretPitch: Boarding['clampTurretPitch'];
   clockOffset: number;
@@ -79,12 +90,7 @@ export interface VehicleFrameContext {
   readonly fireHeavy: HeavyWeapons['fireHeavy'];
   readonly fireRapidDca: CombatFrame['fireRapidDca'];
   readonly fleet: FleetView;
-  readonly followClear: (
-    target: THREE.Vector3Like,
-    wanted: THREE.Vector3Like,
-    velocity: THREE.Vector3,
-    deltaSeconds: number,
-  ) => void;
+  readonly followClear: (target: XYZ, wanted: XYZ, velocity: Vector3, deltaSeconds: number) => void;
   readonly freeLook: {
     yaw: number;
     pitch: number;
@@ -103,8 +109,8 @@ export interface VehicleFrameContext {
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
   readonly localShots: Map<string, HeavyProjectile>;
-  me: THREE.Object3D;
-  readonly mouseDirection: THREE.Vector3;
+  me: TransformNode;
+  readonly mouseDirection: Vector3;
   mouseFire: boolean;
   readonly notify: (message: string, seconds?: number) => void;
   paperContext: string;
@@ -140,14 +146,14 @@ export interface VehicleFrameContext {
     pitch: number;
   };
   readonly turretDirection: Boarding['turretDirection'];
-  readonly turrets: (THREE.Object3D | null)[];
+  readonly turrets: (TransformNode | null)[];
   uiWeaponFire: boolean;
   readonly useHeliMissile: () => Promise<void> | undefined;
-  readonly vehicleColor: () => THREE.Color;
-  readonly velocity: THREE.Vector3;
-  readonly weaponDirection: () => THREE.Vector3;
+  readonly vehicleColor: () => ColorValue;
+  readonly velocity: Vector3;
+  readonly weaponDirection: () => Vector3;
   readonly wearAppearance: (
-    model: THREE.Object3D | null | undefined,
+    model: TransformNode | null | undefined,
     pilotId: string | null,
   ) => void;
 }
@@ -155,7 +161,7 @@ export interface VehicleFrameContext {
 export function createVehicleFrame(ctx: VehicleFrameContext) {
   const { updateStations } = createMannedGunFrame(ctx);
   // Turrets, recoil and the rounds others fire from the room's vehicles.
-  const vehicleGuns = createVehicleGuns(THREE);
+  const vehicleGuns = createVehicleGuns();
   function updateVehicles(deltaSeconds: number) {
     const ownVehicle = ctx.localPlayer.vehicle;
     const visible = ctx.joined && !ctx.localPlayer.respawnAt,
@@ -242,40 +248,36 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
     // Castor volant passengers: no gun, a chase view they turn with the mouse
     // (or the vertical view, V).
     if (crew && isPassengerSeat(ctx.localPlayer.seat)) {
-      ctx.me.visible = true;
+      ctx.me.setEnabled(true);
       ctx.$('crosshair').classList.toggle('hidden', !ctx.airView());
       if (ctx.airView()) ctx.airViewCamera(deltaSeconds);
       else {
-        const orbit = new THREE.Quaternion()
-          .setFromAxisAngle(new THREE.Vector3(0, 1, 0), headingOf(ctx.me.quaternion.toArray()))
-          .multiply(
-            new THREE.Quaternion().setFromEuler(
-              new THREE.Euler(
-                THREE.MathUtils.clamp(ctx.turretAim.pitch, -1.2, 0.6),
-                ctx.turretAim.yaw,
-                0,
-                'YXZ',
-              ),
-            ),
-          );
+        const orbit = Quaternion.RotationAxis(
+          Vector3.UpReadOnly,
+          headingOf(orientationOf(ctx.me).asArray()),
+        ).multiply(
+          Quaternion.RotationYawPitchRoll(
+            ctx.turretAim.yaw,
+            clamp(ctx.turretAim.pitch, -1.2, 0.6),
+            0,
+          ),
+        );
         const chase = chaseCameraOf(ctx.localPlayer.vehicle?.type);
         ctx.followClear(
           ctx.me.position,
-          ctx.me.position
-            .clone()
-            .add(
-              new THREE.Vector3(0, chase.height, chase.distance)
-                .multiplyScalar(ACTOR_UNIT)
-                .applyQuaternion(orbit),
-            ),
+          ctx.me.position.add(
+            new Vector3(0, chase.height, chase.distance)
+              .scaleInPlace(ACTOR_UNIT)
+              .applyRotationQuaternionInPlace(orbit),
+          ),
           ctx.velocity,
           deltaSeconds,
         );
-        ctx.camera.up.set(0, 1, 0);
-        ctx.camera.lookAt(
-          ctx.me.position
-            .clone()
-            .add(new THREE.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
+        lookAt(
+          ctx.camera,
+          ctx.me.position.add(
+            new Vector3(0, 0, -60).scaleInPlace(ACTOR_UNIT).applyRotationQuaternionInPlace(orbit),
+          ),
         );
       }
     } else if (crew) {
@@ -302,26 +304,27 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         else Object.assign(ctx.turretAim, ctx.heliTurretAim);
       }
       const direction = ctx.weaponDirection(),
-        mount = ctx.me.userData.turrets[post.mount],
-        up = new THREE.Vector3(0, 1, 0).applyQuaternion(ctx.me.quaternion);
-      aimGun(THREE, mount, direction, mount.parent.getWorldQuaternion(new THREE.Quaternion()));
-      if (post.recoil) {
-        applyGunRecoil(mount.userData.barrel, ctx.gunRecoilFor(ownVehicle.id));
-        mount.updateWorldMatrix(true, true);
-      }
+        mount: TransformNode = nodeData(ctx.me).turrets[post.mount],
+        up = new Vector3(0, 1, 0).applyRotationQuaternionInPlace(orientationOf(ctx.me));
+      aimGun(mount, direction, worldOrientation(mount.parent as TransformNode));
+      if (post.recoil) applyGunRecoil(nodeData(mount).barrel, ctx.gunRecoilFor(ownVehicle.id));
+      mount.computeWorldMatrix(true);
       const scoped = post.sight === 'scope';
       const view =
         post.sight === 'chin'
           ? ctx.heliGunnerView(mount, direction, up)
           : scoped
-            ? tankSight(THREE, mount, direction, up, observing ? ctx.freeLook : null)
-            : gunnerView(THREE, mount, direction, up, post.sight === 'belly');
+            ? tankSight(mount, direction, up, observing ? ctx.freeLook : null)
+            : gunnerView(mount, direction, up, post.sight === 'belly');
       // Through a scope or the chin turret, the gun and the hull stay in view.
-      if (scoped || post.sight === 'chin') ctx.me.visible = true;
-      ctx.camera.position.copy(view.eye);
-      ctx.camera.up.copy(up);
-      if (post.sightOnBarrel) mount.userData.pitch.getWorldQuaternion(ctx.camera.quaternion);
-      else ctx.camera.lookAt(view.target);
+      if (scoped || post.sight === 'chin') ctx.me.setEnabled(true);
+      ctx.camera.position.copyFrom(view.eye);
+      if (post.sightOnBarrel)
+        worldOrientation(
+          nodeData(mount).pitch,
+          (ctx.camera.rotationQuaternion ??= new Quaternion()),
+        );
+      else lookAt(ctx.camera, view.target, up);
       ctx.$('crosshair').classList.remove('hidden', 'offscreen');
       const interval = gunOf(ownVehicle.type, ctx.currentAmmoKey())?.intervalSeconds ?? null;
       ctx.localPlayer.shooting =
@@ -340,7 +343,7 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       );
       ctx.localPlayer.cooldown = burst.cooldown;
       for (let shot = 0; shot < burst.shots; shot++)
-        ctx.bullet(view.muzzle, spreadDirection(THREE, direction), TRACER_COLOR, true);
+        ctx.bullet(view.muzzle, spreadDirection(direction), TRACER_COLOR, true);
     }
     updateStations(deltaSeconds);
   }

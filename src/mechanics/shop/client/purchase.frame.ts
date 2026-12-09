@@ -6,7 +6,7 @@ import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { VipPassUI } from '../../purgatory-queue/client/vip-pass.ui.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import { LAYOUTS } from '../../../world/office/office-layouts.rules.ts';
-import * as THREE from 'three/webgpu';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
 import { activeLayout } from '../../../world/office/office-layouts.rules.ts';
 import { layoutThumbnail } from '../../../world/office/office-layouts.rules.ts';
 import { nearVipGuard } from '../../purgatory-queue/purgatory-queue.rules.ts';
@@ -19,7 +19,7 @@ export interface PurchaseContext {
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly api: RoomApi;
   readonly applyLayout: (planId: string) => void;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly canCapture: () => boolean;
   readonly cancelPlacement: () => void;
   readonly groundReport: () => OwnBodyReport | null;

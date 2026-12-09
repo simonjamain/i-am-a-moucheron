@@ -4,7 +4,9 @@
 // the one this client pilots is owned by this side and simulated (`drive`); every other one
 // follows the pose it receives (`Follower`) as a kinematic body the driven one collides with.
 import { Model } from '../../../engine/render/model-component.ts';
-import type * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { eulerRotation, nodeData, orientationOf } from '../../../engine/render/scene-nodes.ts';
 import {
   Refs,
   Schedule,
@@ -37,12 +39,11 @@ import { vehicleDriving } from '../vehicle-steps.system.ts';
 import { Wheels } from '../../wheels/wheels.components.ts';
 import { PoseSmoother } from '../../../engine/net/pose-smoother.ts';
 import { MAP } from '../../../common/scale.ts';
-import type { Three } from '../../../common/types.ts';
 import { VEHICLE_PROFILES, vehicleUnit, type VehicleType } from '../../../catalog/vehicles.ts';
 import { planeSpec } from '../../flight/plane.physics.ts';
 import { parkedCompression, poseWheels } from '../../flight/aircraft-wheels.view.ts';
 import { damageRatio } from '../../durability/engine-smoke.view.ts';
-import { paintVehicle, updateInscriptions } from './vehicle-livery.view.ts';
+import { updateInscriptions } from './vehicle-livery.view.ts';
 import { animateRunningGear } from '../../wheels/client/running-gear.view.ts';
 import type { SolidProbe } from '../../../engine/physics/solid-query.ts';
 import { addScaled } from '../../../engine/vector.ts';
@@ -76,20 +77,20 @@ export type Equip = (
   world: GameWorld,
   entity: Entity,
   type: VehicleType,
-  model: THREE.Object3D,
+  model: TransformNode,
 ) => void;
 
 export const Snapshot = new Refs<Received>();
 /** Follows the pose it receives, smoothed; absent on the vehicle this client pilots. */
 export const Follower = new Refs<PoseSmoother>();
 export const Rotors = new Refs<{
-  main: THREE.Object3D;
-  counter?: THREE.Object3D;
-  tail?: THREE.Object3D;
+  main: TransformNode;
+  counter?: TransformNode;
+  tail?: TransformNode;
   /** Hidden in the vertical view of its own pilot (Castor volant over the drop point). */
-  hull?: THREE.Object3D;
+  hull?: TransformNode;
 }>();
-export const Propellers = new Refs<THREE.Object3D[]>();
+export const Propellers = new Refs<TransformNode[]>();
 /** Landing gear that settles on the ground when parked. */
 export const ParkedWheels = defineTag('ParkedWheels');
 /** Shows its damage as engine smoke (aircraft). */
@@ -108,17 +109,17 @@ export interface FleetFrame {
   /** Vehicle this client is aboard, in any seat. */
   aboardId: string | null;
   /** The driven vehicle's own state: hit points, speed, ground contact, front wheel lock. */
-  local: { hp: number; velocity: THREE.Vector3; landed: boolean; steer: number };
+  local: { hp: number; velocity: Vector3; landed: boolean; steer: number };
   /** The scene's solids, under the tank's suspension. */
   solids: SolidProbe | null;
   pilots: readonly { id: string; name?: string }[];
-  engineSmoke: { emit(model: THREE.Object3D, damage: number, deltaSeconds: number): void };
+  engineSmoke: { emit(model: TransformNode, damage: number, deltaSeconds: number): void };
   airRibbons: {
     emit(
       id: string,
       type: string,
-      model: THREE.Object3D,
-      velocity: THREE.Vector3,
+      model: TransformNode,
+      velocity: Vector3,
       params: unknown,
       active: boolean,
       deltaSeconds: number,
@@ -154,9 +155,8 @@ export class FleetView {
   // No rest rule: a driver's vehicle is never put to sleep under them.
   private readonly physicsSteps = vehicleDriving();
   private driven: Entity | null = null;
-  private readonly THREE: Three;
-  private readonly makeModel: (type: VehicleType) => THREE.Object3D;
-  private readonly onRemove: (id: string, model: THREE.Object3D) => void;
+  private readonly makeModel: (type: VehicleType) => TransformNode;
+  private readonly onRemove: (id: string, model: TransformNode) => void;
   private readonly equip: Equip;
 
   /**
@@ -165,27 +165,25 @@ export class FleetView {
    */
   constructor(
     world: GameWorld,
-    THREE: Three,
-    makeModel: (type: VehicleType) => THREE.Object3D,
-    onRemove: (id: string, model: THREE.Object3D) => void,
+    makeModel: (type: VehicleType) => TransformNode,
+    onRemove: (id: string, model: TransformNode) => void,
     equip: Equip = () => {},
   ) {
     this.world = world;
-    this.THREE = THREE;
     this.makeModel = makeModel;
     this.onRemove = onRemove;
     this.equip = equip;
     const scratch = {
-      position: new THREE.Vector3(),
-      target: new THREE.Vector3(),
-      quaternion: new THREE.Quaternion(),
-      received: new THREE.Quaternion(),
+      position: new Vector3(),
+      target: new Vector3(),
+      quaternion: new Quaternion(),
+      received: new Quaternion(),
     };
-    const velocity = new THREE.Vector3();
+    const velocity = new Vector3();
     const velocityOf = (received: Received, frame: FleetFrame) =>
       received.vehicle.id === frame.drivenId
         ? frame.local.velocity
-        : velocity.fromArray(received.motion.v ?? [0, 0, 0]);
+        : Vector3.FromArrayToRef(received.motion.v ?? [0, 0, 0], 0, velocity);
     this.schedule = new Schedule<FleetFrame>()
       .add('simulate', (world, deltaSeconds, frame) =>
         followPoses(world, deltaSeconds, frame, scratch),
@@ -201,7 +199,6 @@ export class FleetView {
           const { vehicle, motion } = received;
           const driven = vehicle.id === frame.drivenId;
           animateRunningGear(
-            THREE,
             Model.get(slot)!,
             vehicle.type,
             {
@@ -218,14 +215,14 @@ export class FleetView {
       .add('render', (world, deltaSeconds, frame) => {
         for (const slot of slots(world, [Snapshot, Model])) {
           const received = Snapshot.get(slot)!;
-          updateInscriptions(THREE, Model.get(slot)!, received.vehicle, frame.pilots);
+          updateInscriptions(Model.get(slot)!, received.vehicle, frame.pilots);
         }
       })
       .add('render', (world, deltaSeconds, frame) => {
         for (const slot of slots(world, [Snapshot, Model, SmokesWhenDamaged])) {
           const { vehicle } = Snapshot.get(slot)!;
           const model = Model.get(slot)!;
-          if (!model.visible) continue;
+          if (!model.isEnabled()) continue;
           const hp = vehicle.id === frame.drivenId ? frame.local.hp : vehicle.state.hp;
           const maxHP = VEHICLE_PROFILES[vehicle.type].maxHP || 100;
           frame.engineSmoke.emit(model, damageRatio(hp, maxHP), deltaSeconds);
@@ -246,7 +243,7 @@ export class FleetView {
             model,
             velocityOf(received, frame),
             planeSpec(vehicle.type).params,
-            model.visible && vehicle.state.hp > 0 && !landed,
+            model.isEnabled() && vehicle.state.hp > 0 && !landed,
             deltaSeconds,
           );
         }
@@ -254,7 +251,7 @@ export class FleetView {
   }
 
   /** The model of vehicle `id`, built on first use (a crash replays with it). */
-  model(vehicle: Pick<SnapshotVehicle, 'id' | 'type' | 'supplies'>): THREE.Object3D {
+  model(vehicle: Pick<SnapshotVehicle, 'id' | 'type' | 'supplies'>): TransformNode {
     return Model.get(this.entityOf(vehicle))!;
   }
 
@@ -269,7 +266,7 @@ export class FleetView {
     physicsWorld(this.world)!.deferred = false;
     for (const entity of this.ids.values())
       if (has(this.world, entity, Snapshot))
-        rigVehicle(this.world, entity, Model.get(entity)!.userData.vehicleType);
+        rigVehicle(this.world, entity, nodeData(Model.get(entity)!).vehicleType);
   }
 
   /**
@@ -317,13 +314,13 @@ export class FleetView {
   }
 
   /** The model of a vehicle on the scene, if any. */
-  modelOf(id: string): THREE.Object3D | undefined {
+  modelOf(id: string): TransformNode | undefined {
     const entity = this.ids.get(id);
     return entity === undefined ? undefined : Model.get(entity);
   }
 
   /** Every vehicle model on the scene, by vehicle id. */
-  *models(): IterableIterator<[string, THREE.Object3D]> {
+  *models(): IterableIterator<[string, TransformNode]> {
     for (const [id, entity] of this.ids) yield [id, Model.get(entity)!];
   }
 
@@ -374,7 +371,6 @@ export class FleetView {
   ): Entity {
     const known = this.ids.get(vehicle.id);
     if (known !== undefined) return known;
-    const { THREE } = this;
     const pose = vehicle.state ?? { p: [0, 0, 0], q: [0, 0, 0, 1] };
     const entity = spawnVehicle(this.world, {
       p: pose.p,
@@ -386,30 +382,26 @@ export class FleetView {
       bodiless: !vehicle.state,
     });
     const model = this.makeModel(vehicle.type);
-    paintVehicle(
-      THREE,
-      model,
-      vehicle.supplies?.sequence || 0,
-      VEHICLE_PROFILES[vehicle.type]?.livery?.colour ?? '#e3ebc0',
-    );
-    model.scale.setScalar(vehicleUnit(vehicle.type));
-    model.userData.vehicleType = vehicle.type;
+    model.scaling.setAll(vehicleUnit(vehicle.type));
+    nodeData(model).vehicleType = vehicle.type;
     model.position.fromArray(pose.p);
-    model.quaternion.fromArray(pose.q);
+    orientationOf(model).fromArray(pose.q);
     Model.set(entity, model);
     tag(this.world, entity, Model);
     // What the model has decides what animates it.
-    const parts = model.userData;
+    const parts = nodeData(model);
     if (parts.rotor) {
       Rotors.set(entity, {
         main: parts.rotor,
         counter: parts.counterRotor,
         tail: parts.tailRotor,
-        hull: parts.counterRotor && model.getObjectByName('meshy-flying-castor-body'),
+        hull:
+          parts.counterRotor &&
+          model.getChildMeshes(false, (mesh) => mesh.name === 'meshy-flying-castor-body')[0],
       });
       tag(this.world, entity, Rotors);
     }
-    const propellers = (parts.props || [parts.prop]).filter(Boolean);
+    const propellers = ((parts.props ?? []) as TransformNode[]).filter(Boolean);
     if (propellers.length) {
       Propellers.set(entity, propellers);
       tag(this.world, entity, Propellers);
@@ -423,7 +415,9 @@ export class FleetView {
   }
 
   private copyModelPose(entity: Entity): void {
-    const { position, quaternion } = Model.get(entity)!;
+    const model = Model.get(entity)!;
+    const { position } = model,
+      quaternion = orientationOf(model);
     Transform.px.set(entity, position.x);
     Transform.py.set(entity, position.y);
     Transform.pz.set(entity, position.z);
@@ -458,10 +452,10 @@ function followPoses(
   deltaSeconds: number,
   frame: FleetFrame,
   scratch: {
-    position: THREE.Vector3;
-    target: THREE.Vector3;
-    quaternion: THREE.Quaternion;
-    received: THREE.Quaternion;
+    position: Vector3;
+    target: Vector3;
+    quaternion: Quaternion;
+    received: Quaternion;
   },
 ): void {
   for (const slot of slots(world, [Follower, Snapshot, Transform])) {
@@ -473,20 +467,25 @@ function followPoses(
     const { position, quaternion } = scratch;
     position.set(Transform.px.get(slot), Transform.py.get(slot), Transform.pz.get(slot));
     const shown =
-      position.distanceTo(scratch.target.fromArray(target)) > MAP.metres(MAX_GAP_METRES)
+      Vector3.Distance(position, Vector3.FromArrayToRef(target, 0, scratch.target)) >
+      MAP.metres(MAX_GAP_METRES)
         ? (smoother.reset(), target)
         : smoother.update(target, velocity, deltaSeconds);
     Transform.px.set(slot, shown[0]);
     Transform.py.set(slot, shown[1]);
     Transform.pz.set(slot, shown[2]);
-    quaternion
-      .set(
-        Transform.qx.get(slot),
-        Transform.qy.get(slot),
-        Transform.qz.get(slot),
-        Transform.qw.get(slot),
-      )
-      .slerp(scratch.received.fromArray(motion.q), 1 - Math.exp(-24 * deltaSeconds));
+    quaternion.set(
+      Transform.qx.get(slot),
+      Transform.qy.get(slot),
+      Transform.qz.get(slot),
+      Transform.qw.get(slot),
+    );
+    Quaternion.SlerpToRef(
+      quaternion,
+      Quaternion.FromArrayToRef(motion.q, 0, scratch.received),
+      1 - Math.exp(-24 * deltaSeconds),
+      quaternion,
+    );
     Transform.qx.set(slot, quaternion.x);
     Transform.qy.set(slot, quaternion.y);
     Transform.qz.set(slot, quaternion.z);
@@ -499,7 +498,7 @@ function placeModels(world: GameWorld): void {
   for (const slot of slots(world, [Follower, Model, Transform])) {
     const model = Model.get(slot)!;
     model.position.set(Transform.px.get(slot), Transform.py.get(slot), Transform.pz.get(slot));
-    model.quaternion.set(
+    orientationOf(model).set(
       Transform.qx.get(slot),
       Transform.qy.get(slot),
       Transform.qz.get(slot),
@@ -517,10 +516,10 @@ function spinRotors(world: GameWorld, deltaSeconds: number, frame: FleetFrame): 
     const rotors = Rotors.get(slot)!;
     const turn =
       deltaSeconds * (running(vehicle) ? 35 * ((motion.rotorPower as number | undefined) ?? 1) : 0);
-    rotors.main.rotation.y += turn;
-    if (rotors.counter) rotors.counter.rotation.y -= turn;
-    if (rotors.tail) rotors.tail.rotation.x += turn * 4;
-    if (rotors.hull) rotors.hull.visible = !(frame.airView && frame.aboardId === vehicle.id);
+    eulerRotation(rotors.main).y += turn;
+    if (rotors.counter) eulerRotation(rotors.counter).y -= turn;
+    if (rotors.tail) eulerRotation(rotors.tail).x += turn * 4;
+    rotors.hull?.setEnabled(!(frame.airView && frame.aboardId === vehicle.id));
   }
 }
 
@@ -530,7 +529,7 @@ function spinPropellers(world: GameWorld, deltaSeconds: number): void {
     const { vehicle } = Snapshot.get(slot)!;
     const piloted = vehicle.seats.some((seat) => seat.seat === 'pilot');
     const turn = deltaSeconds * (running(vehicle) && piloted ? 45 : 0);
-    for (const propeller of Propellers.get(slot)!) propeller.rotation.z += turn;
+    for (const propeller of Propellers.get(slot)!) eulerRotation(propeller).z += turn;
   }
 }
 
@@ -544,5 +543,5 @@ function settleWheels(world: GameWorld): void {
 /** A destroyed vehicle leaves the scene until the snapshot drops it (its crash replays). */
 function showWrecks(world: GameWorld): void {
   for (const slot of slots(world, [Model, Snapshot]))
-    Model.get(slot)!.visible = Snapshot.get(slot)!.vehicle.state.hp > 0;
+    Model.get(slot)!.setEnabled(Snapshot.get(slot)!.vehicle.state.hp > 0);
 }

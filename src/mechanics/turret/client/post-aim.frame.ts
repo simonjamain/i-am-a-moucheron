@@ -12,7 +12,10 @@ import type { VehicleRecord } from '../../vehicle/room-vehicle.components.ts';
 import type { UpgradeTurret } from '../../auto-turret/client/upgrade.ui.ts';
 import { PostHighlight } from '../../seating/post-highlight.view.ts';
 import { SIGNAL_COLOR } from '../../seating/post-highlight.view.ts';
-import * as THREE from 'three/webgpu';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { nearestRayMeshHit } from '../../../engine/render/mesh-ray.ts';
+import { nodeData, rayFromCamera, toWorld } from '../../../engine/render/scene-nodes.ts';
 import { TAKEN_COLOR } from '../../seating/post-highlight.view.ts';
 import { aimPost } from '../../seating/seat-posts.rules.ts';
 import { baseWorld } from '../../base/base.rules.ts';
@@ -30,7 +33,7 @@ const TURRET_AIM_RADIUS = 0.012;
 export type AimedPost = { seat: string; distance: number } & (
   | { vehicle: VehicleRecord; station?: never; turret?: never }
   | { station: number; vehicle?: never; turret?: never }
-  | { turret: UpgradeTurret; model: THREE.Object3D; vehicle?: never; station?: never }
+  | { turret: UpgradeTurret; model: TransformNode; vehicle?: never; station?: never }
 );
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
@@ -41,7 +44,7 @@ export interface PostAimContext {
   aimedPost: AimedPost | null;
   boardingOpen: boolean;
   boardingSelectionBusy: boolean;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly canvas: HTMLElement;
   readonly fleet: FleetView;
   readonly groundDefenseUI: GroundDefenseUI;
@@ -54,12 +57,11 @@ export interface PostAimContext {
   snap: RoomSnapshot | null;
   readonly stationSphere: Boarding['stationSphere'];
   stations: EquipmentStation[];
-  readonly turrets: (THREE.Object3D | null)[];
+  readonly turrets: (TransformNode | null)[];
   readonly usableStation: Boarding['usableStation'];
 }
 
 export function createPostAim(ctx: PostAimContext) {
-  const postRay = new THREE.Raycaster();
   function updateAimedPost() {
     const body = ctx.selfBase();
     let next: AimedPost | null = null;
@@ -76,33 +78,39 @@ export function createPostAim(ctx: PostAimContext) {
     ) {
       const rect = ctx.canvas.getBoundingClientRect();
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
-      ctx.camera.updateMatrixWorld();
-      postRay.setFromCamera(
-        new THREE.Vector2(
-          free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
-          free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
-        ),
+      const ray = rayFromCamera(
+        free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
+        free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
         ctx.camera,
       );
       const position = baseWorld(body),
-        origin = postRay.ray.origin.toArray(),
-        direction = postRay.ray.direction.toArray();
+        origin = ray.origin.asArray(),
+        direction = ray.direction.asArray();
       for (const vehicle of ctx.snap?.vehicles || []) {
         if (!vehicleAccess(position, vehicle)) continue;
         const model = ctx.fleet.modelOf(vehicle.id);
         if (!model) continue;
-        model.updateMatrixWorld(true);
-        const modelScale = model.getWorldScale(new THREE.Vector3()).x;
-        const block = postRay.intersectObject(model, true)[0];
+        model.computeWorldMatrix(true);
+        const modelScale = model.absoluteScaling.x;
+        const block = nearestRayMeshHit(
+          ray.origin,
+          ray.direction,
+          Infinity,
+          model.getChildMeshes(false),
+        );
         const hit = aimPost(
           origin,
           direction,
           VEHICLE_PROFILES[vehicle.type].seating.posts.map((post) => ({
             seat: post.seats[0],
-            centre: model.localToWorld(new THREE.Vector3(...post.local)).toArray(),
+            centre: toWorld(model, {
+              x: post.local[0],
+              y: post.local[1],
+              z: post.local[2],
+            }).asArray(),
             radius: post.radius * modelScale,
           })),
-          block ? { point: block.point.toArray(), distance: block.distance } : null,
+          block ? { point: block.point.asArray(), distance: block.distance } : null,
         );
         if (!hit || (next && hit.distance >= next.distance)) continue;
         next = { ...hit, vehicle };
@@ -112,7 +120,7 @@ export function createPostAim(ctx: PostAimContext) {
         if (!gun || !ctx.usableStation(station, position, body)) continue;
         const sphere = ctx.stationSphere(gun);
         const hit = pickPost(origin, direction, [
-          { seat: 'station', centre: sphere.center.toArray(), radius: sphere.radius },
+          { seat: 'station', centre: sphere.center.asArray(), radius: sphere.radius },
         ]);
         if (hit && (!next || hit.distance < next.distance)) next = { ...hit, station: index };
       }
@@ -123,7 +131,7 @@ export function createPostAim(ctx: PostAimContext) {
         const hit = pickPost(origin, direction, [
           {
             seat: 'turret',
-            centre: sphere.center.toArray(),
+            centre: sphere.center.asArray(),
             radius: Math.max(sphere.radius, TURRET_AIM_RADIUS),
           },
         ]);
@@ -150,20 +158,18 @@ export function createPostAim(ctx: PostAimContext) {
     let highlight: PostHighlight, names: (string | undefined)[];
     if (next.turret) {
       // The whole turret is outlined; a free post needs no label.
-      next.model.userData.highlight ??= new PostHighlight(THREE, next.model, {
+      highlight = nodeData(next.model).highlight ??= new PostHighlight(next.model, {
         seats: [],
         local: [0, 0, 0],
         radius: 0,
         outline: { meshes: [] },
       });
-      highlight = next.model.userData.highlight;
       names = [];
     } else if (next.vehicle) {
       const seatKey = key!;
       let seatHighlight = ctx.postHighlights.get(seatKey);
       if (!seatHighlight) {
         seatHighlight = new PostHighlight(
-          THREE,
           ctx.fleet.modelOf(next.vehicle.id)!,
           VEHICLE_PROFILES[next.vehicle.type].seating.posts.find(
             (post) => post.seats[0] === next.seat,
@@ -181,13 +187,12 @@ export function createPostAim(ctx: PostAimContext) {
       const gun = ctx.turrets[next.station];
       if (!gun) return;
       // The whole installation is outlined (no mesh names: every visible part).
-      gun.userData.highlight ??= new PostHighlight(THREE, gun, {
+      highlight = nodeData(gun).highlight ??= new PostHighlight(gun, {
         seats: [],
         local: [0, 0, 0],
         radius: 0,
         outline: { meshes: [] },
       });
-      highlight = gun.userData.highlight;
       const occupant = ctx.snap?.pilots.find(
         (pilot) => pilot.mode === 'turret' && pilot.state.turret === next.station,
       );

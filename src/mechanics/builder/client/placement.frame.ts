@@ -64,15 +64,7 @@ export function createPlacementFrame(ctx: PlacementFrameContext) {
   }
   function cameraPlacement(reach: number) {
     const base = ctx.selfBase();
-    return (
-      base &&
-      aimPlacement(
-        baseWorld(base),
-        ctx.camera.position,
-        forwardOf(ctx.camera),
-        reach,
-      )
-    );
+    return base && aimPlacement(baseWorld(base), ctx.camera.position, forwardOf(ctx.camera), reach);
   }
   function updatePlacement() {
     if (!ctx.placingEquipment) return;
