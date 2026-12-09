@@ -1,3 +1,4 @@
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { MOSQUITO_DATA as D } from './mosquito.data.ts';
 import {
   boneReach,
@@ -6,8 +7,6 @@ import {
   TAU,
 } from '../../../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers, CreaturePose } from '../../../../engine/render/rigged-creature.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
 
 // Mosquito: user-supplied Meshy "Low Poly Mosquito" with its 62-bone SmartRig
 // (no clip). Weights are cleaned at import (scripts/import-mosquito.py): each
@@ -58,30 +57,29 @@ export const MOSQUITO_BONES = Object.freeze({
 });
 
 // Presentation matrix: model metres (feet at y = 0, head +Z) -> game units.
-export function presentation(THREE: Three): THREE.Matrix4 {
-  return centredPresentation(THREE, MOSQUITO_MODEL.centre, MOSQUITO_MODEL.scale);
+export function presentation(): Matrix {
+  return centredPresentation(MOSQUITO_MODEL.centre, MOSQUITO_MODEL.scale);
 }
 
 // Bind-pose span of a wing (model space): hinge -> farthest vertex.
-const spans = new WeakMap<Three, THREE.Vector3[]>();
-function wingSpan(THREE: Three, side: number): THREE.Vector3 {
-  let list = spans.get(THREE);
+let spans: Vector3[] | null = null;
+function wingSpan(side: number): Vector3 {
+  let list = spans;
   if (!list) {
-    const geometry = MOSQUITO_CREATURE.geometry(THREE);
-    const { bind } = MOSQUITO_CREATURE.helpers(THREE);
+    const arrays = MOSQUITO_CREATURE.arrays();
+    const { bind } = MOSQUITO_CREATURE.helpers;
     list = MOSQUITO_BONES.wings.map((name) =>
-      boneReach(THREE, geometry, MOSQUITO_CREATURE.boneIndex(name), bind(name)),
+      boneReach(arrays, MOSQUITO_CREATURE.boneIndex(name), bind(name)),
     );
-    spans.set(THREE, list);
+    spans = list;
   }
   return list[side];
 }
 
 // Model-space rotation deltas of the flight cycle at loop phase t in [0, 1).
 export function mosquitoFlightPose(
-  THREE: Three,
   phase: number,
-  { euler }: Pick<CreatureHelpers, 'euler'> = MOSQUITO_CREATURE.helpers(THREE),
+  { euler }: Pick<CreatureHelpers, 'euler'> = MOSQUITO_CREATURE.helpers,
 ): CreaturePose {
   const flight = MOSQUITO_FLIGHT;
   const beat = TAU * flight.beats * phase;
@@ -93,14 +91,14 @@ export function mosquitoFlightPose(
   const twist = -flight.wingTwist * Math.sin(beat);
   for (const [wingIndex, name] of MOSQUITO_BONES.wings.entries()) {
     const mirror = wingIndex ? -1 : 1;
-    const direction = new THREE.Vector3(
+    const direction = new Vector3(
       mirror * Math.cos(elevation) * Math.cos(sweep),
       Math.sin(elevation),
       -Math.cos(elevation) * Math.sin(sweep),
     );
-    const turn = new THREE.Quaternion().setFromUnitVectors(wingSpan(THREE, wingIndex), direction);
+    const turn = Quaternion.FromUnitVectorsToRef(wingSpan(wingIndex), direction, new Quaternion());
     pose[name] = {
-      rotation: new THREE.Quaternion().setFromAxisAngle(direction, mirror * twist).multiply(turn),
+      rotation: Quaternion.RotationAxis(direction, mirror * twist).multiply(turn),
     };
   }
   // Light body: a small bob on each downstroke, slow sway.

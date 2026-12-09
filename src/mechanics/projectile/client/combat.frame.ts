@@ -9,12 +9,12 @@ import type { EquipmentStation } from '../../shop/shop.rules.ts';
 import type { WaveEnemy } from '../../waves/waves.rules.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { BloodEffects } from '../../insect-hits/blood-effects.view.ts';
-import type { HitEffects } from '../../insect-hits/insect-hits.rules.ts';
+import type { HitEffects } from '../../insect-hits/hit-effects.view.ts';
 import type { GroundDefenseUI } from '../../builder/client/build-tool.ui.ts';
 import type { ServerClock } from '../../../engine/net/server-clock.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { FleetView } from '../../vehicle/client/fleet.view.ts';
-import type { CombatEffects } from '../../heavy-gun/blast.rules.ts';
+import type { CombatEffects } from '../../heavy-gun/client/combat-effects.view.ts';
 import type { Launch } from '../../heavy-gun/ordnance.components.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
 import type { MotionState } from '../../../engine/net/network.ts';
@@ -31,7 +31,10 @@ import { INSECT_SCALE } from '../../../common/scale.ts';
 import { crowdOf } from '../../../catalog/species.ts';
 import { MAP } from '../../../common/scale.ts';
 import { RAPID_DCA_DAMAGE } from '../../../catalog/fixed-flak.ts';
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { nodeData, worldPosition } from '../../../engine/render/scene-nodes.ts';
 import { stepBallisticVelocity } from '../ballistics.rules.ts';
 import { TRACER_COLOR } from '../../machine-gun/tracers.view.ts';
 import { advanceAutomaticFire } from '../../machine-gun/salvos.rules.ts';
@@ -62,9 +65,9 @@ export interface CombatFrameContext {
   readonly api: RoomApi;
   /** The office deck's arena, once received. */
   readonly baseArena: unknown;
-  readonly basePeople: Map<string, THREE.Object3D>;
+  readonly basePeople: Map<string, TransformNode>;
   readonly bloodEffects: BloodEffects;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   clockOffset: number;
   readonly combatEffects: CombatEffects;
   readonly currentRoster: () => WaveEnemy[];
@@ -97,7 +100,7 @@ export interface CombatFrameContext {
   readonly sound: GameSound;
   stations: EquipmentStation[];
   readonly stepProjectileSlice: (deltaSeconds: number) => void;
-  readonly turrets: (THREE.Object3D | null)[];
+  readonly turrets: (TransformNode | null)[];
 }
 /** A vehicle or a player rounds and shells can hit. */
 export type CombatTarget = SolidTarget<{ vehicle?: string; target?: string }>;
@@ -116,8 +119,8 @@ export function createCombatFrame(ctx: CombatFrameContext) {
   }
   function fireRapidDca(
     station: EquipmentStation,
-    gun: THREE.Object3D,
-    direction: THREE.Vector3,
+    gun: TransformNode,
+    direction: Vector3,
     deltaSeconds: number,
     interval: number,
     firing: boolean,
@@ -125,7 +128,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
   ) {
     const snap = ctx.snap;
     if (!snap) return;
-    const state = gun.userData;
+    const state = nodeData(gun);
     const queue = owned ? (state.rapidQueue ??= new Map()) : null;
     const ammo = Math.max(
       0,
@@ -151,13 +154,13 @@ export function createCombatFrame(ctx: CombatFrameContext) {
       const muzzle = state.muzzles[state.barrel++ % state.muzzles.length];
       const authorization = owned ? { accepted: null, impact: null } : null;
       const shot = ctx.emitBullet(
-        muzzle.getWorldPosition(new THREE.Vector3()),
-        spreadDirection(THREE, direction),
+        worldPosition(muzzle),
+        spreadDirection(direction),
         TRACER_COLOR,
         owned,
         false,
         {
-          velocity: new THREE.Vector3(),
+          velocity: new Vector3(),
           weapon: 'dcaRapid',
           projectile: 'rapidDca',
           baseDamage: RAPID_DCA_DAMAGE,
@@ -198,7 +201,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     enemy: number,
     amount: number,
     shot: string,
-    point: THREE.Vector3,
+    point: Vector3,
     report: (path: string, body: object) => unknown = ctx.action,
   ) {
     if (ctx.localKills.has(enemy)) return;
@@ -219,20 +222,20 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     } else ctx.sound.play('ricochet', point, { ref: 10 });
   }
   function remoteShotCount(
-    model: THREE.Object3D,
+    model: TransformNode,
     role: string,
     deltaSeconds: number,
     interval: number,
     firing: boolean,
   ) {
-    model.userData.remoteCooldowns ??= new Map();
+    nodeData(model).remoteCooldowns ??= new Map();
     const result = advanceAutomaticFire(
-      model.userData.remoteCooldowns.get(role) || 0,
+      nodeData(model).remoteCooldowns.get(role) || 0,
       deltaSeconds,
       interval,
       firing,
     );
-    model.userData.remoteCooldowns.set(role, result.cooldown);
+    nodeData(model).remoteCooldowns.set(role, result.cooldown);
     return result.shots;
   }
   function skidReport(now: number) {
@@ -247,12 +250,11 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     silent: boolean,
   ) {
     const shot = ctx.groundDefenseUI.turrets.shot(sentry, target);
-    const origin = shot?.position ?? (fallback && new THREE.Vector3().fromArray(fallback));
+    const origin = shot?.position ?? (fallback && Vector3.FromArray(fallback));
     const aim = target ?? fallback;
     const direction =
-      shot?.direction ??
-      (aim && origin && new THREE.Vector3().fromArray(aim).sub(origin).normalize());
-    if (origin && direction && direction.lengthSq() > 0) {
+      shot?.direction ?? (aim && origin && Vector3.FromArray(aim).subtract(origin).normalize());
+    if (origin && direction && direction.lengthSquared() > 0) {
       ctx.emitBullet(origin, direction, TRACER_COLOR, false, false, null, null, silent);
       ctx.combatEffects.muzzle(origin, direction);
     }
@@ -266,14 +268,14 @@ export function createCombatFrame(ctx: CombatFrameContext) {
         const station = ctx.stations[pilot.state.turret];
         out.push({
           id: pilot.id,
-          position: new THREE.Vector3(station.x, station.y + MAP.metres(1), station.z),
+          position: new Vector3(station.x, station.y + MAP.metres(1), station.z),
         });
         continue;
       }
       const body = ctx.baseArena ? deckWalker(ctx.clientWorld, pilot.id) : undefined;
       if (!body) continue;
       const { x, y, z } = baseWorld(body);
-      out.push({ id: pilot.id, position: new THREE.Vector3(x, y + MAP.metres(0.9), z) });
+      out.push({ id: pilot.id, position: new Vector3(x, y + MAP.metres(0.9), z) });
     }
     return out;
   }
@@ -294,16 +296,16 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     ctx.frameTargets = [];
     for (const vehicle of ctx.snap?.vehicles || []) {
       const model = ctx.fleet.modelOf(vehicle.id);
-      const target = model?.visible && solidTarget(THREE, model, { vehicle: vehicle.id });
+      const target = model?.isEnabled() && solidTarget(model, { vehicle: vehicle.id });
       if (target) ctx.frameTargets.push(target);
     }
     for (const pilot of ctx.snap?.pilots || []) {
       if (pilot.id === ctx.id || pilot.life !== 'alive' || pilot.vehicle_id) continue;
       const model =
         pilot.mode === 'turret'
-          ? ctx.turrets[pilot.state.turret]?.userData.person
+          ? ctx.turrets[pilot.state.turret] && nodeData(ctx.turrets[pilot.state.turret]!).person
           : ctx.basePeople.get(pilot.id);
-      const target = model?.visible && solidTarget(THREE, model, { target: pilot.id });
+      const target = model?.isEnabled() && solidTarget(model, { target: pilot.id });
       if (target) ctx.frameTargets.push(target);
     }
     return ctx.frameTargets;
@@ -342,8 +344,8 @@ export function createCombatFrame(ctx: CombatFrameContext) {
   // Local effects of an own impact, at once; the server confirms for others.
   function showHeavyImpact(report: HeavyReport) {
     ctx.effectSeen.add(report.shot);
-    const point = new THREE.Vector3().fromArray(report.p);
-    if (report.kind === 'piercing') ctx.hitEffects.burst(point, ctx.camera);
+    const point = Vector3.FromArray(report.p);
+    if (report.kind === 'piercing') ctx.hitEffects.burst(point);
     else {
       ctx.combatEffects.blast(point, report.radius);
       ctx.sound.play('crash', point, { ref: 20 });
@@ -386,10 +388,10 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     if (!skids?.length) return;
     projectile.skids = [];
     for (const skid of skids) {
-      ctx.hitEffects.burst(new THREE.Vector3().fromArray(skid.at), ctx.camera, {
+      ctx.hitEffects.burst(Vector3.FromArray(skid.at), {
         key: projectile.shot + ':' + skid.bounces,
       });
-      ctx.sound.play('ricochet', new THREE.Vector3().fromArray(skid.at), { ref: 20 });
+      ctx.sound.play('ricochet', Vector3.FromArray(skid.at), { ref: 20 });
     }
     const { p, v, age, updated, bounces } = skids[skids.length - 1];
     ctx.action('heavy-bounce', { shot: projectile.shot, p, v, age, updated, bounces });
@@ -414,10 +416,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     if (report.kind !== 'piercing')
       ctx.reportSkyHits(
         projectile.shot,
-        ctx.skyBlastHits(
-          new THREE.Vector3(...report.p),
-          Math.max(report.radius || 0, MAP.metres(4)),
-        ),
+        ctx.skyBlastHits(new Vector3(...report.p), Math.max(report.radius || 0, MAP.metres(4))),
       );
     showHeavyImpact(report);
     ctx.action('heavy-impact', report);

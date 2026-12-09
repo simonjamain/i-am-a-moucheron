@@ -16,7 +16,8 @@ let now = 100000;
 const game = new Game({ now: () => now });
 const player = game.join({ code: 'PARK', name: 'Pilote' });
 const room = game.rooms.get('PARK');
-const call = (path, body = {}) => game.command('PARK', player.id, path, body);
+const call = (path, body = {}) =>
+  game.command('PARK', player.id, path, body)?.reply ?? game.snapshot(game.rooms.get('PARK'));
 const tick = () => {
   now += 50;
   playerById(room.world, player.id).seen = now;

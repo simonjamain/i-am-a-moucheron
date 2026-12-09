@@ -10,9 +10,9 @@ Jeu coopératif à la troisième personne : les joueurs d’une room défendent 
 poubelle d’un bureau contre des vagues d’insectes, à pied, en avion, en hélicoptère,
 en char ou depuis des installations. La partie vit en mémoire du serveur Node et
 disparaît à son redémarrage. Les mouvements sont simulés par chaque client et
-relayés par WebRTC/UDP (repli WebSocket) ; signatures, achats et impacts passent
+relayés en WebTransport sur UDP (repli WebSocket) ; signatures, achats et impacts passent
 par un canal fiable. Voir [réseau et corps partagés](walking-network.md),
-[serveur UDP](udp-server.md) et [confiance envers les clients](trust-model.md).
+[serveur et réseau](networking.md) et [confiance envers les clients](trust-model.md).
 
 Le décor est en mètres réels ; personnages, véhicules et distances de référence
 sont multipliés par le ratio de carte (3/1000 au bureau : un personnage de 1,80 m
@@ -213,7 +213,7 @@ celle du [bestiaire](enemy-bestiary.md). Sucre et ruban gardent leurs pauses.
 
 ## Castor et Castor volant
 
-**Castor** : camion à six roues sur [physique Rapier](physics-engine.md), MG légère,
+**Castor** : camion à six roues sur [physique Havok](physics-engine.md), MG légère,
 soutien 50 cm. **V** bascule la vue de dessus (`src/mechanics/builder/client/top-view.view.ts`) : nord en
 haut, viseur au sol à la souris pour construire et tirer, molette pour la hauteur.
 Les roues suivent la vitesse du sol de leur côté (`src/mechanics/wheels/wheel-kinematics.rules.ts`). Modèle :
@@ -235,7 +235,7 @@ pendant une vague. Le désactiver remet la partie à zéro ([mode debug](laborat
 
 ## Présentation
 
-Modèles Three.js procéduraux et [modèles Meshy](asset-pipeline.md) embarqués ; sons
+Modèles procéduraux et [modèles Meshy](asset-pipeline.md) embarqués ; sons
 synthétisés et spatialisés ([audio](audio.md)). HUD : une barre en haut (vague,
 ennemis, infestation, argent, atelier, banquier, connexion, Pilotage, Debug), les
 informations de poste près du viseur et l’aide contextuelle en bas à gauche

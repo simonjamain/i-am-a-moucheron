@@ -2,21 +2,16 @@
 // leave one by one (RemoteRounds), and a ricochet the shooter reports against a moving surface
 // turns that round where it did. The game hands its trails and effects (src/app/client/client.ts).
 import type { FlyingRound } from './gunfire.frame.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../common/types.ts';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Tracer } from '../tracers.view.ts';
 import { RemoteRounds } from '../remote-rounds.rules.ts';
 
 export interface RemoteShotsContext {
-  THREE: Three;
   trails: FlyingRound[];
-  camera: THREE.Camera | null;
-  hitEffects: { burst(point: THREE.Vector3, camera: unknown, options?: object): void };
-  updateTracer(
-    THREE: Three,
-    tracer: THREE.Object3D,
-    direction: THREE.Vector3,
-    camera: unknown,
-  ): void;
+  camera: Camera;
+  hitEffects: { burst(point: Vector3, options?: object): void };
+  updateTracer(tracer: Tracer, direction: Vector3, camera: Camera): void;
   /** Shots of a shooter whose motion carries no round numbers (older clients, turrets). */
   remoteShotCount(
     model: unknown,
@@ -47,13 +42,8 @@ export function createRemoteShots(ctx: RemoteShotsContext) {
       flyingRound.tracer.position.set(px, py, pz);
       flyingRound.velocity.set(vx, vy, vz);
       flyingRound.bounces = bounces;
-      ctx.updateTracer(
-        ctx.THREE,
-        flyingRound.tracer,
-        flyingRound.velocity.clone().normalize(),
-        ctx.camera,
-      );
-      ctx.hitEffects.burst(flyingRound.tracer.position, ctx.camera, { key });
+      ctx.updateTracer(flyingRound.tracer, flyingRound.velocity.normalizeToNew(), ctx.camera);
+      ctx.hitEffects.burst(flyingRound.tracer.position, { key });
     }
   }
 

@@ -1,7 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 // The signature pad of the paper documents: the pen's points, their ink, and the gestures.
 // Lifting the pen once the stroke is long enough signs the document (submitPaper).
-import * as THREE from 'three/webgpu';
+import { clamp } from '../../../engine/clamp.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { EconomyFrame } from '../../shop/client/economy.frame.ts';
 
@@ -51,8 +51,8 @@ export function createSignaturePad(ctx: SignaturePadContext) {
   function signaturePoint(event: PointerEvent): [x: number, y: number] {
     const rect = pad.getBoundingClientRect();
     return [
-      THREE.MathUtils.clamp((event.clientX - rect.left) / rect.width, 0, 1),
-      THREE.MathUtils.clamp((event.clientY - rect.top) / rect.height, 0, 1),
+      clamp((event.clientX - rect.left) / rect.width, 0, 1),
+      clamp((event.clientY - rect.top) / rect.height, 0, 1),
     ];
   }
   function redrawInk() {

@@ -1,3 +1,4 @@
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { ROACH_DATA as D } from './roach.data.ts';
 import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
@@ -7,7 +8,6 @@ import {
   REST_PHASES,
 } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
 import type { GaitHelpers, Pose } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
-import type { Three } from '../../../../common/types.ts';
 
 // lowest() of the creature helpers may return null; the gait expects a bone tip.
 type WalkerHelpers = CreatureHelpers & GaitHelpers;
@@ -54,7 +54,7 @@ export const ROACH_BONES = Object.freeze({
   ],
 });
 
-export function roachWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers): Pose {
+export function roachWalkPose(phase: number, helpers: WalkerHelpers): Pose {
   const euler = helpers.euler;
   const step = TAU * 2 * phase; // two steps per cycle
   const cycle = TAU * phase;
@@ -62,10 +62,10 @@ export function roachWalkPose(THREE: Three, phase: number, helpers: WalkerHelper
   // Low body: a slight bounce on each step, roll towards the planted tripod.
   const body = {
     pivot: helpers.bind(ROACH_BONES.root),
-    offset: new THREE.Vector3(0, 0.015 * (0.5 - 0.5 * Math.cos(step)), 0),
+    offset: new Vector3(0, 0.015 * (0.5 - 0.5 * Math.cos(step)), 0),
     rotation: euler(0.01 * Math.sin(step), 0, 0.025 * Math.sin(cycle)),
   };
-  pose[ROACH_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
+  pose[ROACH_BONES.root] = { offset: body.offset.asArray(), rotation: body.rotation };
   walkLegs(
     pose,
     helpers,
@@ -103,10 +103,8 @@ export function roachWalkPose(THREE: Three, phase: number, helpers: WalkerHelper
 
 export const ROACH_CREATURE = defineCreature(D, {
   name: 'cafard',
-  presentation: (THREE) =>
-    new THREE.Matrix4()
-      .makeTranslation(0, ROACH_MODEL.raise, 0)
-      .multiply(groundPresentation(THREE, ROACH_MODEL.scale)),
+  presentation: () =>
+    groundPresentation(ROACH_MODEL.scale).multiply(Matrix.Translation(0, ROACH_MODEL.raise, 0)),
   pose: roachWalkPose,
   rest: REST_PHASES[0],
   frames: ROACH_MODEL.frames,

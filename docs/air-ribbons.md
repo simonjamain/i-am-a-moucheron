@@ -9,7 +9,7 @@ boucle `airflow`).
 
 ## État de l'air
 
-`airflow(alpha, speed, wing)` lit l'incidence comme le fait le vol sur Rapier
+`airflow(alpha, speed, wing)` lit l'incidence comme le fait le vol sur Havok
 ([vol des avions](plane-physics.md)) : `|α + zeroLift|` face à `stallAngle` du type.
 
 | Valeur    | Définition                                                         |

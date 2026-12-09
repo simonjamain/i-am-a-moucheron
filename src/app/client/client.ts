@@ -40,7 +40,7 @@ import { createPaperForms } from '../../mechanics/paperwork/client/paper-forms.f
 import { createDeathSequence } from '../../mechanics/player/client/death-sequence.frame.ts';
 import { createFrame } from './client-schedule.ts';
 import { loadCharacter } from '../../mechanics/appearance/client/character.view.ts';
-import { loadRapier } from '../../engine/physics/physics-world.ts';
+import { loadPhysics } from '../../engine/physics/havok.ts';
 
 /** Everything the modules read: the client's state and what each module gives. */
 type ClientGame = ClientState &
@@ -128,8 +128,8 @@ install(createDeathSequence(game));
 game.lastFrameAt = performance.now();
 requestAnimationFrame(createFrame(game).frame);
 
-// Readiness for the initial loader: the selected appearance and its first draw, and the Rapier
-// physics engine (4 MB), which the Castor cannot be driven without.
+// Readiness for the initial loader: the selected appearance and its first draw, the Havok
+// physics engine, which the Castor cannot be driven without, and the scene's textures and models.
 const characterReady = loadCharacter(game.appearancePicker.value).then(
   () =>
     new Promise<void>((resolve) =>
@@ -139,13 +139,17 @@ const characterReady = loadCharacter(game.appearancePicker.value).then(
         } catch (error) {
           console.warn('Shader warm-up skipped', error);
         }
-        game.appearancePicker.draw(game.renderer, 0);
+        game.appearancePicker.draw(0);
         resolve();
       }),
     ),
 );
-const rapierReady = loadRapier(() => import('@dimforge/rapier3d-compat')).then((RAPIER) => {
-  game.rapier = RAPIER;
-  game.office.buildDecor(RAPIER);
+const physicsReady = loadPhysics().then((havok) => {
+  game.havok = havok;
+  game.office.buildDecor(havok);
 });
-export const homeReady = Promise.all([characterReady, rapierReady]).then(() => {});
+export const homeReady = Promise.all([
+  characterReady,
+  physicsReady,
+  game.scene.whenReadyAsync(),
+]).then(() => {});

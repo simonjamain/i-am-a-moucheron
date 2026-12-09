@@ -150,7 +150,7 @@ Modèle « Sentinel Sentry » découpé par `scripts/import-meshy-gatling.py` : 
   de bouche. Roues de 1,10 m de référence, canon d'environ 6,4 × 2 m.
 - `src/elements/defenses/antitank/client/antitank.view.ts` : pointage 45°/s, élévation 30°/s entre −5° et +40° (au-delà
   la culasse traverserait les flèches), recul du tube de 30 % en 0,06 s, retour en 0,6 s.
-  `src/elements/defenses/antitank/howitzer.rules.ts` (sans three.js) reprend les pivots pour que l'obus parte de
+  `src/elements/defenses/antitank/howitzer.rules.ts` (sans Babylon) reprend les pivots pour que l'obus parte de
   la vraie bouche (écart < 2 cm).
 
 ### DCA fixes
@@ -268,7 +268,7 @@ et écrivent `src/elements/creatures/<espèce>/client/<espèce>.data.ts` ; la po
 `<espèce>.view.ts`, à côté. Les zones
 de tir sont des ellipsoïdes du corps sans pattes ni ailes (sphère pour le scarabée),
 partagées entre proxys instanciés et rigs ; les tirs les testent sous forme de capsules
-(sphères pour le moucheron), dans Rapier (`src/mechanics/insect-hits/insect-hitboxes.rules.ts`). Le facteur d'espèce
+(sphères pour le moucheron), dans Havok (`src/mechanics/insect-hits/insect-hitboxes.rules.ts`). Le facteur d'espèce
 de `src/common/scale.ts` fixe ensuite la taille au bureau.
 
 ### Corrections de rig à l'import

@@ -1,10 +1,11 @@
-// The two helicopters as Rapier rigid bodies (src/mechanics/rotor/helicopter.physics.ts), headless against the
-// vendor Rapier the browser loads. Feel still needs a real flight.
+// The two helicopters as Havok rigid bodies (src/mechanics/rotor/helicopter.physics.ts), headless against
+// Havok, as the browser loads it. Feel still needs a real flight.
+import { loadPhysics } from '../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { eulerQuaternion } from '../../engine/orientation.ts';
 import { MAP } from '../../common/scale.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
-import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { HELI_CRASH_IMPACT, HeliRig, heliSpec } from './helicopter.physics.ts';
 
 /** The rotorcraft: what flies on a rotor. */
@@ -12,7 +13,12 @@ const HELI_TYPES = Object.keys(VEHICLES).filter((type) => VEHICLES[type].rotor);
 import { EcsVehicleHost } from '../vehicle/server/parked-vehicles.system.ts';
 import { poseOf } from '../vehicle/vehicle-physics.system.ts';
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const angleBetween = (first, second) =>
+  Math.acos(
+    Math.max(-1, Math.min(1, Vector3.Dot(first.normalizeToNew(), second.normalizeToNew()))),
+  );
+
+const havok = await loadPhysics();
 const metres = (value) => MAP.metres(value);
 const altitude = (state) => state.p[1] / metres(1);
 const horizontal = (state) => Math.hypot(state.v[0], state.v[2]) / metres(1);
@@ -35,7 +41,7 @@ for (const type of HELI_TYPES) {
     landed: false,
     ...extra,
   });
-  const fly = (state, controls, seconds, rig = new HeliRig(RAPIER, type), each = () => {}) => {
+  const fly = (state, controls, seconds, rig = new HeliRig(havok, type), each = () => {}) => {
     const dt = 1 / 60;
     for (let time = 0; time < seconds; time += dt) {
       const input = typeof controls === 'function' ? controls(time, state) : controls;
@@ -76,7 +82,7 @@ for (const type of HELI_TYPES) {
       `${type}: top speed (${horizontal(state).toFixed(1)} m/s)`,
     );
     assert.ok(Math.abs(altitude(state) - 60) < 5, type + ': the altitude is held in the dive');
-    const angles = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
+    const angles = new Quaternion(...state.q).toEulerAngles();
     assert.ok(
       Math.abs(angles.x) <= Math.PI / 4 + 0.08,
       `${type}: tilt within 45° (${angles.x.toFixed(2)})`,
@@ -85,14 +91,16 @@ for (const type of HELI_TYPES) {
   // Mouse aim: turn right by 60° and look 15° up: the nose follows, the helicopter does not fall.
   {
     const state = fresh(80);
-    const dir = new THREE.Vector3(0, 0, -1).applyEuler(
-      new THREE.Euler((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
+    const dir = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(
+      eulerQuaternion((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
     );
-    fly(state, { collective: 0, direction: dir.toArray() }, 6);
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...state.q));
+    fly(state, { collective: 0, direction: dir.asArray() }, 6);
+    const forward = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(
+      new Quaternion(...state.q),
+    );
     assert.ok(
-      forward.angleTo(dir) < 0.35,
-      `${type}: follows the mouse (${forward.angleTo(dir).toFixed(2)} rad)`,
+      angleBetween(forward, dir) < 0.35,
+      `${type}: follows the mouse (${angleBetween(forward, dir).toFixed(2)} rad)`,
     );
     assert.ok(altitude(state) > 60, type + ': keeps flying');
   }
@@ -140,18 +148,18 @@ for (const type of HELI_TYPES) {
     ['nose uphill', 1],
     ['nose downhill', -1],
   ]) {
-    const host = new EcsVehicleHost(RAPIER, null, []);
+    const host = new EcsVehicleHost(havok, null, []);
     const slope = (7 * Math.PI) / 180;
-    host.physics.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(40, 0.5, 40)
-        .setTranslation(0, -0.5 + 0.0, 0)
-        .setRotation({
-          x: Math.sin((sign * slope) / 2),
-          y: 0,
-          z: 0,
-          w: Math.cos((sign * slope) / 2),
-        }),
-    );
+    host.physics.world.createCollider({
+      shape: { kind: 'box', half: [40, 0.5, 40] },
+      position: { x: 0, y: -0.5 + 0.0, z: 0 },
+      rotation: {
+        x: Math.sin((sign * slope) / 2),
+        y: 0,
+        z: 0,
+        w: Math.cos((sign * slope) / 2),
+      },
+    });
     host.sync([
       {
         id: 'h',

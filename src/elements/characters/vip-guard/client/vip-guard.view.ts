@@ -1,3 +1,5 @@
+import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
+import { eulerQuaternion } from '../../../../engine/orientation.ts';
 // The purgatory's VIP lane guard: user-supplied Meshy "Guardian in Black" with
 // its 48-bone SmartRig and no clip (scripts/import-creature.py vip-guard). He
 // stands at the rope gate: a slow breath lifts his chest and shoulders, and
@@ -7,7 +9,6 @@ import { VIP_GUARD_DATA as D } from './vip-guard.data.ts';
 import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
 import type { CreaturePose, CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
 import { HUMANOID_UNITS, PERSON_HEIGHT } from '../../../../common/scale.ts';
-import type { Three } from '../../../../common/types.ts';
 
 export const VIP_GUARD_MODEL = Object.freeze({
   /** Drawn height in metres: a head taller than the 1.8 m souls. */
@@ -28,18 +29,13 @@ export const VIP_GUARD_BONES = Object.freeze({
 });
 
 /** Idle at loop phase t in [0, 1): breath and a look to each side. */
-export function guardIdlePose(
-  THREE: Three,
-  seconds: number,
-  helpers: CreatureHelpers,
-): CreaturePose {
+export function guardIdlePose(seconds: number, helpers: CreatureHelpers): CreaturePose {
   const breath = Math.sin(TAU * VIP_GUARD_MODEL.breaths * seconds);
   // Look: hold straight, turn to one side, hold, back, the other side.
   const look = Math.sin(TAU * seconds) * Math.min(1, Math.abs(Math.sin(TAU * seconds)) * 2.2);
   const bones = VIP_GUARD_BONES;
   void helpers;
-  const rotation = (x: number, y: number, z: number) =>
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+  const rotation = (x: number, y: number, z: number) => eulerQuaternion(x, y, z);
   return {
     [bones.spine]: { rotation: rotation(-0.012 * breath, 0, 0) },
     [bones.chest]: {
@@ -56,8 +52,8 @@ export function guardIdlePose(
 export const VIP_GUARD = defineCreature(D, {
   name: 'vigile-vip',
   // Model metres to the purgatory decor's local units (src/world/purgatory/client/purgatory-scene.view.ts), at the guard's drawn height.
-  presentation: (THREE) =>
-    new THREE.Matrix4().makeScale(
+  presentation: () =>
+    Matrix.Scaling(
       ...(Array(3).fill(
         (VIP_GUARD_MODEL.height / VIP_GUARD_MODEL.modelHeight) * (HUMANOID_UNITS / PERSON_HEIGHT),
       ) as [number, number, number]),

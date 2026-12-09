@@ -13,7 +13,7 @@ Code : `src/world/purgatory/client/purgatory-scene.view.ts` (scène, mobilier, p
 (dôme et nuages du ciel, nuage-sol),
 `src/elements/characters/saint-pierre/client/saint-pierre.view.ts`, `src/elements/characters/vip-guard/client/vip-guard.view.ts` et `src/world/purgatory/client/clipboard.view.ts`.
 La scène du client (`src/app/client/stage.ts`) crée celle du purgatoire avec `createPurgatoryScene` ; `purgatory.frame.ts` l’anime avec `update()` ; le rendu de
-l’image (`src/app/client/client-schedule.ts`) dessine la couche des nuages du ciel avec `prerender()` avant elle. Les shaders sont écrits en TSL ([rendu WebGPU](webgpu.md)).
+l’image (`src/app/client/client-schedule.ts`) dessine la couche des nuages du ciel avec `prerender()` avant elle. Les shaders sont écrits en GLSL ([rendu](rendering.md)).
 
 ![Arrivée au purgatoire et vue vers le guichet](assets/purgatory-scene-review.jpg)
 

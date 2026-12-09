@@ -1,8 +1,15 @@
-import type * as THREE from 'three/webgpu';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { enemySizeFactor } from '../../catalog/species.ts';
-import type { Three } from '../../common/types.ts';
+import { facingPlane } from '../../engine/render/geometry.ts';
+import { setColor, unlitMaterial } from '../../engine/render/materials.ts';
+import { group, nodeData, worldPosition } from '../../engine/render/scene-nodes.ts';
 
-type BasicMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 export interface WoundState {
   fraction: number;
   visible: boolean;
@@ -10,12 +17,12 @@ export interface WoundState {
   flames: boolean;
 }
 interface StatusItem {
-  root: THREE.Group;
-  bar: THREE.Group;
-  back: BasicMesh;
-  fill: BasicMesh;
-  smoke: BasicMesh[];
-  flames: BasicMesh[];
+  root: TransformNode;
+  bar: TransformNode;
+  back: Mesh;
+  fill: Mesh;
+  smoke: Mesh[];
+  flames: Mesh[];
 }
 type InsectId = string | number;
 
@@ -32,70 +39,67 @@ export function woundState(health: number, maximum: number): WoundState {
     flames: fraction > 0 && fraction <= 0.3,
   };
 }
+const materialOf = (mesh: Mesh): PBRMaterial => mesh.material as PBRMaterial;
+
+/** Health bars, smoke and flames over wounded insects, facing the camera. */
 export class InsectStatus {
-  THREE: Three;
-  scene: THREE.Object3D;
+  scene: Scene;
   scale: number;
+  /** Where the markers hang (hidden with it); the scene's root by default. */
+  parent: TransformNode | null;
   items: Map<InsectId, StatusItem>;
-  geometry: THREE.PlaneGeometry;
-  smokeGeometry: THREE.CircleGeometry;
-  flameGeometry: THREE.CircleGeometry;
-  constructor(THREE: Three, scene: THREE.Object3D, { scale = 1 }: { scale?: number } = {}) {
-    this.THREE = THREE;
+  /** Hidden shapes whose geometry every item shares. */
+  templates: { plane: Mesh; puff: Mesh; flame: Mesh };
+  constructor(
+    scene: Scene,
+    { scale = 1, parent = null }: { scale?: number; parent?: TransformNode | null } = {},
+  ) {
     this.scene = scene;
     this.scale = scale;
+    this.parent = parent;
     this.items = new Map();
-    this.geometry = new THREE.PlaneGeometry(1, 1);
-    this.smokeGeometry = new THREE.CircleGeometry(0.5, 8);
-    this.flameGeometry = new THREE.CircleGeometry(0.5, 3);
-    this.flameGeometry.rotateZ(Math.PI / 2);
+    const plane = facingPlane('status-plane', scene, 1, 1);
+    const puff = CreateDisc('status-puff', { radius: 0.5, tessellation: 8 }, scene);
+    const flame = CreateDisc('status-flame', { radius: 0.5, tessellation: 3 }, scene);
+    flame.rotation.z = Math.PI / 2;
+    flame.bakeCurrentTransformIntoVertices();
+    for (const template of [plane, puff, flame]) template.setEnabled(false);
+    this.templates = { plane, puff, flame };
   }
   create(id: InsectId): StatusItem {
-    const THREE = this.THREE,
-      root = new THREE.Group(),
-      bar = new THREE.Group();
-    root.add(bar);
-    const make = (color: string, opacity = 1): BasicMesh => {
-      const mesh: BasicMesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
-        this.geometry,
-        new THREE.MeshBasicMaterial({
-          color,
-          transparent: true,
-          opacity,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-      );
-      mesh.userData.projectileSolid = false;
+    const scene = this.scene,
+      root = group('insect-status', scene, this.parent),
+      bar = group('insect-status-bar', scene, root);
+    const make = (template: Mesh, parent: TransformNode, color: string, opacity = 1): Mesh => {
+      const mesh = template.clone('insect-status-part', parent, true, false);
+      mesh.material = unlitMaterial(scene, 'insect-status', {
+        color,
+        opacity,
+        transparent: true,
+        depthWrite: false,
+        doubleSided: true,
+      });
+      mesh.setEnabled(true);
+      nodeData(mesh).projectileSolid = false;
       return mesh;
     };
-    const back = make('#18241b', 0.9),
-      fill = make('#9ddd64');
-    bar.add(back, fill);
+    const back = make(this.templates.plane, bar, '#18241b', 0.9),
+      fill = make(this.templates.plane, bar, '#9ddd64');
     fill.position.z = 0.001;
-    const smoke = Array.from({ length: 3 }, () => {
-      const puff = make('#536160', 0.5);
-      puff.geometry = this.smokeGeometry;
-      root.add(puff);
-      return puff;
-    });
-    const flames = Array.from({ length: 2 }, (_, flameIndex) => {
-      const flame = make(flameIndex ? '#fff2a4' : '#ff883e', 0.8);
-      flame.geometry = this.flameGeometry;
-      root.add(flame);
-      return flame;
-    });
+    const smoke = Array.from({ length: 3 }, () => make(this.templates.puff, root, '#536160', 0.5));
+    const flames = Array.from({ length: 2 }, (_, flameIndex) =>
+      make(this.templates.flame, root, flameIndex ? '#fff2a4' : '#ff883e', 0.8),
+    );
     const item = { root, bar, back, fill, smoke, flames };
     this.items.set(id, item);
-    this.scene.add(root);
     return item;
   }
   update(
     id: InsectId,
-    model: THREE.Object3D,
+    model: TransformNode,
     health: number,
     maximum: number,
-    camera: THREE.Camera,
+    camera: Camera,
     time = 0,
     size = 1,
   ): void {
@@ -106,15 +110,17 @@ export class InsectStatus {
     }
     const item = this.items.get(id) || this.create(id),
       unit = this.scale * size;
-    item.root.position.copy(model.position);
-    item.root.quaternion.copy(camera.quaternion);
-    const distance = camera.position.distanceTo(model.position),
+    // The model's world position: an anchor may hang in a scaled decor (Saint Pierre).
+    const at = worldPosition(model);
+    item.root.position.copyFrom(at);
+    item.root.rotationQuaternion = camera.absoluteRotation.clone();
+    const distance = Vector3.Distance(camera.globalPosition, at),
       width = Math.max(1.4 * unit, Math.min(5 * unit, distance * 0.018));
     item.bar.position.set(0, 1.6 * unit, 0);
-    item.back.scale.set(width, width * 0.13, 1);
-    item.fill.scale.set(width * state.fraction, width * 0.09, 1);
+    item.back.scaling.set(width, width * 0.13, 1);
+    item.fill.scaling.set(width * state.fraction, width * 0.09, 1);
     item.fill.position.x = (-width * (1 - state.fraction)) / 2;
-    item.fill.material.color.set(state.flames ? '#ef6845' : '#c8df62');
+    setColor(materialOf(item.fill), state.flames ? '#ef6845' : '#c8df62');
     for (const [puffIndex, puff] of item.smoke.entries()) {
       const age = (time * 0.6 + puffIndex / 3) % 1;
       puff.position.set(
@@ -122,13 +128,13 @@ export class InsectStatus {
         unit * (0.4 + age * 1.1),
         0,
       );
-      puff.scale.setScalar(unit * (0.3 + age * 0.5));
-      puff.material.opacity = (1 - age) * (0.25 + 0.35 * (1 - state.fraction));
+      puff.scaling.setAll(unit * (0.3 + age * 0.5));
+      materialOf(puff).alpha = (1 - age) * (0.25 + 0.35 * (1 - state.fraction));
     }
     for (const [flameIndex, flame] of item.flames.entries()) {
-      flame.visible = state.flames;
+      flame.setEnabled(state.flames);
       flame.position.set((flameIndex - 0.5) * unit * 0.25, unit * 0.5, unit * 0.05);
-      flame.scale.set(unit * 0.35, unit * (0.6 + 0.15 * Math.sin(time * 20 + flameIndex)), 1);
+      flame.scaling.set(unit * 0.35, unit * (0.6 + 0.15 * Math.sin(time * 20 + flameIndex)), 1);
       flame.rotation.z = Math.sin(time * 13 + flameIndex) * 0.15;
     }
   }
@@ -138,8 +144,8 @@ export class InsectStatus {
   remove(id: InsectId): void {
     const item = this.items.get(id);
     if (!item) return;
-    this.scene.remove(item.root);
-    item.root.traverse((node) => (node as Partial<BasicMesh>).material?.dispose());
+    // Each part's material is its own; the geometry stays with the templates.
+    item.root.dispose(false, true);
     this.items.delete(id);
   }
   clear(): void {
@@ -147,8 +153,6 @@ export class InsectStatus {
   }
   dispose(): void {
     this.clear();
-    this.geometry.dispose();
-    this.smokeGeometry.dispose();
-    this.flameGeometry.dispose();
+    for (const template of Object.values(this.templates)) template.dispose();
   }
 }

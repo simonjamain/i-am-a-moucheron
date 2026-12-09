@@ -1,17 +1,22 @@
 // A shell's blast (src/mechanics/heavy-gun/client/explosion.view.ts): it hurts what it reaches in the open within
 // its radius (insects of the current wave, vehicles, players), never through a wall.
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { testScene } from '../../../../scripts/test-scene.mjs';
 import { FLAK, MAP } from '../../../common/scale.ts';
 import { createExplosion } from './explosion.view.ts';
 
 const radius = MAP.metres(FLAK.lightRadius);
-const at = (x) => Object.assign(new THREE.Object3D(), { visible: true }).translateX(x);
+const at = (x) => {
+  const node = new TransformNode('target', testScene);
+  node.position.x = x;
+  return node;
+};
 function blast(wall) {
   const hits = [],
     actions = [];
   const explode = createExplosion({
-    THREE,
     snap: { wave: 3, vehicles: [{ id: 'v1' }, { id: 'far' }], pilots: [] },
     insects: new Map([
       [1, at(radius / 2)],
@@ -33,9 +38,9 @@ function blast(wall) {
     reportSkyHits() {},
     action: (path, body) => actions.push([path, body]),
     damageEnemy: (id, amount) => hits.push([id, amount]),
-    blastPilotPositions: () => [{ id: 'alice', position: new THREE.Vector3(-radius / 2, 0, 0) }],
+    blastPilotPositions: () => [{ id: 'alice', position: new Vector3(-radius / 2, 0, 0) }],
   });
-  explode({ shot: 's1', wave: 3 }, new THREE.Vector3());
+  explode({ shot: 's1', wave: 3 }, new Vector3());
   return { hits, actions };
 }
 

@@ -1,10 +1,9 @@
 # Performances
 
 Mécanismes en place pour tenir des dizaines de joueurs et des milliers
-d'ennemis dans un navigateur, et comment les mesurer. La réduction du volume
-réseau (lots binaires de mouvements, roster compact, patchs, snapshot partagé,
-positions distantes à 1 Hz) fait partie du protocole : voir
-[serveur et transport](udp-server.md#transport-et-fiabilité).
+d'ennemis dans un navigateur, et comment les mesurer. Le volume réseau (vue de la salle
+en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
+[serveur et réseau](networking.md#la-vue-de-la-salle).
 
 ## Choix d'architecture
 
@@ -19,8 +18,7 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   (appâts, repas, rubans, dégâts aux barricades) et dépend du découpage du
   temps : la rejouer chez chaque client produirait des écarts.
 - **Backend en JavaScript.** Les coûts mesurés sont algorithmiques ; les règles
-  sont partagées entre client et serveur. Une passerelle WebTransport ou un
-  relais TURN restent des pistes d'infrastructure, non décidées.
+  sont partagées entre client et serveur.
 
 ## Serveur
 
@@ -34,20 +32,17 @@ positions distantes à 1 Hz) fait partie du protocole : voir
   rejette une sphère qui ne touche pas la boîte du segment parcouru, élargie du
   rayon de la cible ; tout vrai contact passe le calcul exact (`segmentSphere`),
   dans le même ordre.
-- **Mouvements dans une grande salle.** Chaque mouvement est encodé une fois
-  pour toute la salle ; à partir de 40 pilotes, un mouvement sur deux est
-  relayé, tous sont appliqués ([mouvements](udp-server.md#mouvements)).
+- **Mouvements dans une grande salle.** Chaque mouvement est encodé une fois et les
+  mêmes octets partent à tous les autres joueurs ([mouvements](networking.md#mouvements)).
 - **Corps à pied.** `Game.base()` (appelé par les commandes à pied) passe les pilotes tels
   quels à `reconcileBase` (`src/mechanics/base/base.rules.ts`), qui lit leurs états et n'ajoute ou ne retire
   que les marcheurs du pont : plus de sérialisation JSON de chaque état à chaque commande (−26 % de temps par instantané à 50 joueurs et 900 ennemis).
-- **Rejeu des réponses.** `GameSession` garde le texte JSON immuable de chaque
-  réponse ; `encodeReplyText()` le découpe sans le réanalyser.
 
 ## Client : tirs et collisions
 
-- **Volumes de tir des insectes** : `InsectHitboxes` replace un collider Rapier par insecte
+- **Volumes de tir des insectes** : `InsectHitboxes` replace un collider Havok par insecte
   vivant à chaque image, que l'on tire ou non : coût constant, puis un rayon de quelques µs
-  quelle que soit la nuée ([insectes et Rapier](insects-rapier.md)).
+  quelle que soit la nuée ([insectes et physique](insects-physics.md)).
 - **Cibles solides** : `solidTarget` / `nearestSolidHit` préparent une fois par
   image, à la demande de `stepProjectiles`, les matrices, maillages solides et
   la boîte monde (agrandie de 30 % pour la pose animée) de chaque véhicule et
@@ -59,10 +54,8 @@ positions distantes à 1 Hz) fait partie du protocole : voir
 - **Traceurs instanciés** : sur un rendu GPU, `TracerPool` (`src/mechanics/machine-gun/tracers.view.ts`)
   garde les objets de calcul hors de la scène et recopie, une fois par image,
   les matrices du halo et du cœur dans deux lots par calibre (256 traceurs au
-  plus). Le rendu logiciel garde des meshes ordinaires. Le tri des halos avec les
-  autres surfaces transparentes n'est pas celui d'un tri objet par objet :
-  `scripts/review-tracers.html` compare les deux images (servir la racine,
-  par exemple `python -m http.server 8089`, puis ouvrir la page).
+  plus). Le tri des halos avec les autres surfaces transparentes n'est pas celui
+  d'un tri objet par objet.
 
 ## Nuées
 
@@ -111,16 +104,9 @@ logique du [gestionnaire de voix](audio.md). Aucun message réseau n'est ajouté
 Les temps sont des temps CPU dépendant de la machine ; ils ne mesurent ni FPS,
 ni GPU, ni WAN.
 
-| Commande | Mesure |
-| -------- | ------ |
-
-et 900 ennemis, environ 1,4 ms et 4 Ko par instantané courant, 90 Ko pour le premier.
-
 ### Mesurer la capacité
 
-`src/app/server/motion-capacity.test.mjs` vérifie, à 2, 39, 40 et 50 pilotes, que tous les
-mouvements sont appliqués et qu'un sur deux est relayé à partir de 40. Les anciens bancs
-d'essai à 50 joueurs ont été retirés ; une optimisation apporte son propre scénario de
+Aucun banc de capacité n'est en place ; une optimisation apporte son propre scénario de
 mesure avant/après.
 
 ### Tests de non-régression

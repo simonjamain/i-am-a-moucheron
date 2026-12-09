@@ -3,10 +3,14 @@
 // changes the shape of any aircraft. One instanced batch of quads (one draw call) holds
 // every puff; puffs stay where they were emitted, so a moving aircraft leaves
 // a trail behind it.
-import type * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { ACTOR_UNIT } from '../../common/scale.ts';
-import { tsl } from '../../engine/render/gpu-passes.ts';
-import type { Three } from '../../common/types.ts';
+import { facingPlane, showInstances } from '../../engine/render/geometry.ts';
+import { nodeData, worldPosition } from '../../engine/render/scene-nodes.ts';
+import { BILLBOARD_VERTEX, glslMaterial } from '../../engine/render/shader-materials.ts';
 
 export const SMOKE_THRESHOLD = 0.15; // damage ratio below which nothing is emitted
 export const SMOKE_CAPACITY = 1500;
@@ -45,27 +49,27 @@ export function smokeLook(damage: number): SmokeLook {
 }
 
 // Where the engines are: behind each propeller, or under the main rotor.
-export function engineAnchors(THREE: Three, model: THREE.Object3D): THREE.Object3D[] {
-  if (model.userData.engines) return model.userData.engines;
-  const sources: [THREE.Object3D, [number, number, number]][] = model.userData.rotor
-    ? [[model.userData.rotor, [0, -0.25, 0.8]]]
-    : (model.userData.props || [model.userData.prop])
-        .filter((prop: THREE.Object3D | undefined) => prop?.parent === model)
-        .map((prop: THREE.Object3D) => [prop, [0, 0.12, 0.6]]);
+export function engineAnchors(model: TransformNode): TransformNode[] {
+  const data = nodeData(model);
+  if (data.engines) return data.engines;
+  const sources: [TransformNode, [number, number, number]][] = data.rotor
+    ? [[data.rotor, [0, -0.25, 0.8]]]
+    : ((data.props || []) as TransformNode[])
+        .filter((prop) => prop.parent === model)
+        .map((prop) => [prop, [0, 0.12, 0.6]]);
   const engines = sources.map(([pivot, offset]) => {
-    const anchor = new THREE.Object3D();
-    anchor.name = 'engine-smoke';
-    anchor.position.copy(pivot.position).add(new THREE.Vector3(...offset));
-    model.add(anchor);
+    const anchor = new TransformNode('engine-smoke', model.getScene());
+    anchor.position.copyFrom(pivot.position).addInPlace(new Vector3(...offset));
+    anchor.parent = model;
     return anchor;
   });
-  model.userData.engines = engines;
+  data.engines = engines;
   return engines;
 }
 
 interface SmokePuff extends SmokeLook {
-  p: THREE.Vector3;
-  v: THREE.Vector3;
+  p: Vector3;
+  v: Vector3;
   age: number;
 }
 export interface EngineSmokeOptions {
@@ -74,84 +78,75 @@ export interface EngineSmokeOptions {
 }
 
 export class EngineSmoke {
-  THREE: Three;
   capacity: number;
   random: () => number;
   puffs: SmokePuff[];
-  positions: Float32Array;
-  sizes: Float32Array;
-  alphas: Float32Array;
-  shades: Float32Array;
-  material: THREE.SpriteNodeMaterial;
-  /** One camera-facing quad per puff, drawn instanced (WebGPU has no sized points). */
-  points: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.SpriteNodeMaterial>;
+  /** Per puff: its centre and size (thin-instance matrix), its grey and opacity (colour). */
+  matrices: Float32Array;
+  colors: Float32Array;
+  /** One camera-facing quad per puff, drawn as thin instances of one plane. */
+  points: Mesh;
 
   constructor(
-    THREE: Three,
-    scene: THREE.Object3D,
+    scene: Scene,
     { capacity = SMOKE_CAPACITY, random = Math.random }: EngineSmokeOptions = {},
   ) {
-    this.THREE = THREE;
     this.capacity = capacity;
     this.random = random;
     this.puffs = [];
-    const geometry = new THREE.InstancedBufferGeometry().copy(
-      new THREE.PlaneGeometry(1, 1) as unknown as THREE.InstancedBufferGeometry,
-    );
-    this.positions = new Float32Array(capacity * 3);
-    this.sizes = new Float32Array(capacity);
-    this.alphas = new Float32Array(capacity);
-    this.shades = new Float32Array(capacity);
-    geometry.setAttribute('offset', new THREE.InstancedBufferAttribute(this.positions, 3));
-    geometry.setAttribute('size', new THREE.InstancedBufferAttribute(this.sizes, 1));
-    geometry.setAttribute('alpha', new THREE.InstancedBufferAttribute(this.alphas, 1));
-    geometry.setAttribute('shade', new THREE.InstancedBufferAttribute(this.shades, 1));
-    geometry.instanceCount = 0;
+    this.matrices = new Float32Array(capacity * 16);
+    this.colors = new Float32Array(capacity * 4);
+    this.points = facingPlane('engine-smoke', scene, 1, 1);
     // A grey disc, soft at the edge: the quad's own coordinates give the radius.
-    const { attribute, vec3, uv, length, float } = tsl(THREE);
-    const radius = length(uv().sub(0.5)).mul(2);
-    this.material = new THREE.SpriteNodeMaterial();
-    this.material.positionNode = attribute('offset', 'vec3');
-    this.material.scaleNode = attribute('size', 'float');
-    this.material.colorNode = vec3(attribute('shade', 'float'));
-    this.material.opacityNode = attribute('alpha', 'float').mul(
-      float(1).sub(radius.mul(radius)).max(0),
-    );
-    this.material.transparent = true;
-    this.material.depthWrite = false;
-    this.points = new THREE.Mesh(geometry, this.material);
-    this.points.name = 'engine-smoke';
-    this.points.frustumCulled = false;
-    this.points.renderOrder = 5;
-    scene.add(this.points);
+    this.points.material = glslMaterial(scene, 'engine-smoke', {
+      vertex: BILLBOARD_VERTEX,
+      fragment: `precision highp float;
+varying vec2 vUV;
+varying vec4 vColor;
+void main(void) {
+  float radius = length(vUV - 0.5) * 2.0;
+  gl_FragColor = vec4(vColor.rgb, vColor.a * max(0.0, 1.0 - radius * radius));
+  #include<logDepthFragment>
+}`,
+      attributes: ['position', 'uv'],
+      uniforms: ['view'],
+      transparent: true,
+      depthWrite: false,
+      doubleSided: true,
+    });
+    this.points.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
+    this.points.thinInstanceSetBuffer('color', this.colors, 4, false);
+    showInstances(this.points, 0);
+    this.points.alwaysSelectAsActiveMesh = true;
+    this.points.alphaIndex = 5;
+    nodeData(this.points).projectileSolid = false;
   }
 
   // Emit for one aircraft this frame, according to its damage ratio.
-  emit(model: THREE.Object3D, damage: number, deltaSeconds: number): number {
+  emit(model: TransformNode, damage: number, deltaSeconds: number): number {
     const rate = smokeRate(damage);
-    const memory = model.userData;
+    const memory = nodeData(model);
     if (!rate || !(deltaSeconds > 0)) {
       memory.smokeCarry = 0;
       return 0;
     }
-    const engines = engineAnchors(this.THREE, model);
+    const engines = engineAnchors(model);
     if (!engines.length) return 0;
     const look = smokeLook(damage);
     memory.smokeCarry = (memory.smokeCarry || 0) + rate * deltaSeconds;
     let emitted = 0;
-    model.updateWorldMatrix(true, false);
     while (memory.smokeCarry >= 1) {
       memory.smokeCarry--;
       for (const engine of engines) {
         if (this.puffs.length >= this.capacity) this.puffs.shift();
         const jitter = () => (this.random() - 0.5) * 0.3 * ACTOR_UNIT;
-        const position = engine.getWorldPosition(new this.THREE.Vector3());
+        const position = worldPosition(engine);
         position.x += jitter();
         position.y += jitter();
         position.z += jitter();
         this.puffs.push({
           p: position,
-          v: new this.THREE.Vector3(jitter(), (0.6 + this.random() * 0.5) * ACTOR_UNIT, jitter()),
+          v: new Vector3(jitter(), (0.6 + this.random() * 0.5) * ACTOR_UNIT, jitter()),
           age: 0,
           ...look,
           life: look.life * (0.8 + this.random() * 0.4),
@@ -166,23 +161,28 @@ export class EngineSmoke {
   update(deltaSeconds: number): number {
     this.puffs = this.puffs.filter((puff) => (puff.age += deltaSeconds) < puff.life);
     this.puffs.forEach((puff, puffIndex) => {
-      puff.p.addScaledVector(puff.v, deltaSeconds);
+      puff.p.addInPlace(puff.v.scale(deltaSeconds));
       const progress = puff.age / puff.life;
-      this.positions.set([puff.p.x, puff.p.y, puff.p.z], puffIndex * 3);
-      this.sizes[puffIndex] =
-        (puff.startSize + (puff.endSize - puff.startSize) * progress) * ACTOR_UNIT;
-      this.alphas[puffIndex] = puff.opacity * (1 - progress) ** 1.5;
-      this.shades[puffIndex] = puff.shade;
+      const size = (puff.startSize + (puff.endSize - puff.startSize) * progress) * ACTOR_UNIT;
+      const matrix = puffIndex * 16;
+      this.matrices.fill(0, matrix, matrix + 16);
+      this.matrices[matrix] = size;
+      this.matrices[matrix + 5] = size;
+      this.matrices[matrix + 10] = size;
+      this.matrices.set([puff.p.x, puff.p.y, puff.p.z, 1], matrix + 12);
+      this.colors.set(
+        [puff.shade, puff.shade, puff.shade, puff.opacity * (1 - progress) ** 1.5],
+        puffIndex * 4,
+      );
     });
-    const geometry = this.points.geometry;
-    geometry.instanceCount = this.puffs.length;
-    for (const name of ['offset', 'size', 'alpha', 'shade'])
-      geometry.attributes[name].needsUpdate = true;
+    showInstances(this.points, this.puffs.length);
+    this.points.thinInstanceBufferUpdated('matrix');
+    this.points.thinInstanceBufferUpdated('color');
     return this.puffs.length;
   }
 
   clear(): void {
     this.puffs = [];
-    this.points.geometry.instanceCount = 0;
+    showInstances(this.points, 0);
   }
 }

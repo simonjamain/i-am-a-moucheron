@@ -1,6 +1,7 @@
 # Travailler sur i am a moucheron
 
-Jeu coopératif multijoueur dans le navigateur (Three.js, Rapier), serveur Node (UDP/WebRTC).
+Jeu coopératif multijoueur dans le navigateur (Babylon.js, Havok, bitecs), serveur Node
+(Colyseus, WebTransport sur UDP).
 
 ## En ce moment : refactoring, fonctionnalités gelées
 

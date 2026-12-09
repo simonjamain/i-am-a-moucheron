@@ -1,33 +1,58 @@
-# Physique Rapier
+# Physique Havok
 
-Tous les engins roulent ou volent sur **Rapier** (Rust compilé en WebAssembly) :
-véhicules au sol (ici), [avions](plane-physics.md) et
-[hélicoptères](heli-physics.md). Le décor du bureau y collisionne sur ses
-triangles ([collisions](collisions.md)). La marche passe par le contrôleur de personnage
-de Rapier (`WalkerWorld`, `stepWalker` dans `src/mechanics/base/sortie.rules.ts`) ; la poussée entre
-marcheurs, l'intégration plane et les règles des mondes restent dans
-`walk-arena.components.ts`. Rayons, segments et distances contre les solides passent par
-`SolidQuery` ([collisions](collisions.md#ce-qui-utilise-les-triangles)) ; les
-volumes de tir des insectes sont aussi dans Rapier ([insectes et
-Rapier](insects-rapier.md)). Le bouton « Physique » dessine corps, ressorts et
-forces : [affichage de la physique](physics-debug.md).
+Tous les engins roulent ou volent sur **Havok** (`@babylonjs/havok`, WebAssembly, le même
+module dans le navigateur et sous Node) : véhicules au sol (ici), [avions](plane-physics.md)
+et [hélicoptères](heli-physics.md). Le décor du bureau y collisionne sur ses triangles
+([collisions](collisions.md)). La marche passe par le déplaceur de personnage
+(`CharacterMover`, `src/engine/physics/character-mover.ts`, utilisé par `WalkerWorld` et
+`stepWalker` dans `src/mechanics/base/sortie.rules.ts`) ; la poussée entre marcheurs,
+l'intégration plane et les règles des mondes restent dans `walk-arena.components.ts`. Rayons,
+segments et distances contre les solides passent par `SolidQuery`
+([collisions](collisions.md#ce-qui-utilise-les-triangles)) ; les volumes de tir des insectes
+sont aussi dans Havok ([insectes et physique](insects-physics.md)). Le bouton « Physique »
+dessine corps, ressorts et forces : [affichage de la physique](physics-debug.md).
 
-Rapier a été préféré à ammo.js (API lourde, mémoire gérée à la main), cannon-es
-(JavaScript pur, peu actif) et Jolt : il fournit contrôleur de véhicule à roues,
-détection continue et build déterministe, et tourne sous Node (tests et engins
-sans pilote). Il ne remplace ni l'aérodynamique (forces écrites par le jeu), ni
-le mouvement des ennemis.
+Havok ne remplace ni l'aérodynamique (forces écrites par le jeu), ni le mouvement des ennemis.
+
+## La façade
+
+Le jeu n'appelle jamais les fonctions de Havok : il passe par `RigidWorld`
+(`src/engine/physics/rigid-world.ts`), qui parle sa langue (corps, colliders, forces,
+requêtes) :
+
+- **Formes** : boîte, sphère, capsule, cylindre, enveloppe convexe, maillage, ou forme déjà
+  construite et partagée (les meubles du décor). Un corps a ses colliders comme enfants
+  d'un conteneur, ou comme forme propre s'il n'en a qu'un à son origine ; un collider sans
+  corps reçoit un corps fixe à lui.
+- **Forces** : Havok n'a que des impulsions. Une force ajoutée dure jusqu'à sa remise à zéro
+  et s'applique en `force · Δt` avant chaque pas. La **gravité** en est une : celle de Havok
+  déplace un corps un peu plus que la vitesse qu'il rapporte, et un engin tenu par ses
+  ressorts rapporterait une chute constante à l'arrêt.
+- **Échelle** : Havok voit le monde **10 fois plus grand** que les mètres physiques du jeu.
+  Ses tolérances sont absolues, faites pour des objets d'un mètre ou plus : il freine de
+  0,3 m/s² tout corps sous 0,15 m/s, et nos engins sont des jouets de quelques décimètres.
+  Seule la façade convertit.
+- **Cinématique** : `moveTo` donne une cible atteinte à la fin du pas suivant, puis le corps
+  s'arrête (Havok garderait la vitesse et l'engin rendu au moteur s'envolerait).
+- **Sommeil** : un corps que Havok endort perd sa vitesse ; le jeu peut endormir un corps qui
+  ne dort jamais seul (`sleep`), réveillé par un choc.
+- **Requêtes** : rayon (`solid` : un rayon qui part dans un solide le touche à 0, sinon il en
+  sort), projection d'un point, recouvrement et balayage d'une forme. Un corps fixe déplacé ou
+  changé de forme quitte le monde et y revient : Havok ne remet sa place dans les requêtes à
+  jour qu'à son entrée.
+- **Véhicule à rayons** : `RaycastVehicle` (`src/engine/physics/raycast-vehicle.ts`) suit le
+  btRaycastVehicle de Bullet : un rayon et un ressort par roue, adhérence latérale, frein ou
+  moteur par roue.
+- **Rotule** : `createBallJoint` bloque les trois translations, sans contact entre les corps.
 
 ## Chargement
 
-Rapier 0.21.0 (`@dimforge/rapier3d-compat`, WASM en base64, 4,3 Mo, environ
-1,7 Mo compressé) est un morceau séparé du build Vite, chargé parservi sur `/rapier.js` et chargé par `loadRapier` pendant l'écran de chargement
-(`homeReady` l'attend) ; un échec est une erreur de démarrage. Le serveur Node ne
-compresse pas les ressources : sur une connexion lente, ces 4,3 Mo allongent le
-premier chargement (URL versionnée, téléchargée une fois). Le serveur charge
-`@dimforge/rapier3d-compat` au démarrage, avant d'écouter (`loadServerPhysics`,
-`src/world/office/server/office.physics.ts`) : largages et livraisons interrogent les solides de façon
-synchrone.
+Havok (environ 2 Mo de WebAssembly) est un fichier émis par le build Vite à côté de son
+script ; `loadPhysics` (`src/engine/physics/havok.ts`) le charge pendant l'écran de
+chargement (`homeReady` l'attend) ; un échec est une erreur de démarrage. Sous Node, il est
+lu dans le paquet. Le serveur le charge au démarrage, avant d'écouter (`loadServerPhysics`,
+`src/world/office/server/office.physics.ts`) : largages et livraisons interrogent les solides
+de façon synchrone.
 
 ## Unités : l'échelle humaine
 
@@ -48,14 +73,14 @@ de la pièce, `FALL_KILL_SPEED`), indépendante de la gravité.
 
 ## Modules
 
-| Module                                                   | Rôle                                                                                                                                                                                                      |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/engine/physics/physics-world.ts`                    | Unités, `loadRapier`, `PhysicsWorld` : sol et boîtes `colliders` du jeu en solides fixes (boîtes orientées en cuboïdes tournés, liste comparée à chaque pas) ; `useDecor` y copie les triangles du décor. |
-| `src/elements/vehicles/castor/castor.physics.ts`         | `CastorRig` : châssis, six roues à rayon et ressort (positions et rayon tirés du modèle), conduite. Réglages : `CASTOR_PHYSICS`.                                                                          |
-| `src/elements/vehicles/tank/tank.physics.ts`             | `TankRig` : coque sur douze ressorts (un par galet), chenilles. Réglages : `TANK_PHYSICS`.                                                                                                                |
-| `src/elements/vehicles/flak-truck/flak-truck.physics.ts` | `TruckRig` : tracteur 6x4 et remorque sur une rotule, roues à ressort. Réglages : `TRUCK_PHYSICS`.                                                                                                        |
-| `src/mechanics/vehicle/client/fleet.view.ts`             | `FleetView` : les engins de la salle dans le monde ECS du client ; celui qu'il conduit ou pilote y est simulé, les autres y sont des obstacles cinématiques ([ECS](ecs.md)).                              |
-| `src/mechanics/vehicle/server/parked-vehicles.system.ts` | `EcsVehicleHost` : monde ECS du serveur pour les engins sans pilote ([ECS](ecs.md)).                                                                                                                      |
+| Module                                                   | Rôle                                                                                                                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/engine/physics/physics-world.ts`                    | Unités, `PhysicsWorld` : sol et boîtes `colliders` du jeu en solides fixes (boîtes orientées en cuboïdes tournés, liste comparée à chaque pas) ; `useDecor` y copie les triangles du décor. |
+| `src/elements/vehicles/castor/castor.physics.ts`         | `CastorRig` : châssis, six roues à rayon et ressort (positions et rayon tirés du modèle), conduite. Réglages : `CASTOR_PHYSICS`.                                                            |
+| `src/elements/vehicles/tank/tank.physics.ts`             | `TankRig` : coque sur douze ressorts (un par galet), chenilles. Réglages : `TANK_PHYSICS`.                                                                                                  |
+| `src/elements/vehicles/flak-truck/flak-truck.physics.ts` | `TruckRig` : tracteur 6x4 et remorque sur une rotule, roues à ressort. Réglages : `TRUCK_PHYSICS`.                                                                                          |
+| `src/mechanics/vehicle/client/fleet.view.ts`             | `FleetView` : les engins de la salle dans le monde ECS du client ; celui qu'il conduit ou pilote y est simulé, les autres y sont des obstacles cinématiques ([ECS](ecs.md)).                |
+| `src/mechanics/vehicle/server/parked-vehicles.system.ts` | `EcsVehicleHost` : monde ECS du serveur pour les engins sans pilote ([ECS](ecs.md)).                                                                                                        |
 
 Chaque rig lit et écrit le contrat d'état commun (`p`, `q`, `v`, `omega`) ;
 l'engin piloté, terrestre ou aérien, avance dans le monde ECS du client (`FleetView.drive`,
@@ -72,7 +97,7 @@ souris, pas le châssis.
   arrière à la moitié de la vitesse maximale.
 - **Freins** : une commande contraire freine à 7 m/s² puis passe en marche
   arrière une fois arrêté ; sans commande, frein moteur de 1,2 m/s² et maintien
-  à l'arrêt. Le frein de roue de Rapier est une impulsion, pas une force : sur ce
+  à l'arrêt. Le frein de roue est une impulsion, pas une force : sur ce
   châssis (400 kg), une valeur `b` par roue ralentit d'environ 1,85·b m/s² ;
   `BRAKE_PER_DECEL` en tient compte.
 - **Direction** (`wheelSteering`, Ackermann) : l'essieu avant braque, l'essieu
@@ -114,7 +139,7 @@ souris, pas le châssis.
   (`cannonGun` porte masque et mitrailleuse coaxiale, `cannonBarrel` le tube) ;
   `tankBarrelOrigin` en tient compte. Élévation de 30° au plus
   (poste `cannon` de sa recette, `crewPosts`), butée côté client seulement.
-- **Vue du tireur** (`tankSight`, `SIGHT` dans `tank-sight.rules.ts`) : l'œil est derrière
+- **Vue du tireur** (`tankSight`, `SIGHT` dans `gun-sights.view.ts`) : l'œil est derrière
   (0,4) et au-dessus (0,75) du pivot, dans le repère du canon : il monte avec le
   tube et reste au-dessus du toit à toute élévation, sans suivre le recul.
 - **Chenilles déformables (cosmétiques)** : un char distant n'a pas de ressorts ;
@@ -137,7 +162,7 @@ souris, pas le châssis.
   freins, marche arrière lente) ; seul l'essieu avant braque, le tandem arrière
   et la remorque sont fixes. L'angle demandé (`steer`, volant à 1,8 rad/s, butée
   0,5 rad) voyage dans l'état : les autres joueurs voient les roues braquées,
-  même à l'arrêt (`animateDrivenWheels`, `wheel-kinematics.rules.ts`).
+  même à l'arrêt (`animateDrivenWheels`, `running-gear.view.ts`).
 - **Remorque** : frein d'inertie qui suit celui du camion ; elle se balance à
   l'opposé du virage, pique et se cabre par rapport au tracteur, se recentre sans
   osciller et se met en portefeuille en marche arrière à pleine butée. Un ressort
@@ -171,18 +196,16 @@ Castor en sort, le serveur marque l'engin `hosted` (`vehicle-exit`,
 freins serrés. Aucun client ne simule d'engin vide.
 
 - Un monde [ECS](ecs.md) par salle (`EcsVehicleHost`, `src/mechanics/vehicle/server/parked-vehicles.system.ts`) avec un seul
-  monde Rapier (gravité 9,81 ; les avions ont la leur par `setGravityScale`), le décor du plan
+  monde Havok (gravité 9,81 ; les avions ont la leur par `gravityFactor`), le décor du plan
   copié une fois (construit une fois par processus, environ 150 ms), tous les engins garés
   dedans, terrestres et avions ; les rigs demandent leur pas et le monde avance une fois
   (`PhysicsWorld.deferred` / `flush`), à pas fixe de 1/60 s. Rien n'est simulé pour un engin
   jamais utilisé.
-- **Sommeil** : un avion est endormi par Rapier ; un engin terrestre après une
+- **Sommeil** : un avion est endormi par Havok ; un engin terrestre après une
   seconde de repos, réveillé si quelque chose le heurte. Au repos, il rapporte `v`
   et `omega` nuls (sinon le résidu du solveur ferait monter l'engin chez les
   clients). Un dormeur ne coûte rien et n'envoie plus de mises à jour. Dès qu'un
   pilote s'assoit, l'engin quitte ce monde et le client reprend l'autorité.
-- Un engin ajouté à un monde déjà actif attend un pas de monde avant sa première
-  suspension (`CastorRig`, `TruckRig`), sinon Rapier désactive son corps.
 - **Pont de départ** : engins de départ et achetés naissent dans ce monde
   (`hosted` dès `createVehicle`), se posent et s'endorment. Pendant 5 s après sa
   naissance, un engin ne peut pas être « parti du pont » ; il ne l'est qu'après

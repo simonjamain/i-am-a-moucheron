@@ -5,11 +5,15 @@
 // ribbons belong to the world and everybody sees them on every aircraft. One geometry
 // and one draw call hold every ribbon; the points are emitted in the world and age
 // where they were left (like src/mechanics/durability/engine-smoke.view.ts).
-import type * as THREE from 'three/webgpu';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { AIRCRAFT_GEOMETRY } from './aircraft-geometry.data.ts';
 import { MAP } from '../../common/scale.ts';
-import { tsl } from '../../engine/render/gpu-passes.ts';
-import type { Three } from '../../common/types.ts';
+import { nodeData, orientationOf, toWorld } from '../../engine/render/scene-nodes.ts';
+import { glslMaterial } from '../../engine/render/shader-materials.ts';
 
 /** Ribbons only form above this speed (reference m/s): a parked plane draws none. */
 export const RIBBON_MIN_SPEED = 6;
@@ -52,11 +56,10 @@ const smooth = (from: number, to: number, value: number): number => {
 
 /** Angle of attack (rad) of a velocity seen from the aircraft, nose along -Z, up along +Y. */
 export function attackAngle(
-  THREE: Three,
-  quaternion: THREE.Quaternion,
-  velocity: THREE.Vector3,
+  quaternion: Quaternion,
+  velocity: Vector3,
 ): { alpha: number; speed: number } {
-  const local = velocity.clone().applyQuaternion(quaternion.clone().invert());
+  const local = velocity.applyRotationQuaternion(Quaternion.Inverse(quaternion));
   return { alpha: Math.atan2(-local.y, -local.z), speed: velocity.length() / MAP.ratio };
 }
 
@@ -118,7 +121,7 @@ interface RibbonPoint {
 }
 interface Ribbon {
   points: RibbonPoint[];
-  head: THREE.Vector3;
+  head: Vector3;
   live: boolean;
   look: RibbonLook;
   unit: number;
@@ -126,7 +129,6 @@ interface Ribbon {
 }
 
 export class AirRibbons {
-  THREE: Three;
   random: () => number;
   ribbons = new Map<string, Ribbon>();
   /** Airflow of each aircraft at its last emission (read by the sound). */
@@ -134,36 +136,48 @@ export class AirRibbons {
   positions = new Float32Array(MAX_RIBBONS * SAMPLES * 2 * 3);
   alphas = new Float32Array(MAX_RIBBONS * SAMPLES * 2);
   sides = new Float32Array(MAX_RIBBONS * SAMPLES * 2);
-  indices = new Uint16Array(MAX_RIBBONS * (SAMPLES - 1) * 6);
-  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.NodeMaterial>;
+  indices = new Uint32Array(MAX_RIBBONS * (SAMPLES - 1) * 6);
+  mesh: Mesh;
 
-  constructor(THREE: Three, scene: THREE.Object3D, random: () => number = Math.random) {
-    this.THREE = THREE;
+  constructor(scene: Scene, random: () => number = Math.random) {
     this.random = random;
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
-    geometry.setAttribute('alpha', new THREE.BufferAttribute(this.alphas, 1));
-    geometry.setAttribute('side', new THREE.BufferAttribute(this.sides, 1));
-    geometry.setIndex(new THREE.BufferAttribute(this.indices, 1));
-    geometry.setDrawRange(0, 0);
+    this.mesh = new Mesh('air-ribbons', scene);
+    this.mesh.setVerticesData('position', this.positions, true, 3);
+    this.mesh.setVerticesData('alpha', this.alphas, true, 1);
+    this.mesh.setVerticesData('side', this.sides, true, 1);
+    this.mesh.setIndices(this.indices, this.positions.length / 3, true);
     // White ribbon, faded by the vertex alpha and towards its two edges.
-    const { attribute, vec4 } = tsl(THREE);
-    const edge = attribute('side', 'float');
-    const material = new THREE.NodeMaterial();
-    material.fragmentNode = vec4(
-      1,
-      1,
-      1,
-      attribute('alpha', 'float').mul(edge.mul(edge).oneMinus()),
-    );
-    material.transparent = true;
-    material.depthWrite = false;
-    material.side = THREE.DoubleSide;
-    this.mesh = new THREE.Mesh(geometry, material);
-    this.mesh.name = 'air-ribbons';
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 5;
-    scene.add(this.mesh);
+    this.mesh.material = glslMaterial(scene, 'air-ribbons', {
+      vertex: `precision highp float;
+attribute vec3 position;
+attribute float alpha;
+attribute float side;
+uniform mat4 viewProjection;
+varying float vAlpha;
+varying float vSide;
+#include<logDepthDeclaration>
+void main(void) {
+  vAlpha = alpha;
+  vSide = side;
+  gl_Position = viewProjection * vec4(position, 1.0);
+  #include<logDepthVertex>
+}`,
+      fragment: `precision highp float;
+varying float vAlpha;
+varying float vSide;
+void main(void) {
+  gl_FragColor = vec4(1.0, 1.0, 1.0, vAlpha * (1.0 - vSide * vSide));
+  #include<logDepthFragment>
+}`,
+      attributes: ['position', 'alpha', 'side'],
+      transparent: true,
+      depthWrite: false,
+      doubleSided: true,
+    });
+    this.mesh.alwaysSelectAsActiveMesh = true;
+    this.mesh.alphaIndex = 5;
+    this.mesh.isVisible = false;
+    nodeData(this.mesh).projectileSolid = false;
   }
 
   /**
@@ -173,18 +187,18 @@ export class AirRibbons {
   emit(
     id: string,
     type: string,
-    model: THREE.Object3D,
-    velocity: THREE.Vector3,
+    model: TransformNode,
+    velocity: Vector3,
     wing: WingAero,
     flying: boolean,
     deltaSeconds: number,
   ): Airflow {
-    const { alpha, speed } = attackAngle(this.THREE, model.quaternion, velocity);
+    const { alpha, speed } = attackAngle(orientationOf(model), velocity);
     const flow = flying ? airflow(alpha, speed, wing) : CALM;
     this.levels.set(id, flow);
     const anchors = wingAnchors(type);
-    model.updateWorldMatrix(true, false);
-    const unit = model.getWorldScale(new this.THREE.Vector3()).x;
+    model.computeWorldMatrix(true);
+    const unit = model.absoluteScaling.x;
     anchors.forEach((anchor, anchorIndex) => {
       const key = id + ':' + anchorIndex;
       let ribbon = this.ribbons.get(key);
@@ -196,7 +210,7 @@ export class AirRibbons {
         if (this.ribbons.size >= MAX_RIBBONS) return;
         ribbon = {
           points: [],
-          head: new this.THREE.Vector3(),
+          head: new Vector3(),
           live: false,
           look: ribbonLook(flow),
           unit,
@@ -204,8 +218,7 @@ export class AirRibbons {
         };
         this.ribbons.set(key, ribbon);
       }
-      ribbon.head.set(...anchor);
-      model.localToWorld(ribbon.head);
+      toWorld(model, { x: anchor[0], y: anchor[1], z: anchor[2] }, ribbon.head);
       ribbon.live = true;
       ribbon.look = ribbonLook(flow);
       ribbon.unit = unit;
@@ -239,13 +252,12 @@ export class AirRibbons {
   }
 
   /** Ages every point, drops the dead ones and rebuilds the strip facing the camera. */
-  update(deltaSeconds: number, camera: THREE.Camera | null | undefined): number {
-    const THREE = this.THREE;
-    const eye = camera?.position ?? new THREE.Vector3();
-    const tangent = new THREE.Vector3(),
-      view = new THREE.Vector3(),
-      sideways = new THREE.Vector3(),
-      up = new THREE.Vector3(0, 1, 0);
+  update(deltaSeconds: number, camera: Camera | null | undefined): number {
+    const eye = camera?.globalPosition ?? Vector3.Zero();
+    const tangent = new Vector3(),
+      view = new Vector3(),
+      sideways = new Vector3(),
+      up = new Vector3(0, 1, 0);
     let vertex = 0,
       index = 0;
     for (const [key, ribbon] of this.ribbons) {
@@ -256,11 +268,11 @@ export class AirRibbons {
         continue;
       }
       // The strip starts at the wing itself while the aircraft emits.
-      const chain: { p: THREE.Vector3; look: RibbonLook; age: number; seed: number }[] = [];
+      const chain: { p: Vector3; look: RibbonLook; age: number; seed: number }[] = [];
       if (ribbon.live) chain.push({ p: ribbon.head.clone(), look: ribbon.look, age: 0, seed: 0 });
       for (const point of ribbon.points)
         chain.push({
-          p: new THREE.Vector3(point.x, point.y, point.z),
+          p: new Vector3(point.x, point.y, point.z),
           look: point.look,
           age: point.age,
           seed: point.seed,
@@ -272,18 +284,19 @@ export class AirRibbons {
       // fades along the ribbon: the oldest point a ribbon can hold is already invisible,
       // so nothing is cut off while it is still visible.
       const bent = chain.map((sample, sampleIndex) => {
-        tangent
-          .copy(chain[Math.min(pointCount - 1, sampleIndex + 1)].p)
-          .sub(chain[Math.max(0, sampleIndex - 1)].p);
-        if (tangent.lengthSq() < 1e-12) tangent.set(0, 0, -1);
+        chain[Math.min(pointCount - 1, sampleIndex + 1)].p.subtractToRef(
+          chain[Math.max(0, sampleIndex - 1)].p,
+          tangent,
+        );
+        if (tangent.lengthSquared() < 1e-12) tangent.set(0, 0, -1);
         tangent.normalize();
-        sideways.crossVectors(tangent, up);
-        if (sideways.lengthSq() < 1e-8) sideways.set(1, 0, 0);
+        Vector3.CrossToRef(tangent, up, sideways);
+        if (sideways.lengthSquared() < 1e-8) sideways.set(1, 0, 0);
         sideways.normalize();
         const wobble = sample.look.wobble * ribbon.unit * Math.min(1, sample.age * 3);
         const position = sample.p.clone();
-        position.addScaledVector(sideways, Math.sin(sample.age * 9 + sample.seed) * wobble);
-        position.addScaledVector(up, Math.cos(sample.age * 7 + sample.seed * 1.7) * wobble * 0.6);
+        position.addInPlace(sideways.scale(Math.sin(sample.age * 9 + sample.seed) * wobble));
+        position.addInPlace(up.scale(Math.cos(sample.age * 7 + sample.seed * 1.7) * wobble * 0.6));
         const fade = Math.max(
           Math.min(1, sample.age / sample.look.life),
           Math.min(1, sampleIndex / (POINTS - 1)),
@@ -297,28 +310,22 @@ export class AirRibbons {
       // A smooth curve through the points (centripetal Catmull-Rom, SUBDIV pieces per
       // segment): the turbulence stays round however few points are emitted, and unevenly
       // spaced points (one just emitted next to the wing) never make a loop or a kink.
-      const curve: { p: THREE.Vector3; alpha: number; half: number }[] = [];
+      const curve: { p: Vector3; alpha: number; half: number }[] = [];
       for (let segmentIndex = 0; segmentIndex < pointCount - 1; segmentIndex++) {
         const p1 = bent[segmentIndex],
           p2 = bent[segmentIndex + 1];
         // Ends of the ribbon extend their last segment in a straight line.
-        const p0 =
-            segmentIndex > 0 ? bent[segmentIndex - 1].p : p1.p.clone().multiplyScalar(2).sub(p2.p),
+        const p0 = segmentIndex > 0 ? bent[segmentIndex - 1].p : p1.p.scale(2).subtract(p2.p),
           p3 =
-            segmentIndex + 2 < pointCount
-              ? bent[segmentIndex + 2].p
-              : p2.p.clone().multiplyScalar(2).sub(p1.p);
-        const t1 = Math.sqrt(Math.max(1e-9, p0.distanceTo(p1.p))),
-          t2 = t1 + Math.sqrt(Math.max(1e-9, p1.p.distanceTo(p2.p))),
-          t3 = t2 + Math.sqrt(Math.max(1e-9, p2.p.distanceTo(p3)));
+            segmentIndex + 2 < pointCount ? bent[segmentIndex + 2].p : p2.p.scale(2).subtract(p1.p);
+        const t1 = Math.sqrt(Math.max(1e-9, Vector3.Distance(p0, p1.p))),
+          t2 = t1 + Math.sqrt(Math.max(1e-9, Vector3.Distance(p1.p, p2.p))),
+          t3 = t2 + Math.sqrt(Math.max(1e-9, Vector3.Distance(p2.p, p3)));
         for (let subdivision = 0; subdivision < SUBDIV; subdivision++) {
           const fraction = subdivision / SUBDIV,
             knot = t1 + (t2 - t1) * fraction;
-          const lerp = (from: THREE.Vector3, to: THREE.Vector3, ta: number, tb: number) =>
-            from
-              .clone()
-              .multiplyScalar((tb - knot) / (tb - ta))
-              .addScaledVector(to, (knot - ta) / (tb - ta));
+          const lerp = (from: Vector3, to: Vector3, ta: number, tb: number) =>
+            from.scale((tb - knot) / (tb - ta)).addInPlace(to.scale((knot - ta) / (tb - ta)));
           const a1 = lerp(p0, p1.p, 0, t1),
             a2 = lerp(p1.p, p2.p, t1, t2),
             a3 = lerp(p2.p, p3, t2, t3);
@@ -334,14 +341,15 @@ export class AirRibbons {
       curve.push(bent[pointCount - 1]);
       const first = vertex;
       curve.forEach((point, pointIndex) => {
-        tangent
-          .copy(curve[Math.min(curve.length - 1, pointIndex + 1)].p)
-          .sub(curve[Math.max(0, pointIndex - 1)].p);
-        if (tangent.lengthSq() < 1e-12) tangent.set(0, 0, -1);
+        curve[Math.min(curve.length - 1, pointIndex + 1)].p.subtractToRef(
+          curve[Math.max(0, pointIndex - 1)].p,
+          tangent,
+        );
+        if (tangent.lengthSquared() < 1e-12) tangent.set(0, 0, -1);
         tangent.normalize();
-        view.copy(eye).sub(point.p);
-        sideways.crossVectors(tangent, view);
-        if (sideways.lengthSq() < 1e-12) sideways.set(0, 1, 0);
+        eye.subtractToRef(point.p, view);
+        Vector3.CrossToRef(tangent, view, sideways);
+        if (sideways.lengthSquared() < 1e-12) sideways.set(0, 1, 0);
         sideways.normalize();
         for (const side of [-1, 1]) {
           this.positions.set(
@@ -366,16 +374,19 @@ export class AirRibbons {
         index += 6;
       }
     }
-    const geometry = this.mesh.geometry;
-    geometry.setDrawRange(0, index);
-    for (const name of ['position', 'alpha', 'side']) geometry.attributes[name].needsUpdate = true;
-    if (geometry.index) geometry.index.needsUpdate = true;
+    this.mesh.updateVerticesData('position', this.positions);
+    this.mesh.updateVerticesData('alpha', this.alphas);
+    this.mesh.updateVerticesData('side', this.sides);
+    this.mesh.updateIndices(this.indices);
+    // Only the triangles written this frame are drawn.
+    this.mesh.subMeshes[0].indexCount = index;
+    this.mesh.isVisible = index > 0;
     return index / 6;
   }
 
   clear(): void {
     this.ribbons.clear();
     this.levels.clear();
-    this.mesh.geometry.setDrawRange(0, 0);
+    this.mesh.isVisible = false;
   }
 }

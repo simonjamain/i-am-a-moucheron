@@ -1,10 +1,11 @@
-// Vehicles in the ECS (docs/ecs.md): each on its Rapier rig, owned by the server while nobody
+// Vehicles in the ECS (docs/ecs.md): each on its physics rig, owned by the server while nobody
 // drives them and by their driver otherwise. What rolls (`Wheels`) is driven by the wheels'
 // systems (src/mechanics/wheels/wheel-drive.system.ts); what has an `Airframe` flies, here. The same systems
-// run on both sides. Each side has one Rapier world (with its decor) for all its
+// run on both sides. Each side has one physics world (with its decor) for all its
 // vehicles: it simulates the vehicles it owns and holds the others as kinematic bodies at their
 // received pose, so that its own vehicles meet them. In the game, the server's room world
 // simulates them while nobody drives them (src/mechanics/vehicle/server/parked-vehicles.system.ts).
+import type { Havok } from '../../engine/physics/havok.ts';
 import {
   Refs,
   defineTag,
@@ -31,13 +32,12 @@ import { Rotor } from '../rotor/rotorcraft.components.ts';
 import type { VehicleProfile } from './vehicle-profile.components.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import { outOfFlight } from '../base/sky-passage.rules.ts';
-import type { RigidBody } from '@dimforge/rapier3d-compat';
+import type { RigidBody } from '../../engine/physics/rigid-world.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import {
   PhysicsWorld,
   toPhysics,
   toWorld,
-  type Rapier,
   type Solid,
 } from '../../engine/physics/physics-world.ts';
 
@@ -70,7 +70,7 @@ export type RigState = WheeledState & Record<string, unknown>;
 /** A vehicle's pose and speeds, in the rigs' state form. */
 export type VehiclePose = Omit<WheeledState, 'hp'>;
 /**
- * The Rapier rig, its type, its recipe and the state object it reads and writes (outside the
+ * The physics rig, its type, its recipe and the state object it reads and writes (outside the
  * arrays).
  */
 export const Rig = new Refs<{
@@ -89,9 +89,9 @@ export interface Side {
   me: number;
 }
 
-// ------------------------------------------------------------------- the side's Rapier world
+// ------------------------------------------------------------------- the side's physics world
 interface Physics {
-  readonly RAPIER: Rapier;
+  readonly havok: Havok;
   readonly world: PhysicsWorld;
   /** The decor's boxes (layout solids), handed to every rig step. */
   readonly solids: readonly Solid[];
@@ -99,25 +99,25 @@ interface Physics {
 const physicsOf = new WeakMap<GameWorld, Physics>();
 
 /**
- * Gives the ECS world its single Rapier world, with the decor. Rigs only apply their forces;
+ * Gives the ECS world its single physics world, with the decor. Rigs only apply their forces;
  * the `physics` phase steps the world once for all of them (`PhysicsWorld.deferred`).
  */
 export function usePhysics(
   world: GameWorld,
-  RAPIER: Rapier,
+  havok: Havok,
   solids: readonly Solid[] = [],
   decor: Parameters<PhysicsWorld['useDecor']>[0] = null,
 ): PhysicsWorld {
-  const physics = new PhysicsWorld(RAPIER);
+  const physics = new PhysicsWorld(havok);
   physics.deferred = true;
   physics.useDecor(decor);
   physics.sync(solids);
-  physicsOf.set(world, { RAPIER: RAPIER, world: physics, solids });
+  physicsOf.set(world, { havok: havok, world: physics, solids });
   return physics;
 }
 export const physicsWorld = (world: GameWorld): PhysicsWorld | undefined =>
   physicsOf.get(world)?.world;
-/** The side's Rapier world with the decor its rigs step against. */
+/** The side's physics world with the decor its rigs step against. */
 export const vehiclePhysics = (world: GameWorld): Physics | undefined => physicsOf.get(world);
 
 export interface Pose {
@@ -129,11 +129,11 @@ export interface Pose {
   type?: string;
   /** The game's whole state of the vehicle (fields a rig reads beyond the pose). */
   state?: Readonly<Record<string, unknown>>;
-  /** No body in the Rapier world (a model shown without a pose of its own). */
+  /** No body in the physics world (a model shown without a pose of its own). */
   bodiless?: boolean;
 }
 
-/** A vehicle entity at its pose; with a rig in the world's Rapier world, if it has one. */
+/** A vehicle entity at its pose; with a rig in the world's physics world, if it has one. */
 export function spawnVehicle(world: GameWorld, pose: Pose): Entity {
   const vehicle = spawn(world);
   placeVehicle(world, vehicle, pose);
@@ -171,7 +171,7 @@ export function placeVehicle(
 }
 
 /**
- * Gives a vehicle entity its rig in the world's Rapier world, at the entity's pose (a client
+ * Gives a vehicle entity its rig in the world's physics world, at the entity's pose (a client
  * whose physics loads after the vehicles appeared rigs them then), as its recipe has it: the
  * chassis of its `wheels`, with the `Wheels` component, or its airframe. No physics: nothing
  * to do.
@@ -190,7 +190,7 @@ export function rigVehicle(
   // during the first step throw each other out (the kinematic one only moves at the step).
   let rig: VehicleRig;
   if (profile.wheels) {
-    const chassis = profile.wheels.rig(physics.RAPIER, physics.world);
+    const chassis = profile.wheels.rig(physics.havok, physics.world);
     chassis.adopt(rigState);
     Wheels.set(vehicle, profile.wheels);
     tag(world, vehicle, Wheels);
@@ -198,11 +198,11 @@ export function rigVehicle(
   } else {
     let airframe: AirRig;
     if (profile.rotor) {
-      airframe = new HeliRig(physics.RAPIER, type, physics.world, true);
+      airframe = new HeliRig(physics.havok, type, physics.world, true);
       Rotor.set(vehicle, profile.rotor);
       tag(world, vehicle, Rotor);
     } else {
-      airframe = new PlaneRig(physics.RAPIER, type, physics.world, true);
+      airframe = new PlaneRig(physics.havok, type, physics.world, true);
       Wings.set(vehicle, profile.flight!);
       tag(world, vehicle, Wings);
     }
@@ -256,11 +256,11 @@ export function kickVehicle(_world: GameWorld, vehicle: Entity, aim: readonly nu
 }
 
 /** Removes a vehicle and its bodies from the world. */
-/** Takes the vehicle's bodies out of the Rapier world; the entity stays, bodiless. */
+/** Takes the vehicle's bodies out of the physics world; the entity stays, bodiless. */
 export function unrigVehicle(world: GameWorld, vehicle: Entity): void {
   const entry = Rig.get(vehicle);
   const physics = physicsOf.get(world)?.world;
-  if (entry && physics) for (const body of entry.rig.bodies) physics.world.removeRigidBody(body);
+  if (entry && physics) for (const body of entry.rig.bodies) physics.world.removeBody(body);
   Rig.set(vehicle, undefined);
   Wheels.set(vehicle, undefined);
   Wings.set(vehicle, undefined);
@@ -300,19 +300,20 @@ export const followReceivedPoses: System<Side> = (world, _deltaSeconds, side) =>
   for (const vehicle of rigged(world)) {
     if (Authority.owner.get(vehicle) === side.me) continue;
     const body = Rig.get(vehicle)!.rig.bodies[0];
-    if (!body.isKinematic())
-      body.setBodyType(physics.RAPIER.RigidBodyType.KinematicPositionBased, true);
-    body.setNextKinematicTranslation({
-      x: toPhysics(Transform.px.get(vehicle)),
-      y: toPhysics(Transform.py.get(vehicle)),
-      z: toPhysics(Transform.pz.get(vehicle)),
-    });
-    body.setNextKinematicRotation({
-      x: Transform.qx.get(vehicle),
-      y: Transform.qy.get(vehicle),
-      z: Transform.qz.get(vehicle),
-      w: Transform.qw.get(vehicle),
-    });
+    if (!body.isKinematic()) body.setMotion('kinematic');
+    body.moveTo(
+      {
+        x: toPhysics(Transform.px.get(vehicle)),
+        y: toPhysics(Transform.py.get(vehicle)),
+        z: toPhysics(Transform.pz.get(vehicle)),
+      },
+      {
+        x: Transform.qx.get(vehicle),
+        y: Transform.qy.get(vehicle),
+        z: Transform.qz.get(vehicle),
+        w: Transform.qw.get(vehicle),
+      },
+    );
   }
 };
 
@@ -330,7 +331,7 @@ export const flyAircraft: System<Side> = (world, deltaSeconds, side) => {
       rig = entry.rig as AirRig;
     if (rig.body.isKinematic()) {
       // Taken over: the rig starts again from the pose it was given (setOwner).
-      rig.body.setBodyType(physics.RAPIER.RigidBodyType.Dynamic, true);
+      rig.body.setMotion('dynamic');
       rig.adopt({ ...entry.state, gas: 0 } as never);
     }
     if (Rest.frozen.get(vehicle)) {
@@ -367,7 +368,7 @@ export const flyAircraft: System<Side> = (world, deltaSeconds, side) => {
 };
 
 /**
- * Physics: the side's Rapier world advances once, for every vehicle, if a rig asked for a step.
+ * Physics: the side's physics world advances once, for every vehicle, if a rig asked for a step.
  * When every vehicle it simulates sleeps, the world does not step at all (like the parked host).
  */
 export const stepWorld: System<Side> = (world) => {
@@ -391,10 +392,10 @@ export const syncPoses: System<Side> = (world, _deltaSeconds, side) => {
         has(world, vehicle, Wheels) &&
         (Rest.calm.get(vehicle) > 0 || Rest.frozen.get(vehicle) === 1);
     const body = entry.rig.bodies[0],
-      position = body.translation(),
+      position = body.position(),
       rotation = body.rotation(),
-      velocity = body.linvel(),
-      spin = body.angvel();
+      velocity = body.linearVelocity(),
+      spin = body.angularVelocity();
     Transform.px.set(vehicle, toWorld(position.x));
     Transform.py.set(vehicle, toWorld(position.y));
     Transform.pz.set(vehicle, toWorld(position.z));

@@ -1,23 +1,23 @@
+import { loadPhysics } from '../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
-import { loadRapier } from '../../engine/physics/physics-world.ts';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { testScene } from '../../../scripts/test-scene.mjs';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
-import { nearestSolidHit } from '../insect-hits/insect-hits.rules.ts';
 import { insectBoxesFor } from '../../../scripts/insect-harness.mjs';
 import { colliderNormal } from '../../engine/physics/oriented-collider.ts';
-import { MAP } from '../../common/scale.ts';
 import { bounce, grazingAngle, ricochetLimit, MAX_BOUNCES, SPEED_LOSS } from './ricochet.rules.ts';
 import { MATERIALS, vehicleMaterial, insectMaterial } from './materials.rules.ts';
 import { PROJECTILES } from './projectiles.rules.ts';
 import { createProjectileStep } from './client/projectile-step.system.ts';
 import { createRemoteShots } from '../machine-gun/client/remote-shots.view.ts';
 
-// What the client's solidRayHit does for boxes: Rapier ray queries (src/engine/physics/solid-query.ts).
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
-const solidQuery = new SolidQuery(RAPIER);
+// What the client's solidRayHit does for boxes: Havok ray queries (src/engine/physics/solid-query.ts).
+const havok = await loadPhysics();
+const solidQuery = new SolidQuery(havok);
 const boxHitter = (colliders) => (ray, far) => {
   solidQuery.sync(colliders);
-  return solidQuery.hit(ray.origin.toArray(), ray.direction.toArray(), far);
+  return solidQuery.hit(ray.origin.asArray(), ray.direction.asArray(), far);
 };
 
 const radians = (degrees) => (degrees * Math.PI) / 180;
@@ -120,17 +120,13 @@ console.log(
 
 // The live projectile step: a shallow bullet skids off the floor, a steep one hits it.
 function fly(angle, bounces = 0, slices = 1, owned = true) {
-  const model = new THREE.Object3D();
-  model.userData.dispose = () => {};
+  const model = new TransformNode('tracer', testScene);
+  model.metadata = { dispose: () => {} };
   model.position.set(0, 0.5, 0);
   const speed = 100;
   const trail = {
     tracer: model,
-    velocity: new THREE.Vector3(
-      0,
-      -Math.sin(radians(angle)) * speed,
-      -Math.cos(radians(angle)) * speed,
-    ),
+    velocity: new Vector3(0, -Math.sin(radians(angle)) * speed, -Math.cos(radians(angle)) * speed),
     life: 3,
     owned,
     projectile: 'mg',
@@ -144,29 +140,17 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
     sounds = 0;
   const trails = [trail];
   // Hit-test a floor (top at y = 0) along the first slices only.
-  const colliders = [
-    new THREE.Box3(new THREE.Vector3(-50, -2, -500), new THREE.Vector3(50, 0, 500)),
-  ];
+  const colliders = [{ min: { x: -50, y: -2, z: -500 }, max: { x: 50, y: 0, z: 500 } }];
   const stepSlice = createProjectileStep({
-    nearestSkyHit: () => null,
-    reportSkyHits() {},
     explosion() {},
     queueRapidImpact() {},
     recentSkids: [],
-
-    THREE,
     // Saint Pierre's sky is not drawn in this test: nothing to hit there.
     nearestSkyHit: () => null,
-    purgatoryTargets: () => [],
     reportSkyHits: () => {},
     solidRayHit: boxHitter(colliders),
-    nearestSolidHit,
-    projectileRay: new THREE.Raycaster(),
-    office: { decor: null },
     solidTargets: () => [],
-    scene: new THREE.Scene(),
     trails,
-    colliders,
     insects: new Map(),
     insectBoxes: () => insectBoxesFor(new Map()),
     camera: null,
@@ -177,11 +161,7 @@ function fly(angle, bounces = 0, slices = 1, owned = true) {
     updateTracer() {},
     sound: { play: () => sounds++ },
     hitEffects: { burst: () => bursts++ },
-    bounce,
-    vehicleMaterial,
-    insectMaterial,
     currentRoster: () => [],
-    MAP,
     localPlayer: { respawnAt: 0 },
     snap: { wave: 1, vehicles: [] },
     localKills: new Set(),
@@ -226,10 +206,10 @@ assert.equal(remoteStop.trails.length, 0, 'a steep remote tracer ends on the flo
 assert.equal(remoteStop.bursts, 1, 'with the impact flash');
 assert.equal(remoteStop.hits, 0, 'and no damage');
 // A round the shooter reports against a moving surface turns the matching remote tracer.
-const model = new THREE.Object3D();
+const model = new TransformNode('mine', testScene);
 const mine = {
   tracer: model,
-  velocity: new THREE.Vector3(0, 0, -50),
+  velocity: new Vector3(0, 0, -50),
   shooter: 'alice',
   round: 7,
   owned: false,
@@ -237,37 +217,34 @@ const mine = {
 };
 const other = {
   ...mine,
-  tracer: new THREE.Object3D(),
-  velocity: new THREE.Vector3(0, 0, -50),
+  tracer: new TransformNode('other', testScene),
+  velocity: new Vector3(0, 0, -50),
   round: 8,
 };
 let flashes = 0;
 const skidContext = {
   trails: [mine, other],
-  THREE,
   updateTracer() {},
   camera: null,
   hitEffects: { burst: () => flashes++ },
   remoteShotCount: () => 0,
-  Number,
-  Array,
 };
 const entry = [7, 1, 1, 2, 3, 0, 10, -5];
 const { applyRemoteSkids } = createRemoteShots(skidContext);
 const apply = (motion) => applyRemoteSkids('alice', motion);
 apply({ skids: [entry] });
-assert.deepEqual(mine.tracer.position.toArray(), [1, 2, 3]);
-assert.deepEqual(mine.velocity.toArray(), [0, 10, -5]);
+assert.deepEqual(mine.tracer.position.asArray(), [1, 2, 3]);
+assert.deepEqual(mine.velocity.asArray(), [0, 10, -5]);
 assert.equal(mine.bounces, 1);
 assert.deepEqual(
-  other.velocity.toArray(),
+  other.velocity.asArray(),
   [0, 0, -50],
   'another round of the same shooter is untouched',
 );
 apply({ skids: [entry] });
 assert.equal(flashes, 1, 'the same report, repeated in later motion states, applies once');
 apply({ skids: [[7, 1, 9, 9, 9, 9, 9, 9]] });
-assert.deepEqual(mine.tracer.position.toArray(), [1, 2, 3], 'an older bounce never overwrites');
+assert.deepEqual(mine.tracer.position.asArray(), [1, 2, 3], 'an older bounce never overwrites');
 const { remoteFired } = createRemoteShots({ ...skidContext });
 const fired = (shooter, motion, deltaSeconds) =>
   remoteFired({}, 'pilot', shooter, motion, deltaSeconds, 0.05, true);

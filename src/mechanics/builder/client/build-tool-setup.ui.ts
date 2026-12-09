@@ -1,7 +1,9 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 // The ground construction tool (build-tool.ui.ts) wired to the game: built on foot
 // within reach of the body, or from the Castor's crane (aimed from its top view when on).
-import * as THREE from 'three/webgpu';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { forwardOf } from '../../../engine/render/scene-nodes.ts';
 import { GroundDefenseUI } from './build-tool.ui.ts';
 import type { CastorBuilder } from './build-tool.ui.ts';
 import { stationModel } from '../../../catalog/client/station-models.ts';
@@ -18,8 +20,8 @@ import type { PlacementFrame } from './placement.frame.ts';
 const BUILD_REACH = 0.24;
 
 export interface GroundDefenseControlsContext {
-  readonly scene: THREE.Scene;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly scene: Scene;
+  readonly camera: TargetCamera;
   readonly snap: RoomSnapshot | null;
   readonly joined: boolean;
   readonly spectating: boolean;
@@ -42,7 +44,6 @@ export interface GroundDefenseControlsContext {
 
 export function createGroundDefenseControls(ctx: GroundDefenseControlsContext) {
   const groundDefenseUI = new GroundDefenseUI({
-    THREE,
     scene: ctx.scene,
     document,
     snapshot: () => ctx.snap,
@@ -50,10 +51,10 @@ export function createGroundDefenseControls(ctx: GroundDefenseControlsContext) {
       const builder = ctx.castorBuilder();
       if (!builder) return ctx.cameraPlacement(BUILD_REACH);
       const ray = ctx.castorTopView()
-        ? topViewRay(THREE, ctx.camera, ctx.topCursor)
+        ? topViewRay(ctx.camera, ctx.topCursor)
         : {
             origin: ctx.camera.position,
-            direction: ctx.camera.getWorldDirection(new THREE.Vector3()),
+            direction: forwardOf(ctx.camera),
           };
       return ctx.aimPlacement(builder, ray.origin, ray.direction, BUILD_REACH);
     },
@@ -64,7 +65,7 @@ export function createGroundDefenseControls(ctx: GroundDefenseControlsContext) {
       return base && { ...base, ...baseWorld(base) };
     },
     builder: ctx.castorBuilder,
-    fortificationModel: (station) => stationModel(THREE, station),
+    fortificationModel: (station) => stationModel(ctx.scene, station),
     serverNow: () => Date.now() + ctx.clockOffset,
     enabled: () => ctx.canCapture() && !ctx.placingEquipment,
     captureMouse: ctx.captureMouse,

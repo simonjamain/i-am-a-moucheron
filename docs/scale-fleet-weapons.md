@@ -81,8 +81,9 @@ verticale).
   `src/common/control-focus.ts`) : seul ce siège se libère, l'engin, son équipage et ses stocks
   restent. Une sortie en vol laisse le joueur en chute libre. Un engin sans pilote est
   simulé par le serveur jusqu'au repos (`src/mechanics/vehicle/server/parked-vehicles.system.ts`).
-- **Absences.** Un siège silencieux est masqué après `PRESENCE_MS` (12 s) et conservé
-  `RESUME_MS` (30 s) pour un joueur qui se reconnecte.
+- **Absences.** Un siège silencieux est masqué après `PRESENCE_MS` (12 s) ; une connexion
+  coupée le garde `RECONNECT_SECONDS` (30 s) pour un joueur qui se reconnecte
+  ([coupures](networking.md#coupures-et-départs)).
 - **Destruction.** Elle libère tous les occupants, qui passent au purgatoire, y compris
   quand le dernier mouvement signale la destruction sans commande de mort. Le serveur
   publie un seul événement de crash (pose, vitesse, horodatage) ; chaque client montre
@@ -172,6 +173,6 @@ Le canon anti-matériel construit depuis le Castor (sa recette,
   laissés au serveur.
 - `src/app/server/heavy-impact.test.mjs` : armes lourdes.
 - `src/mechanics/magazine/armament.rules.test.mjs` : magasins de chaque engin, places qui les tirent.
-- `src/app/server/udp-native.test.mjs` : armes et postes entre deux vrais pairs UDP.
+- `src/app/server/game-room.test.mjs` : commandes, refus et mouvements entre deux vrais clients.
 
 Ces contrôles ne prouvent ni le ressenti du pilotage, ni le rendu WebGL, ni une partie WAN.

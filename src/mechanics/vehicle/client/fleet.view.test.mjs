@@ -2,24 +2,25 @@
 // throttle moves it, the game's state is written back each step, and a pose the game moves it to
 // (respawn, server correction) is adopted rather than fought; aircraft fly with their pilot's
 // controls. The others are kinematic bodies at their received pose, which the driven one hits.
+import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
 import { MAP } from '../../../common/scale.ts';
-import { loadRapier } from '../../../engine/physics/physics-world.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { testScene } from '../../../../scripts/test-scene.mjs';
 import { FleetView } from './fleet.view.ts';
 import { createGameWorld } from '../../../engine/ecs/ecs.ts';
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const havok = await loadPhysics();
 const DT = 1 / 60;
 const solids = [];
 const fleet = new FleetView(
   createGameWorld(),
-  THREE,
-  () => new THREE.Group(),
+  () => new TransformNode('vehicle', testScene),
   () => {},
 );
-fleet.usePhysics(RAPIER, solids);
+fleet.usePhysics(havok, solids);
 const driven = {
   step: (id, type, state, controls, deltaSeconds) =>
     fleet.drive({ id, type }, state, controls, deltaSeconds, null),
@@ -80,17 +81,16 @@ assert.ok(heli.p[1] - ground > MAP.metres(0.3), `the helicopter climbs: ${ground
 // Another vehicle of the room, parked ahead of a driven Castor: a kinematic obstacle.
 const room = new FleetView(
   createGameWorld(),
-  THREE,
-  () => new THREE.Group(),
+  () => new TransformNode('vehicle', testScene),
   () => {},
 );
-room.usePhysics(RAPIER, solids);
+room.usePhysics(havok, solids);
 const frame = {
   drivenId: 'mine',
   snapshotAgeSeconds: 0,
   airView: false,
   aboardId: 'mine',
-  local: { hp: 100, velocity: new THREE.Vector3(), landed: true },
+  local: { hp: 100, velocity: new Vector3(), landed: true },
   pilots: [],
   engineSmoke: { emit() {} },
   airRibbons: { emit() {}, forget() {} },

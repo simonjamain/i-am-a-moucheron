@@ -1,183 +1,181 @@
-import type * as THREE from 'three/webgpu';
-import { applyShadowPreset } from './shadow-settings.ts';
-import type { Three } from '../../common/types.ts';
+// The game's drawing (docs/rendering.md): one Babylon engine on the page's canvas (WebGL 2) and
+// the scenes it draws. A scene is right-handed like the game's coordinates (y up, the camera
+// looks down -Z); it is lit in linear light into a half-float image, which one pass per camera
+// tone-maps (ACES, exposure) and converts to sRGB.
+import { Engine } from '@babylonjs/core/Engines/engine.js';
+import { Constants } from '@babylonjs/core/Engines/constants.js';
+import { Scene } from '@babylonjs/core/scene.js';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration.js';
+import { ImageProcessingPostProcess } from '@babylonjs/core/PostProcesses/imageProcessingPostProcess.js';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
+import '@babylonjs/core/Shaders/ShadersInclude/logDepthVertex.js';
+import { linearColor, litMaterial, type ColorValue } from './materials.ts';
 
-interface SoftwareFace {
-  dot?: [number, number];
-  points?: [number, number][];
-  distance: number;
-  color: string;
-  alpha: number;
+/** Highest device pixel ratio drawn: sharper screens are drawn at this ratio and scaled up. */
+export const MAX_PIXEL_RATIO = 1.6;
+/** Brightness of the image before ACES (three.js's exposure 1.1, which it divided by 0.6). */
+const EXPOSURE = 1.1 / 0.6;
+
+// Babylon's fitted ACES (imageProcessingFunctions.fx), on a linear colour after exposure.
+const ACES_INPUT = [
+  [0.59719, 0.35458, 0.04823],
+  [0.076, 0.90834, 0.01566],
+  [0.0284, 0.13383, 0.83777],
+];
+const ACES_OUTPUT = [
+  [1.60475, -0.53108, -0.07367],
+  [-0.10208, 1.10813, -0.00605],
+  [-0.00327, -0.07276, 1.07602],
+];
+const transform = (matrix: number[][], vector: number[]): number[] =>
+  matrix.map((row) => row[0] * vector[0] + row[1] * vector[1] + row[2] * vector[2]);
+function toneMapped(linear: number[]): number[] {
+  const fitted = transform(ACES_INPUT, linear).map(
+    (value) =>
+      (value * (value + 0.0245786) - 0.000090537) /
+      (value * (0.983729 * value + 0.432951) + 0.238081),
+  );
+  return transform(ACES_OUTPUT, fitted).map((value) => Math.min(1, Math.max(0, value)));
 }
 
-type SoftwareMesh = THREE.Mesh<
-  THREE.BufferGeometry,
-  THREE.MeshBasicMaterial | THREE.MeshBasicMaterial[]
->;
+/**
+ * The linear colour that comes out of the tone mapping as `color` (a display colour): for what
+ * three.js drew with `toneMapped: false`, glowing streaks among them. Solved by fixed-point
+ * iteration; channels past what ACES reaches come out as bright as it allows.
+ */
+export function untonedColor(color: ColorValue): Color3 {
+  const target = linearColor(color).asArray();
+  let guess = target.map((value) => value / EXPOSURE);
+  for (let iteration = 0; iteration < 40; iteration++) {
+    const reached = toneMapped(guess.map((value) => value * EXPOSURE));
+    guess = guess.map((value, channel) =>
+      Math.min(
+        64,
+        Math.max(0, value * (reached[channel] > 1e-6 ? target[channel] / reached[channel] : 2)),
+      ),
+    );
+  }
+  return Color3.FromArray(guess);
+}
 
-/** True for a GPU renderer (WebGPU, or its WebGL 2 backend); false for the 2D software stand-in. */
-export const isGpuRenderer = (renderer: unknown): boolean =>
-  (renderer as { isWebGPURenderer?: boolean } | null | undefined)?.isWebGPURenderer === true;
-
-export async function createRenderer(
-  THREE: Three,
+/**
+ * The engine drawing into `canvas` at the screen's pixel ratio (capped). `preserveDrawingBuffer`:
+ * the canvas keeps its picture after a frame, to be read back.
+ */
+export function createEngine(
   canvas: HTMLCanvasElement,
-): Promise<THREE.WebGPURenderer> {
-  // A lightweight software renderer keeps the prototype playable without WebGL.
-  class SoftwareRenderer {
-    ctx: CanvasRenderingContext2D | null;
-    shadowMap: { enabled?: boolean; type?: number };
-    ratio: number;
-    last: number;
-    constructor(canvas: HTMLCanvasElement) {
-      this.ctx = canvas.getContext('2d');
-      this.shadowMap = {};
-      this.ratio = 1;
-      this.last = 0;
-    }
-    setPixelRatio(ratio: number): void {
-      this.ratio = Math.min(1, ratio);
-    }
-    setSize(width: number, height: number): void {
-      canvas.width = width * this.ratio;
-      canvas.height = height * this.ratio;
-    }
-    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
-      if (performance.now() - this.last < 40) return;
-      this.last = performance.now();
-      const ctx = this.ctx;
-      if (!ctx) return;
-      const width = canvas.width,
-        height = canvas.height;
-      ctx.fillStyle = (scene.background as THREE.Color | null)?.getStyle() || '#829f91';
-      ctx.fillRect(0, 0, width, height);
-      scene.updateMatrixWorld();
-      camera.updateMatrixWorld();
-      const view = camera.matrixWorldInverse,
-        projection = camera.projectionMatrix,
-        faces: SoftwareFace[] = [],
-        near = Math.max(0.000001, camera.near),
-        light = new THREE.Vector3(-0.4, 0.85, 0.3).normalize();
-      scene.traverseVisible((object) => {
-        const mesh = object as SoftwareMesh;
-        if (mesh.userData.softwareTrail) {
-          const positions = mesh.geometry.attributes.position;
-          const point = new THREE.Vector3();
-          for (let vertexIndex = 0; vertexIndex < positions.count; vertexIndex += 15) {
-            point
-              .fromBufferAttribute(positions, vertexIndex)
-              .applyMatrix4(mesh.matrixWorld)
-              .applyMatrix4(view);
-            const distance = -point.z;
-            if (distance < near) continue;
-            point.applyMatrix4(projection);
-            if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) continue;
-            faces.push({
-              dot: [(point.x * 0.5 + 0.5) * width, (-point.y * 0.5 + 0.5) * height],
-              distance,
-              color: (mesh.material as THREE.MeshBasicMaterial).color.getStyle(),
-              alpha: 0.52,
-            });
-          }
-          return;
-        }
-        if (!mesh.isMesh || !mesh.geometry?.attributes.position) return;
-        const vertexPositions = mesh.geometry.attributes.position,
-          indices = mesh.geometry.index,
-          world = mesh.matrixWorld,
-          modelView = new THREE.Matrix4().multiplyMatrices(view, world),
-          count = indices ? indices.count : vertexPositions.count;
-        for (let vertexIndex = 0; vertexIndex < count; vertexIndex += 3) {
-          const corners: THREE.Vector3[] = [];
-          for (let cornerIndex = 0; cornerIndex < 3; cornerIndex++)
-            corners.push(
-              new THREE.Vector3()
-                .fromBufferAttribute(
-                  vertexPositions,
-                  indices ? indices.getX(vertexIndex + cornerIndex) : vertexIndex + cornerIndex,
-                )
-                .applyMatrix4(modelView),
-            );
-          if (corners.every((corner) => corner.z > -near)) continue;
-          const faceNormal = new THREE.Vector3()
-            .subVectors(corners[1], corners[0])
-            .cross(new THREE.Vector3().subVectors(corners[2], corners[0]));
-          if (faceNormal.dot(corners[0]) >= 0) continue;
-          let polygon: THREE.Vector3[] = [];
-          for (let cornerIndex = 0; cornerIndex < 3; cornerIndex++) {
-            const corner = corners[cornerIndex],
-              next = corners[(cornerIndex + 1) % 3],
-              cornerInside = corner.z < -near,
-              nextInside = next.z < -near;
-            if (cornerInside) polygon.push(corner);
-            if (cornerInside !== nextInside)
-              polygon.push(corner.clone().lerp(next, (-near - corner.z) / (next.z - corner.z)));
-          }
-          if (polygon.length < 3) continue;
-          const normal = faceNormal.normalize().transformDirection(camera.matrixWorld),
-            brightness = 0.45 + Math.max(0, normal.dot(light)) * 0.65;
-          const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-          const shade = material.color.clone().multiplyScalar(brightness);
-          // Near-plane-clipped furniture may straddle the camera in a giant room.
-          // Sort its visible polygon, not vertices behind the camera.
-          const distance = -polygon.reduce((sum, corner) => sum + corner.z, 0) / polygon.length;
-          shade.lerp(new THREE.Color('#829f91'), Math.min(0.7, distance / 400));
-          const points = polygon
-            .map((corner) => corner.clone().applyMatrix4(projection))
-            .map((corner): [number, number] => [
-              (corner.x * 0.5 + 0.5) * width,
-              (-corner.y * 0.5 + 0.5) * height,
-            ]);
-          if (
-            points.every((point) => point[0] < 0) ||
-            points.every((point) => point[0] > width) ||
-            points.every((point) => point[1] < 0) ||
-            points.every((point) => point[1] > height)
-          )
-            continue;
-          faces.push({
-            points,
-            distance,
-            color: shade.getStyle(),
-            alpha: material.transparent ? material.opacity : 1,
-          });
-        }
-      });
-      faces.sort((first, second) => second.distance - first.distance);
-      for (const face of faces) {
-        if (face.dot) {
-          ctx.fillStyle = face.color;
-          ctx.globalAlpha = face.alpha;
-          ctx.fillRect(face.dot[0], face.dot[1], 2, 2);
-          continue;
-        }
-        ctx.beginPath();
-        face.points!.forEach((point, pointIndex) =>
-          pointIndex ? ctx.lineTo(...point) : ctx.moveTo(...point),
-        );
-        ctx.closePath();
-        ctx.fillStyle = face.color;
-        ctx.globalAlpha = face.alpha;
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    }
-  }
-  let renderer: THREE.WebGPURenderer;
-  try {
-    // WebGPU where the browser has it, else the same renderer's WebGL 2 backend.
-    renderer = new THREE.WebGPURenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
-    await renderer.init();
-  } catch (error) {
-    // Duck-typed stand-in: callers only use the subset SoftwareRenderer implements.
-    renderer = new SoftwareRenderer(canvas) as unknown as THREE.WebGPURenderer;
-  }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
-  renderer.setSize(innerWidth, innerHeight);
-  applyShadowPreset(THREE, renderer, null);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  options: { alpha?: boolean; preserveDrawingBuffer?: boolean } = {},
+): Engine {
+  const engine = new Engine(
+    canvas,
+    true,
+    {
+      useExactSrgbConversions: true,
+      premultipliedAlpha: false,
+      alpha: options.alpha ?? false,
+      preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
+      stencil: true,
+      powerPreference: 'high-performance',
+    },
+    false,
+  );
+  engine.setHardwareScalingLevel(1 / Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
+  return engine;
+}
 
-  return renderer;
+// Logarithmic depth is written by the fragment only (as three.js did). Babylon also writes it
+// into the vertex's clip depth, which bends the near clipping: a large triangle that passes
+// behind the eye (floor, walls) loses everything closer than about two metres.
+ShaderStore.IncludesShadersStore.logDepthVertex =
+  '#ifdef LOGARITHMICDEPTH\nvFragmentDepth=1.0+gl_Position.w;\n#endif\n';
+
+/** A right-handed scene of `engine`, cleared to `background`, tone-mapped by `developImage`. */
+export function createScene(engine: Engine, background: ColorValue | null = null): Scene {
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  setBackground(scene, background);
+  scene.skipPointerMovePicking = true;
+  // A mesh given no material is drawn lit and white, without Babylon's StandardMaterial.
+  scene.defaultMaterial = litMaterial(scene, 'default');
+  const imageProcessing = scene.imageProcessingConfiguration;
+  imageProcessing.toneMappingEnabled = true;
+  imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+  imageProcessing.exposure = EXPOSURE;
+  imageProcessing.applyByPostProcess = true;
+  return scene;
+}
+
+/** Clears `scene` to `background` (a display colour, tone-mapped like the rest), or transparent. */
+export function setBackground(scene: Scene, background: ColorValue | null): void {
+  if (background === null) {
+    scene.clearColor = new Color4(0, 0, 0, 0);
+    return;
+  }
+  const color = linearColor(background);
+  scene.clearColor = new Color4(color.r, color.g, color.b, 1);
+}
+
+/**
+ * Draws what `camera` sees into a linear half-float image (4× multisampled), then tone-maps it
+ * onto the screen. Every camera that draws a scene gets one.
+ */
+export function developImage(camera: Camera): ImageProcessingPostProcess {
+  const pass = new ImageProcessingPostProcess(
+    'image',
+    1,
+    camera,
+    Texture.BILINEAR_SAMPLINGMODE,
+    camera.getEngine(),
+    false,
+    Constants.TEXTURETYPE_HALF_FLOAT,
+    camera.getScene().imageProcessingConfiguration,
+  );
+  pass.samples = 4;
+  return pass;
+}
+
+/**
+ * A scene drawn over another's finished image (no clearing, display colours: no tone mapping,
+ * only the conversion to sRGB). Its camera gets no `developImage`. `toneMapped`: its lit
+ * materials tone-map their own colours, as `developImage` would (a figure drawn over the game).
+ */
+export function createOverlayScene(engine: Engine, { toneMapped = false } = {}): Scene {
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  scene.autoClear = false;
+  scene.autoClearDepthAndStencil = false;
+  scene.skipPointerMovePicking = true;
+  // A mesh given no material is drawn lit and white, without Babylon's StandardMaterial.
+  scene.defaultMaterial = litMaterial(scene, 'default');
+  const imageProcessing = scene.imageProcessingConfiguration;
+  imageProcessing.toneMappingEnabled = toneMapped;
+  imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+  imageProcessing.exposure = toneMapped ? EXPOSURE : 1;
+  imageProcessing.applyByPostProcess = false;
+  return scene;
+}
+
+/** Vertical field of view of the game's views (degrees). */
+export const VIEW_FOV_DEGREES = 62;
+/**
+ * A camera the game draws its scene through (the player's, the soul's, the observer's): 62°
+ * vertical field of view, from 0.05 mm to 40 office metres (logarithmic depth), oriented by its
+ * quaternion, with its own `developImage`.
+ */
+export function createViewCamera(scene: Scene, name: string): TargetCamera {
+  const camera = new TargetCamera(name, Vector3.Zero(), scene, false);
+  camera.fov = (VIEW_FOV_DEGREES * Math.PI) / 180;
+  camera.minZ = 0.00005;
+  camera.maxZ = 40;
+  camera.rotationQuaternion = new Quaternion();
+  // The rotation alone says where the camera looks and which way is up (`lookAt` takes the up).
+  camera.updateUpVectorFromRotation = true;
+  developImage(camera);
+  return camera;
 }

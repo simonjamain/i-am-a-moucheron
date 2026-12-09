@@ -17,7 +17,16 @@ import { ContextHUD } from './hud.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { clamp } from '../../engine/clamp.ts';
+import {
+  nodeData,
+  orientationOf,
+  projectToScreen,
+  worldPosition,
+} from '../../engine/render/scene-nodes.ts';
 import { ammoCapacity } from '../../mechanics/magazine/logistics.rules.ts';
 import { availableShell } from '../../mechanics/magazine/armament.rules.ts';
 import { ballisticMarks } from '../../elements/vehicles/tank/tank-reticle.rules.ts';
@@ -44,8 +53,8 @@ export interface HudFrameContext {
   readonly activeMissile: HeavyWeapons['activeMissile'];
   readonly airView: () => boolean;
   readonly aircraftFire: AircraftFire;
-  readonly basePeople: Map<string, THREE.Object3D>;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly basePeople: Map<string, TransformNode>;
+  readonly camera: TargetCamera;
   readonly canCapture: () => boolean;
   readonly canvas: HTMLElement;
   readonly castorBuilder: () => CastorBuilder | null;
@@ -67,12 +76,12 @@ export interface HudFrameContext {
     y: number;
   };
   readonly inHeaven: () => boolean;
-  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  readonly insects: Map<number, TransformNode>;
   joined: boolean;
   readonly keys: Record<string, boolean>;
   readonly localPlayer: LocalPlayer;
-  me: THREE.Object3D;
-  readonly mouseDirection: THREE.Vector3;
+  me: TransformNode;
+  readonly mouseDirection: Vector3;
   readonly nextHeavyTime: HeavyWeapons['nextHeavyTime'];
   placingEquipment: boolean;
   readonly predictedReadyAt: (vehicle: { id: string }, weapon: string) => number;
@@ -88,11 +97,11 @@ export interface HudFrameContext {
     yaw: number;
     pitch: number;
   };
-  readonly turrets: (THREE.Object3D | null)[];
-  readonly velocity: THREE.Vector3;
+  readonly turrets: (TransformNode | null)[];
+  readonly velocity: Vector3;
   walkingSight: boolean;
   // Messages and HUD
-  readonly weaponDirection: () => THREE.Vector3;
+  readonly weaponDirection: () => Vector3;
 }
 
 // Gauge bars are plain boxes: native <progress> ignores a 4 px height in most browsers.
@@ -154,7 +163,7 @@ export function createHudFrame(ctx: HudFrameContext) {
       gun.style.top = '50%';
       return;
     }
-    function place(element: HTMLElement, direction: THREE.Vector3) {
+    function place(element: HTMLElement, direction: Vector3) {
       if (ctx.airView()) {
         element.classList.remove('offscreen');
         element.style.left = '50%';
@@ -167,26 +176,22 @@ export function createHudFrame(ctx: HudFrameContext) {
         element.style.top = (-0.5 * ctx.topCursor.y + 0.5) * innerHeight + 'px';
         return;
       }
-      const point = ctx.me.position.clone().addScaledVector(direction, 100);
-      const front = point.clone().applyMatrix4(ctx.camera.matrixWorldInverse).z < 0;
-      point.project(ctx.camera);
+      const world = ctx.me.position.add(direction.scale(100));
+      const front = Vector3.TransformCoordinates(world, ctx.camera.getViewMatrix()).z < 0;
+      const point = projectToScreen(world, ctx.camera);
       element.classList.toggle(
         'offscreen',
         !front || Math.abs(point.x) > 1 || Math.abs(point.y) > 1,
       );
-      element.style.left =
-        THREE.MathUtils.clamp((point.x * 0.5 + 0.5) * innerWidth, 18, innerWidth - 18) + 'px';
-      element.style.top =
-        THREE.MathUtils.clamp((-0.5 * point.y + 0.5) * innerHeight, 80, innerHeight - 18) + 'px';
+      element.style.left = clamp((point.x * 0.5 + 0.5) * innerWidth, 18, innerWidth - 18) + 'px';
+      element.style.top = clamp((-0.5 * point.y + 0.5) * innerHeight, 80, innerHeight - 18) + 'px';
     }
-    ctx.camera.updateMatrixWorld();
     place(aim, ctx.mouseDirection);
     place(
       gun,
       aimPilotGun(
-        THREE,
         pilotAim(ctx.localPlayer.vehicle?.type),
-        ctx.me.quaternion,
+        orientationOf(ctx.me),
         ctx.mouseDirection,
       ),
     );
@@ -232,11 +237,11 @@ export function createHudFrame(ctx: HudFrameContext) {
       radar.lineTo(x + Math.cos(angle) * 50, z + Math.sin(angle) * 44);
       radar.stroke();
     }
-    dot(new THREE.Vector3(OFFICE_LAYOUT.bin.x, 0, OFFICE_LAYOUT.bin.z), '#eee5ae', 5);
+    dot({ x: OFFICE_LAYOUT.bin.x, z: OFFICE_LAYOUT.bin.z }, '#eee5ae', 5);
     for (const insect of ctx.insects.values())
       if (inRadarCoverage(insect.position, ctx.stations)) dot(insect.position, '#efaa74', 3);
     for (const basePerson of ctx.basePeople.values())
-      if (basePerson.visible) dot(basePerson.position, '#8abbb2', 2);
+      if (basePerson.isEnabled()) dot(basePerson.position, '#8abbb2', 2);
     for (const [, other] of ctx.fleet.models()) dot(other.position, '#8abbb2', 3);
     for (const station of ctx.stations) dot(station, '#f5da91', 2);
     const baseBody = ctx.selfBase();
@@ -249,7 +254,7 @@ export function createHudFrame(ctx: HudFrameContext) {
         ? ctx.turretAim.yaw
         : ctx.localPlayer.onFoot
           ? ctx.groundView.yaw
-          : new THREE.Euler().setFromQuaternion(ctx.me.quaternion, 'YXZ').y;
+          : orientationOf(ctx.me).toEulerAngles().y;
     const px = 110 + playerPosition.x / 0.04,
       pz = 110 + (playerPosition.z / 0.04) * 0.88;
     radar.strokeStyle = '#d5ef73';
@@ -305,7 +310,7 @@ export function createHudFrame(ctx: HudFrameContext) {
               ctx.reloadNow() >= ctx.nextHeavyTime(ctx.localPlayer.vehicle, weapon),
             ready:
               ctx.localPlayer.turret < 0 ||
-              performance.now() >= (ctx.turrets[ctx.localPlayer.turret]?.userData.shotAt ?? 0),
+              performance.now() >= (ctx.turrets[ctx.localPlayer.turret]?.metadata?.shotAt ?? 0),
             stall: !ctx.$('stallWarning').classList.contains('hidden'),
           })
         : null;
@@ -331,7 +336,7 @@ export function createHudFrame(ctx: HudFrameContext) {
       arcs = [
         {
           weapon: station?.kind || 'dca',
-          progress: reloadProgress(performance.now(), gun?.userData.shotAt || 0, duration),
+          progress: reloadProgress(performance.now(), gun?.metadata?.shotAt || 0, duration),
         },
       ];
     }
@@ -350,7 +355,7 @@ export function createHudFrame(ctx: HudFrameContext) {
                 : (ctx.localPlayer.vehicle?.state.hp ?? ctx.localPlayer.hp),
             speed: Math.hypot(
               ...(ctx.localPlayer.seat === 'pilot'
-                ? ctx.velocity.toArray()
+                ? ctx.velocity.asArray()
                 : ctx.localPlayer.vehicle?.state.v || [0, 0, 0]),
             ),
             ammo: ctx.localPlayer.vehicle
@@ -498,7 +503,7 @@ export function createHudFrame(ctx: HudFrameContext) {
     const carrier = tank.state.v,
       key = JSON.stringify([
         weapon,
-        direction.toArray().map((component) => Math.round(component * 100)),
+        direction.asArray().map((component) => Math.round(component * 100)),
         carrier.map((component) => Math.round(component * 1000)),
         ctx.camera.fov,
         innerWidth,
@@ -507,13 +512,10 @@ export function createHudFrame(ctx: HudFrameContext) {
     if (ctx.reticleKey === key) return;
     ctx.reticleKey = key;
     root.replaceChildren();
-    const origin = ctx.me.userData.turrets[0].userData.muzzle.getWorldPosition(new THREE.Vector3());
+    const origin = worldPosition(nodeData(nodeData(ctx.me).turrets[0]).muzzle);
     let previousLabelY = -Infinity;
-    for (const mark of ballisticMarks(weapon, direction.toArray(), carrier)) {
-      const projected = origin
-        .clone()
-        .add(new THREE.Vector3().fromArray(mark.point))
-        .project(ctx.camera);
+    for (const mark of ballisticMarks(weapon, direction.asArray(), carrier)) {
+      const projected = projectToScreen(origin.add(Vector3.FromArray(mark.point)), ctx.camera);
       if (Math.abs(projected.y) > 0.9 || Math.abs(projected.x) > 0.9 || projected.z > 1) continue;
       const pixelY = ((50 - projected.y * 50) * innerHeight) / 100;
       if (Math.abs(pixelY - innerHeight / 2) < 12 || Math.abs(pixelY - previousLabelY) < 14)

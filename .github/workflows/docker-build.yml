@@ -44,7 +44,7 @@ jobs:
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
 
-      - name: Two Chromium players share a room over WebRTC UDP
+      - name: Two Chromium players share a room over WebTransport (UDP)
         run: npm run e2e
 
       - name: Set up Docker Buildx
@@ -62,28 +62,20 @@ jobs:
           cache-from: type=gha,scope=docker-validation
           cache-to: type=gha,scope=docker-validation,mode=max
 
-      - name: Play a WebRTC/UDP game against the built image (documented layout, then one shared UDP port)
+      - name: Play a WebTransport (UDP) game against the built image
         shell: bash
         run: |
           set -euo pipefail
-          # Two native peers join over UDP, start the mission and relay motion
-          # (scripts/smoke-image.ts). The client binds to 127.0.0.1 so only the
-          # published UDP ports and the advertised address can carry the game.
-          play() {
-            cid="$(docker run --rm -d --init --read-only --tmpfs /tmp:size=16m,mode=1777 \
-              --cap-drop ALL --security-opt no-new-privileges \
-              -e UDP_ADVERTISE_ADDRESS=127.0.0.1 "$@" \
-              -p 127.0.0.1:3000:3000/tcp i-am-a-moucheron:check)"
-            trap 'docker logs "$cid" || true; docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
-            ready=0
-            for attempt in {1..30}; do
-              if curl -fsS http://127.0.0.1:3000/healthz >/dev/null; then ready=1; break; fi
-              sleep 1
-            done
-            test "$ready" -eq 1
-            timeout 60 node scripts/smoke-image.ts http://127.0.0.1:3000
-            docker rm -f "$cid" >/dev/null
-            trap - EXIT
-          }
-          play -p 127.0.0.1:41000-41099:41000-41099/udp
-          play -e UDP_MUX_PORT=41000 -e UDP_ADVERTISE_PORT=3478 -p 127.0.0.1:3478:41000/udp
+          # Two players join over WebTransport, start the mission and relay motion
+          # (scripts/smoke-image.ts): only the published UDP port carries the game.
+          cid="$(docker run --rm -d --init --read-only --tmpfs /tmp:size=16m,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            -p 127.0.0.1:3000:3000/tcp -p 127.0.0.1:4433:4433/udp i-am-a-moucheron:check)"
+          trap 'docker logs "$cid" || true; docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:3000/healthz >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          timeout 60 node scripts/smoke-image.ts http://127.0.0.1:3000

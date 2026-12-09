@@ -28,7 +28,23 @@ import { FORTIFICATIONS } from '../../../catalog/fortifications.ts';
 import { MAP } from '../../../common/scale.ts';
 import { SHOP } from '../../../catalog/shop.ts';
 import { ShopThumbnails } from '../../../catalog/client/shop-thumbs.ts';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { litMaterial } from '../../../engine/render/materials.ts';
+import {
+  disposeModel,
+  eulerRotation,
+  group,
+  nodeData,
+  orientationOf,
+} from '../../../engine/render/scene-nodes.ts';
+import { boundsOf } from '../../../engine/physics/oriented-collider.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
 import { baseWorld } from '../../base/base.rules.ts';
 import { contractKey } from '../../paperwork/client/contracts.rules.ts';
@@ -77,7 +93,7 @@ export interface EconomyFrameContext {
   boardingBusy: boolean;
   boardingOpen: boolean;
   boardingSelectionBusy: boolean;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly cancelPlacement: () => void;
   readonly canvas: HTMLElement;
   readonly captureMouse: () => Promise<void>;
@@ -91,7 +107,7 @@ export interface EconomyFrameContext {
   readonly flightTuningUI: FlightTuningUI;
   readonly groundReport: () => OwnBodyReport | null;
   readonly heavenRefuses: () => boolean;
-  readonly humanoid: (appearance?: unknown) => THREE.Group;
+  readonly humanoid: (appearance?: unknown) => TransformNode;
   id: string;
   readonly inkReady: () => boolean;
   joined: boolean;
@@ -109,7 +125,7 @@ export interface EconomyFrameContext {
   readonly redrawInk: () => void;
   readonly releaseMouse: () => void;
   room: string;
-  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly scene: Scene;
   readonly selfBase: () => WalkBody | undefined;
   readonly sheetOpen: Purchase['sheetOpen'];
   shopThumbs: ShopThumbnails | undefined;
@@ -120,7 +136,7 @@ export interface EconomyFrameContext {
   spectating: boolean;
   readonly stationLabel: Boarding['stationLabel'];
   stations: EquipmentStation[];
-  readonly turrets: (THREE.Object3D | null)[];
+  readonly turrets: (TransformNode | null)[];
   vehicleBusy: boolean;
 }
 
@@ -131,7 +147,37 @@ const documents: Readonly<Record<string, ContractDoc[][]>> = Object.fromEntries(
 );
 export function createEconomyFrame(ctx: EconomyFrameContext) {
   const contractBook = new ContractBook();
-  const deliveryModels = new Map<string, THREE.Object3D>();
+  const deliveryModels = new Map<string, TransformNode>();
+  let deliveryMaterials: { crate: PBRMaterial; canopy: PBRMaterial } | null = null;
+  /** An airdropped crate under its canopy (materials shared by every delivery). */
+  function deliveryModel(): TransformNode {
+    deliveryMaterials ??= {
+      crate: litMaterial(ctx.scene, 'delivery-crate', { color: '#bb8c44' }),
+      canopy: litMaterial(ctx.scene, 'delivery-canopy', { color: '#e2d6ad', doubleSided: true }),
+    };
+    const model = group('delivery', ctx.scene);
+    const crate = CreateBox(
+      'delivery-crate',
+      { width: MAP.metres(4), height: MAP.metres(3), depth: MAP.metres(4) },
+      ctx.scene,
+    );
+    crate.material = deliveryMaterials.crate;
+    crate.parent = model;
+    const canopy = CreateSphere(
+      'delivery-canopy',
+      {
+        diameter: MAP.metres(10),
+        segments: 6,
+        slice: 0.5,
+        sideOrientation: Mesh.DOUBLESIDE,
+      },
+      ctx.scene,
+    );
+    canopy.material = deliveryMaterials.canopy;
+    canopy.position.y = MAP.metres(7);
+    canopy.parent = model;
+    return model;
+  }
   // Paper dossier (docs/ui-guidelines.md): every document is signed as it is; only
   // workshop orders ask for a motive.
   function paperInkHint() {
@@ -139,9 +185,11 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
   }
   function paperSource() {
     if (ctx.localPlayer.respawnAt) return { x: 0, y: 1.5, z: -1 };
-    return ctx.camera.position
-      .clone()
-      .add(new THREE.Vector3(0, 0, -MAP.metres(2)).applyQuaternion(ctx.camera.quaternion));
+    return ctx.camera.position.add(
+      new Vector3(0, 0, -MAP.metres(2)).applyRotationQuaternionInPlace(
+        ctx.camera.rotationQuaternion!,
+      ),
+    );
   }
   function renderPaper() {
     if (!ctx.joined || !ctx.snap) {
@@ -373,50 +421,51 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     for (let turretIndex = 0; turretIndex < ctx.turrets.length; turretIndex++)
       if (
         !next[turretIndex] ||
-        next[turretIndex].kind !== ctx.turrets[turretIndex]?.userData.kind ||
-        next[turretIndex].slot !== ctx.turrets[turretIndex]?.userData.slot
+        next[turretIndex].kind !== ctx.turrets[turretIndex]?.metadata?.kind ||
+        next[turretIndex].slot !== ctx.turrets[turretIndex]?.metadata?.slot
       ) {
         const gun = ctx.turrets[turretIndex];
         if (!gun) continue;
-        ctx.scene.remove(gun);
-        // Meshy geometry (howitzer, Castor parts) is shared by every instance.
-        gun.traverse(
-          (part) => part.userData.meshyShared || (part as THREE.Mesh).geometry?.dispose(),
-        );
-        const at = ctx.colliders.indexOf(gun.userData.collider);
+        const parts = nodeData(gun);
+        const at = ctx.colliders.indexOf(parts.collider);
         if (at >= 0) ctx.colliders.splice(at, 1);
-        gun.userData.highlight?.dispose();
+        parts.highlight?.dispose();
+        disposeModel(gun);
         ctx.turrets[turretIndex] = null;
       }
     ctx.stations = next;
     for (const [stationIndex, station] of ctx.stations.entries()) {
       if (ctx.turrets[stationIndex] || station.kind === 'retired') continue;
-      const gun = stationModel(THREE, station);
-      ctx.scene.add(gun);
-      gun.rotation.y = station.angle || 0;
-      gun.userData.kind = station.kind;
-      gun.userData.slot = station.slot;
+      const gun = stationModel(ctx.scene, station);
+      orientationOf(gun).copyFrom(Quaternion.RotationAxis(Vector3.UpReadOnly, station.angle || 0));
+      const parts = nodeData(gun);
+      parts.kind = station.kind;
+      parts.slot = station.slot;
       const fortification = isFortification(station.kind) ? FORTIFICATIONS[station.kind] : null;
       const radius = fortification?.footprint ?? MAP.metres(2),
         height = MAP.metres(fortification?.colliderHeight ?? 0.8);
       const collider = MODEL_COLLIDERS.has(station.kind)
-        ? makeInstallationCollider(THREE, gun)
+        ? makeInstallationCollider(gun)
         : isFixedDca(station.kind)
-          ? makeInstallationCollider(THREE, gun.userData.baseMesh)
-          : new THREE.Box3(
-              new THREE.Vector3(station.x - radius, station.y, station.z - radius),
-              new THREE.Vector3(station.x + radius, station.y + height, station.z + radius),
+          ? makeInstallationCollider(parts.baseMesh)
+          : boundsOf(
+              station.x - radius,
+              station.y,
+              station.z - radius,
+              station.x + radius,
+              station.y + height,
+              station.z + radius,
             );
       ctx.colliders.push(collider);
-      gun.userData.collider = collider;
+      parts.collider = collider;
       const person = ctx.humanoid();
-      person.scale.setScalar(1.8 / 2.46);
-      person.position.fromArray(gun.userData.seat || [0, -0.75, 1]);
-      person.rotation.y = Math.PI;
-      (gun.userData.yaw || gun).add(person);
-      person.visible = false;
-      gun.userData.person = person;
-      gun.userData.shotAt = 0;
+      person.scaling.setAll(1.8 / 2.46);
+      person.position.fromArray(parts.seat || [0, -0.75, 1]);
+      eulerRotation(person).y = Math.PI;
+      person.parent = parts.yaw || gun;
+      person.setEnabled(false);
+      parts.person = person;
+      parts.shotAt = 0;
       ctx.turrets[stationIndex] = gun;
     }
   }
@@ -496,7 +545,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
   }
   function shopPicture(item: ShopKey, holder: HTMLElement) {
     try {
-      ctx.shopThumbs ||= new ShopThumbnails(THREE);
+      ctx.shopThumbs ||= new ShopThumbnails();
       ctx.shopThumbs.picture(item).then((url) => {
         if (!url) return;
         const img = new Image();
@@ -543,19 +592,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       active.add(delivery.token);
       let model = deliveryModels.get(delivery.token);
       if (!model) {
-        model = new THREE.Group();
-        const crate = new THREE.Mesh(
-          new THREE.BoxGeometry(MAP.metres(4), MAP.metres(3), MAP.metres(4)),
-          new THREE.MeshStandardMaterial({ color: '#bb8c44' }),
-        );
-        model.add(crate);
-        const canopy = new THREE.Mesh(
-          new THREE.SphereGeometry(MAP.metres(5), 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-          new THREE.MeshStandardMaterial({ color: '#e2d6ad', side: THREE.DoubleSide }),
-        );
-        canopy.position.y = MAP.metres(7);
-        model.add(canopy);
-        ctx.scene.add(model);
+        model = deliveryModel();
         deliveryModels.set(delivery.token, model);
       }
       model.position.set(
@@ -566,12 +603,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     }
     for (const [token, model] of deliveryModels)
       if (!active.has(token)) {
-        ctx.scene.remove(model);
-        model.traverse((part) => {
-          const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-          mesh.geometry?.dispose();
-          mesh.material?.dispose();
-        });
+        model.dispose(false, false);
         deliveryModels.delete(token);
       }
   }

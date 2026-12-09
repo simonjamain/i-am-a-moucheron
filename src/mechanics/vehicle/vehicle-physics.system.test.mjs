@@ -2,13 +2,13 @@
 // driver and a spectator. The server simulates the Castor while nobody drives it; boarding hands
 // the authority to the driver, who simulates it and sends its pose back; leaving hands it back,
 // engine off, with its speed. A delivery copies the sender's pose, speeds and owner onto the
-// receiver's copy (the transport is not this test's subject). Each side has one Rapier world
+// receiver's copy (the transport is not this test's subject). Each side has one physics world
 // with its decor: its own vehicles meet the others (kinematic at their received pose) and the decor.
+import { loadPhysics } from '../../engine/physics/havok.ts';
 import { Authority, Motion, SERVER, Transform } from '../../engine/ecs/components.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
+import { boundsOf } from '../../engine/physics/oriented-collider.ts';
 import { MAP } from '../../common/scale.ts';
-import { loadRapier } from '../../engine/physics/physics-world.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { NetIds, createGameWorld, spawn } from '../../engine/ecs/ecs.ts';
 import {
@@ -22,7 +22,7 @@ import {
 } from './vehicle-physics.system.ts';
 import { vehicleSchedule } from './vehicle-steps.system.ts';
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const havok = await loadPhysics();
 const DT = 1 / 60;
 /** What a side sends of a moving body: pose and speeds. */
 const POSE = [
@@ -52,9 +52,9 @@ const close = (actual, expected, label) =>
   );
 
 // A client: its world, its net ids, and a constructor for entities it learns about.
-const client = (withRapier) => {
+const client = (withPhysics) => {
   const world = createGameWorld();
-  if (withRapier) usePhysics(world, RAPIER);
+  if (withPhysics) usePhysics(world, havok);
   const ids = new NetIds();
   const local = (net) => {
     const vehicleEntity = spawnVehicle(world, { p: [0, 0, 0] });
@@ -66,7 +66,7 @@ const client = (withRapier) => {
 
 // The server: a player entity (its id is the driver's owner id) and a Castor on the floor.
 const serverWorld = createGameWorld();
-usePhysics(serverWorld, RAPIER);
+usePhysics(serverWorld, havok);
 const player = spawn(serverWorld);
 const vehicle = spawnVehicle(serverWorld, { p: [0, VEHICLES.castor.gear + 0.002, 0] });
 const server = { me: SERVER };
@@ -134,7 +134,7 @@ send(driver);
 assert.equal(Authority.owner.get(mine), SERVER, 'the driver learns it is no longer its own');
 assert.deepEqual(owned(driver.world, player), [], 'and stops simulating it');
 
-// 7. The spectator (no Rapier) only receives: the latest pose.
+// 7. The spectator (no Havok) only receives: the latest pose.
 send(spectator);
 close(pos(spectator.ids.local(vehicle)), left, 'the spectator sees where it stands');
 
@@ -142,7 +142,7 @@ close(pos(spectator.ids.local(vehicle)), left, 'the spectator sees where it stan
 // once calm it reports no motion and is put to sleep.
 {
   const world = createGameWorld();
-  usePhysics(world, RAPIER);
+  usePhysics(world, havok);
   const rolling = spawnVehicle(world, {
     p: [0, VEHICLES.castor.gear + 0.002, 0],
     v: [0, 0, -MAP.metres(8)],
@@ -159,7 +159,7 @@ close(pos(spectator.ids.local(vehicle)), left, 'the spectator sees where it stan
   );
 }
 
-// 8. One Rapier world per side, for every vehicle and the decor. Ahead of the driven Castor
+// 8. One physics world per side, for every vehicle and the decor. Ahead of the driven Castor
 // (it drives towards -z) stand another vehicle, then a wall: the driver's Castor stops against
 // what it meets instead of crossing it, and the other vehicle, owned by the server, stays put.
 {
@@ -167,7 +167,7 @@ close(pos(spectator.ids.local(vehicle)), left, 'the spectator sees where it stan
     floor = VEHICLES.castor.gear + 0.002;
   const drive = (obstacles, makeOther) => {
     const world = createGameWorld();
-    usePhysics(world, RAPIER, obstacles);
+    usePhysics(world, havok, obstacles);
     const me = { me: 7 };
     const mine = spawnVehicle(world, { p: [0, floor, 0] });
     setOwner(world, mine, me.me);
@@ -181,16 +181,25 @@ close(pos(spectator.ids.local(vehicle)), left, 'the spectator sees where it stan
     return { world, mine, other, ahead };
   };
   const met = drive([], true);
-  assert.equal(physicsWorld(met.world).world.bodies.len(), 2, 'both vehicles share the world');
+  assert.equal(
+    [...physicsWorld(met.world).world.bodies.values()].filter((body) => body.motion !== 'static')
+      .length,
+    2,
+    'both vehicles share the world',
+  );
   assert.ok(met.ahead < -length, `it drove towards the other (${metres(met.ahead)} m)`);
   assert.ok(
     met.ahead > -3 * length + 0.5 * length,
     `it stops against the other vehicle (front at ${metres(met.ahead)} m)`,
   );
   assert.equal(Transform.pz.get(met.other), -3 * length, 'the other vehicle is not pushed');
-  const wall = new THREE.Box3(
-    new THREE.Vector3(-10 * length, 0, -3 * length - MAP.metres(0.5)),
-    new THREE.Vector3(10 * length, MAP.metres(3), -3 * length),
+  const wall = boundsOf(
+    -10 * length,
+    0,
+    -3 * length - MAP.metres(0.5),
+    10 * length,
+    MAP.metres(3),
+    -3 * length,
   );
   const blocked = drive([wall], false);
   assert.ok(

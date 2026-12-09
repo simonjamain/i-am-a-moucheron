@@ -7,18 +7,12 @@ export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 /** Any indexable xyz triple (tuple, Float32Array view, plain array). */
 export type Vec3Like = ArrayLike<number>;
-/** Mutable xyz object (THREE.Vector3 satisfies it). */
+/** Mutable xyz object (Babylon's Vector3 satisfies it). */
 export interface XYZ {
   x: number;
   y: number;
   z: number;
 }
-/**
- * The three.js namespace injected into scene modules (`createPrimitives(THREE, scene)`): the WebGPU
- * build, which also carries the core classes and TSL (`T.TSL`).
- */
-export type Three = typeof import('three/webgpu');
-
 /**
  * Enemy species keys, derived from the species recipes (`SPECIES_RECIPES`, src/catalog/species.ts), re-exported
  * here for convenience. Exhaustive tables typed `Record<EnemyType, …>` make tsc list every

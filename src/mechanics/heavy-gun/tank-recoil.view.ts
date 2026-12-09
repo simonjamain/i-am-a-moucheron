@@ -1,3 +1,5 @@
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { nodeData } from '../../engine/render/scene-nodes.ts';
 // Visual recoil of the tank's main gun: the barrel tube (the `cannonBarrel` node, a child of the
 // pitching `cannonGun` that carries the mantlet) slides back along its axis in a few hundredths of
 // a second and returns to battery more slowly; the mantlet and the pivot stay where they are.
@@ -16,13 +18,8 @@ export function recoilAmount(age: number, recoil = GUN_RECOIL): number {
   return (1 - progress) * (1 - progress); // quick at first, then easing in
 }
 
-interface Slider {
-  position: { z: number };
-  userData: Record<string, unknown>;
-}
-
 /** Slide the barrel node back by `amount` of its travel (model units) along its own axis (+z). */
-export function applyGunRecoil(barrel: Slider, amount: number, recoil = GUN_RECOIL): void {
-  const rest = (barrel.userData.restZ ??= barrel.position.z) as number;
+export function applyGunRecoil(barrel: TransformNode, amount: number, recoil = GUN_RECOIL): void {
+  const rest = (nodeData(barrel).restZ ??= barrel.position.z) as number;
   barrel.position.z = rest + amount * recoil.travel;
 }

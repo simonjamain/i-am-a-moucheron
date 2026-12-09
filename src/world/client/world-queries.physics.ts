@@ -1,7 +1,10 @@
 // The world's solids for queries, shared by the office and the purgatory: rays, people
-// walking, the camera's clearance, the insects' hit volumes. Each is a Rapier world refreshed
+// walking, the camera's clearance, the insects' hit volumes. Each is a physics world refreshed
 // once a frame and whenever the list of solids changes length.
-import * as THREE from 'three/webgpu';
+import type { Havok } from '../../engine/physics/havok.ts';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { XYZ } from '../../common/types.ts';
 import { SolidQuery } from '../../engine/physics/solid-query.ts';
 import { WalkerWorld } from '../../engine/physics/walker-world.ts';
 import { InsectHitboxes } from '../../mechanics/insect-hits/insect-hitboxes.rules.ts';
@@ -18,14 +21,14 @@ type Decor =
 
 /** What the queries read from the game (src/app/client/client.ts passes `game`). */
 export interface WorldQueriesContext {
-  readonly rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  readonly havok: Havok | null;
   /** The frame being drawn: the query worlds are refreshed once per frame. */
   readonly frameIndex: number;
   readonly office: { readonly decor: Decor };
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
 }
 
-/** A Rapier world kept in step with `solids` and the office's decor. */
+/** A physics world kept in step with `solids` and the office's decor. */
 function refreshed<World extends SolidQuery | WalkerWorld>(
   ctx: WorldQueriesContext,
   solids: Solids,
@@ -37,7 +40,7 @@ function refreshed<World extends SolidQuery | WalkerWorld>(
   return (): World => {
     world ??= make();
     if (syncedFrame !== ctx.frameIndex || syncedSize !== solids.length) {
-      world.sync(solids, ctx.office.decor);
+      world.sync(solids, ctx.office.decor ?? undefined);
       syncedFrame = ctx.frameIndex;
       syncedSize = solids.length;
     }
@@ -50,50 +53,43 @@ function refreshed<World extends SolidQuery | WalkerWorld>(
  * and the props' real triangles (office.decor, see office-collision.physics.ts).
  */
 export function createWorldQueries(ctx: WorldQueriesContext, solids: Solids) {
-  const solidWorld = refreshed(ctx, solids, () => new SolidQuery(ctx.rapier!));
-  /** Nearest solid along a ray, for shots and sights; null before Rapier is loaded. */
-  const solidQuery = (): SolidQuery | null => (ctx.rapier ? solidWorld() : null);
-  /** Where people walk: Rapier's character controller (walker-world.ts). */
-  const walkers = refreshed(ctx, solids, () => new WalkerWorld(ctx.rapier!));
+  const solidWorld = refreshed(ctx, solids, () => new SolidQuery(ctx.havok!));
+  /** Nearest solid along a ray, for shots and sights; null before the physics engine is loaded. */
+  const solidQuery = (): SolidQuery | null => (ctx.havok ? solidWorld() : null);
+  /** Where people walk: the character mover (walker-world.ts). */
+  const walkers = refreshed(ctx, solids, () => new WalkerWorld(ctx.havok!));
   let insectHitboxes: InsectHitboxes | null = null;
   /**
    * The insects' hit volumes (sphere for a midge, capsule for the others), moved onto their
    * models every frame (insect-hitboxes.rules.ts); only shots look at them.
    */
   function insectBoxes(): InsectHitboxes | null {
-    if (!insectHitboxes && ctx.rapier) insectHitboxes = new InsectHitboxes(THREE, ctx.rapier);
+    if (!insectHitboxes && ctx.havok) insectHitboxes = new InsectHitboxes(ctx.havok);
     return insectHitboxes;
   }
   const rayOrigin = [0, 0, 0],
     rayDirection = [0, 0, 0];
   /** Nearest solid along a ray (unit direction), within `far`. */
-  function solidRayHit(ray: THREE.Ray, far: number) {
-    ray.origin.toArray(rayOrigin);
-    ray.direction.toArray(rayDirection);
+  function solidRayHit(ray: { origin: XYZ; direction: XYZ }, far: number) {
+    rayOrigin[0] = ray.origin.x;
+    rayOrigin[1] = ray.origin.y;
+    rayOrigin[2] = ray.origin.z;
+    rayDirection[0] = ray.direction.x;
+    rayDirection[1] = ray.direction.y;
+    rayDirection[2] = ray.direction.z;
     return solidQuery()?.hit(rayOrigin, rayDirection, far) ?? null;
   }
   /** Distance to the nearest solid along a ray, Infinity when nothing is hit. */
-  function solidRayDistance(ray: THREE.Ray, far: number): number {
+  function solidRayDistance(ray: { origin: XYZ; direction: XYZ }, far: number): number {
     return solidRayHit(ray, far)?.distance ?? Infinity;
   }
   /** Camera clearance (camera-clearance.rules.ts): the nearest solid from a point along a direction. */
   function castCamera() {
-    return (origin: THREE.Vector3Like, direction: THREE.Vector3Like, far: number) =>
-      solidRayDistance(
-        new THREE.Ray(
-          new THREE.Vector3(origin.x, origin.y, origin.z),
-          new THREE.Vector3(direction.x, direction.y, direction.z),
-        ),
-        far,
-      );
+    return (origin: XYZ, direction: XYZ, far: number) =>
+      solidRayDistance({ origin, direction }, far);
   }
   /** Chase camera: follows the wanted eye (eased), but never ends behind a solid. */
-  function followClear(
-    target: THREE.Vector3Like,
-    wanted: THREE.Vector3Like,
-    velocity: THREE.Vector3,
-    deltaSeconds: number,
-  ) {
+  function followClear(target: XYZ, wanted: XYZ, velocity: Vector3, deltaSeconds: number) {
     const cast = castCamera();
     const eye = clearEye(target, wanted, cast);
     followMoving(ctx.camera.position, eye, velocity, 10, deltaSeconds);

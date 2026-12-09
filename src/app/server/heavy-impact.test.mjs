@@ -37,7 +37,9 @@ shooter.mode = 'turret';
 shooter.state.turret = 0;
 const command = (pilot, path, body) => {
   pilot.seen = now;
-  return game.command('HEAVY', pilot.id, path, body);
+  return (
+    game.command('HEAVY', pilot.id, path, body)?.reply ?? game.snapshot(game.rooms.get('HEAVY'))
+  );
 };
 const fire = (shot) =>
   command(shooter, 'fixed-shell-fire', {

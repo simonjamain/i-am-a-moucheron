@@ -16,13 +16,13 @@ la lumière est continue, sans paliers.
 
 Les lampes de bureau (`Desk_Lamp`) s'allument dans tous les plans.
 
-| Source               | Réglage (`LAMP_LOOK`)                                                                                      | Ombre                                                 |
-| -------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Ventilateur          | cône `#ffcf8f`, intensité 20, demi-angle 1,15 rad, pénombre 0,95, depuis le globe (0,45 m sous l'accroche) | carte 1024², flou PCF 4 texels, **calculée une fois** |
-| Globe du ventilateur | verre de l'atlas émissif dans la couleur du cône (`GLOWING`, `src/world/office/office-pack.view.ts`)       | —                                                     |
-| Lampe de bureau      | point `#ffc27a`, 0,8, sous l'abat-jour                                                                     | aucune                                                |
-| Ciel (hémisphère)    | `#f3efe2` / `#6b6a5a`, 0,75                                                                                | —                                                     |
-| Soleil               | `#e6ecfb`, 1,6, presque vertical                                                                           | carte 2048², **objets mobiles seulement**             |
+| Source               | Réglage (`LAMP_LOOK`)                                                                                      | Ombre                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Ventilateur          | cône `#ffcf8f`, intensité 20, demi-angle 1,15 rad, pénombre 0,95, depuis le globe (0,45 m sous l'accroche) | carte 1024², **calculée une fois**        |
+| Globe du ventilateur | verre de l'atlas émissif dans la couleur du cône (`GLOWING`, `src/world/office/office-pack.view.ts`)       | —                                         |
+| Lampe de bureau      | point `#ffc27a`, 0,8, sous l'abat-jour                                                                     | aucune                                    |
+| Ciel (hémisphère)    | `#f3efe2` / `#6b6a5a`, 0,75 / π                                                                            | —                                         |
+| Soleil               | `#e6ecfb`, 1,6, presque vertical                                                                           | carte 2048², **objets mobiles seulement** |
 
 ## Ventilateurs suspendus
 
@@ -36,47 +36,26 @@ Les lampes de bureau (`Desk_Lamp`) s'allument dans tous les plans.
 
 ## Ombres des lampes calculées une fois
 
-`createOffice` crée les cônes avec `shadow.autoUpdate = false`. Le client appelle
-`office.bakeShadows(renderer)` à l'ouverture et à chaque changement de plan : la pièce
-**seule** (sans avion, insecte ni personnage) est rendue une fois hors écran, ce qui
-remplit les cartes des cônes, puis les objets de la pièce cessent de projeter dans la
-carte du soleil. Sans cet appel (outils, moteur logiciel), les cônes se calculent à la
-première image. Après l'ouverture, le coût restant est la lecture des deux cartes à
-chaque image.
+`createOffice` donne à chaque cône une carte d'ombre qui ne dessine que les objets de la
+pièce et ne se calcule qu'une fois (`REFRESHRATE_RENDER_ONCE`), à la première image où toute
+la pièce est prête ; les objets de la pièce cessent ensuite de projeter dans la carte du soleil
+(`stopCasting`). Après l'ouverture, le coût restant est la lecture des deux cartes à chaque
+image.
 
 ## Préréglages d'ombre
 
-`SHADOW_PRESETS` (`src/engine/render/shadow-settings.ts`) fixe le filtrage et les intensités du ciel et
-du soleil ; `applyShadowPreset` est appliqué par `src/engine/render/renderer.ts` (filtrage) et
-`src/world/office/office-lights.view.ts` (intensités), avec `landing` par défaut :
+`SHADOW_PRESETS` (`src/engine/render/shadow-settings.ts`) fixe le filtrage de la carte du soleil et
+les intensités du ciel et du soleil ; `applyShadowPreset` est appelé par
+`src/world/office/office-lights.view.ts`, avec `landing` par défaut :
 
-| Préréglage | Filtrage                | Ciel | Soleil |
-| ---------- | ----------------------- | ---: | -----: |
-| `landing`  | `PCFShadowMap`, 1 texel |  1,5 |      4 |
-| `baseline` | `PCFSoftShadowMap`      |  2,5 |      3 |
+| Préréglage | Filtrage |    Ciel | Soleil |
+| ---------- | -------- | ------: | -----: |
+| `landing`  | PCF      | 1,5 / π |      4 |
+| `baseline` | PCF      | 2,5 / π |      3 |
 
-`landing` donne des ombres sombres et contrastées sous les appareils, aux bords
-légèrement adoucis ; un rayon de 1,5 ou 2 texels éclaircit trop les petites ombres. Le
-plan à lampes remplace ensuite ciel et soleil par ceux de `LAMP_LOOK`.
-
-### Comparer deux préréglages
-
-`scripts/review-shadows.html` compare `baseline` et `landing` avec les vrais modules :
-servir la racine du dépôt en local (`python3 -m http.server 8080 --bind 127.0.0.1`, à ne
-pas exposer) et ouvrir `http://127.0.0.1:8080/scripts/review-shadows.html` dans un
-navigateur WebGL.
-
-1. Garder matériel, navigateur, fenêtre et résolution constants, outils de
-   développement fermés.
-2. Comparer sur le bureau puis le sol, aux hauteurs 0,006 / 0,04 / 0,15 m : appui des
-   roues et patins, contraste, artefacts.
-3. « Mesurer A/B/B/A » : sept véhicules, 120 insectes, caméra fixe, trajectoire
-   déterministe ; chaque phase chauffe 120 images puis en mesure 600.
-4. Exporter le JSON (temps d'image médian/p95/min/max, soumission CPU, temps GPU si
-   l'extension existe — nul sinon, ce qui ne vaut pas « zéro coût » —, appels de dessin,
-   triangles, matériel). Une perte de contexte invalide l'essai.
-
-Le comparateur ne prouve ni performance maximale ni confort en partie.
+`landing` donne des ombres sombres et
+contrastées sous les appareils, aux bords légèrement adoucis. Le plan à lampes remplace
+ensuite ciel et soleil par ceux de `LAMP_LOOK`.
 
 ## Vérifier
 
@@ -94,7 +73,7 @@ d'ombre des cônes.
 ## Brouillard spatial et plafond
 
 Le brouillard de distance blanc est léger (`OFFICE_DISTANCE_FOG` = 0,018,
-`src/world/office/office-fog.view.ts`). La couche de nuages
+`src/world/office/office-fog.rules.ts`, dessiné par `src/world/client/world-fog.view.ts`). La couche de nuages
 commence à **2,2125 m** (`OFFICE_FOG_START`) et s'épaissit jusqu'au haut des murs,
 **2,7 m** (`OFFICE_CLOUD_TOP`, hauteur des murs du pack de bureau) ; au-delà de
 **3,95 m** (`SKY_FLOOR`, `src/mechanics/base/sky-passage.rules.ts`), on entre dans le
@@ -105,5 +84,5 @@ d'écran (`#altitudeFog`, `passageWhiteness`) suit la hauteur de la caméra : ju
 65 % d'opacité entre le début de la couche et le haut des murs (`officeFogOpacity`),
 puis blanc complet à l'approche de `SKY_FLOOR` ; le HUD reste devant. La pièce est fermée par quatre murs du pack ; au-dessus d'eux, le fond
 de scène a la couleur du brouillard (`OFFICE_HAZE`, blanc), sans enveloppe colorée
-autour de la pièce. Le purgatoire garde son brouillard linéaire, sans voile d'altitude.
+autour de la pièce. Le ciel du purgatoire a son propre style du même brouillard (`setFogStyle`), linéaire, sans voile d'altitude.
 C'est un rendu : il se vérifie en jeu, sans test automatique.

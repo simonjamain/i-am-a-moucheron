@@ -1,6 +1,6 @@
-# Vol des hélicoptères sur Rapier
+# Vol des hélicoptères sur Havok
 
-L'hélicoptère d'attaque et le Castor volant (une partie `rotor` dans leur recette, le composant `Rotor`) sont des corps rigides Rapier
+L'hélicoptère d'attaque et le Castor volant (une partie `rotor` dans leur recette, le composant `Rotor`) sont des corps rigides Havok
 (`src/mechanics/rotor/helicopter.physics.ts`, classe `HeliRig`), sur le même schéma que les avions
 ([plane-physics.md](plane-physics.md)) : unités « mètres de référence », monde partagé du serveur
 pour les engins vides ([engins sans pilote](physics-engine.md#engins-sans-pilote--le-serveur)), train à ressorts par rayons, volumes mesurés sur le modèle.

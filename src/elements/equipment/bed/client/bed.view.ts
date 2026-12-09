@@ -1,19 +1,16 @@
 import { MODEL_DATA } from './bed.data.ts';
-import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { meshyMesh, texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
+import { group } from '../../../../engine/render/scene-nodes.ts';
 
 // One static, open drawer bed. Its original geometry and atlas are shared by
 // placed beds, placement previews and purchase thumbnails.
-export function makeBed(THREE: Three): THREE.Group {
-  const root = new THREE.Group();
-  for (const { part, geometry, material } of texturedMeshyParts(THREE, MODEL_DATA)) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.fromArray(part.pivot);
-    mesh.name = 'meshy-drawer-bed';
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.userData.meshyShared = true;
-    root.add(mesh);
+export function makeBed(scene: Scene): TransformNode {
+  const root = group('bed', scene);
+  for (const resource of texturedMeshyParts(scene, MODEL_DATA)) {
+    const mesh = meshyMesh(resource, 'meshy-drawer-bed', root);
+    mesh.position.fromArray(resource.part.pivot as number[]);
   }
   return root;
 }

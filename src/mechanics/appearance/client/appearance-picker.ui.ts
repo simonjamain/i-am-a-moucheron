@@ -5,16 +5,18 @@ import {
   characterLoaded,
   CHARACTER_HEIGHT,
 } from './character.view.ts';
-import type * as THREE from 'three/webgpu';
-import {
-  fullscreenMaterial,
-  fullscreenScene,
-  targetUv,
-  tsl,
-  withoutToneMapping,
-} from '../../../engine/render/gpu-passes.ts';
+import type { Engine } from '@babylonjs/core/Engines/engine.js';
+import { Constants } from '@babylonjs/core/Engines/constants.js';
+import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+import { Viewport } from '@babylonjs/core/Maths/math.viewport.js';
+import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AppearanceId } from '../appearance.rules.ts';
-import type { Three } from '../../../common/types.ts';
+import { facingPlane } from '../../../engine/render/geometry.ts';
+import { linearColor } from '../../../engine/render/materials.ts';
+import { createOverlayScene } from '../../../engine/render/renderer.ts';
+import { glslMaterial } from '../../../engine/render/shader-materials.ts';
 
 /** The home screen elements the selector drives. */
 export interface AppearancePickerOptions {
@@ -33,12 +35,11 @@ type Character = ReturnType<typeof createCharacter>;
 // (and ←/→ while the selector has focus). Models load on demand (the chosen one
 // here, other players' ones in game).
 //
-// Drawing: after each game frame, draw() renders the turntable with the game
-// renderer straight into the game canvas, scissored to the selector's screen
-// rectangle; the page leaves that rectangle see-through (the panel colour is a
-// box-shadow around it, and the side shade gets a matching mask hole). No second
-// WebGL context and no pixel read-back: in Chrome either one left the game
-// several times slower for the rest of the session.
+// Drawing: after each game frame, draw() renders the turntable's own scene straight into
+// the game canvas, in the selector's screen rectangle (its camera's viewport); the page
+// leaves that rectangle see-through (the panel colour is a box-shadow around it, and the
+// side shade gets a matching mask hole). No second WebGL context and no pixel read-back:
+// in Chrome either one left the game several times slower for the rest of the session.
 // What the page paints over the game image around the selector, redrawn behind
 // the model so the selector has no frame of its own: the side shade (#shade,
 // linear-gradient(90deg, #0b211fee, transparent 85%)) then the panel colour
@@ -53,7 +54,7 @@ export const SIDE_SHADE = Object.freeze({
 const rgb = (colour: readonly number[]) => colour.map((channel) => channel / 255);
 const BAND = { top: 22, bottom: 4 }; // px taken by the title row, and the margin below
 export function createAppearancePicker(
-  THREE: Three,
+  engine: Engine,
   { root, label, prev, next, shade, initial, onChange }: AppearancePickerOptions,
 ) {
   let value = appearanceId(initial),
@@ -62,66 +63,58 @@ export function createAppearancePicker(
     active = true,
     hole = '',
     yaw = -0.35;
-  const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#f6f1dc', '#20332f', 2.2));
-  const key = new THREE.DirectionalLight('#fff4dc', 2.4);
-  key.position.set(1.5, 3, 4);
-  scene.add(key);
-  const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
-  // Panel colour and side shade over the game image (display colours, premultiplied): the
-  // output goes through the renderer's own sRGB encoding, so the values are decoded first.
-  const { uniform, vec4, float, screenCoordinate, sRGBTransferEOTF } = tsl(THREE);
-  const panel = uniform(new THREE.Vector4(...rgb(PANEL_TINT.color), PANEL_TINT.alpha)),
-    shade_ = uniform(new THREE.Vector4(...rgb(SIDE_SHADE.color), SIDE_SHADE.alpha)),
-    viewWidth = uniform(1);
-  const shadeAlpha = shade_.a.mul(
-    float(1)
-      .sub(screenCoordinate.x.div(viewWidth.mul(SIDE_SHADE.end)))
-      .clamp(0, 1),
-  );
-  const premultipliedColour = panel.rgb
-    .mul(panel.a)
-    .add(float(1).sub(panel.a).mul(shadeAlpha).mul(shade_.rgb));
-  const transmittance = float(1).sub(panel.a).mul(float(1).sub(shadeAlpha));
-  const tintMaterial = fullscreenMaterial(
-    THREE,
-    vec4(sRGBTransferEOTF(premultipliedColour), float(1).sub(transmittance)),
-  );
-  tintMaterial.blending = THREE.CustomBlending;
-  tintMaterial.blendSrc = THREE.OneFactor;
-  tintMaterial.blendDst = THREE.OneMinusSrcAlphaFactor;
-  tintMaterial.premultipliedAlpha = true;
-  const { scene: tint, camera: flat } = fullscreenScene(THREE, tintMaterial);
-  // The turntable is drawn off screen, then composited with its own tone mapping: the frame
-  // under it is already tone-mapped, and the renderer's tone mapping would run over all of it.
-  const { texture, toneMapping } = tsl(THREE);
-  const exposure = uniform(1);
-  const figure = texture(new THREE.Texture());
-  const sample = figure.sample(targetUv(THREE));
-  const figureMaterial = fullscreenMaterial(
-    THREE,
-    vec4(
-      toneMapping(
-        THREE.ACESFilmicToneMapping,
-        exposure,
-        sample.rgb.div(sample.a.max(0.0001)),
-      ).rgb.mul(sample.a),
-      sample.a,
-    ),
-  );
-  figureMaterial.blending = THREE.CustomBlending;
-  figureMaterial.blendSrc = THREE.OneFactor;
-  figureMaterial.blendDst = THREE.OneMinusSrcAlphaFactor;
-  figureMaterial.premultipliedAlpha = true;
-  const { scene: figureScene } = fullscreenScene(THREE, figureMaterial);
-  let figureTarget: THREE.RenderTarget | null = null;
-  const clearColor = new THREE.Color();
+  // The figure's materials tone-map their own colours: the frame under it is finished.
+  const scene = createOverlayScene(engine, { toneMapped: true });
+  const sky = new HemisphericLight('appearance-sky', new Vector3(0, 1, 0), scene);
+  sky.diffuse = linearColor('#f6f1dc');
+  sky.groundColor = linearColor('#20332f');
+  sky.intensity = 2.2 / Math.PI;
+  const key = new DirectionalLight('appearance-key', new Vector3(-1.5, -3, -4), scene);
+  key.diffuse = linearColor('#fff4dc');
+  key.intensity = 2.4;
+  const camera = new TargetCamera('appearance-camera', Vector3.Zero(), scene);
+  camera.fov = (26 * Math.PI) / 180;
+  camera.minZ = 0.1;
+  camera.maxZ = 20;
+  // Panel colour and side shade over the game image: "over" blends of display colours,
+  // premultiplied, drawn first across the whole rectangle.
+  const tint = facingPlane('appearance-tint', scene, 2, 2);
+  const tintMaterial = glslMaterial(scene, 'appearance-tint', {
+    vertex: `precision highp float;
+attribute vec3 position;
+void main(void) {
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`,
+    fragment: `precision highp float;
+uniform vec4 panel;
+uniform vec4 shade;
+uniform float viewWidth;
+void main(void) {
+  float shadeAlpha = shade.a * clamp(1.0 - gl_FragCoord.x / (viewWidth * ${SIDE_SHADE.end.toFixed(2)}), 0.0, 1.0);
+  vec3 colour = panel.rgb * panel.a + (1.0 - panel.a) * shadeAlpha * shade.rgb;
+  float transmittance = (1.0 - panel.a) * (1.0 - shadeAlpha);
+  gl_FragColor = vec4(colour, 1.0 - transmittance);
+}`,
+    attributes: ['position'],
+    uniforms: ['panel', 'shade', 'viewWidth'],
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    doubleSided: true,
+  });
+  tintMaterial.alphaMode = Constants.ALPHA_PREMULTIPLIED;
+  tintMaterial.setVector4('panel', new Vector4(...rgb(PANEL_TINT.color), PANEL_TINT.alpha));
+  tintMaterial.setVector4('shade', new Vector4(...rgb(SIDE_SHADE.color), SIDE_SHADE.alpha));
+  tint.material = tintMaterial;
+  tint.alwaysSelectAsActiveMesh = true;
+  // Under the figure, whatever their distances.
+  tint.renderingGroupId = 0;
   const nameOf = (id: AppearanceId) => APPEARANCES.find((appearance) => appearance.id === id)!.name;
   function show() {
     if (shown === value || !characterLoaded(value)) return;
-    if (character) scene.remove(character.container);
-    character = createCharacter(THREE, value);
-    scene.add(character.container);
+    character?.dispose();
+    character = createCharacter(scene, value);
+    for (const mesh of character.container.getChildMeshes(false)) mesh.renderingGroupId = 1;
     shown = value;
   }
   function select(id: unknown) {
@@ -156,20 +149,18 @@ export function createAppearancePicker(
     },
     select,
     // Called once per game frame, after the frame is rendered, on the home screen.
-    draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number) {
+    draw(deltaSeconds: number) {
       if (!active) return;
-      // Software fallback renderer: an opaque selector, the name identifies the choice.
-      if (!renderer || !(renderer as { isWebGPURenderer?: boolean }).isWebGPURenderer)
-        return void root.classList.add('appearance-flat');
       show();
+      const canvas = engine.getRenderingCanvas()!;
       const box = root.getBoundingClientRect(),
-        view = renderer.domElement.getBoundingClientRect();
+        view = canvas.getBoundingClientRect();
       // Rounded outward: no unpainted sliver between the drawing and the panel.
       const x = Math.floor(box.left - view.left),
         y = Math.floor(view.bottom - box.bottom),
         width = Math.ceil(box.right - view.left) - x,
         height = Math.ceil(view.bottom - box.top) - y;
-      if (width < 1 || height < 1) return;
+      if (width < 1 || height < 1 || view.width < 1 || view.height < 1) return;
       // The shade's hole is exactly the drawn rectangle (CSS px from the top-left).
       const rect = [x + view.left, view.bottom - y - height, width, height].map(
         (size) => size + 'px',
@@ -186,57 +177,29 @@ export function createAppearancePicker(
       const band = Math.max(40, height - BAND.top - BAND.bottom),
         visible = (CHARACTER_HEIGHT * 1.08 * height) / band,
         centre = CHARACTER_HEIGHT / 2 + ((BAND.top - BAND.bottom) / 2) * (visible / height);
-      camera.aspect = width / height;
-      camera.position.set(0, centre + 0.1, visible / (2 * Math.tan(THREE.MathUtils.degToRad(13))));
-      camera.lookAt(0, centre, 0);
-      camera.updateProjectionMatrix();
+      // The viewport counts from the lower left corner, in fractions of the canvas.
+      camera.viewport = new Viewport(
+        x / view.width,
+        y / view.height,
+        width / view.width,
+        height / view.height,
+      );
+      camera.position.set(0, centre + 0.1, visible / (2 * Math.tan(camera.fov / 2)));
+      camera.setTarget(new Vector3(0, centre, 0));
+      tintMaterial.setFloat('viewWidth', engine.getRenderWidth());
       if (character) {
         yaw += Math.min(0.1, deltaSeconds || 0) * 0.45;
         character.container.rotation.y = Math.sin(yaw) * 0.6;
         character.update(deltaSeconds, {});
       }
-      const viewport = renderer.getViewport(new THREE.Vector4()),
-        target = renderer.getRenderTarget();
-      // The turntable, off screen, in the size it will have on screen.
-      const ratio = renderer.getPixelRatio(),
-        pixels = [Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio))];
-      if (!figureTarget || figureTarget.width !== pixels[0] || figureTarget.height !== pixels[1]) {
-        figureTarget?.dispose();
-        figureTarget = new THREE.RenderTarget(pixels[0], pixels[1], { samples: 4 });
-        figure.value = figureTarget.texture;
-      }
-      const clearAlpha = renderer.getClearAlpha();
-      renderer.getClearColor(clearColor);
-      renderer.setClearColor(0x000000, 0);
-      renderer.setRenderTarget(figureTarget);
-      renderer.clear();
-      renderer.render(scene, camera);
-      renderer.setClearColor(clearColor, clearAlpha);
-      renderer.setRenderTarget(null);
-      // WebGPU viewport and scissor rectangles count from the upper left corner.
-      const top = view.height - y - height;
-      renderer.setViewport(x, top, width, height);
-      renderer.setScissor(x, top, width, height);
-      renderer.setScissorTest(true);
-      const autoClear = renderer.autoClear;
-      renderer.autoClear = false;
-      viewWidth.value = renderer.domElement.width;
-      // Shade and panel colour over this frame's game image.
-      exposure.value = renderer.toneMappingExposure;
-      withoutToneMapping(THREE, renderer, () => {
-        renderer.render(tint, flat);
-        renderer.render(figureScene, flat);
-      });
-      renderer.autoClear = autoClear;
-      renderer.setScissorTest(false);
-      renderer.setViewport(viewport);
-      renderer.setRenderTarget(target);
+      scene.activeCamera = camera;
+      scene.render();
     },
     // Joined: stop drawing. Shared geometry, materials and textures stay alive.
     stop() {
       active = false;
       shade?.classList.remove('appearance-hole');
-      if (character) scene.remove(character.container);
+      character?.dispose();
       character = null;
     },
   };

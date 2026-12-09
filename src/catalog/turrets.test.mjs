@@ -88,7 +88,7 @@ const command = (req) =>
   game.command('SENTRY', joined.id, 'ground-defense', {
     epoch: room.base.epoch,
     ...req,
-  });
+  })?.reply ?? game.snapshot(room);
 let snap = command({ action: 'build', kind: 'sentry', a: [0, 0], request: 'sentry:first' });
 assert.equal(snap.dollars, 20 - SENTRY.cost);
 assert.equal(snap.groundDefense.structures.length, 1);

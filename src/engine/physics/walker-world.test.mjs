@@ -1,17 +1,16 @@
-// Walking through the room with Rapier's character controller (src/engine/physics/walker-world.ts):
+// Walking through the room with the character mover (src/engine/physics/walker-world.ts):
 // steps are climbed, walls slide, ledges are walked off, ceilings stop a jump, and the spawn
 // at floor level is lifted onto the surface.
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
 import { ACTOR_UNIT as U } from '../../common/scale.ts';
 import { stepWalker } from '../../mechanics/base/sortie.rules.ts';
 import { jumpWalker } from '../../mechanics/walking/walker-fall.rules.ts';
 import { OFFICE_FRAME } from '../../mechanics/base/base.rules.ts';
 import { walkerWorld } from '../../../scripts/walker-harness.mjs';
+import { boundsOf } from './oriented-collider.ts';
 
 const frame = OFFICE_FRAME;
-const box = (x0, y0, z0, x1, y1, z1) =>
-  new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
+const box = boundsOf;
 // Arena units (x right, z mirrored) <-> the world, as the frame does.
 const at = (x, z, y = 0.05 * U) => ({
   x,

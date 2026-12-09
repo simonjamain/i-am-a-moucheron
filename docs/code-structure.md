@@ -11,7 +11,7 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
 
 | Dossier           | Contenu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/engine/`     | Rien de spécifique au jeu : `ecs/` (noyau sur bitECS), `physics/` (monde Rapier, requêtes, collisions), `net/` (protocole UDP, codecs de mouvements et de snapshots, horloge, interpolation), `render/` (renderer WebGPU, matériaux, rigs Meshy), `audio/` (bibliothèque Web Audio), `vector.ts` (opérations sur les vecteurs en tableaux), `clamp.ts`.                                                                                                                                                                                                                                                                                                                                                             |
+| `src/engine/`     | Rien de spécifique au jeu : `ecs/` (noyau sur bitECS), `physics/` (monde Havok, requêtes, collisions), `net/` (protocole UDP, codecs de mouvements et de snapshots, horloge, interpolation), `render/` (moteur Babylon, matériaux, rigs Meshy), `audio/` (bibliothèque Web Audio), `vector.ts` (opérations sur les vecteurs en tableaux), `clamp.ts`.                                                                                                                                                                                                                                                                                                                                                               |
 | `src/common/`     | Utilisé par plusieurs mécaniques : échelle et unités, équilibrage, types partagés ; `server/`, le dossier d'une salle.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `src/elements/`   | Les objets du jeu par catégorie, un dossier par élément : sa recette, son modèle 3D, ses données générées. Aujourd'hui, chaque engin : sa recette (`src/elements/vehicles/<engin>/<engin>.recipe.ts`), que `VEHICLES` assemble, son modèle (`client/<engin>.view.ts`, que `vehicle-models.ts` assemble) et ses données Meshy (`<engin>.data.ts`) ; chaque défense (`src/elements/defenses/<défense>/`) : sa recette, sa vue et ses données, ses règles propres (bouche du flak lourd, géométrie du canon antichar, briques de la barricade) ; chaque espèce d'insecte : sa recette (`src/elements/creatures/<espèce>/<espèce>.recipe.ts`), que `SPECIES_RECIPES` assemble, sa vue et ses données Meshy (`client/`). |
 | `src/mechanics/`  | Une mécanique par dossier (`flight`, `seating`, `machine-gun`, `builder`, `swarm`, `waves`, `bank`, `shop`, `sound`…), avec ses parties `client/` et `server/` : [règles](#mécaniques-et-éléments).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -46,7 +46,7 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
   `src/app/client/client-schedule.ts` (`createClientSchedule`) ceux d'une image.
 - **Commandes** : les commandes qu'un joueur envoie à sa salle sont la table `COMMANDS`
   (`src/app/server/commands.ts`), un gestionnaire par chemin ; il répond tout de suite en
-  renvoyant `{ reply }`, sinon l'état de la salle suit sa réponse ([état poussé](udp-server.md#état-poussé)).
+  renvoyant `{ reply }`, sinon l'état de la salle suit sa réponse ([commandes](networking.md#commandes)).
 - **Tests** : `<module>.test.mjs` à côté du module testé, trouvé par `node --test`.
 - **Une petite mécanique** peut tenir dans un seul fichier : pas de découpage par principe.
 
@@ -67,24 +67,24 @@ jeu qui les assemblent ([règles](#mécaniques-et-éléments)), sur le modèle [
 - Le nom d'un fichier dit de quoi il parle, son suffixe quel rôle il joue ; `client/` et
   `server/` disent où il tourne :
 
-| Suffixe          | Contient                                                                                  | Importe                   |
-| ---------------- | ----------------------------------------------------------------------------------------- | ------------------------- |
-| `.components.ts` | Les composants d'une mécanique (`defineComponent`, `Refs`) et leurs types, sans logique.  | `engine/ecs`              |
-| `.system.ts`     | Un seul système, nommé par ce qu'il fait (`<action>.system.ts`).                          | composants, règles        |
-| `.rules.ts`      | Des calculs purs, sans monde ECS (dégâts, braquage, coût).                                | règles                    |
-| `.recipe.ts`     | La recette d'un élément : ses composants et leurs réglages, sans logique.                 | composants                |
-| `.commands.ts`   | Ce qu'un joueur demande au serveur pour cette mécanique.                                  | composants, règles        |
-| `.input.ts`      | Les touches que la mécanique lit (client).                                                | composants, règles        |
-| `.view.ts`       | Le rendu (client) : modèle 3D et sa mise à jour depuis les composants.                    | composants, règles, Three |
-| `.hud.ts`        | Sa part du HUD : ligne d'aide, ligne du panneau, munitions près du réticule.              | composants, règles        |
-| `.ui.ts`         | Une interface DOM qui ne lit pas encore le monde ECS (banque, boutique, papiers).         | tout sauf `app/`          |
-| `.physics.ts`    | Un corps Rapier et son pas (engin, décor, arène).                                         | composants, règles        |
-| `.entities.ts`   | Les entités d'une mécanique dans le monde ECS d'une salle : création, recherche, retrait. | composants, règles        |
-| `.frame.ts`      | Son pas par image côté client, en dehors des systèmes ECS (à transformer en systèmes).    | tout sauf `app/`          |
-| `.sound.ts`      | Sons synthétisés et leur pilotage (client).                                               | composants, règles        |
-| `.worker.ts`     | Le code d'un Web Worker.                                                                  | règles                    |
-| `.data.ts`       | Données générées (modèles Meshy, mesures), jamais éditées à la main.                      | rien                      |
-| `.test.mjs`      | Le test du fichier d'à côté.                                                              |                           |
+| Suffixe          | Contient                                                                                  | Importe                     |
+| ---------------- | ----------------------------------------------------------------------------------------- | --------------------------- |
+| `.components.ts` | Les composants d'une mécanique (`defineComponent`, `Refs`) et leurs types, sans logique.  | `engine/ecs`                |
+| `.system.ts`     | Un seul système, nommé par ce qu'il fait (`<action>.system.ts`).                          | composants, règles          |
+| `.rules.ts`      | Des calculs purs, sans monde ECS (dégâts, braquage, coût).                                | règles                      |
+| `.recipe.ts`     | La recette d'un élément : ses composants et leurs réglages, sans logique.                 | composants                  |
+| `.commands.ts`   | Ce qu'un joueur demande au serveur pour cette mécanique.                                  | composants, règles          |
+| `.input.ts`      | Les touches que la mécanique lit (client).                                                | composants, règles          |
+| `.view.ts`       | Le rendu (client) : modèle 3D et sa mise à jour depuis les composants.                    | composants, règles, Babylon |
+| `.hud.ts`        | Sa part du HUD : ligne d'aide, ligne du panneau, munitions près du réticule.              | composants, règles          |
+| `.ui.ts`         | Une interface DOM qui ne lit pas encore le monde ECS (banque, boutique, papiers).         | tout sauf `app/`            |
+| `.physics.ts`    | Un corps Havok et son pas (engin, décor, arène).                                          | composants, règles          |
+| `.entities.ts`   | Les entités d'une mécanique dans le monde ECS d'une salle : création, recherche, retrait. | composants, règles          |
+| `.frame.ts`      | Son pas par image côté client, en dehors des systèmes ECS (à transformer en systèmes).    | tout sauf `app/`            |
+| `.sound.ts`      | Sons synthétisés et leur pilotage (client).                                               | composants, règles          |
+| `.worker.ts`     | Le code d'un Web Worker.                                                                  | règles                      |
+| `.data.ts`       | Données générées (modèles Meshy, mesures), jamais éditées à la main.                      | rien                        |
+| `.test.mjs`      | Le test du fichier d'à côté.                                                              |                             |
 
 `npm run check:structure` (dans `npm run check`) vérifie les suffixes dans les mécaniques et dans
 `src/elements/`, qu'une mécanique n'importe aucun élément (ses tests le peuvent, pour éprouver
@@ -136,5 +136,5 @@ serveur et retour.
 | Serveur              | Règles partagées : salles, vagues, sièges, argent, achats, contrats, stocks, dégâts appliqués, réapparition. Il simule aussi les insectes au sol, les tourelles automatiques, les engins sans pilote et les PNJ sans hôte. |
 | Aucun anti-triche    | Voir [confiance envers les clients](trust-model.md).                                                                                                                                                                       |
 
-Détails : [autorité et corps partagés](walking-network.md), [transport](udp-server.md).
+Détails : [autorité et corps partagés](walking-network.md), [réseau](networking.md).
 Le serveur n'a ni base de données ni accès disque en jeu.

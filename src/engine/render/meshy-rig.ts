@@ -1,7 +1,8 @@
-import { texturedMeshyParts } from './meshy-texture.ts';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { meshyMesh, texturedMeshyParts } from './meshy-texture.ts';
 import type { MeshyPartData, MeshyTexturedData } from './meshy-texture.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
 
 /** A pivot of `data.rig`, placed in its parent's frame ('body' is the root). */
 export interface MeshyRigNode {
@@ -21,52 +22,33 @@ export interface MeshyRigData extends MeshyTexturedData {
   parts: readonly (MeshyPartData & { part: string })[];
 }
 export interface MeshyRig {
-  root: THREE.Group;
-  nodes: Record<string, THREE.Group>;
-  anchors: Record<string, THREE.Object3D[]>;
+  root: TransformNode;
+  nodes: Record<string, TransformNode>;
+  anchors: Record<string, TransformNode[]>;
 }
 
 // Articulated Meshy vehicles (scripts/import-meshy-vehicle.py): every node of
-// `data.rig` is a pivot group placed in its parent's frame, with its rest
+// `data.rig` is a pivot node placed in its parent's frame, with its rest
 // rotation (guns are stored aligned on -Z, as aimGun expects). Geometry,
 // material and atlas are shared by all instances; pivots belong to each one.
-export function buildMeshyRig(THREE: Three, data: MeshyRigData, prefix: string): MeshyRig {
-  const root = new THREE.Group();
-  const nodes: Record<string, THREE.Group> = { body: root };
+export function buildMeshyRig(scene: Scene, data: MeshyRigData, prefix: string): MeshyRig {
+  const root = new TransformNode(prefix, scene);
+  const nodes: Record<string, TransformNode> = { body: root };
   for (const node of data.rig) {
-    const group = new THREE.Group();
-    group.name = `${prefix}-${node.name}-pivot`;
-    group.position.fromArray(node.position);
-    // Leave identity rests untouched (their Euler would read -0 after a round trip).
-    if (node.quaternion[3] !== 1) group.quaternion.fromArray(node.quaternion);
-    nodes[node.name] = group;
+    const pivot = new TransformNode(`${prefix}-${node.name}-pivot`, scene);
+    pivot.position.fromArray(node.position as number[]);
+    pivot.rotationQuaternion = Quaternion.FromArray(node.quaternion as number[]);
+    nodes[node.name] = pivot;
   }
-  for (const node of data.rig) nodes[node.parent].add(nodes[node.name]);
-  for (const { part, geometry, material } of texturedMeshyParts(THREE, data)) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = `meshy-${prefix}-${part.part}`;
-    mesh.userData.meshyShared = true;
-    mesh.castShadow = mesh.receiveShadow = true;
-    nodes[part.part].add(mesh);
-  }
-  const anchors: Record<string, THREE.Object3D[]> = {};
+  for (const node of data.rig) nodes[node.name].parent = nodes[node.parent];
+  for (const resource of texturedMeshyParts(scene, data))
+    meshyMesh(resource, `meshy-${prefix}-${resource.part.part}`, nodes[resource.part.part]);
+  const anchors: Record<string, TransformNode[]> = {};
   for (const anchor of data.anchors) {
-    const point = new THREE.Object3D();
-    point.name = `${prefix}-${anchor.name}`;
-    point.position.fromArray(anchor.at);
-    nodes[anchor.node].add(point);
+    const point = new TransformNode(`${prefix}-${anchor.name}`, scene);
+    point.position.fromArray(anchor.at as number[]);
+    point.parent = nodes[anchor.node];
     (anchors[anchor.name] ??= []).push(point);
   }
   return { root, nodes, anchors };
-}
-
-// Gunner mount for aimGun: yaw node with its elevation node and muzzle.
-export function gunMount<M extends THREE.Object3D>(
-  mount: M,
-  pitch: THREE.Object3D,
-  muzzle: THREE.Object3D,
-  coaxMuzzle: THREE.Object3D = muzzle,
-): M {
-  mount.userData = { ...mount.userData, pitch, muzzle, coaxMuzzle };
-  return mount;
 }

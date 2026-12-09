@@ -1,58 +1,51 @@
 import { MODEL_DATA } from '../castor.data.ts';
-import { texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { meshyMesh, texturedMeshyParts } from '../../../../engine/render/meshy-texture.ts';
+import { gunMount } from '../../../../engine/render/gun-mount.ts';
+import { group } from '../../../../engine/render/scene-nodes.ts';
 
 // The remodelled Castor is one Meshy mesh whose movable pieces are separate
 // islands; scripts/import-meshy-castor.py stores each piece around its pivot.
 // Geometry, material and atlas are shared between Castors; pivots are per vehicle.
-function piece(THREE: Three, name: string): { mesh: THREE.Mesh; pivot: readonly number[] } {
-  const found = texturedMeshyParts(THREE, MODEL_DATA).find(({ part }) => part.part === name);
+function piece(scene: Scene, name: string, parent: TransformNode): readonly number[] {
+  const found = texturedMeshyParts(scene, MODEL_DATA).find(({ part }) => part.part === name);
   if (!found) throw Error('Missing Castor piece ' + name);
-  const mesh = new THREE.Mesh(found.geometry, found.material);
-  mesh.name = 'meshy-castor-' + name;
-  mesh.userData.meshyShared = true;
-  mesh.castShadow = mesh.receiveShadow = true;
-  return { mesh, pivot: found.part.pivot };
+  meshyMesh(found, 'meshy-castor-' + name, parent);
+  return found.part.pivot;
 }
 
 function pivotGroup(
-  THREE: Three,
-  parent: THREE.Object3D,
+  scene: Scene,
+  parent: TransformNode,
   name: string,
   origin: readonly number[] = [0, 0, 0],
-): { group: THREE.Group; pivot: readonly number[] } {
-  const { mesh, pivot } = piece(THREE, name);
-  const group = new THREE.Group();
-  group.position.set(pivot[0] - origin[0], pivot[1] - origin[1], pivot[2] - origin[2]);
-  group.add(mesh);
-  parent.add(group);
-  return { group, pivot };
+): { node: TransformNode; pivot: readonly number[] } {
+  const node = group('castor-' + name, scene, parent);
+  const pivot = piece(scene, name, node);
+  node.position.set(pivot[0] - origin[0], pivot[1] - origin[1], pivot[2] - origin[2]);
+  return { node, pivot };
 }
 
 export const CASTOR_WHEEL_COUNT = 6;
 
-export function makeCastorModel(THREE: Three, scene: THREE.Object3D): THREE.Group {
-  const model = new THREE.Group();
-  model.add(piece(THREE, 'body').mesh);
-  const wheels: THREE.Group[] = [];
+export function makeCastorModel(scene: Scene): TransformNode {
+  const model = group('castor', scene);
+  piece(scene, 'body', model);
+  const wheels: TransformNode[] = [];
   for (let wheelIndex = 0; wheelIndex < CASTOR_WHEEL_COUNT; wheelIndex++)
-    wheels.push(pivotGroup(THREE, model, 'wheel' + wheelIndex).group);
-  const { group: turret, pivot: yawPivot } = pivotGroup(THREE, model, 'turret');
-  const { group: pitch } = pivotGroup(THREE, turret, 'gun', yawPivot);
-  const muzzle = new THREE.Object3D();
+    wheels.push(pivotGroup(scene, model, 'wheel' + wheelIndex).node);
+  const { node: turret, pivot: yawPivot } = pivotGroup(scene, model, 'turret');
+  const { node: pitch } = pivotGroup(scene, turret, 'gun', yawPivot);
+  const muzzle = group('castor-muzzle', scene, pitch);
   muzzle.position.fromArray(MODEL_DATA.muzzle);
-  pitch.add(muzzle);
-  turret.userData = { pitch, muzzle, coaxMuzzle: muzzle };
-  model.userData = {
-    preserveTexture: true,
+  gunMount(turret, pitch, muzzle);
+  model.metadata = {
     wheels,
     turrets: [turret],
     pilotMuzzles: [muzzle],
     muzzles: [muzzle],
-    prop: new THREE.Object3D(),
-    wing: new THREE.Object3D(),
+    props: [],
   };
-  scene.add(model);
   return model;
 }

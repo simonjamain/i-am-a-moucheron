@@ -16,12 +16,12 @@ import type { Life } from '../../mechanics/player/client/life.frame.ts';
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
 import type { Arena } from '../../mechanics/walking/walk-arena.components.ts';
 import type { AircraftFire } from '../../mechanics/machine-gun/aircraft-fire.rules.ts';
-import type { CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
+import type { CombatEffects } from '../../mechanics/heavy-gun/client/combat-effects.view.ts';
 import type { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';
 import type { GroundMotionTrack } from '../../mechanics/ground-walk/ground-motion.rules.ts';
-import type { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
+import type { HitEffects } from '../../mechanics/insect-hits/hit-effects.view.ts';
 import type { InsectStatus } from '../../mechanics/insect-hits/insect-status.view.ts';
 import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
 import type { UpgradeUI } from '../../mechanics/auto-turret/client/upgrade.ui.ts';
@@ -38,12 +38,15 @@ import type { CrashEffects } from '../../mechanics/durability/crash-effects.view
 import type { WaveCouncilUI } from '../../mechanics/waves/client/wave-council.ui.ts';
 import type { LabUI } from './lab-ui.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
-import { UdpClient } from '../../engine/net/udp-client.ts';
+import type { GameConnection } from '../../engine/net/game-connection.ts';
 import { FLAK } from '../../common/scale.ts';
 import { INSECT_SCALE } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { orientationOf } from '../../engine/render/scene-nodes.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { insectScale } from '../../mechanics/insect-hits/insect-status.view.ts';
 import { mannedGun } from '../../mechanics/manned-gun/manned-gun.rules.ts';
@@ -62,7 +65,7 @@ export interface SnapshotAcceptContext {
   readonly bedUI: BedUI<RoomSnapshot>;
   readonly bloodEffects: BloodEffects;
   boardingOpen: boolean;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly clearControls: () => void;
   clockOffset: number;
   readonly combatEffects: CombatEffects;
@@ -96,21 +99,21 @@ export interface SnapshotAcceptContext {
   readonly hitEffects: HitEffects;
   id: string;
   readonly insectStatus: InsectStatus;
-  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  readonly insects: Map<number, TransformNode>;
   readonly labUI: LabUI;
   lastSnap: number;
   lastWave: number;
   localEnemyDamage: Map<number, number>;
   localKills: Set<number>;
   readonly localPlayer: LocalPlayer;
-  me: THREE.Object3D;
+  me: TransformNode;
   readonly motionTracks: Map<string, MotionTrack>;
   readonly networkStatus: () => void;
   readonly notify: (message: string, seconds?: number) => void;
-  readonly omega: THREE.Vector3;
+  readonly omega: Vector3;
   paperContext: string;
   paperSuppressed: boolean;
-  peerMotion: UdpClient | null;
+  peerMotion: GameConnection | null;
   readonly purchaseUI: PurchaseUI;
   readonly rapidImpacts: object[];
   readonly reconcileEquipment: EconomyFrame['reconcileEquipment'];
@@ -120,7 +123,6 @@ export interface SnapshotAcceptContext {
   readonly resetMouseAim: () => void;
   readonly respawn: () => void;
   readonly rewardQueue: RewardQueue;
-  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   readonly sentryShotVisual: CombatFrame['sentryShotVisual'];
   readonly serverClock: ServerClock;
   snap: RoomSnapshot | null;
@@ -130,7 +132,7 @@ export interface SnapshotAcceptContext {
   soulBody: { x: number; z: number; vx: number; vz: number; face: number } | null;
   soulEventSeen: number;
   readonly sound: GameSound;
-  readonly spawnPos: THREE.Vector3;
+  readonly spawnPos: Vector3;
   spectating: boolean;
   readonly stationLabel: Boarding['stationLabel'];
   stations: EquipmentStation[];
@@ -141,7 +143,7 @@ export interface SnapshotAcceptContext {
   };
   readonly updateCountdown: () => void;
   readonly upgradeUI: UpgradeUI;
-  readonly velocity: THREE.Vector3;
+  readonly velocity: Vector3;
   readonly vipUI: VipPassUI;
   readonly waveCouncil: WaveCouncilUI;
   readonly track: (peer: string) => MotionTrack;
@@ -180,10 +182,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
     if (previous && previous.base?.epoch !== snapshot.base?.epoch) {
       ctx.gunSalvos.clear();
       ctx.clearControls();
-      for (const trail of ctx.trails) {
-        ctx.scene.remove(trail.tracer);
-        trail.tracer.userData.dispose();
-      }
+      for (const trail of ctx.trails) trail.tracer.metadata.dispose();
       ctx.trails.length = 0;
       ctx.rapidImpacts.length = 0;
       ctx.aircraftFire.invalidate();
@@ -222,14 +221,14 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
     if (self?.life === 'dead') {
       ctx.localPlayer.respawnAt = 1;
       ctx.localPlayer.hp = self.health ?? 100;
-      ctx.me.visible = false;
+      ctx.me.setEnabled(false);
       ctx.deathPending = false;
       ctx.localPlayer.vehicle = null;
       ctx.localPlayer.seat = null;
       ctx.localPlayer.turret = -1;
       ctx.localPlayer.onFoot = true;
     } else if (wasDead && !ctx.deathPending) {
-      ctx.spawnPos.fromArray(self?.state.p || ctx.spawnPos.toArray());
+      if (self?.state.p) ctx.spawnPos.fromArray(self.state.p);
       ctx.respawn();
     }
     ctx.rewardQueue.observe(
@@ -278,10 +277,10 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
           previousVehicle !== ctx.localPlayer.vehicle.id ||
           previousSeat !== ctx.localPlayer.seat
         ) {
-          ctx.me.visible = false;
+          ctx.me.setEnabled(false);
           ctx.me = ctx.fleet.model(ctx.localPlayer.vehicle);
           ctx.me.position.fromArray(ctx.localPlayer.vehicle.state.p);
-          ctx.me.quaternion.fromArray(ctx.localPlayer.vehicle.state.q);
+          orientationOf(ctx.me).copyFrom(Quaternion.FromArray(ctx.localPlayer.vehicle.state.q));
           ctx.velocity.fromArray(ctx.localPlayer.vehicle.state.v);
           ctx.omega.set(0, 0, 0);
           ctx.localPlayer.hp = ctx.localPlayer.vehicle.state.hp;
@@ -356,8 +355,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
           Date.now() + ctx.clockOffset,
           ctx.solids(),
         );
-      if (effect.kind === 'piercing')
-        ctx.hitEffects.burst(new THREE.Vector3().fromArray(effect.p), ctx.camera);
+      if (effect.kind === 'piercing') ctx.hitEffects.burst(Vector3.FromArray(effect.p));
       // Issue #108: Castor auto-turret shots are visible to everyone, from the
       // model's real muzzle: tracer, flash and recoil.
       if (
@@ -376,7 +374,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       }
       if (effect.kind === 'blast') {
         ctx.combatEffects.blast(
-          new THREE.Vector3().fromArray(effect.p),
+          Vector3.FromArray(effect.p),
           effect.radius || MAP.metres(FLAK.radius),
         );
         ctx.sound.play('crash', { x: effect.p[0], y: effect.p[1], z: effect.p[2] }, { ref: 20 });
@@ -469,8 +467,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.soulArena = acceptPurgatory(ctx.clientWorld, ctx.soulArena, snapshot.arena, ctx.id);
       ctx.soulArenaRevision = soulRevision;
     }
-    // The connection takes the motion indexes: its batches name pilots by them
-    // (src/engine/net/motion-wire.ts).
+    // Pilots who left are forgotten by the connection.
     ctx.peerMotion?.reconcile(snapshot.pilots);
     const active = new Set(snapshot.pilots.map((pilot) => pilot.id));
     for (const key of ctx.motionTracks.keys()) if (!active.has(key)) ctx.motionTracks.delete(key);

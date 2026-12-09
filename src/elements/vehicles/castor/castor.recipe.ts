@@ -25,7 +25,7 @@ export const CASTOR = {
   // physics, see castor.physics.ts (progressive start, issue #171).
   maxSpeed: 52,
   gear: 0.8 * ACTOR_UNIT,
-  wheels: { rig: (RAPIER, world) => new CastorRig(RAPIER, CASTOR_PHYSICS, world), turnRate: 1.1 },
+  wheels: { rig: (havok, world) => new CastorRig(havok, CASTOR_PHYSICS, world), turnRate: 1.1 },
   support: true,
   builds: 'rear',
   magazines: { pilot: { ...machineGun('pilot', 0.16, { projectile: 'castorGun' }), rounds: 500 } },

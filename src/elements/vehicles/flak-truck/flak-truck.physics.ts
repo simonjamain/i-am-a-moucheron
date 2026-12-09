@@ -1,7 +1,9 @@
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { TRAILER_LIMITS } from '../../../mechanics/vehicle/trailer.rules.ts';
 import { clamp } from '../../../engine/clamp.ts';
-import type { DynamicRayCastVehicleController, RigidBody } from '@dimforge/rapier3d-compat';
+import type { RigidBody } from '../../../engine/physics/rigid-world.ts';
+import { RaycastVehicle } from '../../../engine/physics/raycast-vehicle.ts';
+import type { Havok } from '../../../engine/physics/havok.ts';
 import {
   drawColliders,
   drawWheels,
@@ -16,18 +18,19 @@ import {
   GRAVITY,
   MODEL_UNIT,
   PhysicsWorld,
+  toPhysics,
+  toWorld,
+  type Solid,
+} from '../../../engine/physics/physics-world.ts';
+import {
   axisRotation,
   composeRotations,
   inverseRotation,
   rotate,
-  toPhysics,
-  toWorld,
-  type Rapier,
   type Rotation,
-  type Solid,
-} from '../../../engine/physics/physics-world.ts';
+} from '../../../engine/physics/rotation.ts';
 
-// The anti-air truck on Rapier: a 6x4 tractor and its gun trailer, two rigid bodies
+// The anti-air truck on Havok: a 6x4 tractor and its gun trailer, two rigid bodies
 // joined by a ball hitch (three rotations, each with its own stop: yaw up to 100°, pitch
 // ±26°, roll ±17°). Each has its own ray-cast wheels and springs; the tractor steers on
 // its front axle (Ackermann, pivot on the rear tandem) and the trailer follows. The
@@ -80,9 +83,10 @@ export const HITCH_LIMITS = Object.freeze({
   roll: 0.3,
 });
 
-// Rapier's wheel brake is not a force: it is a friction impulse, so the deceleration of a
-// chassis is the brake value times the wheel count over its mass. Measured on the 130 kg
-// tractor: a brake value b per wheel decelerates by about 4.8·b m/s² (see test-truck-physics.mjs).
+// The wheel brake (raycast-vehicle.ts) is not a force: it is a friction impulse per step, so the
+// deceleration of a chassis is the brake value times the wheel count over its mass. Measured on
+// the 130 kg tractor: a brake value b per wheel decelerates by about 4.8·b m/s² (see
+// flak-truck.physics.test.mjs).
 const BRAKE_PER_DECEL = 1 / 4.8;
 
 export const TRUCK_PHYSICS = Object.freeze({
@@ -160,19 +164,17 @@ export class TruckRig implements DebugRig {
   physics: PhysicsWorld;
   tractor: RigidBody;
   trailer: RigidBody;
-  tractorWheels: DynamicRayCastVehicleController;
-  trailerWheels: DynamicRayCastVehicleController;
+  tractorWheels: RaycastVehicle;
+  trailerWheels: RaycastVehicle;
   steer = 0;
   /** Last state written back, to detect a teleport. */
   pose: { p: number[]; q: number[] } | null = null;
   /** Vertical speed at the previous step. */
   fallSpeed = 0;
-  /** The world has stepped since this rig was created (see CastorRig.stepped). */
-  private stepped = false;
 
-  constructor(RAPIER: Rapier, params: TruckParams = TRUCK_PHYSICS, physics?: PhysicsWorld) {
+  constructor(havok: Havok, params: TruckParams = TRUCK_PHYSICS, physics?: PhysicsWorld) {
     this.params = params;
-    this.physics = physics ?? new PhysicsWorld(RAPIER);
+    this.physics = physics ?? new PhysicsWorld(havok);
     const world = this.physics.world;
     const box = (mass: number, width: number, height: number, length: number) => ({
       x: (mass * (height * height + length * length)) / 12,
@@ -180,66 +182,56 @@ export class TruckRig implements DebugRig {
       z: (mass * (width * width + height * height)) / 12,
     });
     // Tractor: hull from the model's tractor box, mass low and forward (engine).
-    this.tractor = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(0, 0.8 * MU, 0)
-        .setLinearDamping(params.linearDamping)
-        .setAngularDamping(params.angularDamping)
-        .setCanSleep(false)
-        .setAdditionalMassProperties(
-          params.tractorMass,
-          { x: 0, y: params.tractorCom * MU, z: -1.6 * MU },
-          box(params.tractorMass, 2.1 * MU, 1.6 * MU, 5.2 * MU),
-          { x: 0, y: 0, z: 0, w: 1 },
-        ),
-    );
+    this.tractor = world.createBody({
+      position: { x: 0, y: 0.8 * MU, z: 0 },
+      linearDamping: params.linearDamping,
+      angularDamping: params.angularDamping,
+      canSleep: false,
+      mass: {
+        mass: params.tractorMass,
+        centre: { x: 0, y: params.tractorCom * MU, z: -1.6 * MU },
+        inertia: box(params.tractorMass, 2.1 * MU, 1.6 * MU, 5.2 * MU),
+      },
+    });
     world.createCollider(
-      RAPIER.ColliderDesc.cuboid(1.05 * MU, 0.8 * MU, 2.58 * MU)
-        .setTranslation(0, 0.25 * MU, -1.7 * MU)
-        .setDensity(0)
-        .setFriction(0)
-        .setRestitution(0),
+      {
+        shape: { kind: 'box', half: [1.05 * MU, 0.8 * MU, 2.58 * MU] },
+        position: { x: 0, y: 0.25 * MU, z: -1.7 * MU },
+        friction: 0,
+      },
       this.tractor,
     );
     // Trailer: origin on the hitch, deck box and a low centre of mass.
-    this.trailer = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(HITCH.x, 0.8 * MU + HITCH.y, HITCH.z)
-        .setLinearDamping(params.linearDamping)
-        .setAngularDamping(params.angularDamping)
-        .setCanSleep(false)
-        .setAdditionalMassProperties(
-          params.trailerMass,
-          { x: 0, y: params.trailerCom * MU, z: 1.5 * MU },
-          box(params.trailerMass, 1.8 * MU, 1.2 * MU, 3.4 * MU),
-          { x: 0, y: 0, z: 0, w: 1 },
-        ),
-    );
+    this.trailer = world.createBody({
+      position: { x: HITCH.x, y: 0.8 * MU + HITCH.y, z: HITCH.z },
+      linearDamping: params.linearDamping,
+      angularDamping: params.angularDamping,
+      canSleep: false,
+      mass: {
+        mass: params.trailerMass,
+        centre: { x: 0, y: params.trailerCom * MU, z: 1.5 * MU },
+        inertia: box(params.trailerMass, 1.8 * MU, 1.2 * MU, 3.4 * MU),
+      },
+    });
     world.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.9 * MU, 0.6 * MU, 1.6 * MU)
-        .setTranslation(0, 0.3 * MU, 1.45 * MU)
-        .setDensity(0)
-        .setFriction(0)
-        .setRestitution(0),
+      {
+        shape: { kind: 'box', half: [0.9 * MU, 0.6 * MU, 1.6 * MU] },
+        position: { x: 0, y: 0.3 * MU, z: 1.45 * MU },
+        friction: 0,
+      },
       this.trailer,
     );
     // A ball hitch: the stops on each rotation are soft torques, applied in step().
-    const joint = world.createImpulseJoint(
-      RAPIER.JointData.spherical(HITCH, { x: 0, y: 0, z: 0 }),
-      this.tractor,
-      this.trailer,
-      true,
-    );
-    joint.setContactsEnabled(false);
+    world.createBallJoint(this.tractor, this.trailer, HITCH, { x: 0, y: 0, z: 0 });
     this.tractorWheels = this.addWheels(
-      world.createVehicleController(this.tractor),
+      new RaycastVehicle(world, this.tractor),
       TRACTOR_WHEELS,
       WHEEL_RADIUS,
       params.stiffness,
       params.ride,
     );
     this.trailerWheels = this.addWheels(
-      world.createVehicleController(this.trailer),
+      new RaycastVehicle(world, this.trailer),
       TRAILER_WHEELS,
       TRAILER_WHEEL_RADIUS,
       params.trailerStiffness,
@@ -248,33 +240,35 @@ export class TruckRig implements DebugRig {
   }
 
   private addWheels(
-    vehicle: DynamicRayCastVehicleController,
+    vehicle: RaycastVehicle,
     wheels: readonly Wheel[],
     radius: number,
     stiffness: number,
     ride: number,
-  ): DynamicRayCastVehicleController {
+  ): RaycastVehicle {
     const params = this.params;
     // The wheel mounts sit above the rest height by the spring's sag, so that the
     // hull rests at the model's ride height (0.8 model units above the ground).
     const lift = params.lift * MU;
     for (const wheel of wheels)
-      vehicle.addWheel(
-        { x: wheel.x, y: wheel.y + lift, z: wheel.z },
-        { x: 0, y: -1, z: 0 },
-        { x: 1, y: 0, z: 0 },
-        lift + (0.04 + ride) * MU,
-        radius,
+      Object.assign(
+        vehicle.addWheel({
+          connection: { x: wheel.x, y: wheel.y + lift, z: wheel.z },
+          direction: { x: 0, y: -1, z: 0 },
+          axle: { x: 1, y: 0, z: 0 },
+          restLength: lift + (0.04 + ride) * MU,
+          radius,
+        }),
+        {
+          stiffness,
+          compressionDamping: params.compression,
+          relaxationDamping: params.relaxation,
+          maxTravel: 0.3 * MU,
+          maxForce: 1e5,
+          frictionSlip: params.tyreGrip,
+          sideFrictionStiffness: 1,
+        },
       );
-    for (let wheelIndex = 0; wheelIndex < wheels.length; wheelIndex++) {
-      vehicle.setWheelSuspensionStiffness(wheelIndex, stiffness);
-      vehicle.setWheelSuspensionCompression(wheelIndex, this.params.compression);
-      vehicle.setWheelSuspensionRelaxation(wheelIndex, this.params.relaxation);
-      vehicle.setWheelMaxSuspensionTravel(wheelIndex, 0.3 * MU);
-      vehicle.setWheelMaxSuspensionForce(wheelIndex, 1e5);
-      vehicle.setWheelFrictionSlip(wheelIndex, this.params.tyreGrip);
-      vehicle.setWheelSideFrictionStiffness(wheelIndex, 1);
-    }
     return vehicle;
   }
 
@@ -291,9 +285,9 @@ export class TruckRig implements DebugRig {
 
   /** Debug view (physics-debug.ts): the tractor and the trailer with their wheels' springs. */
   debugDraw(sink: DebugSink): void {
-    drawColliders(this.physics.world, [this.tractor, this.trailer], sink);
-    drawWheels(this.tractorWheels, this.tractor, sink, this.tractor.mass() * GRAVITY);
-    drawWheels(this.trailerWheels, this.trailer, sink, this.trailer.mass() * GRAVITY);
+    drawColliders([this.tractor, this.trailer], sink);
+    drawWheels(this.tractorWheels, sink, this.tractor.mass() * GRAVITY);
+    drawWheels(this.trailerWheels, sink, this.trailer.mass() * GRAVITY);
   }
 
   adopt(state: TruckState): void {
@@ -316,20 +310,20 @@ export class TruckRig implements DebugRig {
       pitch = Math.max(-HITCH_LIMITS.pitch, Math.min(HITCH_LIMITS.pitch, state.trailerPitch || 0)),
       velocity = { x: toPhysics(state.v[0]), y: toPhysics(state.v[1]), z: toPhysics(state.v[2]) },
       hinge = rotate(orientation, HITCH);
-    this.tractor.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
-    this.tractor.setRotation(orientation, true);
-    this.tractor.setLinvel(velocity, true);
-    this.tractor.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    this.trailer.setTranslation(
-      { x: position[0] + hinge.x, y: position[1] + hinge.y, z: position[2] + hinge.z },
-      true,
-    );
+    this.tractor.setPosition({ x: position[0], y: position[1], z: position[2] });
+    this.tractor.setRotation(orientation);
+    this.tractor.setLinearVelocity(velocity);
+    this.tractor.setAngularVelocity({ x: 0, y: 0, z: 0 });
+    this.trailer.setPosition({
+      x: position[0] + hinge.x,
+      y: position[1] + hinge.y,
+      z: position[2] + hinge.z,
+    });
     this.trailer.setRotation(
       composeRotations(composeRotations(orientation, yawRotation(yaw)), pitchRotation(pitch)),
-      true,
     );
-    this.trailer.setLinvel(velocity, true);
-    this.trailer.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.trailer.setLinearVelocity(velocity);
+    this.trailer.setAngularVelocity({ x: 0, y: 0, z: 0 });
     this.steer = 0;
     this.fallSpeed = 0;
   }
@@ -349,7 +343,7 @@ export class TruckRig implements DebugRig {
     const throttle =
       state.fuelAvailable === false ? 0 : Math.max(-1, Math.min(1, controls.forward || 0));
     const forward = rotate(this.tractor.rotation(), { x: 0, y: 0, z: -1 }),
-      velocity = this.tractor.linvel(),
+      velocity = this.tractor.linearVelocity(),
       along = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
 
     const limit = steerLimit(Math.abs(along), params);
@@ -376,44 +370,35 @@ export class TruckRig implements DebugRig {
     // follows the truck's.
     const total = params.tractorMass + params.trailerMass;
     TRACTOR_WHEELS.forEach((wheel, wheelIndex) => {
-      this.tractorWheels.setWheelEngineForce(
-        wheelIndex,
-        wheel.z > FRONT_Z + 1e-6 ? (engine * total) / 4 : 0,
-      );
-      this.tractorWheels.setWheelBrake(wheelIndex, brake * BRAKE_PER_DECEL);
+      const tyre = this.tractorWheels.wheels[wheelIndex]!;
+      tyre.engineForce = wheel.z > FRONT_Z + 1e-6 ? (engine * total) / 4 : 0;
+      tyre.brake = brake * BRAKE_PER_DECEL;
       // Only the front axle steers: the two rear axles are fixed.
-      this.tractorWheels.setWheelSteering(
-        wheelIndex,
-        wheel.z === FRONT_Z ? ackermannAngle(this.steer, wheel, PIVOT_Z, WHEELBASE) : 0,
-      );
+      tyre.steering =
+        wheel.z === FRONT_Z ? ackermannAngle(this.steer, wheel, PIVOT_Z, WHEELBASE) : 0;
     });
-    TRAILER_WHEELS.forEach((_, wheelIndex) => {
-      this.trailerWheels.setWheelBrake(
-        wheelIndex,
-        brake * params.trailerBrake * BRAKE_PER_DECEL * (params.trailerMass / params.tractorMass),
-      );
-    });
+    for (const tyre of this.trailerWheels.wheels)
+      tyre.brake =
+        brake * params.trailerBrake * BRAKE_PER_DECEL * (params.trailerMass / params.tractorMass);
 
     this.hitchTorques();
 
-    if (this.stepped) {
-      this.tractorWheels.updateVehicle(deltaSeconds);
-      this.trailerWheels.updateVehicle(deltaSeconds);
-    }
+    this.tractorWheels.update(deltaSeconds);
+    this.trailerWheels.update(deltaSeconds);
     this.physics.step(deltaSeconds);
-    this.stepped = true;
 
-    const position = this.tractor.translation(),
+    const position = this.tractor.position(),
       rotation = this.tractor.rotation(),
-      lv = this.tractor.linvel(),
-      av = this.tractor.angvel(),
+      linearVelocity = this.tractor.linearVelocity(),
+      angularVelocity = this.tractor.angularVelocity(),
       tq = this.trailer.rotation();
-    let contacts = 0;
-    for (let wheelIndex = 0; wheelIndex < TRACTOR_WHEELS.length; wheelIndex++)
-      if (this.tractorWheels.wheelIsInContact(wheelIndex)) contacts++;
-    if (this.fallSpeed < -FALL_KILL_SPEED && lv.y - this.fallSpeed > FALL_KILL_SPEED / 2)
+    const contacts = this.tractorWheels.wheels.filter((wheel) => wheel.inContact).length;
+    if (
+      this.fallSpeed < -FALL_KILL_SPEED &&
+      linearVelocity.y - this.fallSpeed > FALL_KILL_SPEED / 2
+    )
       state.hp = 0;
-    this.fallSpeed = lv.y;
+    this.fallSpeed = linearVelocity.y;
     this.pose = {
       p: [position.x, position.y, position.z],
       q: [rotation.x, rotation.y, rotation.z, rotation.w],
@@ -423,8 +408,8 @@ export class TruckRig implements DebugRig {
     Object.assign(state, {
       p: [toWorld(position.x), toWorld(position.y), toWorld(position.z)],
       q: [rotation.x, rotation.y, rotation.z, rotation.w],
-      v: [toWorld(lv.x), toWorld(lv.y), toWorld(lv.z)],
-      omega: [av.x, av.y, av.z],
+      v: [toWorld(linearVelocity.x), toWorld(linearVelocity.y), toWorld(linearVelocity.z)],
+      omega: [angularVelocity.x, angularVelocity.y, angularVelocity.z],
       gas: Math.abs(throttle),
       landed: contacts >= 4,
       trailerAngle: Math.max(-TRAILER_LIMITS.yaw, Math.min(TRAILER_LIMITS.yaw, hitch.yaw)),
@@ -440,12 +425,12 @@ export class TruckRig implements DebugRig {
     const params = this.params,
       tractor = this.tractor,
       trailer = this.trailer;
-    tractor.resetTorques(true);
-    trailer.resetTorques(true);
+    tractor.resetTorques();
+    trailer.resetTorques();
     const rotation = tractor.rotation(),
       angles = eulerYXZ(composeRotations(inverseRotation(rotation), trailer.rotation())),
-      wt = tractor.angvel(),
-      wr = trailer.angvel(),
+      wt = tractor.angularVelocity(),
+      wr = trailer.angularVelocity(),
       spin = { x: wr.x - wt.x, y: wr.y - wt.y, z: wr.z - wt.z };
     const yawFrame = composeRotations(rotation, yawRotation(angles.yaw)),
       pitchFrame = composeRotations(yawFrame, pitchRotation(angles.pitch));
@@ -470,8 +455,8 @@ export class TruckRig implements DebugRig {
       if (excess > 0)
         torque -= Math.sign(angle) * params.hitchStop * excess + params.hitchStopDamping * rate;
       const push = { x: axis.x * torque, y: axis.y * torque, z: axis.z * torque };
-      trailer.addTorque(push, true);
-      tractor.addTorque({ x: -push.x, y: -push.y, z: -push.z }, true);
+      trailer.addTorque(push);
+      tractor.addTorque({ x: -push.x, y: -push.y, z: -push.z });
     });
   }
 

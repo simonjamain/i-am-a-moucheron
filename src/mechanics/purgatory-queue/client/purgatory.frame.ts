@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import type { Havok } from '../../../engine/physics/havok.ts';
 import type { Boarding } from '../../seating/client/boarding.frame.ts';
 import type { Arena } from '../../walking/walk-arena.components.ts';
 import type { RoomAction, RoomApi } from '../../../engine/net/room-command.ts';
@@ -22,7 +23,19 @@ import { PostHighlight } from '../../seating/post-highlight.view.ts';
 import { QUEUE_SPACING, STAFF_HP, STAFF_ROLES, type StaffRole } from '../purgatory-queue.rules.ts';
 import { SkyTargets, type SkyTarget } from '../../projectile/sky-targets.rules.ts';
 import type { InsectId } from '../../insect-hits/insect-hitboxes.rules.ts';
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { createViewCamera } from '../../../engine/render/renderer.ts';
+import { nearestRayMeshHit } from '../../../engine/render/mesh-ray.ts';
+import {
+  eulerRotation,
+  nodeData,
+  rayFromCamera,
+  worldBounds,
+  worldPosition,
+} from '../../../engine/render/scene-nodes.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
 import { seatsOf } from '../../seating/seat-posts.rules.ts';
 import { WALK_WORLDS, type WalkWorld } from '../../../common/scale.ts';
@@ -44,7 +57,7 @@ const ANIMATED_QUEUE = 48 * QUEUE_SPACING;
 
 /** Something a soul can use in the purgatory: the guard, a clipboard, an aircraft in the sky. */
 export interface PurgatoryPost {
-  object: THREE.Object3D;
+  object: TransformNode;
   usable: (body: WalkBody) => boolean;
   use: () => boolean;
   highlight?: PostHighlight;
@@ -60,13 +73,13 @@ export interface PurgatoryFrameContext {
   aimMouse: [number, number] | null;
   aimedPurgatory: PurgatoryPost | null;
   readonly api: RoomApi;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly canvas: HTMLElement;
   clockOffset: number;
   deathSequence: {
     start: number;
-    ghost: THREE.Object3D;
-    from: THREE.Vector3;
+    ghost: TransformNode;
+    from: Vector3;
     sent: boolean;
     arrived: number;
   } | null;
@@ -90,20 +103,20 @@ export interface PurgatoryFrameContext {
   readonly keys: Record<string, boolean>;
   readonly localPlayer: LocalPlayer;
   readonly notify: (message: string, seconds?: number) => void;
-  observationCamera: THREE.PerspectiveCamera | null;
+  observationCamera: TargetCamera | null;
   paperSuppressed: boolean;
   readonly poseWalker: (
-    model: THREE.Object3D,
+    model: TransformNode,
     body: WalkBody,
     deltaSeconds: number,
     state?: object,
   ) => number;
   readonly purgatory: PurgatoryScene;
-  readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Object3D;
+  readonly makeWalker: (entity: string, world: WalkWorld) => TransformNode;
   readonly sheetOpen: (kind: string) => boolean;
   readonly openVipPass: () => boolean;
   readonly vipUI: { readonly opened: boolean };
-  rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  havok: Havok | null;
   readonly remoteBodies: (arena: Arena, scene: 'base' | 'soul') => void;
   readonly renderPaper: () => void;
   skyTargets: SkyTargets | null;
@@ -123,7 +136,7 @@ export interface PurgatoryFrameContext {
 export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   // Saint Pierre's cloud lies in the office's world (src/mechanics/walking/arena-frame.rules.ts):
   // same camera range.
-  const purgCamera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.00005, 40);
+  const purgCamera = createViewCamera(ctx.purgatory.place.getScene(), 'purgatoire-camera');
   /** World position of a point of the purgatory arena, `up` local units above its floor. */
   const purgWorld = (point: { x: number; z: number }, up = 0) =>
     arenaWorld(PURGATORY_FRAME, {
@@ -137,7 +150,10 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     person: (entity) => ctx.makeWalker(entity, WALK_WORLDS.purgatory),
     insect: soulInsect,
   });
-  const soulStatus = new InsectStatus(THREE, ctx.purgatory.place, { scale: PURGATORY_FRAME.unit });
+  const soulStatus = new InsectStatus(ctx.purgatory.place.getScene(), {
+    scale: PURGATORY_FRAME.unit,
+    parent: ctx.purgatory.place,
+  });
   // The purgatory's posts are used like the office's (docs/purgatory-scene.md): the guard
   // (within his reach, without a pass) and the clipboard of the window where Saint Pierre
   // serves us. Under the crosshair (or the free cursor), the usable one is outlined in signal
@@ -163,7 +179,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     return ctx.selfSoul() || null;
   }
   // Saint Pierre's and the guard's health bars, while hurt or fighting.
-  function staffStatus(view: THREE.Camera, now: number, keep: Set<InsectId>) {
+  function staffStatus(view: Camera, now: number, keep: Set<InsectId>) {
     for (const role of STAFF_ROLES) {
       const anchor = role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard;
       const soul = walkersOf(ctx.clientWorld, InPurgatory).find(
@@ -179,7 +195,6 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       }
     }
   }
-  const purgatoryRay = new THREE.Raycaster();
   // An aircraft standing in Saint Pierre's sky (on the cloud), with a free seat and
   // within reach: a soul climbs aboard and lives again (docs/purgatory-sky.md).
   const boardingPosts = new Map<string, PurgatoryPost>();
@@ -253,14 +268,16 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     return true;
   }
   function soulBoardingPosts(body: WalkBody) {
-    const at = new THREE.Vector3().copy(purgWorld(body));
+    const { x, y, z } = purgWorld(body),
+      at = new Vector3(x, y, z);
     const posts: PurgatoryPost[] = [];
     for (const vehicle of ctx.snap?.vehicles || []) {
       const model = ctx.fleet.modelOf(vehicle.id);
-      if (!model?.visible || !(vehicle.state.hp > 0) || !inSky(vehicle.state.p?.[1] ?? 0)) continue;
+      if (!model?.isEnabled() || !(vehicle.state.hp > 0) || !inSky(vehicle.state.p?.[1] ?? 0))
+        continue;
       const taken = new Set(vehicle.seats.map((seat) => seat.seat));
       if (!seatsOf(VEHICLES[vehicle.type].seating).some((seat) => !taken.has(seat))) continue;
-      if (at.distanceTo(new THREE.Vector3().fromArray(vehicle.state.p)) > MAP.metres(8)) continue;
+      if (Vector3.Distance(at, Vector3.FromArray(vehicle.state.p)) > MAP.metres(8)) continue;
       let post = boardingPosts.get(vehicle.id);
       if (!post || post.object !== model) {
         post = {
@@ -286,24 +303,28 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     if (usable.length) {
       const rect = ctx.canvas.getBoundingClientRect();
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
-      purgCamera.updateMatrixWorld();
-      purgatoryRay.setFromCamera(
-        new THREE.Vector2(
-          free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
-          free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
-        ),
+      const ray = rayFromCamera(
+        free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
+        free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
         purgCamera,
       );
-      const hit = purgatoryRay.intersectObjects(
-        usable.map((post) => post.object),
-        true,
-      )[0];
-      next = (hit && usable.find((post) => post.object.getObjectById(hit.object.id))) || null;
+      const hit = nearestRayMeshHit(
+        ray.origin,
+        ray.direction,
+        Infinity,
+        usable.flatMap((post) => post.object.getChildMeshes(false)),
+      );
+      next =
+        (hit &&
+          usable.find(
+            (post) => hit.mesh === post.object || hit.mesh.isDescendantOf(post.object),
+          )) ||
+        null;
     }
     if (next !== ctx.aimedPurgatory) {
       ctx.aimedPurgatory?.highlight?.hide();
       if (next) {
-        next.highlight ??= new PostHighlight(THREE, next.object, {
+        next.highlight ??= new PostHighlight(next.object, {
           seats: [],
           local: [0, 0, 0],
           radius: 0,
@@ -322,7 +343,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   }
   // The soul jumps and walks exactly like the office walker (src/mechanics/base/sortie.rules.ts stepWalker).
   /** What the souls' systems read (src/mechanics/purgatory-queue/client/souls.view.ts). */
-  function soulFrame(now: number, camera: THREE.Camera): SoulFrame {
+  function soulFrame(now: number, camera: Camera): SoulFrame {
     return {
       now,
       camera,
@@ -388,7 +409,8 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     staffStatus(purgCamera, now, statusKeep);
     soulStatus.keep(statusKeep);
     const rendered =
-      souls.models.get(self.id)?.position || new THREE.Vector3().copy(purgWorld(self));
+      souls.models.get(self.id)?.position ||
+      new Vector3(purgWorld(self).x, purgWorld(self).y, purgWorld(self).z);
     ctx.groundCamera(purgCamera, rendered, deltaSeconds, true);
     renderPurgatory();
   }
@@ -403,11 +425,11 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       const model = souls.models.get(body.id);
       const centre = model
         ? model.position
-        : new THREE.Vector3().copy(purgWorld(body)).setY(ctx.purgatory.hover);
+        : new Vector3(purgWorld(body).x, ctx.purgatory.hover, purgWorld(body).z);
       out.push({
         kind: 'soul',
         key: body.id,
-        center: centre.toArray(),
+        center: centre.asArray(),
         radius: 0.8 * unit,
         staff: false,
       });
@@ -415,35 +437,36 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
     for (const role of STAFF_ROLES) {
       const soul = bodies.find((body) => !body.gone && body.enemyType === role);
       if (!soul && ctx.snap?.staff?.[role]?.down) continue;
-      const centre = (role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard)
-        .getWorldPosition(new THREE.Vector3())
-        .add(new THREE.Vector3(0, 1.3 * unit, 0));
+      const centre = worldPosition(
+        role === 'saint' ? ctx.purgatory.saint : ctx.purgatory.guard,
+      ).addInPlaceFromFloats(0, 1.3 * unit, 0);
       out.push(
         soul
           ? {
               kind: 'soul',
               key: soul.id,
-              center: centre.toArray(),
+              center: centre.asArray(),
               radius: 0.9 * unit,
               staff: true,
             }
-          : { kind: 'staff', key: role, center: centre.toArray(), radius: 0.9 * unit, staff: true },
+          : { kind: 'staff', key: role, center: centre.asArray(), radius: 0.9 * unit, staff: true },
       );
     }
     return out;
   }
   function skyBoxes() {
-    if (!ctx.skyTargets && ctx.rapier) ctx.skyTargets = new SkyTargets(THREE, ctx.rapier);
+    if (!ctx.skyTargets && ctx.havok)
+      ctx.skyTargets = new SkyTargets(ctx.purgatory.place.getScene(), ctx.havok);
     if (ctx.skyTargets && ctx.skyTargetsFrame !== ctx.frameIndex) {
       ctx.skyTargetsFrame = ctx.frameIndex;
       ctx.skyTargets.sync(purgatoryTargets());
     }
     return ctx.skyTargets;
   }
-  function nearestSkyHit(origin: THREE.Vector3, direction: THREE.Vector3, far: number) {
+  function nearestSkyHit(origin: Vector3, direction: Vector3, far: number) {
     return skyBoxes()?.nearest(origin, direction, far) ?? null;
   }
-  function skyBlastHits(point: THREE.Vector3, radius: number) {
+  function skyBlastHits(point: Vector3, radius: number) {
     return skyBoxes()?.blast(point, radius) ?? [];
   }
   function reportSkyHits(shot: string, targets: readonly unknown[]) {
@@ -467,20 +490,18 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   // soul's size (the office scale would make a rat fill the room).
   function soulInsect(requested = 'midge') {
     const type = isKeyOf(ENEMY_TYPES, requested) ? requested : 'midge';
-    const outer = new THREE.Group(),
-      model = ctx.insect(type);
-    model.rotation.y = Math.PI;
-    outer.add(model);
-    outer.updateMatrixWorld(true);
-    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()),
-      longest = Math.max(size.x, size.z, 1e-6),
+    const model = ctx.insect(type),
+      outer = new TransformNode('purgatoire-insecte', model.getScene());
+    eulerRotation(model).y = Math.PI;
+    model.parent = outer;
+    const { min, max } = worldBounds(model),
+      longest = Math.max(max.x - min.x, max.z - min.z, 1e-6),
       wanted = Math.min(1.9, Math.max(0.45, 0.8 * Math.sqrt(ENEMY_TYPES[type].size)));
-    model.scale.multiplyScalar(wanted / longest);
+    model.scaling.scaleInPlace(wanted / longest);
     // Sized in the purgatory's local units, drawn in the world.
-    outer.scale.setScalar(PURGATORY_FRAME.unit);
-    outer.userData.disposables = model.userData.disposables;
-    outer.userData.animate = (deltaSeconds: number, info: object) =>
-      model.userData.animate?.(deltaSeconds, info);
+    outer.scaling.setAll(PURGATORY_FRAME.unit);
+    nodeData(outer).animate = (deltaSeconds: number, info: object) =>
+      nodeData(model).animate?.(deltaSeconds, info);
     return outer;
   }
   /** Saint Pierre's and the guard's souls in the queue, when killed (docs/purgatory-sky.md). */

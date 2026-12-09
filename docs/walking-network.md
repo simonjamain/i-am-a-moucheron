@@ -1,8 +1,8 @@
 # Autorité et corps partagés
 
 Qui simule quoi dans une partie à plusieurs, et comment les corps des joueurs
-sont partagés. Le transport (canaux, lots de mouvements, commandes fiables,
-reprise de session) est décrit dans [serveur et transport](udp-server.md) ; la
+sont partagés. Le transport (salles, mouvements relayés, commandes, coupures) est décrit
+dans [serveur et réseau](networking.md) ; la
 règle de confiance dans [confiance envers les clients](trust-model.md).
 
 ## Répartition
@@ -66,7 +66,7 @@ découlent la taille du modèle (`humanoidScale`, 1,8 m), l'accélération
 (`walkAcceleration`, course de référence de 6 m/s), la vitesse d'animation
 (`walkSpeed`), le rayon de collision et le saut, la chute et l'appui au sol
 (`stepWalker`, `src/mechanics/base/sortie.rules.ts`, qui déplace une capsule avec le contrôleur de
-personnage de Rapier dans `WalkerWorld`). Côté client, `groundCamera`
+personnage (`CharacterMover`) dans `WalkerWorld`). Côté client, `groundCamera`
 (`src/mechanics/seating/client/boarding.frame.ts`) cadre la caméra d'épaule (champ de 62° dans les deux
 mondes) et `makeWalker`, `poseWalker` et `walkerSteps` (`src/mechanics/walking/client/walkers.frame.ts`) créent, orientent, animent et font marcher tous
 les personnages à pied.
@@ -115,7 +115,7 @@ monte sans changer de repère ([ciel du purgatoire](purgatory-sky.md)).
 ## Vérifier
 
 - `src/engine/physics/walker-world.test.mjs` : marches gravies, murs longés, rebords,
-  contrôleur de personnage de Rapier.
+  déplaceur de personnage (`CharacterMover`).
 - `src/engine/net/network.test.mjs` : validation d'un corps rapporté, interpolation et
   extrapolation bornée du relais.
 - `npm run e2e` : deux navigateurs dans une salle, mouvements reçus et décodés.

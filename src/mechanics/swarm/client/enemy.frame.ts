@@ -14,7 +14,11 @@ import type { LocalPlayer } from '../../player/local-player.components.ts';
 import { INSECT_SCALE } from '../../../common/scale.ts';
 import { MAP } from '../../../common/scale.ts';
 import { REFERENCE } from '../../../common/scale.ts';
-import * as THREE from 'three/webgpu';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { eulerRotation, nodeData, orientationOf } from '../../../engine/render/scene-nodes.ts';
 import { entryStatus } from '../../waves/waves.rules.ts';
 import { insectScale } from '../../insect-hits/insect-status.view.ts';
 import { swarmFrame, wavePlan } from '../../waves/waves.rules.ts';
@@ -22,21 +26,22 @@ import type { InsectModels } from '../../../catalog/client/insect-models.ts';
 
 /** An insect shot down, falling then fading on the floor. */
 export interface FallingCorpse {
-  model: THREE.Object3D;
+  model: TransformNode;
   /** A ground insect: it drops where it stands, without the falling sound. */
   ground: boolean;
   soundKey: string;
   sounded: boolean;
   landed: boolean;
-  materials: THREE.Material[];
+  /** Its meshes, faded through their visibility. */
+  meshes: AbstractMesh[];
   age: number;
-  v: THREE.Vector3;
+  v: Vector3;
 }
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface EnemyFrameContext {
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   clockOffset: number;
   readonly disposeCorpse: Life['disposeCorpse'];
   entryNoticeWave: number;
@@ -44,7 +49,7 @@ export interface EnemyFrameContext {
   readonly insect: InsectModels['insect'];
   readonly insectBoxes: () => InsectHitboxes | null;
   readonly insectStatus: InsectStatus;
-  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  readonly insects: Map<number, TransformNode>;
   localEnemyDamage: Map<number, number>;
   localKills: Set<number>;
   readonly localPlayer: LocalPlayer;
@@ -119,48 +124,30 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
     let model = ctx.swarm.remove(enemy);
     if (!model) return;
     ctx.insectStatus.remove(enemy);
-    if (
-      model.userData.instancedMidge ||
-      model.userData.instancedWalker ||
-      model.userData.instancedFlyer
-    ) {
+    const parts = nodeData(model);
+    if (parts.instancedMidge || parts.instancedWalker || parts.instancedFlyer) {
       // Only up to 80 fallen bodies need real meshes; living insects stay batched.
-      const corpse = ctx.insect(model.userData.enemyType);
+      const corpse = ctx.insect(parts.enemyType);
       // A walker falls in the stride it was taking.
-      if (model.userData.instancedWalker) corpse.userData.walk.pose(model.userData.walkPhase);
-      corpse.position.copy(model.position);
-      corpse.quaternion.copy(model.quaternion);
-      corpse.scale.copy(model.scale);
-      corpse.userData.velocity = model.userData.velocity;
+      if (parts.instancedWalker) nodeData(corpse).walk.pose(parts.walkPhase);
+      corpse.position.copyFrom(model.position);
+      orientationOf(corpse).copyFrom(orientationOf(model));
+      corpse.scaling.copyFrom(model.scaling);
+      nodeData(corpse).velocity = parts.velocity;
       model = corpse;
     }
-    const clones = new Map<THREE.Material, THREE.Material>();
-    model.traverse((part) => {
-      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-      if (!mesh.isMesh) return;
-      let faded = clones.get(mesh.material);
-      if (!faded) {
-        faded = mesh.material.clone();
-        faded.transparent = true;
-        faded.userData.fadeBase = faded.opacity;
-        faded.depthWrite = false;
-        clones.set(mesh.material, faded);
-      }
-      mesh.material = faded;
-    });
-    for (const material of model.userData.disposables || []) material.dispose();
+    const velocity: Vector3 = nodeData(model).velocity?.clone() ?? new Vector3();
+    const speed = velocity.length();
+    if (speed > MAP.metres(30)) velocity.scaleInPlace(MAP.metres(30) / speed);
     fallingEnemies.push({
       model,
       ground: !!currentRoster()[enemy]?.ground,
       soundKey: 'fall:' + ctx.snap?.wave + ':' + enemy,
       sounded: false,
       landed: false,
-      materials: [...clones.values()],
+      meshes: model.getChildMeshes(false),
       age: 0,
-      v: (model.userData.velocity || new THREE.Vector3())
-        .clone()
-        .clampLength(0, MAP.metres(30))
-        .multiplyScalar(0.4),
+      v: velocity.scaleInPlace(0.4),
     });
     for (const oldest of fallingEnemies.splice(0, fallingEnemies.length - 80))
       ctx.disposeCorpse(oldest);
@@ -179,8 +166,8 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
 
       const previous = corpse.model.position.y;
       corpse.v.y -= MAP.metres(REFERENCE.gravity) * deltaSeconds;
-      corpse.v.multiplyScalar(Math.exp(-0.35 * deltaSeconds));
-      corpse.model.position.addScaledVector(corpse.v, deltaSeconds);
+      corpse.v.scaleInPlace(Math.exp(-0.35 * deltaSeconds));
+      corpse.model.position.addInPlace(corpse.v.scale(deltaSeconds));
       // The top of whatever it falls onto, from just above where it was.
       const from = previous + INSECT_SCALE;
       const floor = Math.max(
@@ -197,12 +184,12 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
           ctx.sound.endFollowing(corpse.soundKey);
         }
       } else {
-        corpse.model.rotation.x += deltaSeconds * 2.6;
-        corpse.model.rotation.z += deltaSeconds * 1.7;
+        const rotation = eulerRotation(corpse.model);
+        rotation.x += deltaSeconds * 2.6;
+        rotation.z += deltaSeconds * 1.7;
       }
       const opacity = Math.max(0, 1 - corpse.age / 4);
-      for (const material of corpse.materials)
-        material.opacity = (material.userData.fadeBase ?? 1) * opacity;
+      for (const mesh of corpse.meshes) mesh.visibility = opacity;
       if (corpse.age >= 4) {
         ctx.disposeCorpse(corpse);
         fallingEnemies.splice(corpseIndex, 1);

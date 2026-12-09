@@ -1,8 +1,8 @@
 // Server-side physics of the parked aircraft (src/mechanics/vehicle/server/parked-vehicles.system.ts): the biplan comes to
 // rest where the pilot left it, on a slope too, then the engine puts it to sleep.
+import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
 import { MAP } from '../../../common/scale.ts';
-import { loadRapier } from '../../../engine/physics/physics-world.ts';
 import { EcsVehicleHost } from './parked-vehicles.system.ts';
 import { poseOf } from '../vehicle-physics.system.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
@@ -10,7 +10,7 @@ import { VEHICLES } from '../../../catalog/vehicles.ts';
 /** The planes: what flies on wings. */
 const PLANE_TYPES = Object.keys(VEHICLES).filter((type) => VEHICLES[type].flight);
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
+const havok = await loadPhysics();
 const metres = (value) => MAP.metres(value);
 const profile = VEHICLES.fighter;
 const plane = (id, x, y, extra = {}, type = 'fighter') => ({
@@ -42,7 +42,7 @@ const run = (host, seconds, from = 0) => {
 
 // 1. On the floor: parked, it stays where it is and falls asleep.
 {
-  const host = new EcsVehicleHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(havok, null, []);
   host.sync([plane('a', 0, 1.8)]);
   const { updates } = run(host, 8);
   const last = updates.filter((update) => update.id === 'a').at(-1);
@@ -62,20 +62,20 @@ for (const type of PLANE_TYPES)
     ['nose uphill', 1],
     ['nose downhill', -1],
   ]) {
-    const host = new EcsVehicleHost(RAPIER, null, []);
+    const host = new EcsVehicleHost(havok, null, []);
     const slope = (7 * Math.PI) / 180;
     // The surface rises towards -z (the nose) for a positive angle about x.
-    host.physics.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(60, 0.5, 400)
-        .setTranslation(0, -0.5 * Math.cos(slope), 0)
-        .setRotation({
-          x: Math.sin((sign * slope) / 2),
-          y: 0,
-          z: 0,
-          w: Math.cos((sign * slope) / 2),
-        })
-        .setFriction(1),
-    );
+    host.physics.world.createCollider({
+      shape: { kind: 'box', half: [60, 0.5, 400] },
+      position: { x: 0, y: -0.5 * Math.cos(slope), z: 0 },
+      rotation: {
+        x: Math.sin((sign * slope) / 2),
+        y: 0,
+        z: 0,
+        w: Math.cos((sign * slope) / 2),
+      },
+      friction: 1,
+    });
     host.sync([plane('s', 0, 3, { landed: false }, type)]);
     const { updates } = run(host, 16);
     const last = updates.filter((update) => update.id === 's').at(-1);
@@ -88,7 +88,7 @@ for (const type of PLANE_TYPES)
 
 // 3. A sleeper costs nothing, and is woken only by being removed or hit; many planes.
 {
-  const host = new EcsVehicleHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(havok, null, []);
   const planes = Array.from({ length: 30 }, (_, planeIndex) =>
     plane('p' + planeIndex, (planeIndex - 15) * metres(12), 1.8),
   );
@@ -111,7 +111,7 @@ for (const type of PLANE_TYPES)
 {
   const pitch = -1.1,
     rotation = [Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)];
-  const host = new EcsVehicleHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(havok, null, []);
   host.sync([
     plane('dive', 0, 40, { q: rotation, v: [0, -metres(35), -metres(20)], landed: false }),
     plane('glide', metres(30), 60, { v: [0, 0, -metres(40)], landed: false }),
@@ -128,10 +128,10 @@ for (const type of PLANE_TYPES)
     'the glider stays finite',
   );
 }
-// 5. Aircraft and ground vehicles share the room's Rapier world (a parked tank and a parked
+// 5. Aircraft and ground vehicles share the room's physics world (a parked tank and a parked
 // biplan meet).
 {
-  const host = new EcsVehicleHost(RAPIER, null, []);
+  const host = new EcsVehicleHost(havok, null, []);
   host.sync([
     { ...plane('t', -metres(40), 1.8, {}, 'tank'), profile: VEHICLES.tank },
     plane('p', metres(40), 1.8),
@@ -139,7 +139,11 @@ for (const type of PLANE_TYPES)
   assert.ok(host.has('t') && host.has('p'));
   run(host, 8);
   assert.ok(host.asleep('t') && host.asleep('p'), 'both come to rest in the same world');
-  assert.equal(host.physics.world.bodies.len(), 2, 'one world for both');
+  assert.equal(
+    [...host.physics.world.bodies.values()].filter((body) => body.motion !== 'static').length,
+    2,
+    'one world for both',
+  );
   host.dispose();
 }
 console.log('test-ecs-host-aircraft ok');

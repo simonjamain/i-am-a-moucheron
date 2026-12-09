@@ -1,8 +1,7 @@
 // Public contracts of the voice-managed audio library. This folder must stay
-// independent from the game: it only imports its own files and Three.js types.
-import type { Object3D } from 'three';
+// independent from the game and from the 3D engine: it only imports its own files.
 
-/** Any `{ x, y, z }` point (a Three.js `Vector3` fits). */
+/** Any `{ x, y, z }` point (a Babylon `Vector3` fits). */
 export interface Vec3Like {
   readonly x: number;
   readonly y: number;
@@ -10,11 +9,19 @@ export interface Vec3Like {
 }
 
 /**
- * Where a sound plays. A point is copied once at `play`; an `Object3D` is
- * followed through its world matrix (its last position stays once it leaves
- * the scene); a function is read again at every frame.
+ * A scene node (a Babylon `TransformNode` or camera fits): read through its world matrix,
+ * stored with the translation at 12 to 14 and the local axes at 0, 4 and 8.
  */
-export type SoundPosition = Object3D | Vec3Like | (() => Vec3Like);
+export interface FollowedNode {
+  getWorldMatrix(): { readonly m: ArrayLike<number> };
+}
+
+/**
+ * Where a sound plays. A point is copied once at `play`; a node is followed through its
+ * world matrix (its last position stays once it leaves the scene); a function is read
+ * again at every frame.
+ */
+export type SoundPosition = FollowedNode | Vec3Like | (() => Vec3Like);
 
 /** Pose of the listener, usually the active camera. */
 export interface ListenerPose {
@@ -96,8 +103,8 @@ export interface AudioManagerConfig<C extends Catalog> {
   catalog: C;
   /** Context to use, or a factory called by the first `resume()`. */
   context?: AudioContext | (() => AudioContext);
-  /** Listener object (world matrix) or a function returning its pose. */
-  listener?: Object3D | (() => ListenerPose | null);
+  /** Listener node (world matrix) or a function returning its pose. */
+  listener?: FollowedNode | (() => ListenerPose | null);
   /** Maximum real voices. Voices fading out (fadeMs) come on top. Default 64. */
   maxVoices?: number;
   /** Scheduler period in ms. Default 100. */

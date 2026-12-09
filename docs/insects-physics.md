@@ -1,12 +1,12 @@
-# Insectes et Rapier
+# Insectes et physique
 
-Ce qui, chez les insectes, passe par le moteur [Rapier](physics-engine.md) et ce qui reste
+Ce qui, chez les insectes, passe par le moteur [Havok](physics-engine.md) et ce qui reste
 calculé par le jeu.
 
 | Sujet                        | Où                                                                             | Calcul                                                                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Volumes de tir               | `insect-hitboxes.rules.ts` (`InsectHitboxes`)                                  | **Rapier** : un collider sans corps par insecte vivant, replacé sur son modèle à chaque image.                        |
-| Cibles du ciel du purgatoire | `sky-targets.rules.ts` (`SkyTargets`)                                          | **Rapier** : une sphère par âme d'insecte, Saint Pierre et le garde VIP, dans un monde `InsectHitboxes`.              |
+| Volumes de tir               | `insect-hitboxes.rules.ts` (`InsectHitboxes`)                                  | **Havok** : un collider sans corps par insecte vivant, replacé sur son modèle à chaque image.                         |
+| Cibles du ciel du purgatoire | `sky-targets.rules.ts` (`SkyTargets`)                                          | **Havok** : une sphère par âme d'insecte, Saint Pierre et le garde VIP, dans un monde `InsectHitboxes`.               |
 | Insectes volants             | `waves.rules.ts` (`swarmFrame`, `flockDisplacement`), `routes.rules.ts`        | Position en forme fermée depuis identifiant, route et heure du serveur : identique chez tous, sans état.              |
 | Tracé des routes             | `routes.rules.ts`, `route-navigation.rules.ts` (`blockedSegment`, `floorPath`) | Segments contre les **boîtes** (décor compris, sans ses triangles), A\* sur une grille de 16 cm pour la route au sol. |
 | Insectes au sol              | `ground-creatures.rules.ts`, `ground-navigation.rules.ts`                      | Serveur seul, à état : appâts, repas, rubans, barricades ; champs de flux (`GroundFlow`) sur une grille.              |

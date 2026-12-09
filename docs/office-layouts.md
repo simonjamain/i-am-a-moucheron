@@ -46,7 +46,7 @@ reprennent leurs volumes de jeu avec les mêmes meubles, en version plus sobre.
   choisit les modules), une porte de bureau fermée dans un module à elle (`door`),
   loin des entrées. Le haut des murs se fond dans les nuages : `OFFICE_CLOUD_TOP`
   vaut la hauteur des murs (2,7 m) et le voile commence à 2,2125 m
-  (`OFFICE_FOG_START`, `src/world/office/office-fog.view.ts`).
+  (`OFFICE_FOG_START`, `src/world/office/office-fog.rules.ts`).
 - **Entrées collées au mur.** Chaque bouche d'aération est la grille du pack, posée
   à fleur de la face du mur et centrée sur son entrée ; chaque trou de souris est une
   arche sombre sur la plinthe, au pied du mur.
@@ -57,7 +57,7 @@ reprennent leurs volumes de jeu avec les mêmes meubles, en version plus sobre.
 
 ## Données et code
 
-`src/world/office/office-layouts.rules.ts` est la seule source : données pures (pas de Three.js), importées par
+`src/world/office/office-layouts.rules.ts` est la seule source : données pures (pas de Babylon), importées par
 le client, le serveur Node et les Web Workers. Chaque entrée de `LAYOUTS` décrit :
 
 - `props` : les modèles placés à la main, avec `put(modèle, x, z, orientation,

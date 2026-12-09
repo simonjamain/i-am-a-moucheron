@@ -1,3 +1,4 @@
+import type { Havok } from '../../../engine/physics/havok.ts';
 import type { ControlFocus } from '../../../common/control-focus.ts';
 import type { Gunfire } from '../../machine-gun/client/gunfire.frame.ts';
 import type { Boarding } from '../../seating/client/boarding.frame.ts';
@@ -15,7 +16,10 @@ import { VEHICLE_PROFILES } from '../../../catalog/vehicles.ts';
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { PLANE_CRASH_IMPACT, type PlaneRig } from '../../flight/plane.physics.ts';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { clamp } from '../../../engine/clamp.ts';
+import { eulerRotation, nodeData, orientationOf } from '../../../engine/render/scene-nodes.ts';
 import { pilotGunOf, gunOf, triggerMagazine } from '../../magazine/armament.rules.ts';
 import { advanceAutomaticFire } from '../../machine-gun/salvos.rules.ts';
 import { airplaneSteering } from '../../../common/control-focus.ts';
@@ -41,17 +45,17 @@ export interface PilotStepContext {
   readonly keys: Record<string, boolean>;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  me: THREE.Object3D;
-  readonly mouseDirection: THREE.Vector3;
+  me: TransformNode;
+  readonly mouseDirection: Vector3;
   mouseFire: boolean;
   office: ReturnType<typeof createOffice>;
-  readonly omega: THREE.Vector3;
-  rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  readonly omega: Vector3;
+  havok: Havok | null;
   readonly remainingFuel: Boarding['remainingFuel'];
   readonly shoot: Gunfire['shoot'];
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
-  readonly velocity: THREE.Vector3;
+  readonly velocity: Vector3;
 }
 
 export function createPilotStep(ctx: PilotStepContext) {
@@ -92,13 +96,13 @@ export function createPilotStep(ctx: PilotStepContext) {
               ? Number(!!(ctx.keys.KeyQ || ctx.keys.ArrowLeft)) -
                 Number(!!(ctx.keys.KeyD || ctx.keys.ArrowRight))
               : 0,
-        direction: active && !keyboardOnly ? ctx.mouseDirection.toArray() : null,
+        direction: active && !keyboardOnly ? ctx.mouseDirection.asArray() : null,
         yaw: keyboardOnly && active ? Number(!!ctx.keys.KeyE) - Number(!!ctx.keys.KeyA) : 0,
       };
       // The physics engine flies it (src/mechanics/rotor/helicopter.physics.ts), in the client's ECS world.
       {
-        ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
-        state.omega = ctx.omega.clone().applyQuaternion(ctx.me.quaternion).toArray();
+        ctx.fleet.usePhysics(ctx.havok!, ctx.colliders);
+        state.omega = ctx.omega.applyRotationQuaternion(orientationOf(ctx.me)).asArray();
         ctx.fleet.drive(
           ctx.localPlayer.vehicle,
           state,
@@ -106,22 +110,23 @@ export function createPilotStep(ctx: PilotStepContext) {
           Math.min(deltaSeconds, 0.1),
           ctx.office.decor,
         );
-        ctx.omega
-          .fromArray(state.omega)
-          .applyQuaternion(ctx.me.quaternion.clone().fromArray(state.q).invert());
+        Vector3.FromArrayToRef(state.omega, 0, ctx.omega).applyRotationQuaternionInPlace(
+          Quaternion.Inverse(Quaternion.FromArray(state.q)),
+        );
       }
       {
         const at = { x: state.p[0], y: state.p[1], z: state.p[2] };
         if (ctx.flightPassage(ctx.me.position.y, at)) state.p = [at.x, at.y, at.z];
       }
-      if (keyboardOnly) ctx.mouseDirection.set(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+      if (keyboardOnly)
+        ctx.mouseDirection.set(0, 0, -1).applyRotationQuaternionInPlace(orientationOf(ctx.me));
       if (state.hp <= 0) {
         ctx.crash();
         return;
       }
-      ctx.me.position.fromArray(state.p);
-      ctx.me.quaternion.fromArray(state.q);
-      ctx.velocity.fromArray(state.v);
+      Vector3.FromArrayToRef(state.p, 0, ctx.me.position);
+      orientationOf(ctx.me).copyFromFloats(state.q[0], state.q[1], state.q[2], state.q[3]);
+      Vector3.FromArrayToRef(state.v, 0, ctx.velocity);
       ctx.localPlayer.heliCollective = state.collective;
       ctx.localPlayer.heliRotorPower = state.rotorPower;
       ctx.localPlayer.vehicle.state.collective = state.collective;
@@ -145,24 +150,20 @@ export function createPilotStep(ctx: PilotStepContext) {
         manual = flightInput(ctx.keys, active);
       const state = { ...ctx.localMotion(), fuelAvailable: ctx.remainingFuel() > 0 };
       const drive = { forward: -manual.pitch, turn: manual.roll || -manual.yaw };
-      ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
+      ctx.fleet.usePhysics(ctx.havok!, ctx.colliders);
       ctx.fleet.drive(ctx.localPlayer.vehicle, state, drive, deltaSeconds, ctx.office.decor);
       if (state.hp <= 0) {
         ctx.crash();
         return;
       }
-      ctx.me.position.fromArray(state.p);
-      ctx.me.quaternion.fromArray(state.q);
-      ctx.velocity.fromArray(state.v);
+      Vector3.FromArrayToRef(state.p, 0, ctx.me.position);
+      orientationOf(ctx.me).copyFromFloats(state.q[0], state.q[1], state.q[2], state.q[3]);
+      Vector3.FromArrayToRef(state.v, 0, ctx.velocity);
       ctx.localPlayer.vehicle.state.trailerAngle = state.trailerAngle || 0;
       ctx.localPlayer.vehicle.state.trailerPitch = state.trailerPitch || 0;
       ctx.localPlayer.vehicle.state.steer = state.steer || 0;
-      ctx.me.userData.trailer?.rotation.set(
-        state.trailerPitch || 0,
-        state.trailerAngle || 0,
-        0,
-        'YXZ',
-      );
+      const trailer: TransformNode | undefined = nodeData(ctx.me).trailer;
+      if (trailer) eulerRotation(trailer).set(state.trailerPitch || 0, state.trailerAngle || 0, 0);
       ctx.localPlayer.landed = state.landed;
       ctx.localPlayer.gas = state.gas;
       const type = ctx.localPlayer.vehicle.type,
@@ -176,7 +177,7 @@ export function createPilotStep(ctx: PilotStepContext) {
       );
       ctx.localPlayer.cooldown = burst.cooldown;
       for (let shot = 0; shot < burst.shots; shot++)
-        ctx.shoot(aimPilotGun(THREE, pilotAim(type), ctx.me.quaternion, ctx.mouseDirection));
+        ctx.shoot(aimPilotGun(pilotAim(type), orientationOf(ctx.me), ctx.mouseDirection));
       return;
     }
     const active = ctx.controlFocus.active && ctx.canCapture();
@@ -186,26 +187,21 @@ export function createPilotStep(ctx: PilotStepContext) {
     const assisted = active;
     const auto = assisted
       ? mouseFlightControls(
-          THREE,
-          { q: ctx.me.quaternion, omega: ctx.omega, direction: ctx.mouseDirection },
+          { q: orientationOf(ctx.me), omega: ctx.omega, direction: ctx.mouseDirection },
           ctx.flightTuning,
         )
       : { pitch: 0, roll: 0, yaw: 0 };
     const steering = airplaneSteering(auto, manual);
     const { pitch, roll, yaw } = steering;
-    ctx.localPlayer.gas = THREE.MathUtils.clamp(
-      ctx.localPlayer.gas + manual.throttle * deltaSeconds * 0.4,
-      0,
-      1,
-    );
+    ctx.localPlayer.gas = clamp(ctx.localPlayer.gas + manual.throttle * deltaSeconds * 0.4, 0, 1);
     let forward, stall, previousPosition, landing;
-    ctx.fleet.usePhysics(ctx.rapier!, ctx.colliders);
+    ctx.fleet.usePhysics(ctx.havok!, ctx.colliders);
     // The rig writes back whether the aircraft rests on its wheels and its last impact.
     const state: DrivenState & { omega: number[]; landed?: boolean; impact?: number } = {
-      p: ctx.me.position.toArray(),
-      q: ctx.me.quaternion.toArray(),
-      v: ctx.velocity.toArray(),
-      omega: ctx.omega.clone().applyQuaternion(ctx.me.quaternion).toArray(),
+      p: ctx.me.position.asArray(),
+      q: orientationOf(ctx.me).asArray(),
+      v: ctx.velocity.asArray(),
+      omega: ctx.omega.applyRotationQuaternion(orientationOf(ctx.me)).asArray(),
       hp: ctx.localPlayer.hp,
       gas: ctx.localPlayer.gas,
       fuelAvailable: ctx.localPlayer.engine && ctx.remainingFuel() > 0,
@@ -220,19 +216,21 @@ export function createPilotStep(ctx: PilotStepContext) {
     );
     // A plane's rig: this branch only runs aboard a plane.
     const planeRig = ctx.fleet.drivenRig() as PlaneRig;
-    ctx.me.position.fromArray(state.p);
-    ctx.me.quaternion.fromArray(state.q);
-    ctx.velocity.fromArray(state.v);
+    Vector3.FromArrayToRef(state.p, 0, ctx.me.position);
+    orientationOf(ctx.me).copyFromFloats(state.q[0], state.q[1], state.q[2], state.q[3]);
+    Vector3.FromArrayToRef(state.v, 0, ctx.velocity);
     // The instructor reads body rates; the engine keeps the angular velocity in the world.
-    ctx.omega.fromArray(state.omega).applyQuaternion(ctx.me.quaternion.clone().invert());
-    forward = new THREE.Vector3(0, 0, -1).applyQuaternion(ctx.me.quaternion);
+    Vector3.FromArrayToRef(state.omega, 0, ctx.omega).applyRotationQuaternionInPlace(
+      Quaternion.Inverse(orientationOf(ctx.me)),
+    );
+    forward = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(orientationOf(ctx.me));
     // The wheels follow the springs and turn with the ground speed.
     poseWheels(
       ctx.me,
       planeRig.compression,
       state.landed
         ? (-ctx.velocity.dot(forward) * deltaSeconds) /
-            ((ctx.me.userData.wheelRadius ?? 0.285) * ACTOR_UNIT)
+            ((nodeData(ctx.me).wheelRadius ?? 0.285) * ACTOR_UNIT)
         : 0,
     );
     stall = planeRig.stall;
@@ -243,8 +241,8 @@ export function createPilotStep(ctx: PilotStepContext) {
       impact,
     };
     ctx.localPlayer.landed = !!state.landed;
-    for (const prop of ctx.me.userData.props || [ctx.me.userData.prop])
-      prop.rotation.z +=
+    for (const prop of (nodeData(ctx.me).props ?? []) as TransformNode[])
+      eulerRotation(prop).z +=
         deltaSeconds *
         ctx.localPlayer.gas *
         (ctx.localPlayer.engine && ctx.remainingFuel() > 0 ? 70 : 0);
@@ -262,7 +260,7 @@ export function createPilotStep(ctx: PilotStepContext) {
     ctx.localPlayer.damageCd -= deltaSeconds;
     const position = ctx.me.position;
     // Through the clouds into Saint Pierre's sky and back (src/mechanics/base/sky-passage.rules.ts).
-    if (ctx.flightPassage(previousPosition.y, position)) previousPosition.copy(position);
+    if (ctx.flightPassage(previousPosition.y, position)) previousPosition.copyFrom(position);
     // Only the physics engine's contacts (walls and floor included) hurt: the speed change of
     // the contact is the damage, and nothing else moves the aircraft.
     const collision = landing.impact > 2.5;

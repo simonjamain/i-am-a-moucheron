@@ -6,13 +6,16 @@ services:
     init: true
     ports:
       - '${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-3000}:3000/tcp'
-      - '41000-41099:41000-41099/udp'
+      # WebTransport (HTTP/3) : UDP seulement, le certificat est celui du nom du jeu.
+      - '${WEBTRANSPORT_PUBLIC_PORT:-4433}:4433/udp'
     environment:
       PORT: '3000'
-      UDP_PORT_BEGIN: '41000'
-      UDP_PORT_END: '41099'
-      UDP_ADVERTISE_ADDRESS: "${UDP_ADVERTISE_ADDRESS:?Renseigner l'IP publique de la VM dans .env}"
-      STUN_SERVER: '${STUN_SERVER:-}'
+      WEBTRANSPORT_PORT: '4433'
+      # Sans eux, le serveur fabrique un certificat de 10 jours, épinglé par les navigateurs.
+      WEBTRANSPORT_CERT: '${WEBTRANSPORT_CERT:-}'
+      WEBTRANSPORT_KEY: '${WEBTRANSPORT_KEY:-}'
+    volumes:
+      - '${WEBTRANSPORT_CERT_DIR:-./certs}:/certs:ro'
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777

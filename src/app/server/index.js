@@ -1,416 +1,125 @@
+// The game server (docs/networking.md): one HTTP server serves the browser client, the health
+// check and Colyseus matchmaking, and carries the WebSocket fallback; WebTransport runs on its
+// own UDP port. Rooms are Colyseus rooms (src/app/server/game-room.ts) over one Game.
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { PeerConnection } from 'node-datachannel';
-import { WebSocketServer } from 'ws';
+import { matchMaker, createAuthContext } from '@colyseus/core';
+import { WebSocketTransport } from '@colyseus/ws-transport';
 import { clientAssets } from './client-assets.ts';
-import { Game, SNAPSHOT_SHARE_MS } from './game.ts';
-import { ROOM_STEP_SECONDS } from '../../common/server/room.ts';
+import { Game } from './game.ts';
+import { GameRoom, MAX_COMMAND_BYTES } from './game-room.ts';
+import { roomCode } from './game.ts';
 import { loadServerPhysics } from '../../world/office/server/office.physics.ts';
-import { GameSession } from './session.ts';
-import { MotionRelay } from '../../engine/net/motion-relay.ts';
+import { listenWebTransport, webTransportCertificate } from './web-transport.ts';
 
-// Shared motion batches: flush period and per-receiver congestion limit.
-export const MOTION_FLUSH_MS = 50;
-const MOTION_BUFFER_LIMIT = 64 * 1024;
-import {
-  COMMAND_CHANNEL,
-  DISCONNECT_GRACE_MS,
-  MAX_COMMAND_BYTES,
-  MOTION_CHANNEL,
-  TCP_PATH,
-  PROTOCOL,
-  udpDescription,
-} from '../../engine/net/udp-protocol.ts';
+/** Matchmaking: POST /matchmake/<method>/game, answered with a seat and the WebTransport port. */
+const MATCHMAKE = /^\/matchmake\/(joinOrCreate|join|create)\/game$/;
 
-export function createGameServer({
-  Peer = PeerConnection,
-  game = new Game({
-    snapshotShareMs: SNAPSHOT_SHARE_MS,
-    resumable: true,
-  }),
-  portBegin = 41000,
-  portEnd = 41099,
-  // Single shared UDP port for every connection (ICE UDP mux): 0 = port range.
-  muxPort = 0,
-  advertiseAddress = '',
-  // Public UDP port announced to browsers when the port is remapped (Docker).
-  advertisePort = 0,
-  bindAddress = '',
-  // WebSocket (TCP) fallback for networks that block UDP. Same session and
-  // protocol; only the transport differs.
-  tcpFallback = true,
-  iceServers = [],
-  maxConnections = 128,
-  offerTimeout = 20000,
-  disconnectGrace = DISCONNECT_GRACE_MS,
+export async function createGameServer({
+  game = new Game(),
+  webTransportPort = 0,
+  webTransportHost = '127.0.0.1',
+  certificateFiles = {},
   // Vite in middleware mode instead of the built dist/ (npm run dev).
   dev = process.env.GAME_DEV === '1',
 } = {}) {
+  GameRoom.game = game;
   const serveClient = clientAssets(dev);
-  if (muxPort && (!Number.isInteger(muxPort) || muxPort < 1 || muxPort > 65535))
-    throw Error('UDP_MUX_PORT invalide.');
-  if (
-    advertisePort &&
-    (!Number.isInteger(advertisePort) || advertisePort < 1 || advertisePort > 65535)
-  )
-    throw Error('UDP_ADVERTISE_PORT invalide.');
-  if (
-    !muxPort &&
-    (!Number.isInteger(portBegin) ||
-      !Number.isInteger(portEnd) ||
-      portBegin < 1024 ||
-      portEnd > 65535 ||
-      portBegin > portEnd)
-  )
-    throw Error('Plage de ports UDP invalide.');
-  if (advertiseAddress && !/^[a-fA-F0-9:.]+$/.test(advertiseAddress))
-    throw Error('UDP_ADVERTISE_ADDRESS doit être une adresse IP.');
-  const connections = new Set();
-  // Latest accepted motion of each player, flushed to its room with key frames and deltas.
-  const motion = new MotionRelay();
-  let negotiating = 0;
-  const json = (res, status, value) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(value));
+  const webTransport = webTransportPort
+    ? await listenWebTransport(
+        webTransportPort,
+        webTransportHost,
+        await webTransportCertificate(certificateFiles),
+      )
+    : null;
+  const json = (response, status, value) => {
+    response.writeHead(status, {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+    });
+    response.end(JSON.stringify(value));
   };
   // Works behind a TLS proxy without trusting arbitrary forwarded hosts.
-  const sameOrigin = (req) => {
-    const origin = req.headers.origin;
+  const sameOrigin = (request) => {
+    const origin = request.headers.origin;
     if (!origin) return true;
     try {
       const url = new URL(origin);
-      return ['http:', 'https:'].includes(url.protocol) && url.host === req.headers.host;
+      return ['http:', 'https:'].includes(url.protocol) && url.host === request.headers.host;
     } catch {
       return false;
     }
   };
-  // Game session of connection `c` (UDP or TCP): `send` writes one reliable
-  // reply packet; motion goes through the shared batches (c.sendMotion).
-  const openSession = (c, send) =>
-    new GameSession(game, {
-      send,
-      // Accepted motion is encoded once, then flushed with the room's
-      // other updates in shared binary batches (see flushMotion()).
-      relay: (player, entry) =>
-        motion.push(player.code, {
-          peer: entry.peer,
-          seq: entry.seq,
-          captured: entry.captured,
-          at: Date.now(),
-          state: entry.state,
-        }),
-      close: c.close,
-      onJoin: (player) => {
-        // The newcomer has no key frame of the others: they all go whole at the next flush.
-        motion.rekey(player.code);
-        for (const other of [...connections])
-          if (
-            other !== c &&
-            other.session?.player?.code === player.code &&
-            other.session.player.id === player.id
-          )
-            other.close();
-      },
-    });
-  const server = http.createServer(async (req, res) => {
+  const server = http.createServer(async (request, response) => {
     try {
-      const path = new URL(req.url, 'http://localhost').pathname;
+      const path = new URL(request.url, 'http://localhost').pathname;
       if (path === '/healthz')
-        return json(res, 200, {
+        return json(response, 200, {
           ok: true,
-          transport: 'webrtc-udp',
+          transport: webTransport ? 'webtransport' : 'websocket',
           storage: 'ram',
           rooms: game.rooms.size,
-          connections: connections.size,
-          tcpFallback: tcpFallback,
-          tcpConnections: [...connections].filter((c) => c.transport === 'tcp').length,
         });
-      if (path.startsWith('/api/'))
-        return json(res, 410, {
-          error: 'Ce serveur accepte les actions de jeu uniquement sur UDP.',
-        });
-      if (path === '/rtc/offer') {
-        if (req.method !== 'POST') return json(res, 405, { error: 'POST requis.' });
-        if (!sameOrigin(req)) return json(res, 403, { error: 'Origine refusée.' });
-        if (connections.size >= maxConnections || negotiating >= 16)
-          return json(res, 503, { error: 'Serveur UDP complet.' });
-        negotiating++;
-        let connection;
-        try {
-          let raw = '';
-          for await (const part of req) {
-            raw += part;
-            if (raw.length > 64000) {
-              json(res, 413, { error: 'Offre trop volumineuse.' });
-              return;
-            }
-          }
-          const b = JSON.parse(raw);
-          if (
-            b.v !== PROTOCOL ||
-            typeof b.sdp !== 'string' ||
-            b.sdp.length > 60000 ||
-            !b.sdp.includes('m=application')
-          )
-            return json(res, 400, { error: 'Offre WebRTC invalide.' });
-          const pc = new Peer('moucheron-' + Date.now(), {
-            iceServers,
-            enableIceTcp: false,
-            enableIceUdpMux: !!muxPort,
-            portRangeBegin: muxPort || portBegin,
-            portRangeEnd: muxPort || portEnd,
-            ...(bindAddress ? { bindAddress } : {}),
-          });
-          connection = {
-            pc,
-            commands: null,
-            motion: null,
-            session: null,
-            created: Date.now(),
-            queue: [],
-            queuedBytes: 0,
-          };
-          connections.add(connection);
-          const c = connection;
-          const close = () => {
-            if (!connections.delete(c)) return;
-            clearTimeout(c.connectTimer);
-            clearTimeout(c.answerTimer);
-            clearTimeout(c.graceTimer);
-            clearInterval(c.pump);
-            c.rejectAnswer?.(Error('Connexion UDP fermée pendant la négociation.'));
-            c.session.stop();
-            c.queue = [];
-            pc.close();
-          };
-          c.close = close;
-          const udp = () => {
-            const pair = pc.getSelectedCandidatePair();
-            return (
-              pair?.local.transportType.toLowerCase() === 'udp' &&
-              pair?.remote.transportType.toLowerCase() === 'udp'
-            );
-          };
-          c.sendMotion = (chunks) => {
-            if (c.motion?.isOpen() && c.motion.bufferedAmount() < MOTION_BUFFER_LIMIT)
-              for (const chunk of chunks) c.motion.sendMessageBinary(Buffer.from(chunk));
-          };
-          c.session = openSession(c, (data) => {
-            const bytes = Buffer.byteLength(data);
-            if (!c.commands?.isOpen() || !udp() || c.queuedBytes + bytes > 8 * 1024 * 1024)
-              throw Error('Canal fiable saturé.');
-            c.queue.push(data);
-            c.queuedBytes += bytes;
-            drain();
-          });
-          function drain() {
-            while (c.queue.length && c.commands?.isOpen() && c.commands.bufferedAmount() < 65536) {
-              const data = c.queue.shift();
-              c.queuedBytes -= Buffer.byteLength(data);
-              if (!c.commands.sendMessage(data)) {
-                close();
-                break;
-              }
-            }
-          }
-          c.pump = setInterval(() => {
-            try {
-              drain();
-            } catch {
-              close();
-            }
-          }, 10);
-          c.pump.unref();
-          c.connectTimer = setTimeout(close, offerTimeout);
-          c.connectTimer.unref();
-          pc.onDataChannel((dc) => {
-            const label = dc.getLabel();
-            if (label !== COMMAND_CHANNEL && label !== MOTION_CHANNEL) {
-              dc.close();
-              return;
-            }
-            const key = label === COMMAND_CHANNEL ? 'commands' : 'motion';
-            if (c[key]) {
-              close();
-              return;
-            }
-            c[key] = dc;
-            dc.onOpen(() => {
-              if (!udp()) {
-                close();
-                return;
-              }
-              if (c.commands?.isOpen() && c.motion?.isOpen()) clearTimeout(c.connectTimer);
-            });
-            dc.onMessage((raw) => {
-              if (!udp()) {
-                close();
-                return;
-              }
-              const text = typeof raw === 'string' ? raw : Buffer.from(raw).toString('utf8');
-              if (key === 'commands') c.session.command(text);
-              else c.session.motion(text);
-            });
-            dc.onClosed(close);
-            dc.onError(close);
-          });
-          // 'disconnected' often recovers (consent checks, network switch):
-          // close only on failure, or after a disconnection outlasting the grace.
-          pc.onStateChange((state) => {
-            c.peerState = state;
-            if (state === 'disconnected') {
-              c.graceTimer ??= setTimeout(() => {
-                c.graceTimer = null;
-                if (c.peerState === 'disconnected') close();
-              }, disconnectGrace);
-              c.graceTimer.unref?.();
-              return;
-            }
-            clearTimeout(c.graceTimer);
-            c.graceTimer = null;
-            if (['failed', 'closed'].includes(state)) close();
-          });
-          const answer = await new Promise((resolve, reject) => {
-            c.rejectAnswer = reject;
-            const timer = setTimeout(() => reject(Error('Découverte UDP expirée.')), offerTimeout);
-            c.answerTimer = timer;
-            pc.onGatheringStateChange((state) => {
-              if (state === 'complete') {
-                clearTimeout(timer);
-                c.rejectAnswer = null;
-                resolve(pc.localDescription());
-              }
-            });
-            pc.setRemoteDescription(udpDescription(b.sdp), 'offer');
-          });
-          if (!answer?.sdp) throw Error('Réponse WebRTC absente.');
-          let sdp = udpDescription(answer.sdp);
-          if (!/^a=candidate:\S+\s+\d+\s+UDP\s/im.test(sdp))
-            throw Error('Aucune interface UDP disponible sur le serveur.');
-          if (advertiseAddress || advertisePort)
-            sdp = sdp.replace(
-              /^(a=candidate:\S+\s+\d+\s+UDP\s+\d+\s+)(\S+)(\s+)(\d+)/gim,
-              (_, head, address, space, port) =>
-                head + (advertiseAddress || address) + space + (advertisePort || port),
-            );
-          json(res, 200, { v: PROTOCOL, sdp });
-        } catch (error) {
-          connection?.close();
-          if (!res.headersSent)
-            json(res, 400, { error: 'Connexion UDP impossible : ' + error.message });
-        } finally {
-          negotiating--;
+      const matchmake = MATCHMAKE.exec(path);
+      if (matchmake) {
+        if (request.method !== 'POST') return json(response, 405, { error: 'POST requis.' });
+        if (!sameOrigin(request)) return json(response, 403, { error: 'Origine refusée.' });
+        let raw = '';
+        for await (const part of request) {
+          raw += part;
+          if (raw.length > MAX_COMMAND_BYTES) return json(response, 413, { error: 'Trop long.' });
         }
-        return;
+        try {
+          // One spelling per room: rooms are matched by their code as given.
+          const options = JSON.parse(raw || '{}');
+          if (!options || typeof options !== 'object' || Array.isArray(options))
+            throw SyntaxError('options');
+          options.code = roomCode(options);
+          const seat = await matchMaker.controller.invokeMethod(
+            matchmake[1],
+            'game',
+            options,
+            createAuthContext({
+              headers: new Headers(request.headers),
+              remoteAddress: request.socket.remoteAddress,
+            }),
+          );
+          return json(response, 200, {
+            ...seat,
+            ...(webTransport ? { webTransport: webTransport.endpoint } : {}),
+          });
+        } catch (error) {
+          return json(response, error.status || 400, {
+            error: error instanceof SyntaxError ? 'Requête invalide.' : error.message,
+          });
+        }
       }
-      if (req.method !== 'GET' && req.method !== 'HEAD')
-        return json(res, 405, { error: 'GET requis.' });
-      return serveClient(req, res, path);
+      if (request.method !== 'GET' && request.method !== 'HEAD')
+        return json(response, 405, { error: 'GET requis.' });
+      return serveClient(request, response, path);
     } catch {
-      if (!res.headersSent) json(res, 400, { error: 'Requête invalide.' });
-      else res.end();
+      if (!response.headersSent) json(response, 400, { error: 'Requête invalide.' });
+      else response.end();
     }
   });
-  // Every MOTION_FLUSH_MS, each room's new motion goes to all its players as
-  // the same binary chunks (a player skips its own entry). A congested
-  // receiver misses this tick instead of queuing stale motion.
-  const flushMotion = () => {
-    for (const [code, chunks] of motion.flush(Date.now()))
-      for (const target of connections)
-        if (target.session?.player?.code === code)
-          try {
-            target.sendMotion(chunks);
-          } catch {}
-  };
-  // TCP fallback: one WebSocket carries both streams. Text frames are reliable
-  // commands and their replies; binary frames are motion (the browser's own
-  // JSON state upstream, the shared batches downstream).
-  const sockets = tcpFallback
-    ? new WebSocketServer({ noServer: true, maxPayload: MAX_COMMAND_BYTES + 1024 })
-    : null;
-  server.on('upgrade', (req, socket, head) => {
-    const refuse = (status) => {
-      socket.end('HTTP/1.1 ' + status + '\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
-    };
-    let path;
-    try {
-      path = new URL(req.url, 'http://localhost').pathname;
-    } catch {
-      return refuse('400 Bad Request');
-    }
-    if (!sockets || path !== TCP_PATH) return refuse('404 Not Found');
-    if (!sameOrigin(req)) return refuse('403 Forbidden');
-    if (connections.size >= maxConnections) return refuse('503 Service Unavailable');
-    sockets.handleUpgrade(req, socket, head, (ws) => {
-      const c = { ws, transport: 'tcp', session: null, created: Date.now() };
-      c.close = () => {
-        if (!connections.delete(c)) return;
-        c.session.stop();
-        ws.terminate();
-      };
-      c.sendMotion = (chunks) => {
-        if (ws.readyState === ws.OPEN && ws.bufferedAmount < MOTION_BUFFER_LIMIT)
-          for (const chunk of chunks) ws.send(chunk, { binary: true });
-      };
-      c.session = openSession(c, (data) => {
-        if (ws.readyState !== ws.OPEN || ws.bufferedAmount > 8 * 1024 * 1024)
-          throw Error('Canal fiable saturé.');
-        ws.send(data);
-      });
-      connections.add(c);
-      ws.on('message', (data, binary) => {
-        const text = Buffer.isBuffer(data)
-          ? data.toString('utf8')
-          : Buffer.concat(data).toString('utf8');
-        if (binary) c.session.motion(text);
-        else c.session.command(text);
-      });
-      ws.on('close', c.close);
-      ws.on('error', c.close);
-    });
-  });
-  const motionTimer = setInterval(flushMotion, MOTION_FLUSH_MS);
-  motionTimer.unref();
-  // The room loop: every room a player is connected to advances by fixed steps
-  // (ROOM_STEP_SECONDS), then each connection receives the room's state when it is due
-  // (GameSession.pushStateIfDue). A room nobody is connected to waits for its next command.
-  const roomLoop = setInterval(() => {
-    const codes = new Set();
-    for (const connection of connections)
-      if (connection.session?.player) codes.add(connection.session.player.code);
-    for (const code of codes) {
-      const room = game.rooms.get(code);
-      if (room) game.advance(room);
-    }
-    for (const connection of connections) connection.session?.pushStateIfDue();
-  }, ROOM_STEP_SECONDS * 1000);
-  roomLoop.unref();
-  const tick = setInterval(() => {
-    for (const connection of connections) {
-      try {
-        if (Date.now() - connection.session.lastAt > 15000) connection.close();
-      } catch {
-        connection.close();
-      }
-    }
-    game.sweep();
-  }, 250);
-  tick.unref();
+  await matchMaker.setup();
+  // Each room code is its own room: players naming it are matched together.
+  matchMaker.defineRoomType('game', GameRoom).filterBy(['code']);
+  await matchMaker.accept();
+  const sockets = new WebSocketTransport({ server, maxPayload: MAX_COMMAND_BYTES + 1024 });
   return {
     server,
     game,
-    connections,
-    flushMotion,
+    webTransport: webTransport?.endpoint ?? null,
     close: async () => {
-      clearInterval(tick);
-      clearInterval(roomLoop);
-      clearInterval(motionTimer);
-      for (const c of [...connections]) c.close();
-      sockets?.close();
+      await matchMaker.gracefullyShutdown().catch(() => {});
+      webTransport?.close();
+      sockets.shutdown();
       await new Promise((resolve) => server.close(resolve));
     },
   };
 }
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const argument = (name, fallback) => {
     const index = process.argv.indexOf(name);
@@ -420,18 +129,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   await loadServerPhysics();
   const port = Number(process.env.PORT || argument('--port', 3000));
   const host = process.env.HOST || argument('--host', '0.0.0.0');
-  const app = createGameServer({
-    portBegin: Number(process.env.UDP_PORT_BEGIN || 41000),
-    portEnd: Number(process.env.UDP_PORT_END || 41099),
-    muxPort: Number(process.env.UDP_MUX_PORT || 0),
-    advertiseAddress: process.env.UDP_ADVERTISE_ADDRESS || '',
-    advertisePort: Number(process.env.UDP_ADVERTISE_PORT || 0),
-    bindAddress: process.env.UDP_BIND_ADDRESS || '',
-    iceServers: process.env.STUN_SERVER ? [process.env.STUN_SERVER] : [],
-    tcpFallback: process.env.TCP_FALLBACK !== '0',
+  const app = await createGameServer({
+    webTransportPort: Number(process.env.WEBTRANSPORT_PORT || 4433),
+    webTransportHost: host,
+    certificateFiles: {
+      cert: process.env.WEBTRANSPORT_CERT,
+      key: process.env.WEBTRANSPORT_KEY,
+    },
   });
   app.server.listen(port, host, () =>
-    console.log('i am a moucheron — RAM / WebRTC UDP — HTTP ' + port),
+    console.log(
+      'i am a moucheron — RAM — HTTP ' + port + ' — WebTransport UDP ' + app.webTransport?.port,
+    ),
   );
   for (const signal of ['SIGINT', 'SIGTERM'])
     process.once(signal, () => app.close().then(() => process.exit(0)));

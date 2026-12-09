@@ -24,7 +24,7 @@ export const FLAK_TRUCK = {
   // m/s, 66 reference m/s. It was 10 before the physics engine.
   maxSpeed: 66,
   gear: 0.8 * ACTOR_UNIT,
-  wheels: { rig: (RAPIER, world) => new TruckRig(RAPIER, TRUCK_PHYSICS, world), turnRate: 0.45 },
+  wheels: { rig: (havok, world) => new TruckRig(havok, TRUCK_PHYSICS, world), turnRate: 0.45 },
   articulated: true,
   magazines: { proximity: { seat: 'cannon', rounds: 100, trigger: true } },
   crewPosts: {

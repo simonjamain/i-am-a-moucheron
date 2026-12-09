@@ -1,0 +1,148 @@
+# Serveur et réseau
+
+Un seul processus Node garde toutes les salles en RAM, sans base de données : un redémarrage
+efface monnaie, joueurs, vagues et achats. Les salles sont des salles
+[Colyseus](https://docs.colyseus.io/) ; le navigateur les joint en **WebTransport** (HTTP/3 sur
+UDP), ou par un **WebSocket** quand le navigateur ou le réseau n'a pas WebTransport. Livraison :
+l'image Docker `latest` publiée à chaque commit sur `main` ([Docker](docker.md),
+[exploitation](operations.md)). Qui simule quoi : [autorité et corps partagés](walking-network.md).
+
+## Démarrage et variables
+
+```sh
+npm ci
+npm start
+```
+
+Le processus sert le client, `/healthz` et la recherche de salle sur HTTP 3000, qui porte aussi le
+WebSocket de secours : ce port va derrière un proxy HTTPS qui conserve l'en-tête Host et laisse
+passer les WebSockets. WebTransport écoute sur son propre port **UDP 4433**, publié directement
+vers la VM : un proxy HTTP comme Traefik ne le transporte pas. Une seule instance possède les
+salles.
+
+| Variable            | Défaut    | Usage                                                         |
+| ------------------- | --------- | ------------------------------------------------------------- |
+| `HOST`              | `0.0.0.0` | Adresse d'écoute, HTTP et UDP                                 |
+| `PORT`              | `3000`    | Port HTTP, joint par le proxy HTTPS                           |
+| `WEBTRANSPORT_PORT` | `4433`    | Port UDP de WebTransport, annoncé tel quel aux navigateurs    |
+| `WEBTRANSPORT_CERT` | vide      | Certificat PEM du nom du jeu (chaîne complète, Let's Encrypt) |
+| `WEBTRANSPORT_KEY`  | vide      | Sa clé privée PEM                                             |
+
+WebTransport exige TLS. Avec `WEBTRANSPORT_CERT` et `WEBTRANSPORT_KEY`, le serveur présente ce
+certificat, vérifié normalement par le navigateur : c'est celui du domaine du jeu, le même que
+celui du proxy HTTPS. Le serveur le lit au démarrage : après un renouvellement, le redémarrer.
+Sans eux (essais locaux, tests), il fabrique au démarrage un certificat ECDSA valable 10 jours et
+donne son empreinte SHA-256 aux navigateurs, qui l'épinglent (`serverCertificateHashes`) ;
+au-delà de 10 jours, redémarrer le serveur.
+
+`GET /healthz` indique `storage: ram`, `transport` (`webtransport`, ou `websocket` sans port
+UDP ou quand la bibliothèque HTTP/3 native ne se charge pas : elle demande la glibc 2.38 ou plus
+récente, d'où l'image Debian trixie) et le nombre de salles : il vérifie le processus, pas l'ouverture du pare-feu UDP.
+
+## Rejoindre une salle
+
+`src/engine/net/game-connection.ts` (navigateur) et `src/app/server/index.js` (serveur) :
+
+1. Le navigateur demande une place : `POST /matchmake/joinOrCreate/game` avec son nom, son
+   apparence, sa clé d'identité et le code de salle. Le serveur range le code (3 à 10 lettres ou
+   chiffres, en majuscules, `roomCode`) : chaque code est sa propre salle Colyseus
+   (`filterBy(['code'])`), ouverte par le premier qui le nomme, qui choisit aussi son plan. La
+   réponse ajoute le port WebTransport et, pour un certificat fabriqué, son empreinte.
+2. Si le navigateur a `WebTransport`, il consomme la place en WebTransport ; s'il n'a pas ouvert en
+   5 s (`WEBTRANSPORT_OPEN_MS`), il demande une autre place et la consomme par WebSocket, sur le
+   même domaine que la page. Le HUD affiche « UDP » ou « TCP (SECOURS) ».
+3. Le navigateur demande `joined` : son identifiant de pilote, sa clé d'identité (gardée par onglet
+   et par salle dans `sessionStorage`, elle lui rend sa couleur et son lit) et son état de départ.
+
+La salle (`GameRoom`, `src/app/server/game-room.ts`) n'est qu'un transport : elle passe chaque
+commande et chaque mouvement au `Game` (`src/app/server/game.ts`), qui tient les règles.
+L'identité vient de la connexion, jamais du champ `id` d'une requête.
+
+## La vue de la salle
+
+L'état de la salle part en Schema Colyseus (`RoomView`, `src/engine/net/room-view.ts`), une
+vitrine du monde ECS, jamais une seconde vérité : avant chaque envoi, toutes les 50 ms
+(`PATCH_MS`), la salle l'écrit depuis l'instantané du monde (`writeRoomView`) et Colyseus
+n'envoie que ce qui a changé. Le navigateur la relit en instantané du jeu (`RoomViewReader`) et le
+donne au jeu au plus toutes les 100 ms (`STATE_MS`) ; il l'écarte pendant qu'une montée ou une
+descente d'engin attend sa réponse.
+
+- **Mouvement des pilotes et des engins** : une colonne Schema par nombre (`motionView`,
+  `src/engine/net/motion-fields.ts`), flottants 32 bits pour positions, vitesses et
+  orientations ; seuls les nombres changés partent.
+- **Fiches** : le reste d'un pilote ou d'un engin, et chaque autre champ de la salle (base,
+  arène, effets…), en un texte JSON chacun, renvoyé entier quand il change.
+- **Roster** : un texte JSON par insecte de la vague ; une nouvelle vague le remplace, une
+  apparition ne fait qu'ajouter.
+- **Insectes au sol** : position, direction et arrivée, en colonnes.
+- **Dégâts** : chaque joueur reçoit les siens par un message `damage`, jamais les autres.
+
+Toute la vue est fiable : un patch peut dépasser la taille d'un datagramme, que WebTransport
+jetterait entier. Dette connue : une grosse fiche (base, arène, effets) repart entière à chaque
+changement.
+
+## Mouvements
+
+Le navigateur envoie son mouvement toutes les 50 ms (20 Hz) par le canal non fiable
+(`sendUnreliable('motion')`), numéroté et daté de sa capture (`at`). La salle ignore un mouvement
+plus ancien que le dernier reçu, au-delà de 60 par seconde, ou de forme invalide (`validMotion`) ;
+le `Game` (`move`) ignore celui qui précède le dernier changement de vie, de poste ou de mode du
+joueur (incarnation, occupation, mode, engin, siège), puis l'applique au monde. La salle le
+relaie aussitôt à chaque autre joueur, seul dans son datagramme, avec son numéro et son heure de
+capture, sur lesquels le destinataire espace ses échantillons. Un joueur en WebSocket le reçoit
+sur ce canal fiable. Le mouvement relayé (un objet MessagePack, environ 700 octets au plus)
+tient dans un datagramme ; la vue de la salle en garde la position, qui sert de secours quand le
+relais se tait (`fresh`, 750 ms).
+
+Dette connue : chaque mouvement part entier, sans image clé ni delta ; à 50 joueurs, compter de
+l'ordre de 0,5 Mo/s reçus par joueur.
+
+## Commandes
+
+Une commande est une requête Colyseus (`room.request('command', { path, body })`) : signatures,
+achats, tirs, impacts, changements de monde. Sa réponse est la sienne (`{ reply }`), ou
+`{ state: true }` quand c'est l'état de la salle : la salle envoie alors le patch avant la
+réponse, et le navigateur résout la commande avec la vue relue. Un refus rejette la requête avec
+`{ status, error }` (statuts de type HTTP : 400, 404, 409, 429…), montré au joueur. Au-delà de
+120 commandes par seconde, une commande reçoit 429 sans être exécutée ; la connexion reste. Une
+commande sans réponse après 20 s échoue, sans réessai. Achats, tirs et impacts ont leurs
+identifiants métier, qui empêchent une double exécution. L'hôte d'une scène à pied (bureau,
+purgatoire) envoie en plus `ground-report`
+(`src/mechanics/walking/client/walk-network.frame.ts`) toutes les 100 ms tant qu'il a des
+figurants à signaler.
+
+## Coupures et départs
+
+Une connexion coupée sans départ volontaire garde son pilote (corps, siège, vie, papiers) 30 s
+(`RECONNECT_SECONDS`) : Colyseus la rétablit seul pendant ce temps, sans recharger la page ; la
+physique locale continue et le HUD affiche « RECONNEXION… ». Passé ce délai, le pilote part et le
+jeu demande de recharger. À `pagehide`, le navigateur quitte la salle, ce qui libère aussitôt siège
+et pilote ; recharger la page crée donc un nouveau pilote, qui garde sa couleur et son lit par sa
+clé d'identité.
+
+## État en mémoire
+
+`src/app/server/game.ts` garde objets, `Map` et `Set` par salle ; ses opérations sont synchrones,
+sans SQL, disque ni attente réseau. Chaque salle Colyseus avance son monde par pas fixes de 1/30 s
+(`ROOM_STEP_SECONDS`, `src/common/server/room.ts`, `setSimulationInterval`) : les systèmes
+reçoivent toujours ce pas, quel que soit le rythme des commandes. Une commande rattrape d'abord les
+pas dus, puis agit sur la salle telle qu'à son arrivée. Une salle sans joueur ferme après 30 min.
+Les engins détruits sans occupant sont retirés après 15 s. Les registres d'impacts et de tirs sont
+limités à 128 000 entrées : la limite refuse de nouveaux éléments (429) sans oublier les doublons.
+
+## Vérifier
+
+```sh
+npm test
+npm run e2e
+```
+
+`src/app/server/game-room.test.mjs` joue deux clients réels (WebSocket) contre le serveur :
+entrée, mouvement relayé, commandes, refus, débit, départ et coupure rétablie.
+`src/engine/net/room-view.test.mjs` vérifie l'aller-retour de la vue, `src/app/server/ram-game.test.mjs`
+le domaine en mémoire. `npm run e2e` fait jouer deux Chromium en WebTransport ;
+`scripts/smoke-image.ts` joue en WebTransport contre l'image construite.
+
+Ces essais locaux ne mesurent ni la latence Internet, ni les réseaux qui bloquent l'UDP, ni la
+charge maximale de la VM : après installation, jouer à deux navigateurs sur des réseaux distincts
+et vérifier « UDP » dans les deux interfaces.

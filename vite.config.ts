@@ -8,6 +8,8 @@ const { version } = writeBuildInfo();
 export default defineConfig({
   root: 'src',
   build: { outDir: '../dist', emptyOutDir: true, target: 'esnext', chunkSizeWarningLimit: 16384 },
+  // Havok finds its WebAssembly file next to its own script, which pre-bundling would move.
+  optimizeDeps: { exclude: ['@babylonjs/havok'] },
   plugins: [
     {
       name: 'game-version',

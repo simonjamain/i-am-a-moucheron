@@ -1,7 +1,12 @@
-// Panner and listener helpers. Positions are read without any Three.js runtime:
-// an Object3D is recognised by `isObject3D` and read from its world matrix.
-import type { Object3D } from 'three';
-import type { DistanceOptions, ListenerPose, SoundPosition, Vec3Like } from './types.ts';
+// Panner and listener helpers. Positions are read without any 3D engine runtime: a scene
+// node is recognised by `isFollowedNode` and read from its world matrix.
+import type {
+  DistanceOptions,
+  FollowedNode,
+  ListenerPose,
+  SoundPosition,
+  Vec3Like,
+} from './types.ts';
 
 export interface MutableVec3 {
   x: number;
@@ -12,14 +17,14 @@ export interface MutableVec3 {
 /** Smoothing time constant of position changes, in seconds. */
 export const POSITION_SMOOTHING = 0.02;
 
-export const isObject3D = (value: unknown): value is Object3D =>
-  !!value && (value as { isObject3D?: unknown }).isObject3D === true;
+export const isFollowedNode = (value: unknown): value is FollowedNode =>
+  !!value && typeof (value as { getWorldMatrix?: unknown }).getWorldMatrix === 'function';
 
 /** Stored form of a position: points are copied, followers stay references. */
-export type TrackedPosition = Object3D | MutableVec3 | (() => Vec3Like);
+export type TrackedPosition = FollowedNode | MutableVec3 | (() => Vec3Like);
 
 export function trackPosition(position: SoundPosition): TrackedPosition {
-  if (typeof position === 'function' || isObject3D(position)) return position;
+  if (typeof position === 'function' || isFollowedNode(position)) return position;
   const point = position as Vec3Like;
   return { x: point.x, y: point.y, z: point.z };
 }
@@ -28,8 +33,8 @@ export function trackPosition(position: SoundPosition): TrackedPosition {
 export function readPosition(position: TrackedPosition, out: MutableVec3): boolean {
   let x: number, y: number, z: number;
   if (typeof position === 'function') ({ x, y, z } = position());
-  else if (isObject3D(position)) {
-    const elements = position.matrixWorld.elements;
+  else if (isFollowedNode(position)) {
+    const elements = position.getWorldMatrix().m;
     x = elements[12];
     y = elements[13];
     z = elements[14];
@@ -46,10 +51,10 @@ const unit = (x: number, y: number, z: number): MutableVec3 => {
   return { x: x / length, y: y / length, z: z / length };
 };
 
-/** Pose of an Object3D: Three.js objects look along their local -Z axis. */
-export function poseOf(listener: Object3D | (() => ListenerPose | null)): ListenerPose | null {
+/** Pose of a node: in the game's right-handed scene, nodes look along their local -Z axis. */
+export function poseOf(listener: FollowedNode | (() => ListenerPose | null)): ListenerPose | null {
   if (typeof listener === 'function') return listener();
-  const elements = listener.matrixWorld.elements;
+  const elements = listener.getWorldMatrix().m;
   return {
     position: { x: elements[12], y: elements[13], z: elements[14] },
     forward: unit(-elements[8], -elements[9], -elements[10]),

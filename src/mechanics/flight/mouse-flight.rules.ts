@@ -1,5 +1,6 @@
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { clamp } from '../../engine/clamp.ts';
+import { lookRotation } from '../../engine/orientation.ts';
 // Independent implementation of direction-based mouse aim and an aircraft instructor.
 // Camera/aim separation inspired by https://github.com/brihernandez/MouseFlight .
 // Aircraft forces and angular response remain in flight.ts.
@@ -20,62 +21,58 @@ export interface ControlCommand {
 export type FlightClickAction = 'fire' | 'capture' | null;
 
 export function rotateMouseAim(
-  THREE: Three,
-  direction: THREE.Vector3,
-  cameraQ: THREE.Quaternion,
+  direction: Vector3,
+  cameraRotation: Quaternion,
   dx: number,
   dy: number,
   sensitivity = 0.0026,
 ): void {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
-  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cameraQ);
-  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cameraQ);
+  const right = Vector3.Right().applyRotationQuaternionInPlace(cameraRotation);
+  const up = Vector3.Up().applyRotationQuaternionInPlace(cameraRotation);
   direction
-    .applyAxisAngle(right, -THREE.MathUtils.clamp(dy, -200, 200) * sensitivity)
-    .applyAxisAngle(up, -THREE.MathUtils.clamp(dx, -200, 200) * sensitivity)
+    .applyRotationQuaternionInPlace(
+      Quaternion.RotationAxis(right, -clamp(dy, -200, 200) * sensitivity),
+    )
+    .applyRotationQuaternionInPlace(
+      Quaternion.RotationAxis(up, -clamp(dx, -200, 200) * sensitivity),
+    )
     .normalize();
 }
 export function mouseFlightControls(
-  THREE: Three,
-  {
-    q: orientation,
-    omega,
-    direction,
-  }: { q: THREE.Quaternion; omega: THREE.Vector3; direction: THREE.Vector3 },
+  { q: orientation, omega, direction }: { q: Quaternion; omega: Vector3; direction: Vector3 },
   tuning: MouseFlightTuning = {},
 ): ControlCommand {
-  const local = direction.clone().normalize().applyQuaternion(orientation.clone().invert());
+  const local = direction
+    .normalizeToNew()
+    .applyRotationQuaternionInPlace(Quaternion.Inverse(orientation));
   const yawError = Math.atan2(local.x, -local.z);
   const pitchError = Math.atan2(local.y, Math.max(0.05, -local.z));
-  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(orientation);
-  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
+  const right = Vector3.Right().applyRotationQuaternionInPlace(orientation);
+  const up = Vector3.Up().applyRotationQuaternionInPlace(orientation);
   const bank = Math.atan2(-right.y, up.y);
   // Bank into horizontal turns; progressively prefer wings-level as the target aligns.
   // Do not change the quaternion here: these are ordinary control-surface commands.
-  const desiredBank = THREE.MathUtils.clamp(
-    yawError * 1.35 * (tuning.bankStrength ?? 1),
-    -1.25,
-    1.25,
-  );
+  const desiredBank = clamp(yawError * 1.35 * (tuning.bankStrength ?? 1), -1.25, 1.25);
   const rollError = bank - desiredBank;
   // A bounded boost near zero compensates for the slow final phase of proportional control.
   const closeBoost = (error: number): number =>
     1 + ((tuning.nearTargetBoost ?? 1.4) - 1) * Math.exp(-Math.abs(error) / 0.22);
   const damping = tuning.damping ?? 1;
   return {
-    pitch: THREE.MathUtils.clamp(
+    pitch: clamp(
       pitchError * 2.8 * (tuning.pitchResponse ?? 1) * closeBoost(pitchError) -
         omega.x * 0.45 * damping,
       -1,
       1,
     ),
-    roll: THREE.MathUtils.clamp(
+    roll: clamp(
       rollError * 1.8 * (tuning.rollResponse ?? 1) * closeBoost(rollError) -
         omega.z * 0.45 * damping,
       -1,
       1,
     ),
-    yaw: THREE.MathUtils.clamp(
+    yaw: clamp(
       yawError * 0.9 * (tuning.yawResponse ?? 1) * closeBoost(yawError) + omega.y * 0.35 * damping,
       -1,
       1,
@@ -83,19 +80,18 @@ export function mouseFlightControls(
   };
 }
 export function mouseCameraRotation(
-  THREE: Three,
-  direction: THREE.Vector3,
-  previous: THREE.Quaternion,
+  direction: Vector3,
+  previous: Quaternion,
   deltaSeconds: number,
-): THREE.Quaternion {
+): Quaternion {
   // At the poles retain the rig's up direction instead of flipping the horizon.
   const up =
     Math.abs(direction.y) > 0.92
-      ? new THREE.Vector3(0, 1, 0).applyQuaternion(previous)
-      : new THREE.Vector3(0, 1, 0);
-  const matrix = new THREE.Matrix4().lookAt(new THREE.Vector3(), direction, up);
-  const target = new THREE.Quaternion().setFromRotationMatrix(matrix);
-  return previous.slerp(target, 1 - Math.exp(-6 * Math.max(0, deltaSeconds))).normalize();
+      ? Vector3.Up().applyRotationQuaternionInPlace(previous)
+      : Vector3.Up();
+  const target = lookRotation(direction, up);
+  Quaternion.SlerpToRef(previous, target, 1 - Math.exp(-6 * Math.max(0, deltaSeconds)), previous);
+  return previous.normalize();
 }
 
 // Keep pointer decisions independent from DOM state and pointer-lock side effects.

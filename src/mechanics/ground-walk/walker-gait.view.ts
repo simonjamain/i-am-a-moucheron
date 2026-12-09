@@ -3,9 +3,8 @@
 // and a two-bone leg solve (src/engine/render/rigged-creature.ts) turns hip and knee so the
 // foot reaches its target. The cycle phase is one stride (0..1); the client
 // advances it with the distance travelled, so feet never slide on the floor.
-import type * as THREE from 'three/webgpu';
+import { Matrix, type Quaternion, type Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { GROUND_FOOT_DEPTH, GROUND_FOOT_CLEARANCE } from '../../common/scale.ts';
-import type { Three } from '../../common/types.ts';
 
 /** One leg of a rig: bone names, swing group (0 or 1) and forward foot offset. */
 export interface LegSpec {
@@ -26,28 +25,28 @@ export interface FootTarget {
   swing: boolean;
 }
 export interface LegSolution {
-  hipDelta: THREE.Quaternion;
-  kneeDelta: THREE.Quaternion;
+  hipDelta: Quaternion;
+  kneeDelta: Quaternion;
 }
 /** Subset of the rigged-creature helpers (src/engine/render/rigged-creature.ts) used here. */
 export interface GaitHelpers {
-  bind(name: string): THREE.Vector3;
-  lowest(name: string): THREE.Vector3;
+  bind(name: string): Vector3;
+  lowest(name: string): Vector3;
   solveLeg(
-    hip: THREE.Vector3,
-    knee: THREE.Vector3,
-    foot: THREE.Vector3,
-    target: THREE.Vector3,
-    bindHip?: THREE.Vector3,
+    hip: Vector3,
+    knee: Vector3,
+    foot: Vector3,
+    target: Vector3,
+    bindHip?: Vector3,
   ): LegSolution;
 }
 export interface BodyMotion {
-  pivot: THREE.Vector3;
-  rotation?: THREE.Quaternion;
-  offset?: THREE.Vector3;
+  pivot: Vector3;
+  rotation?: Quaternion;
+  offset?: Vector3;
 }
 /** Model-space bone deltas keyed by bone name. */
-export type Pose = Record<string, { rotation?: THREE.Quaternion; offset?: number[] }>;
+export type Pose = Record<string, { rotation?: Quaternion; offset?: number[] }>;
 
 // Fraction of the cycle a leg spends in the air. Legs in group 0 swing at
 // phase 0..SWING, group 1 at 0.5..0.5+SWING, so every foot is planted around
@@ -92,7 +91,7 @@ export function walkLegs(
   phase: number,
   body: BodyMotion | null = null,
 ): Pose {
-  const inverseBody = body?.rotation ? body.rotation.clone().invert() : null;
+  const inverseBody = body?.rotation ? body.rotation.clone().invertInPlace() : null;
   for (const leg of species.legs) {
     const hip = helpers.bind(leg.hip),
       knee = helpers.bind(leg.knee),
@@ -103,12 +102,16 @@ export function walkLegs(
     target.y += foot.up;
     let hipNow = hip.clone();
     if (body) {
-      if (body.rotation) hipNow.sub(body.pivot).applyQuaternion(body.rotation).add(body.pivot);
-      if (body.offset) hipNow.add(body.offset);
+      if (body.rotation)
+        hipNow
+          .subtractInPlace(body.pivot)
+          .applyRotationQuaternionInPlace(body.rotation)
+          .addInPlace(body.pivot);
+      if (body.offset) hipNow.addInPlace(body.offset);
     }
     const solved = helpers.solveLeg(hipNow, knee, tip, target, hip);
     pose[leg.hip] = {
-      rotation: inverseBody ? inverseBody.clone().multiply(solved.hipDelta) : solved.hipDelta,
+      rotation: inverseBody ? inverseBody.multiply(solved.hipDelta) : solved.hipDelta,
     };
     pose[leg.knee] = { rotation: solved.kneeDelta };
   }
@@ -117,10 +120,9 @@ export function walkLegs(
 
 // Presentation for a ground walker: model metres (feet at y = 0, head +Z) ->
 // game insect units, head towards -Z, feet just above the shared ground lift.
-export function groundPresentation(THREE: Three, scale: number): THREE.Matrix4 {
+export function groundPresentation(scale: number): Matrix {
   const feetY = -GROUND_FOOT_DEPTH + GROUND_FOOT_CLEARANCE;
-  return new THREE.Matrix4()
-    .makeRotationY(Math.PI)
-    .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
-    .multiply(new THREE.Matrix4().makeTranslation(0, feetY / scale, 0));
+  return Matrix.Translation(0, feetY / scale, 0)
+    .multiply(Matrix.Scaling(scale, scale, scale))
+    .multiply(Matrix.RotationY(Math.PI));
 }

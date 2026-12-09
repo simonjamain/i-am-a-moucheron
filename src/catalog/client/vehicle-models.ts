@@ -1,8 +1,8 @@
 // The vehicles' models, one maker per vehicle type: the models drawn in the game, in the shop's
-// pictures and as placement ghosts. Each maker adds its model to the scene it was created for.
-import type * as THREE from 'three/webgpu';
+// pictures and as placement ghosts. Each maker builds its model in the scene it was created for.
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import type { VehicleType } from '../vehicles.ts';
-import type { Three } from '../../common/types.ts';
 import { makeBomberModel } from '../../elements/vehicles/bomber/client/bomber.view.ts';
 import { makeCastorModel } from '../../elements/vehicles/castor/client/castor.view.ts';
 import { makeFighterModel } from '../../elements/vehicles/fighter/client/fighter.view.ts';
@@ -16,7 +16,7 @@ import { makeSpitfireModel } from '../../elements/vehicles/spitfire/client/spitf
 import { makeTankModel } from '../../elements/vehicles/tank/client/tank.view.ts';
 
 /** Makes one vehicle's model in a scene (the Meshy models carry their own livery). */
-type ElementModelMaker = (THREE: Three, scene: THREE.Object3D) => THREE.Object3D;
+type ElementModelMaker = (scene: Scene) => TransformNode;
 const MODEL_MAKERS = {
   fighter: makeFighterModel,
   bomber: makeBomberModel,
@@ -32,12 +32,12 @@ const MODEL_MAKERS = {
 } satisfies Record<VehicleType, ElementModelMaker>;
 
 /** Makes one vehicle's model in the scene its makers were created for. */
-export type VehicleModelMaker = () => THREE.Object3D;
+export type VehicleModelMaker = () => TransformNode;
 export type VehicleModels = ReturnType<typeof createVehicleModels>;
 
-export function createVehicleModels(THREE: Three, scene: THREE.Object3D) {
+export function createVehicleModels(scene: Scene) {
   const makers = {} as Record<VehicleType, VehicleModelMaker>;
   for (const type of Object.keys(MODEL_MAKERS) as VehicleType[])
-    makers[type] = () => MODEL_MAKERS[type](THREE, scene);
+    makers[type] = () => MODEL_MAKERS[type](scene);
   return makers;
 }

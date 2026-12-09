@@ -4,7 +4,9 @@
 // purgatory the souls ease towards the simulated arena (`inside`); watched from outside they take
 // the snapshot's places (`watched`).
 import { Model } from '../../../engine/render/model-component.ts';
-import type * as THREE from 'three/webgpu';
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { disposeModel, nodeData } from '../../../engine/render/scene-nodes.ts';
 import type { XYZ } from '../../../common/types.ts';
 import {
   Schedule,
@@ -35,7 +37,7 @@ export const QueuedInsect = defineTag('QueuedInsect');
 export interface SoulFrame {
   /** ms clock of the frame. */
   now: number;
-  camera: THREE.Camera;
+  camera: Camera;
   /** The arena's place of a body in the world, `lift` units above its floor. */
   place(body: WalkBody, lift?: number): XYZ;
   floorY: number;
@@ -45,7 +47,7 @@ export interface SoulFrame {
   /** Queue places beyond this depth stand still (the animated ones are those in view). */
   animatedDepth: number;
   poseWalker(
-    model: THREE.Object3D,
+    model: TransformNode,
     body: WalkBody,
     deltaSeconds: number,
     fall?: { falling: boolean; vy: number },
@@ -57,10 +59,10 @@ export interface SoulFrame {
   soulStatus: {
     update(
       id: number,
-      model: THREE.Object3D,
+      model: TransformNode,
       hp: number,
       maxHp: number,
-      camera: THREE.Camera,
+      camera: Camera,
       seconds: number,
     ): void;
     keep(ids: Set<number>): void;
@@ -73,18 +75,18 @@ export class SoulView {
   /** The client's world (shared with the vehicles and the swarm). */
   readonly world: GameWorld;
   /** Models by arena body id. */
-  readonly models = new Map<number, THREE.Object3D>();
+  readonly models = new Map<number, TransformNode>();
   /** Walkers shown, by arena body id. */
   private readonly entities = new Map<number, Entity>();
   private readonly inside: Schedule<SoulFrame>;
   private readonly watched: Schedule<SoulFrame>;
-  private readonly makeModel: (body: WalkBody) => THREE.Object3D;
-  private readonly dispose: (model: THREE.Object3D) => void;
+  private readonly makeModel: (body: WalkBody) => TransformNode;
+  private readonly dispose: (model: TransformNode) => void;
 
   constructor(
     world: GameWorld,
-    makeModel: (body: WalkBody) => THREE.Object3D,
-    dispose: (model: THREE.Object3D) => void,
+    makeModel: (body: WalkBody) => TransformNode,
+    dispose: (model: TransformNode) => void,
   ) {
     this.world = world;
     this.makeModel = makeModel;
@@ -142,7 +144,7 @@ export class SoulView {
           model.position.y =
             frame.hoverY + Math.sin(frame.now * 0.008 + body.id) * 0.08 * frame.unit;
           if (body.z < frame.animatedDepth)
-            model.userData.animate?.(deltaSeconds, { speed: frame.insectSpeed(body) });
+            nodeData(model).animate?.(deltaSeconds, { speed: frame.insectSpeed(body) });
         }
       })
       .add(
@@ -151,8 +153,10 @@ export class SoulView {
       );
     this.watched = new Schedule<SoulFrame>()
       .add('sync', (world, _deltaSeconds, frame) => {
-        for (const slot of slots(world, [Walker, InPurgatory, Model]))
-          Model.get(slot)!.position.copy(frame.place(Walker.get(slot)!));
+        for (const slot of slots(world, [Walker, InPurgatory, Model])) {
+          const at = frame.place(Walker.get(slot)!);
+          Model.get(slot)!.position.set(at.x, at.y, at.z);
+        }
         for (const slot of slots(world, [WalkingSoul, Walker, Model]))
           Model.get(slot)!.position.y = Walker.get(slot)!.y;
         for (const slot of slots(world, [QueuedInsect, Model]))
@@ -162,7 +166,7 @@ export class SoulView {
         for (const slot of slots(world, [WalkingSoul, Walker, Model]))
           frame.poseWalker(Model.get(slot)!, Walker.get(slot)!, deltaSeconds);
         for (const slot of slots(world, [QueuedInsect, Walker, Model]))
-          Model.get(slot)!.userData.animate?.(deltaSeconds, {
+          nodeData(Model.get(slot)!).animate?.(deltaSeconds, {
             speed: frame.insectSpeed(Walker.get(slot)!),
           });
       })
@@ -190,14 +194,15 @@ export class SoulView {
       if (this.entities.get(body.id) === body.walker) continue;
       this.remove(body.id);
       const model = this.add(body, localId);
-      model.position.copy(frame.place(body));
+      const at = frame.place(body);
+      model.position.set(at.x, at.y, at.z);
       if (from === 'watched') model.rotation.y = body.face;
     }
     for (const id of [...this.entities.keys()]) if (!present.has(id)) this.remove(id);
     (from === 'inside' ? this.inside : this.watched).run(this.world, deltaSeconds, frame);
   }
 
-  private add(body: WalkBody, localId: string): THREE.Object3D {
+  private add(body: WalkBody, localId: string): TransformNode {
     const { world } = this;
     const model = this.makeModel(body);
     Model.set(body.walker, model);
@@ -229,8 +234,8 @@ export class SoulView {
 /** Where the souls' models come from: a person on foot for a player, an insect otherwise. */
 export interface SoulModels {
   /** The purgatory's scene, where the models are shown. */
-  readonly place: THREE.Object3D;
-  readonly person: (entity: string) => THREE.Object3D;
+  readonly place: TransformNode;
+  readonly person: (entity: string) => TransformNode;
   readonly insect: InsectModels['insect'];
 }
 
@@ -241,18 +246,9 @@ export function makeSoulView(world: GameWorld, models: SoulModels) {
     (body) => {
       const model =
         body.kind === 'player' ? models.person(body.entity!) : models.insect(body.enemyType);
-      models.place.add(model);
+      model.parent = models.place;
       return model;
     },
-    (model) => {
-      models.place.remove(model);
-      model.traverse((part) => {
-        // The player character's geometry and texture are shared by everyone.
-        if (part.userData.meshyShared) return;
-        const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-        mesh.geometry?.dispose();
-        mesh.material?.map?.dispose();
-      });
-    },
+    disposeModel,
   );
 }

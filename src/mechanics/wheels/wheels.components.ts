@@ -1,8 +1,9 @@
 // What rolls on the office floor: the recipe's `wheels` part, and the component that its
 // vehicle carries once it has a rig (src/mechanics/vehicle/vehicle-physics.system.ts `rigVehicle`).
-import type { RigidBody } from '@dimforge/rapier3d-compat';
+import type { RigidBody } from '../../engine/physics/rigid-world.ts';
 import { Refs } from '../../engine/ecs/ecs.ts';
-import type { PhysicsWorld, Rapier, Solid } from '../../engine/physics/physics-world.ts';
+import type { PhysicsWorld, Solid } from '../../engine/physics/physics-world.ts';
+import type { Havok } from '../../engine/physics/havok.ts';
 import type { DebugRig } from '../../engine/physics/physics-debug.ts';
 import type { VehicleProfile } from '../vehicle/vehicle-profile.components.ts';
 
@@ -22,7 +23,7 @@ export interface DriveControls {
   turn?: number;
 }
 
-/** A vehicle's chassis in a Rapier world: its bodies, wheels or tracks, engine and brakes. */
+/** A vehicle's chassis in a physics world: its bodies, wheels or tracks, engine and brakes. */
 export interface WheeledRig extends DebugRig {
   readonly bodies: RigidBody[];
   /** Every body sleeps. */
@@ -46,7 +47,7 @@ export interface WheeledRig extends DebugRig {
 
 /** A recipe's `wheels` part: the chassis it rolls on. */
 export interface WheelsSpec {
-  readonly rig: (RAPIER: Rapier, world: PhysicsWorld) => WheeledRig;
+  readonly rig: (havok: Havok, world: PhysicsWorld) => WheeledRig;
   /** How fast it turns at full lock, rad/s: a tank's pivot, the wheels' animation. */
   readonly turnRate: number;
 }

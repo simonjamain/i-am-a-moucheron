@@ -5,7 +5,7 @@
 import type { Untyped } from '../../../common/types.ts';
 import type { GameWorld } from '../../../engine/ecs/ecs.ts';
 import type { RoomApi } from '../../../engine/net/room-command.ts';
-import type { UdpClient } from '../../../engine/net/udp-client.ts';
+import type { GameConnection } from '../../../engine/net/game-connection.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
 import {
   InPurgatory,
@@ -23,7 +23,7 @@ export interface WalkNetworkContext {
   readonly id: string;
   readonly joined: boolean;
   readonly reconnecting: boolean;
-  readonly peerMotion: UdpClient | null;
+  readonly peerMotion: GameConnection | null;
   readonly api: RoomApi;
   readonly clientWorld: GameWorld;
   readonly localPlayer: LocalPlayer;

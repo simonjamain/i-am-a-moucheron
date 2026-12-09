@@ -1,12 +1,20 @@
 // Collision of the office pack props on the real triangles of their models, in a
-// Rapier world of the decor (one trimesh collider per placed prop). Rapier keeps
-// its own acceleration structure; this module turns props into colliders and
+// rigid world of the decor (one mesh collider per placed prop, one shared mesh shape per
+// model). The engine keeps its own acceleration structure; this module turns props into colliders and
 // answers ray and nearest-point queries in game metres. A few models are
 // approximated on purpose (paper stacks, crumpled paper) and flat wall items
 // never block. Physics only runs on the client. See docs/collisions.md.
-import type { Collider as RapierCollider, World } from '@dimforge/rapier3d-compat';
 import { modelBoxes, ROD, type OfficeModel, type Prop } from './office-props.rules.ts';
-import { toPhysics, toWorld, type Rapier } from '../../engine/physics/physics-world.ts';
+import { toPhysics, toWorld } from '../../engine/physics/physics-world.ts';
+import type { Havok } from '../../engine/physics/havok.ts';
+import {
+  RigidWorld,
+  buildShape,
+  releaseShape,
+  type Collider,
+  type ShapeId,
+} from '../../engine/physics/rigid-world.ts';
+import { IDENTITY, yawRotation } from '../../engine/physics/rotation.ts';
 import type { FootprintQuery } from '../../engine/physics/solid-query.ts';
 import { decodeArray } from '../../engine/render/encoded-arrays.ts';
 
@@ -25,6 +33,8 @@ const HEADROOM_GAP = 0.001;
 // the headroom starts RUGGED_GAP above it, so a hull never spawns inside a blade.
 const RUGGED_FLAT = 0.5;
 const RUGGED_GAP = 0.004;
+// Farthest a nearest-point query looks without a radius (physics metres: the whole room).
+const NEAREST_REACH = 1e4;
 
 /** How a model collides: its triangles, boxes standing for it, or not at all. */
 export type CollisionShape = 'mesh' | 'proxy' | 'none';
@@ -110,12 +120,12 @@ export function modelTriangles(data: PackData, model: OfficeModel): Float32Array
   return result;
 }
 
-/** A placed prop in the decor world: its model, yaw frame and Rapier collider. */
+/** A placed prop in the decor world: its model, yaw frame and collider. */
 export interface DecorSolid {
   model: OfficeModel;
   /** Origin of the prop and its yaw (c = cos, s = sin), Three.js convention. */
   frame: { x: number; y: number; z: number; cosine: number; sine: number };
-  collider: RapierCollider;
+  collider: Collider;
 }
 /** Ray hit, in game metres: distance along the unit direction, point, normal. */
 export interface DecorHit {
@@ -132,22 +142,22 @@ export interface DecorNearest {
 }
 
 /**
- * The decor of one layout as a Rapier world (physics units, see physics-world.ts):
- * one fixed trimesh collider per colliding prop. Queries take and return game
+ * The decor of one layout as a rigid world (physics units, see physics-world.ts):
+ * one fixed mesh collider per colliding prop. Queries take and return game
  * metres. Built once per layout; `dispose` frees the world.
  */
 export class DecorCollision {
-  RAPIER: Rapier;
-  world: World;
+  havok: Havok;
+  world: RigidWorld;
   solids: DecorSolid[] = [];
   byHandle = new Map<number, DecorSolid>();
   triangleCount = 0;
-  /** Trimesh data per model (physics units), shared by every copy of the decor. */
-  shapes = new Map<OfficeModel, { vertices: Float32Array; indices: Uint32Array }>();
+  /** Mesh shape per model (physics units), shared by every copy of the decor. */
+  shapes = new Map<OfficeModel, { id: ShapeId; triangles: number }>();
 
-  constructor(RAPIER: Rapier, data: PackData, props: readonly Prop[]) {
-    this.RAPIER = RAPIER;
-    this.world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+  constructor(havok: Havok, data: PackData, props: readonly Prop[]) {
+    this.havok = havok;
+    this.world = new RigidWorld(havok, { x: 0, y: 0, z: 0 });
     const shapes = this.shapes;
     for (const prop of props) {
       if (prop.ghost || collisionShape(prop.model) === 'none') continue;
@@ -160,9 +170,15 @@ export class DecorCollision {
         const indices = new Uint32Array(coordinates.length / 3);
         for (let indexIndex = 0; indexIndex < indices.length; indexIndex++)
           indices[indexIndex] = indexIndex;
-        shapes.set(prop.model, (shape = { vertices, indices }));
+        shape = {
+          id: indices.length
+            ? buildShape(havok, { kind: 'mesh', vertices, indices }, { friction: 0.4 })
+            : [BigInt(0)],
+          triangles: indices.length / 3,
+        };
+        shapes.set(prop.model, shape);
       }
-      if (!shape.indices.length) continue;
+      if (!shape.triangles) continue;
       const frame = {
         x: prop.x,
         y: prop.y,
@@ -170,31 +186,26 @@ export class DecorCollision {
         cosine: Math.cos(prop.yaw),
         sine: Math.sin(prop.yaw),
       };
-      const collider = this.world.createCollider(this.colliderDesc(prop.model, frame));
+      const collider = this.placeProp(this.world, prop.model, frame);
       const solid: DecorSolid = { model: prop.model, frame, collider };
       this.solids.push(solid);
       this.byHandle.set(collider.handle, solid);
-      this.triangleCount += shape.indices.length / 3;
+      this.triangleCount += shape.triangles;
     }
-    // Fills the broad phase, so queries see every collider (nothing moves).
-    this.world.step();
   }
 
-  // Fixed trimesh collider of a model at a frame (yaw only), physics units.
-  private colliderDesc(model: OfficeModel, frame: DecorSolid['frame']) {
-    const shape = this.shapes.get(model)!;
-    const yaw = Math.atan2(frame.sine, frame.cosine);
-    return this.RAPIER.ColliderDesc.trimesh(shape.vertices, shape.indices)
-      .setTranslation(toPhysics(frame.x), toPhysics(frame.y), toPhysics(frame.z))
-      .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
-      .setFriction(0.4);
+  // Fixed mesh collider of a model at a frame (yaw only), physics units.
+  private placeProp(world: RigidWorld, model: OfficeModel, frame: DecorSolid['frame']): Collider {
+    return world.createCollider({
+      shape: { kind: 'built', id: this.shapes.get(model)!.id },
+      position: { x: toPhysics(frame.x), y: toPhysics(frame.y), z: toPhysics(frame.z) },
+      rotation: yawRotation(Math.atan2(frame.sine, frame.cosine)),
+    });
   }
 
-  /** Copies the decor's colliders into another Rapier world (a vehicle's). */
-  addTo(world: World): RapierCollider[] {
-    return this.solids.map((solid) =>
-      world.createCollider(this.colliderDesc(solid.model, solid.frame)),
-    );
+  /** Copies the decor's colliders into another rigid world (a vehicle's). */
+  addTo(world: RigidWorld): Collider[] {
+    return this.solids.map((solid) => this.placeProp(world, solid.model, solid.frame));
   }
 
   /**
@@ -207,18 +218,16 @@ export class DecorCollision {
     far = 1e3,
     only?: DecorSolid,
   ): DecorHit | null {
-    const RAPIER = this.RAPIER;
-    const ray = new RAPIER.Ray(
+    const hit = this.world.castRay(
       { x: toPhysics(origin[0]), y: toPhysics(origin[1]), z: toPhysics(origin[2]) },
       { x: direction[0], y: direction[1], z: direction[2] },
+      toPhysics(far),
+      { only: only?.collider },
     );
-    const hit = only
-      ? only.collider.castRayAndGetNormal(ray, toPhysics(far), false)
-      : this.world.castRayAndGetNormal(ray, toPhysics(far), false);
     if (!hit) return null;
-    const solid = only ?? this.byHandle.get((hit as { collider: RapierCollider }).collider.handle);
+    const solid = only ?? this.byHandle.get(hit.collider.handle);
     if (!solid) return null;
-    const distance = toWorld(hit.timeOfImpact);
+    const distance = toWorld(hit.distance);
     let normal: [number, number, number] = [hit.normal.x, hit.normal.y, hit.normal.z];
     // Facing the ray: the side that was hit.
     if (normal[0] * direction[0] + normal[1] * direction[1] + normal[2] * direction[2] > 0)
@@ -239,7 +248,7 @@ export class DecorCollision {
   nearest(point: readonly number[], radius = Infinity): DecorNearest | null {
     const projection = this.world.projectPoint(
       { x: toPhysics(point[0]), y: toPhysics(point[1]), z: toPhysics(point[2]) },
-      false,
+      Number.isFinite(radius) ? toPhysics(radius) : NEAREST_REACH,
     );
     if (!projection) return null;
     const solid = this.byHandle.get(projection.collider.handle);
@@ -312,41 +321,27 @@ export class DecorCollision {
 
   /** True when no decor triangle lies in the footprint's headroom above `y`. */
   clear(query: FootprintQuery, y: number): boolean {
-    const RAPIER = this.RAPIER;
     const gap = query.rugged ? RUGGED_GAP : HEADROOM_GAP;
     const half = (query.height - (gap - HEADROOM_GAP)) / 2;
-    const shape = new RAPIER.Cuboid(
-      toPhysics(query.rx),
-      toPhysics(half - HEADROOM_GAP / 2),
-      toPhysics(query.rz),
-    );
-    let blocked = false;
-    this.world.intersectionsWithShape(
-      { x: toPhysics(query.x), y: toPhysics(y + gap + half), z: toPhysics(query.z) },
-      { x: 0, y: Math.sin(query.angle / 2), z: 0, w: Math.cos(query.angle / 2) },
-      shape,
-      () => {
-        blocked = true;
-        return false;
+    return !this.world.overlaps(
+      {
+        kind: 'box',
+        half: [toPhysics(query.rx), toPhysics(half - HEADROOM_GAP / 2), toPhysics(query.rz)],
       },
-    );
-    return !blocked;
+      { x: toPhysics(query.x), y: toPhysics(y + gap + half), z: toPhysics(query.z) },
+      yawRotation(query.angle),
+    ).length;
   }
 
   /** True when a sphere (game metres) touches a decor triangle. */
   touches(centre: readonly number[], radius: number): boolean {
-    const RAPIER = this.RAPIER;
-    let hit = false;
-    this.world.intersectionsWithShape(
-      { x: toPhysics(centre[0]), y: toPhysics(centre[1]), z: toPhysics(centre[2]) },
-      { x: 0, y: 0, z: 0, w: 1 },
-      new RAPIER.Ball(toPhysics(radius)),
-      () => {
-        hit = true;
-        return false;
-      },
+    return (
+      this.world.overlaps(
+        { kind: 'sphere', radius: toPhysics(radius) },
+        { x: toPhysics(centre[0]), y: toPhysics(centre[1]), z: toPhysics(centre[2]) },
+        IDENTITY,
+      ).length > 0
     );
-    return hit;
   }
 
   /**
@@ -361,6 +356,9 @@ export class DecorCollision {
 
   dispose(): void {
     this.world.free();
+    for (const shape of this.shapes.values())
+      if (shape.triangles) releaseShape(this.havok, shape.id);
+    this.shapes.clear();
     this.solids = [];
     this.byHandle.clear();
   }

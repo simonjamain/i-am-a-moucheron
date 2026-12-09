@@ -1,106 +1,98 @@
-// Small 3D pictures of every shop item, drawn once by a private renderer from
-// the real in-game vehicle and service-station models.
+// Small 3D pictures of every shop item, drawn once by a private engine (its own hidden canvas)
+// from the real in-game vehicle and service-station models.
+import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
+import { Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Engine } from '@babylonjs/core/Engines/engine.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { createEngine, createOverlayScene } from '../../engine/render/renderer.ts';
+import { linearColor } from '../../engine/render/materials.ts';
+import { lookAt, worldBounds } from '../../engine/render/scene-nodes.ts';
 import { createVehicleModels } from './vehicle-models.ts';
 import { frontOnPlusZ, stationModel } from './station-models.ts';
 import { SHOP } from '../shop.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
 
 export class ShopThumbnails {
-  THREE: Three;
-  cache: Map<string, Promise<string | null>>;
-  scene: THREE.Scene;
-  renderer: THREE.WebGPURenderer;
-  started: Promise<void>;
-  camera: THREE.PerspectiveCamera;
-  models: Map<string, THREE.Object3D>;
-  constructor(THREE: Three, { width = 240, height = 150 } = {}) {
-    this.THREE = THREE;
-    this.cache = new Map();
-    this.scene = new THREE.Scene();
-    this.renderer = new THREE.WebGPURenderer({ alpha: true, antialias: true });
-    // WebGPU needs an asynchronous start before the first picture.
-    this.started = Promise.resolve(this.renderer.init?.()).then(() => {
-      this.renderer.setPixelRatio(1);
-      this.renderer.setSize(width, height);
-    });
-    this.camera = new THREE.PerspectiveCamera(32, width / height, 0.01, 200);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x556655, 1.5));
-    const sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
-    sun.position.set(3, 6, -2);
-    this.scene.add(sun);
-    this.models = new Map();
-    for (const [item, make] of Object.entries(createVehicleModels(THREE, this.scene)))
+  cache = new Map<string, Promise<string | null>>();
+  canvas: HTMLCanvasElement;
+  engine: Engine;
+  scene: Scene;
+  camera: TargetCamera;
+  models = new Map<string, TransformNode>();
+  constructor({ width = 240, height = 150 } = {}) {
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.engine = createEngine(this.canvas, { alpha: true, preserveDrawingBuffer: true });
+    this.engine.setHardwareScalingLevel(1);
+    // Display colours, no tone mapping, on a transparent background.
+    this.scene = createOverlayScene(this.engine);
+    this.scene.autoClear = true;
+    this.scene.autoClearDepthAndStencil = true;
+    this.scene.clearColor = new Color4(0, 0, 0, 0);
+    this.camera = new TargetCamera('thumbnail-camera', Vector3.Zero(), this.scene);
+    this.camera.fov = (32 * Math.PI) / 180;
+    this.camera.fovMode = TargetCamera.FOVMODE_VERTICAL_FIXED;
+    const sky = new HemisphericLight('thumbnail-sky', new Vector3(0, 1, 0), this.scene);
+    sky.groundColor = linearColor(0x556655);
+    sky.intensity = 1.5 / Math.PI;
+    const sun = new DirectionalLight('thumbnail-sun', new Vector3(-3, -6, 2), this.scene);
+    sun.diffuse = linearColor(0xfff2d6);
+    sun.intensity = 2.2;
+    for (const [item, make] of Object.entries(createVehicleModels(this.scene)))
       this.models.set(item, make());
     for (const [kind, item] of Object.entries(SHOP)) {
       if (item.kind !== 'placement') continue;
-      const model = stationModel(THREE, { kind, x: 0, y: 0, z: 0 });
-      this.scene.add(model);
-      this.models.set(kind, model);
+      this.models.set(kind, stationModel(this.scene, { kind, x: 0, y: 0, z: 0 }));
     }
     for (const model of this.models.values()) {
-      model.visible = false;
-      model.position.set(0, 0, 0);
-      model.quaternion.identity();
-      model.scale.setScalar(1);
+      model.setEnabled(false);
+      model.position.setAll(0);
+      model.rotationQuaternion = null;
+      model.rotation.setAll(0);
+      model.scaling.setAll(1);
     }
   }
   has(item: string): boolean {
     return this.models.has(item);
   }
-  // True once every texture used by the item's model has finished decoding.
-  ready(item: string): boolean {
-    let ok = true;
-    this.models.get(item)?.traverse((part) => {
-      const map = (part as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>).material
-        ?.map as { image?: { complete?: boolean } } | null | undefined;
-      // A texture has no image until its file is loaded and decoded.
-      if (map && (!map.image || map.image.complete === false)) ok = false;
-    });
-    return ok;
+  /** Shows only `item`'s model and frames it; true once its shaders and textures are ready. */
+  private stage(item: string): boolean {
+    const model = this.models.get(item)!;
+    for (const other of this.models.values()) other.setEnabled(other === model);
+    const { min, max } = worldBounds(model);
+    const center = new Vector3((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2),
+      radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2;
+    const distance = (radius / Math.sin(this.camera.fov / 2)) * 0.72;
+    // Front three-quarter view, slightly from above. Vehicles face -Z; some stations face +Z.
+    this.camera.position.copyFrom(
+      center.add(
+        new Vector3(0.85, 0.55, frontOnPlusZ(item) ? 1 : -1).normalize().scaleInPlace(distance),
+      ),
+    );
+    this.camera.minZ = distance / 50;
+    this.camera.maxZ = distance * 4;
+    lookAt(this.camera, center);
+    return this.scene.isReady();
   }
   render(item: string): string | null {
-    const THREE = this.THREE,
-      model = this.models.get(item);
-    if (!model) return null;
-    for (const other of this.models.values()) other.visible = other === model;
-    model.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model),
-      center = box.getCenter(new THREE.Vector3()),
-      radius = box.getSize(new THREE.Vector3()).length() / 2;
-    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 0.72;
-    // Front three-quarter view, slightly from above. Vehicles face -Z; some stations face +Z.
-    this.camera.position
-      .copy(center)
-      .addScaledVector(
-        new THREE.Vector3(0.85, 0.55, frontOnPlusZ(item) ? 1 : -1).normalize(),
-        distance,
-      );
-    this.camera.near = distance / 50;
-    this.camera.far = distance * 4;
-    this.camera.updateProjectionMatrix();
-    this.camera.lookAt(center);
-    this.renderer.render(this.scene, this.camera);
-    // A WebGPU canvas is read in the task that drew it: copy it to a 2D canvas.
-    const canvas = this.renderer.domElement;
-    if (typeof document === 'undefined' || !canvas.width) return canvas.toDataURL('image/png');
-    const copy = document.createElement('canvas');
-    copy.width = canvas.width;
-    copy.height = canvas.height;
-    copy.getContext('2d')!.drawImage(canvas, 0, 0);
-    return copy.toDataURL('image/png');
+    if (!this.has(item)) return null;
+    this.stage(item);
+    this.scene.render();
+    return this.canvas.toDataURL('image/png');
   }
-  // Picture for an item: waits for its textures, then caches the result.
+  // Picture for an item: waits for its shaders and textures, then caches the result.
   picture(item: string, timeout = 4000): Promise<string | null> {
     if (!this.has(item)) return Promise.resolve(null);
     if (this.cache.has(item)) return this.cache.get(item)!;
     const started = Date.now();
     const promise = new Promise<string | null>((resolve) => {
       const attempt = () => {
-        if (this.ready(item) || Date.now() - started > timeout) {
-          // One extra frame so the freshly decoded atlas is uploaded to the GPU.
-          this.started.then(() => requestAnimationFrame(() => resolve(this.render(item))));
-        } else setTimeout(attempt, 100);
+        if (this.stage(item) || Date.now() - started > timeout) resolve(this.render(item));
+        else setTimeout(attempt, 100);
       };
       attempt();
     });

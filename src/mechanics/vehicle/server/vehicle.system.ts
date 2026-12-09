@@ -42,12 +42,12 @@ export const hostParked: RoomSystem<VehicleRules> = (world, _seconds, { game, ro
     hosted.push({ id: vehicle.id, type: vehicle.type, state: vehicle.state });
   }
   if (!hosted.length) return;
-  const RAPIER = physicsEngine();
-  if (!RAPIER) return; // still loading: the vehicle stays where it was left
+  const havok = physicsEngine();
+  if (!havok) return; // still loading: the vehicle stays where it was left
   // The room's hosted vehicles (src/mechanics/vehicle/server/parked-vehicles.system.ts). Vacant aircraft also rest on Saint Pierre's
   // cloud (docs/purgatory-sky.md).
   room.ecsHost ??= new EcsVehicleHost(
-    RAPIER,
+    havok,
     decorFor(room.layout),
     [...(game.fixedSolids ?? layoutSolids()), ...purgatorySolids()],
     room.world,

@@ -1,6 +1,5 @@
 // What a room's snapshot holds: built by the server (`Game.roomSnapshot`, `Game.snapshot`),
-// read by every client. The server checks what it builds against these types; a client reads
-// them as they are once the wire's patches and roster are applied (src/engine/net/snapshot-wire.ts).
+// read by every client through the room's view (src/engine/net/room-view.ts).
 import type { Balance } from './balance.ts';
 import type { Preparation } from '../mechanics/waves/preparation.components.ts';
 import type { EquipmentStation } from '../mechanics/shop/shop.rules.ts';
@@ -38,14 +37,12 @@ export type RoomEffect =
     })
   | (EffectBase & { kind: 'crash'; vehicle: string; type: VehicleType; q: number[]; v: number[] });
 
-/** The server's answer to `join`: who the player is, where it starts, and the room. */
+/** The server's answer to joining: who the player is and where it starts. */
 export interface JoinReply {
   id: string;
-  /** Kept by the browser to resume this player after a reload. */
-  resumeKey?: string;
-  resumed?: boolean;
+  /** Kept by the browser: its bed, colour and room rights in this room across visits. */
+  resumeKey: string;
   state: PilotState;
-  snapshot: RoomSnapshot;
 }
 
 /** A player waiting in the purgatory's queue, with their body there. */
@@ -132,14 +129,13 @@ export interface RoomState {
   arena: ArenaWire;
   base: ArenaSnapshot & { epoch: string };
   staff: Record<string, { hp: number; down: boolean }>;
-  damage: DamageEvent[];
 }
 
-/** A snapshot as a reply carries it: the room's part, the roster when it changed, the time. */
+/** The room as a player sees it: its state, the wave's roster, and the damage it took. */
 export interface RoomSnapshot extends RoomState {
-  /** The whole roster, or only its new insects (`rosterAdd`), when the client's is stale. */
   roster?: WaveEnemy[];
-  rosterAdd?: WaveEnemy[];
+  /** Damage this player took from others, newest last (sent to it alone). */
+  damage: DamageEvent[];
   /** Client clock (ms) of its arrival, set by the client. */
   receivedAt?: number;
 }

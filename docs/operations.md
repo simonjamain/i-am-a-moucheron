@@ -11,9 +11,9 @@ n'affirment pas une installation sur le VPS sans accès et résultat vérifiés.
 Le serveur Node garde les salles en RAM : un redémarrage, donc chaque déploiement, efface
 les parties. C'est voulu : l'instance qui suit `latest` sert à suivre le développement ; une
 autre instance, mise à jour une fois par nuit, sert aux parties qui ne doivent pas être
-coupées. HTTP sert les assets, `/healthz` et la négociation WebRTC ; le gameplay passe
-en UDP, avec un secours TCP WebSocket ; les anciennes routes HTTP (`/api/join`…) renvoient 410. HTTPS, IP annoncée, pare-feu et plage UDP : [serveur UDP](udp-server.md). Image
-locale : [Docker](docker.md).
+coupées. HTTP sert les assets, `/healthz` et la recherche de salle ; le gameplay passe en
+WebTransport sur UDP, avec un secours WebSocket. HTTPS, certificat, pare-feu et port UDP :
+[serveur et réseau](networking.md). Image locale : [Docker](docker.md).
 
 ## Lancer en local
 
@@ -34,14 +34,14 @@ Le serveur sert `dist/` depuis la mémoire (`src/app/server/client-assets.ts`) :
 `npm test` construit le client puis lance `node --test` sur `src/**/*.test.mjs`, chaque fichier dans
 son propre processus. `node --test src/engine/ecs/ecs.test.mjs` en lance un seul. Les tests
 couvrent ce qu'on ne voit pas en jouant : ECS, réseau, physique, règles ([AGENTS](../AGENTS.md#tests)).
-Un test qui ouvre un port prend le port 0 ou une plage UDP qui lui est propre, sous 32768 :
-au-dessus, la plage éphémère de Linux (32768-60999) peut la donner à un socket client d'un
+Un test qui ouvre un port prend le port 0 ou un port UDP qui lui est propre, sous 32768 :
+au-dessus, la plage éphémère de Linux (32768-60999) peut le donner à un socket client d'un
 autre test en parallèle.
 
-`npm run e2e` fait rejoindre une même salle à deux pages Chromium sur un serveur UDP local
-(`scripts/e2e-browser-motion.mjs`) ; il exige Playwright, installé à la volée par la CI.
-Il prouve la poignée de main WebRTC et le relais des mouvements en loopback, pas le rendu
-GPU, le WAN ni le confort.
+`npm run e2e` fait rejoindre une même salle à deux pages Chromium en WebTransport, sur un
+serveur local au certificat fabriqué (`scripts/e2e-browser-motion.mjs`) ; il exige Playwright,
+installé à la volée par la CI. Il prouve la connexion WebTransport et le relais des mouvements
+en loopback, pas le rendu GPU, le WAN ni le confort.
 
 ## Contrôles avant une PR
 
@@ -52,7 +52,7 @@ node scripts/build-info.ts && docker build -t i-am-a-moucheron:local .
 ```
 
 La CI (`docker-build.yml`) fait tout dans le seul job requis, `Docker build` : `npm run check`,
-`npm run e2e`, puis image construite et partie WebRTC/UDP jouée contre elle
+`npm run e2e`, puis image construite et partie WebTransport jouée contre elle
 (`scripts/smoke-image.ts`).
 
 ## Intégration continue
@@ -76,9 +76,9 @@ repli au départ. Distinguer les contrôles de domaine des interactions humaines
 exécutées.
 
 Un navigateur de contrôle sans GPU ne crée pas de contexte WebGL matériel et ne confirme
-pas une partie UDP sur son réseau ; le chargement du client, les panneaux et la géométrie
-Three.js restent testables, et les images comparatives des modèles sont des projections
+pas une partie WebTransport sur son réseau ; le chargement du client, les panneaux et la géométrie
+restent testables, et les images comparatives des modèles sont des projections
 CPU. Pointer Lock, confort du pilotage, tactile, écoute, charge maximale et WAN se
-vérifient sur le VPS. La capacité configurée (128 connexions, `maxConnections` de
-`src/app/server/index.js`) ne prouve pas les performances à cette charge ; la cible de jeu reste
+vérifient sur le VPS. La capacité configurée (100 joueurs par salle, `maxClients` de
+`src/app/server/game-room.ts`) ne prouve pas les performances à cette charge ; la cible de jeu reste
 un groupe de 5 à 10 joueurs ([performances](performance.md)).

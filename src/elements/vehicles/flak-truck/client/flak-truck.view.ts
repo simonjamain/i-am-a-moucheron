@@ -1,5 +1,6 @@
 import { MODEL_DATA as FLAKTRUCK } from '../flak-truck.data.ts';
-import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
+import { buildMeshyRig } from '../../../../engine/render/meshy-rig.ts';
+import { gunMount } from '../../../../engine/render/gun-mount.ts';
 import {
   PIVOT_MODEL_Z,
   TRAILER_WHEEL_MODEL_RADIUS,
@@ -7,15 +8,14 @@ import {
   WHEEL_MODEL_RADIUS,
 } from '../flak-truck.physics.ts';
 import type { SteeredWheels } from '../../../../mechanics/wheels/client/running-gear.view.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../../common/types.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 
 // Remodelled D2: truck towing an articulated trailer whose carriage yaws
 // and whose twin guns elevate; pivots match src/mechanics/vehicle/vehicle-anchors.data.ts.
-export function makeFlakTruckModel(THREE: Three, scene: THREE.Object3D): THREE.Group {
-  const { root: model, nodes, anchors } = buildMeshyRig(THREE, FLAKTRUCK, 'flaktruck');
-  model.userData = {
-    preserveTexture: true,
+export function makeFlakTruckModel(scene: Scene): TransformNode {
+  const { root: model, nodes, anchors } = buildMeshyRig(scene, FLAKTRUCK, 'flaktruck');
+  model.metadata = {
     turrets: [gunMount(nodes.cannon, nodes.cannonGun, anchors.muzzle[0])],
     trailer: nodes.trailer,
     // Wheels (parts of the rig): the tractor's six, steered and spun, and the trailer's four.
@@ -29,9 +29,7 @@ export function makeFlakTruckModel(THREE: Three, scene: THREE.Object3D): THREE.G
         radius: TRAILER_WHEEL_MODEL_RADIUS,
       },
     } satisfies SteeredWheels,
-    prop: new THREE.Object3D(),
-    wing: new THREE.Object3D(),
+    props: [],
   };
-  scene.add(model);
   return model;
 }

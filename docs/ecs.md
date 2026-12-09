@@ -10,7 +10,7 @@ contact, lire d'abord le [guide du développeur](developer-guide.md).
 - Une **entité** est un numéro : un engin, une construction, un colis, un insecte.
 - Un **composant** est une donnée qu'une entité a ou n'a pas. Ses champs numériques sont
   rangés en colonnes (un tableau typé par champ, indexé par l'entité) ; un objet qui n'est pas
-  un nombre (modèle 3D, corps Rapier, ce qu'est l'entité) va dans un `Refs`.
+  un nombre (modèle 3D, corps Havok, ce qu'est l'entité) va dans un `Refs`.
 - Un **système** est une fonction appelée à chaque pas, qui parcourt les entités ayant
   certains composants et les fait évoluer.
 - Un **monde** contient les entités : un par salle sur le serveur, un seul dans le client.
@@ -68,7 +68,7 @@ un modèle de données sur lequel les traiter.
    `Health.hp.set(entity, 40)` masquent l'emplacement ; les boucles chaudes lisent
    `Health.hp.array[slotOf(entity)]`. Ce qu'un système parcourt (position, vitesse, PV, minuteries,
    états codés en nombres) est un champ de composant. `Refs<T>` garde ce qui n'est pas un
-   nombre (rig Rapier, maillage, ensembles de noms), ou ce qu'est une entité quand cela ne
+   nombre (rig Havok, maillage, ensembles de noms), ou ce qu'est une entité quand cela ne
    change pas (la forme d'une construction, envoyée telle quelle) : jamais ce qui change. Un
    tel objet n'est pas modifié en place ; un événement rare (l'amélioration d'une tourelle) en
    pose un nouveau.
@@ -86,7 +86,7 @@ un modèle de données sur lequel les traiter.
    `Schedule` : `input`, `simulate`, `physics`, `sync`, `rules`, `replicate`, `render`. Un
    système qui a un état à lui le garde dans une fermeture. C'est la forme de Bevy et de
    Flecs ; il n'y a pas d'héritage de comportement.
-5. **Rapier reste maître des corps dynamiques, dans un seul monde par côté.** Un monde Rapier
+5. **Havok reste maître des corps dynamiques, dans un seul monde par côté.** Un monde Havok
    par monde ECS (`usePhysics`, avec le décor) ; le rig est une `Refs`. Les rigs appliquent
    leurs forces (`simulate`), le monde avance une fois (`physics`, mode différé de
    `PhysicsWorld`), puis `sync` recopie en un passage la pose des corps simulés vers
@@ -102,19 +102,14 @@ un modèle de données sur lequel les traiter.
    dans `src/` ; le rendu et les entrées restent côté client, la salle et l'argent côté
    serveur. Aucun anti-triche ([confiance](trust-model.md)) : le serveur applique la pose que
    lui envoie le propriétaire d'un engin.
-9. **Un seul relais des mouvements, commun à la salle** (`src/engine/net/motion-relay.ts`,
-   [mouvements](udp-server.md#mouvements)) : le serveur encode une fois par salle un lot que
-   tous ses joueurs reçoivent. Chaque état part entier comme image clé au plus une fois par
-   seconde, sinon comme les champs qui diffèrent de cette image clé, avec leur valeur entière
-   (pas un écart) : un paquet perdu ne coûte rien, le suivant suffit, sans accusé de
-   réception. Mesuré : un pilote passe d'environ 150 à 80 octets par envoi, un joueur à pied
-   de 210 à 60. Des deltas contre l'état acquitté par chaque destinataire ont été écartés : un
-   encodage par joueur et des accusés pour des paquets à peine plus petits, puisqu'un corps en
-   mouvement change de pose et de vitesses à chaque envoi ; leur seul vrai gain, n'envoyer à
-   chacun que ce qui le concerne, ne sert pas dans une salle où tout le monde voit tout le
-   monde. Ce qui bouge passera par ce relais, rendu générique, plutôt que par un second
-   mécanisme. La sérialisation de bitECS n'est pas utilisée : son mode différentiel compare
-   avec l'envoi précédent et coûte 13 octets pour un seul flottant modifié (mesuré).
+9. **Un seul relais des mouvements, commun à la salle** ([mouvements](networking.md#mouvements)) :
+   le serveur encode une fois chaque mouvement reçu et envoie les mêmes octets à tous les
+   autres joueurs, un datagramme chacun, sans accusé de réception : un paquet perdu ne coûte
+   rien, le suivant suffit. Décision de l'utilisateur : pas de paquet par destinataire ni
+   d'accusés. L'état de la salle part à côté, en patchs Colyseus de sa vue Schema (une vitrine
+   écrite depuis le monde, [la vue](networking.md#la-vue-de-la-salle)). La sérialisation de
+   bitECS n'est pas utilisée : son mode différentiel compare avec l'envoi précédent et coûte
+   13 octets pour un seul flottant modifié (mesuré).
 
 ## Ajouter un type d'entité
 
@@ -194,7 +189,7 @@ Inventaire détaillé, à consulter au besoin. Existent :
 - le noyau `src/engine/ecs/ecs.ts` (sur bitECS) ;
 - les composants transverses `src/engine/ecs/components.ts` : `Transform`, `Motion`,
   `Authority` (et `SERVER`) ;
-- les engins sur Rapier, `src/mechanics/vehicle/vehicle-physics.system.ts` ; le serveur y simule tous les engins
+- les engins sur Havok, `src/mechanics/vehicle/vehicle-physics.system.ts` ; le serveur y simule tous les engins
   sans pilote (`src/mechanics/vehicle/server/parked-vehicles.system.ts`) ;
 - le monde de chaque salle sur le serveur (`room.world`, `src/common/server/room.ts`) : son pas,
   fixe (1/30 s, `Game.advance` et l'horloge `FixedStep` de la salle),
@@ -308,7 +303,7 @@ entités.
 ## Engins : autorité et physique partagée
 
 `src/mechanics/vehicle/vehicle-physics.system.test.mjs` fait jouer un serveur, un conducteur
-et un spectateur autour d'un Castor sur son rig Rapier. Le transport n'y est pas testé : un
+et un spectateur autour d'un Castor sur son rig Havok. Le transport n'y est pas testé : un
 envoi recopie la pose, les vitesses et le propriétaire sur la copie du destinataire.
 
 1. Sans conducteur, le serveur le simule et il se pose sur place.
@@ -318,8 +313,8 @@ envoi recopie la pose, les vitesses et le propriétaire sur la copie du destinat
 5. Le conducteur renvoie sa pose, que le serveur applique.
 6. À la descente d'un engin arrêté, il revient au serveur et reste où il a été laissé ;
    quitté en mouvement, il garde sa vitesse, freins serrés et moteur coupé, puis s'endort.
-7. Le spectateur, sans Rapier, ne fait que recevoir la dernière pose.
-8. Chaque côté a un seul monde Rapier, avec son décor, pour tous ses engins : ceux qu'il ne
+7. Le spectateur, sans physique, ne fait que recevoir la dernière pose.
+8. Chaque côté a un seul monde Havok, avec son décor, pour tous ses engins : ceux qu'il ne
    simule pas y sont des corps cinématiques à leur pose reçue. Le Castor piloté s'arrête
    contre un autre engin (qui ne bouge pas) et contre un mur du décor.
 
@@ -330,7 +325,7 @@ engins créés dans le même monde se chevauchent pendant le premier pas et se p
 
 `EcsVehicleHost` tient, dans le monde de la salle, les engins que personne ne pilote (`sync`,
 `step`, `has`, `asleep`, `body`, `kick`). Il héberge tous les engins de `VEHICLES`, dans un
-seul monde Rapier, chacun sur le rig que sa recette donne (`rigVehicle`) : ce qui roule sur le
+seul monde Havok, chacun sur le rig que sa recette donne (`rigVehicle`) : ce qui roule sur le
 châssis de sa partie `wheels` (Castor, char, camion de DCA), avec le composant `Wheels` ; ce
 qui vole sur la cellule de sa partie `flight` (`PlaneRig`, composant `Wings`) ou `rotor`
 (`HeliRig`, composant `Rotor`), avec le tag `Airframe`. L'ordre d'un pas est
@@ -353,13 +348,13 @@ posé) et l'épave, jamais les points de vie : les dégâts subis par un engin g
   du solveur le faisait monter chez les clients) ; calme une seconde, ses corps sont arrêtés
   et endormis ; un engin endormi n'est plus rapporté, et quand tout dort le monde n'avance
   plus et l'appel s'arrête (`worldStepped`) ;
-- aéronefs (`restAircraft`) : leur rig n'applique que ses forces (moteur coupé, freins serrés), Rapier les
+- aéronefs (`restAircraft`) : leur rig n'applique que ses forces (moteur coupé, freins serrés), Havok les
   endort ; endormis, ils sont rapportés une dernière fois ; détruits au-delà de leur choc
   limite depuis le dernier rapport, et un hélicoptère en sortant de la pièce (`wrecked`) ;
-- décor du plan et solides de la pièce dans son monde Rapier ; destruction sur chute mortelle ;
+- décor du plan et solides de la pièce dans son monde Havok ; destruction sur chute mortelle ;
 - recul d'un char garé qui tire (`kickVehicle`), qui le réveille ;
 - les poses sont copiées une fois par appel, après les pas (`vehicleSteps`, puis `syncPoses`) :
-  les lire dans Rapier à chaque pas coûtait 15 % de plus avec des aéronefs actifs.
+  les lire dans le moteur à chaque pas coûte plus cher avec des aéronefs actifs.
 
 Mesure faite au passage à cet hôte (6 engins de chaque type parmi Castor, char, camion, biplan
 et hélicoptère, 5 essais alternés avec l'ancien hôte, depuis supprimé, sur la même machine,

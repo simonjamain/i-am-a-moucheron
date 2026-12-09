@@ -1,3 +1,4 @@
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { ANT_DATA as D } from './ant.data.ts';
 import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
 import type { CreatureHelpers } from '../../../../engine/render/rigged-creature.ts';
@@ -7,7 +8,6 @@ import {
   REST_PHASES,
 } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
 import type { GaitHelpers, Pose } from '../../../../mechanics/ground-walk/walker-gait.view.ts';
-import type { Three } from '../../../../common/types.ts';
 
 // lowest() of the creature helpers may return null; the gait expects a bone tip.
 type WalkerHelpers = CreatureHelpers & GaitHelpers;
@@ -53,7 +53,7 @@ export const ANT_BONES = Object.freeze({
   ],
 });
 
-export function antWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers): Pose {
+export function antWalkPose(phase: number, helpers: WalkerHelpers): Pose {
   const euler = helpers.euler;
   const step = TAU * 2 * phase; // two steps per cycle
   const cycle = TAU * phase;
@@ -61,10 +61,10 @@ export function antWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers)
   // Body: small bounce on each step, slight roll towards the planted tripod.
   const body = {
     pivot: helpers.bind(ANT_BONES.root),
-    offset: new THREE.Vector3(0, 0.02 * (0.5 - 0.5 * Math.cos(step)), 0),
+    offset: new Vector3(0, 0.02 * (0.5 - 0.5 * Math.cos(step)), 0),
     rotation: euler(0.015 * Math.sin(step), 0, 0.03 * Math.sin(cycle)),
   };
-  pose[ANT_BONES.root] = { offset: body.offset.toArray(), rotation: body.rotation };
+  pose[ANT_BONES.root] = { offset: body.offset.asArray(), rotation: body.rotation };
   walkLegs(
     pose,
     helpers,
@@ -105,7 +105,7 @@ export function antWalkPose(THREE: Three, phase: number, helpers: WalkerHelpers)
 
 export const ANT_CREATURE = defineCreature(D, {
   name: 'fourmi',
-  presentation: (THREE) => groundPresentation(THREE, ANT_MODEL.scale),
+  presentation: () => groundPresentation(ANT_MODEL.scale),
   pose: antWalkPose,
   rest: REST_PHASES[0],
   frames: ANT_MODEL.frames,

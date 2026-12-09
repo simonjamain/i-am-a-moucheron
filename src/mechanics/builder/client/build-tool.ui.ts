@@ -7,8 +7,13 @@ import { notDropped, tracedLength, tracedPrice } from '../../buildable/buildable
 import type { TracedOffer } from '../../buildable/buildable.components.ts';
 import { isTurret } from '../../../catalog/turrets.ts';
 import { isFortification } from '../../../catalog/fortifications.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../common/types.ts';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { CreateDashedLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js';
+import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { displayColor } from '../../../engine/render/materials.ts';
+import { disposeModel, eulerRotation, nodeData } from '../../../engine/render/scene-nodes.ts';
 import type {
   GroundDefenseSnapshot,
   GroundDrop,
@@ -93,17 +98,8 @@ interface FortificationPose {
 }
 /** A falling drop as `deliveryHeightAt` reads it (`fromY` stands for `y`, `item` unused). */
 type FallingDrop = GroundDrop & Delivery;
-/** The traversed object fields `dispose` reads. */
-interface DisposablePart {
-  userData?: { meshyShared?: unknown; sharedMaterial?: unknown };
-  isInstancedMesh?: boolean;
-  dispose?: () => void;
-  geometry?: { userData?: { shared?: unknown }; dispose(): void };
-  material?: { userData?: { sharedMaterial?: unknown }; dispose(): void };
-}
 interface GroundDefenseUIOptions {
-  THREE: Three;
-  scene: THREE.Object3D;
+  scene: Scene;
   document: UIDocument;
   command: (order: Record<string, unknown>) => Promise<unknown>;
   snapshot: () => UISnapshot | null | undefined;
@@ -114,7 +110,7 @@ interface GroundDefenseUIOptions {
   foot: () => FootState | null | undefined;
   aim?: () => AimPoint | null | undefined;
   builder?: () => CastorBuilder | null | undefined;
-  fortificationModel?: (pose: FortificationPose) => THREE.Group | null | undefined;
+  fortificationModel?: (pose: FortificationPose) => TransformNode | null | undefined;
   enabled: () => boolean;
   serverNow?: () => number;
 }
@@ -138,8 +134,8 @@ function sectionRate(traced: TracedOffer): string {
 
 export class GroundDefenseUI {
   serverNow: () => number;
-  drops: Map<string, THREE.Object3D>;
-  dropModels: THREE.Group;
+  drops: Map<string, TransformNode>;
+  dropModels: TransformNode;
   foot: () => FootState | null | undefined;
   fortificationModel: GroundDefenseUIOptions['fortificationModel'];
   builder: () => CastorBuilder | null | undefined;
@@ -151,8 +147,7 @@ export class GroundDefenseUI {
   rotation: number;
   active: boolean;
   busy: boolean;
-  THREE: Three;
-  scene: THREE.Object3D;
+  scene: Scene;
   command: GroundDefenseUIOptions['command'];
   snapshot: GroundDefenseUIOptions['snapshot'];
   available: () => boolean;
@@ -160,7 +155,7 @@ export class GroundDefenseUI {
   releaseMouse: () => void;
   mode: string;
   key: string;
-  models: THREE.Group;
+  models: TransformNode;
   /** The automatic turrets standing in the room, animated. */
   turrets: TurretRigs;
   tools: [string, string][];
@@ -168,8 +163,8 @@ export class GroundDefenseUI {
   dot: HTMLElement;
   status: HTMLButtonElement;
   previewModel: ModelPreview;
-  preview: THREE.Group;
-  dropLine: THREE.Line<THREE.BufferGeometry, THREE.LineDashedMaterial>;
+  preview: TransformNode;
+  dropLine: LinesMesh;
   radial?: boolean;
   wheelSource?: string | null;
   dx?: number;
@@ -179,7 +174,6 @@ export class GroundDefenseUI {
   candidate?: PlacementPreview | null;
   roomKey?: string;
   constructor({
-    THREE,
     scene,
     document,
     command,
@@ -197,8 +191,7 @@ export class GroundDefenseUI {
   }: GroundDefenseUIOptions) {
     this.serverNow = serverNow;
     this.drops = new Map(); // falling Castor volant constructions, by drop id
-    this.dropModels = new THREE.Group();
-    scene.add(this.dropModels);
+    this.dropModels = new TransformNode('ground-drops', scene);
     this.foot = foot;
     this.fortificationModel = fortificationModel;
     this.builder = builder;
@@ -210,7 +203,6 @@ export class GroundDefenseUI {
     this.rotation = 0;
     this.active = false;
     this.busy = false;
-    this.THREE = THREE;
     this.scene = scene;
     this.command = command;
     this.snapshot = snapshot;
@@ -219,9 +211,8 @@ export class GroundDefenseUI {
     this.releaseMouse = releaseMouse;
     this.mode = 'barricade';
     this.key = '';
-    this.models = new THREE.Group();
-    this.turrets = new TurretRigs(THREE);
-    scene.add(this.models);
+    this.models = new TransformNode('ground-defenses', scene);
+    this.turrets = new TurretRigs();
     // Issue #135: no HUD "Défense" button or tool panel; the G / middle-click
     // wheel is the tool selector (and the only entry into building mode).
     this.tools = [
@@ -254,23 +245,25 @@ export class GroundDefenseUI {
       'position:fixed;bottom:65px;left:50%;transform:translateX(-50%);z-index:18;padding:10px;display:none';
     this.status.onclick = () => this.press();
     document.body.append(this.status);
-    this.previewModel = new ModelPreview(THREE, scene);
+    this.previewModel = new ModelPreview(scene);
     this.preview = this.previewModel.root;
-    this.preview.visible = false;
-    // Castor volant: vertical guide from the helicopter to the landing point.
-    this.dropLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]),
-      new THREE.LineDashedMaterial({
-        color: 0xd5ef73,
-        dashSize: 0.01,
-        gapSize: 0.008,
-        transparent: true,
-        opacity: 0.8,
-      }),
+    // Castor volant: vertical guide from the helicopter to the landing point, one unit long
+    // (scaled to the drop), shown over the furniture.
+    this.dropLine = CreateDashedLines(
+      'drop-guide',
+      {
+        points: [Vector3.Zero(), new Vector3(0, -1, 0)],
+        dashSize: 10,
+        gapSize: 8,
+        dashNb: 55,
+      },
+      scene,
     );
-    this.dropLine.computeLineDistances();
-    this.dropLine.visible = false;
-    scene.add(this.preview, this.dropLine);
+    this.dropLine.color = displayColor(0xd5ef73);
+    this.dropLine.alpha = 0.8;
+    this.dropLine.isPickable = false;
+    this.dropLine.renderingGroupId = 1;
+    this.dropLine.setEnabled(false);
   }
   openWheel(source = 'mouse'): boolean {
     if (this.radial || !this.available() || !this.enabled() || this.busy) return false;
@@ -357,8 +350,8 @@ export class GroundDefenseUI {
     this.wheel.style.display = 'none';
     this.active = false;
     this.anchor = null;
-    this.preview.visible = false;
-    this.dropLine.visible = false;
+    this.preview.setEnabled(false);
+    this.dropLine.setEnabled(false);
     this.status.style.display = 'none';
   }
   press(): void {
@@ -487,8 +480,8 @@ export class GroundDefenseUI {
       (snap?.groundDefense?.structures || []).filter((structure) => isTurret(structure.kind)),
     );
     this.renderDrops(snap);
-    this.preview.visible = false;
-    this.dropLine.visible = false;
+    this.preview.setEnabled(false);
+    this.dropLine.setEnabled(false);
     this.status.style.display = this.active && this.enabled() ? 'block' : 'none';
     if (!this.active || !this.enabled()) {
       this.anchor = null;
@@ -530,7 +523,7 @@ export class GroundDefenseUI {
       this.previewModel.show(
         'castor-trail-start:' + this.mode,
         () =>
-          createGroundModel(this.THREE, {
+          createGroundModel(this.scene, {
             kind: this.mode,
             hp: 100,
             a: [-first / 2, 0],
@@ -598,10 +591,10 @@ export class GroundDefenseUI {
   }
 
   // A construction centred on the origin, for previews and falling drops.
-  modelOf(kind: string, length = 0, radius = 0.15): THREE.Group | null | undefined {
+  modelOf(kind: string, length = 0, radius = 0.15): TransformNode | null | undefined {
     if (isFortification(kind))
       return this.fortificationModel?.({ kind, x: 0, y: 0.00005, z: 0, angle: 0 });
-    return createGroundModel(this.THREE, {
+    return createGroundModel(this.scene, {
       kind,
       position: [0, 0],
       angle: 0,
@@ -643,8 +636,8 @@ export class GroundDefenseUI {
     if (!Number.isFinite(candidate.landingY)) return;
     const line = this.dropLine;
     line.position.set(builder.x, builder.y, builder.z);
-    line.scale.set(1, Math.max(1e-4, builder.y - candidate.landingY!), 1);
-    line.visible = builder.y > candidate.landingY!;
+    line.scaling.set(1, Math.max(1e-4, builder.y - candidate.landingY!), 1);
+    line.setEnabled(builder.y > candidate.landingY!);
     const command = candidate.command as PreviewCommand | undefined;
     if (command?.action !== 'build') return;
     const shape = GroundDefenseUI.shapeOf(command as CommandShape);
@@ -661,23 +654,22 @@ export class GroundDefenseUI {
     const now = this.serverNow();
     for (const drop of (snap?.groundDefense?.drops || []) as FallingDrop[]) {
       active.add(drop.id);
-      let model: THREE.Object3D | null | undefined = this.drops.get(drop.id);
+      let model: TransformNode | null | undefined = this.drops.get(drop.id);
       if (!model) {
         const shape = GroundDefenseUI.shapeOf(drop.command as CommandShape);
         model = this.modelOf(drop.kind, shape.length);
         if (!model) continue;
-        model.userData.shape = shape;
-        this.dropModels.add(model);
+        nodeData(model).shape = shape;
+        model.parent = this.dropModels;
         this.drops.set(drop.id, model);
       }
-      const { position, angle } = model.userData.shape;
+      const { position, angle } = nodeData(model).shape;
       model.position.set(position[0], deliveryHeightAt(drop, now), position[1]);
-      model.rotation.y = angle;
+      eulerRotation(model).y = angle;
     }
     for (const [key, model] of this.drops)
       if (!active.has(key)) {
-        this.dropModels.remove(model);
-        GroundDefenseUI.dispose(model);
+        disposeModel(model);
         this.drops.delete(key);
       }
   }
@@ -693,7 +685,7 @@ export class GroundDefenseUI {
     const step = traced.snapStep ?? TRAIL_PREVIEW_STEP;
     const bricks = Math.floor((length + 1e-9) / step);
     if (!bricks) {
-      this.preview.visible = false;
+      this.preview.setEnabled(false);
       return 0;
     }
     const shown = bricks * step;
@@ -702,7 +694,7 @@ export class GroundDefenseUI {
     this.previewModel.show(
       'trail:' + this.mode + ':' + bricks,
       () =>
-        createGroundModel(this.THREE, {
+        createGroundModel(this.scene, {
           kind: this.mode,
           position: [0, 0],
           angle: 0,
@@ -716,35 +708,23 @@ export class GroundDefenseUI {
     return tracedPrice(traced, length);
   }
 
-  static dispose(model: THREE.Object3D): void {
-    model.traverse((part: DisposablePart) => {
-      // Meshy T-01 / howitzer geometry and atlases are shared by every copy.
-      if (part.userData?.meshyShared) return;
-      if (part.isInstancedMesh) part.dispose!();
-      if (!part.geometry?.userData?.shared) part.geometry?.dispose();
-      if (!part.userData?.sharedMaterial && !part.material?.userData?.sharedMaterial)
-        part.material?.dispose();
-    });
-  }
   rebuild(structures: GroundStructure[]): void {
     // Keep articulated sentries alive across shot/ammo revisions. Rebuilding
     // dozens of meshes and resetting their pivots every 500 ms is expensive.
     const keep = this.turrets.retain(structures.filter((structure) => isTurret(structure.kind)));
-    for (const child of [...this.models.children]) {
+    for (const child of this.models.getChildren() as TransformNode[]) {
       if (keep.has(child)) continue;
-      this.models.remove(child);
-      GroundDefenseUI.dispose(child);
+      disposeModel(child);
     }
-    const THREE = this.THREE;
     for (const structure of drawnStructures(structures)) {
       // Occupied fortifications are already rendered with their articulated gun and operator.
       if (isFortification(structure.kind)) continue;
       if (isTurret(structure.kind) && this.turrets.has(structure.id)) continue;
-      const group = createGroundModel(THREE, structure as unknown as GroundModelStructure);
+      const group = createGroundModel(this.scene, structure as unknown as GroundModelStructure);
       group.position.y += structure.y || 0; // dropped on furniture by a Castor volant
-      if (group.userData.sentry)
-        this.turrets.adopt(structure.id, structure.kind, group, group.userData.sentry as TurretRig);
-      this.models.add(group);
+      const sentry = nodeData(group).sentry as TurretRig | undefined;
+      if (sentry) this.turrets.adopt(structure.id, structure.kind, group, sentry);
+      group.parent = this.models;
     }
   }
   drawRadar(

@@ -1,3 +1,8 @@
+import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
+import { eulerQuaternion } from '../../../../engine/orientation.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { castShadow } from '../../../../engine/render/shadows.ts';
 // Saint Pierre at the purgatory's counter: user-supplied Meshy "The Keeper of
 // Wisdom" (long white beard, robe, key at the belt) with its 39-bone SmartRig and
 // no clip (scripts/import-creature.py saint-pierre). Poses are procedural, in
@@ -9,8 +14,6 @@ import { SAINT_PIERRE_DATA as D } from './saint-pierre.data.ts';
 import { defineCreature, TAU } from '../../../../engine/render/rigged-creature.ts';
 import type { CreaturePose, CreatureRig } from '../../../../engine/render/rigged-creature.ts';
 import { HUMANOID_UNITS, PERSON_HEIGHT } from '../../../../common/scale.ts';
-import type { Three } from '../../../../common/types.ts';
-import type * as THREE from 'three/webgpu';
 
 export const SAINT_PIERRE_MODEL = Object.freeze({
   /** Drawn height in metres. */
@@ -60,10 +63,9 @@ export interface SaintMotion {
 // so the rest of his state is read here (there is one Saint Pierre per scene).
 const motion: SaintMotion = { time: 0, walk: 0, step: 0, look: 0, stamping: 0, stamp: 0 };
 
-export function saintPose(THREE: Three, _t: number): CreaturePose {
+export function saintPose(_t: number): CreaturePose {
   const bones = SAINT_PIERRE_BONES;
-  const rotation = (x: number, y: number, z: number) =>
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+  const rotation = (x: number, y: number, z: number) => eulerQuaternion(x, y, z);
   const breath = Math.sin((TAU * motion.time) / SAINT_PIERRE_MODEL.breath);
   const swing = Math.sin(TAU * motion.step) * motion.walk;
   const lift = Math.max(0, Math.sin(TAU * motion.step)) * motion.walk,
@@ -105,8 +107,8 @@ export function saintPose(THREE: Three, _t: number): CreaturePose {
 export const SAINT_PIERRE = defineCreature(D, {
   name: 'saint-pierre',
   // Model metres to the purgatory decor's local units (src/world/purgatory/client/purgatory-scene.view.ts), at his drawn height.
-  presentation: (THREE) =>
-    new THREE.Matrix4().makeScale(
+  presentation: () =>
+    Matrix.Scaling(
       ...(Array(3).fill(
         (SAINT_PIERRE_MODEL.height / SAINT_PIERRE_MODEL.modelHeight) *
           (HUMANOID_UNITS / PERSON_HEIGHT),
@@ -131,12 +133,12 @@ export interface SaintState {
 /** The posed Saint Pierre of a scene. */
 export class SaintPierre {
   readonly rig: CreatureRig;
-  readonly container: THREE.Group;
+  readonly container: TransformNode;
   private readonly motion = { walk: 0, step: 0, look: 0, stamping: 0, stamp: 0 };
-  constructor(THREE: Three) {
-    this.rig = SAINT_PIERRE.createRig(THREE);
+  constructor(scene: Scene) {
+    this.rig = SAINT_PIERRE.createRig(scene);
     this.container = this.rig.container;
-    this.rig.mesh.castShadow = true;
+    castShadow(this.rig.mesh, true, false);
   }
   /** Advance his motion by `deltaSeconds` and pose him. */
   update(deltaSeconds: number, time: number, state: SaintState): void {
@@ -146,7 +148,7 @@ export class SaintPierre {
     current.walk += (walking - current.walk) * easing;
     // Steps follow the distance covered (no foot sliding).
     current.step +=
-      (state.speed * deltaSeconds) / (SAINT_PIERRE_MODEL.stride * SCALE * this.container.scale.x);
+      (state.speed * deltaSeconds) / (SAINT_PIERRE_MODEL.stride * SCALE * this.container.scaling.x);
     current.look += (Math.max(-0.9, Math.min(0.9, state.look)) - current.look) * easing;
     current.stamping += ((state.stamping && !walking ? 1 : 0) - current.stamping) * easing;
     if (current.stamping > 0.01) current.stamp += deltaSeconds * SAINT_PIERRE_MODEL.stamps;

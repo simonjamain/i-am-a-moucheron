@@ -1,25 +1,17 @@
-// Insect hit volumes for the tests (src/mechanics/insect-hits/insect-hitboxes.rules.ts): one shared Rapier world, brought
+// Insect hit volumes for the tests (src/mechanics/insect-hits/insect-hitboxes.rules.ts): one shared physics world, brought
 // in line with the given insects before each query, like the client does once a frame.
-import * as THREE from 'three/webgpu';
-import { loadRapier } from '../src/engine/physics/physics-world.ts';
+import { loadPhysics } from '../src/engine/physics/havok.ts';
 import { InsectHitboxes } from '../src/mechanics/insect-hits/insect-hitboxes.rules.ts';
 
-const RAPIER = await loadRapier(() => import('@dimforge/rapier3d-compat'));
-export const hitboxes = new InsectHitboxes(THREE, RAPIER);
+const havok = await loadPhysics();
+export const hitboxes = new InsectHitboxes(havok);
 /** Same call as the old per-model test: the nearest insect on a ray, or null. */
-export function nearestInsectHit(
-  _T,
-  origin,
-  direction,
-  insects,
-  maxDistance = 60,
-  excluded = null,
-) {
+export function nearestInsectHit(origin, direction, insects, maxDistance = 60, excluded = null) {
   hitboxes.sync(insects, excluded);
   return hitboxes.nearest(origin, direction, maxDistance, excluded);
 }
 /** Whether a point (padded) touches an insect's volume. */
-export function insectContact(_T, point, model, padding = 0.3) {
+export function insectContact(point, model, padding = 0.3) {
   hitboxes.sync(new Map([[0, model]]));
   return hitboxes.contact(point, padding) !== null;
 }
@@ -27,5 +19,5 @@ export function insectContact(_T, point, model, padding = 0.3) {
 export const insectBoxesFor = (insects) => ({
   sync: () => {},
   nearest: (origin, direction, maxDistance, excluded) =>
-    nearestInsectHit(THREE, origin, direction, insects, maxDistance, excluded),
+    nearestInsectHit(origin, direction, insects, maxDistance, excluded),
 });

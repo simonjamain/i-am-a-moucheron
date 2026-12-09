@@ -11,8 +11,8 @@ import { makeHeavyFlakModel } from '../../elements/defenses/heavy-flak/client/he
 import { makeAntitankStation } from '../../elements/defenses/antitank/client/antitank.view.ts';
 import { makeBed } from '../../elements/equipment/bed/client/bed.view.ts';
 import { makeServiceStation } from './service-stations.ts';
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 
 /** Where a station stands. */
 export interface PlacedStation {
@@ -24,33 +24,33 @@ export interface PlacedStation {
 }
 /** A bought installation's model, in its own units, and whether its front faces +Z. */
 interface EquipmentModel {
-  make: (THREE: Three) => THREE.Group;
+  make: (scene: Scene) => TransformNode;
   frontOnPlusZ?: true;
 }
 const REFUEL_MODEL: EquipmentModel = {
-  make: (THREE) => makeServiceStation(THREE, 'refuel'),
+  make: (scene) => makeServiceStation(scene, 'refuel'),
   frontOnPlusZ: true,
 };
 const EQUIPMENT_MODELS: Readonly<Record<string, EquipmentModel | undefined>> = {
   bed: { make: makeBed },
-  radar: { make: (THREE) => makeServiceStation(THREE, 'radar'), frontOnPlusZ: true },
+  radar: { make: (scene) => makeServiceStation(scene, 'radar'), frontOnPlusZ: true },
   refuel: REFUEL_MODEL,
 };
 const FIXED_DCA_MODELS = {
   dca: makeLightFlakModel,
   dcaRapid: makeRapidFlakModel,
   dcaHeavy: makeHeavyFlakModel,
-} satisfies Record<FixedDcaKind, (THREE: Three, placement: FlakPlacement) => THREE.Group>;
+} satisfies Record<FixedDcaKind, (scene: Scene, placement: FlakPlacement) => TransformNode>;
 const equipmentModel = (kind: string): EquipmentModel =>
   (Object.hasOwn(EQUIPMENT_MODELS, kind) && EQUIPMENT_MODELS[kind]) || REFUEL_MODEL;
 
-/** The model of `station`, at its place (not yet in a scene). */
-export function stationModel(THREE: Three, station: PlacedStation): THREE.Group {
-  if (isFixedDca(station.kind)) return FIXED_DCA_MODELS[station.kind](THREE, station);
-  if (isFortification(station.kind)) return makeAntitankStation(THREE, station);
-  const model = equipmentModel(station.kind).make(THREE);
+/** The model of `station` in `scene`, at its place (at the scene's root). */
+export function stationModel(scene: Scene, station: PlacedStation): TransformNode {
+  if (isFixedDca(station.kind)) return FIXED_DCA_MODELS[station.kind](scene, station);
+  if (isFortification(station.kind)) return makeAntitankStation(scene, station);
+  const model = equipmentModel(station.kind).make(scene);
   model.position.set(station.x, station.y, station.z);
-  model.scale.setScalar(MAP.ratio);
+  model.scaling.setAll(MAP.ratio);
   return model;
 }
 

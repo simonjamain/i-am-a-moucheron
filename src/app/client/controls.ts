@@ -1,6 +1,8 @@
 // The player's grip on the game: mouse capture, keys held, mouse aim and free look, and when
 // the mouse or the walking controls may take over (no sheet, dialog or panel open).
-import * as THREE from 'three/webgpu';
+import type { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { orientationOf } from '../../engine/render/scene-nodes.ts';
 import { ControlFocus } from '../../common/control-focus.ts';
 import { crewPostOf } from '../../mechanics/turret/client/crew-posts.rules.ts';
 import type { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
@@ -18,15 +20,15 @@ export interface ControlsContext {
   readonly id: string;
   readonly snap: RoomSnapshot | null;
   readonly spectating: boolean;
-  readonly me: THREE.Object3D;
+  readonly me: TransformNode;
   readonly localPlayer: LocalPlayer;
   readonly keys: Record<string, boolean>;
   readonly keyBindings: Map<string, string>;
   readonly freeLook: { yaw: number; pitch: number };
   readonly turretAim: { yaw: number; pitch: number };
   readonly heliTurretAim: { yaw: number; pitch: number };
-  readonly mouseDirection: THREE.Vector3;
-  readonly mouseCameraQ: THREE.Quaternion;
+  readonly mouseDirection: Vector3;
+  readonly mouseCameraQ: Quaternion;
   mousePrevious: unknown;
   mouseFire: boolean;
   uiWeaponFire: boolean;
@@ -82,8 +84,8 @@ export function createControls(ctx: ControlsContext) {
     );
   }
   function resetMouseAim() {
-    ctx.mouseDirection.set(0, 0, -1).applyQuaternion(ctx.me.quaternion);
-    ctx.mouseCameraQ.copy(ctx.me.quaternion);
+    ctx.mouseDirection.set(0, 0, -1).applyRotationQuaternionInPlace(orientationOf(ctx.me));
+    ctx.mouseCameraQ.copyFrom(orientationOf(ctx.me));
     ctx.mousePrevious = null;
   }
   /** Lets go of every key, trigger and aim offset (focus lost, sheet opened). */

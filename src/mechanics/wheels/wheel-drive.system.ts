@@ -1,6 +1,6 @@
 // The vehicles that roll (`Wheels`): their chassis apply the driver's engine, brakes and
 // steering (src/mechanics/wheels/wheel-rest.system.ts puts the calm ones to sleep). The
-// aircraft are flown by src/mechanics/vehicle/vehicle-physics.system.ts, on the same Rapier world.
+// aircraft are flown by src/mechanics/vehicle/vehicle-physics.system.ts, on the same physics world.
 import { slots, type GameWorld, type System } from '../../engine/ecs/ecs.ts';
 import { Authority, Transform } from '../../engine/ecs/components.ts';
 import { Drive, Rest, Rig, vehiclePhysics, type Side } from '../vehicle/vehicle-physics.system.ts';
@@ -22,7 +22,7 @@ export const driveWheels: System<Side> = (world, deltaSeconds, side) => {
       chassis = chassisOf(vehicle);
     if (chassis.bodies[0].isKinematic()) {
       // Taken over: the chassis starts again from the pose it was given (setOwner).
-      chassis.bodies[0].setBodyType(physics.RAPIER.RigidBodyType.Dynamic, true);
+      chassis.bodies[0].setMotion('dynamic');
       chassis.pose = null;
     }
     if (Rest.frozen.get(vehicle)) {

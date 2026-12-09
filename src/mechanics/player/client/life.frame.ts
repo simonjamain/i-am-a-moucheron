@@ -6,7 +6,13 @@ import type { GunSalvos } from '../../machine-gun/salvos.rules.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { WalkWorld } from '../../../common/scale.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
-import type * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { createViewCamera } from '../../../engine/render/renderer.ts';
+import { disposeModel, orientationOf } from '../../../engine/render/scene-nodes.ts';
+import { castShadow } from '../../../engine/render/shadows.ts';
+import type { XYZ } from '../../../common/types.ts';
 import type { LocalPlayer } from '../local-player.components.ts';
 import { MAP } from '../../../common/scale.ts';
 import { WALK_WORLDS } from '../../../common/scale.ts';
@@ -20,40 +26,39 @@ export interface LifeContext {
   readonly accept: (reply: unknown, force?: boolean) => void;
   readonly api: RoomApi;
   boardingOpen: boolean;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly clearControls: () => void;
   deathPending: boolean;
   deathSequence: {
     start: number;
-    ghost: THREE.Object3D;
-    from: THREE.Vector3;
+    ghost: TransformNode;
+    from: Vector3;
     sent: boolean;
     arrived: number;
   } | null;
   readonly gunSalvos: GunSalvos<unknown>;
   id: string;
-  readonly lastSelfPosition: THREE.Vector3;
+  readonly lastSelfPosition: Vector3;
   readonly localMotion: () => LocalMotion;
   readonly localPlayer: LocalPlayer;
-  readonly makeWalker: (entity: string, world: WalkWorld) => THREE.Group<THREE.Object3DEventMap>;
-  me: THREE.Object3D;
+  readonly makeWalker: (entity: string, world: WalkWorld) => TransformNode;
+  me: TransformNode;
   readonly notify: (message: string, seconds?: number) => void;
-  observationCamera: THREE.PerspectiveCamera | null;
+  observationCamera: TargetCamera | null;
   observationRealm: ObservationRealm;
-  readonly omega: THREE.Vector3;
-  readonly purgCamera: THREE.PerspectiveCamera;
+  readonly omega: Vector3;
+  readonly purgCamera: TargetCamera;
   readonly releaseMouse: () => void;
   readonly resetMouseAim: () => void;
-  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
   snap: RoomSnapshot | null;
   readonly sound: GameSound;
-  readonly spawnPos: THREE.Vector3;
+  readonly spawnPos: Vector3;
   spectating: boolean;
-  readonly velocity: THREE.Vector3;
+  readonly velocity: Vector3;
   readonly skyView: boolean;
   readonly selfBase: () => WalkBody | undefined;
   readonly selfSoul: () => WalkBody | undefined;
-  readonly purgWorld: (point: { x: number; z: number }, up?: number) => THREE.Vector3Like;
+  readonly purgWorld: (point: { x: number; z: number }, up?: number) => XYZ;
 }
 
 /** Where a dead player's frozen camera looks from: the office or the purgatory. */
@@ -63,6 +68,8 @@ export type ObservationRealm = 'office' | 'purgatory';
 const DEATH_RETRY_MS = 1500;
 
 export function createLife(ctx: LifeContext) {
+  // The frozen view of a dead player, one camera reused from death to death.
+  let observation: TargetCamera | null = null;
   setInterval(() => {
     if (ctx.deathPending) submitDeath();
   }, DEATH_RETRY_MS);
@@ -81,8 +88,8 @@ export function createLife(ctx: LifeContext) {
     }
   }
   function respawn() {
-    ctx.me.position.copy(ctx.spawnPos);
-    ctx.me.quaternion.identity();
+    ctx.me.position.copyFrom(ctx.spawnPos);
+    orientationOf(ctx.me).copyFrom(Quaternion.Identity());
     ctx.velocity.set(0, 0, -MAP.metres(25));
     ctx.omega.set(0, 0, 0);
     ctx.localPlayer.hp = 100;
@@ -93,19 +100,23 @@ export function createLife(ctx: LifeContext) {
     ctx.resetMouseAim();
     ctx.localPlayer.onFoot = true;
     ctx.boardingOpen = false;
-    ctx.me.visible = false;
+    ctx.me.setEnabled(false);
     ctx.notify('De retour à pied à la base', 2);
   }
   function disposeCorpse(corpse: FallingCorpse) {
-    ctx.scene.remove(corpse.model);
+    disposeModel(corpse.model);
     ctx.sound.endFollowing(corpse.soundKey);
-    corpse.model.traverse((part) => (part as THREE.Mesh).geometry?.dispose());
-    for (const material of corpse.materials) material.dispose();
   }
   function freezeObservation(realm: ObservationRealm) {
     ctx.observationRealm = realm;
-    ctx.observationCamera = (realm === 'office' ? ctx.camera : ctx.purgCamera).clone();
-    ctx.observationCamera.updateMatrixWorld();
+    const source = realm === 'office' ? ctx.camera : ctx.purgCamera;
+    observation ??= createViewCamera(source.getScene(), 'observation-camera');
+    observation.position.copyFrom(source.position);
+    observation.rotationQuaternion!.copyFrom(source.rotationQuaternion!);
+    observation.fov = source.fov;
+    observation.minZ = source.minZ;
+    observation.maxZ = source.maxZ;
+    ctx.observationCamera = observation;
     ctx.spectating = true;
     ctx.clearControls();
     ctx.releaseMouse();
@@ -120,35 +131,18 @@ export function createLife(ctx: LifeContext) {
   function startDeathSequence() {
     endDeathSequence();
     const ghost = ctx.makeWalker(ctx.id, WALK_WORLDS.office);
-    ghost.traverse((part) => {
-      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
-      if (!mesh.isMesh) return;
-      const ghostly = (material: THREE.Material) => {
-        const faded = material.clone();
-        faded.transparent = true;
-        faded.opacity = 0.45;
-        faded.depthWrite = false;
-        return faded;
-      };
-      mesh.material = Array.isArray(mesh.material)
-        ? mesh.material.map(ghostly)
-        : ghostly(mesh.material);
-      mesh.castShadow = false;
-    });
+    for (const mesh of ghost.getChildMeshes(false)) {
+      mesh.visibility = 0.45;
+      castShadow(mesh, false, mesh.receiveShadows);
+    }
     const from = deathPoint();
-    ghost.position.copy(from);
-    ctx.scene.add(ghost);
+    ghost.position.copyFrom(from);
     ctx.deathSequence = { start: performance.now(), ghost, from, sent: false, arrived: 0 };
     ctx.$('deathFade').style.opacity = '0';
   }
   function endDeathSequence() {
     if (!ctx.deathSequence) return;
-    ctx.scene.remove(ctx.deathSequence.ghost);
-    ctx.deathSequence.ghost.traverse((part) => {
-      const mesh = part as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
-      if (!mesh.isMesh) return;
-      for (const material of [mesh.material].flat()) material.dispose();
-    });
+    disposeModel(ctx.deathSequence.ghost);
     ctx.deathSequence = null;
     ctx.$('deathFade').style.opacity = '0';
   }
@@ -157,13 +151,17 @@ export function createLife(ctx: LifeContext) {
     if (ctx.spectating) return;
     if (ctx.localPlayer.respawnAt) {
       const soul = ctx.selfSoul();
-      if (soul) ctx.lastSelfPosition.copy(ctx.purgWorld(soul)).setY(soul.y);
+      if (soul) {
+        const at = ctx.purgWorld(soul);
+        ctx.lastSelfPosition.set(at.x, soul.y, at.z);
+      }
       return;
     }
     const body = ctx.selfBase();
-    if (ctx.localPlayer.onFoot && !ctx.localPlayer.vehicle && body)
-      ctx.lastSelfPosition.copy(baseWorld(body));
-    else if (ctx.localPlayer.vehicle) ctx.lastSelfPosition.copy(ctx.me.position);
+    if (ctx.localPlayer.onFoot && !ctx.localPlayer.vehicle && body) {
+      const at = baseWorld(body);
+      ctx.lastSelfPosition.set(at.x, at.y, at.z);
+    } else if (ctx.localPlayer.vehicle) ctx.lastSelfPosition.copyFrom(ctx.me.position);
   }
   // In Saint Pierre's sky (dead or alive): no bank, no workshop, no construction
   // (docs/purgatory-sky.md); they come back in the office.

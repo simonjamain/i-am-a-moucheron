@@ -1,5 +1,4 @@
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+import { Vector3, type Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 
 // The medium tank's driver machine gun sits in the hull: it follows the driver's
 // aim inside a cone of +/-15 degrees around the hull's forward axis (-Z).
@@ -7,26 +6,23 @@ export const HULL_GUN_CONE = (15 * Math.PI) / 180;
 
 // `direction` (world) limited to the cone of half-angle `limit` around `axis`.
 export function clampToCone(
-  THREE: Three,
-  direction: THREE.Vector3,
-  axis: THREE.Vector3,
+  direction: Vector3,
+  axis: Vector3,
   limit: number = HULL_GUN_CONE,
-): THREE.Vector3 {
-  const forward = axis.clone().normalize();
-  const wanted = direction.clone().normalize();
-  const angle = Math.acos(Math.max(-1, Math.min(1, wanted.dot(forward))));
+): Vector3 {
+  const forward = axis.normalizeToNew();
+  const wanted = direction.normalizeToNew();
+  const angle = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(wanted, forward))));
   if (!(angle > limit)) return wanted;
   // Sideways part of the wanted direction, rebuilt at exactly `limit` from the axis.
-  const side = wanted.addScaledVector(forward, -wanted.dot(forward));
-  if (side.lengthSq() < 1e-12) return forward;
-  return forward.multiplyScalar(Math.cos(limit)).addScaledVector(side.normalize(), Math.sin(limit));
+  const side = wanted.subtractInPlace(forward.scale(Vector3.Dot(wanted, forward)));
+  if (side.lengthSquared() < 1e-12) return forward;
+  return forward
+    .scaleInPlace(Math.cos(limit))
+    .addInPlace(side.normalize().scaleInPlace(Math.sin(limit)));
 }
 
 // World direction of the hull gun for a hull orientation and the driver's aim.
-export function hullGunDirection(
-  THREE: Three,
-  hull: THREE.Quaternion,
-  aim: THREE.Vector3,
-): THREE.Vector3 {
-  return clampToCone(THREE, aim, new THREE.Vector3(0, 0, -1).applyQuaternion(hull));
+export function hullGunDirection(hull: Quaternion, aim: Vector3): Vector3 {
+  return clampToCone(aim, new Vector3(0, 0, -1).applyRotationQuaternionInPlace(hull));
 }

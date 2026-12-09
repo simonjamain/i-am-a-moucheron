@@ -1,5 +1,8 @@
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
-import type { DynamicRayCastVehicleController, RigidBody } from '@dimforge/rapier3d-compat';
+import type { RigidBody } from '../../../engine/physics/rigid-world.ts';
+import { RaycastVehicle } from '../../../engine/physics/raycast-vehicle.ts';
+import type { Havok } from '../../../engine/physics/havok.ts';
+import { rotate } from '../../../engine/physics/rotation.ts';
 import {
   drawColliders,
   drawWheels,
@@ -14,10 +17,8 @@ import {
   GRAVITY,
   MODEL_UNIT,
   PhysicsWorld,
-  rotate,
   toPhysics,
   toWorld,
-  type Rapier,
   type Solid,
 } from '../../../engine/physics/physics-world.ts';
 
@@ -39,7 +40,7 @@ export interface CastorControls {
   turn?: number;
 }
 
-// The Castor on Rapier: a rigid chassis on a ray-cast 6x6 (one ray and one spring
+// The Castor on Havok: a rigid chassis on a ray-cast 6x6 (one ray and one spring
 // per wheel), driven like a real wheeled vehicle instead of the arcade tank step.
 // All values are physics units (metres, kilograms, seconds, 9.81 m/s²), see
 // physics-world.js; wheel positions come from the vehicle model.
@@ -64,9 +65,9 @@ const axleZ = [...new Set(WHEELS.map((wheel) => wheel.z.toFixed(3)))]
 const PIVOT_Z = axleZ[1];
 export const WHEELBASE = PIVOT_Z - FRONT_Z; // front axle to steering pivot
 
-// Rapier's wheel brake is not a force: measured on this chassis (400 kg, six
-// wheels) a brake value b per wheel decelerates by about 1.85·b m/s² up to the
-// grip limit. See test-castor-physics.mjs, which checks the resulting decelerations.
+// The wheel brake (raycast-vehicle.ts) is not a force but the largest rolling impulse per step:
+// this turns a deceleration (m/s²) into it on this chassis (400 kg, six wheels), up to the grip
+// limit. castor.physics.test.mjs checks the resulting decelerations.
 export const BRAKE_PER_DECEL = 0.54;
 
 export const CASTOR_PHYSICS = Object.freeze({
@@ -111,22 +112,16 @@ export class CastorRig implements DebugRig {
   params: CastorParams;
   physics: PhysicsWorld;
   body: RigidBody;
-  vehicle: DynamicRayCastVehicleController;
+  vehicle: RaycastVehicle;
   steer = 0;
   /** Last state written back, to detect a teleport. */
   pose: { p: number[]; q: number[] } | null = null;
   /** Vertical speed at the previous step. */
   fallSpeed = 0;
-  /**
-   * The world has stepped since this rig was created. The suspension (`updateVehicle`) must wait
-   * for it: on a body Rapier has not stepped yet, in a world that has stepped for other bodies
-   * (the server's shared world of parked vehicles), it leaves the body disabled for good.
-   */
-  private stepped = false;
 
-  constructor(RAPIER: Rapier, params: CastorParams = CASTOR_PHYSICS, physics?: PhysicsWorld) {
+  constructor(havok: Havok, params: CastorParams = CASTOR_PHYSICS, physics?: PhysicsWorld) {
     this.params = params;
-    this.physics = physics ?? new PhysicsWorld(RAPIER);
+    this.physics = physics ?? new PhysicsWorld(havok);
     const world = this.physics.world;
     // Mass sits low (just above the axles) so the vehicle does not roll over;
     // the hull collider itself is massless.
@@ -135,50 +130,50 @@ export class CastorRig implements DebugRig {
       length = 6 * MU,
       mass = params.mass,
       comY = 0.1 * MU;
-    this.body = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(0, 0.8 * MU, 0)
-        .setLinearDamping(params.linearDamping)
-        .setAngularDamping(params.angularDamping)
-        .setCanSleep(false)
-        .setAdditionalMassProperties(
-          mass,
-          { x: 0, y: comY, z: 0 },
-          {
-            x: (mass * (height * height + length * length)) / 12,
-            y: (mass * (width * width + length * length)) / 12,
-            z: (mass * (width * width + height * height)) / 12,
-          },
-          { x: 0, y: 0, z: 0, w: 1 },
-        ),
-    );
+    this.body = world.createBody({
+      position: { x: 0, y: 0.8 * MU, z: 0 },
+      linearDamping: params.linearDamping,
+      angularDamping: params.angularDamping,
+      canSleep: false,
+      mass: {
+        mass,
+        centre: { x: 0, y: comY, z: 0 },
+        inertia: {
+          x: (mass * (height * height + length * length)) / 12,
+          y: (mass * (width * width + length * length)) / 12,
+          z: (mass * (width * width + height * height)) / 12,
+        },
+      },
+    });
     world.createCollider(
-      RAPIER.ColliderDesc.cuboid(1.2 * MU, 0.9 * MU, 3 * MU)
-        .setTranslation(0, 0.2 * MU, 0)
-        .setDensity(0)
-        .setFriction(0)
-        .setRestitution(0),
+      {
+        shape: { kind: 'box', half: [1.2 * MU, 0.9 * MU, 3 * MU] },
+        position: { x: 0, y: 0.2 * MU, z: 0 },
+        friction: 0,
+      },
       this.body,
     );
-    this.vehicle = world.createVehicleController(this.body);
+    this.vehicle = new RaycastVehicle(world, this.body);
     const lift = 0.12 * MU;
     for (const wheel of WHEELS)
-      this.vehicle.addWheel(
-        { x: wheel.x, y: wheel.y + lift, z: wheel.z },
-        { x: 0, y: -1, z: 0 },
-        { x: 1, y: 0, z: 0 },
-        lift + 0.04 * MU,
-        WHEEL_RADIUS,
+      Object.assign(
+        this.vehicle.addWheel({
+          connection: { x: wheel.x, y: wheel.y + lift, z: wheel.z },
+          direction: { x: 0, y: -1, z: 0 },
+          axle: { x: 1, y: 0, z: 0 },
+          restLength: lift + 0.04 * MU,
+          radius: WHEEL_RADIUS,
+        }),
+        {
+          stiffness: params.stiffness,
+          compressionDamping: params.compression,
+          relaxationDamping: params.relaxation,
+          maxTravel: 0.3 * MU,
+          maxForce: 1e5,
+          frictionSlip: params.tyreGrip,
+          sideFrictionStiffness: 1,
+        },
       );
-    for (let wheelIndex = 0; wheelIndex < WHEELS.length; wheelIndex++) {
-      this.vehicle.setWheelSuspensionStiffness(wheelIndex, params.stiffness);
-      this.vehicle.setWheelSuspensionCompression(wheelIndex, params.compression);
-      this.vehicle.setWheelSuspensionRelaxation(wheelIndex, params.relaxation);
-      this.vehicle.setWheelMaxSuspensionTravel(wheelIndex, 0.3 * MU);
-      this.vehicle.setWheelMaxSuspensionForce(wheelIndex, 1e5);
-      this.vehicle.setWheelFrictionSlip(wheelIndex, params.tyreGrip);
-      this.vehicle.setWheelSideFrictionStiffness(wheelIndex, 1);
-    }
   }
 
   // The game moves vehicles too (placement, respawn): follow its state when it
@@ -195,8 +190,8 @@ export class CastorRig implements DebugRig {
 
   /** Debug view (physics-debug.ts): the chassis and each wheel's spring. */
   debugDraw(sink: DebugSink): void {
-    drawColliders(this.physics.world, [this.body], sink);
-    drawWheels(this.vehicle, this.body, sink, this.params.mass * GRAVITY);
+    drawColliders([this.body], sink);
+    drawWheels(this.vehicle, sink, this.params.mass * GRAVITY);
   }
 
   adopt(state: CastorState): void {
@@ -214,13 +209,14 @@ export class CastorRig implements DebugRig {
       ) > 0.99999
     )
       return;
-    this.body.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
-    this.body.setRotation({ x: state.q[0], y: state.q[1], z: state.q[2], w: state.q[3] }, true);
-    this.body.setLinvel(
-      { x: toPhysics(state.v[0]), y: toPhysics(state.v[1]), z: toPhysics(state.v[2]) },
-      true,
-    );
-    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.body.setPosition({ x: position[0], y: position[1], z: position[2] });
+    this.body.setRotation({ x: state.q[0], y: state.q[1], z: state.q[2], w: state.q[3] });
+    this.body.setLinearVelocity({
+      x: toPhysics(state.v[0]),
+      y: toPhysics(state.v[1]),
+      z: toPhysics(state.v[2]),
+    });
+    this.body.setAngularVelocity({ x: 0, y: 0, z: 0 });
     this.steer = 0;
     this.fallSpeed = 0;
   }
@@ -242,7 +238,7 @@ export class CastorRig implements DebugRig {
     const throttle =
       state.fuelAvailable === false ? 0 : Math.max(-1, Math.min(1, controls.forward || 0));
     const forward = rotate(body.rotation(), { x: 0, y: 0, z: -1 }),
-      velocity = body.linvel(),
+      velocity = body.linearVelocity(),
       along = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
 
     // Steering: the wheel is turned at a limited rate, and the lock closes with
@@ -267,29 +263,28 @@ export class CastorRig implements DebugRig {
         engine = Math.sign(throttle) * Math.abs(throttle) * params.accel * share;
       }
     } else brake = Math.abs(along) < 0.25 ? params.hold : params.coast;
-    for (let stepIndex = 0; stepIndex < wheelCount; stepIndex++) {
-      vehicle.setWheelEngineForce(stepIndex, (engine * params.mass) / wheelCount);
-      vehicle.setWheelBrake(stepIndex, brake * BRAKE_PER_DECEL);
-      vehicle.setWheelSteering(stepIndex, wheelSteering(this.steer, WHEELS[stepIndex]));
-    }
-    if (this.stepped) vehicle.updateVehicle(deltaSeconds);
+    vehicle.wheels.forEach((wheel, wheelIndex) => {
+      wheel.engineForce = (engine * params.mass) / wheelCount;
+      wheel.brake = brake * BRAKE_PER_DECEL;
+      wheel.steering = wheelSteering(this.steer, WHEELS[wheelIndex]!);
+    });
+    vehicle.update(deltaSeconds);
     this.physics.step(deltaSeconds);
-    this.stepped = true;
 
     // Write back (world units). Landing: three wheels on the ground.
-    const position = body.translation(),
+    const position = body.position(),
       rotation = body.rotation(),
-      lv = body.linvel(),
-      av = body.angvel();
-    let contacts = 0;
-    for (let stepIndex = 0; stepIndex < wheelCount; stepIndex++)
-      if (vehicle.wheelIsInContact(stepIndex)) contacts++;
-    const grounded = contacts >= 3;
+      linearVelocity = body.linearVelocity(),
+      angularVelocity = body.angularVelocity();
+    const grounded = vehicle.wheels.filter((wheel) => wheel.inContact).length >= 3;
     // A hard landing is a sudden stop of a fast fall (the hull may hit first, the
     // wheels may never touch): the vertical speed jumps up in a single step.
-    if (this.fallSpeed < -FALL_KILL_SPEED && lv.y - this.fallSpeed > FALL_KILL_SPEED / 2)
+    if (
+      this.fallSpeed < -FALL_KILL_SPEED &&
+      linearVelocity.y - this.fallSpeed > FALL_KILL_SPEED / 2
+    )
       state.hp = 0;
-    this.fallSpeed = lv.y;
+    this.fallSpeed = linearVelocity.y;
     this.pose = {
       p: [position.x, position.y, position.z],
       q: [rotation.x, rotation.y, rotation.z, rotation.w],
@@ -297,8 +292,8 @@ export class CastorRig implements DebugRig {
     Object.assign(state, {
       p: [toWorld(position.x), toWorld(position.y), toWorld(position.z)],
       q: [rotation.x, rotation.y, rotation.z, rotation.w],
-      v: [toWorld(lv.x), toWorld(lv.y), toWorld(lv.z)],
-      omega: [av.x, av.y, av.z],
+      v: [toWorld(linearVelocity.x), toWorld(linearVelocity.y), toWorld(linearVelocity.z)],
+      omega: [angularVelocity.x, angularVelocity.y, angularVelocity.z],
       gas: Math.abs(throttle),
       landed: grounded,
     });

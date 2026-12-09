@@ -1,5 +1,6 @@
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
-import type { RigidBody } from '@dimforge/rapier3d-compat';
+import type { RigidBody } from '../../../engine/physics/rigid-world.ts';
+import type { Havok } from '../../../engine/physics/havok.ts';
 import { MAP } from '../../../common/scale.ts';
 import { AXLES, GUN_PIVOT, TRACK_HALF } from './tank-gear.view.ts';
 import {
@@ -14,14 +15,13 @@ import {
   GRAVITY,
   MODEL_UNIT,
   PhysicsWorld,
-  rotate,
   toPhysics,
   toWorld,
-  type Rapier,
   type Solid,
 } from '../../../engine/physics/physics-world.ts';
+import { rotate } from '../../../engine/physics/rotation.ts';
 
-// The medium tank on Rapier: a rigid hull on one spring per road wheel (twelve ray-cast
+// The medium tank on Havok: a rigid hull on one spring per road wheel (twelve ray-cast
 // suspensions), driven like a tracked vehicle. Each track is commanded to a belt speed,
 // and pushes the ground along the hull at its wheels; sliding sideways is resisted only
 // partly, so the tank pivots on the spot. Pitch under braking, roll in turns and the
@@ -133,35 +133,34 @@ export class TankRig implements DebugRig {
   readonly restLength: number;
   readonly mountY: number;
 
-  constructor(RAPIER: Rapier, params: TankParams = TANK_PHYSICS, physics?: PhysicsWorld) {
+  constructor(havok: Havok, params: TankParams = TANK_PHYSICS, physics?: PhysicsWorld) {
     this.params = params;
-    this.physics = physics ?? new PhysicsWorld(RAPIER);
+    this.physics = physics ?? new PhysicsWorld(havok);
     const world = this.physics.world,
       mass = params.mass;
     // The mass sits low and in the middle: no rollover at the speeds the tank reaches.
     const width = 2 * MU,
       height = 1.4 * MU,
       length = 3.8 * MU;
-    this.body = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(0, GROUND_CLEARANCE, 0)
-        .setLinearDamping(params.linearDamping)
-        .setAngularDamping(params.angularDamping)
-        .setCanSleep(false)
-        .setAdditionalMassProperties(
-          mass,
-          { x: 0, y: 0, z: 0.25 * MU },
-          {
-            x: (mass * (height * height + length * length)) / 12,
-            y: (mass * (width * width + length * length)) / 12,
-            z: (mass * (width * width + height * height)) / 12,
-          },
-          { x: 0, y: 0, z: 0, w: 1 },
-        ),
+    this.body = world.createBody({
+      position: { x: 0, y: GROUND_CLEARANCE, z: 0 },
+      linearDamping: params.linearDamping,
+      angularDamping: params.angularDamping,
+      canSleep: false,
+      mass: {
+        mass,
+        centre: { x: 0, y: 0, z: 0.25 * MU },
+        inertia: {
+          x: (mass * (height * height + length * length)) / 12,
+          y: (mass * (width * width + length * length)) / 12,
+          z: (mass * (width * width + height * height)) / 12,
+        },
+      },
+    });
+    world.createCollider(
+      { shape: { kind: 'hull', points: hullPoints() }, friction: 0.1 },
+      this.body,
     );
-    const hull = RAPIER.ColliderDesc.convexHull(hullPoints());
-    if (!hull) throw Error('Tank hull is degenerate');
-    world.createCollider(hull.setDensity(0).setFriction(0.1).setRestitution(0), this.body);
     // Springs: the static load of one spring compresses it by `sag`; the damper gives the
     // chosen damping ratio of the hull on its twelve springs.
     this.stiffness = (mass * GRAVITY) / WHEEL_COUNT / params.sag;
@@ -183,9 +182,9 @@ export class TankRig implements DebugRig {
 
   /** Debug view (physics-debug.ts): the hull, each spring at rest length and compressed. */
   debugDraw(sink: DebugSink): void {
-    drawColliders(this.physics.world, [this.body], sink);
+    drawColliders([this.body], sink);
     const rotation = this.body.rotation(),
-      position = this.body.translation(),
+      position = this.body.position(),
       up = rotate(rotation, { x: 0, y: 1, z: 0 });
     MOUNTS.forEach((mount, mountIndex) => {
       const offset = rotate(rotation, { x: mount.x, y: this.mountY, z: mount.z }),
@@ -206,7 +205,7 @@ export class TankRig implements DebugRig {
         cross(sink, along(this.restLength - compression), 0.04, DEBUG_COLORS.contact);
       }
     });
-    const com = this.body.worldCom();
+    const com = this.body.centreOfMass();
     cross(sink, [com.x, com.y, com.z], 0.06, DEBUG_COLORS.centre);
   }
 
@@ -225,13 +224,14 @@ export class TankRig implements DebugRig {
       ) > 0.99999
     )
       return;
-    this.body.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
-    this.body.setRotation({ x: state.q[0], y: state.q[1], z: state.q[2], w: state.q[3] }, true);
-    this.body.setLinvel(
-      { x: toPhysics(state.v[0]), y: toPhysics(state.v[1]), z: toPhysics(state.v[2]) },
-      true,
-    );
-    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    this.body.setPosition({ x: position[0], y: position[1], z: position[2] });
+    this.body.setRotation({ x: state.q[0], y: state.q[1], z: state.q[2], w: state.q[3] });
+    this.body.setLinearVelocity({
+      x: toPhysics(state.v[0]),
+      y: toPhysics(state.v[1]),
+      z: toPhysics(state.v[2]),
+    });
+    this.body.setAngularVelocity({ x: 0, y: 0, z: 0 });
     this.fallSpeed = 0;
   }
 
@@ -263,14 +263,14 @@ export class TankRig implements DebugRig {
     const grip = 0.8 * params.sideGrip * GRAVITY;
 
     const rotation = body.rotation(),
-      position = body.translation(),
-      velocity = body.linvel(),
-      spin = body.angvel();
+      position = body.position(),
+      velocity = body.linearVelocity(),
+      spin = body.angularVelocity();
     const up = rotate(rotation, { x: 0, y: 1, z: 0 }),
       forward = rotate(rotation, { x: 0, y: 0, z: -1 }),
       right = rotate(rotation, { x: 1, y: 0, z: 0 });
-    body.resetForces(true);
-    body.resetTorques(true);
+    body.resetForces();
+    body.resetTorques();
 
     const along = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z,
       yawRate = spin.x * up.x + spin.y * up.y + spin.z * up.z;
@@ -305,23 +305,20 @@ export class TankRig implements DebugRig {
         offset = rotate(rotation, local),
         origin = { x: position.x + offset.x, y: position.y + offset.y, z: position.z + offset.z };
       const hit = this.physics.world.castRay(
-        new this.physics.RAPIER.Ray(origin, { x: -up.x, y: -up.y, z: -up.z }),
+        origin,
+        { x: -up.x, y: -up.y, z: -up.z },
         this.restLength,
-        true,
-        undefined,
-        undefined,
-        undefined,
-        body,
+        { solid: true, excludeBody: body },
       );
       this.wheelCompression[wheelIndex] = 0;
       if (!hit) continue;
-      const compression = this.restLength - hit.timeOfImpact;
+      const compression = this.restLength - hit.distance;
       if (compression <= 0) continue;
       this.wheelCompression[wheelIndex] = Math.min(compression, params.sag + params.bump);
       const contact = {
-          x: origin.x - up.x * hit.timeOfImpact,
-          y: origin.y - up.y * hit.timeOfImpact,
-          z: origin.z - up.z * hit.timeOfImpact,
+          x: origin.x - up.x * hit.distance,
+          y: origin.y - up.y * hit.distance,
+          z: origin.z - up.z * hit.distance,
         },
         arm = { x: contact.x - position.x, y: contact.y - position.y, z: contact.z - position.z },
         // Velocity of the hull at the contact point.
@@ -351,7 +348,7 @@ export class TankRig implements DebugRig {
         y: up.y * load + forward.y * push + right.y * slide,
         z: up.z * load + forward.z * push + right.z * slide,
       };
-      body.addForceAtPoint(force, contact, true);
+      body.addForceAtPoint(force, contact);
       pushX += force.x;
       pushZ += force.z;
       beltSums[side] += along;
@@ -372,24 +369,28 @@ export class TankRig implements DebugRig {
       Math.abs(yawRate) < params.parkSpeed;
     if (parked) {
       // Static friction: the springs of a hull at rest on a slight tilt push it sideways; cancel it.
-      body.addForce({ x: -pushX, y: 0, z: -pushZ }, true);
-      body.setLinvel({ x: 0, y: velocity.y, z: 0 }, true);
-      body.setAngvel(
-        { x: spin.x - up.x * yawRate, y: spin.y - up.y * yawRate, z: spin.z - up.z * yawRate },
-        true,
-      );
+      body.addForce({ x: -pushX, y: 0, z: -pushZ });
+      body.setLinearVelocity({ x: 0, y: velocity.y, z: 0 });
+      body.setAngularVelocity({
+        x: spin.x - up.x * yawRate,
+        y: spin.y - up.y * yawRate,
+        z: spin.z - up.z * yawRate,
+      });
     }
     this.physics.step(deltaSeconds);
 
     // Write back (world units).
-    const bodyPosition = body.translation(),
+    const bodyPosition = body.position(),
       bodyRotation = body.rotation(),
-      lv = body.linvel(),
-      av = body.angvel();
+      linearVelocity = body.linearVelocity(),
+      angularVelocity = body.angularVelocity();
     // A hard landing is a sudden stop of a fast fall: the vertical speed jumps up in one step.
-    if (this.fallSpeed < -FALL_KILL_SPEED && lv.y - this.fallSpeed > FALL_KILL_SPEED / 2)
+    if (
+      this.fallSpeed < -FALL_KILL_SPEED &&
+      linearVelocity.y - this.fallSpeed > FALL_KILL_SPEED / 2
+    )
       state.hp = 0;
-    this.fallSpeed = lv.y;
+    this.fallSpeed = linearVelocity.y;
     this.pose = {
       p: [bodyPosition.x, bodyPosition.y, bodyPosition.z],
       q: [bodyRotation.x, bodyRotation.y, bodyRotation.z, bodyRotation.w],
@@ -398,8 +399,12 @@ export class TankRig implements DebugRig {
       p: [toWorld(bodyPosition.x), toWorld(bodyPosition.y), toWorld(bodyPosition.z)],
       q: [bodyRotation.x, bodyRotation.y, bodyRotation.z, bodyRotation.w],
       // Parked: the residue left by the solver is not a speed (the wheels would turn on it).
-      v: [parked ? 0 : toWorld(lv.x), toWorld(lv.y), parked ? 0 : toWorld(lv.z)],
-      omega: [av.x, av.y, av.z],
+      v: [
+        parked ? 0 : toWorld(linearVelocity.x),
+        toWorld(linearVelocity.y),
+        parked ? 0 : toWorld(linearVelocity.z),
+      ],
+      omega: [angularVelocity.x, angularVelocity.y, angularVelocity.z],
       gas: Math.abs(throttle),
       landed: contacts >= 4,
     });
@@ -419,11 +424,10 @@ export class TankRig implements DebugRig {
         y: GUN_PIVOT[1] * MU,
         z: GUN_PIVOT[2] * MU,
       }),
-      position = body.translation();
-    body.applyImpulseAtPoint(
+      position = body.position();
+    body.applyImpulse(
       { x: (-aim[0] / length) * mass, y: (-aim[1] / length) * mass, z: (-aim[2] / length) * mass },
       { x: position.x + offset.x, y: position.y + offset.y, z: position.z + offset.z },
-      true,
     );
   }
 

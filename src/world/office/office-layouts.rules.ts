@@ -1205,7 +1205,6 @@ export interface LayoutPiece {
   depth: number;
   color: string;
   solid: boolean;
-  grid?: Vec3;
   radiusTop?: number;
   /** False for colliders of models drawn elsewhere (office pack props). */
   visible?: boolean;
@@ -1222,7 +1221,7 @@ const makePiece = (
   depth: number,
   color: string,
   solid = true,
-  extra: Pick<LayoutPiece, 'grid' | 'radiusTop'> = {},
+  extra: Pick<LayoutPiece, 'radiusTop'> = {},
 ): LayoutPiece => ({
   shape,
   x,
@@ -1249,9 +1248,6 @@ function deskPieces(item: Furniture, top: number): LayoutPiece[] {
       item.depth,
       FURNITURE_KINDS.desk.color,
       true,
-      {
-        grid: [28, 1, 20],
-      },
     ),
   );
   for (const dx of [-item.width / 2 + 0.07, item.width / 2 - 0.07])

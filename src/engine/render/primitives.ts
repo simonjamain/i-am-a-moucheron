@@ -1,19 +1,39 @@
 // Coloured shapes for the scenes that build their models from boxes, cylinders and spheres,
-// with one shared material per colour; and a text sprite.
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../common/types.ts';
+// with one shared material per colour; and a text label that faces the camera.
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import { litMaterial, unlitMaterial, type ColorValue } from './materials.ts';
+import { castShadow } from './shadows.ts';
+import { facingPlane } from './geometry.ts';
 
-/** A colour accepted by `MeshStandardMaterial({ color })`. */
-type Color = THREE.ColorRepresentation;
 export type Primitives = ReturnType<typeof createPrimitives>;
 
-/** Shapes added to `scene` unless given another parent. */
-export function createPrimitives(THREE: Three, scene: THREE.Object3D) {
-  const materials = new Map<Color, THREE.MeshStandardMaterial>();
-  function materialOf(color: Color): THREE.MeshStandardMaterial {
+/** Shapes of `scene`, at its root unless given a parent. */
+export function createPrimitives(scene: Scene) {
+  const materials = new Map<ColorValue, PBRMaterial>();
+  function materialOf(color: ColorValue): PBRMaterial {
     if (!materials.has(color))
-      materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.75 }));
+      materials.set(color, litMaterial(scene, 'shape-' + color, { color, roughness: 0.75 }));
     return materials.get(color)!;
+  }
+  function place(
+    mesh: Mesh,
+    x: number,
+    y: number,
+    z: number,
+    parent: TransformNode | null,
+    shadows: 'cast' | 'cast-receive' | 'none',
+  ): Mesh {
+    mesh.position.set(x, y, z);
+    mesh.parent = parent;
+    if (shadows !== 'none') castShadow(mesh, true, shadows === 'cast-receive');
+    return mesh;
   }
   function box(
     x: number,
@@ -22,15 +42,12 @@ export function createPrimitives(THREE: Three, scene: THREE.Object3D) {
     width: number,
     height: number,
     depth: number,
-    color: Color,
-    parent: THREE.Object3D = scene,
-  ) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), materialOf(color));
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
+    color: ColorValue,
+    parent: TransformNode | null = null,
+  ): Mesh {
+    const mesh = CreateBox('box', { width, height, depth }, scene);
+    mesh.material = materialOf(color);
+    return place(mesh, x, y, z, parent, 'cast-receive');
   }
   function cylinder(
     x: number,
@@ -39,67 +56,64 @@ export function createPrimitives(THREE: Three, scene: THREE.Object3D) {
     topRadius: number,
     bottomRadius: number,
     height: number,
-    color: Color,
-    parent: THREE.Object3D = scene,
-  ) {
-    const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(topRadius, bottomRadius, height, 28),
-      materialOf(color),
+    color: ColorValue,
+    parent: TransformNode | null = null,
+  ): Mesh {
+    const mesh = CreateCylinder(
+      'cylinder',
+      { diameterTop: topRadius * 2, diameterBottom: bottomRadius * 2, height, tessellation: 28 },
+      scene,
     );
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
+    mesh.material = materialOf(color);
+    return place(mesh, x, y, z, parent, 'cast-receive');
   }
   function ball(
     x: number,
     y: number,
     z: number,
     radius: number,
-    color: Color,
-    parent: THREE.Object3D = scene,
-  ) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), materialOf(color));
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    parent.add(mesh);
-    return mesh;
+    color: ColorValue,
+    parent: TransformNode | null = null,
+  ): Mesh {
+    const mesh = CreateSphere('ball', { diameter: radius * 2, segments: 6 }, scene);
+    mesh.material = materialOf(color);
+    return place(mesh, x, y, z, parent, 'cast');
   }
-  function textLabel(text: string, color = '#d5ef73', scale = 12): THREE.Sprite {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 128;
-    const context = canvas.getContext('2d')!;
+  /** A line of text that always faces the camera, `scale` wide and an eighth of that high. */
+  function textLabel(text: string, color = '#d5ef73', scale = 12): Mesh {
+    const texture = new DynamicTexture('label', { width: 1024, height: 128 }, scene, true);
+    const context = texture.getContext() as CanvasRenderingContext2D;
+    context.clearRect(0, 0, 1024, 128);
     context.font = 'bold 70px sans-serif';
     context.textAlign = 'center';
     context.fillStyle = color;
     context.fillText(text, 512, 90);
-    const texture = new THREE.CanvasTexture(canvas);
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
-    );
-    sprite.scale.set(scale, scale / 8, 1);
-    return sprite;
+    texture.hasAlpha = true;
+    texture.update();
+    const label = facingPlane('label', scene, 1, 1);
+    label.material = unlitMaterial(scene, 'label', {
+      map: texture,
+      transparent: true,
+      depthWrite: false,
+    });
+    label.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    label.scaling.set(scale, scale / 8, 1);
+    return label;
   }
   /** A box with a material of its own (recoloured alone), without shadows; parent first. */
   function boxWithOwnMaterial(
-    parent: THREE.Object3D,
+    parent: TransformNode | null,
     width: number,
     height: number,
     depth: number,
-    color: Color,
+    color: ColorValue,
     x = 0,
     y = 0,
     z = 0,
-  ) {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, depth),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.8 }),
-    );
-    mesh.position.set(x, y, z);
-    parent.add(mesh);
-    return mesh;
+  ): Mesh {
+    const mesh = CreateBox('box', { width, height, depth }, scene);
+    mesh.material = litMaterial(scene, 'box', { color, roughness: 0.8 });
+    return place(mesh, x, y, z, parent, 'none');
   }
   return { material: materialOf, box, cylinder, ball, textLabel, boxWithOwnMaterial };
 }

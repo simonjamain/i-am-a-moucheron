@@ -2,7 +2,7 @@ import { heavyDcaMuzzle } from '../elements/defenses/heavy-flak/heavy-flak.rules
 import { howitzerMuzzle } from '../elements/defenses/antitank/howitzer.rules.ts';
 import { heliWeaponOrigin } from '../mechanics/rotor/helicopter.rules.ts';
 import { mobileBarrelOrigin } from '../mechanics/turret/mobile-flak.rules.ts';
-import { tankBarrelOrigin } from '../mechanics/turret/tank-sight.rules.ts';
+import { tankBarrelOrigin } from '../mechanics/turret/tank-barrel.rules.ts';
 import type { OrdnanceVehicle } from '../mechanics/heavy-gun/ordnance.components.ts';
 
 type Muzzle = (

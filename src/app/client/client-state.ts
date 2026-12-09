@@ -10,8 +10,11 @@ import type { ObservationRealm } from '../../mechanics/player/client/life.frame.
 import type { Arena } from '../../mechanics/walking/walk-arena.components.ts';
 import type { AimedPost } from '../../mechanics/turret/client/post-aim.frame.ts';
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createGameWorld, type GameWorld } from '../../engine/ecs/ecs.ts';
+import type { Havok } from '../../engine/physics/havok.ts';
 import { ServerClock } from '../../engine/net/server-clock.ts';
 import type { LocalPlayer } from '../../mechanics/player/local-player.components.ts';
 import { FLAK } from '../../common/scale.ts';
@@ -32,7 +35,7 @@ import type { FlyingRound } from '../../mechanics/machine-gun/client/gunfire.fra
 import { loadFlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';
 import type { SkyTargets } from '../../mechanics/projectile/sky-targets.rules.ts';
 import type { ShopThumbnails } from '../../catalog/client/shop-thumbs.ts';
-import type { UdpClient } from '../../engine/net/udp-client.ts';
+import type { GameConnection } from '../../engine/net/game-connection.ts';
 import type { createOffice } from '../../world/office/office.view.ts';
 import type { FlightTuning } from '../../mechanics/flight/flight-tuning.rules.ts';
 import type { PlanarPoint } from '../../mechanics/base/sky-passage.rules.ts';
@@ -47,13 +50,13 @@ export interface ClientState {
    * of the purgatory's queue are its entities, each with the systems of its view. */
   clientWorld: GameWorld;
   office: ReturnType<typeof createOffice>;
-  rapier: typeof import('@dimforge/rapier3d-compat') | null;
+  havok: Havok | null;
   frameIndex: number;
   skyTargets: SkyTargets | null;
   skyTargetsFrame: number;
   frameTargets: CombatTarget[] | null;
   /** Model of the vehicle this player flies or drives. */
-  me: THREE.Object3D;
+  me: TransformNode;
   /** When the last frame started (performance.now(), milliseconds). */
   lastFrameAt: number;
   /** Frame time not yet simulated by the fixed 1/120 s physics steps. */
@@ -68,17 +71,16 @@ export interface ClientState {
   reconnecting: boolean;
   identityKey: string | null;
   /** The connection to the server: UDP, or its TCP fallback. */
-  peerMotion: UdpClient | null;
-  transport: 'udp' | 'tcp';
+  peerMotion: GameConnection | null;
   // Observation and death
   spectating: boolean;
-  observationCamera: THREE.PerspectiveCamera | null;
+  observationCamera: TargetCamera | null;
   observationRealm: ObservationRealm;
   deathPending: boolean;
   deathSequence: {
     start: number;
-    ghost: THREE.Object3D;
-    from: THREE.Vector3;
+    ghost: TransformNode;
+    from: Vector3;
     sent: boolean;
     arrived: number;
   } | null;
@@ -118,11 +120,11 @@ export interface ClientState {
   turretAim: { yaw: number; pitch: number };
   heliTurretAim: { yaw: number; pitch: number };
   /** Where this player was at the last frame (bodies are gone once the death is known). */
-  lastSelfPosition: THREE.Vector3;
-  spawnPos: THREE.Vector3;
+  lastSelfPosition: Vector3;
+  spawnPos: Vector3;
   /** Velocity and angular velocity of the vehicle this player drives. */
-  velocity: THREE.Vector3;
-  omega: THREE.Vector3;
+  velocity: Vector3;
+  omega: Vector3;
   /** Shared ground camera: yaw is world-space in both scenes; baseIntent maps back to deck coordinates. */
   groundView: {
     yaw: number;
@@ -136,8 +138,8 @@ export interface ClientState {
   topCursor: TopCursor;
   // Shared views of the world
   /** Bodies drawn on the office deck, by player. */
-  basePeople: Map<string, THREE.Object3D>;
-  turrets: (THREE.Object3D | null)[];
+  basePeople: Map<string, TransformNode>;
+  turrets: (TransformNode | null)[];
   /** Rounds in flight, own and others'. */
   trails: FlyingRound[];
   gunSalvos: GunSalvos;
@@ -149,8 +151,8 @@ export interface ClientState {
   keys: Record<string, boolean>;
   keyBindings: Map<string, string>;
   freeLook: { yaw: number; pitch: number };
-  mouseDirection: THREE.Vector3;
-  mouseCameraQ: THREE.Quaternion;
+  mouseDirection: Vector3;
+  mouseCameraQ: Quaternion;
   mouseFire: boolean;
   uiWeaponFire: boolean;
   mousePrevious: [number, number] | null;
@@ -180,8 +182,11 @@ export interface ClientState {
   shopThumbs: ShopThumbnails | undefined;
 }
 
-/** The state of a client that has just started, without its office (built with the stage). */
-export function createClientState(): Omit<ClientState, 'office'> {
+/**
+ * The state of a client that has just started, without its office and its plane (built with the
+ * stage).
+ */
+export function createClientState(): Omit<ClientState, 'office' | 'me'> {
   let flightStorage: Storage | undefined;
   try {
     flightStorage = localStorage;
@@ -191,8 +196,6 @@ export function createClientState(): Omit<ClientState, 'office'> {
   return {
     flightTuning: loadFlightTuning(flightStorage),
     clientWorld: createGameWorld(),
-    // An empty stand-in until the stage builds the player's plane.
-    me: new THREE.Object3D(),
     flightStorage,
     frameIndex: 0,
     joined: false,
@@ -229,7 +232,6 @@ export function createClientState(): Omit<ClientState, 'office'> {
     mousePrevious: null,
     aimMouse: null,
     walkingSight: false,
-    transport: 'udp',
     msgUntil: 0,
     paperShown: false,
     paperLingerUntil: 0,
@@ -251,7 +253,7 @@ export function createClientState(): Omit<ClientState, 'office'> {
     skyTargets: null,
     skyTargetsFrame: -1,
     nextRapidImpactReport: 0,
-    rapier: null,
+    havok: null,
     frameTargets: null,
     lastCountdownTick: null,
     lastSwarmAudioAt: -Infinity,
@@ -299,10 +301,10 @@ export function createClientState(): Omit<ClientState, 'office'> {
     },
     turretAim: { yaw: 0, pitch: 0.2 },
     heliTurretAim: { yaw: 0, pitch: -0.1 },
-    lastSelfPosition: new THREE.Vector3(),
-    spawnPos: new THREE.Vector3(-48, 16, 62),
-    velocity: new THREE.Vector3(),
-    omega: new THREE.Vector3(),
+    lastSelfPosition: new Vector3(),
+    spawnPos: new Vector3(-48, 16, 62),
+    velocity: new Vector3(),
+    omega: new Vector3(),
     groundView: {
       yaw: 0,
       pitch: GROUND_VIEW_PITCH,
@@ -323,7 +325,7 @@ export function createClientState(): Omit<ClientState, 'office'> {
     keys: {},
     keyBindings: new Map(),
     freeLook: { yaw: 0, pitch: 0 },
-    mouseDirection: new THREE.Vector3(0, 0, -1),
-    mouseCameraQ: new THREE.Quaternion(),
+    mouseDirection: new Vector3(0, 0, -1),
+    mouseCameraQ: new Quaternion(),
   };
 }

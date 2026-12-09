@@ -8,24 +8,32 @@
 //  - every collision volume of the room (walls, furniture, fans, built
 //    structures): wireframe edges over faintly tinted boxes.
 // The server stays authoritative (labCommand 'place' / 'clear-dummies').
+import type { Camera } from '@babylonjs/core/Cameras/camera.js';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import { LinesMesh } from '@babylonjs/core/Meshes/linesMesh.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { isTurret } from '../../catalog/turrets.ts';
-import type * as THREE from 'three/webgpu';
 import { DEBUG_ENEMY_TYPES } from '../../mechanics/waves/debug-enemies.rules.ts';
 import type { DebugEnemyKind } from '../../mechanics/waves/waves.rules.ts';
-import type { EnemyType, Three } from '../../common/types.ts';
+import type { EnemyType, XYZ } from '../../common/types.ts';
 import { ENEMY_POWER } from '../../mechanics/waves/waves.rules.ts';
+import type { Collider } from '../../engine/physics/oriented-collider.ts';
+import { facingPlane, groundRing } from '../../engine/render/geometry.ts';
+import { displayColor, unlitMaterial, type ColorValue } from '../../engine/render/materials.ts';
+import { forwardOf, group, nodeData } from '../../engine/render/scene-nodes.ts';
 
-/** Hit volume as insect-hits.js tests it: ellipsoid or sphere proxy. */
-export interface HitProxy {
-  position: THREE.Vector3;
-  quaternion: THREE.Quaternion;
-  scale: THREE.Vector3;
-  userData: {
-    hitEllipsoid?: number[];
-    hitCentre?: number[];
-    hitTolerance?: number;
-    sphereRadius?: number;
-  };
+/** Hit volume data as insect-hits tests it: ellipsoid or sphere proxy. */
+interface HitVolume {
+  hitEllipsoid?: number[];
+  hitCentre?: number[];
+  sphereRadius?: number;
 }
 interface Structure {
   kind: string;
@@ -41,15 +49,14 @@ interface Profile {
   dummy?: unknown;
 }
 export interface DebugToolsOptions {
-  THREE: Three;
-  scene: THREE.Scene;
+  scene: Scene;
   document: Document;
   /** Places one enemy; resolves to false when refused. */
   command: (body: Record<string, unknown>) => Promise<boolean>;
   notify: (text: string, seconds?: number) => void;
   /** Aimed surface point (top faces only), or null. */
-  aimSurface: () => THREE.Vector3 | null;
-  camera: THREE.Camera;
+  aimSurface: () => XYZ | null;
+  camera: Camera;
   closeShop: () => void;
   names: Readonly<Record<EnemyType, string>>;
   grounded: Readonly<Record<EnemyType, boolean>>;
@@ -96,56 +103,86 @@ export const formatDamage = (value: number): string =>
   String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 interface Label {
-  sprite: THREE.Sprite;
-  canvas: HTMLCanvasElement;
-  texture: THREE.CanvasTexture;
+  plane: Mesh;
+  texture: DynamicTexture;
   meter: DamageMeter;
   text: string;
 }
 
+/** Label height on screen, as a share of the view's height at distance 1 (constant size). */
+const LABEL_HEIGHT = 0.08;
+
+// Debug drawings are never met by projectiles nor picked.
+function inertMesh<Drawn extends Mesh>(mesh: Drawn): Drawn {
+  nodeData(mesh).projectileSolid = false;
+  mesh.isPickable = false;
+  return mesh;
+}
+
+/** Unindexed segments (6 floats each) as one lines mesh of one colour, over the scene. */
+function segmentLines(
+  name: string,
+  scene: Scene,
+  segments: number[],
+  color: ColorValue,
+  alpha: number,
+): LinesMesh {
+  const lines = inertMesh(new LinesMesh(name, scene, null, null, false, false, true));
+  const data = new VertexData();
+  data.positions = segments;
+  data.indices = Array.from({ length: segments.length / 3 }, (_, vertex) => vertex);
+  data.applyToMesh(lines);
+  lines.color = displayColor(color);
+  lines.alpha = alpha;
+  lines.alwaysSelectAsActiveMesh = true;
+  // Lines do not take the logarithmic depth: a later group draws them over the scene.
+  lines.renderingGroupId = 1;
+  return lines;
+}
+
 export class DebugTools {
-  THREE: Three;
   options: DebugToolsOptions;
   kind: DebugEnemyKind | null = null;
   type: EnemyType | null = null;
   busy = false;
-  target: THREE.Vector3 | null = null;
-  marker: THREE.Group;
+  target: Vector3 | null = null;
+  marker: TransformNode;
   status: HTMLDivElement;
-  ranges: THREE.Group;
+  ranges: TransformNode;
   rangeKey = '';
-  colliders: THREE.Group;
+  colliders: TransformNode;
   colliderKey = '';
   labels = new Map<number, Label>();
   labelWave = -1;
-  matrix: THREE.Matrix4;
-  local: THREE.Matrix4;
   constructor(options: DebugToolsOptions) {
-    const { THREE, scene, document } = options;
-    this.THREE = THREE;
+    const { scene, document } = options;
     this.options = options;
-    this.matrix = new THREE.Matrix4();
-    this.local = new THREE.Matrix4();
-    // Placement marker: a floor ring and a vertical tick at the aimed point.
-    this.marker = new THREE.Group();
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.008, 0.011, 24).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xd5ef73, depthTest: false, transparent: true }),
+    // Placement marker: a floor ring and a vertical tick at the aimed point, over everything.
+    this.marker = group('debug-marker', scene);
+    const markerMaterial = unlitMaterial(scene, 'debug-marker', {
+      color: 0xd5ef73,
+      transparent: true,
+      depthTest: false,
+    });
+    const ring = inertMesh(groundRing('debug-marker-ring', scene, 0.008, 0.011, 24));
+    const tick = inertMesh(
+      CreateCylinder(
+        'debug-marker-tick',
+        { diameter: 0.0016, height: 0.03, tessellation: 6 },
+        scene,
+      ),
     );
-    const tick = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0008, 0.0008, 0.03, 6).translate(0, 0.015, 0),
-      new THREE.MeshBasicMaterial({ color: 0xd5ef73, depthTest: false, transparent: true }),
-    );
-    this.marker.add(ring, tick);
-    this.marker.renderOrder = 20;
-    this.marker.visible = false;
+    tick.position.y = 0.015;
+    for (const mesh of [ring, tick]) {
+      mesh.material = markerMaterial;
+      mesh.parent = this.marker;
+    }
+    this.marker.setEnabled(false);
     this.status = document.createElement('div');
     this.status.className = 'debugPlacement hidden';
     document.body.append(this.status);
-    this.ranges = new THREE.Group();
-    this.colliders = new THREE.Group();
-    this.colliders.name = 'debug-colliders';
-    scene.add(this.marker, this.ranges, this.colliders);
+    this.ranges = group('debug-ranges', scene);
+    this.colliders = group('debug-colliders', scene);
   }
   get active(): boolean {
     return !!this.kind;
@@ -200,7 +237,7 @@ export class DebugTools {
   cancel(): void {
     this.kind = this.type = null;
     this.target = null;
-    this.marker.visible = false;
+    this.marker.setEnabled(false);
     this.status.classList.add('hidden');
   }
   async clearDummies(): Promise<void> {
@@ -209,23 +246,26 @@ export class DebugTools {
   }
   // Point where the chosen species would be placed: on the aimed surface for
   // walkers; in the air for flyers, in front of the camera (short of a surface).
-  aim(): THREE.Vector3 | null {
-    const { THREE, options } = this;
+  aim(): Vector3 | null {
+    const { options } = this;
     if (!this.type) return null;
     const surface = options.aimSurface();
-    if (options.grounded[this.type]) return surface;
-    const origin = options.camera.getWorldPosition(new THREE.Vector3()),
-      direction = options.camera.getWorldDirection(new THREE.Vector3());
+    if (options.grounded[this.type]) return surface && new Vector3(surface.x, surface.y, surface.z);
+    const origin = options.camera.globalPosition.clone(),
+      direction = forwardOf(options.camera);
     const distance = surface
-      ? Math.min(FLYER_HOVER_DISTANCE, origin.distanceTo(surface) * 0.8)
+      ? Math.min(
+          FLYER_HOVER_DISTANCE,
+          Vector3.Distance(origin, new Vector3(surface.x, surface.y, surface.z)) * 0.8,
+        )
       : FLYER_HOVER_DISTANCE;
-    return origin.addScaledVector(direction, distance);
+    return origin.addInPlace(direction.scaleInPlace(distance));
   }
   render(): void {
     if (!this.kind || !this.type) return;
     this.target = this.aim();
-    this.marker.visible = !!this.target;
-    if (this.target) this.marker.position.copy(this.target);
+    this.marker.setEnabled(!!this.target);
+    if (this.target) this.marker.position.copyFrom(this.target);
     const name = this.options.names[this.type];
     this.status.textContent =
       (this.kind === 'dummy' ? 'Mannequin' : 'Ennemi réel') +
@@ -244,7 +284,7 @@ export class DebugTools {
     this.render();
     const target = this.target;
     if (!target) return;
-    const camera = this.options.camera.getWorldPosition(new this.THREE.Vector3());
+    const camera = this.options.camera.globalPosition;
     this.busy = true;
     try {
       await this.options.command({
@@ -264,11 +304,10 @@ export class DebugTools {
   // triangle colliders of the props (world triangles, 9 floats each; edges only,
   // in another colour).
   showColliders(
-    boxes: readonly THREE.Box3[],
+    boxes: readonly Collider[],
     enabled: boolean,
     meshes: readonly Float32Array[] = [],
   ): void {
-    const THREE = this.THREE;
     let key = '';
     if (enabled) {
       let sum = 0;
@@ -286,14 +325,9 @@ export class DebugTools {
     }
     if (key === this.colliderKey) return;
     this.colliderKey = key;
-    for (const child of [...this.colliders.children]) {
-      child.removeFromParent();
-      const mesh = child as THREE.Mesh;
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
-      (mesh as unknown as THREE.InstancedMesh).dispose?.();
-    }
+    for (const child of this.colliders.getChildMeshes(true)) child.dispose(false, true);
     if (!enabled) return;
+    const scene = this.options.scene;
     if (meshes.length) {
       const segments: number[] = [];
       for (const mesh of meshes) {
@@ -312,36 +346,33 @@ export class DebugTools {
               mesh[triangleStart + toVertex + 2],
             );
       }
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(segments, 3));
-      const wire = new THREE.LineSegments(
-        geometry,
-        new THREE.LineBasicMaterial({
-          color: MESH_COLLIDER_COLOR,
-          transparent: true,
-          opacity: 0.55,
-        }),
-      );
-      wire.userData.projectileSolid = false;
-      wire.frustumCulled = false;
-      wire.renderOrder = 10;
-      this.colliders.add(wire);
+      segmentLines('debug-mesh-colliders', scene, segments, MESH_COLLIDER_COLOR, 0.55).parent =
+        this.colliders;
     }
     if (!boxes.length) return;
-    const color = COLLIDER_COLOR;
-    const faces = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false }),
-      boxes.length,
-    );
-    const corners: number[] = [];
-    const size = new THREE.Vector3(),
-      centre = new THREE.Vector3(),
-      matrix = new THREE.Matrix4();
+    const faces = inertMesh(CreateBox('debug-collider-faces', { size: 1 }, scene));
+    faces.material = unlitMaterial(scene, 'debug-collider-faces', {
+      color: COLLIDER_COLOR,
+      opacity: 0.12,
+      depthWrite: false,
+    });
+    faces.parent = this.colliders;
+    const matrices = new Float32Array(boxes.length * 16),
+      matrix = new Matrix(),
+      corners: number[] = [];
     boxes.forEach((box, boxIndex) => {
-      box.getSize(size).max(new THREE.Vector3(1e-4, 1e-4, 1e-4));
-      box.getCenter(centre);
-      faces.setMatrixAt(boxIndex, matrix.makeScale(size.x, size.y, size.z).setPosition(centre));
+      Matrix.ScalingToRef(
+        Math.max(box.max.x - box.min.x, 1e-4),
+        Math.max(box.max.y - box.min.y, 1e-4),
+        Math.max(box.max.z - box.min.z, 1e-4),
+        matrix,
+      );
+      matrix.setTranslationFromFloats(
+        (box.min.x + box.max.x) / 2,
+        (box.min.y + box.max.y) / 2,
+        (box.min.z + box.max.z) / 2,
+      );
+      matrix.copyToArray(matrices, boxIndex * 16);
       const x = [box.min.x, box.max.x],
         y = [box.min.y, box.max.y],
         z = [box.min.z, box.max.z];
@@ -352,29 +383,19 @@ export class DebugTools {
           corners.push(x[first], y[second], z[0], x[first], y[second], z[1]);
         }
     });
-    faces.instanceMatrix.needsUpdate = true;
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
-    const edges = new THREE.LineSegments(
-      geometry,
-      new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }),
-    );
-    for (const object of [faces, edges]) {
-      object.userData.projectileSolid = false;
-      object.frustumCulled = false;
-      object.renderOrder = 10;
-    }
-    this.colliders.add(faces, edges);
+    faces.thinInstanceSetBuffer('matrix', matrices, 16);
+    faces.alwaysSelectAsActiveMesh = true;
+    segmentLines('debug-collider-edges', scene, corners, COLLIDER_COLOR, 0.9).parent =
+      this.colliders;
   }
 
   // Turret range (sphere + circle at its base) and sugar attraction (circle).
   showRanges(structures: readonly Structure[] | undefined, enabled: boolean): void {
-    const THREE = this.THREE,
-      list = enabled
-        ? (structures || []).filter((structure) =>
-            ['sentry', 'gatling', 'sugar'].includes(structure.kind),
-          )
-        : [];
+    const list = enabled
+      ? (structures || []).filter((structure) =>
+          ['sentry', 'gatling', 'sugar'].includes(structure.kind),
+        )
+      : [];
     const key = JSON.stringify(
       list.map((structure) => [
         structure.kind,
@@ -386,12 +407,8 @@ export class DebugTools {
     );
     if (key === this.rangeKey) return;
     this.rangeKey = key;
-    for (const child of [...this.ranges.children]) {
-      child.removeFromParent();
-      const mesh = child as THREE.Mesh;
-      mesh.geometry?.dispose();
-      (mesh.material as THREE.Material)?.dispose();
-    }
+    for (const child of this.ranges.getChildMeshes(true)) child.dispose(false, true);
+    const scene = this.options.scene;
     for (const structure of list) {
       if (!structure.position) continue;
       const sentry = isTurret(structure.kind),
@@ -399,35 +416,34 @@ export class DebugTools {
         color = sentry ? 0xff8a3d : 0xe9d487,
         y = structure.y || 0;
       if (!(radius > 0)) continue;
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(radius * 0.985, radius, 96).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false }),
-      );
+      const ring = inertMesh(groundRing('debug-range', scene, radius * 0.985, radius, 96));
+      ring.material = unlitMaterial(scene, 'debug-range', {
+        color,
+        opacity: 0.85,
+        depthWrite: false,
+      });
       ring.position.set(structure.position[0], y + 0.0015, structure.position[1]);
-      ring.userData.projectileSolid = false;
-      this.ranges.add(ring);
+      ring.parent = this.ranges;
       if (sentry) {
         // Same centre as pickTarget (auto-turret.rules.ts): 2.5 cm above the turret's support.
-        const bubble = new THREE.Mesh(
-          new THREE.SphereGeometry(radius, 48, 24),
-          new THREE.MeshBasicMaterial({
-            color,
-            transparent: true,
-            opacity: 0.07,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-          }),
+        const bubble = inertMesh(
+          CreateSphere('debug-range-bubble', { diameter: radius * 2, segments: 24 }, scene),
         );
+        bubble.material = unlitMaterial(scene, 'debug-range-bubble', {
+          color,
+          opacity: 0.07,
+          depthWrite: false,
+          doubleSided: true,
+        });
         bubble.position.set(structure.position[0], y + 0.025, structure.position[1]);
-        bubble.userData.projectileSolid = false;
-        this.ranges.add(bubble);
+        bubble.parent = this.ranges;
       }
     }
   }
 
   // Large « −38 » above each dummy, with the total of the last 3 seconds.
   showDummyDamage(
-    models: ReadonlyMap<number, HitProxy>,
+    models: ReadonlyMap<number, TransformNode>,
     roster: readonly Profile[],
     damageOf: (index: number) => number,
     wave: number,
@@ -438,7 +454,9 @@ export class DebugTools {
       this.labels.clear();
       this.labelWave = wave;
     }
-    const seen = new Set<number>();
+    const seen = new Set<number>(),
+      eye = this.options.camera.globalPosition,
+      forward = forwardOf(this.options.camera);
     for (const [index, model] of models) {
       const profile = roster[index];
       if (!profile?.dummy) continue;
@@ -452,12 +470,16 @@ export class DebugTools {
           ? '−' + formatDamage(label.meter.last) + '|'
           : profile.name + '|';
       if (text !== label.text) this.drawLabel(label, text);
-      const userData = model.userData,
+      const volume = (model.metadata ?? {}) as HitVolume,
         top =
-          (userData.hitEllipsoid
-            ? userData.hitEllipsoid[1] + (userData.hitCentre?.[1] || 0)
-            : userData.sphereRadius || 1) * Math.abs(model.scale.y);
-      label.sprite.position.copy(model.position).y += top * 1.6 + 0.004;
+          (volume.hitEllipsoid
+            ? volume.hitEllipsoid[1] + (volume.hitCentre?.[1] || 0)
+            : volume.sphereRadius || 1) * Math.abs(model.scaling.y);
+      const position = label.plane.position;
+      position.copyFrom(model.position).y += top * 1.6 + 0.004;
+      // Same size on screen at any distance: scaled by its depth in the view.
+      const depth = Math.max(position.subtract(eye).dot(forward), 1e-3);
+      label.plane.scaling.set(LABEL_HEIGHT * 2 * depth, LABEL_HEIGHT * depth, 1);
     }
     for (const [index, label] of this.labels)
       if (!seen.has(index)) {
@@ -466,27 +488,26 @@ export class DebugTools {
       }
   }
   createLabel(index: number): Label {
-    const THREE = this.THREE,
-      canvas = this.options.document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 128;
-    const texture = new THREE.CanvasTexture(canvas);
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: texture, depthTest: false, sizeAttenuation: false }),
-    );
-    sprite.scale.set(0.16, 0.08, 1);
-    sprite.renderOrder = 30;
-    sprite.userData.projectileSolid = false;
-    this.options.scene.add(sprite);
-    const label = { sprite, canvas, texture, meter: new DamageMeter(), text: '' };
+    const scene = this.options.scene;
+    const texture = new DynamicTexture('damage-label', { width: 256, height: 128 }, scene, true);
+    texture.hasAlpha = true;
+    const plane = inertMesh(facingPlane('damage-label', scene, 1, 1));
+    plane.material = unlitMaterial(scene, 'damage-label', {
+      map: texture,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+    });
+    plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    plane.alwaysSelectAsActiveMesh = true;
+    const label = { plane, texture, meter: new DamageMeter(), text: '' };
     this.labels.set(index, label);
     return label;
   }
   drawLabel(label: Label, text: string): void {
     label.text = text;
     const [main, sub] = text.split('|');
-    const drawing = label.canvas.getContext('2d');
-    if (!drawing) return;
+    const drawing = label.texture.getContext() as CanvasRenderingContext2D;
     drawing.clearRect(0, 0, 256, 128);
     drawing.textAlign = 'center';
     drawing.lineJoin = 'round';
@@ -510,11 +531,10 @@ export class DebugTools {
       drawing.strokeText(sub, 128, 112);
       drawing.fillText(sub, 128, 112);
     }
-    label.texture.needsUpdate = true;
+    label.texture.update();
   }
   disposeLabel(label: Label): void {
-    label.sprite.removeFromParent();
-    label.sprite.material.dispose();
+    label.plane.dispose(false, true);
     label.texture.dispose();
   }
 }

@@ -17,7 +17,7 @@ import type { Boarding } from '../../mechanics/seating/client/boarding.frame.ts'
 import type { FireBullet } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
 import type { TopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import type { PurgatoryScene } from '../../world/purgatory/client/purgatory-scene.view.ts';
-import type { CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
+import type { CombatEffects } from '../../mechanics/heavy-gun/client/combat-effects.view.ts';
 import type { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
 import type { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
 import type { TracerPool } from '../../mechanics/machine-gun/tracers.view.ts';
@@ -25,7 +25,7 @@ import type { ControlFocus } from '../../common/control-focus.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';
 import type { FlyerBatch } from '../../catalog/client/flyer-batch.ts';
-import type { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
+import type { HitEffects } from '../../mechanics/insect-hits/hit-effects.view.ts';
 import type { MidgeBatch } from '../../elements/creatures/midge/client/midge-batch.view.ts';
 import type { WalkerBatch } from '../../catalog/client/walker-batch.ts';
 import type { GroundDefenseUI } from '../../mechanics/builder/client/build-tool.ui.ts';
@@ -41,7 +41,20 @@ import { ACTOR_UNIT } from '../../common/scale.ts';
 import { MAP } from '../../common/scale.ts';
 import { OFFICE_LAYOUT } from '../../world/office/office-layout.rules.ts';
 import { SIGNAL_COLOR } from '../../mechanics/seating/post-highlight.view.ts';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Engine } from '@babylonjs/core/Engines/engine.js';
+import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import type { ColorValue } from '../../engine/render/materials.ts';
+import {
+  eulerRotation,
+  lookAt,
+  nodeData,
+  orientationOf,
+  worldPosition,
+} from '../../engine/render/scene-nodes.ts';
+import type { XYZ } from '../../common/types.ts';
 import { VEHICLE_PROFILES } from '../../catalog/vehicles.ts';
 import { animateRadar } from '../../catalog/client/service-stations.ts';
 import { followMoving } from '../../mechanics/chase-camera/camera-follow.rules.ts';
@@ -74,12 +87,12 @@ export interface FrameContext {
       'aviator' | 'cowboy' | 'frontier' | 'operator' | 'signaler' | 'sky-pilot' | 'sunny' | 'toby';
     readonly active: boolean;
     select: (id: unknown) => void;
-    draw(renderer: THREE.WebGPURenderer | null | undefined, deltaSeconds: number): undefined;
+    draw(deltaSeconds: number): void;
     stop(): void;
   };
   readonly bloodEffects: BloodEffects;
   readonly bullet: FireBullet;
-  readonly camera: THREE.PerspectiveCamera;
+  readonly camera: TargetCamera;
   readonly canCapture: () => boolean;
   readonly canvas: HTMLElement;
   readonly castorTopView: () => boolean;
@@ -91,12 +104,7 @@ export interface FrameContext {
   readonly engineSmoke: EngineSmoke;
   readonly flushRapidImpacts: CombatFrame['flushRapidImpacts'];
   readonly flyerBatch: FlyerBatch;
-  readonly followClear: (
-    target: THREE.Vector3Like,
-    wanted: THREE.Vector3Like,
-    velocity: THREE.Vector3,
-    deltaSeconds: number,
-  ) => void;
+  readonly followClear: (target: XYZ, wanted: XYZ, velocity: Vector3, deltaSeconds: number) => void;
   readonly forecastScene: WaveForecastScene;
   frameIndex: number;
   readonly freeLook: {
@@ -107,28 +115,28 @@ export interface FrameContext {
   readonly gunSalvos: GunSalvos<unknown>;
   readonly hitEffects: HitEffects;
   readonly holdZoom: HoldZoom;
-  readonly insects: Map<number, THREE.Object3D<THREE.Object3DEventMap>>;
+  readonly insects: Map<number, TransformNode>;
   joined: boolean;
   readonly keys: Record<string, boolean>;
   readonly localPlayer: LocalPlayer;
-  me: THREE.Object3D;
+  me: TransformNode;
   readonly midgeBatch: MidgeBatch;
-  readonly mouseCameraQ: THREE.Quaternion;
-  readonly mouseDirection: THREE.Vector3;
+  readonly mouseCameraQ: Quaternion;
+  readonly mouseDirection: Vector3;
   msgUntil: number;
   readonly networkStatus: () => void;
-  observationCamera: THREE.PerspectiveCamera | null;
+  observationCamera: TargetCamera | null;
   readonly observedPurgatory: PurgatoryFrame['observedPurgatory'];
   readonly physicalPurgatory: PurgatoryFrame['physicalPurgatory'];
   readonly physics: PilotStep['physics'];
   readonly postSelection: SelectionOutline;
   /** When the last frame started (performance.now(), milliseconds). */
   lastFrameAt: number;
-  readonly purgCamera: THREE.PerspectiveCamera;
+  readonly purgCamera: TargetCamera;
   readonly purgatory: PurgatoryScene;
   readonly renderDeliveries: () => void;
-  readonly renderer: THREE.WebGPURenderer;
-  readonly scene: THREE.Scene<THREE.Object3DEventMap>;
+  readonly engine: Engine;
+  readonly scene: Scene;
   readonly sentryShotVisual: CombatFrame['sentryShotVisual'];
   readonly serviceZones: ServiceZones;
   readonly setSkyView: (on: boolean) => void;
@@ -140,7 +148,7 @@ export interface FrameContext {
   readonly topCursor: TopCursor;
   readonly tracerPool: TracerPool;
   readonly trackSelfPosition: () => void;
-  readonly turrets: (THREE.Object3D | null)[];
+  readonly turrets: (TransformNode | null)[];
   readonly updateAimHUD: () => void;
   readonly updateAimedPurgatory: () => void;
   readonly updateAudio: () => void;
@@ -155,8 +163,8 @@ export interface FrameContext {
   readonly updatePlacement: () => void;
   readonly updateTankReticle: () => void;
   readonly updateVehicles: VehicleFrame['updateVehicles'];
-  readonly vehicleColor: () => THREE.Color;
-  readonly velocity: THREE.Vector3;
+  readonly vehicleColor: () => ColorValue;
+  readonly velocity: Vector3;
   readonly walkerBatch: WalkerBatch;
   readonly zoomScope: () => string | null;
 }
@@ -182,10 +190,7 @@ const isAboard = (game: FrameContext): boolean =>
 
 // ------------------------------------------------------------------- input
 const zoomLens: ClientSystem = (_world, _deltaSeconds, { game }) => {
-  const zoomFov = game.holdZoom.fov(game.zoomScope());
-  if (game.camera.fov === zoomFov) return;
-  game.camera.fov = zoomFov;
-  game.camera.updateProjectionMatrix();
+  game.camera.fov = (game.holdZoom.fov(game.zoomScope()) * Math.PI) / 180;
 };
 
 const groundDefenseTool: ClientSystem = (_world, _deltaSeconds, { game }) => {
@@ -198,7 +203,7 @@ const groundDefenseTool: ClientSystem = (_world, _deltaSeconds, { game }) => {
 // The mouse turns the chase camera; the free look (C) springs back when released.
 const mouseCamera: ClientSystem = (_world, deltaSeconds, { game }) => {
   if (!game.joined || !isAboard(game)) return;
-  mouseCameraRotation(THREE, game.mouseDirection, game.mouseCameraQ, deltaSeconds);
+  mouseCameraRotation(game.mouseDirection, game.mouseCameraQ, deltaSeconds);
   if (!game.keys.KeyC || !game.controlFocus.active) {
     game.freeLook.yaw *= Math.exp(-12 * deltaSeconds);
     game.freeLook.pitch *= Math.exp(-12 * deltaSeconds);
@@ -219,11 +224,11 @@ const salvoFire: ClientSystem = (_world, _deltaSeconds, { game, now }) => {
       : null,
     now,
     (index: number) => {
-      const node = game.me.userData.muzzles[index];
-      game.me.updateWorldMatrix(true, true);
       game.bullet(
-        node.getWorldPosition(new THREE.Vector3()),
-        spreadDirection(THREE, new THREE.Vector3(0, 0, -1).applyQuaternion(game.me.quaternion)),
+        worldPosition(nodeData(game.me).muzzles[index]),
+        spreadDirection(
+          new Vector3(0, 0, -1).applyRotationQuaternionInPlace(orientationOf(game.me)),
+        ),
         game.vehicleColor(),
         true,
       );
@@ -262,10 +267,10 @@ function createOwnVehiclePhysics(): ClientSystem {
   return (_world, deltaSeconds, { game }) => {
     if (!game.joined) return;
     const target = {
-      read: () => [...game.me.position.toArray(), ...game.me.quaternion.toArray()],
+      read: () => [...game.me.position.asArray(), ...orientationOf(game.me).asArray()],
       write: (pose: number[]) => {
         game.me.position.set(pose[0], pose[1], pose[2]);
-        game.me.quaternion.set(pose[3], pose[4], pose[5], pose[6]);
+        orientationOf(game.me).set(pose[3], pose[4], pose[5], pose[6]);
       },
     };
     game.physicsBacklogSeconds += deltaSeconds;
@@ -297,62 +302,62 @@ const pilotCamera: ClientSystem = (_world, deltaSeconds, { game, now }) => {
       lobbyBase.deckY + 0.18,
       lobbyBase.originZ + 0.47,
     );
-    game.camera.lookAt(lobbyBase.originX, lobbyBase.deckY + 0.01, lobbyBase.originZ - 0.08);
-    game.me.userData.prop.rotation.z += deltaSeconds * 15;
+    lookAt(game.camera, {
+      x: lobbyBase.originX,
+      y: lobbyBase.deckY + 0.01,
+      z: lobbyBase.originZ - 0.08,
+    });
+    for (const prop of nodeData(game.me).props as TransformNode[])
+      eulerRotation(prop).z += deltaSeconds * 15;
     return;
   }
   const vehicle = game.localPlayer.vehicle;
   if (!vehicle || !isAboard(game)) return;
-  const orbit = game.mouseCameraQ
-    .clone()
-    .multiply(
-      new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(game.freeLook.pitch, game.freeLook.yaw, 0, 'YXZ'),
-      ),
-    );
+  const orbit = game.mouseCameraQ.multiply(
+    Quaternion.RotationYawPitchRoll(game.freeLook.yaw, game.freeLook.pitch, 0),
+  );
   if (game.airView()) return game.airViewCamera(deltaSeconds);
   if (game.castorTopView()) {
-    const pose = topViewPose(THREE, game.me.position, game.localPlayer.topViewHeight);
+    const pose = topViewPose(game.me.position, game.localPlayer.topViewHeight);
     followMoving(
       game.camera.position,
       pose.eye,
-      new THREE.Vector3(game.velocity.x, 0, game.velocity.z),
+      new Vector3(game.velocity.x, 0, game.velocity.z),
       10,
       deltaSeconds,
     );
-    game.camera.up.lerp(pose.up, 1 - Math.exp(-10 * deltaSeconds)).normalize();
-    game.camera.lookAt(pose.target);
-    game.camera.updateMatrixWorld();
+    // The camera's up (from its last rotation) turns towards the view's.
+    const up = Vector3.Lerp(
+      game.camera.upVector,
+      pose.up,
+      1 - Math.exp(-10 * deltaSeconds),
+    ).normalize();
+    lookAt(game.camera, pose.target, up);
     // The light machine gun fires at the floor point under the cursor.
     const ground = topViewGroundPoint(
-      THREE,
       game.camera,
       game.topCursor,
       game.me.position.y - VEHICLE_PROFILES[vehicle.type].gear,
     );
     if (ground) {
       ground.y += MAP.metres(0.5);
-      const from = game.me.position.clone().add(new THREE.Vector3(0, 2 * ACTOR_UNIT, 0));
-      if (ground.distanceToSquared(from) > 1e-10)
-        game.mouseDirection.copy(ground.sub(from).normalize());
+      const from = game.me.position.add(new Vector3(0, 2 * ACTOR_UNIT, 0));
+      if (Vector3.DistanceSquared(ground, from) > 1e-10)
+        game.mouseDirection.copyFrom(ground.subtract(from).normalize());
     }
     return;
   }
   const chase = chaseCameraOf(vehicle.type);
-  const offset = new THREE.Vector3(0, chase.height, chase.distance)
-    .multiplyScalar(ACTOR_UNIT)
-    .applyQuaternion(orbit);
-  game.followClear(
-    game.me.position,
-    game.me.position.clone().add(offset),
-    game.velocity,
-    deltaSeconds,
-  );
-  game.camera.up.set(0, 1, 0).applyQuaternion(orbit);
-  game.camera.lookAt(
-    game.me.position
-      .clone()
-      .add(new THREE.Vector3(0, 0, -60).multiplyScalar(ACTOR_UNIT).applyQuaternion(orbit)),
+  const offset = new Vector3(0, chase.height, chase.distance)
+    .scaleInPlace(ACTOR_UNIT)
+    .applyRotationQuaternionInPlace(orbit);
+  game.followClear(game.me.position, game.me.position.add(offset), game.velocity, deltaSeconds);
+  lookAt(
+    game.camera,
+    game.me.position.add(
+      new Vector3(0, 0, -60).scaleInPlace(ACTOR_UNIT).applyRotationQuaternionInPlace(orbit),
+    ),
+    new Vector3(0, 1, 0).applyRotationQuaternionInPlace(orbit),
   );
 };
 
@@ -375,9 +380,9 @@ const effects: ClientSystem = (_world, deltaSeconds, { game, now }) => {
       : null,
     now,
   );
-  game.hitEffects.update(deltaSeconds, game.camera);
+  game.hitEffects.update(deltaSeconds);
   game.bloodEffects.update(deltaSeconds);
-  game.combatEffects.update(deltaSeconds, game.camera);
+  game.combatEffects.update(deltaSeconds);
   game.crashEffects.update(deltaSeconds, game.solids());
   if (game.joined) {
     game.engineSmoke.update(deltaSeconds);
@@ -388,7 +393,7 @@ const effects: ClientSystem = (_world, deltaSeconds, { game, now }) => {
     game.airRibbons.clear();
   }
   for (const model of game.turrets)
-    if (model?.userData.dish) animateRadar(model, deltaSeconds, game.joined);
+    if (model?.metadata?.dish) animateRadar(model, deltaSeconds, game.joined);
   game.updateDebugViews();
 };
 
@@ -449,16 +454,14 @@ function createDraw(): ClientSystem {
     game.$('altitudeFog').style.opacity = String(
       game.joined && !dead ? passageWhiteness(view.position.y) : 0,
     );
-    if (sky) game.purgatory.prerender(game.renderer, view);
-    game.renderer.render(game.scene, view);
-    if (dead) {
-      game.postSelection.color = game.aimedPurgatory ? SIGNAL_COLOR : null;
-      game.postSelection.render(game.scene, view);
-    }
-    game.appearancePicker.draw(game.renderer, deltaSeconds);
-    // Outline of the aimed post, over the office frame only (src/mechanics/seating/post-highlight.view.ts).
-    if (!game.spectating && !game.localPlayer.respawnAt)
-      game.postSelection.render(game.scene, game.camera);
+    // Outline of the aimed post (src/mechanics/seating/post-highlight.view.ts): a soul's
+    // purgatory post, or the living player's post in the office.
+    if (dead) game.postSelection.color = game.aimedPurgatory ? SIGNAL_COLOR : null;
+    else if (game.spectating || game.localPlayer.respawnAt) game.postSelection.color = null;
+    game.postSelection.update(game.engine.getRenderHeight());
+    game.scene.activeCamera = view;
+    game.scene.render();
+    game.appearancePicker.draw(deltaSeconds);
   };
 }
 
@@ -491,7 +494,7 @@ export function createClientSchedule(): Schedule<ClientTick> {
 export function createFrame(game: FrameContext) {
   const schedule = createClientSchedule();
   // Frames per second and the main thread's share of a 60 Hz frame, over the image.
-  const fpsCounter = createFpsCounter(THREE);
+  const fpsCounter = createFpsCounter(game.engine);
   function frame(now: number) {
     const started = performance.now();
     requestAnimationFrame(frame);
@@ -499,7 +502,7 @@ export function createFrame(game: FrameContext) {
     const deltaSeconds = Math.min(Math.max(0, (now - game.lastFrameAt) / 1000), 0.25);
     game.lastFrameAt = now;
     schedule.run(game.clientWorld, deltaSeconds, { game, now });
-    fpsCounter.draw(game.renderer, deltaSeconds, (performance.now() - started) / 1000);
+    fpsCounter.draw(deltaSeconds, (performance.now() - started) / 1000);
   }
   return { frame };
 }

@@ -65,14 +65,14 @@ recalcule.
 Tous les moucherons vivants sont dessinés en un seul appel par `MidgeBatch`
 (`src/elements/creatures/midge/client/midge-batch.view.ts`) ; chaque ennemi garde un objet léger hors scène (identifiant,
 position, PV, effets). Les tirs légers testent la sphère du moucheron par intersection
-rayon–sphère dans Rapier (`InsectHitboxes`, `src/mechanics/insect-hits/insect-hitboxes.rules.ts`) ; les armes lourdes utilisent le
+rayon–sphère dans Havok (`InsectHitboxes`, `src/mechanics/insect-hits/insect-hitboxes.rules.ts`) ; les armes lourdes utilisent le
 même rayon après une boîte englobante balayée. Mesures de charge :
 [performances](performance.md).
 
 ## Vérifier
 
 - `src/mechanics/waves/server/wave-preparation.rules.test.mjs` : meutes, budget, colosse, départs.
-- `src/app/server/roster-sync.test.mjs` : omission du roster inchangé, resynchronisation.
+- `src/engine/net/room-view.test.mjs` : roster qui ne fait que s'allonger, remplacé à la vague suivante.
 - `src/mechanics/ground-walk/server/ground-walk.entities.test.mjs` : insectes au sol du serveur, marche vers la
   poubelle.
 

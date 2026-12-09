@@ -1,8 +1,14 @@
 // The articulated automatic turrets of the room (T-01, Gatling): each model hands over its rig,
 // and this animates them all alike from the snapshots: aim, recoil, rotating barrels, status
 // light, the rounds of a rotary gun released at its cadence and its gunfire loop.
-import type * as THREE from 'three/webgpu';
-import type { Three } from '../../../common/types.ts';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { setColor, unlitMaterial } from '../../../engine/render/materials.ts';
+import { forwardOf, worldPosition } from '../../../engine/render/scene-nodes.ts';
 import type { LoopKind } from '../../sound/client/sound-catalog.sound.ts';
 import { angleDelta, turretAimAngles, type ElevationLimits } from '../turret-aim.rules.ts';
 
@@ -13,11 +19,11 @@ export interface SpinState {
 /** A bundle of barrels that turns while it fires, one round per barrel per turn. */
 export interface Rotor {
   /** The bundle, turned about its axis. */
-  readonly spin: THREE.Group;
+  readonly spin: TransformNode;
   /** One muzzle per barrel. */
-  readonly barrels: readonly THREE.Group[];
+  readonly barrels: readonly TransformNode[];
   /** The assembly the recoil kicks (the whole head tilts with the pitch). */
-  readonly kick: THREE.Group;
+  readonly kick: TransformNode;
   readonly state: SpinState;
   /** Top speed, in radians per second. */
   readonly maxSpin: number;
@@ -32,12 +38,12 @@ export interface Rotor {
 }
 /** What a turret model hands over to be animated. */
 export interface TurretRig {
-  readonly group: THREE.Group;
-  readonly yaw: THREE.Group;
-  readonly pitch: THREE.Group;
-  /** The ammunition light. */
-  readonly lens: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  readonly muzzle: THREE.Group;
+  readonly group: TransformNode;
+  readonly yaw: TransformNode;
+  readonly pitch: TransformNode;
+  /** The ammunition light (a mesh with a material of its own). */
+  readonly lens: Mesh;
+  readonly muzzle: TransformNode;
   /** Height of the elevation pivot above the support, in office metres. */
   readonly pivotHeight: number;
   readonly limits: ElevationLimits;
@@ -46,6 +52,14 @@ export interface TurretRig {
   readonly recoilTravel: number;
   readonly rotor?: Rotor;
 }
+/** The ammunition light: a small unlit ball with a material of its own (it changes colour). */
+export function ammoLight(scene: Scene, radius: number, parent: TransformNode): Mesh {
+  const led = CreateSphere('temoin-munitions', { diameter: radius * 2, segments: 4 }, scene);
+  led.material = unlitMaterial(scene, 'temoin-munitions', { color: '#1ecbd9' });
+  led.parent = parent;
+  return led;
+}
+
 /** A standing turret as snapshots send it. */
 export interface TurretStructure {
   id: string;
@@ -59,7 +73,7 @@ export interface TurretStructure {
 }
 interface Animated {
   kind: string;
-  container: THREE.Group;
+  container: TransformNode;
   rig: TurretRig;
   targetYaw: number;
   targetPitch: number;
@@ -88,12 +102,8 @@ export interface RotorSound {
 const ROTOR_TAIL_MS = 250;
 
 export class TurretRigs {
-  THREE: Three;
   turrets = new Map<string, Animated>();
   lastFrame = 0;
-  constructor(THREE: Three) {
-    this.THREE = THREE;
-  }
   /** Forgets every turret (another room or base). */
   clear(): void {
     this.turrets.clear();
@@ -103,7 +113,7 @@ export class TurretRigs {
    * Keeps the turrets still standing as `kind`, moved to their pose, and returns their
    * containers; the others are forgotten (an upgraded turret changes model).
    */
-  retain(structures: readonly TurretStructure[]): Set<THREE.Object3D> {
+  retain(structures: readonly TurretStructure[]): Set<TransformNode> {
     const retained = new Map<string, Animated>();
     for (const structure of structures) {
       const existing = this.turrets.get(String(structure.id));
@@ -123,7 +133,7 @@ export class TurretRigs {
     return this.turrets.has(String(id));
   }
   /** Starts animating a turret model placed in `container`. */
-  adopt(id: string | number, kind: string, container: THREE.Group, rig: TurretRig): void {
+  adopt(id: string | number, kind: string, container: TransformNode, rig: TurretRig): void {
     this.turrets.set(String(id), {
       kind,
       container,
@@ -136,7 +146,7 @@ export class TurretRigs {
       fireUntil: 0,
     });
   }
-  containerOf(id: string | number): THREE.Group | undefined {
+  containerOf(id: string | number): TransformNode | undefined {
     return this.turrets.get(String(id))?.container;
   }
   /** One frame: turns toward the server's targets, settles recoil, spins and lights. */
@@ -178,7 +188,7 @@ export class TurretRigs {
         );
         rig.rotor.spin.rotation.z = rig.rotor.state.angle;
       }
-      rig.lens.material.color.set((structure.ammo ?? 0) > 0 ? '#1ecbd9' : '#87574c');
+      setColor(rig.lens.material as PBRMaterial, (structure.ammo ?? 0) > 0 ? '#1ecbd9' : '#87574c');
     }
   }
   /**
@@ -249,10 +259,9 @@ export class TurretRigs {
   shot(
     id: string | number,
     target?: readonly number[] | null,
-  ): { position: THREE.Vector3; direction: THREE.Vector3 } | null {
+  ): { position: Vector3; direction: Vector3 } | null {
     const turret = this.turrets.get(String(id));
     if (!turret) return null;
-    const THREE = this.THREE;
     const { rig } = turret;
     const rotor = rig.rotor;
     if (target) {
@@ -268,16 +277,13 @@ export class TurretRigs {
     }
     // A rotary gun stacks its recoil and fires from the barrel at the top of its bundle.
     turret.recoil = rotor ? Math.min(1, turret.recoil + 0.6) : 1;
-    turret.container.updateMatrixWorld(true);
     const node = rotor
       ? rotor.barrels[rotor.firingBarrel(rotor.state.angle)] || rig.muzzle
       : rig.muzzle;
-    const position = node.getWorldPosition(new THREE.Vector3());
+    const position = worldPosition(node);
     const direction = target
-      ? new THREE.Vector3().fromArray(target).sub(position).normalize()
-      : new THREE.Vector3(0, 0, -1).applyQuaternion(
-          rig.muzzle.getWorldQuaternion(new THREE.Quaternion()),
-        );
+      ? Vector3.FromArray(target).subtractInPlace(position).normalize()
+      : forwardOf(rig.muzzle);
     return { position, direction };
   }
 }

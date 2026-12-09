@@ -2,7 +2,8 @@
 // data (the `guns` of its recipe), given to its entity as components when it appears
 // (src/mechanics/vehicle/client/fleet.view.ts); the systems below aim the turrets and replay the rounds
 // the other players fire, without asking a vehicle its type.
-import type * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import {
   Refs,
   defineTag,
@@ -11,11 +12,17 @@ import {
   type Entity,
   type GameWorld,
 } from '../../../engine/ecs/ecs.ts';
-import type { Three } from '../../../common/types.ts';
+import type { ColorValue } from '../../../engine/render/materials.ts';
+import {
+  nodeData,
+  orientationOf,
+  worldOrientation,
+  worldPosition,
+} from '../../../engine/render/scene-nodes.ts';
 import { VEHICLE_PROFILES, type VehicleType } from '../../../catalog/vehicles.ts';
 import type { CrewTurret, PilotAim, VehicleGunsSpec } from '../vehicle-guns.components.ts';
 import { gunOf, triggerMagazine } from '../../magazine/armament.rules.ts';
-import { aimGun } from '../../base/sortie.rules.ts';
+import { aimGun } from '../../../engine/render/gun-mount.ts';
 import { applyGunRecoil } from '../../heavy-gun/tank-recoil.view.ts';
 import { hullGunDirection } from '../hull-gun.rules.ts';
 import { nearestWeaponMuzzle, nextPilotMuzzle } from '../muzzle.view.ts';
@@ -43,33 +50,28 @@ export const firesSalvos = (type: string | undefined): boolean => !!gunsOf(type)
 export const pilotAim = (type: string | undefined): PilotAim => gunsOf(type).pilotAim ?? 'nose';
 
 /** Where a pilot's gun points: along `direction` (a turret), within the hull gun's arc, or the nose. */
-export const aimPilotGun = (
-  THREE: Three,
-  aim: PilotAim,
-  hull: THREE.Quaternion,
-  direction: THREE.Vector3,
-): THREE.Vector3 =>
+export const aimPilotGun = (aim: PilotAim, hull: Quaternion, direction: Vector3): Vector3 =>
   aim === 'turret'
-    ? direction.clone().normalize()
+    ? direction.normalizeToNew()
     : aim === 'hullTurret'
-      ? hullGunDirection(THREE, hull, direction)
-      : new THREE.Vector3(0, 0, -1).applyQuaternion(hull);
+      ? hullGunDirection(hull, direction)
+      : new Vector3(0, 0, -1).applyRotationQuaternionInPlace(hull);
 
 interface MountedTurret extends CrewTurret {
   /** Its machine gun; a turret without one is only aimed (the flak gun). */
   gun?: SeatGun;
-  mount: THREE.Object3D;
+  mount: TransformNode;
   /** Where its rounds leave, and the node its tracer starts from. */
-  origin: THREE.Object3D;
-  tracer: THREE.Object3D;
+  origin: TransformNode;
+  tracer: TransformNode;
 }
 export const Turrets = new Refs<MountedTurret[]>();
 export const PilotGuns = new Refs<
   SeatGun & { aim: PilotAim; salvo?: boolean; salvos?: GunSalvos }
 >();
 /** The pilot aims the first turret. */
-export const PilotTurret = new Refs<THREE.Object3D>();
-export const GunRecoil = new Refs<THREE.Object3D>();
+export const PilotTurret = new Refs<TransformNode>();
+export const GunRecoil = new Refs<TransformNode>();
 /** The model animates its own gun (rotating barrels) while it fires. */
 export const AnimatedGun = defineTag('AnimatedGun');
 
@@ -78,22 +80,22 @@ export function equipGuns(
   world: GameWorld,
   entity: Entity,
   type: VehicleType,
-  model: THREE.Object3D,
+  model: TransformNode,
 ): void {
   const spec = gunsOf(type);
-  const mounts: THREE.Object3D[] = model.userData.turrets ?? [];
+  const mounts: TransformNode[] = nodeData(model).turrets ?? [];
   if (spec.turrets?.length) {
     Turrets.set(
       entity,
       spec.turrets.map((turret, turretIndex) => {
         const mount = mounts[turretIndex];
-        const coaxial = turret.coaxial ? mount.userData.coaxMuzzle : null;
+        const coaxial = turret.coaxial ? nodeData(mount).coaxMuzzle : null;
         return {
           ...turret,
           gun: seatGun(type, turret.seat),
           mount,
-          origin: coaxial ?? mount.userData.muzzle,
-          tracer: coaxial ?? mount.userData.muzzles?.[0] ?? mount.userData.muzzle,
+          origin: coaxial ?? nodeData(mount).muzzle,
+          tracer: coaxial ?? nodeData(mount).muzzles?.[0] ?? nodeData(mount).muzzle,
         };
       }),
     );
@@ -109,10 +111,10 @@ export function equipGuns(
     tag(world, entity, PilotTurret);
   }
   if (spec.recoil) {
-    GunRecoil.set(entity, mounts[0].userData.barrel);
+    GunRecoil.set(entity, nodeData(mounts[0]).barrel);
     tag(world, entity, GunRecoil);
   }
-  if (model.userData.animateGun) tag(world, entity, AnimatedGun);
+  if (nodeData(model).animateGun) tag(world, entity, AnimatedGun);
 }
 
 type Round = number | null;
@@ -125,12 +127,12 @@ export interface GunsFrame {
   /** Fire rate multiplier of the room's balance. */
   fireRate: number;
   pilots: readonly { id: string }[];
-  mouseDirection: THREE.Vector3;
+  mouseDirection: Vector3;
   localMotion(): VehicleMotion;
   remoteMotion(player: { id: string }): VehicleMotion;
   /** The rounds a remote shooter fired since the last frame (src/mechanics/machine-gun/client/remote-shots.view.ts). */
   remoteFired(
-    model: THREE.Object3D,
+    model: TransformNode,
     key: string,
     shooterId: string | null | undefined,
     motion: VehicleMotion,
@@ -139,26 +141,25 @@ export interface GunsFrame {
     firing: boolean,
   ): Round[];
   bullet(
-    origin: THREE.Vector3,
-    direction: THREE.Vector3,
-    colour: THREE.ColorRepresentation,
+    origin: Vector3,
+    direction: Vector3,
+    colour: ColorValue,
     owned: boolean,
     antiAircraft: boolean,
-    tracer: THREE.Object3D | null,
+    tracer: TransformNode | null,
     shot?: { shooter?: string; round: Round },
   ): void;
-  vehicleColor(vehicle: Received['vehicle']): THREE.ColorRepresentation;
+  vehicleColor(vehicle: Received['vehicle']): ColorValue;
   gunRecoilFor(vehicleId: string): number;
   trackTankShots(): void;
 }
 
 /** The guns' systems, run after the fleet's on its world. */
-export function createVehicleGuns(THREE: Three) {
-  const forward = () => new THREE.Vector3(0, 0, -1);
+export function createVehicleGuns() {
+  const forward = () => new Vector3(0, 0, -1);
   const directionOf = (motion: VehicleMotion) =>
-    new THREE.Vector3().fromArray((motion.turretDirection as number[] | undefined) ?? [0, 0, -1]);
-  const parentRotation = (mount: THREE.Object3D) =>
-    mount.parent!.getWorldQuaternion(new THREE.Quaternion());
+    Vector3.FromArray((motion.turretDirection as number[] | undefined) ?? [0, 0, -1]);
+  const parentRotation = (mount: TransformNode) => worldOrientation(mount.parent as TransformNode);
   const ammoOf = (received: Received, key: string) => received.vehicle.supplies?.ammo?.[key] ?? 0;
 
   function aimPilotTurrets(world: GameWorld, frame: GunsFrame): void {
@@ -167,7 +168,7 @@ export function createVehicleGuns(THREE: Three) {
       const mount = PilotTurret.get(slot)!;
       const direction =
         vehicle.id === frame.drivenId ? frame.mouseDirection.clone() : directionOf(motion);
-      aimGun(THREE, mount, direction, parentRotation(mount));
+      aimGun(mount, direction, parentRotation(mount));
     }
   }
 
@@ -181,7 +182,8 @@ export function createVehicleGuns(THREE: Three) {
   function animateGuns(world: GameWorld, deltaSeconds: number, frame: GunsFrame): void {
     for (const slot of slots(world, [AnimatedGun, Model])) {
       const model = Model.get(slot)!;
-      model.userData.animateGun(deltaSeconds, frame.now < (model.userData.gunFiredUntil || 0));
+      const parts = nodeData(model);
+      parts.animateGun(deltaSeconds, frame.now < (parts.gunFiredUntil || 0));
     }
   }
 
@@ -197,7 +199,7 @@ export function createVehicleGuns(THREE: Three) {
         if (!player) continue;
         const local = player.id === frame.localId;
         const motion = local ? frame.localMotion() : frame.remoteMotion(player);
-        aimGun(THREE, turret.mount, directionOf(motion), parentRotation(turret.mount));
+        aimGun(turret.mount, directionOf(motion), parentRotation(turret.mount));
         if (local || !turret.gun) continue;
         const rounds = frame.remoteFired(
           model,
@@ -210,7 +212,7 @@ export function createVehicleGuns(THREE: Three) {
         );
         for (const round of rounds)
           frame.bullet(
-            turret.origin.getWorldPosition(new THREE.Vector3()),
+            worldPosition(turret.origin),
             directionOf(motion),
             frame.vehicleColor(vehicle),
             false,
@@ -223,11 +225,10 @@ export function createVehicleGuns(THREE: Three) {
   }
 
   // Without a received turret direction, the hull gun fires along the nose.
-  const pilotDirection = (aim: PilotAim, model: THREE.Object3D, motion: VehicleMotion) =>
+  const pilotDirection = (aim: PilotAim, model: TransformNode, motion: VehicleMotion) =>
     aimPilotGun(
-      THREE,
       aim === 'hullTurret' && !motion.turretDirection ? 'nose' : aim,
-      model.quaternion,
+      orientationOf(model),
       directionOf(motion),
     );
 
@@ -252,7 +253,7 @@ export function createVehicleGuns(THREE: Three) {
         : [];
       for (const round of rounds) {
         if (gun.salvo) {
-          model.updateWorldMatrix(true, true);
+          model.computeWorldMatrix(true);
           gun.salvos ??= new GunSalvos();
           gun.salvos.enqueue(
             vehicle.id,
@@ -261,7 +262,7 @@ export function createVehicleGuns(THREE: Three) {
           );
           continue;
         }
-        const muzzle = nextPilotMuzzle(THREE, model);
+        const muzzle = nextPilotMuzzle(model);
         if (muzzle)
           frame.bullet(
             muzzle,
@@ -269,7 +270,7 @@ export function createVehicleGuns(THREE: Three) {
             frame.vehicleColor(vehicle),
             false,
             false,
-            nearestWeaponMuzzle(THREE, model, muzzle),
+            nearestWeaponMuzzle(model, muzzle),
             { shooter: pilot?.id, round },
           );
       }
@@ -278,12 +279,12 @@ export function createVehicleGuns(THREE: Three) {
         frame.now,
         (muzzleIndex: number) =>
           frame.bullet(
-            model.userData.muzzles[muzzleIndex].getWorldPosition(new THREE.Vector3()),
-            forward().applyQuaternion(model.quaternion),
+            worldPosition(nodeData(model).muzzles[muzzleIndex]),
+            forward().applyRotationQuaternionInPlace(orientationOf(model)),
             frame.vehicleColor(vehicle),
             false,
             false,
-            model.userData.muzzles[muzzleIndex],
+            nodeData(model).muzzles[muzzleIndex],
           ),
       );
     }
