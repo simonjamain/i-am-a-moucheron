@@ -28,7 +28,7 @@ import { isFortification } from '../../../catalog/fortifications.ts';
 import { money } from '../../../common/balance.ts';
 import { stationAccess, stationExit } from '../../base/sortie.rules.ts';
 import { type Room } from '../../../common/server/room.ts';
-import { initialState, type Pilot, realmOf } from '../../player/pilot.components.ts';
+import { freshPost, initialState, type Pilot, realmOf } from '../../player/pilot.components.ts';
 import { leaveQueue } from '../../purgatory-queue/server/souls.entities.ts';
 import { dropParcel, parcels } from '../../delivery/server/deliveries.entities.ts';
 import { groundFor } from '../../../world/office/server/office.physics.ts';
@@ -133,10 +133,10 @@ export const economyMethods = {
   equipment(this: EconomyRules, room: Room, player: Pilot, path: EquipmentPath, request: Received) {
     requireGame(player.life === 'alive', 'Revenez à la vie avant de servir une défense.');
     if (player.mode === 'turret') {
-      const station = stationOf(room.world, player.state.turret);
+      const station = stationOf(room.world, player.post.turret);
       requireGame(station, 'Poste invalide.');
       const exit = stationExit(station);
-      player.state.walkSpawn = {
+      player.post.walkSpawn = {
         x: (exit.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
         z: (OFFICE_LAYOUT.base.originZ - exit.z) / ACTOR_UNIT,
         y: exit.y,
@@ -144,7 +144,7 @@ export const economyMethods = {
       };
       this.release(room, player);
       player.mode = 'foot';
-      player.state.turret = null;
+      player.post.turret = null;
       player.state.fire = false;
       return;
     }
@@ -161,12 +161,12 @@ export const economyMethods = {
       'Approchez de la défense à pied.',
     );
     if (path === 'equipment-select') {
-      if (player.state.equipmentBoarding?.station === request.station) return;
-      player.state.boarding = null;
-      player.state.equipmentBoarding = { station: request.station, paper: 0, token: randomUUID() };
+      if (player.post.equipmentBoarding?.station === request.station) return;
+      player.post.boarding = null;
+      player.post.equipmentBoarding = { station: request.station, paper: 0, token: randomUUID() };
       return;
     }
-    const current = player.state.equipmentBoarding;
+    const current = player.post.equipmentBoarding;
     requireGame(
       path === 'equipment-sign' &&
         isSigned(request.signature) &&
@@ -182,17 +182,13 @@ export const economyMethods = {
     }
     requireGame(
       !this.live(room).some(
-        (other) => other.mode === 'turret' && other.state.turret === request.station,
+        (other) => other.mode === 'turret' && other.post.turret === request.station,
       ),
       'Cette défense est déjà occupée.',
     );
     player.mode = 'turret';
-    Object.assign(player.state, {
-      equipmentBoarding: null,
-      turret: request.station,
-      turretDirection: [0, 0.3, -1],
-      fire: false,
-    });
+    player.post = { ...player.post, equipmentBoarding: null, turret: request.station };
+    Object.assign(player.state, { turretDirection: [0, 0.3, -1], fire: false });
   },
   sign(this: EconomyRules, room: Room, player: Pilot, request: Received) {
     requireGame(player.life === 'dead' && isSigned(request.signature), 'Signez au purgatoire.');
@@ -232,6 +228,7 @@ export const economyMethods = {
       player.board_paper = 0;
       player.life = 'alive';
       player.state = initialState();
+      player.post = freshPost();
       const bed = bedAt(room.world, player.bedId),
         destination = bedSpawn(bed);
       const start = baseStart({ id: player.id, name: player.name, bay: player.bay });
@@ -245,12 +242,12 @@ export const economyMethods = {
         vz: 0,
         parachute: false,
       };
-      player.state.walkSpawn = spawn;
+      player.post.walkSpawn = spawn;
       const worldPosition = baseWorld(spawn);
       player.state.p = [worldPosition.x, worldPosition.y, worldPosition.z];
       player.state.v = [0, 0, 0];
       if (player.bedId !== null && player.bedId !== undefined && !destination)
-        player.state.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
+        player.post.spawnMessage = 'Lit absent ou impraticable : retour à la zone de départ.';
       leaveDeck(room.world, player.id);
     }
   },

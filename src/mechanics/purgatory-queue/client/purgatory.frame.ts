@@ -474,7 +474,7 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   }
   async function enterPurgatory() {
     const self = pilotOf(ctx.snap, ctx.id);
-    if (ctx.enteringPurgatory || !self?.state.awaitingPurgatory) return;
+    if (ctx.enteringPurgatory || !self?.awaitingPurgatory) return;
     ctx.enteringPurgatory = true;
     try {
       ctx.accept(await ctx.api('enter-purgatory', { id: ctx.id, incarnation: self.incarnation }));

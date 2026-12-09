@@ -330,7 +330,7 @@ export const combatMethods = {
       player.life === 'alive' &&
         player.mode === 'turret' &&
         Number.isInteger(body.station) &&
-        player.state.turret === body.station &&
+        player.post.turret === body.station &&
         gun !== undefined &&
         (isFixedDca(gun?.kind) || (isFortification(gun?.kind) && (gun.hp ?? 0) > 0)) &&
         player.incarnation === body.incarnation,

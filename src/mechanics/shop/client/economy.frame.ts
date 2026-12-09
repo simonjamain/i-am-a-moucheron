@@ -222,10 +222,10 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     } else if (ctx.localPlayer.onFoot && !ctx.localPlayer.vehicle && ctx.localPlayer.turret < 0) {
       if (ctx.localPlayer.selectedEquipment !== null) {
         context = 'equipment';
-        index = pilot?.state.equipmentBoarding?.paper || 0;
+        index = pilot?.post.equipmentBoarding?.paper || 0;
         eligible =
           ctx.boardingOpen &&
-          pilot?.state.equipmentBoarding?.station === ctx.localPlayer.selectedEquipment &&
+          pilot?.post.equipmentBoarding?.station === ctx.localPlayer.selectedEquipment &&
           stationAccess(
             baseWorld(ctx.selfBase() || { x: 1e6, z: 1e6 }),
             ctx.stations[ctx.localPlayer.selectedEquipment],
@@ -290,7 +290,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
           ':' +
           (pilot?.board_paper || 0) +
           ':' +
-          (pilot?.state.boarding?.token || pilot?.state.equipmentBoarding?.token || '');
+          (pilot?.post.boarding?.token || pilot?.post.equipmentBoarding?.token || '');
     if (ctx.paperContext !== key) {
       ctx.$('paperStamp').classList.remove('printed', 'refused');
       ctx.paperContext = key;
@@ -486,7 +486,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       });
       timing.mark('confirmed');
       ctx.accept(response);
-      ctx.boardingOpen = pilotOf(ctx.snap, ctx.id)?.state.equipmentBoarding?.station === index;
+      ctx.boardingOpen = pilotOf(ctx.snap, ctx.id)?.post.equipmentBoarding?.station === index;
       renderPaper();
     } catch (error) {
       ctx.boardingOpen = false;

@@ -125,7 +125,7 @@ export const buildableMethods = {
         if (
           occupant.life === 'alive' &&
           occupant.mode === 'turret' &&
-          occupant.state.turret === post
+          occupant.post.turret === post
         )
           this.equipment(room, occupant, 'turret', {});
       retireStation(room.world, post);

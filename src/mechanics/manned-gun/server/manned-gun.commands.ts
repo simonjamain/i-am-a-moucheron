@@ -76,7 +76,7 @@ export const mannedGunMethods = {
       player.life === 'alive' &&
         player.mode === 'turret' &&
         isInteger(body.station) &&
-        player.state.turret === body.station &&
+        player.post.turret === body.station &&
         gun !== undefined &&
         firesServerShells(gun.kind) &&
         (gun.hp === undefined || gun.hp > 0) &&

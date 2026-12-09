@@ -266,7 +266,7 @@ export function createCombatFrame(ctx: CombatFrameContext) {
     for (const pilot of ctx.snap?.pilots || []) {
       if (pilot.life !== 'alive' || pilot.vehicle_id) continue;
       if (pilot.mode === 'turret') {
-        const station = ctx.stations[pilot.state.turret];
+        const station = ctx.stations[pilot.post.turret ?? -1];
         out.push({
           id: pilot.id,
           position: new Vector3(station.x, station.y + MAP.metres(1), station.z),
@@ -304,7 +304,8 @@ export function createCombatFrame(ctx: CombatFrameContext) {
       if (pilot.id === ctx.id || pilot.life !== 'alive' || pilot.vehicle_id) continue;
       const model =
         pilot.mode === 'turret'
-          ? ctx.turrets[pilot.state.turret] && nodeData(ctx.turrets[pilot.state.turret]!).person
+          ? ctx.turrets[pilot.post.turret ?? -1] &&
+            nodeData(ctx.turrets[pilot.post.turret ?? -1]!).person
           : ctx.basePeople.get(pilot.id);
       const target = model?.isEnabled() && solidTarget(model, { target: pilot.id });
       if (target) ctx.frameTargets.push(target);

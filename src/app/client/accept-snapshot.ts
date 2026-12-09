@@ -204,7 +204,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
     if (worldChanged) {
       ctx.baseArena = null;
       ctx.baseRevision = -1;
-      if (self?.state.spawnMessage) ctx.notify(self.state.spawnMessage, 5);
+      if (self?.post.spawnMessage) ctx.notify(self.post.spawnMessage, 5);
       ctx.groundView.scene = '';
       ctx.soulArena = null;
       ctx.soulBody = null;
@@ -213,9 +213,9 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.paperSuppressed = true;
     }
     if (self && (worldChanged || self.mode === 'foot')) ctx.localPlayer.hp = self.health;
-    if (self?.state.awaitingPurgatory && !ctx.spectating)
+    if (self?.awaitingPurgatory && !ctx.spectating)
       ctx.freezeObservation(previousSelf?.life === 'dead' ? 'purgatory' : 'office');
-    if (!self?.state.awaitingPurgatory && !ctx.deathPending) ctx.spectating = false;
+    if (!self?.awaitingPurgatory && !ctx.deathPending) ctx.spectating = false;
     // The death passage speaks through the scene and the bottom-left line (no panel).
     ctx.$('deathWatch').classList.add('hidden');
     if (self?.life === 'dead') {
@@ -271,7 +271,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
       ctx.localPlayer.vehicle =
         snapshot.vehicles?.find((vehicle) => vehicle.id === self.vehicle_id) || null;
       ctx.localPlayer.seat = self.seat || null;
-      ctx.localPlayer.turret = self.mode === 'turret' ? self.state.turret : -1;
+      ctx.localPlayer.turret = self.mode === 'turret' ? (self.post.turret ?? -1) : -1;
       if (ctx.localPlayer.vehicle) {
         if (
           previousVehicle !== ctx.localPlayer.vehicle.id ||
@@ -336,9 +336,9 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         ctx.sound.play('exit', ctx.camera.position, { ref: 8 });
       }
       ctx.localPlayer.onFoot = foot;
-      if (self.state.boarding) {
-        ctx.localPlayer.selectedVehicle = self.state.boarding.vehicle;
-        ctx.localPlayer.selectedSeat = self.state.boarding.seat;
+      if (self.post.boarding) {
+        ctx.localPlayer.selectedVehicle = self.post.boarding.vehicle;
+        ctx.localPlayer.selectedSeat = self.post.boarding.seat;
       }
     }
     for (const effect of snapshot.effects || []) {

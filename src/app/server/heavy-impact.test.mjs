@@ -34,7 +34,7 @@ applyGroundChange(room.world, room.groundDefense, {
 });
 registerFortification(room.world, 'gun');
 shooter.mode = 'turret';
-shooter.state.turret = 0;
+shooter.post.turret = 0;
 const command = (pilot, path, body) => {
   pilot.seen = now;
   return (
@@ -168,7 +168,7 @@ assert.ok(
 // 5. A shell still in flight when its shooter dies keeps its effect.
 fire('four');
 game.kill(room, shooter, shooter.incarnation);
-assert.equal(shooter.state.awaitingPurgatory, true);
+assert.equal(shooter.awaitingPurgatory, true);
 command(shooter, 'heavy-impact', {
   shot: 'four',
   weapon: 'antitank',
@@ -182,7 +182,7 @@ assert.equal(vehicle.state.hp, 55);
 // 6. Cadence: launches brought closer by network jitter stay accepted.
 const shooter2 = playerById(room.world, game.join({ code: 'HEAVY', name: 'Second' }).id);
 shooter2.mode = 'turret';
-shooter2.state.turret = 0;
+shooter2.post.turret = 0;
 const fire2 = (shot) =>
   command(shooter2, 'fixed-shell-fire', {
     station: 0,

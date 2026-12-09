@@ -35,8 +35,8 @@ export type CommandHandler = (
 export const COMMANDS = {
   'enter-purgatory'(game, room, player, body) {
     requireGame(body.incarnation === player.incarnation && player.life === 'dead', 'Décès périmé.');
-    if (player.state.awaitingPurgatory) {
-      player.state.awaitingPurgatory = false;
+    if (player.awaitingPurgatory) {
+      player.awaitingPurgatory = false;
       addSoul(room, 'player', player.id, player.name);
     }
   },

@@ -22,8 +22,8 @@ const pilot = (x) => ({
       epoch: 'e1',
       body: { id: 4, x: 1, z: 2, vx: 0, vz: 0, face: 0.5, input: { x: 1, z: 0 } },
     },
-    boarding: null,
   },
+  post: { turret: 2, boarding: null, equipmentBoarding: null, walkSpawn: null, spawnMessage: null },
 });
 const state = (x, extra = {}) => ({
   code: 'ROOM',
@@ -70,7 +70,7 @@ test('a client reads back the room the server wrote, motion and records together
   assert.deepEqual(received.state.p, [1, 2, 3]);
   assert.equal(received.state.fire, true);
   assert.equal(received.state.vehicle, 'plane-1');
-  assert.equal(received.state.boarding, null);
+  assert.equal(received.post.turret, 2);
   assert.deepEqual(received.state.ground.body.input, { x: 1, z: 0 });
   assert.deepEqual(snapshot.groundAgents[3], { p: [1, 2, 3], dir: [0, 0, 1] });
 });

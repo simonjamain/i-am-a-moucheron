@@ -8,7 +8,7 @@ import {
 } from '../../mechanics/ground-walk/server/ground-walk.entities.ts';
 import { PlayerSoul, souls } from '../../mechanics/purgatory-queue/server/souls.entities.ts';
 import { ROOM_STEP_SECONDS, closeRoomWorld, newRoom, type Room } from '../../common/server/room.ts';
-import { initialState, type Pilot } from '../../mechanics/player/pilot.components.ts';
+import { freshPost, initialState, type Pilot } from '../../mechanics/player/pilot.components.ts';
 import type { CommandHandler } from './commands.ts';
 import { isKeyOf, type Received } from '../../engine/net/received.ts';
 import type {
@@ -214,11 +214,13 @@ export class Game {
       mode: 'foot',
       health: 100,
       incarnation: 0,
+      awaitingPurgatory: false,
       board_paper: 0,
       vehicle_id: null,
       seat: null,
       occupation: 0,
       state: initialState(),
+      post: freshPost(),
     };
     room.balanceOwnerToken ??= resumeKey;
     const player = addPlayer(room.world, pilot);
@@ -308,12 +310,14 @@ export class Game {
         life: 'alive',
         health: 100,
         incarnation: pilot.incarnation + 1,
+        awaitingPurgatory: false,
         occupation: pilot.occupation + 1,
         mode: 'foot',
         vehicle_id: null,
         seat: null,
         board_paper: 0,
         state: initialState(),
+        post: freshPost(),
         bedId: null,
       });
   }
@@ -411,7 +415,7 @@ export class Game {
     player.seen = this.now();
     room.touched = this.now();
     requireGame(
-      !player.state.awaitingPurgatory ||
+      !player.awaitingPurgatory ||
         [
           'ground-report',
           'enter-purgatory',

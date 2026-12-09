@@ -200,12 +200,16 @@ Inventaire détaillé, à consulter au besoin. Existent :
   Une salle fermée ou relancée rend ses emplacements (`closeRoomWorld`, `clear`). Il porte :
   - les joueurs de la salle (`src/mechanics/player/server/room-players.entities.ts` : `Player` vers leur fiche, un
     `RoomPlayer`). Leurs nombres vivent dans leurs colonnes, la seule copie : vie
-    (`PlayerLife` : vivant ou mort, PV, numéro de vie), poste (`PlayerPost` : à pied, pilote,
+    (`PlayerLife` : vivant ou mort, PV, numéro de vie, mort qui regarde le bureau avant le
+    purgatoire), poste (`PlayerPost` : à pied, pilote,
     équipage ou défense, numéro de poste, formulaires signés), présence (`PlayerPresence`),
     place dans la salle (`PlayerBerth` : baie, couleur, lit). Où un joueur est assis n'est
     écrit que sur lui (`Seating`, remplacé à chaque changement) : l'équipage d'un engin se lit
     sur ses joueurs (`crewOf`, `occupantOf`). La fiche lit et écrit tout cela comme des
-    propriétés ; son état rapporté par le client (`state`) reste un enregistrement ouvert. Les
+    propriétés. Son mouvement rapporté par le client (`state`, un `PilotState`) liste ses
+    champs, chacun vérifié à l'arrivée ; sa paperasse et sa défense (`post` : siège ou défense
+    en cours de signature, défense servie, point où il reprend pied) sont tenues par le serveur
+    seul et remplacées quand il meurt ou revit. Les
     instantanés en envoient une vue (`playerView`). Leur identifiant mène à leur fiche
     (`playerById`), `roomPlayers` les rend dans leur ordre d'arrivée. Une salle relancée
     emmène ses joueurs dans son nouveau monde, les mêmes fiches (`carryPlayers`) ;

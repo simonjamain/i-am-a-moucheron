@@ -185,8 +185,8 @@ export function createBoarding(ctx: BoardingContext) {
       const confirmed = pilotOf(ctx.snap, ctx.id);
       ctx.boardingOpen =
         confirmed?.mode === 'foot' &&
-        confirmed.state.boarding?.vehicle === vehicle.id &&
-        confirmed.state.boarding?.seat === seat;
+        confirmed.post.boarding?.vehicle === vehicle.id &&
+        confirmed.post.boarding?.seat === seat;
       ctx.renderPaper();
     } catch (error) {
       ctx.boardingOpen = false;
@@ -417,7 +417,7 @@ export function createBoarding(ctx: BoardingContext) {
         pilot.mode = 'foot';
         pilot.vehicle_id = null;
         pilot.seat = null;
-        pilot.state.turret = null;
+        pilot.post.turret = null;
       }
     for (const vehicle of preview.vehicles)
       vehicle.seats = vehicle.seats.filter((seat) => seat.pilot !== ctx.id);
@@ -538,7 +538,7 @@ export function createBoarding(ctx: BoardingContext) {
       }
       if (
         ctx.snap?.pilots.some(
-          (pilot) => pilot.mode === 'turret' && pilot.state.turret === aimed.station,
+          (pilot) => pilot.mode === 'turret' && pilot.post.turret === aimed.station,
         )
       )
         return false;

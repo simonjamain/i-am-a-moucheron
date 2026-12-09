@@ -19,7 +19,7 @@ import { arenaWorld } from '../walking/arena-frame.rules.ts';
 import type { ArenaFrame } from '../walking/arena-frame.rules.ts';
 import type { Arena, WalkBody, WalkEntity, WalkRules } from '../walking/walk-arena.components.ts';
 
-/** Walk spawn stored in a pilot's state (where the pilot left its aircraft). */
+/** Walk spawn kept in a pilot's post (where the pilot left its aircraft). */
 export interface WalkSpawn {
   x?: number;
   y?: number;
@@ -37,8 +37,8 @@ export interface BasePilot {
   name?: string;
   life?: string;
   mode?: string;
-  /** The pilot's state: where its body steps on the deck after the shop. */
-  state?: (Readonly<Record<string, unknown>> & { readonly walkSpawn?: WalkSpawn | null }) | null;
+  /** The pilot's post: where its body steps on the deck after the shop. */
+  post?: { readonly walkSpawn?: WalkSpawn | null } | null;
   board_paper?: unknown;
   walkSpawn?: WalkSpawn | null;
 }
@@ -174,7 +174,7 @@ export function reconcileBase(
           bay: walker.bay,
           name: walker.name,
           board_paper: walker.board_paper,
-          walkSpawn: walker.state?.walkSpawn ?? null,
+          walkSpawn: walker.post?.walkSpawn ?? null,
         },
         now,
       );

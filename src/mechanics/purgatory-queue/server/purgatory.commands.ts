@@ -27,7 +27,7 @@ import { requireGame } from '../../../engine/net/require-game.ts';
 import { addSoul, leaveQueue, soulOfPlayer } from './souls.entities.ts';
 import { ENEMY_TYPES } from '../../waves/waves.rules.ts';
 import { leaveDeck } from '../../base/base.rules.ts';
-import { initialState, realmOf } from '../../player/pilot.components.ts';
+import { freshPost, initialState, realmOf } from '../../player/pilot.components.ts';
 import { worldArena, PURGATORY_FRAME } from '../../walking/arena-frame.rules.ts';
 import { vehicleById } from '../../vehicle/server/room-vehicles.entities.ts';
 import { inSky } from '../../base/sky-passage.rules.ts';
@@ -135,7 +135,9 @@ export const purgatoryMethods = {
     player.incarnation++;
     player.mode = 'foot';
     player.board_paper = 0;
-    player.state = { ...initialState(), realm: 'purgatory', awaitingPurgatory: false };
+    player.awaitingPurgatory = false;
+    player.state = initialState();
+    player.post = freshPost();
     const at = worldArena(PURGATORY_FRAME, world.x, world.z);
     addSoul(room, 'player', player.id, player.name, undefined, {
       x: Math.max(-9.5, Math.min(9.5, at.x)),
@@ -165,6 +167,7 @@ export const purgatoryMethods = {
     player.incarnation++;
     player.board_paper = 0;
     player.state = initialState();
+    player.post = freshPost();
     this.assign(room, player, vehicle, seat);
   },
   vipPass(this: PurgatoryRules, room: Room, player: Pilot, body: Received) {

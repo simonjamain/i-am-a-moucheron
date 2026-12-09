@@ -264,7 +264,7 @@ export const vehicleMethods = {
           this.toPurgatory(room, mate, position);
           continue;
         }
-        mate.state.walkSpawn = {
+        mate.post.walkSpawn = {
           x: (position.x - OFFICE_LAYOUT.base.originX) / ACTOR_UNIT,
           z: (OFFICE_LAYOUT.base.originZ - position.z) / ACTOR_UNIT,
           y: position.y,
@@ -295,23 +295,23 @@ export const vehicleMethods = {
     requireGame(hasSeat(Seating.get(requested.entity)!, seat), 'Poste invalide.');
     requireGame(!occupantOf(room.world, requested.id, seat), 'Ce poste est occupé.');
     if (path === 'vehicle-select') {
-      if (player.state.boarding?.vehicle === requested.id && player.state.boarding.seat === seat)
+      if (player.post.boarding?.vehicle === requested.id && player.post.boarding.seat === seat)
         return;
-      player.state.equipmentBoarding = null;
-      player.state.boarding = { vehicle: requested.id, seat, token: randomUUID() };
+      player.post.equipmentBoarding = null;
+      player.post.boarding = { vehicle: requested.id, seat, token: randomUUID() };
       player.board_paper = 0;
       return;
     }
     requireGame(isSigned(request.signature), 'Tracez votre signature dans le cadre.');
     requireGame(
-      player.state.boarding?.vehicle === requested.id && player.state.boarding.seat === seat,
+      player.post.boarding?.vehicle === requested.id && player.post.boarding.seat === seat,
       'Choisissez cet appareil avant de signer.',
     );
     requireGame(
       request.form === player.board_paper + 1 && request.form <= 2,
       'Signez les documents dans l’ordre.',
     );
-    if (request.form === 2) this.assign(room, player, requested, seat, player.state.boarding.token);
+    if (request.form === 2) this.assign(room, player, requested, seat, player.post.boarding.token);
     else player.board_paper = 1;
   },
   seat(this: VehicleRules, room: Room, player: Pilot, path: SeatPath, body: Received) {
