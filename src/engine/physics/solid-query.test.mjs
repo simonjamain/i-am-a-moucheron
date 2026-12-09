@@ -2,15 +2,19 @@
 // per-box ray tests they replace (rayCollider / colliderNormal), for plain and turned boxes.
 import { loadPhysics } from './havok.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
 import { toWorld } from './physics-world.ts';
 import { SolidQuery } from './solid-query.ts';
-import { colliderNormal, orientedBox, rayCollider } from './oriented-collider.ts';
+import {
+  boundsOf,
+  colliderContains,
+  colliderNormal,
+  orientedCollider,
+  rayCollider,
+} from './oriented-collider.ts';
 
 const havok = await loadPhysics();
-const box = (x0, y0, z0, x1, y1, z1) =>
-  new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
-const rotated = orientedBox(THREE, box(-30, 0, -22, 30, toWorld(3), -18), {
+const box = boundsOf;
+const rotated = orientedCollider(box(-30, 0, -22, 30, toWorld(3), -18), {
   x: 0,
   z: toWorld(-20),
   cosine: Math.cos(0.5),
@@ -24,35 +28,34 @@ query.sync(solids);
 
 // Brute force over the boxes, as the client did.
 const reference = (origin, direction, far) => {
-  const ray = new THREE.Ray(origin, direction);
   let best = Infinity,
-    bestBox = null,
-    point = null;
+    bestBox = null;
   for (const candidate of solids) {
-    const hit = rayCollider(THREE, ray, candidate, new THREE.Vector3());
-    if (!hit) continue;
-    const distance = origin.distanceTo(hit);
-    if (distance < best) [best, bestBox, point] = [distance, candidate, hit.clone()];
+    const distance = rayCollider(origin, direction, candidate);
+    if (distance !== null && distance < best) [best, bestBox] = [distance, candidate];
   }
-  return best <= far ? { distance: best, normal: colliderNormal(bestBox, point.toArray()) } : null;
+  const point = ['x', 'y', 'z'].map((axis) => origin[axis] + direction[axis] * best);
+  return best <= far ? { distance: best, normal: colliderNormal(bestBox, point) } : null;
 };
 
 let hits = 0,
   seed = 7;
 const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 for (let trial = 0; trial < 600; trial++) {
-  const origin = new THREE.Vector3(
-    toWorld((random() - 0.5) * 60),
-    toWorld(0.5 + random() * 2),
-    toWorld((random() - 0.5) * 60),
-  );
+  const origin = {
+    x: toWorld((random() - 0.5) * 60),
+    y: toWorld(0.5 + random() * 2),
+    z: toWorld((random() - 0.5) * 60),
+  };
   // Slightly slanted rays; starts inside a box are left out (the exit rule is tested below).
   const angle = random() * Math.PI * 2,
-    dir = new THREE.Vector3(Math.cos(angle), (random() - 0.5) * 0.3, Math.sin(angle)).normalize();
-  if (solids.some((solid) => solid.containsPoint(origin))) continue;
+    slant = (random() - 0.5) * 0.3,
+    length = Math.hypot(1, slant),
+    dir = { x: Math.cos(angle) / length, y: slant / length, z: Math.sin(angle) / length };
+  if (solids.some((solid) => colliderContains(solid, origin))) continue;
   const far = toWorld(40),
     expected = reference(origin, dir, far),
-    got = query.hit(origin.toArray(), dir.toArray(), far);
+    got = query.hit([origin.x, origin.y, origin.z], [dir.x, dir.y, dir.z], far);
   assert.equal(!!got, !!expected, `same hit or miss (${trial})`);
   if (!got) continue;
   hits++;
@@ -70,7 +73,8 @@ const start = [toWorld(7), toWorld(1), toWorld(-20)];
 assert.equal(query.distance(start, [0, 0, 1], toWorld(1)), Infinity, 'out of reach');
 assert.equal(query.distance([0, toWorld(1), 0], [0, -1, 0], toWorld(10)), Infinity, 'no slab');
 // A moved box is seen after the next sync; a removed one is gone.
-plain.translate(new THREE.Vector3(toWorld(10), 0, 0));
+plain.min.x += toWorld(10);
+plain.max.x += toWorld(10);
 query.sync(solids);
 const [ax, ay, az] = [toWorld(18), toWorld(1), toWorld(-5)];
 assert.ok(query.distance([ax, ay, az], [0, 0, 1], toWorld(10)) < Infinity, 'moved box');

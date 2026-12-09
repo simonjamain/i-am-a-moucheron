@@ -19,7 +19,7 @@ import type { EnemyType } from '../../common/types.ts';
 import { ENEMY_TYPES } from '../../mechanics/waves/waves.rules.ts';
 import { SENTRY } from '../../elements/defenses/sentry/sentry.recipe.ts';
 import { MAP } from '../../common/scale.ts';
-import { PhysicsOverlay } from '../../engine/physics/physics-debug.ts';
+import { PhysicsOverlay } from '../../engine/render/physics-overlay.ts';
 import { renderInfo } from '../../engine/render/render-info.ts';
 import type { RoomApi } from '../../engine/net/room-command.ts';
 import { LabUI } from './lab-ui.ts';

@@ -1,13 +1,10 @@
-import type * as THREE from 'three/webgpu';
 import type { RigidBody } from './rigid-world.ts';
 import type { RaycastVehicle } from './raycast-vehicle.ts';
-import { toWorld } from './physics-world.ts';
-import type { Three } from '../../common/types.ts';
 
 // Display of the physics engine (debug view, independent of the room's debug mode): the
 // rigid bodies' colliders, the wheel springs with their rest length and their maximum
 // travel, the contact points, and the main forces. Rigs describe themselves in physics
-// metres through `debugDraw(sink)`; this module turns them into world-space lines.
+// metres through `debugDraw(sink)`; physics-overlay.ts draws them in the scene.
 // Colours are listed in docs/physics-debug.md.
 export type Point = readonly number[];
 export type DebugSink = (from: Point, to: Point, color: number) => void;
@@ -121,70 +118,4 @@ export function drawWheels(vehicle: RaycastVehicle, sink: DebugSink, weight: num
   }
   const centre = body.centreOfMass();
   cross(sink, [centre.x, centre.y, centre.z], 0.06, DEBUG_COLORS.centre);
-}
-
-/** The lines of the rigs, drawn in the scene in world units. */
-export class PhysicsOverlay {
-  readonly lines: THREE.LineSegments;
-  private positions: Float32Array<ArrayBuffer> = new Float32Array(3 * 2 * 2048);
-  private colors: Float32Array<ArrayBuffer> = new Float32Array(3 * 2 * 2048);
-  private count = 0;
-  private THREE: Three;
-  private geometry: THREE.BufferGeometry;
-
-  constructor(THREE: Three, scene: THREE.Object3D) {
-    this.THREE = THREE;
-    this.geometry = new THREE.BufferGeometry();
-    this.lines = new THREE.LineSegments(
-      this.geometry,
-      new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }),
-    );
-    this.lines.frustumCulled = false;
-    this.lines.renderOrder = 999;
-    this.lines.visible = false;
-    scene.add(this.lines);
-  }
-
-  private push: DebugSink = (from, to, color) => {
-    if (this.count * 6 + 6 > this.positions.length) {
-      const grow = (old: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
-        const next = new Float32Array(old.length * 2);
-        next.set(old);
-        return next;
-      };
-      this.positions = grow(this.positions);
-      this.colors = grow(this.colors);
-    }
-    const offset = this.count * 6,
-      red = ((color >> 16) & 255) / 255,
-      green = ((color >> 8) & 255) / 255,
-      blue = (color & 255) / 255;
-    for (let axis = 0; axis < 3; axis++) {
-      this.positions[offset + axis] = toWorld(from[axis]);
-      this.positions[offset + 3 + axis] = toWorld(to[axis]);
-    }
-    this.colors.set([red, green, blue, red, green, blue], offset);
-    this.count++;
-  };
-
-  /** Rebuilds the lines of this frame (or hides them when disabled). */
-  update(rigs: Iterable<DebugRig>, enabled: boolean): void {
-    this.lines.visible = enabled;
-    if (!enabled) {
-      this.count = 0;
-      return;
-    }
-    this.count = 0;
-    for (const rig of rigs) rig.debugDraw(this.push);
-    const used = this.count * 6;
-    this.geometry.setAttribute(
-      'position',
-      new this.THREE.BufferAttribute(this.positions.subarray(0, used), 3),
-    );
-    this.geometry.setAttribute(
-      'color',
-      new this.THREE.BufferAttribute(this.colors.subarray(0, used), 3),
-    );
-    this.geometry.computeBoundingSphere();
-  }
 }

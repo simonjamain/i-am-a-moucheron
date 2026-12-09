@@ -1,23 +1,24 @@
 import type { Havok } from '../../engine/physics/havok.ts';
 import { RigidWorld, type Collider } from '../../engine/physics/rigid-world.ts';
 import { IDENTITY } from '../../engine/physics/rotation.ts';
-import type * as THREE from 'three/webgpu';
+import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { orientationOf } from '../../engine/render/scene-nodes.ts';
 import { toPhysics, toWorld } from '../../engine/physics/physics-world.ts';
 import type { DebugSink } from '../../engine/physics/physics-debug.ts';
-import type { Three } from '../../common/types.ts';
 
 /** Enemy id keying the insect map (numeric or string, as the server sends it). */
 export type InsectId = string | number;
-export type InsectEntries = Iterable<readonly [InsectId, THREE.Object3D]>;
+export type InsectEntries = Iterable<readonly [InsectId, TransformNode]>;
 
 /** Where a shot meets an insect: its id, the distance from the muzzle and the point. */
 export interface InsectHit {
   id: InsectId;
   distance: number;
-  point: THREE.Vector3;
+  point: Vector3;
 }
 
-/** Hit proxy fields read from an insect model's userData (set by the species' builder). */
+/** Hit proxy fields read from an insect model's metadata (set by the species' builder). */
 export interface InsectHitData {
   /** Radii of the body ellipsoid (model units) and its centre; scaled by `hitTolerance`. */
   hitEllipsoid?: readonly number[];
@@ -62,9 +63,9 @@ export function capsuleOf(
   };
 }
 
-/** The hit shape declared by a model's userData, or null (see `fitShape`). */
-export function declaredShape(model: THREE.Object3D): HitShape | null {
-  const data: InsectHitData = model.userData;
+/** The hit shape declared by a model's metadata, or null (see `fitShape`). */
+export function declaredShape(model: TransformNode): HitShape | null {
+  const data: InsectHitData = model.metadata ?? {};
   if (data.hitEllipsoid) return capsuleOf(data.hitEllipsoid, data.hitCentre);
   if (data.sphereRadius)
     return { radius: data.sphereRadius / 1.2, halfHeight: 0, axis: 'y', centre: [0, 0, 0] };
@@ -72,18 +73,17 @@ export function declaredShape(model: THREE.Object3D): HitShape | null {
 }
 
 /** For a model with no declared proxy: the capsule of its drawn parts, measured once. */
-function fitShape(THREE: Three, model: THREE.Object3D): HitShape {
-  const savedRotation = model.quaternion.clone();
-  model.quaternion.identity();
-  model.updateWorldMatrix(true, true);
-  const box = new THREE.Box3().setFromObject(model);
-  model.quaternion.copy(savedRotation);
-  model.updateWorldMatrix(true, true);
-  const scale = model.getWorldScale(new THREE.Vector3());
-  const centre = box
-    .getCenter(new THREE.Vector3())
-    .sub(model.getWorldPosition(new THREE.Vector3()));
-  const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+function fitShape(model: TransformNode): HitShape {
+  const rotation = orientationOf(model);
+  const savedRotation = rotation.clone();
+  rotation.copyFromFloats(0, 0, 0, 1);
+  const box = model.getHierarchyBoundingVectors(true);
+  rotation.copyFrom(savedRotation);
+  const world = model.computeWorldMatrix(true);
+  const scale = new Vector3();
+  world.decompose(scale);
+  const centre = box.min.add(box.max).scaleInPlace(0.5).subtractInPlace(world.getTranslation());
+  const half = box.max.subtract(box.min).scaleInPlace(0.5);
   const absoluteScale = [Math.abs(scale.x) || 1, Math.abs(scale.y) || 1, Math.abs(scale.z) || 1];
   return capsuleOf(
     [half.x / absoluteScale[0], half.y / absoluteScale[1], half.z / absoluteScale[2]],
@@ -92,7 +92,7 @@ function fitShape(THREE: Three, model: THREE.Object3D): HitShape {
 }
 
 interface Hitbox {
-  model: THREE.Object3D;
+  model: TransformNode;
   shape: HitShape;
   collider: Collider;
   /** The size the collider was last given (physics metres). */
@@ -107,32 +107,26 @@ interface Hitbox {
  * moved by hand.
  */
 export class InsectHitboxes {
-  private THREE: Three;
   private world: RigidWorld;
   private boxes = new Map<InsectId, Hitbox>();
   private ids = new Map<number, InsectId>();
   private position = { x: 0, y: 0, z: 0 };
   private rotation = { x: 0, y: 0, z: 0, w: 1 };
-  private axes: Record<'x' | 'y' | 'z', THREE.Quaternion>;
-  private worldRotation: THREE.Quaternion;
-  private worldPosition: THREE.Vector3;
-  private worldScale: THREE.Vector3;
-  private worldCentre: THREE.Vector3;
+  private axes: Record<'x' | 'y' | 'z', Quaternion>;
+  private worldRotation = new Quaternion();
+  private worldPosition = new Vector3();
+  private worldScale = new Vector3();
+  private worldCentre = new Vector3();
 
-  constructor(THREE: Three, havok: Havok) {
-    this.THREE = THREE;
+  constructor(havok: Havok) {
     this.world = new RigidWorld(havok, { x: 0, y: 0, z: 0 });
     // A capsule stands along Y; these turn it onto a model axis.
-    const up = new THREE.Vector3(0, 1, 0);
+    const up = Vector3.Up();
     this.axes = {
-      x: new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(1, 0, 0)),
-      y: new THREE.Quaternion(),
-      z: new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 0, 1)),
+      x: Quaternion.FromUnitVectorsToRef(up, Vector3.Right(), new Quaternion()),
+      y: Quaternion.Identity(),
+      z: Quaternion.FromUnitVectorsToRef(up, new Vector3(0, 0, 1), new Quaternion()),
     };
-    this.worldRotation = new THREE.Quaternion();
-    this.worldPosition = new THREE.Vector3();
-    this.worldScale = new THREE.Vector3();
-    this.worldCentre = new THREE.Vector3();
   }
 
   /** Number of hit volumes. */
@@ -153,7 +147,7 @@ export class InsectHitboxes {
         this.drop(id, box);
         box = undefined;
       }
-      const live = model.visible && !excluded?.has(id);
+      const live = model.isEnabled() && !excluded?.has(id);
       if (!box) {
         if (!live) continue;
         box = this.create(model);
@@ -171,8 +165,8 @@ export class InsectHitboxes {
 
   /** First insect met by a ray within `maxDistance` (direction need not be a unit vector). */
   nearest(
-    origin: THREE.Vector3,
-    direction: THREE.Vector3,
+    origin: Vector3,
+    direction: Vector3,
     maxDistance = 60,
     excluded: ReadonlySet<InsectId> | null = null,
   ): InsectHit | null {
@@ -197,16 +191,12 @@ export class InsectHitboxes {
     return {
       id,
       distance,
-      point: this.worldCentre
-        .set(unit.x, unit.y, unit.z)
-        .multiplyScalar(distance)
-        .add(origin)
-        .clone(),
+      point: new Vector3(unit.x, unit.y, unit.z).scaleInPlace(distance).addInPlace(origin),
     };
   }
 
   /** The first insect whose volume lies within `padding` of a point (an aircraft's nose), or null. */
-  contact(point: THREE.Vector3, padding = 0): InsectId | null {
+  contact(point: Vector3, padding = 0): InsectId | null {
     const [found] = this.world.overlaps(
       { kind: 'sphere', radius: Math.max(1e-6, toPhysics(padding)) },
       { x: toPhysics(point.x), y: toPhysics(point.y), z: toPhysics(point.z) },
@@ -215,7 +205,7 @@ export class InsectHitboxes {
   }
 
   /** Every insect whose volume lies within `radius` of a point, with its distance to the surface. */
-  within(point: THREE.Vector3, radius: number): { id: InsectId; distance: number }[] {
+  within(point: Vector3, radius: number): { id: InsectId; distance: number }[] {
     const found: { id: InsectId; distance: number }[] = [];
     const at = { x: toPhysics(point.x), y: toPhysics(point.y), z: toPhysics(point.z) };
     const reach = Math.max(1e-6, toPhysics(radius));
@@ -243,8 +233,8 @@ export class InsectHitboxes {
     this.world.free();
   }
 
-  private create(model: THREE.Object3D): Hitbox {
-    const shape = declaredShape(model) ?? fitShape(this.THREE, model);
+  private create(model: TransformNode): Hitbox {
+    const shape = declaredShape(model) ?? fitShape(model);
     const collider = this.world.createCollider({
       shape:
         shape.halfHeight > 0
@@ -262,21 +252,20 @@ export class InsectHitboxes {
 
   private place(box: Hitbox): void {
     const { model, shape, collider } = box;
-    const direct = !model.parent || (model.parent as THREE.Scene).isScene;
-    if (direct) {
-      this.worldPosition.copy(model.position);
-      this.worldRotation.copy(model.quaternion);
-      this.worldScale.copy(model.scale);
-    } else {
-      model.updateWorldMatrix(true, false);
-      model.matrixWorld.decompose(this.worldPosition, this.worldRotation, this.worldScale);
-    }
+    if (!model.parent) {
+      this.worldPosition.copyFrom(model.position);
+      this.worldRotation.copyFrom(orientationOf(model));
+      this.worldScale.copyFrom(model.scaling);
+    } else
+      model
+        .computeWorldMatrix(true)
+        .decompose(this.worldScale, this.worldRotation, this.worldPosition);
     const scale = Math.max(
       Math.abs(this.worldScale.x),
       Math.abs(this.worldScale.y),
       Math.abs(this.worldScale.z),
     );
-    const tolerance = (model.userData as InsectHitData).hitTolerance || 1;
+    const tolerance = (model.metadata as InsectHitData | null)?.hitTolerance || 1;
     const sizeFactor = scale * tolerance;
     // Size, only when the model or its tolerance changed.
     const radius = toPhysics(shape.radius * sizeFactor);
@@ -289,15 +278,17 @@ export class InsectHitboxes {
       );
     }
     // The shape's centre is in model units, turned by the model; the capsule then turns onto its axis.
-    this.worldCentre.set(shape.centre[0], shape.centre[1], shape.centre[2]).multiplyScalar(scale);
-    this.worldCentre.applyQuaternion(this.worldRotation).add(this.worldPosition);
+    this.worldCentre.set(shape.centre[0], shape.centre[1], shape.centre[2]).scaleInPlace(scale);
+    this.worldCentre
+      .applyRotationQuaternionInPlace(this.worldRotation)
+      .addInPlace(this.worldPosition);
     const position = this.position;
     position.x = toPhysics(this.worldCentre.x);
     position.y = toPhysics(this.worldCentre.y);
     position.z = toPhysics(this.worldCentre.z);
     const rotation = this.rotation;
     if (shape.halfHeight > 0) {
-      this.worldRotation.multiply(this.axes[shape.axis]);
+      this.worldRotation.multiplyInPlace(this.axes[shape.axis]);
       rotation.x = this.worldRotation.x;
       rotation.y = this.worldRotation.y;
       rotation.z = this.worldRotation.z;

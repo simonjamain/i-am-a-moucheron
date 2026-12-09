@@ -15,7 +15,7 @@ import type { Three } from '../../../common/types.ts';
 import { VEHICLE_PROFILES, type VehicleType } from '../../../catalog/vehicles.ts';
 import type { CrewTurret, PilotAim, VehicleGunsSpec } from '../vehicle-guns.components.ts';
 import { gunOf, triggerMagazine } from '../../magazine/armament.rules.ts';
-import { aimGun } from '../../base/sortie.rules.ts';
+import { aimGun } from '../../../engine/render/gun-mount.ts';
 import { applyGunRecoil } from '../../heavy-gun/tank-recoil.view.ts';
 import { hullGunDirection } from '../hull-gun.rules.ts';
 import { nearestWeaponMuzzle, nextPilotMuzzle } from '../muzzle.view.ts';

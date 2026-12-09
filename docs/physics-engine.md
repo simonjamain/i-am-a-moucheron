@@ -139,7 +139,7 @@ souris, pas le châssis.
   (`cannonGun` porte masque et mitrailleuse coaxiale, `cannonBarrel` le tube) ;
   `tankBarrelOrigin` en tient compte. Élévation de 30° au plus
   (poste `cannon` de sa recette, `crewPosts`), butée côté client seulement.
-- **Vue du tireur** (`tankSight`, `SIGHT` dans `tank-sight.rules.ts`) : l'œil est derrière
+- **Vue du tireur** (`tankSight`, `SIGHT` dans `gun-sights.view.ts`) : l'œil est derrière
   (0,4) et au-dessus (0,75) du pivot, dans le repère du canon : il monte avec le
   tube et reste au-dessus du toit à toute élévation, sans suivre le recul.
 - **Chenilles déformables (cosmétiques)** : un char distant n'a pas de ressorts ;
@@ -162,7 +162,7 @@ souris, pas le châssis.
   freins, marche arrière lente) ; seul l'essieu avant braque, le tandem arrière
   et la remorque sont fixes. L'angle demandé (`steer`, volant à 1,8 rad/s, butée
   0,5 rad) voyage dans l'état : les autres joueurs voient les roues braquées,
-  même à l'arrêt (`animateDrivenWheels`, `wheel-kinematics.rules.ts`).
+  même à l'arrêt (`animateDrivenWheels`, `running-gear.view.ts`).
 - **Remorque** : frein d'inertie qui suit celui du camion ; elle se balance à
   l'opposé du virage, pique et se cabre par rapport au tracteur, se recentre sans
   osciller et se met en portefeuille en marche arrière à pleine butée. Un ressort

@@ -2,7 +2,8 @@
 // headless against Havok, as the browser loads it. Feel still needs a real flight.
 import { loadPhysics } from '../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { eulerQuaternion } from '../../engine/orientation.ts';
 import { mouseFlightControls } from './mouse-flight.rules.ts';
 import { MAP } from '../../common/scale.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
@@ -23,6 +24,11 @@ import {
   dragCoefficient,
   controlAuthority,
 } from './plane.physics.ts';
+
+const angleBetween = (first, second) =>
+  Math.acos(
+    Math.max(-1, Math.min(1, Vector3.Dot(first.normalizeToNew(), second.normalizeToNew()))),
+  );
 
 const havok = await loadPhysics();
 const profile = VEHICLES.fighter;
@@ -160,24 +166,26 @@ for (const [name, yawDeg, pitchDeg] of [
   ['left and down', -90, -10],
 ]) {
   const diving = fresh({ y: 80, speed: 40, gas: 0.8 });
-  const target = new THREE.Vector3(0, 0, -1).applyEuler(
-    new THREE.Euler((pitchDeg * Math.PI) / 180, (-yawDeg * Math.PI) / 180, 0, 'YXZ'),
+  const target = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(
+    eulerQuaternion((pitchDeg * Math.PI) / 180, (-yawDeg * Math.PI) / 180, 0, 'YXZ'),
   );
   let slowest = Infinity,
     best = Infinity;
   fly(
     diving,
     (time, state) => {
-      const rotation = new THREE.Quaternion(...state.q),
-        spin = new THREE.Vector3(...state.omega).applyQuaternion(rotation.clone().invert());
-      return mouseFlightControls(THREE, { q: rotation, omega: spin, direction: target });
+      const rotation = new Quaternion(...state.q),
+        spin = new Vector3(...state.omega).applyRotationQuaternionInPlace(
+          Quaternion.Inverse(rotation),
+        );
+      return mouseFlightControls({ q: rotation, omega: spin, direction: target });
     },
     14,
     new PlaneRig(havok),
     (state) => {
       slowest = Math.min(slowest, speedOf(state));
-      const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...state.q));
-      best = Math.min(best, nose.angleTo(target));
+      const nose = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(new Quaternion(...state.q));
+      best = Math.min(best, angleBetween(nose, target));
     },
   );
   assert.ok(best < 0.2, `${name}: the nose reaches the target (closest ${best.toFixed(2)} rad)`);
@@ -191,8 +199,7 @@ for (const [name, yawDeg, pitchDeg] of [
 // nothing: no roll, no pitch, no turn. With a little power the propeller blows over the
 // rudder, so the aircraft can be pointed once it moves; the ailerons stay dead.
 {
-  const euler = (state) =>
-    new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
+  const euler = (state) => new Quaternion(...state.q).toEulerAngles();
   const idle = fresh({ y: 1.85, gas: 0 });
   fly(idle, { pitch: 1, roll: 1, yaw: 1 }, 3);
   const angles = euler(idle);
@@ -256,7 +263,7 @@ for (const [name, yawDeg, pitchDeg] of [
     'main springs sag about their static value',
   );
   assert.ok(rig.compression[2] <= fighterGears[2].rest, 'the tail spring stays within its travel');
-  const angles = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...parked.q), 'YXZ');
+  const angles = new Quaternion(...parked.q).toEulerAngles();
   assert.ok(
     angles.x > 0.15 && angles.x < 0.35,
     `three-point attitude, nose up (${angles.x.toFixed(2)} rad)`,
@@ -317,7 +324,7 @@ for (const type of PLANE_TYPES) {
       rig.compression.every((compression) => compression > 0),
       type + ': rests on its three wheels',
     );
-    const angles = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
+    const angles = new Quaternion(...state.q).toEulerAngles();
     assert.ok(
       angles.x > 0.05 && angles.x < 0.45,
       `${type}: nose-up rest attitude (${angles.x.toFixed(2)} rad)`,
@@ -366,17 +373,19 @@ for (const type of PLANE_TYPES) {
   // Mouse aim: right and up by 60° and 15°, without stalling.
   {
     const state = fresh({ y: 90, speed: 2.34 * vs, gas: 0.8 });
-    const target = new THREE.Vector3(0, 0, -1).applyEuler(
-      new THREE.Euler((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
+    const target = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(
+      eulerQuaternion((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
     );
     let best = Infinity,
       slowest = Infinity;
     fly(
       state,
       (time, current) => {
-        const rotation = new THREE.Quaternion(...current.q),
-          spin = new THREE.Vector3(...current.omega).applyQuaternion(rotation.clone().invert());
-        return mouseFlightControls(THREE, { q: rotation, omega: spin, direction: target }, {});
+        const rotation = new Quaternion(...current.q),
+          spin = new Vector3(...current.omega).applyRotationQuaternionInPlace(
+            Quaternion.Inverse(rotation),
+          );
+        return mouseFlightControls({ q: rotation, omega: spin, direction: target }, {});
       },
       18,
       new PlaneRig(havok, type),
@@ -384,9 +393,10 @@ for (const type of PLANE_TYPES) {
         slowest = Math.min(slowest, speedOf(current));
         best = Math.min(
           best,
-          new THREE.Vector3(0, 0, -1)
-            .applyQuaternion(new THREE.Quaternion(...current.q))
-            .angleTo(target),
+          angleBetween(
+            new Vector3(0, 0, -1).applyRotationQuaternionInPlace(new Quaternion(...current.q)),
+            target,
+          ),
         );
       },
     );

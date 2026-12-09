@@ -20,7 +20,7 @@ import { RewardQueue } from '../../mechanics/bank/rewards.rules.ts';
 import { HitEffects } from '../../mechanics/insect-hits/insect-hits.rules.ts';
 import { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';
 import { InsectStatus } from '../../mechanics/insect-hits/insect-status.view.ts';
-import { CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
+import { CombatEffects } from '../../mechanics/heavy-gun/client/combat-effects.view.ts';
 import { CrashEffects } from '../../mechanics/durability/crash-effects.view.ts';
 import { EngineSmoke } from '../../mechanics/durability/engine-smoke.view.ts';
 import { AirRibbons } from '../../mechanics/flight/air-ribbons.view.ts';

@@ -17,7 +17,7 @@ import type { Boarding } from '../../mechanics/seating/client/boarding.frame.ts'
 import type { FireBullet } from '../../mechanics/machine-gun/client/gunfire.frame.ts';
 import type { TopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import type { PurgatoryScene } from '../../world/purgatory/client/purgatory-scene.view.ts';
-import type { CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
+import type { CombatEffects } from '../../mechanics/heavy-gun/client/combat-effects.view.ts';
 import type { HoldZoom } from '../../mechanics/heavy-gun/fuse.input.ts';
 import type { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
 import type { TracerPool } from '../../mechanics/machine-gun/tracers.view.ts';

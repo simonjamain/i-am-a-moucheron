@@ -1,5 +1,6 @@
 import { MODEL_DATA as TANK } from '../tank.data.ts';
-import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
+import { buildMeshyRig } from '../../../../engine/render/meshy-rig.ts';
+import { gunMount } from '../../../../engine/render/gun-mount.ts';
 import { AXLE_PARTS, TRACK_HALF } from '../tank-gear.view.ts';
 import { prepareBelts, prepareSuspension, updateSuspension } from '../track-suspension.view.ts';
 import type { SolidProbe } from '../../../../engine/physics/solid-query.ts';

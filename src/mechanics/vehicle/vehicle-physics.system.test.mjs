@@ -7,7 +7,7 @@
 import { loadPhysics } from '../../engine/physics/havok.ts';
 import { Authority, Motion, SERVER, Transform } from '../../engine/ecs/components.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
+import { boundsOf } from '../../engine/physics/oriented-collider.ts';
 import { MAP } from '../../common/scale.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { NetIds, createGameWorld, spawn } from '../../engine/ecs/ecs.ts';
@@ -193,9 +193,13 @@ close(pos(spectator.ids.local(vehicle)), left, 'the spectator sees where it stan
     `it stops against the other vehicle (front at ${metres(met.ahead)} m)`,
   );
   assert.equal(Transform.pz.get(met.other), -3 * length, 'the other vehicle is not pushed');
-  const wall = new THREE.Box3(
-    new THREE.Vector3(-10 * length, 0, -3 * length - MAP.metres(0.5)),
-    new THREE.Vector3(10 * length, MAP.metres(3), -3 * length),
+  const wall = boundsOf(
+    -10 * length,
+    0,
+    -3 * length - MAP.metres(0.5),
+    10 * length,
+    MAP.metres(3),
+    -3 * length,
   );
   const blocked = drive([wall], false);
   assert.ok(

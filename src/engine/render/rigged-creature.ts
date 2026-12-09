@@ -19,7 +19,7 @@ import { decodeArray, decodeBytes } from './encoded-arrays.ts';
 import { meshFromArrays, vertexNormals } from './geometry.ts';
 import { litMaterial } from './materials.ts';
 import { meshyTexture } from './meshy-texture.ts';
-import { eulerQuaternion, type EulerOrder } from '../euler.ts';
+import { eulerQuaternion, type EulerOrder } from '../orientation.ts';
 
 /** A skeleton bone of an imported rig: parent index (-1 for roots), rest t and r. */
 export interface RiggedBoneData {

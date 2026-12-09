@@ -2,11 +2,12 @@
 // souls of the queue, and Saint Pierre and the VIP guard (at their posts, or as
 // souls in the queue once killed). Each target is a sphere in the world (office
 // metres); the client reports hits with the 'purgatory-hit' command.
-import type * as THREE from 'three/webgpu';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import { blastDamage } from '../heavy-gun/blast.rules.ts';
 import { InsectHitboxes } from '../insect-hits/insect-hitboxes.rules.ts';
 import type { Havok } from '../../engine/physics/havok.ts';
-import type { Three } from '../../common/types.ts';
 
 export type Vec3 = readonly [number, number, number];
 export interface SkyTarget {
@@ -27,36 +28,40 @@ export type SkyHit = [SkyTarget['kind'], SkyTarget['key'], number];
  */
 export class SkyTargets {
   private boxes: InsectHitboxes;
-  private proxies = new Map<string, THREE.Object3D>();
+  private proxies = new Map<string, TransformNode>();
   private byKey = new Map<string, SkyTarget>();
-  private THREE: Three;
+  private scene: Scene;
 
-  constructor(THREE: Three, havok: Havok) {
-    this.THREE = THREE;
-    this.boxes = new InsectHitboxes(THREE, havok);
+  constructor(scene: Scene, havok: Havok) {
+    this.scene = scene;
+    this.boxes = new InsectHitboxes(havok);
   }
 
   /** Brings the volumes in line with the targets of this frame. */
   sync(targets: readonly SkyTarget[]): void {
     this.byKey.clear();
-    const models = new Map<string, THREE.Object3D>();
+    const models = new Map<string, TransformNode>();
     for (const target of targets) {
       const key = target.kind + ':' + target.key;
       this.byKey.set(key, target);
       let proxy = this.proxies.get(key);
-      if (!proxy) this.proxies.set(key, (proxy = new this.THREE.Object3D()));
-      proxy.userData.hitEllipsoid = [target.radius, target.radius, target.radius];
+      if (!proxy) this.proxies.set(key, (proxy = new TransformNode(key, this.scene)));
+      proxy.metadata = { hitEllipsoid: [target.radius, target.radius, target.radius] };
       proxy.position.set(target.center[0], target.center[1], target.center[2]);
       models.set(key, proxy);
     }
-    for (const key of this.proxies.keys()) if (!models.has(key)) this.proxies.delete(key);
+    for (const [key, proxy] of this.proxies)
+      if (!models.has(key)) {
+        proxy.dispose();
+        this.proxies.delete(key);
+      }
     this.boxes.sync(models);
   }
 
   /** Nearest target along a bullet's step, within `far` (unit `direction`). */
   nearest(
-    origin: THREE.Vector3,
-    direction: THREE.Vector3,
+    origin: Vector3,
+    direction: Vector3,
     far: number,
   ): { target: SkyTarget; distance: number } | null {
     const hit = this.boxes.nearest(origin, direction, far);
@@ -65,7 +70,7 @@ export class SkyTargets {
   }
 
   /** Hits of a blast at `point`: the usual blast damage, falling off to its edge. */
-  blast(point: THREE.Vector3, radius: number): SkyHit[] {
+  blast(point: Vector3, radius: number): SkyHit[] {
     const hits: SkyHit[] = [];
     for (const { id, distance } of this.boxes.within(point, radius)) {
       const target = this.byKey.get(id as string);

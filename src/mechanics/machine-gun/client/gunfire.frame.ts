@@ -4,7 +4,7 @@ import { firesBullets } from '../../../catalog/fixed-flak.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { AircraftFire } from '../aircraft-fire.rules.ts';
-import type { CombatEffects } from '../../heavy-gun/blast.rules.ts';
+import type { CombatEffects } from '../../heavy-gun/client/combat-effects.view.ts';
 import type { GunSalvos } from '../salvos.rules.ts';
 import type { TracerPool } from '../tracers.view.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';

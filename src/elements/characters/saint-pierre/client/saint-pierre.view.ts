@@ -1,5 +1,5 @@
 import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
-import { eulerQuaternion } from '../../../../engine/euler.ts';
+import { eulerQuaternion } from '../../../../engine/orientation.ts';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import { castShadow } from '../../../../engine/render/shadows.ts';

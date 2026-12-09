@@ -2,7 +2,8 @@
 // Havok, as the browser loads it. Feel still needs a real flight.
 import { loadPhysics } from '../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { eulerQuaternion } from '../../engine/orientation.ts';
 import { MAP } from '../../common/scale.ts';
 import { VEHICLES } from '../../catalog/vehicles.ts';
 import { HELI_CRASH_IMPACT, HeliRig, heliSpec } from './helicopter.physics.ts';
@@ -11,6 +12,11 @@ import { HELI_CRASH_IMPACT, HeliRig, heliSpec } from './helicopter.physics.ts';
 const HELI_TYPES = Object.keys(VEHICLES).filter((type) => VEHICLES[type].rotor);
 import { EcsVehicleHost } from '../vehicle/server/parked-vehicles.system.ts';
 import { poseOf } from '../vehicle/vehicle-physics.system.ts';
+
+const angleBetween = (first, second) =>
+  Math.acos(
+    Math.max(-1, Math.min(1, Vector3.Dot(first.normalizeToNew(), second.normalizeToNew()))),
+  );
 
 const havok = await loadPhysics();
 const metres = (value) => MAP.metres(value);
@@ -76,7 +82,7 @@ for (const type of HELI_TYPES) {
       `${type}: top speed (${horizontal(state).toFixed(1)} m/s)`,
     );
     assert.ok(Math.abs(altitude(state) - 60) < 5, type + ': the altitude is held in the dive');
-    const angles = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...state.q), 'YXZ');
+    const angles = new Quaternion(...state.q).toEulerAngles();
     assert.ok(
       Math.abs(angles.x) <= Math.PI / 4 + 0.08,
       `${type}: tilt within 45° (${angles.x.toFixed(2)})`,
@@ -85,14 +91,16 @@ for (const type of HELI_TYPES) {
   // Mouse aim: turn right by 60° and look 15° up: the nose follows, the helicopter does not fall.
   {
     const state = fresh(80);
-    const dir = new THREE.Vector3(0, 0, -1).applyEuler(
-      new THREE.Euler((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
+    const dir = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(
+      eulerQuaternion((15 * Math.PI) / 180, (-60 * Math.PI) / 180, 0, 'YXZ'),
     );
-    fly(state, { collective: 0, direction: dir.toArray() }, 6);
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...state.q));
+    fly(state, { collective: 0, direction: dir.asArray() }, 6);
+    const forward = new Vector3(0, 0, -1).applyRotationQuaternionInPlace(
+      new Quaternion(...state.q),
+    );
     assert.ok(
-      forward.angleTo(dir) < 0.35,
-      `${type}: follows the mouse (${forward.angleTo(dir).toFixed(2)} rad)`,
+      angleBetween(forward, dir) < 0.35,
+      `${type}: follows the mouse (${angleBetween(forward, dir).toFixed(2)} rad)`,
     );
     assert.ok(altitude(state) > 60, type + ': keeps flying');
   }

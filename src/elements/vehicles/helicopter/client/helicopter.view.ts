@@ -1,5 +1,6 @@
 import { H2_DATA } from './helicopter.data.ts';
-import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
+import { buildMeshyRig } from '../../../../engine/render/meshy-rig.ts';
+import { gunMount } from '../../../../engine/render/gun-mount.ts';
 import type * as THREE from 'three/webgpu';
 import type { Three } from '../../../../common/types.ts';
 

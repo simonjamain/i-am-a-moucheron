@@ -52,21 +52,3 @@ export function buildMeshyRig(scene: Scene, data: MeshyRigData, prefix: string):
   }
   return { root, nodes, anchors };
 }
-
-/** What aimGun turns on a gunner's mount: its elevation node and muzzles. */
-export interface GunMountParts {
-  pitch: TransformNode;
-  muzzle: TransformNode;
-  coaxMuzzle: TransformNode;
-}
-
-// Gunner mount for aimGun: yaw node with its elevation node and muzzle.
-export function gunMount<M extends TransformNode>(
-  mount: M,
-  pitch: TransformNode,
-  muzzle: TransformNode,
-  coaxMuzzle: TransformNode = muzzle,
-): M {
-  mount.metadata = { ...mount.metadata, pitch, muzzle, coaxMuzzle } satisfies GunMountParts;
-  return mount;
-}

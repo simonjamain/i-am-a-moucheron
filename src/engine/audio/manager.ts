@@ -16,7 +16,7 @@ import { schedule, type Candidate } from './scheduler.ts';
 import { Voice } from './voice.ts';
 import {
   applyListener,
-  isObject3D,
+  isFollowedNode,
   placePanner,
   poseOf,
   readPosition,
@@ -344,7 +344,7 @@ export function createAudioManager<const C extends Catalog>(
         loop,
         volume: clamp01(def.volume ?? 1) * Math.max(0, options.volume ?? 1),
         position,
-        dynamic: !!position && (typeof position === 'function' || isObject3D(position)),
+        dynamic: !!position && (typeof position === 'function' || isFollowedNode(position)),
         last: { x: 0, y: 0, z: 0 },
         state: 'pending',
         score: 0,

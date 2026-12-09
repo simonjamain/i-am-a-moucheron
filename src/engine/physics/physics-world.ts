@@ -6,7 +6,7 @@ import { colliderBounds } from './oriented-collider.ts';
 import type { Collider } from './oriented-collider.ts';
 
 /** A room solid as the physics reads it: its corners and, for a turned piece, its yaw frame
- * (oriented-collider.ts). A THREE.Box3 is one. */
+ * (oriented-collider.ts). */
 export type Solid = Collider;
 
 // Physics runs in real human units: a pilot is 1.8 m tall, gravity is 9.81 m/s².

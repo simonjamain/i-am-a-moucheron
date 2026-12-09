@@ -12,7 +12,10 @@ import { DecorCollision, solidTriangles } from './office-collision.physics.ts';
 import { MODEL_DATA } from './office-pack.data.ts';
 import type * as THREE from 'three/webgpu';
 import type { Havok } from '../../engine/physics/havok.ts';
-import type { StationGraphics } from '../../mechanics/base/sortie.rules.ts';
+import type { Primitives } from '../../engine/render/primitives.ts';
+
+/** Mesh builders from createPrimitives. */
+type StationGraphics = Pick<Primitives, 'box' | 'cylinder'>;
 import type { Three } from '../../common/types.ts';
 /** A layout box collider; `decor` marks a pack prop's box (rays use its triangles). */
 export type OfficeCollider = THREE.Box3 & { decor?: boolean };

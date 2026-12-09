@@ -1,5 +1,6 @@
 import { MODEL_DATA as FLAKTRUCK } from '../flak-truck.data.ts';
-import { buildMeshyRig, gunMount } from '../../../../engine/render/meshy-rig.ts';
+import { buildMeshyRig } from '../../../../engine/render/meshy-rig.ts';
+import { gunMount } from '../../../../engine/render/gun-mount.ts';
 import {
   PIVOT_MODEL_Z,
   TRAILER_WHEEL_MODEL_RADIUS,

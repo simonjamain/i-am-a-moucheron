@@ -16,7 +16,7 @@ import type { Life } from '../../mechanics/player/client/life.frame.ts';
 import type { EquipmentStation } from '../../mechanics/shop/shop.rules.ts';
 import type { Arena } from '../../mechanics/walking/walk-arena.components.ts';
 import type { AircraftFire } from '../../mechanics/machine-gun/aircraft-fire.rules.ts';
-import type { CombatEffects } from '../../mechanics/heavy-gun/blast.rules.ts';
+import type { CombatEffects } from '../../mechanics/heavy-gun/client/combat-effects.view.ts';
 import type { GunSalvos } from '../../mechanics/machine-gun/salvos.rules.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { BloodEffects } from '../../mechanics/insect-hits/blood-effects.view.ts';

@@ -49,7 +49,7 @@ export function reachClampedPlacement(
   direction: XYZ | null | undefined,
   reach: number,
   cast: (origin: XYZ, direction: XYZ) => XYZ | null,
-  // Builds the vectors handed to `cast` (the client needs real THREE.Vector3).
+  // Builds the vectors handed to `cast` (the client needs real Babylon vectors).
   vector: (x: number, y: number, z: number) => XYZ = (x, y, z) => ({ x, y, z }),
 ): XYZ | null {
   const direct = cast(origin as XYZ, direction as XYZ);

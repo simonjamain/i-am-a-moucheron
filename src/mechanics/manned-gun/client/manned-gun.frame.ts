@@ -5,7 +5,7 @@ import { GUN_MUZZLES, firesServerShells } from '../../../catalog/gun-muzzles.ts'
 import { HEAVY } from '../../magazine/armament.rules.ts';
 import { TRACER_COLOR } from '../../machine-gun/tracers.view.ts';
 import { advanceFuse } from '../../heavy-gun/fuse.input.ts';
-import { aimGun } from '../../base/sortie.rules.ts';
+import { aimGun } from '../../../engine/render/gun-mount.ts';
 import { pilotOf } from '../../player/pilot.components.ts';
 import { fuseOf, mannedGun } from '../manned-gun.rules.ts';
 import type { VehicleFrameContext } from '../../vehicle/client/vehicle.frame.ts';

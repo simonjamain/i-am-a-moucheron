@@ -3,7 +3,7 @@
 // against Havok. Feel still needs a real drive (docs/physics-engine.md).
 import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
+import { boundsOf } from '../../../engine/physics/oriented-collider.ts';
 import { TRAILER_LIMITS } from '../../../mechanics/vehicle/trailer.rules.ts';
 import { ACTOR_UNIT, MAP } from '../../../common/scale.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
@@ -92,13 +92,10 @@ const run = (rig, state, controls, seconds, solids = [], each) => {
     each?.(step);
   }
 };
-const up = (state) =>
-  new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion().fromArray(state.q)).y;
+// The rotated up axis's height: 1 - 2(x² + z²) of the orientation quaternion.
+const up = (state) => 1 - 2 * (state.q[0] ** 2 + state.q[2] ** 2);
 const box = (x0, y0, z0, x1, y1, z1) =>
-  new THREE.Box3(
-    new THREE.Vector3(toWorld(x0), toWorld(y0), toWorld(z0)),
-    new THREE.Vector3(toWorld(x1), toWorld(y1), toWorld(z1)),
-  );
+  boundsOf(toWorld(x0), toWorld(y0), toWorld(z0), toWorld(x1), toWorld(y1), toWorld(z1));
 
 // Rest: the tractor at the model's ride height, the trailer on its own wheels, level.
 {

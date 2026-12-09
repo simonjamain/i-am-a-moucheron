@@ -1,6 +1,6 @@
 import { MAP, REFERENCE } from '../../common/scale.ts';
 import { WALKER_FREEFALL_SPEED } from '../walking/walker-fall.rules.ts';
-import type { Vector3 } from 'three';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 
 /** A walker's vertical fall state (office metres, m/s). */
 export interface FallingBody {
@@ -19,7 +19,7 @@ export function stepBallisticVelocity(
 ): void {
   const drag = (shell ? BALLISTICS.shell : BALLISTICS.bullet) / ratio;
   velocity.y -= REFERENCE.gravity * ratio * deltaSeconds * 0.5;
-  velocity.multiplyScalar(1 / (1 + drag * velocity.length() * deltaSeconds));
+  velocity.scaleInPlace(1 / (1 + drag * velocity.length() * deltaSeconds));
   velocity.y -= REFERENCE.gravity * ratio * deltaSeconds * 0.5;
 }
 export function toggleParachute(body: FallingBody | null | undefined): boolean {

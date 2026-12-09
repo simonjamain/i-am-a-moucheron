@@ -3,12 +3,12 @@
 // Feel still needs a real drive, see docs/physics-engine.md.
 import { loadPhysics } from '../../../engine/physics/havok.ts';
 import assert from 'node:assert/strict';
-import * as THREE from 'three/webgpu';
 import { MAP, ACTOR_UNIT } from '../../../common/scale.ts';
 import { VEHICLES } from '../../../catalog/vehicles.ts';
 import {
+  boundsOf,
   colliderContainsXZ,
-  orientedBox,
+  orientedCollider,
   rayCollider,
 } from '../../../engine/physics/oriented-collider.ts';
 import {
@@ -96,8 +96,8 @@ const run = (rig, state, controls, seconds, solids = [], each) => {
     each?.(step);
   }
 };
-const up = (state) =>
-  new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion().fromArray(state.q)).y;
+// The rotated up axis's height: 1 - 2(x² + z²) of the orientation quaternion.
+const up = (state) => 1 - 2 * (state.q[0] ** 2 + state.q[2] ** 2);
 
 // Rest: on its springs at the model's ride height, all wheels on the floor.
 {
@@ -204,10 +204,7 @@ const up = (state) =>
 }
 
 const box = (x0, y0, z0, x1, y1, z1) =>
-  new THREE.Box3(
-    new THREE.Vector3(toWorld(x0), y0, toWorld(z0)),
-    new THREE.Vector3(toWorld(x1), y1, toWorld(z1)),
-  );
+  boundsOf(toWorld(x0), y0, toWorld(z0), toWorld(x1), y1, toWorld(z1));
 
 // A wall stops it without tunnelling or bouncing back; removing the wall from
 // the room's list frees the way (the placement list is diffed on every step).
@@ -233,15 +230,12 @@ const box = (x0, y0, z0, x1, y1, z1) =>
 // A rotated box blocks along its own faces: the engine's solids give the same ray
 // hits as the game's rayCollider for every kind of box.
 {
-  const rotated = orientedBox(THREE, box(-30, 0, -22, 30, toWorld(3), -18), {
+  const rotated = orientedCollider(box(-30, 0, -22, 30, toWorld(3), -18), {
     x: 0,
     z: toWorld(-20),
     cosine: Math.cos(0.5),
     sine: Math.sin(0.5),
-    bounds: new THREE.Box3(
-      new THREE.Vector3(toWorld(-12), 0, toWorld(-1.5)),
-      new THREE.Vector3(toWorld(20), toWorld(3), toWorld(1.5)),
-    ),
+    bounds: boundsOf(toWorld(-12), 0, toWorld(-1.5), toWorld(20), toWorld(3), toWorld(1.5)),
   });
   const plain = box(5, 0, -8, 9, toWorld(3), -3);
   const world = new PhysicsWorld(havok);
@@ -250,37 +244,29 @@ const box = (x0, y0, z0, x1, y1, z1) =>
     seed = 3;
   const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
   for (let step = 0; step < 400; step++) {
-    const origin = new THREE.Vector3(
-        toWorld((random() - 0.5) * 60),
-        toWorld(1),
-        toWorld((random() - 0.5) * 60),
-      ),
+    const origin = {
+        x: toWorld((random() - 0.5) * 60),
+        y: toWorld(1),
+        z: toWorld((random() - 0.5) * 60),
+      },
       angle = random() * Math.PI * 2,
-      direction = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+      direction = { x: Math.cos(angle), y: 0, z: Math.sin(angle) };
     for (const [candidate, index] of [
       [rotated, 0],
       [plain, 1],
     ]) {
-      const expected = rayCollider(
-        THREE,
-        new THREE.Ray(origin, direction),
-        candidate,
-        new THREE.Vector3(),
-      );
+      const expected = rayCollider(origin, direction, candidate);
       const hit = world.world.castRay(
         { x: toPhysics(origin.x), y: toPhysics(origin.y), z: toPhysics(origin.z) },
         direction,
         1000,
         { solid: true, only: world.solids.get(candidate).collider },
       );
-      assert.equal(!!hit, !!expected, 'same hit/miss');
+      assert.equal(!!hit, expected !== null, 'same hit/miss');
       // From inside, the engine reports 0 and the game the exit point: compare the
       // entry distance only for rays that start outside.
-      if (expected && !colliderContainsXZ(candidate, origin.x, origin.z)) {
-        assert.ok(
-          Math.abs(toWorld(hit.distance) - origin.distanceTo(expected)) < toWorld(0.02),
-          'same distance',
-        );
+      if (expected !== null && !colliderContainsXZ(candidate, origin.x, origin.z)) {
+        assert.ok(Math.abs(toWorld(hit.distance) - expected) < toWorld(0.02), 'same distance');
         compared++;
       }
     }

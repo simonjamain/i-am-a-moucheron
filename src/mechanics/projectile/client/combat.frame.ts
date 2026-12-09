@@ -14,7 +14,7 @@ import type { GroundDefenseUI } from '../../builder/client/build-tool.ui.ts';
 import type { ServerClock } from '../../../engine/net/server-clock.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { FleetView } from '../../vehicle/client/fleet.view.ts';
-import type { CombatEffects } from '../../heavy-gun/blast.rules.ts';
+import type { CombatEffects } from '../../heavy-gun/client/combat-effects.view.ts';
 import type { Launch } from '../../heavy-gun/ordnance.components.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
 import type { MotionState } from '../../../engine/net/network.ts';

@@ -1,12 +1,13 @@
 // What the game asks of Babylon's scene graph beyond its own methods: a node's data, its world
 // pose, a walk over a model, turning a node or camera towards a point, and the screen.
-import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { Ray } from '@babylonjs/core/Culling/ray.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Node } from '@babylonjs/core/node.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
 import type { Scene } from '@babylonjs/core/scene.js';
+import { lookRotation } from '../orientation.ts';
 import type { XYZ } from '../../common/types.ts';
 import type { Bounds } from '../physics/oriented-collider.ts';
 
@@ -27,6 +28,18 @@ export function orientationOf(node: TransformNode): Quaternion {
     node.rotation.setAll(0);
   }
   return node.rotationQuaternion;
+}
+
+/**
+ * `node`'s rotation as angles turned yaw, then pitch, then roll ('YXZ', Babylon's own order),
+ * for code that turns one angle at a time (a wheel's spin): a quaternion is converted.
+ */
+export function eulerRotation(node: TransformNode): Vector3 {
+  if (node.rotationQuaternion) {
+    node.rotationQuaternion.toEulerAnglesToRef(node.rotation);
+    node.rotationQuaternion = null;
+  }
+  return node.rotation;
 }
 
 /** World position of `node` (its world matrix brought up to date). */
@@ -66,42 +79,6 @@ export function worldBounds(root: TransformNode): Bounds {
   return { min, max };
 }
 
-const lookMatrix = new Matrix();
-/**
- * Rotation that turns -Z towards `direction` with +Y as close to `up` as it can (a camera's
- * view; a model whose front is -Z).
- */
-export function lookRotation(
-  direction: XYZ,
-  up: XYZ = Vector3.UpReadOnly,
-  target = new Quaternion(),
-): Quaternion {
-  const back = new Vector3(-direction.x, -direction.y, -direction.z).normalize();
-  const side = Vector3.Cross(new Vector3(up.x, up.y, up.z), back);
-  if (side.lengthSquared() < 1e-12) side.set(1, 0, 0);
-  side.normalize();
-  const above = Vector3.Cross(back, side);
-  Matrix.FromValuesToRef(
-    side.x,
-    side.y,
-    side.z,
-    0,
-    above.x,
-    above.y,
-    above.z,
-    0,
-    back.x,
-    back.y,
-    back.z,
-    0,
-    0,
-    0,
-    0,
-    1,
-    lookMatrix,
-  );
-  return Quaternion.FromRotationMatrixToRef(lookMatrix, target);
-}
 /** Turns a camera (or any node whose front is -Z) towards a world point. */
 export function lookAt(
   node: TransformNode | TargetCamera,

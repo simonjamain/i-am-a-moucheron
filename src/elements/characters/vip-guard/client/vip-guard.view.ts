@@ -1,5 +1,5 @@
 import { Matrix } from '@babylonjs/core/Maths/math.vector.js';
-import { eulerQuaternion } from '../../../../engine/euler.ts';
+import { eulerQuaternion } from '../../../../engine/orientation.ts';
 // The purgatory's VIP lane guard: user-supplied Meshy "Guardian in Black" with
 // its 48-bone SmartRig and no clip (scripts/import-creature.py vip-guard). He
 // stands at the rope gate: a slow breath lifts his chest and shoulders, and
