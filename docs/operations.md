@@ -77,7 +77,7 @@ exécutées.
 
 Un navigateur de contrôle sans GPU ne crée pas de contexte WebGL matériel et ne confirme
 pas une partie WebTransport sur son réseau ; le chargement du client, les panneaux et la géométrie
-Three.js restent testables, et les images comparatives des modèles sont des projections
+restent testables, et les images comparatives des modèles sont des projections
 CPU. Pointer Lock, confort du pilotage, tactile, écoute, charge maximale et WAN se
 vérifient sur le VPS. La capacité configurée (100 joueurs par salle, `maxClients` de
 `src/app/server/game-room.ts`) ne prouve pas les performances à cette charge ; la cible de jeu reste

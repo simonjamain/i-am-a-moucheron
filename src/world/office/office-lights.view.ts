@@ -156,7 +156,7 @@ export function lightRoom(scene: Scene, lit: boolean): void {
   sun.position = new Vector3(...position);
   sun.direction = sun.position.scale(-1).normalize();
   if (lit) {
-    sky.intensity = look.sky.intensity / Math.PI;
+    sky.intensity = look.sky.intensity;
     sun.intensity = look.sun.intensity;
   }
 }

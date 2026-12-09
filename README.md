@@ -20,7 +20,7 @@ est la référence : en cas d'écart, le code fait foi.
 ## Stack et démarrage
 
 TypeScript à types effacés ([fonctionnement](docs/typescript.md)), client regroupé par Vite ;
-Three.js r187 (WebGPU) ;
+Babylon.js (WebGL 2) ;
 physique Havok ; modèles procéduraux et Meshy embarqués ; décor du Cartoon Office Pack de
 BloxBits (acheté, réservé à ce jeu : [licence](src/world/office/client/office-pack-LICENSE.md)) ; sons Web
 Audio. Le serveur Node garde tout **en RAM**, sans base de données : un redémarrage efface
@@ -68,7 +68,7 @@ physique ([Havok](docs/physics-engine.md), [avions](docs/plane-physics.md),
 
 **Rendu, son et modèles** — [direction artistique](docs/art-direction.md) ·
 [règles d’interface](docs/ui-guidelines.md) · [écran de chargement](docs/loading-screen.md) ·
-[WebGPU](docs/webgpu.md) ·
+[rendu](docs/rendering.md) ·
 [éclairage et ombres](docs/office-lighting.md) · [audio](docs/audio.md) ·
 [pipeline des assets 3D](docs/asset-pipeline.md) · [catalogue des modèles](docs/models.md)
 

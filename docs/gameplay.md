@@ -235,7 +235,7 @@ pendant une vague. Le désactiver remet la partie à zéro ([mode debug](laborat
 
 ## Présentation
 
-Modèles Three.js procéduraux et [modèles Meshy](asset-pipeline.md) embarqués ; sons
+Modèles procéduraux et [modèles Meshy](asset-pipeline.md) embarqués ; sons
 synthétisés et spatialisés ([audio](audio.md)). HUD : une barre en haut (vague,
 ennemis, infestation, argent, atelier, banquier, connexion, Pilotage, Debug), les
 informations de poste près du viseur et l’aide contextuelle en bas à gauche

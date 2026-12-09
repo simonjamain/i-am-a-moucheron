@@ -10,14 +10,14 @@ n'est ajouté.
 ## Bibliothèque `src/engine/audio/`
 
 Conçue pour devenir une bibliothèque indépendante : elle n'importe que ses
-propres fichiers et des types Three.js.
+propres fichiers.
 
 | Fichier        | Rôle                                                                        |
 | -------------- | --------------------------------------------------------------------------- |
 | `types.ts`     | Contrats publics : `SoundDef`, `SoundOutput`, `PlayOptions`, `AudioManager` |
 | `scheduler.ts` | Choix pur des voix réelles, testable sans Web Audio                         |
 | `voice.ts`     | Nœuds d'une voix : démarrage, reprise de boucle, fondus, libération         |
-| `spatial.ts`   | Panner, listener, lecture des positions sans Three.js à l'exécution         |
+| `spatial.ts`   | Panner, listener, lecture des positions, sans moteur 3D                     |
 | `clock.ts`     | Minuteries injectables : tick `setInterval`, image `requestAnimationFrame`  |
 | `manager.ts`   | `createAudioManager` : sons logiques, cycle de vie du contexte, `stats()`   |
 | `helpers.ts`   | Fabriques d'exemple `fromBuffer` et `fromUrl`                               |
@@ -33,7 +33,7 @@ Contrat :
   s'ajoutent brièvement à ce plafond pour qu'un vol de voix reste immédiat.
 - Un son ponctuel sans place est jeté ; une boucle devient virtuelle, avance dans
   le temps et reprend au bon offset avec un fondu d'entrée.
-- `position` : un point est copié à l'appel, un `Object3D` suivi par sa matrice
+- `position` : un point est copié à l'appel, un nœud suivi par sa matrice
   monde (dernière position gardée s'il quitte la scène), une fonction relue à
   chaque image. Spatialisation `"simple"` (equalpower) par défaut, `"hrtf"` sur
   demande, sans quota. Positions, listener et `update(params)` sont appliqués à

@@ -23,12 +23,10 @@ s'effacent à l'exécution. Seule exception, le point d'entrée du serveur,
    d'`import x = require()`. On écrit des objets `as const` et des unions de chaînes.
 2. **Imports avec extension réelle** : `import { MAP } from './scale.ts'`. Un import de types
    s'écrit `import type { Vec3 } from './types.ts'` (`verbatimModuleSyntax`).
-3. **Three.js** : un seul nom, `THREE`, pour les valeurs et les types. Le code partagé reçoit
-   l'espace de noms en paramètre, `THREE: Three` (`src/common/types.ts`, le build WebGPU, qui
-   contient aussi les classes de base et `THREE.TSL`), car le serveur ne charge pas Three.js ;
-   ses types viennent de `import type * as THREE from 'three/webgpu'`. Le paramètre ne masque
-   pas les types : TypeScript les cherche dans l'espace des types. Import d'exécution :
-   `import * as THREE from 'three/webgpu'` aux points d'entrée.
+3. **Babylon.js** : chaque classe s'importe de son module
+   (`import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'`), jamais du paquet entier.
+   Le code partagé avec le serveur n'importe pas Babylon : il travaille sur des tableaux et des
+   `{x, y, z}` (`XYZ`, `src/common/types.ts`).
 4. **Champs de classe** déclarés (`samples: ClockSample[];`) avant le constructeur.
 5. **Tables exhaustives** : une table par type d'ennemi ou d'engin se type
    `Record<EnemyType, …>` ou `Record<VehicleType, …>`, pour que `tsc` liste chaque table à
