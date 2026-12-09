@@ -1,6 +1,7 @@
 // The client's frame: its systems, in the order of PHASES (src/engine/ecs/ecs.ts), on the
 // client's ECS world. They read the game through `FrameContext` (src/app/client/client.ts passes
 // `game`). See docs/ecs.md.
+import type { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import { Schedule, type GameWorld, type System } from '../../engine/ecs/ecs.ts';
 import { createFpsCounter } from '../../engine/render/fps-counter.ts';
 import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
@@ -102,6 +103,7 @@ export interface FrameContext {
   readonly drawRadar: () => void;
   readonly enemies: EnemyFrame['enemies'];
   readonly engineSmoke: EngineSmoke;
+  readonly fleet: FleetView;
   readonly flushRapidImpacts: CombatFrame['flushRapidImpacts'];
   readonly flyerBatch: FlyerBatch;
   readonly followClear: (target: XYZ, wanted: XYZ, velocity: Vector3, deltaSeconds: number) => void;
@@ -218,7 +220,7 @@ const salvoFire: ClientSystem = (_world, _deltaSeconds, { game, now }) => {
     !game.spectating &&
       game.canCapture() &&
       !!vehicle &&
-      firesSalvos(vehicle.type) &&
+      firesSalvos(game.fleet.entity(vehicle.id)) &&
       !game.localPlayer.respawnAt
       ? vehicle.id + ':' + game.localPlayer.seat
       : null,

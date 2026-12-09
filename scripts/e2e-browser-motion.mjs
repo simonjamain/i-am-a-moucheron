@@ -46,8 +46,9 @@ try {
     page.errors = [];
     page.on('pageerror', (error) => page.errors.push(error.message));
     await page.goto(url);
-    // The lobby is usable once the loading screen has left.
-    await page.locator('#loading').waitFor({ state: 'detached', timeout: 60000 });
+    // The lobby is usable once the loading screen has left: under software WebGL on a shared
+    // runner, loading the models and compiling their shaders has taken a full minute.
+    await page.locator('#loading').waitFor({ state: 'detached', timeout: 120000 });
     await page.fill('#name', name);
     await page.fill('#code', 'E2EMOTION');
     await page.click('#join');

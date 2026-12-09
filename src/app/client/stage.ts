@@ -6,6 +6,7 @@ import { createEngine, createScene, createViewCamera } from '../../engine/render
 import { createPrimitives } from '../../engine/render/primitives.ts';
 import { disposeModel, forwardOf } from '../../engine/render/scene-nodes.ts';
 import { createVehicleModels } from '../../catalog/client/vehicle-models.ts';
+import { VEHICLE_PROFILES, vehicleMagazines } from '../../catalog/vehicles.ts';
 import { createInsectModels } from '../../catalog/client/insect-models.ts';
 import { makeSwarmView } from '../../catalog/client/swarm-models.ts';
 import { WALKERS, WalkerBatch } from '../../catalog/client/walker-batch.ts';
@@ -167,7 +168,8 @@ export async function createStage(ctx: StageContext) {
       for (const key of [...postHighlights.keys()])
         if (key.startsWith(id + ':')) postHighlights.delete(key);
     },
-    equipGuns,
+    (world, entity, type, model) =>
+      equipGuns(world, entity, VEHICLE_PROFILES[type].guns ?? {}, vehicleMagazines(type), model),
   );
 
   // Shader programs are compiled the first time a material is drawn, which froze the game for

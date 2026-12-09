@@ -190,7 +190,9 @@ export function createHudFrame(ctx: HudFrameContext) {
     place(
       gun,
       aimPilotGun(
-        pilotAim(ctx.localPlayer.vehicle?.type),
+        pilotAim(
+          ctx.localPlayer.vehicle ? ctx.fleet.entity(ctx.localPlayer.vehicle.id) : undefined,
+        ),
         orientationOf(ctx.me),
         ctx.mouseDirection,
       ),

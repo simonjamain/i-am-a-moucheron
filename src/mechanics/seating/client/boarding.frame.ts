@@ -1,3 +1,4 @@
+import type { FleetView } from '../../vehicle/client/fleet.view.ts';
 import { seatName } from '../seat-names.rules.ts';
 import type { AircraftFire } from '../../machine-gun/aircraft-fire.rules.ts';
 import type { Arena } from '../../walking/walk-arena.components.ts';
@@ -73,6 +74,7 @@ import { aimPilotGun, pilotAim } from '../../machine-gun/client/vehicle-guns.sys
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface BoardingContext {
   readonly clientWorld: GameWorld;
+  readonly fleet: FleetView;
   readonly selfSoul: () => WalkBody | undefined;
   readonly selfBase: () => WalkBody | undefined;
   readonly $: <Element extends HTMLElement = HTMLElement>(id: string) => Element;
@@ -321,8 +323,9 @@ export function createBoarding(ctx: BoardingContext) {
   }
   function weaponDirection() {
     // A plane's pilot aims with the turret aim; a ground vehicle's or a rotorcraft's, its gun.
-    const type = ctx.localPlayer.vehicle?.type,
-      aim = pilotAim(type);
+    const vehicle = ctx.localPlayer.vehicle,
+      type = vehicle?.type,
+      aim = pilotAim(vehicle ? ctx.fleet.entity(vehicle.id) : undefined);
     if (ctx.localPlayer.seat === 'pilot' && (aim !== 'nose' || isRotorcraft(type)))
       return aimPilotGun(aim, orientationOf(ctx.me), ctx.mouseDirection);
     const direction = turretDirection(

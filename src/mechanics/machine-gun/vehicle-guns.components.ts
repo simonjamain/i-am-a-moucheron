@@ -1,4 +1,6 @@
-// How a vehicle's guns are mounted, as its recipe declares them (`guns`).
+// How a vehicle's guns are mounted, as its recipe declares them (`guns`); a vehicle's entity on
+// a client carries them in its `Guns` component.
+import { Refs } from '../../engine/ecs/ecs.ts';
 import type { SeatName } from '../seating/seat-names.rules.ts';
 
 /** A turret crewed from a seat; its index is the model's turret of the same rank. */
@@ -25,3 +27,5 @@ export interface VehicleGunsSpec {
   /** The first turret's barrel recoils on its shots (the tank). */
   recoil?: boolean;
 }
+/** The `guns` part of a vehicle's recipe, given to its entity as it appears on a client. */
+export const Guns = new Refs<VehicleGunsSpec>();
