@@ -18,8 +18,8 @@
 //   missileLost(projectile)     true when the launching helicopter is gone
 import { MAP, INSECT_SCALE } from '../../common/scale.ts';
 import { crowdOf, enemySizeFactor } from '../../catalog/species.ts';
+import type { VehicleType } from '../../catalog/vehicles.ts';
 import { AP_PIERCE_KEEP, HEAVY, HEAVY_BY_NAME, heavyDamage } from '../magazine/armament.rules.ts';
-import { VEHICLES } from '../../catalog/vehicles.ts';
 import { integrateOrdnance, segmentSphere } from './ordnance.components.ts';
 import { add, addScaled, dot, lerp, normalize, scale, subtract } from '../../engine/vector.ts';
 import { sweptSphereMayTouch } from '../../engine/physics/swept-broadphase.ts';
@@ -35,7 +35,6 @@ import {
   closestSphereProximity,
 } from '../turret/mobile-flak.rules.ts';
 import type { OrdnanceState } from './ordnance.components.ts';
-import type { VehicleType } from '../../catalog/vehicles.ts';
 import type { ProjectileId } from '../projectile/projectiles.rules.ts';
 import type { Vec3 } from '../../common/types.ts';
 import type { Vector } from '../../engine/vector.ts';
@@ -47,6 +46,8 @@ export interface HeavyFrame {
 export interface HeavyVehicle {
   id: string;
   type: VehicleType;
+  /** Its wingspan or width (reference metres): a round within 30 % of it hits. */
+  span: number;
   state: { p: number[]; q: number[]; hp: number };
 }
 /** The caller's view of the room (see the header comment). */
@@ -208,12 +209,7 @@ export function stepHeavy(
     for (const vehicle of world.vehicles)
       if (vehicle.id !== projectile.vehicle && vehicle.state.hp > 0)
         consider(
-          segmentSphere(
-            stepStart,
-            stepEnd,
-            vehicle.state.p,
-            MAP.metres(VEHICLES[vehicle.type].span * 0.3),
-          ),
+          segmentSphere(stepStart, stepEnd, vehicle.state.p, MAP.metres(vehicle.span * 0.3)),
           {
             vehicle: vehicle.id,
             kind: vehicle.type,

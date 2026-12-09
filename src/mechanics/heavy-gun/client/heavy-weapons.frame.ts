@@ -15,6 +15,7 @@ import type { FleetView } from '../../vehicle/client/fleet.view.ts';
 import type { LocalPlayer } from '../../player/local-player.components.ts';
 import type { HeavyProjectile, HeavyWorld } from '../heavy-sim.system.ts';
 import type { Launch, OrdnanceVehicle } from '../ordnance.components.ts';
+import { HeavyGun } from '../heavy-gun.components.ts';
 import type { MotionState } from '../../../engine/net/network.ts';
 import type { VehicleRecord } from '../../vehicle/room-vehicle.components.ts';
 import type { ReloadVehicle } from '../../magazine/client/reload.hud.ts';
@@ -32,7 +33,7 @@ import { unlitMaterial } from '../../../engine/render/materials.ts';
 import { nodeData, orientationOf } from '../../../engine/render/scene-nodes.ts';
 import { availableShell, triggerMagazine } from '../../magazine/armament.rules.ts';
 import { crewPostOf } from '../../turret/client/crew-posts.rules.ts';
-import { isRotorcraft, vehicleMagazines } from '../../../catalog/vehicles.ts';
+import { VEHICLE_PROFILES, isRotorcraft, vehicleMagazines } from '../../../catalog/vehicles.ts';
 import { baseWorld } from '../../base/base.rules.ts';
 import { createOrdnance } from '../ordnance.components.ts';
 import { heavyInterval } from '../../magazine/armament.rules.ts';
@@ -181,10 +182,12 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
               },
             )
           : aircraft.state;
-    const side = -(rocketSides.get(aircraft.id) || -1);
+    const side = -(rocketSides.get(aircraft.id) || -1),
+      entity = ctx.fleet.entity(aircraft.id);
     return {
       ...aircraft,
       magazines: vehicleMagazines(aircraft.type),
+      heavyGun: entity === undefined ? undefined : HeavyGun.get(entity),
       state: {
         ...aircraft.state,
         p: [...motion.p],
@@ -305,6 +308,7 @@ export function createHeavyWeapons(ctx: HeavyWeaponsContext) {
       return {
         id: vehicle.id,
         type: vehicle.type,
+        span: VEHICLE_PROFILES[vehicle.type].span,
         state: { p: motion.p, q: motion.q, hp: vehicle.state.hp },
       };
     };

@@ -3,6 +3,7 @@
 import type { ShopOffer } from '../shop/shop.components.ts';
 import type { Magazine } from '../magazine/magazine.components.ts';
 import type { VehicleGunsSpec } from '../machine-gun/vehicle-guns.components.ts';
+import type { HeavyGunSpec } from '../heavy-gun/heavy-gun.components.ts';
 import type { MaterialId } from '../projectile/materials.rules.ts';
 import type { CrewPaperwork } from '../paperwork/paperwork.components.ts';
 import type { Livery } from './livery.components.ts';
@@ -36,6 +37,8 @@ export interface VehicleProfile {
   material?: MaterialId;
   /** How its guns are mounted beyond its magazines: crewed turrets, the pilot's aim, salvos. */
   guns?: VehicleGunsSpec;
+  /** Where its heavy rounds leave it, when it fires some (src/mechanics/heavy-gun/heavy-gun.components.ts). */
+  heavyGun?: HeavyGunSpec;
   /** Sounds its siren as it dives, when crewed (the Stuka). */
   diveSiren?: true;
   /** Free: the room keeps one ready on its pad, replaced when used or lost. */

@@ -1,6 +1,7 @@
 import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { tankGun } from '../../../mechanics/magazine/magazine.components.ts';
+import { tankBarrelOrigin } from '../../../mechanics/turret/tank-barrel.rules.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
 import { TANK_PHYSICS, TANK_SCALE, TankRig } from './tank.physics.ts';
 
@@ -28,6 +29,7 @@ export const TANK = {
       seatPost('top', [-0.28, 1.35, 0.15], 0.35, ['meshy-tank-top', 'meshy-tank-topGun']),
     ],
   },
+  heavyGun: { muzzle: (vehicle, weapon, direction) => tankBarrelOrigin(vehicle, direction) },
   guns: {
     turrets: [{ seat: 'cannon', coaxial: true }, { seat: 'top' }],
     pilotAim: 'hullTurret',

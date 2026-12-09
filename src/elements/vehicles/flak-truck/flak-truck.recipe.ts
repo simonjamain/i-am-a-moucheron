@@ -1,6 +1,7 @@
 import { seatPost } from '../../../mechanics/seating/seat-posts.rules.ts';
 import type { VehicleProfile } from '../../../mechanics/vehicle/vehicle-profile.components.ts';
 import { ACTOR_UNIT } from '../../../common/scale.ts';
+import { mobileBarrelOrigin } from '../../../mechanics/turret/mobile-flak.rules.ts';
 import { TRUCK_PHYSICS, TruckRig } from './flak-truck.physics.ts';
 
 export const FLAK_TRUCK = {
@@ -17,6 +18,7 @@ export const FLAK_TRUCK = {
     ],
   },
   guns: { turrets: [{ seat: 'cannon' }] },
+  heavyGun: { muzzle: (vehicle, weapon, direction) => mobileBarrelOrigin(vehicle, direction) },
   span: 5,
   length: 16,
   // A real truck towing a gun at the model's size (Froude similarity, see

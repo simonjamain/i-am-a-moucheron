@@ -44,7 +44,10 @@ export const clampProximity = (value: unknown): number =>
     MOBILE_FUSE.min,
     Math.min(MOBILE_FUSE.max, Number.isFinite(value) ? (value as number) : MOBILE_FUSE.initial),
   );
-export function mobileBarrelOrigin(vehicle: FlakVehicle, direction: readonly number[]): number[] {
+export function mobileBarrelOrigin(
+  vehicle: Pick<FlakVehicle, 'state'>,
+  direction: readonly number[],
+): number[] {
   const angle = vehicle.state.trailerAngle || 0;
   const offset = rotate(vehicle.state.q, scale(trailerGunPivot(angle), ACTOR_UNIT));
   return addScaled(add(vehicle.state.p, offset), direction, D2.gunLength * ACTOR_UNIT);

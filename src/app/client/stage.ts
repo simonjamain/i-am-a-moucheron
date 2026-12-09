@@ -33,6 +33,7 @@ import {
 } from '../../mechanics/seating/post-highlight.view.ts';
 import { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import { equipGuns } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
+import { HeavyGun } from '../../mechanics/heavy-gun/heavy-gun.components.ts';
 import { aircraftPose } from '../../mechanics/base/base.rules.ts';
 import { installWorldFog, setFogStyle, OFFICE_HAZE } from '../../world/client/world-fog.view.ts';
 import {
@@ -168,8 +169,12 @@ export async function createStage(ctx: StageContext) {
       for (const key of [...postHighlights.keys()])
         if (key.startsWith(id + ':')) postHighlights.delete(key);
     },
-    (world, entity, type, model) =>
-      equipGuns(world, entity, VEHICLE_PROFILES[type].guns ?? {}, vehicleMagazines(type), model),
+    (world, entity, type, model) => {
+      const profile = VEHICLE_PROFILES[type];
+      equipGuns(world, entity, profile.guns ?? {}, vehicleMagazines(type), model);
+      // Set on every vehicle: a reused slot must not keep a former vehicle's muzzle.
+      HeavyGun.set(entity, profile.heavyGun);
+    },
   );
 
   // Shader programs are compiled the first time a material is drawn, which froze the game for
