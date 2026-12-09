@@ -47,8 +47,10 @@ travaillent de façon cadrée.
 1. **Données ECS en colonnes de nombres.** Ce qu'un système parcourt (position, vitesse, PV,
    minuteries, états codés en nombres) devient un champ de `defineComponent` ; `Refs` reste
    pour ce qui n'est pas une donnée (nœud Babylon, corps Havok) et pour ce qui ne change pas.
-   Les fiches rangées dans un `Refs` (`Vehicle`, `Snapshot`) se décomposent à mesure que des
-   systèmes les parcourent.
+   Les fiches rangées dans un `Refs` (`Vehicle`, `Snapshot`, `Walker`) se décomposent à mesure
+   que des systèmes les parcourent. Celle des corps qui marchent porte encore `kind`
+   (`'player'`/`'enemy'`), que la file du purgatoire teste partout : en colonnes, il devient un
+   tag, à vérifier en jouant.
 2. **Mouvements par le relais commun.** Le mouvement d'un joueur passe en colonnes : son état
    rapporté (`state`) ne recopie plus la pose de l'engin qu'il pilote. Ce qui bouge passe par le
    relais commun ([mouvements](../networking.md#mouvements)), rendu générique pour d'autres
@@ -70,9 +72,7 @@ travaillent de façon cadrée.
 4. **Reste de l'ancien code.** Fait : les points mesurés du char, du D2 et du H2 sont dans
    leurs éléments, que leur recette donne aux mécaniques (`heavyGun`, `articulated`) ; le
    directeur des vagues lit la partie `wave` de chaque recette d'espèce, et la liste des
-   insectes de débogage se déduit des recettes. Restent les
-   `kind === 'enemy'`/`'player'` des corps qui marchent touchent la file du purgatoire : ils
-   passent en tags et se vérifient en jouant.
+   insectes de débogage se déduit des recettes.
 
 Ensuite : mesurer sur une longue partie (durée d'image, pas du serveur, mémoire, entités,
 appels de dessin, taille des messages), puis optimiser.
