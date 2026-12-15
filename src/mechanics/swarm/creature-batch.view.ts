@@ -144,6 +144,13 @@ class VertexAnimation extends MaterialPluginBase {
         { name: 'vatFrames', size: 1, type: 'float' },
         { name: 'vatCount', size: 1, type: 'float' },
       ],
+      // Without uniform buffers (refused by some browsers and GPUs), Babylon declares each
+      // uniform from this text instead of the `ubo` list above.
+      vertex: `#ifdef VERTEX_ANIMATION
+uniform float vatTime;
+uniform float vatFrames;
+uniform float vatCount;
+#endif`,
     };
   }
   override bindForSubMesh(uniformBuffer: UniformBuffer): void {
