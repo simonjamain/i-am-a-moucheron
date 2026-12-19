@@ -101,6 +101,11 @@ export function createScene(engine: Engine, background: ColorValue | null = null
   scene.useRightHandedSystem = true;
   setBackground(scene, background);
   scene.skipPointerMovePicking = true;
+  // The game reads the mouse itself (mousedown on the canvas). Babylon cancels pointerdown by
+  // default, which stops the browser from sending mousedown: once Escape had freed the cursor, a
+  // click on the scene no longer captured the mouse again.
+  scene.preventDefaultOnPointerDown = false;
+  scene.preventDefaultOnPointerUp = false;
   // A mesh given no material is drawn lit and white, without Babylon's StandardMaterial.
   scene.defaultMaterial = litMaterial(scene, 'default');
   const imageProcessing = scene.imageProcessingConfiguration;
@@ -151,6 +156,11 @@ export function createOverlayScene(engine: Engine, { toneMapped = false } = {}):
   scene.autoClear = false;
   scene.autoClearDepthAndStencil = false;
   scene.skipPointerMovePicking = true;
+  // The game reads the mouse itself (mousedown on the canvas). Babylon cancels pointerdown by
+  // default, which stops the browser from sending mousedown: once Escape had freed the cursor, a
+  // click on the scene no longer captured the mouse again.
+  scene.preventDefaultOnPointerDown = false;
+  scene.preventDefaultOnPointerUp = false;
   // A mesh given no material is drawn lit and white, without Babylon's StandardMaterial.
   scene.defaultMaterial = litMaterial(scene, 'default');
   const imageProcessing = scene.imageProcessingConfiguration;
