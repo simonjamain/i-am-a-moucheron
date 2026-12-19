@@ -19,7 +19,7 @@ export interface CheckboxField {
 export const FLIGHT_TUNING_FIELDS = Object.freeze({
   mouseSensitivity: {
     label: 'Sensibilité de la souris',
-    hint: 'Déplacement du point de visée pour un même geste.',
+    hint: 'Rotation de la vue et du viseur pour un même geste, à pied, en poste et en avion.',
     min: 0.4,
     max: 3,
     step: 0.1,

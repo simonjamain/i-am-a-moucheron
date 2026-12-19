@@ -114,24 +114,28 @@ export function airplaneSteering(assisted: Steering, manual: Steering): Steering
     yaw: manual.yaw !== 0 ? manual.yaw : assisted.yaw,
   };
 }
+/** Angle one mouse count turns any mouse look (on foot, gunner, free look, flight aim) at the
+ * base field of view and sensitivity 1: about 2,500 counts per full turn, 8 cm at 800 DPI. */
+export const LOOK_RADIANS_PER_COUNT = 0.0025;
 // A mouse count turns the view by a fixed angle, so a zoomed (narrower) view
 // would show it as a bigger jump on screen. Scale the angle by the field of
 // view so one count moves the same number of pixels zoomed or not.
-export const BASE_FOV = 62;
-export function lookScale(fov: number, base = BASE_FOV): number {
-  if (!(fov > 0) || !(base > 0)) return 1;
-  const radians = (degrees: number): number => (degrees * Math.PI) / 360;
-  return Math.min(1, Math.tan(radians(fov)) / Math.tan(radians(base)));
+export const BASE_FOV_DEGREES = 62;
+/** `fovRadians`: the camera's vertical field of view, in radians as the renderer keeps it. */
+export function lookScale(fovRadians: number, baseDegrees = BASE_FOV_DEGREES): number {
+  if (!(fovRadians > 0) || !(baseDegrees > 0)) return 1;
+  return Math.min(1, Math.tan(fovRadians / 2) / Math.tan((baseDegrees * Math.PI) / 360));
 }
+/** `radiansPerCount`: LOOK_RADIANS_PER_COUNT times the player's sensitivity and lookScale. */
 export function lookDelta(
   look: { yaw: number; pitch: number },
   dx: number,
   dy: number,
-  scale = 1,
+  radiansPerCount: number,
 ): void {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
-  look.yaw -= Math.max(-250, Math.min(250, dx)) * 0.003 * scale;
-  look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch - dy * 0.003 * scale));
+  look.yaw -= Math.max(-250, Math.min(250, dx)) * radiansPerCount;
+  look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch - dy * radiansPerCount));
 }
 
 export function equipmentExitAction({
