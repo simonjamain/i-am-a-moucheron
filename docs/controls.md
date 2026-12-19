@@ -85,15 +85,19 @@ que le serveur pour l’obus choisi ; C les masque.
 Les boutons souris passent par `mousedown` / `mouseup`, qui signalent chaque
 bouton séparément : clic gauche et clic droit se combinent et se relâchent
 indépendamment. Le zoom maintenu (`HoldZoom`) passe le champ de vision de 62° à
-28° ; la sensibilité suit le champ de vision (`lookScale`) pour qu’un cran de
-souris déplace l’image du même nombre de pixels, zoomé ou non.
+28°. Un cran de souris tourne toute vue à la souris (à pied, tireur, regard libre,
+viseur d’avion) du même angle, `LOOK_RADIANS_PER_COUNT` (0,0025 rad, environ 8 cm de
+tapis par tour complet à 800 DPI), multiplié par la sensibilité du joueur et par
+`lookScale`, qui suit le champ de vision (en radians, comme la caméra le garde) pour
+qu’un cran déplace l’image du même nombre de pixels, zoomé ou non.
 
 À pied, la caméra pivote à `SHOULDER_HEIGHT` au-dessus des pieds, regard limité à
 ±1,52 rad ; la molette règle la distance (`GROUND_VIEW_DISTANCE`, au plus près par
 défaut ; `src/mechanics/walking/personal-aim.rules.ts`). Les caméras de poursuite (à pied, véhicules,
 passagers du Castor volant) ne finissent jamais derrière un solide : un rayon du
 point suivi vers l’œil voulu ramène l’œil avant le premier obstacle, puis il
-s’éloigne en douceur quand la voie est libre (`src/mechanics/chase-camera/camera-clearance.rules.ts`). Les vues
+s’éloigne en douceur quand la voie est libre ; à pied, seule cette distance est
+adoucie, l’œil suit la souris et le marcheur sans retard (`src/mechanics/chase-camera/camera-clearance.rules.ts`). Les vues
 de tireur et les vues verticales ne sont pas concernées.
 
 ## Prise du pointeur
@@ -133,7 +137,8 @@ parachute ni saut.
 ## Réglages personnels des avions
 
 Le bouton **Pilotage**, à côté de **Debug**, ouvre les réglages propres au joueur
-(`src/mechanics/flight/client/flight-tuning.ui.ts`) : sensibilité de la souris, réactivité en tangage,
+(`src/mechanics/flight/client/flight-tuning.ui.ts`) : sensibilité de la souris (elle vaut aussi
+à pied et en poste), réactivité en tangage,
 roulis et lacet de l’instructeur, inclinaison automatique en virage, freinage de
 rotation, **rattrapage final du viseur** (1,4 × par défaut ; 1 × le désactive) et
 inversion verticale de la souris en avion. **Enregistrer et appliquer** les applique

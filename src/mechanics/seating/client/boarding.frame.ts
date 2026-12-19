@@ -218,15 +218,20 @@ export function createBoarding(ctx: BoardingContext) {
       ctx.groundView.distance,
       viewScale,
     );
-    // Pull the camera in before solid office furniture instead of looking through it, also
-    // after the easing (a pulled-in camera must not glide through the obstacle).
+    // The eye follows the mouse and the walker at once, with no easing: only its distance to
+    // the shoulder eases back out once solid office furniture no longer blocks it; pulling in
+    // before the furniture is immediate, so the camera never looks through it.
     const cast = ctx.castCamera();
     const clear = clearEye(target, desired, cast);
-    desired.set(clear.x, clear.y, clear.z);
-    if (changed) cam.position.copyFrom(desired);
-    else Vector3.LerpToRef(cam.position, desired, 1 - Math.exp(-14 * deltaSeconds), cam.position);
-    const cleared = clearEye(target, cam.position, cast);
-    cam.position.set(cleared.x, cleared.y, cleared.z);
+    const wantedDistance = Vector3.Distance(target, new Vector3(clear.x, clear.y, clear.z)),
+      currentDistance = Vector3.Distance(target, cam.position),
+      distance =
+        changed || currentDistance >= wantedDistance
+          ? wantedDistance
+          : currentDistance +
+            (wantedDistance - currentDistance) * (1 - Math.exp(-14 * deltaSeconds));
+    const eyeDirection = desired.subtract(target).normalize();
+    cam.position.copyFrom(target.add(eyeDirection.scale(distance)));
     // Looking above the reachable orbit: the camera stays low and tilts up.
     lookAt(
       cam,

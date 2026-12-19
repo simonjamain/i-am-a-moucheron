@@ -44,6 +44,7 @@ import { gameKey } from '../../common/control-focus.ts';
 import { jumpWalker } from '../../mechanics/walking/walker-fall.rules.ts';
 import { lookDelta } from '../../common/control-focus.ts';
 import { lookScale } from '../../common/control-focus.ts';
+import { LOOK_RADIANS_PER_COUNT } from '../../common/control-focus.ts';
 import { moveTopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import { resetTopCursor } from '../../mechanics/builder/client/top-view.view.ts';
 import { rotateMouseAim } from '../../mechanics/flight/mouse-flight.rules.ts';
@@ -153,7 +154,12 @@ export function createInput(ctx: InputContext) {
       !ctx.localPlayer.respawnAt
     ) {
       if (crewPostOf(ctx.localPlayer)?.observe && ctx.keys.KeyC) {
-        lookDelta(ctx.freeLook, event.clientX - ctx.groundView.x, event.clientY - ctx.groundView.y);
+        lookDelta(
+          ctx.freeLook,
+          event.clientX - ctx.groundView.x,
+          event.clientY - ctx.groundView.y,
+          0.003,
+        );
         ctx.groundView.x = event.clientX;
         ctx.groundView.y = event.clientY;
         return;
@@ -189,12 +195,13 @@ export function createInput(ctx: InputContext) {
       event.pointerType !== 'mouse'
     )
       return;
-    const scale = lookScale(ctx.camera.fov),
+    const radiansPerCount =
+        LOOK_RADIANS_PER_COUNT * ctx.flightTuning.mouseSensitivity * lookScale(ctx.camera.fov),
       dx = event.movementX,
       dy = event.movementY;
     if (ctx.airView()) return; // vertical view: keyboard only, no mouse
     if (crewPostOf(ctx.localPlayer)?.observe && ctx.keys.KeyC) {
-      lookDelta(ctx.freeLook, dx, dy, scale);
+      lookDelta(ctx.freeLook, dx, dy, radiansPerCount);
       return;
     }
     if (
@@ -202,17 +209,17 @@ export function createInput(ctx: InputContext) {
         (ctx.localPlayer.vehicle && ctx.localPlayer.seat !== 'pilot')) &&
       !ctx.localPlayer.respawnAt
     ) {
-      ctx.turretAim.yaw -= dx * 0.003 * scale;
+      ctx.turretAim.yaw -= dx * radiansPerCount;
       ctx.turretAim.pitch = ctx.clampTurretPitch(
-        ctx.turretAim.pitch - dy * 0.003 * scale,
+        ctx.turretAim.pitch - dy * radiansPerCount,
         crewPostOf(ctx.localPlayer)?.pitch.min ?? -0.1,
         crewPostOf(ctx.localPlayer)?.pitch.max ?? 1.35,
       );
       return;
     }
     if (ctx.localPlayer.onFoot || ctx.localPlayer.respawnAt) {
-      ctx.groundView.yaw -= dx * 0.005 * scale;
-      ctx.groundView.pitch = clamp(ctx.groundView.pitch + dy * 0.004 * scale, -1.52, 1.52);
+      ctx.groundView.yaw -= dx * radiansPerCount;
+      ctx.groundView.pitch = clamp(ctx.groundView.pitch + dy * radiansPerCount, -1.52, 1.52);
       return;
     }
     if (ctx.rearTopView()) {
@@ -224,7 +231,7 @@ export function createInput(ctx: InputContext) {
       return;
     }
     if (ctx.keys.KeyC) {
-      lookDelta(ctx.freeLook, dx, dy, scale);
+      lookDelta(ctx.freeLook, dx, dy, radiansPerCount);
       return;
     }
     {
@@ -233,7 +240,7 @@ export function createInput(ctx: InputContext) {
         ctx.camera.rotationQuaternion!,
         dx,
         ctx.flightTuning.invertY ? -dy : dy,
-        0.0026 * ctx.flightTuning.mouseSensitivity * scale,
+        radiansPerCount,
       );
     }
   }
