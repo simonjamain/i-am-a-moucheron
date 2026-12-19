@@ -25,17 +25,17 @@ export function rotateMouseAim(
   cameraRotation: Quaternion,
   dx: number,
   dy: number,
-  sensitivity = 0.0026,
+  radiansPerCount: number,
 ): void {
   if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
   const right = Vector3.Right().applyRotationQuaternionInPlace(cameraRotation);
   const up = Vector3.Up().applyRotationQuaternionInPlace(cameraRotation);
   direction
     .applyRotationQuaternionInPlace(
-      Quaternion.RotationAxis(right, -clamp(dy, -200, 200) * sensitivity),
+      Quaternion.RotationAxis(right, -clamp(dy, -200, 200) * radiansPerCount),
     )
     .applyRotationQuaternionInPlace(
-      Quaternion.RotationAxis(up, -clamp(dx, -200, 200) * sensitivity),
+      Quaternion.RotationAxis(up, -clamp(dx, -200, 200) * radiansPerCount),
     )
     .normalize();
 }
