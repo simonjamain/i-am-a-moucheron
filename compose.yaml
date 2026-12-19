@@ -6,16 +6,11 @@ services:
     init: true
     ports:
       - '${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-3000}:3000/tcp'
-      # WebTransport (HTTP/3) : UDP seulement, le certificat est celui du nom du jeu.
+      # WebTransport (HTTP/3) : UDP seulement ; le serveur fabrique et renouvelle seul son certificat.
       - '${WEBTRANSPORT_PUBLIC_PORT:-4433}:4433/udp'
     environment:
       PORT: '3000'
       WEBTRANSPORT_PORT: '4433'
-      # Sans eux, le serveur fabrique un certificat de 10 jours, épinglé par les navigateurs.
-      WEBTRANSPORT_CERT: '${WEBTRANSPORT_CERT:-}'
-      WEBTRANSPORT_KEY: '${WEBTRANSPORT_KEY:-}'
-    volumes:
-      - '${WEBTRANSPORT_CERT_DIR:-./certs}:/certs:ro'
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777

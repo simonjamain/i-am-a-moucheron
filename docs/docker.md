@@ -15,8 +15,6 @@ docker build -t i-am-a-moucheron:local .
 docker run -d --name i-am-a-moucheron --restart unless-stopped --init \
   --read-only --tmpfs /tmp:size=16m,mode=1777 --cap-drop ALL \
   --security-opt no-new-privileges \
-  -v /chemin/des/certificats:/certs:ro \
-  -e WEBTRANSPORT_CERT=/certs/cert.pem -e WEBTRANSPORT_KEY=/certs/key.pem \
   -p 127.0.0.1:3000:3000/tcp -p 4433:4433/udp \
   i-am-a-moucheron:local
 curl http://127.0.0.1:3000/healthz
@@ -24,9 +22,8 @@ curl http://127.0.0.1:3000/healthz
 
 HTTP (page, recherche de salle, WebSocket de secours) passe par un proxy HTTPS ; WebTransport
 (`4433/UDP`) ne passe pas par ce proxy : publier ce port tel quel et l'autoriser dans les
-pare-feu de la VM et de l'hébergeur. Le certificat monté est celui du nom du jeu (chaîne
-complète et clé, PEM) ; sans lui, le serveur fabrique un certificat de 10 jours que les
-navigateurs épinglent, bon pour des essais. Variables et détails :
+pare-feu de la VM et de l'hébergeur. Aucun certificat à monter : le serveur fabrique et
+renouvelle seul celui de WebTransport, que les navigateurs épinglent. Variables et détails :
 [serveur et réseau](networking.md).
 
 Une seule instance conserve toutes les salles en RAM. Redémarrer ou recréer le
@@ -35,8 +32,8 @@ connectivité UDP : `node scripts/smoke-image.ts http://127.0.0.1:3000` joue une
 partie en WebTransport en local, et deux joueurs sur des réseaux distincts valident le WAN.
 
 `compose.yaml` (et `compose.traefik.yaml` pour un Traefik existant) démarre l’image GHCR
-`ghcr.io/simonjamain/i-am-a-moucheron:latest` avec le port `4433/UDP` ; renseigner le dossier
-du certificat et ses deux fichiers dans `.env` (voir `.env.example`). Pour essayer un build local,
+`ghcr.io/simonjamain/i-am-a-moucheron:latest` avec le port `4433/UDP` ; réglages facultatifs
+dans `.env` (voir `.env.example`). Pour essayer un build local,
 définir `MOUCHERON_IMAGE=i-am-a-moucheron:local` :
 
 ```sh

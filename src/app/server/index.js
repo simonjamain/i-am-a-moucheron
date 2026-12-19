@@ -10,7 +10,7 @@ import { Game } from './game.ts';
 import { GameRoom, MAX_COMMAND_BYTES } from './game-room.ts';
 import { roomCode } from './game.ts';
 import { loadServerPhysics } from '../../world/office/server/office.physics.ts';
-import { listenWebTransport, webTransportCertificate } from './web-transport.ts';
+import { listenWebTransport } from './web-transport.ts';
 
 /** Matchmaking: POST /matchmake/<method>/game, answered with a seat and the WebTransport port. */
 const MATCHMAKE = /^\/matchmake\/(joinOrCreate|join|create)\/game$/;
@@ -19,18 +19,13 @@ export async function createGameServer({
   game = new Game(),
   webTransportPort = 0,
   webTransportHost = '127.0.0.1',
-  certificateFiles = {},
   // Vite in middleware mode instead of the built dist/ (npm run dev).
   dev = process.env.GAME_DEV === '1',
 } = {}) {
   GameRoom.game = game;
   const serveClient = clientAssets(dev);
   const webTransport = webTransportPort
-    ? await listenWebTransport(
-        webTransportPort,
-        webTransportHost,
-        await webTransportCertificate(certificateFiles),
-      )
+    ? await listenWebTransport(webTransportPort, webTransportHost)
     : null;
   const json = (response, status, value) => {
     response.writeHead(status, {
@@ -86,7 +81,7 @@ export async function createGameServer({
           );
           return json(response, 200, {
             ...seat,
-            ...(webTransport ? { webTransport: webTransport.endpoint } : {}),
+            ...(webTransport ? { webTransport: webTransport.endpoint() } : {}),
           });
         } catch (error) {
           return json(response, error.status || 400, {
@@ -110,7 +105,7 @@ export async function createGameServer({
   return {
     server,
     game,
-    webTransport: webTransport?.endpoint ?? null,
+    webTransport,
     close: async () => {
       await matchMaker.gracefullyShutdown().catch(() => {});
       webTransport?.close();
@@ -132,14 +127,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const app = await createGameServer({
     webTransportPort: Number(process.env.WEBTRANSPORT_PORT || 4433),
     webTransportHost: host,
-    certificateFiles: {
-      cert: process.env.WEBTRANSPORT_CERT,
-      key: process.env.WEBTRANSPORT_KEY,
-    },
   });
   app.server.listen(port, host, () =>
     console.log(
-      'i am a moucheron — RAM — HTTP ' + port + ' — WebTransport UDP ' + app.webTransport?.port,
+      'i am a moucheron — RAM — HTTP ' +
+        port +
+        ' — WebTransport UDP ' +
+        app.webTransport?.endpoint().port,
     ),
   );
   for (const signal of ['SIGINT', 'SIGTERM'])
