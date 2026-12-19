@@ -39,7 +39,7 @@ au-dessus, la plage éphémère de Linux (32768-60999) peut le donner à un sock
 autre test en parallèle.
 
 `npm run e2e` fait rejoindre une même salle à deux pages Chromium en WebTransport, sur un
-serveur local au certificat fabriqué (`scripts/e2e-browser-motion.mjs`) ; il exige Playwright,
+serveur local (`scripts/e2e-browser-motion.mjs`) ; il exige Playwright,
 installé à la volée par la CI. Il prouve la connexion WebTransport et le relais des mouvements
 en loopback, pas le rendu GPU, le WAN ni le confort.
 

@@ -6,10 +6,10 @@ import { Client, type Room } from '@colyseus/sdk';
 import { RoomView, RoomViewReader } from './room-view.ts';
 import type { JoinReply, RoomSnapshot, DamageEvent } from '../../common/room-snapshot.ts';
 
-/** Where browsers open WebTransport, and the fingerprint they pin for a made certificate. */
+/** Where browsers open WebTransport, and the fingerprint of the certificate they pin. */
 export interface WebTransportEndpoint {
   port: number;
-  fingerprint?: number[];
+  fingerprint: number[];
 }
 /** Joining's answer as the game reads it: who the player is, and the room as it is. */
 export interface JoinedRoom extends JoinReply {

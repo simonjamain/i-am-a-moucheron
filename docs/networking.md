@@ -20,20 +20,25 @@ passer les WebSockets. WebTransport écoute sur son propre port **UDP 4433**, pu
 vers la VM : un proxy HTTP comme Traefik ne le transporte pas. Une seule instance possède les
 salles.
 
-| Variable            | Défaut    | Usage                                                         |
-| ------------------- | --------- | ------------------------------------------------------------- |
-| `HOST`              | `0.0.0.0` | Adresse d'écoute, HTTP et UDP                                 |
-| `PORT`              | `3000`    | Port HTTP, joint par le proxy HTTPS                           |
-| `WEBTRANSPORT_PORT` | `4433`    | Port UDP de WebTransport, annoncé tel quel aux navigateurs    |
-| `WEBTRANSPORT_CERT` | vide      | Certificat PEM du nom du jeu (chaîne complète, Let's Encrypt) |
-| `WEBTRANSPORT_KEY`  | vide      | Sa clé privée PEM                                             |
+| Variable            | Défaut    | Usage                                                      |
+| ------------------- | --------- | ---------------------------------------------------------- |
+| `HOST`              | `0.0.0.0` | Adresse d'écoute, HTTP et UDP                              |
+| `PORT`              | `3000`    | Port HTTP, joint par le proxy HTTPS                        |
+| `WEBTRANSPORT_PORT` | `4433`    | Port UDP de WebTransport, annoncé tel quel aux navigateurs |
 
-WebTransport exige TLS. Avec `WEBTRANSPORT_CERT` et `WEBTRANSPORT_KEY`, le serveur présente ce
-certificat, vérifié normalement par le navigateur : c'est celui du domaine du jeu, le même que
-celui du proxy HTTPS. Le serveur le lit au démarrage : après un renouvellement, le redémarrer.
-Sans eux (essais locaux, tests), il fabrique au démarrage un certificat ECDSA valable 10 jours et
-donne son empreinte SHA-256 aux navigateurs, qui l'épinglent (`serverCertificateHashes`) ;
-au-delà de 10 jours, redémarrer le serveur.
+WebTransport exige TLS, mais pas le certificat du domaine : le serveur fabrique le sien au
+démarrage (ECDSA P-256, valable 10 jours) et donne son empreinte SHA-256 avec chaque place ; le
+navigateur l'épingle (`serverCertificateHashes`, Chrome et Edge 100+, Firefox 125+, Safari 26.4+).
+Un navigateur n'épingle qu'un certificat valable 14 jours au plus : le serveur en fabrique un
+nouveau dès que le sien a un jour et qu'aucune session WebTransport n'est ouverte, et au plus
+tard à 8 jours (les sessions ouvertes se reconnectent ou passent au WebSocket). Aucun fichier de
+certificat, aucun renouvellement à faire hors du processus. Le certificat Let's Encrypt du domaine
+ne sert qu'au proxy HTTPS de la page.
+
+Une session WebTransport fermée avant son premier message (onglet fermé pendant l'entrée,
+navigateur passé au secours) laisse une promesse rejetée que `@colyseus/h3-transport` n'attend
+pas : `src/app/server/web-transport.ts` l'écarte, sinon elle arrêterait le serveur et toutes ses
+salles.
 
 `GET /healthz` indique `storage: ram`, `transport` (`webtransport`, ou `websocket` sans port
 UDP ou quand la bibliothèque HTTP/3 native ne se charge pas : elle demande la glibc 2.38 ou plus
@@ -47,7 +52,7 @@ récente, d'où l'image Debian trixie) et le nombre de salles : il vérifie le p
    apparence, sa clé d'identité et le code de salle. Le serveur range le code (3 à 10 lettres ou
    chiffres, en majuscules, `roomCode`) : chaque code est sa propre salle Colyseus
    (`filterBy(['code'])`), ouverte par le premier qui le nomme, qui choisit aussi son plan. La
-   réponse ajoute le port WebTransport et, pour un certificat fabriqué, son empreinte.
+   réponse ajoute le port WebTransport et l'empreinte du certificat en cours.
 2. Si le navigateur a `WebTransport`, il consomme la place en WebTransport ; s'il n'a pas ouvert en
    5 s (`WEBTRANSPORT_OPEN_MS`), il demande une autre place et la consomme par WebSocket, sur le
    même domaine que la page. Le HUD affiche « UDP » ou « TCP (SECOURS) ».
