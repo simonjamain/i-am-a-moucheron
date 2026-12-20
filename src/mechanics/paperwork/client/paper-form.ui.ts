@@ -3,6 +3,7 @@
 // signing with it ticked gets the document stamped REFUSÉ and the request is dropped.
 // The ticks stay on the player's side, like the ink of a signature: the server only
 // receives `signature: true`.
+import { showText } from '../../../engine/dom-text.ts';
 
 export interface Clause {
   id: string;
@@ -128,7 +129,7 @@ export class ClauseSheet {
     container.replaceChildren();
     const title = doc.createElement('p');
     title.className = 'clauseTitle';
-    title.textContent = rule.title;
+    showText(title, rule.title);
     container.append(title);
     for (const clause of rule.clauses) {
       const row = doc.createElement('span');
@@ -146,7 +147,7 @@ export class ClauseSheet {
       tick.setAttribute('class', 'clauseTick');
       svg.append(box, tick);
       const text = doc.createElement('span');
-      text.textContent = clause.text;
+      showText(text, clause.text);
       row.append(svg, text);
       row.onclick = () => this.toggle(clause.id);
       row.onkeydown = (event: KeyboardEvent) => {
@@ -182,7 +183,7 @@ export class ClauseSheet {
 /** Prints a stamp (`APPROUVÉ`, `REFUSÉ`) on a document's stamp element. */
 export function stamp(element: HTMLElement | null, text: string, refused = false): void {
   if (!element) return;
-  element.textContent = text;
+  showText(element, text);
   element.classList[refused ? 'add' : 'remove']('refused');
   element.classList.remove('printed');
   void element.offsetWidth; // restart the stamping animation
@@ -205,8 +206,8 @@ export function fundLedger(ledger: HTMLElement, cash: number, priceLabel: string
     ...rows.flatMap(([label, value, kind]) => {
       const term = ledger.ownerDocument.createElement('dt'),
         definition = ledger.ownerDocument.createElement('dd');
-      term.textContent = label;
-      definition.textContent = value;
+      showText(term, label);
+      showText(definition, value);
       if (kind) term.className = definition.className = kind;
       return [term, definition];
     }),

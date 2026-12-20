@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../../engine/dom-text.ts';
 import type { PlacementPoint } from '../shop.rules.ts';
 import type { RoomApi } from '../../../engine/net/room-command.ts';
 import type { OwnBodyReport } from '../../walking/walk-arena.components.ts';
@@ -58,7 +59,7 @@ export function createPurchase(ctx: PurchaseContext) {
         button.setAttribute('aria-label', layout.name);
         button.innerHTML = layoutThumbnail(layout);
         const name = document.createElement('span');
-        name.textContent = layout.name;
+        showText(name, layout.name);
         button.append(name);
         button.addEventListener('click', () => {
           ctx.applyLayout(layout.id);

@@ -1,6 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 // Launching the game and its waves: the start button, the countdown to the next wave and
 // the wave council (wave-council.ui.ts).
+import { showText } from '../../../engine/dom-text.ts';
 import { WaveCouncilUI } from './wave-council.ui.ts';
 import type { RoomAction } from '../../../engine/net/room-command.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
@@ -46,12 +47,16 @@ export function createWaveLaunch(ctx: WaveLaunchContext) {
       start.disabled = false;
       return;
     }
-    ctx.$('phaseText').textContent = snapshot.mission_started
-      ? 'Prochaine vague dans ' + seconds + ' s'
-      : 'Lancez la préparation de la première vague.';
-    start.textContent = !snapshot.mission_started
-      ? 'Lancer la partie →'
-      : 'Lancer la vague maintenant →';
+    showText(
+      ctx.$('phaseText'),
+      snapshot.mission_started
+        ? 'Prochaine vague dans ' + seconds + ' s'
+        : 'Lancez la préparation de la première vague.',
+    );
+    showText(
+      start,
+      !snapshot.mission_started ? 'Lancer la partie →' : 'Lancer la vague maintenant →',
+    );
     start.disabled = !!snapshot.mission_started && !snapshot.preparation;
   }
 

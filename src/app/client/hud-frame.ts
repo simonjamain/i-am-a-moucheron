@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../engine/dom-text.ts';
 import { isPassengerSeat } from '../../mechanics/seating/seat-names.rules.ts';
 import { ReloadHUD } from '../../mechanics/magazine/client/reload.hud.ts';
 import type { WalkBody } from '../../mechanics/walking/walk-arena.components.ts';
@@ -111,7 +112,7 @@ function setBar(element: HTMLElement, value: number, max: number) {
 }
 function setGaugeLabel(element: HTMLElement, label: string, value: string) {
   const strong = document.createElement('strong');
-  strong.textContent = value;
+  showText(strong, value);
   element.replaceChildren(label, strong);
 }
 export function createHudFrame(ctx: HudFrameContext) {
@@ -119,7 +120,7 @@ export function createHudFrame(ctx: HudFrameContext) {
   const radar = ctx.$<HTMLCanvasElement>('radar').getContext('2d')!;
   /** A short message in the middle of the screen, for `seconds`. */
   function notify(message: string, seconds = 2) {
-    ctx.$('notice').textContent = message;
+    showText(ctx.$('notice'), message);
     ctx.msgUntil = performance.now() + seconds * 1000;
   }
   const reloadHUD = new ReloadHUD(ctx.$('reloadArcs'));
@@ -407,23 +408,26 @@ export function createHudFrame(ctx: HudFrameContext) {
     ctx.$('reserveAlerts').replaceChildren(
       ...alerts.map((text) => {
         const line = document.createElement('div');
-        line.textContent = text;
+        showText(line, text);
         return line;
       }),
     );
     ctx.$('cursorStats').classList.toggle('hidden', !stats);
     const vehicle = ctx.localPlayer.vehicle;
     if (stats && vehicle) {
-      ctx.$('cursorSpeed').textContent = formatSpeed(stats.speed);
-      ctx.$('cursorHealth').textContent = Math.ceil(stats.hp) + ' PV';
-      ctx.$('cursorAmmo').textContent = cursorAmmoText({
-        vehicle,
-        seat: ctx.localPlayer.seat,
-        ammoKey: ctx.currentAmmoKey(),
-        ammo: stats.ammo,
-        proximity: ctx.localPlayer.mobileProximity,
-        guiding: !!ctx.activeMissile(),
-      });
+      showText(ctx.$('cursorSpeed'), formatSpeed(stats.speed));
+      showText(ctx.$('cursorHealth'), Math.ceil(stats.hp) + ' PV');
+      showText(
+        ctx.$('cursorAmmo'),
+        cursorAmmoText({
+          vehicle,
+          seat: ctx.localPlayer.seat,
+          ammoKey: ctx.currentAmmoKey(),
+          ammo: stats.ammo,
+          proximity: ctx.localPlayer.mobileProximity,
+          guiding: !!ctx.activeMissile(),
+        }),
+      );
       setBar(ctx.$('cursorHPbar'), stats.hp, vehicleMaxHP(vehicle.type));
       setBar(
         ctx.$('cursorAmmoBar'),
@@ -465,33 +469,36 @@ export function createHudFrame(ctx: HudFrameContext) {
     for (const button of ['shopOpen', 'bankOpen']) ctx.$(button).hidden = ctx.inHeaven();
     const builder = ctx.builderPose(),
       castorBuilding = !!builder;
-    ctx.$('commandHelp').textContent = controlHints({
-      vehicle: ctx.localPlayer.vehicle,
-      seat: ctx.localPlayer.seat,
-      station:
-        ctx.localPlayer.turret >= 0 ? ctx.stations[ctx.localPlayer.turret]?.kind || 'dca' : null,
-      dead: !!ctx.localPlayer.respawnAt,
-      heaven: ctx.inHeaven(),
-      airborne: ctx.selfBase()?.grounded === false,
-      placing: ctx.placingEquipment,
-      observing: ctx.spectating,
-      build: ctx.groundDefenseUI.available(),
-      wheel: !!ctx.groundDefenseUI.radial,
-      building: ctx.groundDefenseUI.active
-        ? {
-            mode: ctx.groundDefenseUI.mode,
-            castor: castorBuilding,
-            air: !!builder?.air,
-            anchored: !!(castorBuilding
-              ? ctx.groundDefenseUI.trailAnchor
-              : ctx.groundDefenseUI.anchor),
-          }
-        : null,
-    });
+    showText(
+      ctx.$('commandHelp'),
+      controlHints({
+        vehicle: ctx.localPlayer.vehicle,
+        seat: ctx.localPlayer.seat,
+        station:
+          ctx.localPlayer.turret >= 0 ? ctx.stations[ctx.localPlayer.turret]?.kind || 'dca' : null,
+        dead: !!ctx.localPlayer.respawnAt,
+        heaven: ctx.inHeaven(),
+        airborne: ctx.selfBase()?.grounded === false,
+        placing: ctx.placingEquipment,
+        observing: ctx.spectating,
+        build: ctx.groundDefenseUI.available(),
+        wheel: !!ctx.groundDefenseUI.radial,
+        building: ctx.groundDefenseUI.active
+          ? {
+              mode: ctx.groundDefenseUI.mode,
+              castor: castorBuilding,
+              air: !!builder?.air,
+              anchored: !!(castorBuilding
+                ? ctx.groundDefenseUI.trailAnchor
+                : ctx.groundDefenseUI.anchor),
+            }
+          : null,
+      }),
+    );
     const range = model?.readout;
     ctx.$('aimRange').classList.toggle('hidden', !range);
     if (range) {
-      ctx.$('aimDistance').textContent = formatDistance(MAP.metres(range.metres));
+      showText(ctx.$('aimDistance'), formatDistance(MAP.metres(range.metres)));
       ctx.$<HTMLProgressElement>('aimGauge').value = range.fraction;
       ctx.$('aimRange').style.left = `calc(${ctx.$('crosshair').style.left || '50%'} + 25px)`;
       ctx.$('aimRange').style.top = `calc(${ctx.$('crosshair').style.top || '50%'} + 18px)`;
@@ -535,7 +542,7 @@ export function createHudFrame(ctx: HudFrameContext) {
         continue;
       previousLabelY = pixelY;
       const tick = document.createElement('span');
-      tick.textContent = '— ' + formatDistance(mark.metres);
+      showText(tick, '— ' + formatDistance(mark.metres));
       tick.style.left = 'calc(' + (50 + projected.x * 50) + '% + 12px)';
       tick.style.top = 50 - projected.y * 50 + '%';
       root.append(tick);

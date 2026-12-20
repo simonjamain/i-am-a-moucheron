@@ -1,6 +1,7 @@
 // Issue #135: the room debug mode is a single toggle button, without a panel or
 // test tools. One click enables it for the whole room, the next one disables it
 // (the server then resets the game, as before). The server stays authoritative.
+import { showText } from '../../engine/dom-text.ts';
 /** The part of the room snapshot the toggle reads. */
 export interface LabSnapshot {
   lab?: { enabled?: boolean };
@@ -35,7 +36,7 @@ export class LabUI {
   }
   render(): void {
     const on = this.enabled();
-    this.button.textContent = on ? 'Debug : ON' : 'Debug : OFF';
+    showText(this.button, on ? 'Debug : ON' : 'Debug : OFF');
     this.button.setAttribute('aria-pressed', String(on));
     this.button.classList.toggle('debugOn', on);
     this.button.disabled = this.busy || !this.snapshot()?.base?.epoch;

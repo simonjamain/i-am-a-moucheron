@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../engine/dom-text.ts';
 import { crewPost } from '../../mechanics/turret/client/crew-posts.rules.ts';
 import { isTurret, turretSpec } from '../../catalog/turrets.ts';
 import { seatName } from '../../mechanics/seating/seat-names.rules.ts';
@@ -515,15 +516,19 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         Math.max(ctx.localEnemyDamage.get(Number(enemy)) || 0, damage),
       );
     ctx.networkStatus();
-    ctx.$('threat').textContent = 'MENACE ' + powerText(snapshot.difficulty);
-    ctx.$('wave').textContent = String(snapshot.wave).padStart(2, '0');
+    showText(ctx.$('threat'), 'MENACE ' + powerText(snapshot.difficulty));
+    showText(ctx.$('wave'), String(snapshot.wave).padStart(2, '0'));
     // Debug mode cannot be lost: show the bin's remaining HP, even negative.
-    ctx.$('infest').textContent = snapshot.lab?.enabled
-      ? powerText(20 - (snapshot.infestation + snapshot.leakedPower)) + ' / 20 PV'
-      : powerText(snapshot.infestation + snapshot.leakedPower) + ' / 20';
-    ctx.$('infest').previousElementSibling!.textContent = snapshot.lab?.enabled
-      ? 'Poubelle'
-      : 'Infestation';
+    showText(
+      ctx.$('infest'),
+      snapshot.lab?.enabled
+        ? powerText(20 - (snapshot.infestation + snapshot.leakedPower)) + ' / 20 PV'
+        : powerText(snapshot.infestation + snapshot.leakedPower) + ' / 20',
+    );
+    showText(
+      ctx.$('infest').previousElementSibling!,
+      snapshot.lab?.enabled ? 'Poubelle' : 'Infestation',
+    );
     for (const arrived of arrivalSignals.update(
       snapshot.code + ':' + snapshot.base?.epoch + ':' + snapshot.wave,
       snapshot.arrived || [],
@@ -532,25 +537,38 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         ref: 1000,
         key: 'arrival:' + snapshot.wave + ':' + arrived,
       });
-    ctx.$('players').replaceChildren(
-      ...snapshot.pilots.map((pilot) => {
-        const element = document.createElement('div');
-        element.textContent = (pilot.id === ctx.id ? '● Vous · ' : '○ ') + pilot.name;
-        return element;
-      }),
-    );
-    ctx.$('phaseTitle').textContent =
+    // The list is rebuilt only when a line changes: a snapshot comes ten times a second.
+    const playerLines = snapshot.pilots.map(
+        (pilot) => (pilot.id === ctx.id ? '● Vous · ' : '○ ') + pilot.name,
+      ),
+      playerList = ctx.$('players');
+    if (
+      playerList.childElementCount !== playerLines.length ||
+      playerLines.some((line, index) => playerList.children[index].textContent !== line)
+    )
+      playerList.replaceChildren(
+        ...playerLines.map((line) => {
+          const element = document.createElement('div');
+          element.textContent = line;
+          return element;
+        }),
+      );
+    showText(
+      ctx.$('phaseTitle'),
       snapshot.phase === 'combat'
         ? 'Interception'
         : snapshot.phase === 'lost'
           ? 'Infestation critique'
-          : 'Préparation';
-    ctx.$('phaseText').textContent =
+          : 'Préparation',
+    );
+    showText(
+      ctx.$('phaseText'),
       snapshot.phase === 'combat'
         ? 'Protégez la poubelle.'
         : snapshot.phase === 'lost'
           ? 'Le bureau est envahi.'
-          : 'Prêts ? Lancez la prochaine vague.';
+          : 'Prêts ? Lancez la prochaine vague.',
+    );
     ctx.$('phaseBox').classList.toggle('in-combat', snapshot.phase === 'combat');
     if (previous && (previous.phase !== snapshot.phase || previous.wave !== snapshot.wave))
       ctx.notify(
@@ -562,8 +580,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
         3,
       );
     ctx.$('start').classList.toggle('hidden', snapshot.phase === 'combat');
-    ctx.$('start').textContent =
-      snapshot.phase === 'lost' ? 'Nouvelle partie →' : 'Lancer la vague →';
+    showText(ctx.$('start'), snapshot.phase === 'lost' ? 'Nouvelle partie →' : 'Lancer la vague →');
     ctx.waveCouncil.accept(snapshot, ctx.id);
     ctx.updateCountdown();
   }

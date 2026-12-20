@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../engine/dom-text.ts';
 import type { RoomSnapshot } from '../../common/room-snapshot.ts';
 import type { Engine } from '@babylonjs/core/Engines/engine.js';
 import { createAppearancePicker } from '../../mechanics/appearance/client/appearance-picker.ui.ts';
@@ -118,7 +119,8 @@ export function createConnection(ctx: ConnectionContext) {
   function networkStatus() {
     if (!ctx.snap) return;
     const stats = ctx.peerMotion?.stats();
-    ctx.$('net').textContent =
+    showText(
+      ctx.$('net'),
       (ctx.reconnecting
         ? '● RECONNEXION…'
         : stats?.udp
@@ -126,10 +128,11 @@ export function createConnection(ctx: ConnectionContext) {
           : stats?.tcp
             ? '● TCP (SECOURS)'
             : '● CONNEXION INTERROMPUE') +
-      ' · ' +
-      ctx.snap.pilots.length +
-      ' PILOTE' +
-      (ctx.snap.pilots.length > 1 ? 'S' : '');
+        ' · ' +
+        ctx.snap.pilots.length +
+        ' PILOTE' +
+        (ctx.snap.pilots.length > 1 ? 'S' : ''),
+    );
     ctx.$('net').title =
       (stats?.tcp
         ? 'Réseau sans UDP : partie en TCP (WebSocket), moins fluide si le réseau perd des paquets'
@@ -160,7 +163,7 @@ export function createConnection(ctx: ConnectionContext) {
       onClose: (error) => {
         if (connection !== ctx.peerMotion) return;
         ctx.reconnecting = false;
-        ctx.$('net').textContent = '● CONNEXION INTERROMPUE — RECHARGEZ';
+        showText(ctx.$('net'), '● CONNEXION INTERROMPUE — RECHARGEZ');
         ctx.$('net').title = error.message;
       },
     });

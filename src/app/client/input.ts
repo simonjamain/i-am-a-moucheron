@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../engine/dom-text.ts';
 import type { PaperForms } from '../../mechanics/paperwork/client/paper-forms.frame.ts';
 import type { PurgatoryPost } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';
 import type { WalkBody } from '../../mechanics/walking/walk-arena.components.ts';
@@ -337,7 +338,7 @@ export function createInput(ctx: InputContext) {
   async function onFormSubmit(event: SubmitEvent) {
     event.preventDefault();
     ctx.$<HTMLButtonElement>('join').disabled = true;
-    ctx.$('error').textContent = 'Connexion au salon…';
+    showText(ctx.$('error'), 'Connexion au salon…');
     try {
       const code = ctx.$<HTMLInputElement>('code').value.toUpperCase();
       let resumeKey;
@@ -377,7 +378,7 @@ export function createInput(ctx: InputContext) {
         .addInPlace(new Vector3(0, 4, 12).scaleInPlace(ACTOR_UNIT));
       ctx.captureMouse();
     } catch (error) {
-      ctx.$('error').textContent = (error as Error).message;
+      showText(ctx.$('error'), (error as Error).message);
     } finally {
       ctx.$<HTMLButtonElement>('join').disabled = false;
     }

@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import { fundLedger } from '../../paperwork/client/paper-form.ui.ts';
 import { BedUI } from '../../bed/client/bed.ui.ts';
 import { shopPrice, purchaseCount } from '../shop.rules.ts';
@@ -44,7 +45,7 @@ export class PurchaseUI extends BedUI<PurchaseUISnapshot> {
         '-' +
         Math.random().toString(36).slice(2);
     this.price = shopPrice(item, purchaseCount(snapshot, item), snapshot.balance);
-    this.root.querySelector('h2')!.textContent = 'Bon de commande · ' + SHOP[item].name;
+    showText(this.root.querySelector('h2')!, 'Bon de commande · ' + SHOP[item].name);
     this.root.querySelector('[data-bed-text]')!.textContent =
       `Je commande ${SHOP[item].name} pour ${this.price} $. La caisse commune sera débitée une fois à la signature. Depuis un appareil, le colis descend sous parachute ; à pied, un clic posera cet objet sans autre paiement ni signature. Échap conserve l’achat pour reprise dans l’atelier pendant cette connexion ; une déconnexion prolongée rembourse les objets non posés, une remise à zéro les supprime. Le ministère ne rembourse pas les hésitations décoratives.`;
     const ledger = this.root.querySelector<HTMLElement>('[data-ledger]');

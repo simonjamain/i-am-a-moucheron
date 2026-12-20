@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import { APPEARANCES, appearanceId, nextAppearance } from '../appearance.rules.ts';
 import {
   createCharacter,
@@ -119,7 +120,7 @@ void main(void) {
   }
   function select(id: unknown) {
     const chosen = (value = appearanceId(id));
-    label.textContent = nameOf(value);
+    showText(label, nameOf(value));
     root.dataset.appearance = value;
     root.setAttribute('aria-busy', String(!characterLoaded(value)));
     loadCharacter(value)

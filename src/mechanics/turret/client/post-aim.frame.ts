@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../../engine/dom-text.ts';
 import type { PaperForms } from '../../paperwork/client/paper-forms.frame.ts';
 import type { WalkBody } from '../../walking/walk-arena.components.ts';
 import type { Boarding } from '../../seating/client/boarding.frame.ts';
@@ -76,11 +77,12 @@ export function createPostAim(ctx: PostAimContext) {
       !ctx.boardingSelectionBusy &&
       !ctx.openPaperForm()
     ) {
-      const rect = ctx.canvas.getBoundingClientRect();
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
+      // The canvas is measured (a layout read) only for a free cursor; a locked one aims at the centre.
+      const rect = free ? ctx.canvas.getBoundingClientRect() : null;
       const ray = rayFromCamera(
-        free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
-        free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
+        free && rect ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
+        free && rect ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
         ctx.camera,
       );
       const position = baseWorld(body),
@@ -204,7 +206,7 @@ export function createPostAim(ctx: PostAimContext) {
     // A taken post names its occupants; a free post needs no text.
     label.hidden = !taken;
     if (taken) {
-      label.textContent = names.filter(Boolean).join(', ') || 'Occupé';
+      showText(label, names.filter(Boolean).join(', ') || 'Occupé');
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
       label.style.left = (free ? free[0] : innerWidth / 2) + 'px';
       label.style.top = (free ? free[1] : innerHeight / 2) + 'px';

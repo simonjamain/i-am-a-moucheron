@@ -1,5 +1,6 @@
 // The player's grip on the game: mouse capture, keys held, mouse aim and free look, and when
 // the mouse or the walking controls may take over (no sheet, dialog or panel open).
+import { showText } from '../../engine/dom-text.ts';
 import type { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { orientationOf } from '../../engine/render/scene-nodes.ts';
@@ -105,12 +106,16 @@ export function createControls(ctx: ControlsContext) {
   }
   function updateControlHUD() {
     ctx.$('captureMouse').classList.remove('hidden');
-    ctx.$('captureMouse').textContent =
+    showText(
+      ctx.$('captureMouse'),
       document.pointerLockElement === ctx.canvas
         ? 'Libérer la souris · Échap'
-        : 'Capturer la souris';
-    ctx.$('flightKeys').textContent =
-      'Souris : direction · Clic : tir · Espace : bombes · C : regard libre · Maj/Ctrl : gaz · Échap : curseur';
+        : 'Capturer la souris',
+    );
+    showText(
+      ctx.$('flightKeys'),
+      'Souris : direction · Clic : tir · Espace : bombes · C : regard libre · Maj/Ctrl : gaz · Échap : curseur',
+    );
   }
   ctx.canvas.tabIndex = 0;
   const controlFocus = new ControlFocus({

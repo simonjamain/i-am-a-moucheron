@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import { ClauseSheet, REFUSAL_TEXT, stamp } from '../../paperwork/client/paper-form.ui.ts';
 import type { ClauseRule } from '../../paperwork/client/paper-form.ui.ts';
 // Paper document with a signature (docs/ui-guidelines.md): personal bed contract,
@@ -116,7 +117,7 @@ export class BedUI<Snapshot extends BedSnapshot = BedSnapshot> {
     };
   }
   status(text: string): void {
-    this.root.querySelector<HTMLElement>('[data-bed-status]')!.textContent = text;
+    showText(this.root.querySelector<HTMLElement>('[data-bed-status]')!, text);
   }
   // Clauses of the document being opened (a ClauseRule from paper-form.ui.ts), or
   // null for a document signed as it is (the bed contract).
@@ -197,12 +198,16 @@ export class BedUI<Snapshot extends BedSnapshot = BedSnapshot> {
     this.epoch = snapshot.base.epoch;
     this.incarnation = self.incarnation;
     this.clear();
-    this.root.querySelector('h2')!.textContent = this.cancel
-      ? 'Résiliation du domicile posthume'
-      : 'Contrat personnel de réapparition';
-    this.root.querySelector<HTMLElement>('[data-bed-text]')!.textContent = this.cancel
-      ? 'Je renonce à ce lit comme destination de retour. Ma prochaine résurrection utilisera la zone de départ. Aucun déménagement immédiat : les draps ne constituent pas un moyen de transport.'
-      : 'Après mon passage au purgatoire, je demande à réapparaître à ce lit. Ce contrat remplace mon précédent point personnel et ne réserve pas le matelas aux autres joueurs. Si le lit disparaît ou devient impraticable, retour au départ. Le service décline toute responsabilité pour les ronflements des ressuscités.';
+    showText(
+      this.root.querySelector('h2')!,
+      this.cancel ? 'Résiliation du domicile posthume' : 'Contrat personnel de réapparition',
+    );
+    showText(
+      this.root.querySelector<HTMLElement>('[data-bed-text]')!,
+      this.cancel
+        ? 'Je renonce à ce lit comme destination de retour. Ma prochaine résurrection utilisera la zone de départ. Aucun déménagement immédiat : les draps ne constituent pas un moyen de transport.'
+        : 'Après mon passage au purgatoire, je demande à réapparaître à ce lit. Ce contrat remplace mon précédent point personnel et ne réserve pas le matelas aux autres joueurs. Si le lit disparaît ou devient impraticable, retour au départ. Le service décline toute responsabilité pour les ronflements des ressuscités.',
+    );
     const motives = this.motives(),
       box = this.root.querySelector<HTMLElement>('[data-clauses]');
     this.clauses = motives ? new ClauseSheet(motives, box, () => this.refreshLock()) : null;

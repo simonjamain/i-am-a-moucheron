@@ -116,7 +116,19 @@ function joinCorridor(start: readonly number[]): { portal: number; points: Route
   const join = best!.sampleIndex % SEGMENT_SAMPLES === 0 ? [] : [best!.point];
   return { portal: best!.portal, points: liftOverFurniture([[...start], ...join, ...rest]) };
 }
+/**
+ * Each insect's route and the layout it was found in: the swarm asks for it twice per insect and
+ * per frame, and the fields that choose a route never change once the insect is in the roster.
+ */
+const routesOf = new WeakMap<RouteEnemy, { layout: string; route: EnemyRoute }>();
 export function enemyRoute(enemy: RouteEnemy): EnemyRoute {
+  const known = routesOf.get(enemy);
+  if (known && known.layout === activeLayout().id) return known.route;
+  const route = routeFor(enemy);
+  routesOf.set(enemy, { layout: activeLayout().id, route });
+  return route;
+}
+function routeFor(enemy: RouteEnemy): EnemyRoute {
   const portalCount = enemy.ground ? PORTALS.ground.length : PORTALS.air.length;
   const seed = (Math.imul(enemy.routeSeed || 1, 1664525) + 1013904223) >>> 0;
   let portal =
