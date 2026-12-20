@@ -108,6 +108,13 @@ interface Hitbox {
 /** Margin of the spheres that decide which volumes a query may touch. */
 const REACH_MARGIN = 1.02;
 
+/** A grid cell's key. Two cells may share a key: a query then tries a few volumes more. */
+const cellKey = (cellX: number, cellY: number, cellZ: number): number =>
+  (Math.imul(cellX, 73856093) ^ Math.imul(cellY, 19349663) ^ Math.imul(cellZ, 83492791)) | 0;
+/** Cells kept from one frame to the next, and cells a query looks into before trying every volume. */
+const MAX_CELLS = 8192,
+  MAX_CROSSED = 512;
+
 /** Whether the segment from `origin` along the unit vector `unit`, `length` long, comes within `reach` of a point. */
 function segmentNear(
   originX: number,
@@ -159,6 +166,10 @@ export class InsectHitboxes {
   private reaches: number[] = [];
   /** Whether `centres` and `reaches` were read from the models since the last `sync`. */
   private located = false;
+  /** The volumes in play by grid cell (`cellKey`), the cells' side and the widest reach. */
+  private cells = new Map<number, number[]>();
+  private cellSize = 1;
+  private widest = 0;
 
   constructor(havok: Havok) {
     this.world = new RigidWorld(havok, { x: 0, y: 0, z: 0 });
@@ -207,45 +218,106 @@ export class InsectHitboxes {
     for (const [id, box] of this.boxes) if (!seen.has(id)) this.drop(id, box);
   }
 
-  /** Reads from the models where each volume in play should stand (once per `sync`). */
+  /**
+   * Reads from the models where each volume in play should stand (once per `sync`), and sorts
+   * the volumes into the cells of a grid, by where they should stand and by where their collider
+   * was left: a query then looks only at the cells it crosses.
+   */
   private locate(): void {
     if (this.located) return;
     this.located = true;
-    const { live, centres, reaches, placed } = this;
+    const { live, centres, reaches, placed, cells } = this;
+    let widest = 0;
     for (let liveIndex = 0; liveIndex < live.length; liveIndex++) {
       const box = live[liveIndex];
       const sizeFactor = this.readPose(box);
       centres[liveIndex * 3] = this.worldCentre.x;
       centres[liveIndex * 3 + 1] = this.worldCentre.y;
       centres[liveIndex * 3 + 2] = this.worldCentre.z;
-      reaches[liveIndex] = (box.shape.radius + box.shape.halfHeight) * sizeFactor * REACH_MARGIN;
+      const reach = (box.shape.radius + box.shape.halfHeight) * sizeFactor * REACH_MARGIN;
+      reaches[liveIndex] = reach;
       placed[liveIndex] = false;
+      widest = Math.max(widest, reach, box.placedReach);
+    }
+    this.widest = widest;
+    this.cellSize = Math.max(widest * 4, 1e-6);
+    if (cells.size > MAX_CELLS) cells.clear();
+    else for (const cell of cells.values()) cell.length = 0;
+    const size = this.cellSize;
+    const keyAt = (x: number, y: number, z: number): number =>
+      cellKey(Math.floor(x / size), Math.floor(y / size), Math.floor(z / size));
+    const sort = (key: number, liveIndex: number): void => {
+      const cell = cells.get(key);
+      if (cell) cell.push(liveIndex);
+      else cells.set(key, [liveIndex]);
+    };
+    for (let liveIndex = 0; liveIndex < live.length; liveIndex++) {
+      const box = live[liveIndex];
+      const stands = keyAt(
+          centres[liveIndex * 3],
+          centres[liveIndex * 3 + 1],
+          centres[liveIndex * 3 + 2],
+        ),
+        left = keyAt(box.placedX, box.placedY, box.placedZ);
+      sort(stands, liveIndex);
+      if (left !== stands) sort(left, liveIndex);
+    }
+  }
+
+  /** Moves the volume `liveIndex` onto its model if `near` holds where it stands or was left. */
+  private settleOne(
+    liveIndex: number,
+    near: (x: number, y: number, z: number, reach: number) => boolean,
+  ): void {
+    const { live, centres, reaches, placed } = this;
+    if (placed[liveIndex]) return;
+    const box = live[liveIndex];
+    if (
+      near(
+        centres[liveIndex * 3],
+        centres[liveIndex * 3 + 1],
+        centres[liveIndex * 3 + 2],
+        reaches[liveIndex],
+      ) ||
+      near(box.placedX, box.placedY, box.placedZ, box.placedReach)
+    ) {
+      this.place(box);
+      placed[liveIndex] = true;
     }
   }
 
   /**
    * Moves onto their models the volumes a query may touch: those for which `near(x, y, z, reach)`
-   * holds, either where they should stand or where their collider was left.
+   * holds, either where they should stand or where their collider was left. `bounds` is the box
+   * the query lies in ([minX, minY, minZ, maxX, maxY, maxZ]); without it every volume is tried.
    */
-  private settle(near: (x: number, y: number, z: number, reach: number) => boolean): void {
+  private settle(
+    near: (x: number, y: number, z: number, reach: number) => boolean,
+    bounds: readonly number[] | null = null,
+  ): void {
     this.locate();
-    const { live, centres, reaches, placed } = this;
-    for (let liveIndex = 0; liveIndex < live.length; liveIndex++) {
-      if (placed[liveIndex]) continue;
-      const box = live[liveIndex];
-      if (
-        near(
-          centres[liveIndex * 3],
-          centres[liveIndex * 3 + 1],
-          centres[liveIndex * 3 + 2],
-          reaches[liveIndex],
-        ) ||
-        near(box.placedX, box.placedY, box.placedZ, box.placedReach)
-      ) {
-        this.place(box);
-        placed[liveIndex] = true;
+    const { live, cells, cellSize, widest } = this;
+    if (bounds) {
+      // A volume the query may touch has its centre within `widest` of the query's box.
+      const fromX = Math.floor((bounds[0] - widest) / cellSize),
+        fromY = Math.floor((bounds[1] - widest) / cellSize),
+        fromZ = Math.floor((bounds[2] - widest) / cellSize),
+        toX = Math.floor((bounds[3] + widest) / cellSize),
+        toY = Math.floor((bounds[4] + widest) / cellSize),
+        toZ = Math.floor((bounds[5] + widest) / cellSize);
+      const crossed = (toX - fromX + 1) * (toY - fromY + 1) * (toZ - fromZ + 1);
+      // A long ray crosses more cells than there are volumes: trying them all is shorter.
+      if (crossed <= live.length && crossed <= MAX_CROSSED) {
+        for (let cellX = fromX; cellX <= toX; cellX++)
+          for (let cellY = fromY; cellY <= toY; cellY++)
+            for (let cellZ = fromZ; cellZ <= toZ; cellZ++) {
+              const cell = cells.get(cellKey(cellX, cellY, cellZ));
+              if (cell) for (const liveIndex of cell) this.settleOne(liveIndex, near);
+            }
+        return;
       }
     }
+    for (let liveIndex = 0; liveIndex < live.length; liveIndex++) this.settleOne(liveIndex, near);
   }
 
   /** First insect met by a ray within `maxDistance` (direction need not be a unit vector). */
@@ -258,20 +330,29 @@ export class InsectHitboxes {
     const length = direction.length();
     if (!(length > 1e-6) || !Number.isFinite(length) || !Number.isFinite(maxDistance)) return null;
     const unit = { x: direction.x / length, y: direction.y / length, z: direction.z / length };
-    this.settle((x, y, z, reach) =>
-      segmentNear(
-        origin.x,
-        origin.y,
-        origin.z,
-        unit.x,
-        unit.y,
-        unit.z,
-        maxDistance,
-        x,
-        y,
-        z,
-        reach,
-      ),
+    this.settle(
+      (x, y, z, reach) =>
+        segmentNear(
+          origin.x,
+          origin.y,
+          origin.z,
+          unit.x,
+          unit.y,
+          unit.z,
+          maxDistance,
+          x,
+          y,
+          z,
+          reach,
+        ),
+      [
+        Math.min(origin.x, origin.x + unit.x * maxDistance),
+        Math.min(origin.y, origin.y + unit.y * maxDistance),
+        Math.min(origin.z, origin.z + unit.z * maxDistance),
+        Math.max(origin.x, origin.x + unit.x * maxDistance),
+        Math.max(origin.y, origin.y + unit.y * maxDistance),
+        Math.max(origin.z, origin.z + unit.z * maxDistance),
+      ],
     );
     const hit = this.world.castRay(
       { x: toPhysics(origin.x), y: toPhysics(origin.y), z: toPhysics(origin.z) },
@@ -332,10 +413,21 @@ export class InsectHitboxes {
 
   /** Moves onto their models the volumes that may lie within `radius` of a point. */
   private settleAround(point: Vector3, radius: number): void {
-    this.settle((x, y, z, reach) => {
-      const span = Math.max(0, radius) + reach;
-      return (x - point.x) ** 2 + (y - point.y) ** 2 + (z - point.z) ** 2 <= span * span;
-    });
+    const around = Math.max(0, radius);
+    this.settle(
+      (x, y, z, reach) => {
+        const span = around + reach;
+        return (x - point.x) ** 2 + (y - point.y) ** 2 + (z - point.z) ** 2 <= span * span;
+      },
+      [
+        point.x - around,
+        point.y - around,
+        point.z - around,
+        point.x + around,
+        point.y + around,
+        point.z + around,
+      ],
+    );
   }
 
   dispose(): void {
