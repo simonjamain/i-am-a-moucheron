@@ -2,6 +2,8 @@
 // middleware mode (`npm run dev`).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants, gzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const DIST = new URL('../../../dist/', import.meta.url).pathname;
@@ -18,39 +20,102 @@ const TYPES: Record<string, string> = {
 const typeOf = (path: string): string =>
   TYPES[path.slice(path.lastIndexOf('.'))] ?? 'application/octet-stream';
 
+/** Files worth compressing: text and WebAssembly (images already are compressed). */
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.wasm', '.json', '.svg']);
+/** Below this size a compressed answer saves nothing worth its header. */
+const SMALLEST_COMPRESSED = 1024;
+const compressBrotli = promisify(brotliCompress),
+  compressGzip = promisify(gzip);
+type Encoding = 'br' | 'gzip';
+
+/** The encoding a request accepts for `path`, brotli first; null sends the file as it is. */
+export function encodingFor(
+  accepted: string | undefined,
+  path: string,
+  size: number,
+): Encoding | null {
+  if (!accepted || size < SMALLEST_COMPRESSED) return null;
+  if (!COMPRESSIBLE.has(path.slice(path.lastIndexOf('.')))) return null;
+  const accepts = (encoding: string): boolean =>
+    accepted.split(',').some((entry) => {
+      const [name, ...parameters] = entry.split(';').map((part) => part.trim().toLowerCase());
+      return name === encoding && !parameters.some((parameter) => /^q=0(\.0*)?$/.test(parameter));
+    });
+  return accepts('br') ? 'br' : accepts('gzip') ? 'gzip' : null;
+}
+
+/**
+ * Brotli quality 5: a second for the whole client, within a few percent of the slowest quality
+ * (the models are base64 text, which no quality shrinks much further).
+ */
+const compress = (body: Buffer, encoding: Encoding): Promise<Buffer> =>
+  encoding === 'br'
+    ? compressBrotli(body, {
+        params: {
+          [constants.BROTLI_PARAM_QUALITY]: 5,
+          [constants.BROTLI_PARAM_SIZE_HINT]: body.length,
+        },
+      })
+    : compressGzip(body);
+
 export type ServeClient = (
   request: IncomingMessage,
   response: ServerResponse,
   path: string,
 ) => void;
 
-/** Reads `dist/` once into memory; hashed files under `/assets/` are cached forever. */
-function fromDist(): ServeClient {
+/**
+ * Reads `directory` once into memory; hashed files under `/assets/` are cached forever. A file
+ * is compressed the first time a browser asks for it in an encoding, and that answer is kept.
+ */
+export function fromDirectory(directory: string): ServeClient {
   const files = new Map<string, Buffer>();
   const walk = (direction: string): void => {
     for (const name of readdirSync(direction)) {
       const file = join(direction, name);
       if (statSync(file).isDirectory()) walk(file);
-      else files.set('/' + file.slice(DIST.length), readFileSync(file));
+      else files.set('/' + file.slice(directory.length), readFileSync(file));
     }
   };
-  if (existsSync(DIST)) walk(DIST);
-  const index = files.get('/index.html')?.toString('utf8');
+  if (existsSync(directory)) walk(directory);
+  const index = files.get('/index.html');
+  const compressed = new Map<string, Promise<Buffer>>();
   return (request, response, path) => {
-    const body = path === '/' || path === '/index.html' ? index : files.get(path);
+    const file = path === '/' ? '/index.html' : path;
+    const body = files.get(file);
     if (body === undefined) {
       response.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
       return void response.end(
         JSON.stringify({ error: index ? 'Introuvable.' : 'Client non construit.' }),
       );
     }
-    response.writeHead(200, {
-      'content-type': typeOf(path === '/' ? '/index.html' : path),
-      'cache-control': path.startsWith('/assets/')
-        ? 'public,max-age=31536000,immutable'
-        : 'no-cache',
-    });
-    response.end(request.method === 'HEAD' ? undefined : body);
+    const send = (content: Buffer, encoding: Encoding | null): void => {
+      response.writeHead(200, {
+        'content-type': typeOf(file),
+        'content-length': content.length,
+        'cache-control': path.startsWith('/assets/')
+          ? 'public,max-age=31536000,immutable'
+          : 'no-cache',
+        vary: 'accept-encoding',
+        ...(encoding ? { 'content-encoding': encoding } : {}),
+      });
+      response.end(request.method === 'HEAD' ? undefined : content);
+    };
+    const accepted = request.headers['accept-encoding'];
+    const encoding = encodingFor(
+      Array.isArray(accepted) ? accepted.join(',') : accepted,
+      file,
+      body.length,
+    );
+    if (!encoding) return send(body, null);
+    const key = encoding + ' ' + file;
+    let ready = compressed.get(key);
+    if (!ready) compressed.set(key, (ready = compress(body, encoding)));
+    // A file that does not compress goes out as it is, like one whose compression failed.
+    ready.then(
+      (smaller) => (smaller.length < body.length ? send(smaller, encoding) : send(body, null)),
+      () => send(body, null),
+    );
   };
 }
 
@@ -78,7 +143,7 @@ async function fromVite(): Promise<ServeClient> {
 }
 
 export function clientAssets(dev: boolean): ServeClient {
-  if (!dev) return fromDist();
+  if (!dev) return fromDirectory(DIST);
   const ready = fromVite();
   return (request, response, path) => void ready.then((serve) => serve(request, response, path));
 }

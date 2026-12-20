@@ -27,7 +27,10 @@ npm start           # serveur de production, sert dist/
 Node 22.18+. `scripts/build-info.ts` (appelé par Vite et `npm test`) écrit `VERSION` et
 `src/app/client/changelog-recent.ts` depuis l'historique Git ([nouveautés](changelog.md)).
 Le serveur sert `dist/` depuis la mémoire (`src/app/server/client-assets.ts`) : fichiers de
-`/assets/` à empreinte, en cache permanent ; page d'entrée sans cache.
+`/assets/` à empreinte, en cache permanent ; page d'entrée sans cache. Scripts, styles et
+WebAssembly partent compressés (brotli, sinon gzip, selon `Accept-Encoding`) : chaque fichier
+est compressé à sa première demande, puis gardé en mémoire. Le client pèse 17 Mo, 9 Mo
+compressé.
 
 ## Tests
 
