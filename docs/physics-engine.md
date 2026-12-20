@@ -149,6 +149,8 @@ souris, pas le châssis.
   `updateSuspension` fait suivre le relief aux galets, barbotins et tendeurs
   (débattement ±0,18 unité, lissage 14/s) et déforme le brin bas
   (`beltDisplacement`). `src/elements/vehicles/tank/tank-gear.view.ts` partage les essieux avec la physique.
+  Un char immobile dont les galets sont posés ne sonde plus le sol que deux fois par
+  seconde, et une chenille dont le relief n'a pas changé n'est pas renvoyée au GPU.
 
 ## Camion DCA
 

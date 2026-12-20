@@ -65,6 +65,22 @@ export function untonedColor(color: ColorValue): Color3 {
 }
 
 /**
+ * One frame of `engine`: whatever `draw` renders with it. Babylon counts an engine's frames
+ * between `beginFrame` and `endFrame`, and reuses from one frame to the next what a frame takes
+ * (the uniform buffer of each shadow pass, the materials' caches). A scene rendered outside a
+ * counted frame takes new ones at every render and never gives them back: every `scene.render()`
+ * of the game goes through here.
+ */
+export function drawFrame(engine: Engine, draw: () => void): void {
+  engine.beginFrame();
+  try {
+    draw();
+  } finally {
+    engine.endFrame();
+  }
+}
+
+/**
  * The engine drawing into `canvas` at the screen's pixel ratio (capped). `preserveDrawingBuffer`:
  * the canvas keeps its picture after a frame, to be read back.
  */

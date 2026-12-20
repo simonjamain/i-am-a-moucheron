@@ -4,6 +4,7 @@
 import type { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import { Schedule, type GameWorld, type System } from '../../engine/ecs/ecs.ts';
 import { createFpsCounter } from '../../engine/render/fps-counter.ts';
+import { drawFrame } from '../../engine/render/renderer.ts';
 import { RenderInterpolation } from '../../engine/net/render-interpolation.ts';
 import type { PurgatoryPost } from '../../mechanics/purgatory-queue/client/purgatory.frame.ts';
 import type { VehicleFrame } from '../../mechanics/vehicle/client/vehicle.frame.ts';
@@ -503,8 +504,10 @@ export function createFrame(game: FrameContext) {
     game.frameIndex++;
     const deltaSeconds = Math.min(Math.max(0, (now - game.lastFrameAt) / 1000), 0.25);
     game.lastFrameAt = now;
-    schedule.run(game.clientWorld, deltaSeconds, { game, now });
-    fpsCounter.draw(deltaSeconds, (performance.now() - started) / 1000);
+    drawFrame(game.engine, () => {
+      schedule.run(game.clientWorld, deltaSeconds, { game, now });
+      fpsCounter.draw(deltaSeconds, (performance.now() - started) / 1000);
+    });
   }
   return { frame };
 }

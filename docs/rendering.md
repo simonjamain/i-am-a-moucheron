@@ -94,6 +94,13 @@ temps d'une image). Une carte dessinée une seule fois (`drawnOnce`, les cônes 
 ventilateurs) garde le prédicat. Réglages des lumières
 et des cartes : [éclairage du bureau](office-lighting.md).
 
+## Compte des images
+
+Tout `scene.render()` passe par `drawFrame` (`src/engine/render/renderer.ts`), qui l'entoure
+de `engine.beginFrame()` et `engine.endFrame()` : c'est là que Babylon compte les images.
+Sans ce compte, la passe d'ombre du soleil crée à chaque image un tampon d'uniformes qu'elle
+ne libère jamais, et la mémoire du GPU grossit tant que la partie dure.
+
 ## Où est quoi
 
 | Sujet                                             | Fichier                                                                                                                                         |
