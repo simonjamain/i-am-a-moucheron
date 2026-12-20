@@ -38,14 +38,17 @@ export const MemberView = schema(
 type MemberView = InstanceType<typeof MemberView>;
 
 /** A ground insect's pose. */
+/** A unit heading of the plane as a 16-bit angle: steps of 0.0001 rad, the precision it had. */
+const HEADING_STEPS = 32767 / Math.PI;
+/**
+ * A ground insect: its place in the [x, z] plane and its heading. The heading travels as one
+ * angle instead of two floats: ground insects are the bulk of a patch during a wave.
+ */
 export const GroundAgentView = schema(
   {
     x: t.float32(),
-    y: t.float32(),
     z: t.float32(),
-    dirX: t.float32(),
-    dirY: t.float32(),
-    dirZ: t.float32(),
+    heading: t.int16(),
     arrived: t.boolean(),
   },
   'GroundAgentView',
@@ -80,7 +83,7 @@ export const RoomView = schema(
 export type RoomView = InstanceType<typeof RoomView>;
 
 /** The fields of the room's state that are not sections. */
-const TYPED = new Set(['now', 'sentAt', 'pilots', 'vehicles', 'groundAgents', 'damage']);
+const TYPED = new Set(['now', 'sentAt', 'pilots', 'vehicles', 'groundAgents', 'damage', 'roster']);
 
 /** A new, empty view. */
 export function newRoomView(): RoomView {
@@ -155,14 +158,11 @@ function writeGroundAgents(
     present.add(index);
     let view = map.get(index);
     if (!view) map.set(index, (view = new GroundAgentView()));
-    const [x, y, z] = pose.p,
-      [dirX, dirY, dirZ] = pose.dir;
+    const [x, z] = pose.p,
+      heading = Math.round(Math.atan2(pose.dir[1], pose.dir[0]) * HEADING_STEPS);
     if (view.x !== x) view.x = x;
-    if (view.y !== y) view.y = y;
     if (view.z !== z) view.z = z;
-    if (view.dirX !== dirX) view.dirX = dirX;
-    if (view.dirY !== dirY) view.dirY = dirY;
-    if (view.dirZ !== dirZ) view.dirZ = dirZ;
+    if (view.heading !== heading) view.heading = heading;
     if (view.arrived !== !!pose.arrived) view.arrived = !!pose.arrived;
   }
   for (const index of [...map.keys()]) if (!present.has(index)) map.delete(index);
@@ -292,12 +292,14 @@ export class RoomViewReader {
     snapshot.pilots = this.members(view.pilots, 'pilot:', seen, PILOT_TICK);
     snapshot.vehicles = this.members(view.vehicles, 'vehicle:', seen, VEHICLE_TICK);
     const groundAgents: Record<number, GroundPose> = {};
-    for (const [index, agent] of view.groundAgents)
+    for (const [index, agent] of view.groundAgents) {
+      const angle = agent.heading / HEADING_STEPS;
       groundAgents[Number(index)] = {
-        p: [agent.x, agent.y, agent.z],
-        dir: [agent.dirX, agent.dirY, agent.dirZ],
+        p: [agent.x, agent.z],
+        dir: [Math.cos(angle), Math.sin(angle)],
         ...(agent.arrived ? { arrived: true } : {}),
       };
+    }
     snapshot.groundAgents = groundAgents;
     // An unchanged row stays the same array from one read to the next (acceptPurgatory).
     const queue: QueueRow[] = [];
