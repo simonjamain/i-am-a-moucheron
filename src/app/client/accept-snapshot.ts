@@ -418,9 +418,16 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
           replicatedBlood.add(index);
         }
       }
-    if (!ctx.localPlayer.respawnAt && previous && snapshot.wave === previous.wave)
+    // An unchanged list is the very array of the last snapshot (src/engine/net/room-view.ts).
+    if (
+      !ctx.localPlayer.respawnAt &&
+      previous &&
+      snapshot.wave === previous.wave &&
+      snapshot.kills !== previous.kills
+    ) {
+      const killedBefore = new Set(previous.kills);
       for (const killed of snapshot.kills)
-        if (!previous.kills.includes(killed)) {
+        if (!killedBefore.has(killed)) {
           const position = ctx.insects.get(killed)?.position;
           if (position) {
             if (!replicatedBlood.has(killed)) {
@@ -438,6 +445,7 @@ export function createSnapshotAccept(ctx: SnapshotAcceptContext) {
             });
           }
         }
+    }
     if (!ctx.localPlayer.respawnAt && previous && snapshot.wave > previous.wave)
       ctx.sound.play(
         'alarm',

@@ -77,14 +77,23 @@ descente d'engin attend sa réponse.
   orientations ; seuls les nombres changés partent.
 - **Fiches** : le reste d'un pilote ou d'un engin, et chaque autre champ de la salle (base,
   arène, effets…), en un texte JSON chacun, renvoyé entier quand il change.
+- **Nombres qui changent à chaque pas** : hors des fiches, sinon elles repartiraient à chaque
+  patch. Le `seen` d'un pilote et la `revision` des réserves d'un engin voyagent dans le `tick`
+  de leur vue, le `time` et la `revision` de la base et de l'arène dans `ticks`. Une salle où
+  personne ne bouge envoie environ 150 octets par patch (5 Ko avant).
+- **File du purgatoire** : une ligne JSON par âme d'insecte (`queue`, par identifiant d'âme).
+  Un patch ne porte que les âmes arrivées, parties ou servies, quelle que soit la longueur de
+  la file ; le lecteur rend le même tableau pour une ligne inchangée, ce qui dit au jeu quelles
+  âmes laisser telles quelles (`acceptPurgatory`).
 - **Roster** : un texte JSON par insecte de la vague ; une nouvelle vague le remplace, une
   apparition ne fait qu'ajouter.
-- **Insectes au sol** : position, direction et arrivée, en colonnes.
+- **Insectes au sol** : position, direction et arrivée, en colonnes. C'est le gros d'un patch
+  en vague (environ 5 Ko à la vague 12).
 - **Dégâts** : chaque joueur reçoit les siens par un message `damage`, jamais les autres.
 
 Toute la vue est fiable : un patch peut dépasser la taille d'un datagramme, que WebTransport
-jetterait entier. Dette connue : une grosse fiche (base, arène, effets) repart entière à chaque
-changement.
+jetterait entier. Dette connue : une grosse fiche (base quand on y marche, effets, liste des
+insectes tués) repart entière à chaque changement.
 
 ## Mouvements
 

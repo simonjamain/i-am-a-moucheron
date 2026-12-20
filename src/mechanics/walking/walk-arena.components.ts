@@ -362,9 +362,22 @@ function indexOf(world: GameWorld, realm: Realm): Map<number, Entity> {
   return index;
 }
 
-/** The walkers of `realm`, in order of arrival. */
-export const walkersOf = (world: GameWorld, realm: Realm): WalkBody[] =>
-  Array.from(indexOf(world, realm).values(), (walker) => Walker.get(walker)!);
+/** Each index's walkers as a list, kept until a walker arrives or leaves. */
+const lists = new WeakMap<Map<number, Entity>, readonly WalkBody[]>();
+
+/**
+ * The walkers of `realm`, in order of arrival. The list is shared between calls until a walker
+ * arrives or leaves (a long queue is listed many times a step): never change it in place.
+ */
+export function walkersOf(world: GameWorld, realm: Realm): readonly WalkBody[] {
+  const index = indexOf(world, realm);
+  let list = lists.get(index);
+  if (!list) {
+    list = Array.from(index.values(), (walker) => Walker.get(walker)!);
+    lists.set(index, list);
+  }
+  return list;
+}
 
 /** The walker with this body id. */
 export function walkerById(world: GameWorld, realm: Realm, id: unknown): WalkBody | undefined {
@@ -408,7 +421,9 @@ export function spawnWalker(
   const body = new WalkBody(walker, identity);
   Walker.set(walker, body);
   tag(world, walker, Walker);
-  indexOf(world, realm).set(identity.id, walker);
+  const index = indexOf(world, realm);
+  index.set(identity.id, walker);
+  lists.delete(index);
   return body;
 }
 
@@ -417,6 +432,7 @@ export function removeWalker(world: GameWorld, realm: Realm, body: WalkBody): vo
   const index = indexOf(world, realm);
   if (index.get(body.id) !== body.walker) return;
   index.delete(body.id);
+  lists.delete(index);
   Walker.set(body.walker, undefined);
   despawn(world, body.walker);
 }
@@ -513,7 +529,8 @@ export function placeWalker(world: GameWorld, realm: Realm, view: WalkBodyView):
 /**
  * A client takes a snapshot's arena: its walkers of `realm` become the snapshot's bodies, except
  * the motion of those it simulates itself (its own, and the NPCs while it hosts them). Returns
- * the arena's other state.
+ * the arena's other state. The walkers named by `unchanged` stay as they are: the snapshot says
+ * of them what the last one said.
  */
 export function acceptArena(
   world: GameWorld,
@@ -521,6 +538,7 @@ export function acceptArena(
   previous: Arena | null | undefined,
   snapshot: ArenaSnapshot,
   localId: WalkEntity,
+  unchanged: ReadonlySet<number> | null = null,
 ): Arena {
   const { bodies, ...arena } = structuredClone(snapshot);
   const sameEpoch = !!previous && arena.epoch === previous.epoch;
@@ -543,7 +561,7 @@ export function acceptArena(
     body.gone = view.kind === 'enemy' ? !!view.gone || body.gone : !!view.gone;
   }
   for (const body of walkersOf(world, realm))
-    if (!present.has(body.id)) removeWalker(world, realm, body);
+    if (!present.has(body.id) && !unchanged?.has(body.id)) removeWalker(world, realm, body);
   return arena;
 }
 

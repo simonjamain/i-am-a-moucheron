@@ -34,9 +34,17 @@ export interface RoomTick<Rules = unknown> {
 /** A system of the room's step (src/app/server/room-schedule.ts orders them). */
 export type RoomSystem<Rules = unknown> = System<RoomTick<Rules>>;
 
-/** Entities a room may hold at once (vehicles, structures). */
-const ROOM_CAPACITY = 2048;
+/**
+ * Entities a room may hold at once: vehicles, structures, walking insects, and above all the
+ * purgatory's queue, which grows by several hundred souls a wave (docs/purgatory-queue.md).
+ */
+const ROOM_CAPACITY = 8192;
+/** Entities kept free for the game itself once the queue fills the room. */
+const QUEUE_HEADROOM = 1024;
 export const openRoomWorld = (): GameWorld => createGameWorld(ROOM_CAPACITY);
+/** Whether the room can take one more soul in its queue without starving the rest of the game. */
+export const queueHasRoom = (world: GameWorld): boolean =>
+  world.size < world.capacity - QUEUE_HEADROOM;
 /** A room closes or restarts: its hosted vehicles and entities leave the process. */
 export function closeRoomWorld(room: { world: GameWorld; ecsHost?: { dispose(): void } | null }) {
   room.ecsHost?.dispose();

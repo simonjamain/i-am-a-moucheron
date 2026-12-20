@@ -11,7 +11,7 @@ import {
 } from '../../../engine/net/received.ts';
 import { crewOf, occupantOf, playerById } from '../../player/server/room-players.entities.ts';
 import { has, type Entity } from '../../../engine/ecs/ecs.ts';
-import type { Room } from '../../../common/server/room.ts';
+import { queueHasRoom, type Room } from '../../../common/server/room.ts';
 import type { Pilot } from '../../player/pilot.components.ts';
 import {
   HEAVY,
@@ -46,6 +46,7 @@ import { isFortification } from '../../../catalog/fortifications.ts';
 import { Magazine } from '../../../common/server/components.ts';
 import { addSoul } from '../../purgatory-queue/server/souls.entities.ts';
 import {
+  ENEMY_TYPES,
   swarmFrame,
   spawnOffspring,
   MAX_OFFSPRING_ROSTER,
@@ -65,6 +66,7 @@ interface CombatRules {
   rapidDcaFire(room: Room, player: Pilot, gun: Entity, shots: unknown): unknown;
   endOrdnance(room: Room, shot: Launch, now: number): void;
   defeatEnemy(room: Room, index: number, position?: number[] | null): void;
+  reward(room: Room, amount: number): void;
   rapidImpactAllowed(room: Room, player: Pilot, shot: string): boolean;
 }
 
@@ -402,7 +404,10 @@ export const combatMethods = {
       enemy = plan.roster[index];
     if (!enemy) return false;
     room.kills.add(index);
-    addSoul(room, 'enemy', room.wave + ':' + index, enemy.name, enemy.type);
+    // A room whose queue is full (src/common/server/room.ts): the soul is served at once.
+    if (queueHasRoom(room.world))
+      addSoul(room, 'enemy', room.wave + ':' + index, enemy.name, enemy.type);
+    else this.reward(room, ENEMY_TYPES[enemy.type as keyof typeof ENEMY_TYPES].power);
     if (enemy.onDeath?.spawn) {
       const at = (this.now() - room.started) / 1000;
       const location = position || swarmFrame(plan.roster, at, groundPoses(room.world))[index]?.p;

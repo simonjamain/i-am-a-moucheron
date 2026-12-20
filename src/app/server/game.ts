@@ -69,6 +69,7 @@ import {
   arenaView,
   bodyView,
   relayBodyReport,
+  type ArenaSnapshot,
   type BodyReport,
 } from '../../mechanics/walking/walk-arena.components.ts';
 import { queueView } from '../../mechanics/purgatory-queue/purgatory-queue.rules.ts';
@@ -350,7 +351,10 @@ export class Game {
     }));
     for (const enemy of escapedEnemies(room.world, room, plan.roster, now)) arrived.push(enemy.id);
     const arrivedPower = arrived.reduce((sum, id) => sum + (plan.roster[id]?.power ?? 0), 0);
-    return clone({
+    // The queue's rows are made for this snapshot: nothing of the room to protect by a copy,
+    // which a long queue would pay at every patch.
+    const { queue, ...arena } = queueView(room.world, room.purgatory);
+    const state: Omit<RoomState, 'arena'> & { arena: ArenaSnapshot } = clone({
       code: room.code,
       balance: room.balance,
       ...(room.lab.enabled ? { lab: { enabled: true } } : {}),
@@ -396,10 +400,11 @@ export class Game {
       now,
       sentAt: now,
       souls: playerSouls,
-      arena: queueView(room.world, room.purgatory),
+      arena,
       base: arenaView(room.world, OnDeck, room.base),
       staff: room.staff,
     });
+    return { ...state, arena: { ...state.arena, queue } };
   }
   /**
    * Player `id` of room `code` sends command `path`: its handler's reply, or undefined when the
