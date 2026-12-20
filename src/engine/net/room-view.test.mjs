@@ -33,7 +33,7 @@ const state = (x, extra = {}) => ({
   sentAt: 1000 + x,
   pilots: [pilot(x)],
   vehicles: [],
-  groundAgents: { 3: { p: [1, 2, 3], dir: [0, 0, 1] } },
+  groundAgents: { 3: { p: [1, 2], dir: [-0.6, 0.8] } },
   damage: [],
   ...extra,
 });
@@ -75,7 +75,10 @@ test('a client reads back the room the server wrote, motion and records together
   assert.equal(received.state.vehicle, 'plane-1');
   assert.equal(received.post.turret, 2);
   assert.deepEqual(received.state.ground.body.input, { x: 1, z: 0 });
-  assert.deepEqual(snapshot.groundAgents[3], { p: [1, 2, 3], dir: [0, 0, 1] });
+  // A ground insect's heading travels as an angle: the same direction within 0.0001.
+  assert.deepEqual(snapshot.groundAgents[3].p, [1, 2]);
+  assert.ok(Math.abs(snapshot.groundAgents[3].dir[0] + 0.6) < 1e-4);
+  assert.ok(Math.abs(snapshot.groundAgents[3].dir[1] - 0.8) < 1e-4);
 });
 
 test('motion moves in patches; a grown roster only adds its new insects', () => {
@@ -92,6 +95,19 @@ test('motion moves in patches; a grown roster only adds its new insects', () => 
   writeRoomView(connection.view, state(6, { wave: 3 }), [{ type: 'moth' }], 'w3');
   connection.patch();
   assert.deepEqual(connection.read().roster, [{ type: 'moth' }]);
+});
+
+test('the roster a state carries is sent once, insect by insect', () => {
+  const connection = link();
+  const roster = Array.from({ length: 500 }, (_, id) => ({ id, type: 'fly', hp: 3, route: 4 }));
+  writeRoomView(connection.view, state(1, { roster }), roster, 'w2');
+  connection.join();
+  connection.patch();
+  // An insect's offspring joins the wave: the patch holds the newcomer, not the 500 others.
+  const grown = [...roster, { id: 500, type: 'spiderling', hp: 1, route: 4 }];
+  writeRoomView(connection.view, state(1, { roster: grown }), grown, 'w2');
+  assert.ok(connection.patch() < 200);
+  assert.deepEqual(connection.read().roster, grown);
 });
 
 test('a pilot who left the room leaves the view', () => {

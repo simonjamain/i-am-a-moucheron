@@ -37,9 +37,10 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
 - **Insectes au sol.** La marche (`advanceGroundCrowd`) est le premier coût d'un pas de salle
   en vague. La vue dégagée entre deux points (`clear`, `src/mechanics/ground-walk/ground-navigation.rules.ts`)
   lit une grille de couloirs calculée avec le champ de flux (une case dit si ses quatre voisines
-  sont libres) ; la séparation de la foule (`crowdSeparation`) range les voisins dans une grille
-  à clés numériques. Mêmes positions qu'avant, au bit près ; pas de salle de 4,4 ms à 2,3 ms
-  (vague 12, 4 joueurs, `scripts/measure-server.mjs`).
+  sont libres) ; la séparation de la foule (`crowdSeparation`) range les voisins dans un tableau
+  de cases contiguës et n'appelle la distance exacte que pour ceux qui sont presque à portée.
+  Mêmes positions qu'avant, au bit près ; pas de salle de 4,4 ms à 2,3 ms (vague 12,
+  4 joueurs, `scripts/measure-server.mjs`), et de 2,3 ms à 1,7 ms à 8 joueurs.
 - **File du purgatoire.** Elle grandit de plusieurs centaines d'âmes par vague. La liste des
   marcheurs d'un monde (`walkersOf`) est gardée tant qu'aucun n'arrive ni ne part, les lignes
   de la file ne passent pas par la copie de l'instantané, et la vue n'écrit que les lignes

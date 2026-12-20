@@ -17,35 +17,58 @@ interface CrowdEntry {
 export const groundRadius = (enemy: { size?: number; type: string }): number =>
   INSECT_SCALE * (enemy.size ?? 1) * enemySizeFactor(enemy.type) * 0.9;
 const CELL = 0.1;
-/** One number per grid cell: cells stay far inside ±32768 (the office is a few metres wide). */
-const cellKey = (cellX: number, cellZ: number): number => (cellX + 32768) * 65536 + cellZ + 32768;
+/** Past this many cells the crowd is spread too wide for one table: it gets a single cell. */
+const MAX_CELLS = 1 << 20;
 
 // Freeze neighbours for each substep: results do not depend on update order.
 export function crowdSeparation(
   entries: readonly Pick<CrowdEntry, 'walker' | 'enemy'>[],
 ): (walker: number, enemy: CrowdEnemy) => Vec2 {
-  // The neighbours, one column per field; each cell lists its neighbours in entry order.
-  const grid = new Map<number, number[]>();
+  // The neighbours, one column per field, in entry order.
   const ids: number[] = [],
     positionsX: number[] = [],
     positionsZ: number[] = [],
-    radii: number[] = [];
-  let maxRadius = 0;
+    radii: number[] = [],
+    cellsX: number[] = [],
+    cellsZ: number[] = [];
+  let maxRadius = 0,
+    firstX = Infinity,
+    firstZ = Infinity,
+    lastX = -Infinity,
+    lastZ = -Infinity;
   for (const { walker, enemy } of entries) {
     if (Walk.arrived.get(walker)) continue;
     const radius = groundRadius(enemy);
     maxRadius = Math.max(maxRadius, radius);
     const positionX = WalkPose.x.get(walker),
       positionZ = WalkPose.z.get(walker),
-      cell = cellKey(Math.floor(positionX / CELL), Math.floor(positionZ / CELL));
-    const neighbours = grid.get(cell);
-    if (neighbours) neighbours.push(ids.length);
-    else grid.set(cell, [ids.length]);
+      cellX = Math.floor(positionX / CELL),
+      cellZ = Math.floor(positionZ / CELL);
+    firstX = Math.min(firstX, cellX);
+    lastX = Math.max(lastX, cellX);
+    firstZ = Math.min(firstZ, cellZ);
+    lastZ = Math.max(lastZ, cellZ);
     ids.push(Walk.rosterIndex.get(walker));
     positionsX.push(positionX);
     positionsZ.push(positionZ);
     radii.push(radius);
+    cellsX.push(cellX);
+    cellsZ.push(cellZ);
   }
+  // A table over the cells the crowd covers: cell (x, z) lists `members` from `starts[cell]` up
+  // to `starts[cell + 1]`, in entry order. Reading a cell is two array reads, where a map would
+  // hash its key for each of the dozens of cells around every insect.
+  const spanZ = ids.length ? lastZ - firstZ + 1 : 0,
+    spanX = ids.length ? lastX - firstX + 1 : 0,
+    tabled = spanX * spanZ <= MAX_CELLS;
+  const cellOf = (index: number): number =>
+    tabled ? (cellsX[index] - firstX) * spanZ + (cellsZ[index] - firstZ) : 0;
+  const starts = new Int32Array((tabled ? spanX * spanZ : 1) + 1),
+    members = new Int32Array(ids.length);
+  for (let index = 0; index < ids.length; index++) starts[cellOf(index) + 1]++;
+  for (let cell = 1; cell < starts.length; cell++) starts[cell] += starts[cell - 1];
+  const filled = starts.slice(0, -1);
+  for (let index = 0; index < ids.length; index++) members[filled[cellOf(index)]++] = index;
   return (walker: number, enemy: CrowdEnemy): Vec2 => {
     const radius = groundRadius(enemy),
       range = Math.ceil(((radius + maxRadius) * 1.5) / CELL);
@@ -56,18 +79,25 @@ export function crowdSeparation(
       z = Math.floor(walkerZ / CELL);
     let separationX = 0,
       separationZ = 0;
-    for (let dx = -range; dx <= range; dx++)
-      for (let dz = -range; dz <= range; dz++) {
-        const neighbours = grid.get(cellKey(x + dx, z + dz));
-        if (!neighbours) continue;
-        for (let listIndex = 0; listIndex < neighbours.length; listIndex++) {
-          const other = neighbours[listIndex],
+    // The cells within range that the table holds, in the order of increasing x then z.
+    const fromX = tabled ? Math.max(x - range, firstX) : 0,
+      toX = tabled ? Math.min(x + range, lastX) : 0,
+      fromZ = tabled ? Math.max(z - range, firstZ) : 0,
+      toZ = tabled ? Math.min(z + range, lastZ) : 0;
+    for (let cellX = fromX; cellX <= toX; cellX++)
+      for (let cellZ = fromZ; cellZ <= toZ; cellZ++) {
+        const cell = tabled ? (cellX - firstX) * spanZ + (cellZ - firstZ) : 0;
+        for (let listIndex = starts[cell], end = starts[cell + 1]; listIndex < end; listIndex++) {
+          const other = members[listIndex],
             otherId = ids[other];
           if (otherId === rosterIndex) continue;
           let vx = walkerX - positionsX[other],
             vz = walkerZ - positionsZ[other];
-          const distance = Math.hypot(vx, vz),
-            space = (radius + radii[other]) * 1.5;
+          const space = (radius + radii[other]) * 1.5;
+          // Most neighbours of the cells around are clearly out of reach: they are told apart
+          // without the exact (and slow) distance, which decides only the close calls.
+          if (vx * vx + vz * vz > space * space * 1.001) continue;
+          const distance = Math.hypot(vx, vz);
           if (distance >= space) continue;
           if (distance < 1e-9) {
             // Antisymmetric tie-break for coincident spawns, without random state.

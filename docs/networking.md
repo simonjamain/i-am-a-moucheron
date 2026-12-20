@@ -86,9 +86,13 @@ descente d'engin attend sa réponse.
   la file ; le lecteur rend le même tableau pour une ligne inchangée, ce qui dit au jeu quelles
   âmes laisser telles quelles (`acceptPurgatory`).
 - **Roster** : un texte JSON par insecte de la vague ; une nouvelle vague le remplace, une
-  apparition ne fait qu'ajouter.
-- **Insectes au sol** : position, direction et arrivée, en colonnes. C'est le gros d'un patch
-  en vague (environ 5 Ko à la vague 12).
+  apparition ne fait qu'ajouter. Il ne voyage que là, pas parmi les fiches (300 Ko à la
+  vague 12, qui repartaient entiers à chaque apparition).
+- **Insectes au sol** : position (deux flottants), cap (un angle sur 16 bits, au dix-millième
+  de radian) et arrivée, en colonnes : 12 à 15 octets par insecte qui bouge. C'est le gros d'un
+  patch en vague (environ 5 Ko à la vague 12, à 20 patchs par seconde, alors que le navigateur
+  ne lit la vue que 10 fois par seconde : les envoyer un patch sur deux reste à faire, avec
+  leur propre horodatage).
 - **Dégâts** : chaque joueur reçoit les siens par un message `damage`, jamais les autres.
 
 Toute la vue est fiable : un patch peut dépasser la taille d'un datagramme, que WebTransport
