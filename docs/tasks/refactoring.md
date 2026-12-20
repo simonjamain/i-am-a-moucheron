@@ -14,8 +14,9 @@ travaillent de façon cadrée.
   l'utilisateur avant que le gel ne se lève.
 - Casser temporairement est permis ; garder deux façons de faire ne l'est pas : chaque PR
   supprime le code qu'elle remplace.
-- **Pas de mesure ni d'optimisation de performance pendant le chantier** : la structure bouge
-  encore. On mesure une fois la base en place, avant toute optimisation, jamais à l'aveugle.
+- **Jamais d'optimisation à l'aveugle** : la base en place, l'utilisateur a ouvert la mesure
+  et l'optimisation des performances. Chaque optimisation part d'un scénario de mesure
+  ([performances](../performance.md#mesurer)) et garde le comportement du jeu.
 - Un nouveau comportement (insectes en boids, physique des volants…) est une fonctionnalité :
   après le gel, sur la nouvelle base.
 - Un petit bug évident croisé en chemin peut se corriger dans la PR en cours, sans attendre la
@@ -68,8 +69,8 @@ travaillent de façon cadrée.
    des vagues lit la partie `wave` de chaque recette d'espèce, et la liste des insectes de
    débogage se déduit des recettes.
 
-Ensuite : mesurer sur une longue partie (durée d'image, pas du serveur, mémoire, entités,
-appels de dessin, taille des messages), puis optimiser.
+En cours : mesurer (durée d'image, pas du serveur, mémoire, entités, appels de dessin, taille
+des messages) et optimiser, scénarios et résultats dans [performances](../performance.md).
 
 ## Cible : mécaniques et éléments
 

@@ -5,7 +5,7 @@ calculé par le jeu.
 
 | Sujet                        | Où                                                                             | Calcul                                                                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Volumes de tir               | `insect-hitboxes.rules.ts` (`InsectHitboxes`)                                  | **Havok** : un collider sans corps par insecte vivant, replacé sur son modèle à chaque image.                         |
+| Volumes de tir               | `insect-hitboxes.rules.ts` (`InsectHitboxes`)                                  | **Havok** : un collider sans corps par insecte vivant, replacé sur son modèle quand un tir passe près de lui.         |
 | Cibles du ciel du purgatoire | `sky-targets.rules.ts` (`SkyTargets`)                                          | **Havok** : une sphère par âme d'insecte, Saint Pierre et le garde VIP, dans un monde `InsectHitboxes`.               |
 | Insectes volants             | `waves.rules.ts` (`swarmFrame`, `flockDisplacement`), `routes.rules.ts`        | Position en forme fermée depuis identifiant, route et heure du serveur : identique chez tous, sans état.              |
 | Tracé des routes             | `routes.rules.ts`, `route-navigation.rules.ts` (`blockedSegment`, `floorPath`) | Segments contre les **boîtes** (décor compris, sans ses triangles), A\* sur une grille de 16 cm pour la route au sol. |
@@ -17,15 +17,18 @@ calculé par le jeu.
 
 `InsectHitboxes` donne à chaque insecte vivant, volant ou au sol, une sphère (moucheron) ou une
 capsule le long du plus long rayon de l'ellipsoïde de l'espèce (autres espèces, tolérance
-comprise). Les volumes sont replacés à **chaque image**, que l'on tire ou non, pour que le coût
-ne dépende pas du tir ; un rayon (`nearest`) les interroge ensuite tous à la fois. Ils ne
-servent qu'aux tirs (et, dans le ciel du purgatoire, aux explosions par `within`) : aucune
-collision n'est simulée, ni entre insectes ni avec les joueurs. Le bouton « Volumes » les dessine
+comprise). Un rayon (`nearest`) ou une explosion (`within`) les interroge tous à la fois. Ils
+ne servent qu'aux tirs (et, dans le ciel du purgatoire, aux explosions) : aucune collision n'est
+simulée, ni entre insectes ni avec les joueurs. Le bouton « Volumes » les dessine
 ([affichage de la physique](physics-debug.md)).
 
-Coût (`npm run bench:collisions`, temps CPU du conteneur de développement) : replacement
-d'environ 0,8 ms par image pour 900 insectes et 2,6 ms pour 3 000 ; un rayon contre l'ensemble
-coûte 1,5 à 3 µs quelle que soit la nuée.
+Un volume ne bouge que si une question peut le toucher : `sync`, à chaque image, ne tient que
+la liste des insectes en jeu ; avant un rayon ou une explosion, seuls les volumes proches du
+trajet sont replacés sur leur modèle, là où l'insecte se trouve ou là où son collider était
+resté (`settle`). Une image sans tir ne déplace rien, et une rafale ne déplace que les insectes
+sur son chemin : replacer les 900 volumes d'une vague à chaque image coûtait environ 0,8 ms.
+`src/mechanics/insect-hits/insect-hitboxes.rules.test.mjs` vérifie qu'un tir rencontre les
+mêmes insectes qu'avec tous les volumes replacés.
 
 Les âmes du purgatoire n'ont pas de détection d'obstacles entre elles : toutes sont montrées, y
 compris au-delà du bord du nuage, et seul le joueur est arrêté par elles.

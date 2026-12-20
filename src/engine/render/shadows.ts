@@ -4,6 +4,8 @@ import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.
 import type { IShadowLight } from '@babylonjs/core/Lights/shadowLight.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 
 const casters = new WeakSet<AbstractMesh>();
 
@@ -49,12 +51,43 @@ export interface ShadowMapOptions {
   normalBias?: number;
   /** Softened edges: 'pcf' blurs over a few texels, 'hard' keeps one texel. */
   filter?: 'pcf' | 'hard';
+  /** A picture drawn once, of these meshes only (else the marked meshes, at every frame). */
+  drawnOnce?: ReadonlySet<AbstractMesh>;
+}
+
+/**
+ * Keeps `picture`'s list of meshes equal to the scene's marked meshes, and touches it only when
+ * they change. Babylon's own `renderListPredicate` empties and refills the list at every frame,
+ * and a list that grows from empty marks every material of the scene as changed: each of them
+ * then worked out its shader's variant again, at every frame.
+ */
+function followCasters(scene: Scene, picture: RenderTargetTexture): void {
+  const drawn: AbstractMesh[] = [];
+  picture.renderList = drawn;
+  const follow = scene.onBeforeRenderObservable.add(() => {
+    const meshes = scene.meshes;
+    let count = 0,
+      same = true;
+    for (let meshIndex = 0; meshIndex < meshes.length && same; meshIndex++)
+      if (casters.has(meshes[meshIndex])) same = drawn[count++] === meshes[meshIndex];
+    if (same && count === drawn.length) return;
+    // Emptied without a call Babylon watches; the first `push` tells it the list changed.
+    drawn.length = 0;
+    for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++)
+      if (casters.has(meshes[meshIndex])) drawn.push(meshes[meshIndex]);
+  });
+  picture.onDisposeObservable.add(() => scene.onBeforeRenderObservable.remove(follow));
 }
 
 /** The shadow map of `light`, drawing the marked meshes. */
 export function shadowMap(light: IShadowLight, options: ShadowMapOptions): ShadowGenerator {
   const generator = new ShadowGenerator(options.size, light);
-  generator.getShadowMap()!.renderListPredicate = castsShadow;
+  const picture = generator.getShadowMap()!;
+  const drawnOnce = options.drawnOnce;
+  if (drawnOnce) {
+    picture.renderListPredicate = (mesh) => drawnOnce.has(mesh);
+    picture.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+  } else followCasters(light.getScene(), picture);
   generator.bias = options.bias ?? 0.00005;
   generator.normalBias = options.normalBias ?? 0;
   if (options.filter !== 'hard') {

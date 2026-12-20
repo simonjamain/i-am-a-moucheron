@@ -98,13 +98,47 @@ interface Hitbox {
   /** The size the collider was last given (physics metres). */
   size: number;
   enabled: boolean;
+  /** Where its collider stands since it was last moved: a sphere that holds it (world metres). */
+  placedX: number;
+  placedY: number;
+  placedZ: number;
+  placedReach: number;
+}
+
+/** Margin of the spheres that decide which volumes a query may touch. */
+const REACH_MARGIN = 1.02;
+
+/** Whether the segment from `origin` along the unit vector `unit`, `length` long, comes within `reach` of a point. */
+function segmentNear(
+  originX: number,
+  originY: number,
+  originZ: number,
+  unitX: number,
+  unitY: number,
+  unitZ: number,
+  length: number,
+  pointX: number,
+  pointY: number,
+  pointZ: number,
+  reach: number,
+): boolean {
+  const toX = pointX - originX,
+    toY = pointY - originY,
+    toZ = pointZ - originZ;
+  const along = Math.min(length, Math.max(0, toX * unitX + toY * unitY + toZ * unitZ));
+  const offX = toX - unitX * along,
+    offY = toY - unitY * along,
+    offZ = toZ - unitZ * along;
+  return offX * offX + offY * offY + offZ * offZ <= reach * reach;
 }
 
 /**
  * Hit volumes of the living insects in a rigid world (rigid-world.ts): a sphere for a midge, a
- * capsule for the other species, moved to their models every frame. Only shots look at them (no
- * collision, no insect against insect, the world never steps): each volume is a fixed collider
- * moved by hand.
+ * capsule for the other species. Only shots look at them (no collision, no insect against
+ * insect, the world never steps): each volume is a fixed collider moved by hand.
+ *
+ * A volume moves only when a query may touch it: a frame without a shot moves none, and a shot
+ * moves the few that stand near its path, where they are now or where their collider was left.
  */
 export class InsectHitboxes {
   private world: RigidWorld;
@@ -117,6 +151,14 @@ export class InsectHitboxes {
   private worldPosition = new Vector3();
   private worldScale = new Vector3();
   private worldCentre = new Vector3();
+  /** The volumes in play since the last `sync`, and whether each stands where its model is. */
+  private live: Hitbox[] = [];
+  private placed: boolean[] = [];
+  /** Where each volume in play should stand: the sphere that holds it (world metres). */
+  private centres: number[] = [];
+  private reaches: number[] = [];
+  /** Whether `centres` and `reaches` were read from the models since the last `sync`. */
+  private located = false;
 
   constructor(havok: Havok) {
     this.world = new RigidWorld(havok, { x: 0, y: 0, z: 0 });
@@ -140,6 +182,8 @@ export class InsectHitboxes {
    */
   sync(insects: InsectEntries, excluded: ReadonlySet<InsectId> | null = null): void {
     const seen = new Set<InsectId>();
+    this.live.length = 0;
+    this.located = false;
     for (const [id, model] of insects) {
       seen.add(id);
       let box = this.boxes.get(id);
@@ -158,9 +202,50 @@ export class InsectHitboxes {
         box.collider.setEnabled(live);
         box.enabled = live;
       }
-      if (live) this.place(box);
+      if (live) this.live.push(box);
     }
     for (const [id, box] of this.boxes) if (!seen.has(id)) this.drop(id, box);
+  }
+
+  /** Reads from the models where each volume in play should stand (once per `sync`). */
+  private locate(): void {
+    if (this.located) return;
+    this.located = true;
+    const { live, centres, reaches, placed } = this;
+    for (let liveIndex = 0; liveIndex < live.length; liveIndex++) {
+      const box = live[liveIndex];
+      const sizeFactor = this.readPose(box);
+      centres[liveIndex * 3] = this.worldCentre.x;
+      centres[liveIndex * 3 + 1] = this.worldCentre.y;
+      centres[liveIndex * 3 + 2] = this.worldCentre.z;
+      reaches[liveIndex] = (box.shape.radius + box.shape.halfHeight) * sizeFactor * REACH_MARGIN;
+      placed[liveIndex] = false;
+    }
+  }
+
+  /**
+   * Moves onto their models the volumes a query may touch: those for which `near(x, y, z, reach)`
+   * holds, either where they should stand or where their collider was left.
+   */
+  private settle(near: (x: number, y: number, z: number, reach: number) => boolean): void {
+    this.locate();
+    const { live, centres, reaches, placed } = this;
+    for (let liveIndex = 0; liveIndex < live.length; liveIndex++) {
+      if (placed[liveIndex]) continue;
+      const box = live[liveIndex];
+      if (
+        near(
+          centres[liveIndex * 3],
+          centres[liveIndex * 3 + 1],
+          centres[liveIndex * 3 + 2],
+          reaches[liveIndex],
+        ) ||
+        near(box.placedX, box.placedY, box.placedZ, box.placedReach)
+      ) {
+        this.place(box);
+        placed[liveIndex] = true;
+      }
+    }
   }
 
   /** First insect met by a ray within `maxDistance` (direction need not be a unit vector). */
@@ -173,6 +258,21 @@ export class InsectHitboxes {
     const length = direction.length();
     if (!(length > 1e-6) || !Number.isFinite(length) || !Number.isFinite(maxDistance)) return null;
     const unit = { x: direction.x / length, y: direction.y / length, z: direction.z / length };
+    this.settle((x, y, z, reach) =>
+      segmentNear(
+        origin.x,
+        origin.y,
+        origin.z,
+        unit.x,
+        unit.y,
+        unit.z,
+        maxDistance,
+        x,
+        y,
+        z,
+        reach,
+      ),
+    );
     const hit = this.world.castRay(
       { x: toPhysics(origin.x), y: toPhysics(origin.y), z: toPhysics(origin.z) },
       unit,
@@ -197,6 +297,7 @@ export class InsectHitboxes {
 
   /** The first insect whose volume lies within `padding` of a point (an aircraft's nose), or null. */
   contact(point: Vector3, padding = 0): InsectId | null {
+    this.settleAround(point, padding);
     const [found] = this.world.overlaps(
       { kind: 'sphere', radius: Math.max(1e-6, toPhysics(padding)) },
       { x: toPhysics(point.x), y: toPhysics(point.y), z: toPhysics(point.z) },
@@ -207,6 +308,7 @@ export class InsectHitboxes {
   /** Every insect whose volume lies within `radius` of a point, with its distance to the surface. */
   within(point: Vector3, radius: number): { id: InsectId; distance: number }[] {
     const found: { id: InsectId; distance: number }[] = [];
+    this.settleAround(point, radius);
     const at = { x: toPhysics(point.x), y: toPhysics(point.y), z: toPhysics(point.z) };
     const reach = Math.max(1e-6, toPhysics(radius));
     for (const collider of this.world.overlaps({ kind: 'sphere', radius: reach }, at, IDENTITY)) {
@@ -220,6 +322,7 @@ export class InsectHitboxes {
 
   /** The volumes' edges, for the "Volumes" view (physics metres, see physics-debug.ts). */
   debugDraw(sink: DebugSink): void {
+    this.settle(() => true);
     for (const box of this.boxes.values())
       if (box.enabled)
         box.collider.body.edges((from, to) =>
@@ -227,7 +330,16 @@ export class InsectHitboxes {
         );
   }
 
+  /** Moves onto their models the volumes that may lie within `radius` of a point. */
+  private settleAround(point: Vector3, radius: number): void {
+    this.settle((x, y, z, reach) => {
+      const span = Math.max(0, radius) + reach;
+      return (x - point.x) ** 2 + (y - point.y) ** 2 + (z - point.z) ** 2 <= span * span;
+    });
+  }
+
   dispose(): void {
+    this.live.length = 0;
     this.boxes.clear();
     this.ids.clear();
     this.world.free();
@@ -241,7 +353,20 @@ export class InsectHitboxes {
           ? { kind: 'capsule', halfHeight: 1e-3, radius: 1e-3 }
           : { kind: 'sphere', radius: 1e-3 },
     });
-    return { model, shape, collider, size: 0, enabled: true };
+    const box: Hitbox = {
+      model,
+      shape,
+      collider,
+      size: 0,
+      enabled: true,
+      placedX: 0,
+      placedY: 0,
+      placedZ: 0,
+      placedReach: 0,
+    };
+    // A new collider stands at the world's origin: it joins its model at once.
+    this.place(box);
+    return box;
   }
 
   private drop(id: InsectId, box: Hitbox): void {
@@ -250,8 +375,12 @@ export class InsectHitboxes {
     this.boxes.delete(id);
   }
 
-  private place(box: Hitbox): void {
-    const { model, shape, collider } = box;
+  /**
+   * Reads the model's pose in the world into `worldRotation` and `worldCentre` (the shape's
+   * centre); answers the factor from the shape's sizes (model units) to world metres.
+   */
+  private readPose(box: Hitbox): number {
+    const { model, shape } = box;
     if (!model.parent) {
       this.worldPosition.copyFrom(model.position);
       this.worldRotation.copyFrom(orientationOf(model));
@@ -266,7 +395,17 @@ export class InsectHitboxes {
       Math.abs(this.worldScale.z),
     );
     const tolerance = (model.metadata as InsectHitData | null)?.hitTolerance || 1;
-    const sizeFactor = scale * tolerance;
+    // The shape's centre is in model units, turned by the model.
+    this.worldCentre.set(shape.centre[0], shape.centre[1], shape.centre[2]).scaleInPlace(scale);
+    this.worldCentre
+      .applyRotationQuaternionInPlace(this.worldRotation)
+      .addInPlace(this.worldPosition);
+    return scale * tolerance;
+  }
+
+  private place(box: Hitbox): void {
+    const { shape, collider } = box;
+    const sizeFactor = this.readPose(box);
     // Size, only when the model or its tolerance changed.
     const radius = toPhysics(shape.radius * sizeFactor);
     if (radius !== box.size) {
@@ -277,16 +416,16 @@ export class InsectHitboxes {
           : { kind: 'sphere', radius },
       );
     }
-    // The shape's centre is in model units, turned by the model; the capsule then turns onto its axis.
-    this.worldCentre.set(shape.centre[0], shape.centre[1], shape.centre[2]).scaleInPlace(scale);
-    this.worldCentre
-      .applyRotationQuaternionInPlace(this.worldRotation)
-      .addInPlace(this.worldPosition);
+    box.placedX = this.worldCentre.x;
+    box.placedY = this.worldCentre.y;
+    box.placedZ = this.worldCentre.z;
+    box.placedReach = (shape.radius + shape.halfHeight) * sizeFactor * REACH_MARGIN;
     const position = this.position;
     position.x = toPhysics(this.worldCentre.x);
     position.y = toPhysics(this.worldCentre.y);
     position.z = toPhysics(this.worldCentre.z);
     const rotation = this.rotation;
+    // The capsule turns onto its axis.
     if (shape.halfHeight > 0) {
       this.worldRotation.multiplyInPlace(this.axes[shape.axis]);
       rotation.x = this.worldRotation.x;

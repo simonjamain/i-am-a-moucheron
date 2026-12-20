@@ -13,32 +13,38 @@ interface CrowdEntry {
   enemy: CrowdEnemy;
   availableAt: number;
 }
-interface Neighbour {
-  id: number;
-  p: number[];
-  radius: number;
-}
-
 // Soft personal space in room metres, distinct from projectile hit volumes.
 export const groundRadius = (enemy: { size?: number; type: string }): number =>
   INSECT_SCALE * (enemy.size ?? 1) * enemySizeFactor(enemy.type) * 0.9;
 const CELL = 0.1;
-const key = (x: number, z: number): string => x + ':' + z;
+/** One number per grid cell: cells stay far inside ±32768 (the office is a few metres wide). */
+const cellKey = (cellX: number, cellZ: number): number => (cellX + 32768) * 65536 + cellZ + 32768;
 
 // Freeze neighbours for each substep: results do not depend on update order.
 export function crowdSeparation(
   entries: readonly Pick<CrowdEntry, 'walker' | 'enemy'>[],
 ): (walker: number, enemy: CrowdEnemy) => Vec2 {
-  const grid = new Map<string, Neighbour[]>();
+  // The neighbours, one column per field; each cell lists its neighbours in entry order.
+  const grid = new Map<number, number[]>();
+  const ids: number[] = [],
+    positionsX: number[] = [],
+    positionsZ: number[] = [],
+    radii: number[] = [];
   let maxRadius = 0;
   for (const { walker, enemy } of entries) {
     if (Walk.arrived.get(walker)) continue;
     const radius = groundRadius(enemy);
     maxRadius = Math.max(maxRadius, radius);
-    const position = [WalkPose.x.get(walker), WalkPose.z.get(walker)],
-      cell = key(Math.floor(position[0] / CELL), Math.floor(position[1] / CELL));
-    if (!grid.has(cell)) grid.set(cell, []);
-    grid.get(cell)!.push({ id: Walk.rosterIndex.get(walker), p: position, radius });
+    const positionX = WalkPose.x.get(walker),
+      positionZ = WalkPose.z.get(walker),
+      cell = cellKey(Math.floor(positionX / CELL), Math.floor(positionZ / CELL));
+    const neighbours = grid.get(cell);
+    if (neighbours) neighbours.push(ids.length);
+    else grid.set(cell, [ids.length]);
+    ids.push(Walk.rosterIndex.get(walker));
+    positionsX.push(positionX);
+    positionsZ.push(positionZ);
+    radii.push(radius);
   }
   return (walker: number, enemy: CrowdEnemy): Vec2 => {
     const radius = groundRadius(enemy),
@@ -51,18 +57,22 @@ export function crowdSeparation(
     let separationX = 0,
       separationZ = 0;
     for (let dx = -range; dx <= range; dx++)
-      for (let dz = -range; dz <= range; dz++)
-        for (const other of grid.get(key(x + dx, z + dz)) || []) {
-          if (other.id === rosterIndex) continue;
-          let vx = walkerX - other.p[0],
-            vz = walkerZ - other.p[1];
+      for (let dz = -range; dz <= range; dz++) {
+        const neighbours = grid.get(cellKey(x + dx, z + dz));
+        if (!neighbours) continue;
+        for (let listIndex = 0; listIndex < neighbours.length; listIndex++) {
+          const other = neighbours[listIndex],
+            otherId = ids[other];
+          if (otherId === rosterIndex) continue;
+          let vx = walkerX - positionsX[other],
+            vz = walkerZ - positionsZ[other];
           const distance = Math.hypot(vx, vz),
-            space = (radius + other.radius) * 1.5;
+            space = (radius + radii[other]) * 1.5;
           if (distance >= space) continue;
           if (distance < 1e-9) {
             // Antisymmetric tie-break for coincident spawns, without random state.
             const own = String(rosterIndex),
-              theirs = String(other.id);
+              theirs = String(otherId);
             const pair = own < theirs ? own + ':' + theirs : theirs + ':' + own;
             let hash = 2166136261;
             for (const ch of pair) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
@@ -78,6 +88,7 @@ export function crowdSeparation(
           separationX += vx * strength;
           separationZ += vz * strength;
         }
+      }
     const length = Math.max(1, Math.hypot(separationX, separationZ));
     return [separationX / length, separationZ / length];
   };

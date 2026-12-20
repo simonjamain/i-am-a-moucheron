@@ -201,18 +201,45 @@ export function buildGroundFlow({
   // The preview and the server both chain these waypoints, so the drawn path is
   // exactly the one walked while the map does not change.
   const sample = cellSize / 4;
+  // Conservative corridor: the 2×2 cells nearest to a sample must be free, keeping roughly half
+  // a cell of extra margin from furniture and walls. `corridorBlocked[index(x, z)]` says whether
+  // any of the four cells (x, z) to (x + 1, z + 1) is blocked or outside the grid.
+  const cellBlocked = (x: number, z: number): boolean =>
+    !inside(x, z) || blocked[index(x, z)] === 1;
+  const corridorBlocked = new Uint8Array(width * height);
+  for (let z = 0; z < height; z++)
+    for (let x = 0; x < width; x++)
+      if (
+        cellBlocked(x, z) ||
+        cellBlocked(x + 1, z) ||
+        cellBlocked(x, z + 1) ||
+        cellBlocked(x + 1, z + 1)
+      )
+        corridorBlocked[index(x, z)] = 1;
   function clear(from: GroundPoint, to: GroundPoint): boolean {
-    const distance = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const fromX = from[0],
+      fromZ = from[1],
+      spanX = to[0] - fromX,
+      spanZ = to[1] - fromZ;
+    const distance = Math.hypot(spanX, spanZ);
     const steps = Math.max(1, Math.ceil(distance / sample));
     for (let stepIndex = 0; stepIndex <= steps; stepIndex++) {
       const fraction = stepIndex / steps;
-      // Conservative corridor: the 2×2 cells nearest to the sample must be free,
-      // keeping roughly half a cell of extra margin from furniture and walls.
-      const fx = (from[0] + (to[0] - from[0]) * fraction - minX) / cellSize - 0.5,
-        fz = (from[1] + (to[1] - from[1]) * fraction - minZ) / cellSize - 0.5;
-      for (const x of [Math.floor(fx), Math.ceil(fx)])
-        for (const z of [Math.floor(fz), Math.ceil(fz)])
-          if (!inside(x, z) || blocked[index(x, z)]) return false;
+      const fx = (fromX + spanX * fraction - minX) / cellSize - 0.5,
+        fz = (fromZ + spanZ * fraction - minZ) / cellSize - 0.5;
+      const x = Math.floor(fx),
+        z = Math.floor(fz);
+      if (fx !== x && fz !== z) {
+        // The usual sample, strictly between cell centres: its four cells in one read.
+        if (x < 0 || z < 0 || x >= width || z >= height || corridorBlocked[z * width + x])
+          return false;
+      } else {
+        // A sample aligned with a row or a column of centres touches one or two cells only.
+        const lastX = Math.ceil(fx),
+          lastZ = Math.ceil(fz);
+        for (let cellX = x; cellX <= lastX; cellX++)
+          for (let cellZ = z; cellZ <= lastZ; cellZ++) if (cellBlocked(cellX, cellZ)) return false;
+      }
     }
     return true;
   }

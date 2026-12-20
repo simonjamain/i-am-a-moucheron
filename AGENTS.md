@@ -10,7 +10,8 @@ retour de joueur est risqué. Le chantier pose une base propre et définitive : 
 prochaine étape dans [la note du chantier](docs/tasks/refactoring.md). Toute contribution sert
 ce chantier. Casser temporairement est acceptable ; laisser deux façons de faire la même chose
 ne l'est pas : chaque PR supprime l'ancien code qu'elle remplace. L'utilisateur décide de la
-fin du gel ; on ne mesure ni n'optimise les performances avant.
+fin du gel. Il a ouvert la mesure et l'optimisation des performances : une optimisation part
+d'une mesure et garde le comportement du jeu ([performances](docs/performance.md#mesurer)).
 
 ## Consignes de l'utilisateur
 
