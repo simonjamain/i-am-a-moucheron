@@ -8,6 +8,9 @@ import { createGameServer } from '../src/app/server/index.js';
 import { loadServerPhysics } from '../src/world/office/server/office.physics.ts';
 import { addSoul } from '../src/mechanics/purgatory-queue/server/souls.entities.ts';
 import { roomPlayers } from '../src/mechanics/player/server/room-players.entities.ts';
+import { roomVehicles } from '../src/mechanics/vehicle/server/room-vehicles.entities.ts';
+import { seatsOf } from '../src/mechanics/seating/seat-posts.rules.ts';
+import { Seating } from '../src/mechanics/seating/seating.components.ts';
 import { ENEMY_TYPES } from '../src/mechanics/waves/waves.rules.ts';
 
 const require = createRequire(import.meta.url);
@@ -27,6 +30,10 @@ const TOP = Number(process.env.TOP || 45);
 const KILLS = Number(process.env.KILLS || 0);
 // Souls waiting in the purgatory's queue, seen by the player from inside it.
 const SOULS = Number(process.env.SOULS || 0);
+// The player flies an aircraft and fires, instead of standing at the base.
+const PILOT = !!process.env.PILOT;
+// A WebGL call (createBuffer, createTexture…) whose call stacks are printed, most frequent first.
+const TRACE = process.env.TRACE || '';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 await loadServerPhysics();
@@ -39,8 +46,9 @@ try {
   page.on('pageerror', (error) => console.error('page error:', error.message));
   // What is measured is the main thread: draw calls reach no rasteriser (software WebGL would
   // spend the whole frame there), and each animation frame's callback is timed.
-  await page.addInitScript(() => {
+  await page.addInitScript((traced) => {
     const gl = WebGL2RenderingContext.prototype;
+    window.__stacks = {};
     for (const draw of [
       'drawElements',
       'drawArrays',
@@ -67,6 +75,11 @@ try {
       window.__gpu[call] = 0;
       gl[call] = function (...args) {
         window.__gpu[call]++;
+        if (call === traced && window.__tracing) {
+          Error.stackTraceLimit = 40;
+          const stack = new Error().stack.split('\n').slice(2, 24).join('\n');
+          window.__stacks[stack] = (window.__stacks[stack] || 0) + 1;
+        }
         return original.apply(this, args);
       };
     }
@@ -77,7 +90,7 @@ try {
         callback(now);
         window.__frameMs.push(performance.now() - started);
       });
-  });
+  }, TRACE);
   await page.goto(url);
   await page.locator('#loading').waitFor({ state: 'detached', timeout: 180000 });
   await page.fill('#name', 'Mesure');
@@ -97,6 +110,17 @@ try {
     const [player] = roomPlayers(room.world);
     app.game.toPurgatory(room, player, { x: 0, z: 0 });
     console.log('souls', SOULS, 'in the queue, the player in the purgatory');
+  }
+  // PILOT: the player flies the room's first aircraft, full throttle, firing straight ahead.
+  if (PILOT) {
+    const [player] = roomPlayers(room.world);
+    const [aircraft] = roomVehicles(room.world);
+    app.game.assign(room, player, aircraft, seatsOf(Seating.get(aircraft.entity))[0]);
+    await sleep(1500);
+    await page.mouse.move(640, 360);
+    await page.mouse.down();
+    await page.keyboard.down('KeyZ');
+    console.log('the player pilots a', aircraft.type);
   }
   let killed = 0;
   const killer = setInterval(() => {
@@ -124,7 +148,9 @@ try {
   const session = await page.context().newCDPSession(page);
   await session.send('Profiler.enable');
   await session.send('Profiler.setSamplingInterval', { interval: 200 });
-  await page.evaluate(() => ((window.__frameMs.length = 0), (window.__draws = 0)));
+  await page.evaluate(
+    () => ((window.__frameMs.length = 0), (window.__draws = 0), (window.__tracing = true)),
+  );
   const gpuBefore = await page.evaluate(() => ({ ...window.__gpu }));
   await session.send('Profiler.start');
   await sleep(SECONDS * 1000);
@@ -151,6 +177,11 @@ try {
       .map((call) => call + ' +' + (gpuAfter[call] - gpuBefore[call]))
       .join(', '),
   );
+  if (TRACE)
+    for (const [stack, count] of Object.entries(await page.evaluate(() => window.__stacks))
+      .sort((first, second) => second[1] - first[1])
+      .slice(0, 4))
+      console.log(`${TRACE} x${count}\n${stack}`);
   console.log('server advance :', stats(advances));
   console.log('server snapshot:', stats(snapshots));
   if (KILLS) console.log('insects killed :', killed);

@@ -14,6 +14,9 @@ import { group, worldPosition } from '../../../engine/render/scene-nodes.ts';
 interface Particle {
   mesh: Mesh;
   velocity: Vector3;
+  /** Where it starts and how fast it leaves, for the effect's next use. */
+  from: Vector3;
+  launch: Vector3;
 }
 interface MuzzleEffect {
   kind: 'muzzle';
@@ -45,19 +48,33 @@ const octahedron = (name: string, scene: Scene, radius: number): Mesh =>
 const icosahedron = (name: string, scene: Scene, radius: number): Mesh =>
   CreateIcoSphere(name, { radius, subdivisions: 2, flat: false }, scene);
 
+/** Effects kept ready for the next shot or blast instead of being built again. */
+const SPARE_MUZZLES = 40,
+  SPARE_BLASTS = 6;
+const MUZZLE_OPACITY = 0.95,
+  SMOKE_OPACITY = 0.85,
+  METAL_OPACITY = 0.9;
+
+/**
+ * Muzzle flashes and shell blasts. A machine gun shows a flash per round and a blast is thirty
+ * meshes: an effect that ends is kept, with its meshes and materials, and shown again for the
+ * next one (a blast for the next blast of the same radius).
+ */
 export class CombatEffects {
   scene: Scene;
   items: Effect[];
+  private spareMuzzles: MuzzleEffect[] = [];
+  private spareBlasts = new Map<number, BlastEffect[]>();
   constructor(scene: Scene) {
     this.scene = scene;
     this.items = [];
   }
-  muzzle(position: Vector3, direction: Vector3, anchor: TransformNode | null = null): void {
+  private makeMuzzle(): MuzzleEffect {
     const scene = this.scene,
       root = group('muzzle', scene),
       material = unlitMaterial(scene, 'muzzle', {
         color: '#fff1a5',
-        opacity: 0.95,
+        opacity: MUZZLE_OPACITY,
         depthWrite: false,
       });
     const burst = octahedron('muzzle-burst', scene, MAP.metres(0.3));
@@ -77,18 +94,26 @@ export class CombatEffects {
     flame.rotation.x = -Math.PI / 2;
     flame.position.z = -MAP.metres(0.3);
     flame.parent = root;
-    root.position.copyFrom(position);
     root.rotationQuaternion = new Quaternion();
-    Quaternion.FromUnitVectorsToRef(FORWARD, direction, root.rotationQuaternion);
-    const effect: MuzzleEffect = {
+    return {
       group: root,
       material,
-      anchor,
-      direction: direction.clone(),
+      anchor: null,
+      direction: new Vector3(),
       age: 0,
       life: 0.07,
       kind: 'muzzle',
     };
+  }
+  muzzle(position: Vector3, direction: Vector3, anchor: TransformNode | null = null): void {
+    const effect = this.spareMuzzles.pop() ?? this.makeMuzzle();
+    effect.group.setEnabled(true);
+    effect.material.alpha = MUZZLE_OPACITY;
+    effect.group.position.copyFrom(position);
+    Quaternion.FromUnitVectorsToRef(FORWARD, direction, effect.group.rotationQuaternion!);
+    effect.anchor = anchor;
+    effect.direction.copyFrom(direction);
+    effect.age = 0;
     this.items.push(effect);
     this.followMuzzle(effect);
     this.trim();
@@ -100,7 +125,7 @@ export class CombatEffects {
     // gunner's barrel node is not always oriented like its aim.
     Quaternion.FromUnitVectorsToRef(FORWARD, effect.direction, effect.group.rotationQuaternion!);
   }
-  blast(position: Vector3, radius = MAP.metres(FLAK.radius)): void {
+  private makeBlast(radius: number): BlastEffect {
     const scene = this.scene,
       root = group('blast', scene),
       flash = unlitMaterial(scene, 'blast-flash', {
@@ -111,7 +136,7 @@ export class CombatEffects {
       material = litMaterial(scene, 'blast-smoke', {
         color: '#20251f',
         roughness: 1,
-        opacity: 0.85,
+        opacity: SMOKE_OPACITY,
         depthWrite: false,
       });
     const core = icosahedron('blast-core', scene, radius * 0.3);
@@ -128,27 +153,27 @@ export class CombatEffects {
       const puff = icosahedron('blast-puff', scene, radius * (0.24 + (puffIndex % 3) * 0.06));
       puff.material = material;
       puff.parent = root;
-      puff.position.copyFrom(velocity).scaleInPlace(radius * 0.15);
-      smoke.push({ mesh: puff, velocity: velocity.scaleInPlace(radius * 0.28) });
+      const from = velocity.scale(radius * 0.15),
+        launch = velocity.scale(radius * 0.28);
+      smoke.push({ mesh: puff, velocity: launch.clone(), from, launch });
     }
     const shards: Particle[] = [],
       metal = unlitMaterial(scene, 'blast-metal', {
         color: '#414437',
-        opacity: 0.9,
+        opacity: METAL_OPACITY,
         depthWrite: false,
       });
     for (let shardIndex = 0; shardIndex < 20; shardIndex++) {
       const heading = shardIndex * 2.39996,
-        velocity = new Vector3(Math.cos(heading), Math.sin(shardIndex * 1.37), Math.sin(heading))
+        launch = new Vector3(Math.cos(heading), Math.sin(shardIndex * 1.37), Math.sin(heading))
           .normalize()
           .scaleInPlace(radius * (1.5 + (shardIndex % 4) * 0.3)),
         mesh = octahedron('blast-shard', scene, radius * 0.025);
       mesh.material = metal;
       mesh.parent = root;
-      shards.push({ mesh, velocity });
+      shards.push({ mesh, velocity: launch.clone(), from: Vector3.Zero(), launch });
     }
-    root.position.copyFrom(position);
-    this.items.push({
+    return {
       group: root,
       material,
       core,
@@ -160,20 +185,49 @@ export class CombatEffects {
       life: 4.8,
       kind: 'blast',
       radius,
-    });
+    };
+  }
+  blast(position: Vector3, radius = MAP.metres(FLAK.radius)): void {
+    const effect = this.spareBlasts.get(radius)?.pop() ?? this.makeBlast(radius);
+    // As a new blast stands before its first update.
+    effect.group.setEnabled(true);
+    effect.age = 0;
+    effect.flash.alpha = 1;
+    effect.material.alpha = SMOKE_OPACITY;
+    effect.metal.alpha = METAL_OPACITY;
+    effect.core.setEnabled(true);
+    effect.core.scaling.setAll(1);
+    for (const particle of [...effect.smoke, ...effect.shards]) {
+      particle.mesh.position.copyFrom(particle.from);
+      particle.mesh.scaling.setAll(1);
+      particle.mesh.rotation.x = 0;
+      particle.velocity.copyFrom(particle.launch);
+    }
+    effect.group.position.copyFrom(position);
+    this.items.push(effect);
     this.trim();
   }
   trim(): void {
     while (this.items.length > 40) this.remove(this.items[0]);
   }
+  /** The effect leaves the scene; it is kept for the next one while there is room. */
   remove(effect: Effect): void {
+    this.items.splice(this.items.indexOf(effect), 1);
+    effect.group.setEnabled(false);
+    if (effect.kind === 'muzzle') {
+      effect.anchor = null;
+      if (this.spareMuzzles.length < SPARE_MUZZLES) return void this.spareMuzzles.push(effect);
+    } else {
+      let spares = this.spareBlasts.get(effect.radius);
+      if (!spares) this.spareBlasts.set(effect.radius, (spares = []));
+      if (spares.length < SPARE_BLASTS) return void spares.push(effect);
+    }
     effect.group.dispose(false, false);
     effect.material.dispose();
     if (effect.kind === 'blast') {
       effect.flash.dispose();
       effect.metal.dispose();
     }
-    this.items.splice(this.items.indexOf(effect), 1);
   }
   update(deltaSeconds: number): void {
     for (const effect of [...this.items]) {

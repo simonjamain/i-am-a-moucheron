@@ -27,6 +27,9 @@ la liste des insectes en jeu ; avant un rayon ou une explosion, seuls les volume
 trajet sont replacés sur leur modèle, là où l'insecte se trouve ou là où son collider était
 resté (`settle`). Une image sans tir ne déplace rien, et une rafale ne déplace que les insectes
 sur son chemin : replacer les 900 volumes d'une vague à chaque image coûtait environ 0,8 ms.
+Les volumes sont rangés une fois par image dans une grille (`locate`), par l'endroit où ils
+doivent être et par celui où leur collider est resté : un tir ne regarde que les cases qu'il
+traverse, au lieu de comparer chaque balle en vol à chaque insecte.
 `src/mechanics/insect-hits/insect-hitboxes.rules.test.mjs` vérifie qu'un tir rencontre les
 mêmes insectes qu'avec tous les volumes replacés.
 

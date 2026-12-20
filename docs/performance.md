@@ -54,7 +54,13 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
 - **Volumes de tir des insectes** : `InsectHitboxes` tient un collider Havok par insecte
   vivant et ne replace que ceux qu'un tir peut toucher : rien sans tir, quelques-uns par
   rafale, puis un rayon de quelques µs quelle que soit la nuée
-  ([insectes et physique](insects-physics.md)).
+  ([insectes et physique](insects-physics.md)). Une grille dit à chaque balle quels volumes
+  sont sur son trajet : en vol, à la mitrailleuse dans une vague 12, le test des tirs passe de
+  1,0 à 0,4 ms par image.
+- **Flammes de bouche et explosions** (`CombatEffects`) : un effet terminé ressert au suivant
+  avec ses maillages et ses matériaux. Chaque balle créait deux maillages, leurs tampons et un
+  matériau (70 tampons GPU par seconde à la mitrailleuse), chaque explosion 32 maillages.
+  En vol et en tir, l'image passe de 5,5 à 4,1 ms.
 - **Cibles solides** : `solidTarget` / `nearestSolidHit` préparent une fois par
   image, à la demande de `stepProjectiles`, les matrices, maillages solides et
   la boîte monde (agrandie de 30 % pour la pose animée) de chaque véhicule et
@@ -149,7 +155,8 @@ Une optimisation part d'une mesure et se vérifie par la même, avant et après 
   de dessin n'atteignent pas le rastériseur (WebGL logiciel y passerait toute l'image) : ce
   scénario mesure le JavaScript du jeu et de Babylon, pas le GPU. `KILLS` tue ce nombre
   d'insectes par seconde côté serveur (cadavres, file du purgatoire) ; `SOULS` met ce nombre
-  d'âmes dans la file et le joueur au purgatoire. Les compteurs « GPU
+  d'âmes dans la file et le joueur au purgatoire ; `PILOT=1` fait voler et tirer le joueur ;
+  `TRACE=createBuffer` (ou un autre appel WebGL compté) affiche qui crée ces objets. Les compteurs « GPU
   objects » (tampons, textures, programmes créés et supprimés pendant la mesure) révèlent une
   fuite ou une ressource recréée à chaque image.
 
