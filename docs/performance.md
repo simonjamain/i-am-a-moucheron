@@ -60,6 +60,15 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
   la boîte monde (agrandie de 30 % pour la pose animée) de chaque véhicule et
   pilote ; une boîte que le segment n'atteint pas évite tout test de triangle.
   `Raycaster` et vecteurs de travail sont partagés.
+- **Cadavres d'insectes** : le modèle d'un insecte abattu ressert au suivant de son espèce
+  (`corpseModel`, `src/mechanics/swarm/client/enemy.frame.ts`, 80 modèles gardés au plus) et
+  son squelette est figé dans sa pose (`CreatureRig.still`) : plus de squelette, de texture d'os
+  ni de variante de shader créés à chaque mort, plus de matrices d'os recalculées à chaque image.
+  À 25 insectes abattus par seconde, l'image passe de 12,5 à 7,5 ms.
+- **Modèles d'insectes** (`src/engine/render/rigged-creature.ts`) : les bornes de la pose de
+  repos sont calculées une fois par espèce (les recalculer coûtait 0,5 ms et 200 Ko par
+  modèle) ; une copie figée (`createStill`) partage un seul squelette par scène. Au purgatoire,
+  1 500 âmes en file occupent 212 Mo de tas au lieu de 703.
 - **Pré-compilation** : `warmShaders` (`src/app/client/stage.ts`) dessine une fois chaque
   effet (traceurs instanciés, impacts, sang, flash, explosion) avant la fin de
   l'écran de chargement, pour éviter une compilation au premier tir.
@@ -130,7 +139,8 @@ Une optimisation part d'une mesure et se vérifie par la même, avant et après 
   par image, les appels de dessin et les fonctions les plus coûteuses (profil CPU). Les appels
   de dessin n'atteignent pas le rastériseur (WebGL logiciel y passerait toute l'image) : ce
   scénario mesure le JavaScript du jeu et de Babylon, pas le GPU. `KILLS` tue ce nombre
-  d'insectes par seconde côté serveur (cadavres, file du purgatoire). Les compteurs « GPU
+  d'insectes par seconde côté serveur (cadavres, file du purgatoire) ; `SOULS` met ce nombre
+  d'âmes dans la file et le joueur au purgatoire. Les compteurs « GPU
   objects » (tampons, textures, programmes créés et supprimés pendant la mesure) révèlent une
   fuite ou une ressource recréée à chaque image.
 

@@ -104,7 +104,8 @@ export function createLife(ctx: LifeContext) {
     ctx.notify('De retour à pied à la base', 2);
   }
   function disposeCorpse(corpse: FallingCorpse) {
-    disposeModel(corpse.model);
+    if (corpse.release) corpse.release();
+    else disposeModel(corpse.model);
     ctx.sound.endFollowing(corpse.soundKey);
   }
   function freezeObservation(realm: ObservationRealm) {

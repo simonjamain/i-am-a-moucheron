@@ -78,14 +78,16 @@ export class SoulView {
   readonly models = new Map<number, TransformNode>();
   /** Walkers shown, by arena body id. */
   private readonly entities = new Map<number, Entity>();
+  /** Whether each model shown is a still copy (an insect beyond the animated depth). */
+  private readonly still = new Map<number, boolean>();
   private readonly inside: Schedule<SoulFrame>;
   private readonly watched: Schedule<SoulFrame>;
-  private readonly makeModel: (body: WalkBody) => TransformNode;
+  private readonly makeModel: (body: WalkBody, still: boolean) => TransformNode;
   private readonly dispose: (model: TransformNode) => void;
 
   constructor(
     world: GameWorld,
-    makeModel: (body: WalkBody) => TransformNode,
+    makeModel: (body: WalkBody, still: boolean) => TransformNode,
     dispose: (model: TransformNode) => void,
   ) {
     this.world = world;
@@ -165,6 +167,7 @@ export class SoulView {
       .add('render', (world, deltaSeconds, frame) => {
         for (const slot of slots(world, [WalkingSoul, Walker, Model]))
           frame.poseWalker(Model.get(slot)!, Walker.get(slot)!, deltaSeconds);
+        // Still copies (beyond the animated depth) have nothing to animate.
         for (const slot of slots(world, [QueuedInsect, Walker, Model]))
           nodeData(Model.get(slot)!).animate?.(deltaSeconds, {
             speed: frame.insectSpeed(Walker.get(slot)!),
@@ -191,9 +194,12 @@ export class SoulView {
     for (const body of walkersOf(this.world, InPurgatory)) {
       if (!shown(body)) continue;
       present.add(body.id);
-      if (this.entities.get(body.id) === body.walker) continue;
+      // An insect far down the queue is a still copy, a hundred times lighter than a rig; it
+      // gets its rig when the queue brings it within the animated depth.
+      const still = body.kind !== 'player' && body.z >= frame.animatedDepth;
+      if (this.entities.get(body.id) === body.walker && this.still.get(body.id) === still) continue;
       this.remove(body.id);
-      const model = this.add(body, localId);
+      const model = this.add(body, localId, still);
       const at = frame.place(body);
       model.position.set(at.x, at.y, at.z);
       if (from === 'watched') model.rotation.y = body.face;
@@ -202,9 +208,10 @@ export class SoulView {
     (from === 'inside' ? this.inside : this.watched).run(this.world, deltaSeconds, frame);
   }
 
-  private add(body: WalkBody, localId: string): TransformNode {
+  private add(body: WalkBody, localId: string, still: boolean): TransformNode {
     const { world } = this;
-    const model = this.makeModel(body);
+    const model = this.makeModel(body, still);
+    this.still.set(body.id, still);
     Model.set(body.walker, model);
     tag(world, body.walker, Model);
     if (body.kind === 'player') {
@@ -228,6 +235,7 @@ export class SoulView {
         detach(this.world, walker, component);
     this.entities.delete(id);
     this.models.delete(id);
+    this.still.delete(id);
   }
 }
 
@@ -243,9 +251,9 @@ export interface SoulModels {
 export function makeSoulView(world: GameWorld, models: SoulModels) {
   return new SoulView(
     world,
-    (body) => {
+    (body, still) => {
       const model =
-        body.kind === 'player' ? models.person(body.entity!) : models.insect(body.enemyType);
+        body.kind === 'player' ? models.person(body.entity!) : models.insect(body.enemyType, still);
       model.parent = models.place;
       return model;
     },
