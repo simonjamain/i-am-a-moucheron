@@ -8,7 +8,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Engine } from '@babylonjs/core/Engines/engine.js';
 import type { Scene } from '@babylonjs/core/scene.js';
-import { createEngine, createOverlayScene } from '../../engine/render/renderer.ts';
+import { createEngine, createOverlayScene, drawFrame } from '../../engine/render/renderer.ts';
 import { linearColor } from '../../engine/render/materials.ts';
 import { lookAt, worldBounds } from '../../engine/render/scene-nodes.ts';
 import { createVehicleModels } from './vehicle-models.ts';
@@ -81,7 +81,7 @@ export class ShopThumbnails {
   render(item: string): string | null {
     if (!this.has(item)) return null;
     this.stage(item);
-    this.scene.render();
+    drawFrame(this.engine, () => this.scene.render());
     return this.canvas.toDataURL('image/png');
   }
   // Picture for an item: waits for its shaders and textures, then caches the result.

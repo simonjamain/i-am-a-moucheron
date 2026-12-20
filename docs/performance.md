@@ -124,7 +124,10 @@ Une optimisation part d'une mesure et se vérifie par la même, avant et après 
   la vague `WAVE` d'une salle en debug pendant `SECONDS` ; affiche le temps du fil principal
   par image, les appels de dessin et les fonctions les plus coûteuses (profil CPU). Les appels
   de dessin n'atteignent pas le rastériseur (WebGL logiciel y passerait toute l'image) : ce
-  scénario mesure le JavaScript du jeu et de Babylon, pas le GPU.
+  scénario mesure le JavaScript du jeu et de Babylon, pas le GPU. `KILLS` tue ce nombre
+  d'insectes par seconde côté serveur (cadavres, file du purgatoire). Les compteurs « GPU
+  objects » (tampons, textures, programmes créés et supprimés pendant la mesure) révèlent une
+  fuite ou une ressource recréée à chaque image.
 
 Reste à mesurer sur de vraies machines : le GPU (ombres, anticrénelage 4×) et une longue
 partie à plusieurs.

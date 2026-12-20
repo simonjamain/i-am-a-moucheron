@@ -75,6 +75,8 @@ export function beltDisplacement(offsets: readonly number[], y: number, z: numbe
 
 /** Longest edge of a belt triangle after tessellation, in model units (axles are ≥ 0.5 apart). */
 const BELT_EDGE = 0.3;
+/** Axle offsets closer than this (model units, a tenth of a millimetre of belt) are the same bend. */
+const BEND_TOLERANCE = 1e-4;
 
 export interface BeltState {
   rest: Float32Array;
@@ -84,6 +86,8 @@ export interface BeltState {
   /** Belt node pivot in the hull frame (y, z). */
   pivotY: number;
   pivotZ: number;
+  /** The axle offsets the mesh is bent to (none before the first bend). */
+  bent: number[];
 }
 
 /** Give each belt a mesh of its own, finely cut so that it can bend. */
@@ -118,6 +122,7 @@ export function prepareBelts(scene: Scene, tracks: readonly TransformNode[]): vo
       mesh,
       pivotY: node.position.y,
       pivotZ: node.position.z,
+      bent: [],
     } satisfies BeltState;
   }
 }
@@ -126,6 +131,13 @@ export function prepareBelts(scene: Scene, tracks: readonly TransformNode[]): vo
 export function bendBelt(node: TransformNode, offsets: readonly number[]): void {
   const belt = node.metadata?.belt as BeltState | undefined;
   if (!belt) return;
+  // A belt already bent to these offsets keeps its mesh: nothing is sent to the graphics card.
+  if (
+    belt.bent.length === offsets.length &&
+    offsets.every((offset, axle) => Math.abs(offset - belt.bent[axle]) < BEND_TOLERANCE)
+  )
+    return;
+  belt.bent = [...offsets];
   const array = belt.positions;
   for (let index = 0; index < array.length; index += 3) {
     array[index + 1] =
@@ -136,7 +148,10 @@ export function bendBelt(node: TransformNode, offsets: readonly number[]): void 
         belt.pivotZ + belt.rest[index + 2],
       );
   }
-  belt.mesh.updateVerticesData(VertexBuffer.PositionKind, array);
+  // Written straight into the vertex buffer: `mesh.updateVerticesData` also throws away the
+  // mesh's vertex array objects, rebuilt at the next draw, and its bounds, which are not used
+  // (the belt is always drawn).
+  belt.mesh.getVertexBuffer(VertexBuffer.PositionKind)!.update(array);
 }
 
 export interface Suspension {
@@ -145,6 +160,8 @@ export interface Suspension {
   /** The two wheels of each axle (left, right) and their rest height. */
   axles: TransformNode[][];
   rest: number[][];
+  /** Where the tank stood when its wheels last rode the terrain, once they had settled on it. */
+  settled: { x: number; y: number; z: number; yaw: number; unit: number; seconds: number } | null;
 }
 
 /** Collect the wheels per axle (rig node names) for `updateSuspension`. */
@@ -160,10 +177,13 @@ export function prepareSuspension(
     ],
     axles,
     rest: axles.map((pair) => pair.map((wheel) => wheel.position.y)),
+    settled: null,
   };
 }
 
 const RESPONSE = 14; // 1/s: how fast the wheels follow the terrain
+/** A tank standing still looks at the terrain again this often (s): something may be built under it. */
+const SETTLED_PROBE_SECONDS = 0.5;
 
 /** Ride the wheels and bend the belts of the tank model `g` on the terrain below it. */
 export function updateSuspension(
@@ -181,16 +201,35 @@ export function updateSuspension(
       1 - 2 * (rotation.y * rotation.y + rotation.x * rotation.x),
     );
   const position = [model.position.x, model.position.y, model.position.z];
+  // A tank that has not moved since its wheels settled keeps them: no terrain probe, no bend.
+  const settled = suspension.settled;
+  if (
+    settled &&
+    Math.abs(settled.x - position[0]) < 1e-7 &&
+    Math.abs(settled.y - position[1]) < 1e-7 &&
+    Math.abs(settled.z - position[2]) < 1e-7 &&
+    Math.abs(settled.yaw - yaw) < 1e-6 &&
+    settled.unit === unit &&
+    (settled.seconds += deltaSeconds) < SETTLED_PROBE_SECONDS
+  )
+    return;
   const follow = Math.min(1, deltaSeconds * RESPONSE);
   const raw: number[] = [];
+  let gap = 0;
   ([-1, 1] as const).forEach((side, sideIndex) => {
     axleOffsets(ground, position, yaw, side, trackX, unit, -GROUND_Y, raw);
     const smooth = suspension.sides[sideIndex];
-    for (let axleIndex = 0; axleIndex < raw.length; axleIndex++)
+    for (let axleIndex = 0; axleIndex < raw.length; axleIndex++) {
       smooth[axleIndex] += (raw[axleIndex] - smooth[axleIndex]) * follow;
+      gap = Math.max(gap, Math.abs(raw[axleIndex] - smooth[axleIndex]));
+    }
     suspension.axles.forEach((pair, axleIndex) => {
       pair[sideIndex].position.y = suspension.rest[axleIndex][sideIndex] + smooth[axleIndex];
     });
     bendBelt(tracks[sideIndex], smooth);
   });
+  suspension.settled =
+    gap < BEND_TOLERANCE
+      ? { x: position[0], y: position[1], z: position[2], yaw, unit, seconds: 0 }
+      : null;
 }

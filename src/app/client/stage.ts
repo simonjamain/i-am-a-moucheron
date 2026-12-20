@@ -2,7 +2,12 @@
 // office and the purgatory in one scene, the shared effects and model makers, and the views of
 // the client world's swarm and vehicles. Built once at start-up, before any mechanic.
 import { ACTOR_UNIT, INSECT_SCALE } from '../../common/scale.ts';
-import { createEngine, createScene, createViewCamera } from '../../engine/render/renderer.ts';
+import {
+  createEngine,
+  createScene,
+  createViewCamera,
+  drawFrame,
+} from '../../engine/render/renderer.ts';
 import { createPrimitives } from '../../engine/render/primitives.ts';
 import { disposeModel, forwardOf } from '../../engine/render/scene-nodes.ts';
 import { createVehicleModels } from '../../catalog/client/vehicle-models.ts';
@@ -192,7 +197,7 @@ export async function createStage(ctx: StageContext) {
     combatEffects.muzzle(at, forward);
     combatEffects.blast(at);
     scene.activeCamera = camera;
-    scene.render();
+    drawFrame(engine, () => scene.render());
     for (const tracer of tracers) tracer?.metadata.dispose();
     tracerPool.flush();
     hitEffects.update(10);

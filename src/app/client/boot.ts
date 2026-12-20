@@ -31,7 +31,7 @@ try {
     { Quaternion, Vector3 },
     { HemisphericLight },
     { Color3 },
-    { createEngine, createScene, createViewCamera },
+    { createEngine, createScene, createViewCamera, drawFrame },
     { createMidgeRig },
   ] = await Promise.all([
     import('@babylonjs/core/Maths/math.vector.js'),
@@ -104,7 +104,7 @@ try {
         );
       }
       fly.animate(milliseconds);
-      scene.render();
+      drawFrame(engine, () => scene.render());
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

@@ -20,6 +20,8 @@ const WAVE = Number(process.env.WAVE || 12);
 const SECONDS = Number(process.env.SECONDS || 20);
 const WARMUP_SECONDS = Number(process.env.WARMUP || 8);
 const TOP = Number(process.env.TOP || 45);
+// Insects killed per second from the wave's start (their souls then queue in the purgatory).
+const KILLS = Number(process.env.KILLS || 0);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 await loadServerPhysics();
@@ -44,6 +46,25 @@ try {
       gl[draw] = () => void window.__draws++;
     window.__frameMs = [];
     window.__draws = 0;
+    // What the page asks of the graphics card besides drawing: a count that keeps growing
+    // during a steady wave is a leak or shaders compiled in play.
+    window.__gpu = {};
+    for (const call of [
+      'linkProgram',
+      'createTexture',
+      'deleteTexture',
+      'createBuffer',
+      'deleteBuffer',
+      'createVertexArray',
+      'deleteVertexArray',
+    ]) {
+      const original = gl[call];
+      window.__gpu[call] = 0;
+      gl[call] = function (...args) {
+        window.__gpu[call]++;
+        return original.apply(this, args);
+      };
+    }
     const request = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) =>
       request((now) => {
@@ -63,6 +84,10 @@ try {
   app.game.setLabWave(room, WAVE);
   app.game.startWave(room);
   console.log('wave', WAVE, 'roster', app.game.plan(room).roster.length);
+  let killed = 0;
+  const killer = setInterval(() => {
+    for (let count = 0; count < KILLS / 10; count++) app.game.defeatEnemy(room, killed++);
+  }, 100);
   await sleep(WARMUP_SECONDS * 1000);
 
   // Server: time of each room step and of each view written.
@@ -86,12 +111,15 @@ try {
   await session.send('Profiler.enable');
   await session.send('Profiler.setSamplingInterval', { interval: 200 });
   await page.evaluate(() => ((window.__frameMs.length = 0), (window.__draws = 0)));
+  const gpuBefore = await page.evaluate(() => ({ ...window.__gpu }));
   await session.send('Profiler.start');
   await sleep(SECONDS * 1000);
   const { profile } = await session.send('Profiler.stop');
   const frames = await page.evaluate(() => window.__frameMs);
   const draws = await page.evaluate(() => window.__draws);
+  const gpuAfter = await page.evaluate(() => window.__gpu);
   const heap = await page.evaluate(() => performance.memory?.usedJSHeapSize);
+  clearInterval(killer);
   for (const undo of restore) undo();
   if (process.env.PROFILE_OUT) writeFileSync(process.env.PROFILE_OUT, JSON.stringify(profile));
 
@@ -103,8 +131,15 @@ try {
   };
   console.log('frame (main)   :', stats(frames));
   console.log('draw calls     :', (draws / frames.length).toFixed(0), 'per frame');
+  console.log(
+    'GPU objects    :',
+    Object.keys(gpuAfter)
+      .map((call) => call + ' +' + (gpuAfter[call] - gpuBefore[call]))
+      .join(', '),
+  );
   console.log('server advance :', stats(advances));
   console.log('server snapshot:', stats(snapshots));
+  if (KILLS) console.log('insects killed :', killed);
   console.log('page heap      :', (heap / 1e6).toFixed(1), 'MB');
 
   // Self time per function, and total time under each function (inclusive).
