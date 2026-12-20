@@ -138,13 +138,15 @@ const characterReady = loadCharacter(game.appearancePicker.value).then(
   () =>
     new Promise<void>((resolve) =>
       requestAnimationFrame(() => {
+        let warmed: Promise<void>;
         try {
-          game.warmShaders();
+          warmed = game.warmShaders();
         } catch (error) {
           console.warn('Shader warm-up skipped', error);
+          warmed = Promise.resolve();
         }
         game.appearancePicker.draw(0);
-        resolve();
+        void warmed.then(resolve);
       }),
     ),
 );

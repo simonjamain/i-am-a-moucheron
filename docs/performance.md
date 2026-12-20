@@ -87,7 +87,24 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
   page) que si le curseur est libre.
 - **Pré-compilation** : `warmShaders` (`src/app/client/stage.ts`) dessine une fois chaque
   effet (traceurs instanciés, impacts, sang, flash, explosion) avant la fin de
-  l'écran de chargement, pour éviter une compilation au premier tir.
+  l'écran de chargement, pour éviter une compilation au premier tir. Il garde aussi quelques
+  images des échantillons de ce qui apparaît plus tard : un insecte de chaque espèce dans son
+  lot, deux insectes articulés (cadavre, âme), un personnage, l'avion du pilote et le
+  purgatoire, sous l'éclairage du bureau puis sous celui du ciel (chaque éclairage a ses
+  programmes). La première vague gelait une image 154 ms, la première mort ou montée au ciel
+  300 ms ; il reste 40 à 70 ms (création des modèles). Coût : 24 programmes de plus compilés au
+  chargement.
+- **Programmes d'ombre gardés** : le programme d'ombre d'un lot d'insectes est fabriqué par
+  Babylon à partir de son programme de couleur, et jeté dès que le lot en change. Chaque retour
+  du ciel de Saint Pierre vers le bureau (une réapparition) recompilait donc les ombres de tous
+  les lots : deux images de 100 à 190 ms. `keptShadowDepth`
+  (`src/engine/render/kept-shadow-depth.ts`) les range par programme de couleur et les
+  retrouve. Il s'appuie sur des champs privés de Babylon 9 ; s'ils changent, il rend
+  l'enveloppe de Babylon telle quelle, et son test le signale.
+- **Drapeaux de lumière oubliés** : quand un maillage perd une lumière, Babylon laisse le
+  drapeau d'atténuation de cette lumière, qui fait partie du nom du programme : le même
+  matériau sous les mêmes lumières était compilé deux fois selon son passé.
+  `clearUnusedLightDefines` (`src/engine/render/light-defines.ts`) les éteint.
 - **Traceurs instanciés** : sur un rendu GPU, `TracerPool` (`src/mechanics/machine-gun/tracers.view.ts`)
   garde les objets de calcul hors de la scène et recopie, une fois par image,
   les matrices du halo et du cœur dans deux lots par calibre (256 traceurs au
@@ -164,7 +181,8 @@ Une optimisation part d'une mesure et se vérifie par la même, avant et après 
 - `npx vite build && node scripts/measure-load.mjs` : un Chromium au cache vide ouvre la page
   et rejoint une salle, `ROUNDS` fois ; affiche les octets transférés, le temps jusqu'à
   l'accueil puis jusqu'à la salle, et les appels WebGL du chargement (programmes compilés,
-  textures envoyées).
+  textures envoyées). `STUB_DRAWS=1` retire la rastérisation (WebGL logiciel), pour comparer
+  le reste.
 
 Reste à mesurer sur de vraies machines : le GPU (ombres, anticrénelage 4×) et une longue
 partie à plusieurs.

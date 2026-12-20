@@ -7,6 +7,7 @@
 // The style is a uniform: switching costs no shader compilation.
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase.js';
 import { RegisterMaterialPlugin } from '@babylonjs/core/Materials/materialPluginManager.js';
+import { clearUnusedLightDefines } from '../../engine/render/light-defines.ts';
 import type { Material } from '@babylonjs/core/Materials/material.js';
 import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines.js';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer.js';
@@ -69,6 +70,8 @@ class WorldFogPlugin extends MaterialPluginBase {
   }
   override prepareDefines(defines: MaterialDefines, scene: Scene): void {
     defines.WORLD_FOG = fogs.has(scene);
+    // Every lit material has this plugin, and it runs after Babylon has counted the lights.
+    clearUnusedLightDefines(defines);
   }
   override getUniforms() {
     return {
