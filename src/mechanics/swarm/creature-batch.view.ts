@@ -9,7 +9,7 @@ import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase.js';
-import { ShadowDepthWrapper } from '@babylonjs/core/Materials/shadowDepthWrapper.js';
+import { keptShadowDepth } from '../../engine/render/kept-shadow-depth.ts';
 import { ToHalfFloat } from '@babylonjs/core/Misc/textureTools.js';
 import type { Matrix } from '@babylonjs/core/Maths/math.vector.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
@@ -239,7 +239,7 @@ export class CreatureBatch {
       doubleSided: true,
     });
     this.animation = new VertexAnimation(this.material, this.vat, this.vatTexture);
-    this.material.shadowDepthWrapper = new ShadowDepthWrapper(this.material, scene);
+    this.material.shadowDepthWrapper = keptShadowDepth(this.material, scene);
     this.mesh.material = this.material;
     this.mesh.alwaysSelectAsActiveMesh = true;
     this.mesh.metadata = { projectileSolid: false };

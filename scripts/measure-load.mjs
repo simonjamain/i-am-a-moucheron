@@ -17,6 +17,8 @@ try {
     process.env.PLAYWRIGHT_PATH || '/opt/node22/lib/node_modules/playwright',
   ));
 }
+// STUB_DRAWS=1: draw calls reach no rasteriser (software WebGL spends most of a frame there).
+const STUB_DRAWS = !!process.env.STUB_DRAWS;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 await loadServerPhysics();
 const app = await createGameServer({ webTransportPort: 24435 });
@@ -28,8 +30,17 @@ try {
     const context = await browser.newContext({ viewport: { width: 320, height: 240 } });
     const page = await context.newPage();
     page.on('pageerror', (error) => console.error('page error:', error.message));
-    await page.addInitScript(() => {
+    await page.addInitScript((stubbed) => {
       const gl = WebGL2RenderingContext.prototype;
+      if (stubbed)
+        for (const draw of [
+          'drawElements',
+          'drawArrays',
+          'drawElementsInstanced',
+          'drawArraysInstanced',
+          'drawRangeElements',
+        ])
+          gl[draw] = () => {};
       window.__gl = {};
       for (const call of [
         'compileShader',
@@ -54,7 +65,7 @@ try {
           }
         };
       }
-    });
+    }, STUB_DRAWS);
     const session = await context.newCDPSession(page);
     await session.send('Performance.enable');
     await session.send('Profiler.enable');

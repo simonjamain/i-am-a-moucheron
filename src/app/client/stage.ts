@@ -8,6 +8,7 @@ import {
   createViewCamera,
   drawFrame,
 } from '../../engine/render/renderer.ts';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { createPrimitives } from '../../engine/render/primitives.ts';
 import { disposeModel, forwardOf } from '../../engine/render/scene-nodes.ts';
 import { createVehicleModels } from '../../catalog/client/vehicle-models.ts';
@@ -60,6 +61,9 @@ export type Stage = Awaited<ReturnType<typeof createStage>>;
 /** A page element by id; index.html holds every id the game asks for. */
 const $ = <Element extends HTMLElement = HTMLElement>(id: string): Element =>
   document.getElementById(id) as Element;
+
+/** Frames the insects' shader warm-up may take (about two seconds). */
+const WARM_FRAMES = 120;
 
 export async function createStage(ctx: StageContext) {
   const canvas = $<HTMLCanvasElement>('view');
@@ -183,11 +187,15 @@ export async function createStage(ctx: StageContext) {
   );
 
   // Shader programs are compiled the first time a material is drawn, which froze the game for
-  // about 150 ms when the first shot appeared. Draw one of each fire effect (tracer batches,
-  // impact, blood, muzzle flash, blast) in front of the camera, through the real render path,
-  // while the loading screen still covers the canvas; then expire them. Nothing else is
-  // touched: no sound, no network.
-  function warmShaders() {
+  // about 150 ms when the first shot appeared, when the first wave arrived, and for 300 ms when
+  // a pilot first died or climbed into Saint Pierre's sky. So, while the loading screen still
+  // covers the canvas, one of each is drawn through the real render path: the fire effects
+  // (tracer batches, impact, blood, muzzle flash, blast), then expired; and samples kept for a
+  // few frames: an insect of each species in its batch, two as rigs (a corpse, a soul), a person,
+  // the pilot's aircraft and the purgatory. The samples are drawn under the office's lights,
+  // then under the sky's: each lighting has its own programs. Nothing else is touched: no
+  // sound, no network. Resolves when the samples are warmed.
+  function warmShaders(): Promise<void> {
     const forward = forwardOf(camera),
       at = camera.position.add(forward.scale(2));
     const tracers = [false, true].map((shell) => tracerPool.acquire(at, forward, '#ffffff', shell));
@@ -196,13 +204,86 @@ export async function createStage(ctx: StageContext) {
     bloodEffects.burst(at);
     combatEffects.muzzle(at, forward);
     combatEffects.blast(at);
-    scene.activeCamera = camera;
-    drawFrame(engine, () => scene.render());
+    const batched = new Map<number, TransformNode>();
+    for (const model of [
+      midgeBatch.create(),
+      ...(Object.keys(WALKERS) as (keyof typeof WALKERS)[]).map((type) => walkerBatch.create(type)),
+      ...(Object.keys(FLYERS) as (keyof typeof FLYERS)[]).map((type) => flyerBatch.create(type)),
+    ])
+      batched.set(batched.size, model);
+    // Every rig reads its bones from a texture: one flyer and one walker stand for all species.
+    const rigs = [humanoid(), insect('midge'), insect(Object.keys(WALKERS)[0])];
+    for (const model of [...batched.values(), ...rigs]) {
+      model.position.copyFrom(at);
+      model.scaling.setAll(INSECT_SCALE);
+    }
+    // Drawn wherever the camera looks, for these frames only.
+    const forced = [
+      ...rigs.flatMap((model) => model.getChildMeshes(false)),
+      ...ctx.me.getChildMeshes(false),
+      ...purgatory.place.getChildMeshes(false),
+    ];
+    const selected = forced.map((mesh) => mesh.alwaysSelectAsActiveMesh);
+    const draw = (sky: boolean) => {
+      midgeBatch.flush(batched, 0);
+      walkerBatch.flush(batched);
+      flyerBatch.flush(batched, 0);
+      const flown = ctx.me.isEnabled();
+      ctx.me.setEnabled(true);
+      setSkyView(sky);
+      for (const mesh of forced) mesh.alwaysSelectAsActiveMesh = true;
+      try {
+        scene.activeCamera = camera;
+        drawFrame(engine, () => scene.render());
+      } finally {
+        forced.forEach((mesh, index) => (mesh.alwaysSelectAsActiveMesh = selected[index]));
+        setSkyView(false);
+        ctx.me.setEnabled(flown);
+      }
+    };
+    draw(false);
     for (const tracer of tracers) tracer?.metadata.dispose();
     tracerPool.flush();
     hitEffects.update(10);
     bloodEffects.update(10);
     combatEffects.update(10);
+    // The game's own frames show none of the samples (no insect in the batches, the office's
+    // lights): these frames draw them again, under each lighting until no program is left
+    // compiling twice in a row (the colour programs, then the shadow programs made from them),
+    // WARM_FRAMES at most in all.
+    return new Promise((resolve) => {
+      // The office last: the samples leave the programs as the first wave will find them.
+      const lightings = [false, true, false];
+      let frames = 0,
+        settled = 0;
+      const finish = () => {
+        for (const model of batched.values()) model.dispose();
+        batched.clear();
+        for (const model of rigs) disposeModel(model);
+        midgeBatch.flush(batched, 0);
+        walkerBatch.flush(batched);
+        flyerBatch.flush(batched, 0);
+        resolve();
+      };
+      const again = () => {
+        try {
+          draw(lightings[0]);
+          settled = engine.areAllEffectsReady() ? settled + 1 : 0;
+          if (settled >= 2) {
+            lightings.shift();
+            settled = 0;
+            // The next lighting at once, before a frame of the game: coming back from the sky,
+            // the shadows are drawn once from the sky's colour programs, as they are in play.
+            if (lightings.length) draw(lightings[0]);
+          }
+          if (lightings.length && ++frames < WARM_FRAMES) return void requestAnimationFrame(again);
+        } catch (error) {
+          console.warn('Shader warm-up cut short', error);
+        }
+        finish();
+      };
+      requestAnimationFrame(again);
+    });
   }
 
   return {
