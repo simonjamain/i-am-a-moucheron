@@ -18,7 +18,13 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
-import { eulerRotation, nodeData, orientationOf } from '../../../engine/render/scene-nodes.ts';
+import {
+  disposeModel,
+  eulerRotation,
+  nodeData,
+  orientationOf,
+} from '../../../engine/render/scene-nodes.ts';
+import type { CreatureRig } from '../../../engine/render/rigged-creature.ts';
 import { entryStatus } from '../../waves/waves.rules.ts';
 import { insectScale } from '../../insect-hits/insect-status.view.ts';
 import { swarmFrame } from '../../waves/waves.rules.ts';
@@ -36,7 +42,11 @@ export interface FallingCorpse {
   meshes: AbstractMesh[];
   age: number;
   v: Vector3;
+  /** Gives the model back to be the next corpse of its species, instead of disposing of it. */
+  release?: () => void;
 }
+/** Corpse models kept for the next insects shot down, all species together. */
+const SPARE_CORPSES = 80;
 
 /** What these functions read from the game (src/app/client/client.ts passes `game`). */
 export interface EnemyFrameContext {
@@ -66,6 +76,27 @@ export interface EnemyFrameContext {
 export function createEnemyFrame(ctx: EnemyFrameContext) {
   // Insects shot down, falling to the floor before they are removed (at most 80 kept).
   const fallingEnemies: FallingCorpse[] = [];
+  // A corpse's model serves again: making one (a rig, its bone texture, its shader variant)
+  // costs several milliseconds, and a fight shoots down dozens of insects a second.
+  const spareCorpses = new Map<string, TransformNode[]>();
+  let spareCount = 0;
+  function corpseModel(type: string): TransformNode {
+    const spare = spareCorpses.get(type)?.pop();
+    if (!spare) return ctx.insect(type);
+    spareCount--;
+    spare.setEnabled(true);
+    // Still faded from its last fall: nearly opaque, so that its material keeps its variant.
+    for (const mesh of spare.getChildMeshes(false)) mesh.visibility = 0.999;
+    return spare;
+  }
+  function releaseCorpse(type: string, model: TransformNode): void {
+    if (spareCount >= SPARE_CORPSES) return disposeModel(model);
+    spareCount++;
+    model.setEnabled(false);
+    const spares = spareCorpses.get(type);
+    if (spares) spares.push(model);
+    else spareCorpses.set(type, [model]);
+  }
   /** The current wave's insects, as the room sends them (none before it has). */
   function currentRoster(): WaveEnemy[] {
     return ctx.snap?.roster || [];
@@ -121,13 +152,18 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
   function fallEnemy(enemy: number) {
     let model = ctx.swarm.remove(enemy);
     if (!model) return;
+    let release: (() => void) | undefined;
     ctx.insectStatus.remove(enemy);
     const parts = nodeData(model);
     if (parts.instancedMidge || parts.instancedWalker || parts.instancedFlyer) {
       // Only up to 80 fallen bodies need real meshes; living insects stay batched.
-      const corpse = ctx.insect(parts.enemyType);
-      // A walker falls in the stride it was taking.
-      if (parts.instancedWalker) nodeData(corpse).walk.pose(parts.walkPhase);
+      const type: string = parts.enemyType ?? 'midge';
+      const corpse = corpseModel(type);
+      const rig: CreatureRig = nodeData(corpse).walk ?? nodeData(corpse).flight;
+      // A walker falls in the stride it was taking; a corpse no longer moves its limbs.
+      if (parts.instancedWalker) rig.pose(parts.walkPhase);
+      rig.still();
+      release = () => releaseCorpse(type, corpse);
       corpse.position.copyFrom(model.position);
       orientationOf(corpse).copyFrom(orientationOf(model));
       corpse.scaling.copyFrom(model.scaling);
@@ -146,6 +182,7 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
       meshes: model.getChildMeshes(false),
       age: 0,
       v: velocity.scaleInPlace(0.4),
+      release,
     });
     for (const oldest of fallingEnemies.splice(0, fallingEnemies.length - 80))
       ctx.disposeCorpse(oldest);

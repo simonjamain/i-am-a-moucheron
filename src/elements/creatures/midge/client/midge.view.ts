@@ -168,5 +168,8 @@ export function createMidgeRig(scene: Scene, material?: Material | null): MidgeR
   return rig;
 }
 
+/** A midge in its resting pose that never moves (rigged-creature.ts createStill). */
+export const createStillMidge = (scene: Scene) => MIDGE_CREATURE.createStill(scene);
+
 export const midgeBoneIndex = (name: string) => MIDGE_CREATURE.boneIndex(name);
 export const MIDGE_SOURCE = D.source;

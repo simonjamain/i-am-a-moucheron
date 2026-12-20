@@ -19,6 +19,7 @@ import { decodeArray, decodeBytes } from './encoded-arrays.ts';
 import { meshFromArrays, vertexNormals } from './geometry.ts';
 import { litMaterial } from './materials.ts';
 import { meshyTexture } from './meshy-texture.ts';
+import { nodeData } from './scene-nodes.ts';
 import { eulerQuaternion, type EulerOrder } from '../orientation.ts';
 
 /** A skeleton bone of an imported rig: parent index (-1 for roots), rest t and r. */
@@ -95,6 +96,17 @@ export interface CreatureRig {
   bones: Record<string, TransformNode>;
   phase: number;
   pose(phase: number): CreatureRig;
+  /**
+   * The pose stays as it is (a corpse, a soul far down the queue): the skeleton stops reading
+   * its nodes and computing its matrices at every frame, until the next `pose`.
+   */
+  still(): CreatureRig;
+}
+/** A copy that never moves (`createStill`): no bones to pose. */
+export interface StillCreature {
+  container: TransformNode;
+  rig: TransformNode;
+  mesh: Mesh;
 }
 export interface CreatureBakeResult {
   frames: number;
@@ -307,6 +319,8 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
 
   // The mesh every rig of a scene copies (shared geometry), and its default material.
   const templates = new WeakMap<Scene, { mesh: Mesh; texture: Texture; material: Material }>();
+  /** The mesh's bounds in the resting pose, in its own frame: the same for every rig. */
+  let restBounds: { minimum: Vector3; maximum: Vector3 } | null = null;
   function template(scene: Scene) {
     let found = templates.get(scene);
     if (found) return found;
@@ -320,6 +334,47 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
     found = { mesh, texture, material };
     templates.set(scene, found);
     return found;
+  }
+
+  /** `rig` under a new container, turned and sized from model metres to game units. */
+  function present(rig: TransformNode, scene: Scene): TransformNode {
+    const container = new TransformNode(config.name, scene);
+    const scale = new Vector3(),
+      turn = new Quaternion(),
+      at = new Vector3();
+    config.presentation().decompose(scale, turn, at);
+    rig.position.copyFrom(at);
+    rig.rotationQuaternion = turn;
+    rig.scaling.copyFrom(scale);
+    rig.parent = container;
+    return container;
+  }
+
+  // The skeleton of each scene's copies that never move, in the resting pose.
+  const restSkeletons = new WeakMap<Scene, Skeleton>();
+  /**
+   * A copy in the resting pose that never moves (a soul far down the purgatory's queue): the
+   * mesh alone, on one skeleton shared by all such copies of the scene. A rig costs about a
+   * millisecond and several hundred kilobytes (a node and a bone per joint); this costs neither.
+   */
+  function createStill(scene: Scene, material?: Material | null): StillCreature {
+    let skeleton = restSkeletons.get(scene);
+    if (!skeleton) {
+      const source = createRig(scene).still();
+      source.container.setEnabled(false);
+      skeleton = source.skeleton;
+      restSkeletons.set(scene, skeleton);
+    }
+    const shared = template(scene);
+    const rig = new TransformNode(config.name + '-squelette', scene);
+    const mesh = shared.mesh.clone(config.name + '-meshy', rig, true, false);
+    mesh.skeleton = skeleton;
+    mesh.alwaysSelectAsActiveMesh = true;
+    mesh.setEnabled(true);
+    mesh.material = material || shared.material;
+    mesh.buildBoundingInfo(restBounds!.minimum, restBounds!.maximum);
+    nodeData(mesh).sharedSkeleton = true;
+    return { container: present(rig, scene), rig, mesh };
   }
 
   // One rigged instance: corpses, previews, Saint Pierre's sky.
@@ -340,17 +395,18 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
       rotation: node.rotationQuaternion!.clone(),
     }));
     mesh.material = material || shared.material;
-    const container = new TransformNode(config.name, scene);
-    const scale = new Vector3(),
-      turn = new Quaternion(),
-      at = new Vector3();
-    config.presentation().decompose(scale, turn, at);
-    rig.position.copyFrom(at);
-    rig.rotationQuaternion = turn;
-    rig.scaling.copyFrom(scale);
-    rig.parent = container;
+    const container = present(rig, scene);
     const inverseParent = new Quaternion();
     const offset = new Vector3();
+    // A skeleton whose bones follow nodes is computed anew at every frame: a still rig unlinks them.
+    let following = true;
+    const follow = (on: boolean): void => {
+      if (following === on) return;
+      following = on;
+      skeleton.bones.forEach((bone, boneIndex) =>
+        bone.linkTransformNode(on ? nodes[boneIndex] : null),
+      );
+    };
     const instance: CreatureRig = {
       container,
       rig,
@@ -358,7 +414,14 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
       skeleton,
       bones: Object.fromEntries(nodes.map((node) => [node.name, node])),
       phase: config.rest,
+      still() {
+        if (!following) return instance;
+        skeleton.prepare(true);
+        follow(false);
+        return instance;
+      },
       pose(phase) {
+        follow(true);
         instance.phase = ((phase % 1) + 1) % 1;
         const deltas = pose(instance.phase);
         nodes.forEach((node, boneIndex) => {
@@ -386,7 +449,14 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
     instance.pose(config.rest);
     container.computeWorldMatrix(true);
     skeleton.prepare(true);
-    mesh.refreshBoundingInfo(true);
+    // Skinning the mesh on the CPU for its bounds costs a millisecond and half a megabyte a
+    // rig (Babylon keeps the skinned positions): the species' first rig does it for all.
+    if (restBounds) mesh.buildBoundingInfo(restBounds.minimum, restBounds.maximum);
+    else {
+      mesh.refreshBoundingInfo(true);
+      const { minimum, maximum } = mesh.getBoundingInfo();
+      restBounds = { minimum: minimum.clone(), maximum: maximum.clone() };
+    }
     return instance;
   }
 
@@ -479,6 +549,7 @@ export function defineCreature<Data extends CreatureData>(data: Data, config: Cr
     arrays: () => bindData().arrays,
     texture: (scene: Scene) => template(scene).texture,
     createRig,
+    createStill,
     bake,
     bakeSteps,
   };

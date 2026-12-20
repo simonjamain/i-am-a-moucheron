@@ -14,7 +14,10 @@ et les tirs dans [ciel du purgatoire](purgatory-sky.md).
 - L’âme d’un joueur est le personnage du bureau, mêmes modèle et animations, sans arme.
   Les âmes d’insectes sont les modèles des insectes tués, à l’échelle de l’âme ; **toutes**
   sont montrées, la file peut dépasser le bord du nuage et se prolonger dans le ciel.
-  Seules les premières places (48) sont animées, les suivantes restent immobiles.
+  Seules les premières places (48) sont animées, les suivantes restent immobiles : au-delà,
+  une âme est une copie figée de son espèce (`createStill`, `src/engine/render/rigged-creature.ts`),
+  sans squelette propre, environ 27 Ko au lieu de 500 ; elle reçoit son squelette quand la file
+  l'amène dans les places animées (`SoulView.update`).
 - Les places des insectes sont une **formule** (`placeSouls`) : dans
   l'ordre d'arrivée (ticket puis identifiant), une place tous les `QUEUE_SPACING` au centre
   depuis le guichet, en sautant la place d'un joueur qui s'y tient réellement, sans ticket

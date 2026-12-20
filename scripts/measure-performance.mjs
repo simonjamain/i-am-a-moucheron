@@ -6,6 +6,9 @@ import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { createGameServer } from '../src/app/server/index.js';
 import { loadServerPhysics } from '../src/world/office/server/office.physics.ts';
+import { addSoul } from '../src/mechanics/purgatory-queue/server/souls.entities.ts';
+import { roomPlayers } from '../src/mechanics/player/server/room-players.entities.ts';
+import { ENEMY_TYPES } from '../src/mechanics/waves/waves.rules.ts';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -22,6 +25,8 @@ const WARMUP_SECONDS = Number(process.env.WARMUP || 8);
 const TOP = Number(process.env.TOP || 45);
 // Insects killed per second from the wave's start (their souls then queue in the purgatory).
 const KILLS = Number(process.env.KILLS || 0);
+// Souls waiting in the purgatory's queue, seen by the player from inside it.
+const SOULS = Number(process.env.SOULS || 0);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 await loadServerPhysics();
@@ -84,6 +89,15 @@ try {
   app.game.setLabWave(room, WAVE);
   app.game.startWave(room);
   console.log('wave', WAVE, 'roster', app.game.plan(room).roster.length);
+  // SOULS insects' souls wait in the purgatory's queue, and the player is among them.
+  if (SOULS) {
+    const species = Object.keys(ENEMY_TYPES);
+    for (let soul = 0; soul < SOULS; soul++)
+      addSoul(room, 'enemy', 'mesure:' + soul, 'Âme', species[soul % species.length]);
+    const [player] = roomPlayers(room.world);
+    app.game.toPurgatory(room, player, { x: 0, z: 0 });
+    console.log('souls', SOULS, 'in the queue, the player in the purgatory');
+  }
   let killed = 0;
   const killer = setInterval(() => {
     for (let count = 0; count < KILLS / 10; count++) app.game.defeatEnemy(room, killed++);

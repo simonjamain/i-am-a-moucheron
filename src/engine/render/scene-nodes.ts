@@ -156,7 +156,9 @@ export function rayFromCamera(
 
 /** Removes a model: its nodes, meshes and skeletons; shared geometry and materials stay. */
 export function disposeModel(root: TransformNode): void {
-  for (const mesh of root.getChildMeshes(false)) mesh.skeleton?.dispose();
+  // A skeleton shared with other models (rigged-creature.ts createStill) outlives this one.
+  for (const mesh of root.getChildMeshes(false))
+    if (!nodeData(mesh).sharedSkeleton) mesh.skeleton?.dispose();
   root.dispose(false, false);
 }
 

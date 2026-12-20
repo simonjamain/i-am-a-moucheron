@@ -488,9 +488,9 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
   // The real insect model, standing in the purgatory queue: the rig faces -Z, the
   // soul's heading is +Z, so it sits in a turned pivot, and it is fitted to the
   // soul's size (the office scale would make a rat fill the room).
-  function soulInsect(requested = 'midge') {
+  function soulInsect(requested = 'midge', still = false) {
     const type = isKeyOf(ENEMY_TYPES, requested) ? requested : 'midge';
-    const model = ctx.insect(type),
+    const model = ctx.insect(type, still),
       outer = new TransformNode('purgatoire-insecte', model.getScene());
     eulerRotation(model).y = Math.PI;
     model.parent = outer;

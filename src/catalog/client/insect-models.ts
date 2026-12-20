@@ -6,10 +6,16 @@ import type { Scene } from '@babylonjs/core/scene.js';
 import { group } from '../../engine/render/scene-nodes.ts';
 import { castShadow } from '../../engine/render/shadows.ts';
 import { hitUserData } from '../../mechanics/insect-hits/insect-hits.rules.ts';
-import { createMidgeRig } from '../../elements/creatures/midge/client/midge.view.ts';
+import {
+  createMidgeRig,
+  createStillMidge,
+} from '../../elements/creatures/midge/client/midge.view.ts';
 import { WALKERS, walkerStride, type WalkerType } from './walker-batch.ts';
 import { FLYERS, type FlyerType } from './flyer-batch.ts';
-import { TAU, type CreatureRig } from '../../engine/render/rigged-creature.ts';
+import { TAU, type CreatureRig, type StillCreature } from '../../engine/render/rigged-creature.ts';
+
+/** A species whose still copies can be made. */
+type StillSource = { createStill(scene: Scene): StillCreature };
 import {
   FLYER_HIT_TOLERANCE,
   MIDGE_HIT_TOLERANCE,
@@ -20,8 +26,22 @@ export type InsectModels = ReturnType<typeof createInsectModels>;
 
 /** Insect models in `scene` (their rigs share the species' material). */
 export function createInsectModels(scene: Scene) {
-  function insect(type: string = 'midge'): TransformNode {
+  /**
+   * An insect's model. `still`: a copy in the resting pose that never moves its limbs (a soul far
+   * down the purgatory's queue), far cheaper than a rig (rigged-creature.ts createStill).
+   */
+  function insect(type: string = 'midge', still = false): TransformNode {
     const model = group(type, scene);
+    if (still) {
+      const species =
+        (WALKERS as Record<string, { creature: StillSource } | undefined>)[type] ??
+        (FLYERS as Record<string, { creature: StillSource } | undefined>)[type];
+      const copy = species ? species.creature.createStill(scene) : createStillMidge(scene);
+      castShadow(copy.mesh, true, false);
+      copy.container.parent = model;
+      model.metadata = { enemyType: type };
+      return model;
+    }
     if ((WALKERS as Record<string, unknown>)[type]) {
       // Rigged Meshy walkers (corpses, purgatory souls).
       // Living walkers are drawn by WalkerBatch; hits use the ellipsoid.
@@ -42,6 +62,8 @@ export function createInsectModels(scene: Scene) {
               rig.phase +
                 (speed * deltaSeconds) / walkerStride(type as WalkerType, model.scaling.x),
             );
+          // Standing in the queue: the skeleton is not computed again until the next step.
+          else rig.still();
         },
       };
       return model;
