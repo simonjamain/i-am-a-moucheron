@@ -38,6 +38,7 @@ import {
   type PostHighlight,
 } from '../../mechanics/seating/post-highlight.view.ts';
 import { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
+import { updateInscriptions } from '../../mechanics/vehicle/client/vehicle-livery.view.ts';
 import { equipGuns } from '../../mechanics/machine-gun/client/vehicle-guns.system.ts';
 import { HeavyGun } from '../../mechanics/heavy-gun/heavy-gun.components.ts';
 import { aircraftPose } from '../../mechanics/base/base.rules.ts';
@@ -212,7 +213,17 @@ export async function createStage(ctx: StageContext) {
     ])
       batched.set(batched.size, model);
     // Every rig reads its bones from a texture: one flyer and one walker stand for all species.
-    const rigs = [humanoid(), insect('midge'), insect(Object.keys(WALKERS)[0])];
+    const makeRigs = () => [humanoid(), insect('midge'), insect(Object.keys(WALKERS)[0])];
+    // Fading models are blended, another program: a corpse, the ghost of a dead player, a wreck.
+    const faded = [...makeRigs(), vehicleModels.fighter()];
+    for (const model of faded)
+      for (const mesh of model.getChildMeshes(false)) mesh.visibility = 0.999;
+    // A crew member's name on the hull (an unlit textured plate).
+    const named = vehicleModels.fighter();
+    updateInscriptions(named, { type: 'fighter', seats: [{ seat: 'pilot', pilot: 'sample' }] }, [
+      { id: 'sample', name: 'Moucheron' },
+    ]);
+    const rigs = [...makeRigs(), ...faded, named];
     for (const model of [...batched.values(), ...rigs]) {
       model.position.copyFrom(at);
       model.scaling.setAll(INSECT_SCALE);
@@ -259,6 +270,8 @@ export async function createStage(ctx: StageContext) {
       const finish = () => {
         for (const model of batched.values()) model.dispose();
         batched.clear();
+        // Its plates own their texture and material.
+        updateInscriptions(named, { type: 'fighter', seats: [] }, []);
         for (const model of rigs) disposeModel(model);
         midgeBatch.flush(batched, 0);
         walkerBatch.flush(batched);

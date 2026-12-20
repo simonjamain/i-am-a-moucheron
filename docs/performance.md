@@ -91,9 +91,13 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
   images des échantillons de ce qui apparaît plus tard : un insecte de chaque espèce dans son
   lot, deux insectes articulés (cadavre, âme), un personnage, l'avion du pilote et le
   purgatoire, sous l'éclairage du bureau puis sous celui du ciel (chaque éclairage a ses
-  programmes). La première vague gelait une image 154 ms, la première mort ou montée au ciel
-  300 ms ; il reste 40 à 70 ms (création des modèles). Coût : 24 programmes de plus compilés au
-  chargement.
+  programmes). S'y ajoutent les mêmes modèles et un avion presque opaques (un modèle qui
+  s'efface est dessiné en transparence, autre programme : cadavre, fantôme du joueur mort,
+  épave) et un avion portant le nom d'un équipier (plaque non éclairée). La première vague
+  gelait une image 154 ms, le premier insecte tué 90 à 160 ms, la première mort ou montée au
+  ciel 300 ms ; il reste 40 à 70 ms (création des modèles). Coût : 32 programmes de plus
+  compilés au chargement. Un effet nouveau qui a sa propre variante (transparence, instances,
+  texture) doit y être ajouté, sinon il se compile à sa première apparition en jeu.
 - **Programmes d'ombre gardés** : le programme d'ombre d'un lot d'insectes est fabriqué par
   Babylon à partir de son programme de couleur, et jeté dès que le lot en change. Chaque retour
   du ciel de Saint Pierre vers le bureau (une réapparition) recompilait donc les ombres de tous
