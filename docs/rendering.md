@@ -86,7 +86,12 @@ des méthodes de Babylon : `nodeData(node)` (les données du jeu sur un nœud, d
 ## Ombres
 
 Un mesh porte ombre une fois marqué (`castShadow`, `src/engine/render/shadows.ts`) ; chaque
-carte d'ombre (`shadowMap`) dessine les meshes marqués qui sont affichés. Réglages des lumières
+carte d'ombre (`shadowMap`) dessine les meshes marqués qui sont affichés. Sa liste de meshes
+n'est réécrite que lorsque les meshes marqués changent : le `renderListPredicate` de Babylon
+la vide et la remplit à chaque image, ce qui marque tous les matériaux de la scène comme
+modifiés, et chacun recalculait alors la variante de son shader à chaque image (un tiers du
+temps d'une image). Une carte dessinée une seule fois (`drawnOnce`, les cônes des
+ventilateurs) garde le prédicat. Réglages des lumières
 et des cartes : [éclairage du bureau](office-lighting.md).
 
 ## Où est quoi

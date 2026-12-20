@@ -34,15 +34,22 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
   dans le même ordre.
 - **Mouvements dans une grande salle.** Chaque mouvement est encodé une fois et les
   mêmes octets partent à tous les autres joueurs ([mouvements](networking.md#mouvements)).
+- **Insectes au sol.** La marche (`advanceGroundCrowd`) est le premier coût d'un pas de salle
+  en vague. La vue dégagée entre deux points (`clear`, `src/mechanics/ground-walk/ground-navigation.rules.ts`)
+  lit une grille de couloirs calculée avec le champ de flux (une case dit si ses quatre voisines
+  sont libres) ; la séparation de la foule (`crowdSeparation`) range les voisins dans une grille
+  à clés numériques. Mêmes positions qu'avant, au bit près ; pas de salle de 4,4 ms à 2,3 ms
+  (vague 12, 4 joueurs, `scripts/measure-server.mjs`).
 - **Corps à pied.** `Game.base()` (appelé par les commandes à pied) passe les pilotes tels
   quels à `reconcileBase` (`src/mechanics/base/base.rules.ts`), qui lit leurs états et n'ajoute ou ne retire
   que les marcheurs du pont : plus de sérialisation JSON de chaque état à chaque commande (−26 % de temps par instantané à 50 joueurs et 900 ennemis).
 
 ## Client : tirs et collisions
 
-- **Volumes de tir des insectes** : `InsectHitboxes` replace un collider Havok par insecte
-  vivant à chaque image, que l'on tire ou non : coût constant, puis un rayon de quelques µs
-  quelle que soit la nuée ([insectes et physique](insects-physics.md)).
+- **Volumes de tir des insectes** : `InsectHitboxes` tient un collider Havok par insecte
+  vivant et ne replace que ceux qu'un tir peut toucher : rien sans tir, quelques-uns par
+  rafale, puis un rayon de quelques µs quelle que soit la nuée
+  ([insectes et physique](insects-physics.md)).
 - **Cibles solides** : `solidTarget` / `nearestSolidHit` préparent une fois par
   image, à la demande de `stepProjectiles`, les matrices, maillages solides et
   la boîte monde (agrandie de 30 % pour la pose animée) de chaque véhicule et
@@ -104,10 +111,23 @@ logique du [gestionnaire de voix](audio.md). Aucun message réseau n'est ajouté
 Les temps sont des temps CPU dépendant de la machine ; ils ne mesurent ni FPS,
 ni GPU, ni WAN.
 
-### Mesurer la capacité
+### Scénarios de mesure
 
-Aucun banc de capacité n'est en place ; une optimisation apporte son propre scénario de
-mesure avant/après.
+Une optimisation part d'une mesure et se vérifie par la même, avant et après :
+
+- `node scripts/measure-server.mjs` : une salle, `PLAYERS` pilotes (4), la vague `WAVE` (12)
+  tirée d'un générateur à graine, `SECONDS` (60) de jeu sur une horloge simulée. Affiche le
+  temps d'un pas de salle, le temps et la taille d'un patch, la part d'un cœur, et une
+  empreinte de l'état final : la même empreinte avant et après prouve qu'une optimisation n'a
+  pas changé le jeu. `--cpu-prof` donne le profil.
+- `npx vite build --minify false && node scripts/measure-performance.mjs` : un Chromium joue
+  la vague `WAVE` d'une salle en debug pendant `SECONDS` ; affiche le temps du fil principal
+  par image, les appels de dessin et les fonctions les plus coûteuses (profil CPU). Les appels
+  de dessin n'atteignent pas le rastériseur (WebGL logiciel y passerait toute l'image) : ce
+  scénario mesure le JavaScript du jeu et de Babylon, pas le GPU.
+
+Reste à mesurer sur de vraies machines : le GPU (ombres, anticrénelage 4×) et une longue
+partie à plusieurs.
 
 ### Tests de non-régression
 

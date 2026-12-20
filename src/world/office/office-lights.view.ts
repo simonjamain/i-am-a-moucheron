@@ -12,7 +12,6 @@ import { Light } from '@babylonjs/core/Lights/light.js';
 import { PointLight } from '@babylonjs/core/Lights/pointLight.js';
 import { SpotLight } from '@babylonjs/core/Lights/spotLight.js';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
-import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh.js';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
@@ -110,11 +109,8 @@ export function addOfficeLights(scene: Scene, lamps: readonly Lamp[], room: Tran
     cone.intensity = fan.cone;
     cone.shadowMinZ = 0.05;
     cone.parent = room;
-    const shadows = shadowMap(cone, { size: fan.shadowMap, bias: fan.bias });
-    const picture = shadows.getShadowMap()!;
-    picture.renderListPredicate = (mesh) => roomCasters.has(mesh);
     // Drawn once all the room is ready, never again.
-    picture.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    shadowMap(cone, { size: fan.shadowMap, bias: fan.bias, drawnOnce: roomCasters });
     cones++;
   }
   if (cones) stopCasting(room);

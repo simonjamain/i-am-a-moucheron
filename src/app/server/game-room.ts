@@ -19,8 +19,9 @@ import { checkedVehicleMotion } from '../../mechanics/vehicle/vehicle-motion.rul
 import type { Received } from '../../engine/net/received.ts';
 import type { JoinReply } from '../../common/room-snapshot.ts';
 
-// A room's full view (its base, arena, roster) runs past Colyseus's default 8 KB buffer.
-Encoder.BUFFER_SIZE = 256 * 1024;
+// A room's full view (its base, arena, roster of 900 insects) runs past Colyseus's default 8 KB
+// buffer: 600 KB at wave 12.
+Encoder.BUFFER_SIZE = 1024 * 1024;
 
 /** How often the room's view leaves for its players, in milliseconds. */
 export const PATCH_MS = 50;
