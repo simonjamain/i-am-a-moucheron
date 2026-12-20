@@ -160,6 +160,11 @@ Une optimisation part d'une mesure et se vérifie par la même, avant et après 
   objects » (tampons, textures, programmes créés et supprimés pendant la mesure) révèlent une
   fuite ou une ressource recréée à chaque image.
 
+- `npx vite build && node scripts/measure-load.mjs` : un Chromium au cache vide ouvre la page
+  et rejoint une salle, `ROUNDS` fois ; affiche les octets transférés, le temps jusqu'à
+  l'accueil puis jusqu'à la salle, et les appels WebGL du chargement (programmes compilés,
+  textures envoyées).
+
 Reste à mesurer sur de vraies machines : le GPU (ombres, anticrénelage 4×) et une longue
 partie à plusieurs.
 
