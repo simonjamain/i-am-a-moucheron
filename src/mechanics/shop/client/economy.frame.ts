@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../../engine/dom-text.ts';
 import { seatName } from '../../seating/seat-names.rules.ts';
 import type { PaperForms } from '../../paperwork/client/paper-forms.frame.ts';
 import { CONTRACTS } from '../../paperwork/client/contracts.rules.ts';
@@ -295,7 +296,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       ctx.$('paperStamp').classList.remove('printed', 'refused');
       ctx.paperContext = key;
       ctx.signatureForm = index;
-      ctx.$('paperMessage').textContent = '';
+      showText(ctx.$('paperMessage'), '');
       ctx.clearSignature();
       ctx.redrawInk();
     }
@@ -318,36 +319,44 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
         key,
       ),
       total = documents[context].length;
-    ctx.$('paperTitle').textContent = doc.title;
-    ctx.$('paperCode').textContent = doc.code + ' / ' + ctx.room;
-    ctx.$('paperIssuer').textContent =
+    showText(ctx.$('paperTitle'), doc.title);
+    showText(ctx.$('paperCode'), doc.code + ' / ' + ctx.room);
+    showText(
+      ctx.$('paperIssuer'),
       context !== 'purgatory'
         ? 'Base Alpha · Service des mini-pilotes'
-        : 'Guichet de Saint Pierre · Service des âmes';
-    ctx.$('paperBody').textContent = doc.text;
-    ctx.$('paperOwner').textContent = pilot?.name || 'Pilote';
-    ctx.$('paperVehicle').textContent = ctx.activeTransfer
-      ? seatName(ctx.activeTransfer.from_seat) + ' ↔ ' + seatName(ctx.activeTransfer.to_seat)
-      : context === 'equipment'
-        ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment ?? -1])
-        : context === 'boarding'
-          ? (VEHICLES[
-              ctx.snap.vehicles?.find((vehicle) => vehicle.id === ctx.localPlayer.selectedVehicle)
-                ?.type as keyof typeof VEHICLES
-            ]?.name || 'Appareil') +
-            ' · ' +
-            seatName(ctx.localPlayer.selectedSeat)
-          : 'Retour à la base Alpha';
+        : 'Guichet de Saint Pierre · Service des âmes',
+    );
+    showText(ctx.$('paperBody'), doc.text);
+    showText(ctx.$('paperOwner'), pilot?.name || 'Pilote');
+    showText(
+      ctx.$('paperVehicle'),
+      ctx.activeTransfer
+        ? seatName(ctx.activeTransfer.from_seat) + ' ↔ ' + seatName(ctx.activeTransfer.to_seat)
+        : context === 'equipment'
+          ? ctx.stationLabel(ctx.stations[ctx.localPlayer.selectedEquipment ?? -1])
+          : context === 'boarding'
+            ? (VEHICLES[
+                ctx.snap.vehicles?.find((vehicle) => vehicle.id === ctx.localPlayer.selectedVehicle)
+                  ?.type as keyof typeof VEHICLES
+              ]?.name || 'Appareil') +
+              ' · ' +
+              seatName(ctx.localPlayer.selectedSeat)
+            : 'Retour à la base Alpha',
+    );
     ctx.$('paperProgress').textContent = `${index + 1} sur ${total}`;
 
     ctx.$<HTMLButtonElement>('signSubmit').disabled = !ctx.inkReady() || ctx.boardingBusy;
-    ctx.$('signSubmit').textContent = ctx.boardingBusy
-      ? 'Signature apposée…'
-      : context !== 'purgatory' && index === 1
-        ? 'Signer et monter à bord →'
-        : context === 'purgatory' && index === 2
-          ? 'Signer et revenir à la base →'
-          : 'Déposer le document signé →';
+    showText(
+      ctx.$('signSubmit'),
+      ctx.boardingBusy
+        ? 'Signature apposée…'
+        : context !== 'purgatory' && index === 1
+          ? 'Signer et monter à bord →'
+          : context === 'purgatory' && index === 2
+            ? 'Signer et revenir à la base →'
+            : 'Déposer le document signé →',
+    );
   }
   async function submitPaper() {
     if (ctx.boardingBusy || !ctx.inkReady()) return;
@@ -372,7 +381,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       request: ctx.activeTransfer?.id,
     };
     ctx.boardingBusy = true;
-    ctx.$('paperMessage').textContent = 'Signature apposée · Transmission du document';
+    showText(ctx.$('paperMessage'), 'Signature apposée · Transmission du document');
     stamp(ctx.$('paperStamp'), 'APPROUVÉ');
     ctx.sound.play('stamp', paperSource(), { ref: 8 });
     renderPaper();
@@ -400,12 +409,12 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
       ctx.paperSubmission = null;
       if (ctx.activeTransfer) ctx.boardingOpen = false;
       ctx.accept(result);
-      ctx.$('paperMessage').textContent = 'Document validé · Classé dans votre dossier';
+      showText(ctx.$('paperMessage'), 'Document validé · Classé dans votre dossier');
       ctx.paperLingerUntil = performance.now() + 900;
     } catch (error) {
       ctx.clearSignature();
       ctx.$('paperStamp').classList.remove('printed', 'refused');
-      ctx.$('paperMessage').textContent = (error as Error).message;
+      showText(ctx.$('paperMessage'), (error as Error).message);
     } finally {
       ctx.boardingBusy = false;
       ctx.paperSubmission = null;
@@ -513,10 +522,13 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
   }
   function renderShop() {
     if (!ctx.snap) return;
-    ctx.$('wallet').textContent = ctx.snap.lab?.enabled ? '∞ $ · LAB' : ctx.snap.dollars + ' $';
-    ctx.$('shopBalance').textContent = ctx.snap.lab?.enabled
-      ? 'Ressources illimitées · Laboratoire'
-      : ctx.snap.dollars + ' $ · Caisse commune';
+    showText(ctx.$('wallet'), ctx.snap.lab?.enabled ? '∞ $ · LAB' : ctx.snap.dollars + ' $');
+    showText(
+      ctx.$('shopBalance'),
+      ctx.snap.lab?.enabled
+        ? 'Ressources illimitées · Laboratoire'
+        : ctx.snap.dollars + ' $ · Caisse commune',
+    );
     const key = JSON.stringify([
       ctx.snap.dollars,
       ctx.snap.lab?.enabled,
@@ -533,7 +545,7 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     for (const column of shopColumns()) {
       const section = document.createElement('section'),
         heading = document.createElement('h3');
-      heading.textContent = column.title;
+      showText(heading, column.title);
       section.append(heading);
       for (const item of column.items)
         if (isKeyOf(SHOP, item)) section.append(shopCard(item, ctx.snap));
@@ -572,8 +584,8 @@ export function createEconomyFrame(ctx: EconomyFrameContext) {
     card.dataset.item = item;
     picture.className = 'shopPicture';
     shopPicture(item, picture);
-    title.textContent = profile.name;
-    cost.textContent = owned ? 'Déjà payé · Reprendre la pose' : price + ' $';
+    showText(title, profile.name);
+    showText(cost, owned ? 'Déjà payé · Reprendre la pose' : price + ' $');
     card.disabled =
       ctx.purchaseBusy ||
       (!owned && snap.dollars < price) ||

@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import type { FleetView } from '../../vehicle/client/fleet.view.ts';
 import { seatName } from '../seat-names.rules.ts';
 import type { AircraftFire } from '../../machine-gun/aircraft-fire.rules.ts';
@@ -634,7 +635,7 @@ export function createBoarding(ctx: BoardingContext) {
   }
   function beginBoardingFeedback(kind: string, seat: string) {
     const timing = interactionTiming.begin(kind);
-    ctx.$('boardingPending').textContent = 'Préparation du dossier · ' + seatName(seat) + '…';
+    showText(ctx.$('boardingPending'), 'Préparation du dossier · ' + seatName(seat) + '…');
     ctx.$('boardingPending').classList.remove('hidden');
     timing.mark('feedback');
     return timing;

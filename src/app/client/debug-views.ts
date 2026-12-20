@@ -3,6 +3,7 @@
 // volumes (hit boxes, collision boxes, ranges) and the physics (rigid bodies, springs,
 // forces, see physics-debug.ts). Each button remembers its state in this browser.
 // In debug mode, the tools of debug-tools.ts are built here and drawn every frame too.
+import { showText } from '../../engine/dom-text.ts';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera.js';
 import type { Engine } from '@babylonjs/core/Engines/engine.js';
 import type { Scene } from '@babylonjs/core/scene.js';
@@ -55,13 +56,13 @@ type View = keyof typeof VIEW_BUTTONS;
 export function createDebugViews(ctx: DebugViewsContext) {
   // The renderer's report, to copy into a bug report.
   const report = renderInfo(ctx.engine).join('\n');
-  ctx.$('renderInfoText').textContent = report;
+  showText(ctx.$('renderInfoText'), report);
   ctx.$('renderInfoCopy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(report);
-      ctx.$('renderInfoCopy').textContent = 'Copié';
+      showText(ctx.$('renderInfoCopy'), 'Copié');
     } catch {
-      ctx.$('renderInfoCopy').textContent = 'Copie impossible : sélectionnez le texte';
+      showText(ctx.$('renderInfoCopy'), 'Copie impossible : sélectionnez le texte');
     }
   };
   const labUI = new LabUI({

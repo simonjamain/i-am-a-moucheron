@@ -1,6 +1,7 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
 // The signature pad of the paper documents: the pen's points, their ink, and the gestures.
 // Lifting the pen once the stroke is long enough signs the document (submitPaper).
+import { showText } from '../../../engine/dom-text.ts';
 import { clamp } from '../../../engine/clamp.ts';
 import type { GameSound } from '../../sound/client/game-sound.sound.ts';
 import type { EconomyFrame } from '../../shop/client/economy.frame.ts';
@@ -44,7 +45,7 @@ export function createSignaturePad(ctx: SignaturePadContext) {
     pointer = null;
     if (captured !== null && pad.hasPointerCapture?.(captured)) pad.releasePointerCapture(captured);
     points = [];
-    if (ctx.$('inkState')) ctx.$('inkState').textContent = ctx.paperInkHint();
+    if (ctx.$('inkState')) showText(ctx.$('inkState'), ctx.paperInkHint());
     ink.clearRect(0, 0, pad.width, pad.height);
     ctx.$<HTMLButtonElement>('signSubmit').disabled = true;
   }
@@ -79,7 +80,7 @@ export function createSignaturePad(ctx: SignaturePadContext) {
     }
     ink.stroke();
     ctx.$<HTMLButtonElement>('signSubmit').disabled = !inkReady() || ctx.boardingBusy;
-    ctx.$('inkState').textContent = inkReady() ? 'Relâchez pour signer' : ctx.paperInkHint();
+    showText(ctx.$('inkState'), inkReady() ? 'Relâchez pour signer' : ctx.paperInkHint());
   }
 
   function farFromLast(point: [x: number, y: number]) {

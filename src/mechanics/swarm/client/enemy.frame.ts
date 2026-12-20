@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../../engine/dom-text.ts';
 import type { Life } from '../../player/client/life.frame.ts';
 import type { WaveEnemy } from '../../waves/waves.rules.ts';
 import type { RoomSnapshot } from '../../../common/room-snapshot.ts';
@@ -144,10 +145,12 @@ export function createEnemyFrame(ctx: EnemyFrameContext) {
       },
     );
     ctx.insectBoxes()?.sync(ctx.insects, ctx.localKills);
-    ctx.$('enemies').textContent =
+    showText(
+      ctx.$('enemies'),
       snap.phase === 'combat' && snap.total > snap.kills.length + snap.leaked
         ? 'Ennemis restants'
-        : 'Aucun ennemi restant';
+        : 'Aucun ennemi restant',
+    );
   }
   function fallEnemy(enemy: number) {
     let model = ctx.swarm.remove(enemy);

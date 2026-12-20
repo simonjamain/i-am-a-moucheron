@@ -301,11 +301,12 @@ export function createPurgatoryFrame(ctx: PurgatoryFrameContext) {
       ? [...purgatoryPosts.filter((post) => post.usable(body)), ...soulBoardingPosts(body)]
       : [];
     if (usable.length) {
-      const rect = ctx.canvas.getBoundingClientRect();
       const free = document.pointerLockElement !== ctx.canvas && ctx.aimMouse;
+      // The canvas is measured (a layout read) only for a free cursor; a locked one aims at the centre.
+      const rect = free ? ctx.canvas.getBoundingClientRect() : null;
       const ray = rayFromCamera(
-        free ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
-        free ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
+        free && rect ? ((free[0] - rect.left) / rect.width) * 2 - 1 : 0,
+        free && rect ? 1 - ((free[1] - rect.top) / rect.height) * 2 : 0,
         purgCamera,
       );
       const hit = nearestRayMeshHit(

@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import { formatDollars, fundLedger } from '../../paperwork/client/paper-form.ui.ts';
 import { BedUI, type BedSelf } from '../../bed/client/bed.ui.ts';
 import type { ClauseRule } from '../../paperwork/client/paper-form.ui.ts';
@@ -80,10 +81,11 @@ export class UpgradeUI extends BedUI<UpgradeSnapshot> {
     this.turret = { id: turret.id, kind: turret.kind };
     super.open({ slot: -1 }, self);
     if (!this.opened) return;
-    this.root.querySelector('h2')!.textContent =
-      'Ordre de refonte · ' + turretSpec(turret.kind).name;
-    this.root.querySelector<HTMLElement>('[data-bed-text]')!.textContent =
-      'Je demande la refonte de cette tourelle dans la variante cochée ci-dessous. Le prix est prélevé une fois sur la caisse commune ; la tourelle repart réparée, avec ses munitions au maximum. La variante est définitive : l’atelier ne reprend pas les modèles précédents.';
+    showText(this.root.querySelector('h2')!, 'Ordre de refonte · ' + turretSpec(turret.kind).name);
+    showText(
+      this.root.querySelector<HTMLElement>('[data-bed-text]')!,
+      'Je demande la refonte de cette tourelle dans la variante cochée ci-dessous. Le prix est prélevé une fois sur la caisse commune ; la tourelle repart réparée, avec ses munitions au maximum. La variante est définitive : l’atelier ne reprend pas les modèles précédents.',
+    );
   }
   // The form closes when its turret is gone, ruined or already refitted by someone else.
   override observe(self: BedSelf | null | undefined): void {

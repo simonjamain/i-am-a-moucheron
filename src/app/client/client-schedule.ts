@@ -1,6 +1,7 @@
 // The client's frame: its systems, in the order of PHASES (src/engine/ecs/ecs.ts), on the
 // client's ECS world. They read the game through `FrameContext` (src/app/client/client.ts passes
 // `game`). See docs/ecs.md.
+import { showText } from '../../engine/dom-text.ts';
 import type { FleetView } from '../../mechanics/vehicle/client/fleet.view.ts';
 import { Schedule, type GameWorld, type System } from '../../engine/ecs/ecs.ts';
 import { createFpsCounter } from '../../engine/render/fps-counter.ts';
@@ -407,14 +408,15 @@ const hud: ClientSystem = (_world, _deltaSeconds, { game, now }) => {
       game.$('crosshair').classList.remove('offscreen');
     }
     if (!game.localPlayer.respawnAt && now > game.msgUntil)
-      game.$('notice').textContent = game.controlFocus.active
-        ? ''
-        : 'Curseur libre · Cliquez dans le décor pour reprendre';
+      showText(
+        game.$('notice'),
+        game.controlFocus.active ? '' : 'Curseur libre · Cliquez dans le décor pour reprendre',
+      );
     game.updateAimHUD();
-    game.$('speed').textContent = formatSpeed(game.velocity.length());
-    game.$('alt').textContent = formatDistance(game.me.position.y);
-    game.$('gas').textContent = String(Math.round(game.localPlayer.gas * 100));
-    game.$('health').textContent = Math.max(0, Math.round(game.localPlayer.hp)) + ' PV';
+    showText(game.$('speed'), formatSpeed(game.velocity.length()));
+    showText(game.$('alt'), formatDistance(game.me.position.y));
+    showText(game.$('gas'), String(Math.round(game.localPlayer.gas * 100)));
+    showText(game.$('health'), Math.max(0, Math.round(game.localPlayer.hp)) + ' PV');
     game.$('hpbar').style.width =
       (game.localPlayer.hp / vehicleMaxHP(game.localPlayer.vehicle?.type)) * 100 + '%';
     game.networkStatus();

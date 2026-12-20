@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import { SPECIES_SYMBOLS } from '../../../catalog/species.ts';
 import { ENEMY_TYPES } from '../waves.rules.ts';
 import { entranceLabel } from '../wave-forecast.view.ts';
@@ -92,7 +93,7 @@ export class WaveCouncilUI {
   }
   element(tag: string, text: string): CouncilElement {
     const element = this.document.createElement(tag) as CouncilElement;
-    element.textContent = text;
+    showText(element, text);
     return element;
   }
   accept(snap: CouncilSnapshot, id: string): void {

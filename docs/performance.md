@@ -69,6 +69,15 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
   repos sont calculées une fois par espèce (les recalculer coûtait 0,5 ms et 200 Ko par
   modèle) ; une copie figée (`createStill`) partage un seul squelette par scène. Au purgatoire,
   1 500 âmes en file occupent 212 Mo de tas au lieu de 703.
+- **Textes de l'interface** : le HUD écrit ses textes à chaque image ; assigner `textContent`
+  remplace le nœud de texte même pour le même texte, et le navigateur remet l'élément en page
+  (21 éléments par image en vague). Tout texte passe par `showText`
+  (`src/engine/dom-text.ts`), qui ne touche la page que si le texte change ; la liste des
+  joueurs n'est refaite que si une ligne change. Mise en page par image : 0,47 → 0,14 ms.
+- **Trajets de la nuée** : `enemyRoute` (`src/mechanics/waves/routes.rules.ts`) garde le trajet
+  de chaque insecte au lieu de recomposer sa clé de cache deux fois par insecte et par image.
+- **Visée à pied** : le canevas n'est mesuré (`getBoundingClientRect`, une lecture de mise en
+  page) que si le curseur est libre.
 - **Pré-compilation** : `warmShaders` (`src/app/client/stage.ts`) dessine une fois chaque
   effet (traceurs instanciés, impacts, sang, flash, explosion) avant la fin de
   l'écran de chargement, pour éviter une compilation au premier tir.

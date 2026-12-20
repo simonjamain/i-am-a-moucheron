@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import {
   DEFAULT_FLIGHT_TUNING,
   FLIGHT_TUNING_FIELDS,
@@ -57,7 +58,7 @@ export class FlightTuningUI {
     ][]) {
       const label = document.createElement('label');
       const title = document.createElement('strong');
-      title.textContent = field.label;
+      showText(title, field.label);
       const input = document.createElement('input');
       input.dataset.flightKey = key;
       const value = document.createElement('output');
@@ -69,11 +70,11 @@ export class FlightTuningUI {
         input.max = field.max as unknown as string;
         input.step = field.step as unknown as string;
         input.oninput = () => {
-          value.textContent = Number(input.value).toFixed(1) + ' ×';
+          showText(value, Number(input.value).toFixed(1) + ' ×');
         };
       }
       const hint = document.createElement('small');
-      hint.textContent = field.hint;
+      showText(hint, field.hint);
       label.append(title, input, value, hint);
       container.append(label);
       this.fields.set(key, { input, value, field });
@@ -82,7 +83,7 @@ export class FlightTuningUI {
     root.querySelector<HTMLElement>('[data-flight-save]')!.onclick = () => this.save();
     root.querySelector<HTMLElement>('[data-flight-defaults]')!.onclick = () => {
       this.fill(DEFAULT_FLIGHT_TUNING);
-      this.status.textContent = 'Valeurs par défaut préparées. Enregistrez pour les appliquer.';
+      showText(this.status, 'Valeurs par défaut préparées. Enregistrez pour les appliquer.');
     };
   }
   fill(settings: Readonly<FlightTuning>): void {
@@ -90,7 +91,7 @@ export class FlightTuningUI {
       if (field.type === 'checkbox') input.checked = settings[key] as boolean;
       else {
         input.value = settings[key] as unknown as string;
-        value.textContent = Number(input.value).toFixed(1) + ' ×';
+        showText(value, Number(input.value).toFixed(1) + ' ×');
       }
     }
   }
@@ -98,7 +99,7 @@ export class FlightTuningUI {
     if (this.opened) return;
     this.opened = true;
     this.fill(this.current);
-    this.status.textContent = 'Vos réglages restent sur cet appareil et ce navigateur.';
+    showText(this.status, 'Vos réglages restent sur cet appareil et ce navigateur.');
     this.root.classList.remove('hidden');
     this.onOpen();
     this.root.querySelector<HTMLElement>('[data-flight-close]')!.focus();
@@ -119,8 +120,11 @@ export class FlightTuningUI {
     this.current = normalizeFlightTuning(candidate);
     this.onChange(this.current);
     const persisted = saveFlightTuning(this.storage, this.current);
-    this.status.textContent = persisted
-      ? 'Réglages appliqués et enregistrés dans ce navigateur.'
-      : 'Réglages appliqués pour cette session ; stockage local indisponible.';
+    showText(
+      this.status,
+      persisted
+        ? 'Réglages appliqués et enregistrés dans ce navigateur.'
+        : 'Réglages appliqués pour cette session ; stockage local indisponible.',
+    );
   }
 }

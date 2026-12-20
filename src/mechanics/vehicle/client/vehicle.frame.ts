@@ -1,4 +1,5 @@
 // Moved out of client.ts with its state passed as a context (docs/code-structure.md).
+import { showText } from '../../../engine/dom-text.ts';
 import { seatName, isPassengerSeat } from '../../seating/seat-names.rules.ts';
 import { createVehicleGuns } from '../../machine-gun/client/vehicle-guns.system.ts';
 import type { SeatRequest } from '../room-vehicle.components.ts';
@@ -174,9 +175,10 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
           ctx.localPlayer.turret >= 0 ||
           ctx.selfBase()?.grounded !== false,
       );
-    ctx.$('parachuteToggle').textContent = ctx.selfBase()?.parachute
-      ? 'Replier · Espace'
-      : 'Parachute · Espace';
+    showText(
+      ctx.$('parachuteToggle'),
+      ctx.selfBase()?.parachute ? 'Replier · Espace' : 'Parachute · Espace',
+    );
     ctx.$('vehicleInteract').classList.toggle('hidden', ctx.localPlayer.turret < 0);
     ctx
       .$('turretFire')
@@ -191,57 +193,62 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
         'hidden',
         ctx.localPlayer.turret < 0 || fuseOf(ctx.stations[ctx.localPlayer.turret]?.kind) !== 'time',
       );
-    ctx.$('fuseDistance').textContent =
+    showText(
+      ctx.$('fuseDistance'),
       formatDistance(MAP.metres(rangeReadout(ctx.localPlayer.flakRange).metres)) +
-      ' · Shift / Ctrl';
+        ' · Shift / Ctrl',
+    );
     const occupiedStation =
       ctx.localPlayer.turret >= 0 ? ctx.stations[ctx.localPlayer.turret] : null;
-    ctx.$('vehicleState').textContent = occupiedStation
-      ? ctx.stationLabel(occupiedStation) +
-        ' · ' +
-        Math.round(occupiedStation.hp ?? ctx.localPlayer.hp) +
-        ' PV · ' +
-        roundsLabel(occupiedStation.kind) +
-        ' ' +
-        Math.floor(occupiedStation.ammo ?? 0) +
-        '/' +
-        (mannedGun(occupiedStation.kind)?.ammo ?? 0)
-      : ctx.localPlayer.vehicle
-        ? VEHICLES[ctx.localPlayer.vehicle.type].name +
-          ' · ' +
-          seatName(ctx.localPlayer.seat) +
-          ' · ' +
-          Math.round(ctx.localPlayer.hp) +
-          ' PV · Carburant ' +
-          Math.ceil(ctx.remainingFuel()) +
-          ' s · Munitions ' +
-          (ctx.localPlayer.vehicle.supplies?.ammo[ctx.currentAmmoKey()] !== undefined
-            ? ctx.aircraftFire.available(
-                ctx.localPlayer.vehicle.id,
-                ctx.localPlayer.seat ?? '',
-                ctx.localPlayer.vehicle.supplies,
-                ctx.currentAmmoKey(),
-              )
-            : '—') +
-          (ctx.localPlayer.vehicle.supplies?.ammo.bomb !== undefined
-            ? ' · Bombes ' + Math.floor(ctx.localPlayer.vehicle.supplies.ammo.bomb) + ' · Espace'
-            : '') +
-          (ctx.localPlayer.vehicle.supplies?.ammo.he !== undefined
-            ? ' · HE ' +
-              Math.floor(ctx.localPlayer.vehicle.supplies.ammo.he) +
-              ' / AP ' +
-              Math.floor(ctx.localPlayer.vehicle.supplies.ammo.ap) +
-              ' · Actif ' +
-              (availableShell(
-                ctx.localPlayer.vehicle.supplies.ammo,
-                ctx.localPlayer.selectedShell,
-              ) || 'vide') +
-              ' · Clic : canon · Espace : coaxiale'
-            : '') +
-          (ctx.localPlayer.vehicle.supplies?.servicing ? ' · Ravitaillement' : '')
-        : ctx.selfBase()?.parachute
-          ? 'Descente sous voile'
-          : 'Échelle ' + MAP.numerator + '/' + MAP.denominator + ' · À pied';
+    showText(
+      ctx.$('vehicleState'),
+      occupiedStation
+        ? ctx.stationLabel(occupiedStation) +
+            ' · ' +
+            Math.round(occupiedStation.hp ?? ctx.localPlayer.hp) +
+            ' PV · ' +
+            roundsLabel(occupiedStation.kind) +
+            ' ' +
+            Math.floor(occupiedStation.ammo ?? 0) +
+            '/' +
+            (mannedGun(occupiedStation.kind)?.ammo ?? 0)
+        : ctx.localPlayer.vehicle
+          ? VEHICLES[ctx.localPlayer.vehicle.type].name +
+            ' · ' +
+            seatName(ctx.localPlayer.seat) +
+            ' · ' +
+            Math.round(ctx.localPlayer.hp) +
+            ' PV · Carburant ' +
+            Math.ceil(ctx.remainingFuel()) +
+            ' s · Munitions ' +
+            (ctx.localPlayer.vehicle.supplies?.ammo[ctx.currentAmmoKey()] !== undefined
+              ? ctx.aircraftFire.available(
+                  ctx.localPlayer.vehicle.id,
+                  ctx.localPlayer.seat ?? '',
+                  ctx.localPlayer.vehicle.supplies,
+                  ctx.currentAmmoKey(),
+                )
+              : '—') +
+            (ctx.localPlayer.vehicle.supplies?.ammo.bomb !== undefined
+              ? ' · Bombes ' + Math.floor(ctx.localPlayer.vehicle.supplies.ammo.bomb) + ' · Espace'
+              : '') +
+            (ctx.localPlayer.vehicle.supplies?.ammo.he !== undefined
+              ? ' · HE ' +
+                Math.floor(ctx.localPlayer.vehicle.supplies.ammo.he) +
+                ' / AP ' +
+                Math.floor(ctx.localPlayer.vehicle.supplies.ammo.ap) +
+                ' · Actif ' +
+                (availableShell(
+                  ctx.localPlayer.vehicle.supplies.ammo,
+                  ctx.localPlayer.selectedShell,
+                ) || 'vide') +
+                ' · Clic : canon · Espace : coaxiale'
+              : '') +
+            (ctx.localPlayer.vehicle.supplies?.servicing ? ' · Ravitaillement' : '')
+          : ctx.selfBase()?.parachute
+            ? 'Descente sous voile'
+            : 'Échelle ' + MAP.numerator + '/' + MAP.denominator + ' · À pied',
+    );
     if (!visible) return;
     // Castor volant passengers: no gun, a chase view they turn with the mouse
     // (or the vertical view, V).
@@ -443,26 +450,27 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
     panel.replaceChildren();
     if (!snap || !self || !vehicle) return;
     const title = document.createElement('strong');
-    title.textContent = 'Postes du ' + VEHICLES[vehicle.type].name;
+    showText(title, 'Postes du ' + VEHICLES[vehicle.type].name);
     panel.append(title);
     const pending = snap.seatRequests.find(
       (seatRequest) => seatRequest.requester === ctx.id || seatRequest.recipient === ctx.id,
     );
     if (pending) {
       const status = document.createElement('p');
-      status.textContent =
+      showText(
+        status,
         pending.status === 'offered'
           ? 'Demande signée · attente du collègue'
-          : 'Contrat de transfert à signer';
+          : 'Contrat de transfert à signer',
+      );
       panel.append(status);
       const cancel = document.createElement('button');
-      cancel.textContent =
-        pending.recipient === ctx.id ? 'Refuser l’échange' : 'Annuler la demande';
+      showText(cancel, pending.recipient === ctx.id ? 'Refuser l’échange' : 'Annuler la demande');
       cancel.onclick = () => ctx.action('seat-reject', { request: pending.id });
       panel.append(cancel);
       if (ctx.activeTransfer) {
         const open = document.createElement('button');
-        open.textContent = 'Ouvrir le contrat';
+        showText(open, 'Ouvrir le contrat');
         open.onclick = () => {
           ctx.boardingOpen = true;
           ctx.renderPaper();
@@ -473,13 +481,15 @@ export function createVehicleFrame(ctx: VehicleFrameContext) {
       for (const seat of seatsOf(VEHICLES[vehicle.type].seating)) {
         const occupant = vehicle.seats.find((occupied) => occupied.seat === seat),
           button = document.createElement('button');
-        button.textContent =
+        showText(
+          button,
           '[' +
-          (seatsOf(VEHICLES[vehicle.type].seating).indexOf(seat) + 1) +
-          '] ' +
-          seatName(seat) +
-          (occupant ? ' · ' + (pilotOf(snap, occupant.pilot)?.name || 'Occupé') : ' · Libre') +
-          (seat === self.seat ? ' · Vous' : '');
+            (seatsOf(VEHICLES[vehicle.type].seating).indexOf(seat) + 1) +
+            '] ' +
+            seatName(seat) +
+            (occupant ? ' · ' + (pilotOf(snap, occupant.pilot)?.name || 'Occupé') : ' · Libre') +
+            (seat === self.seat ? ' · Vous' : ''),
+        );
         button.disabled = seat === self.seat;
         button.classList.toggle('currentSeat', seat === self.seat);
         button.onclick = () => ctx.action('seat-request', { seat });

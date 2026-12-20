@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import { ClauseSheet, loanConsent, handPath, stamp } from '../../paperwork/client/paper-form.ui.ts';
 import type { Bank, Loan } from '../bank.rules.ts';
 // The bank's prospectus (docs/ui-guidelines.md, « Menus : des documents qui sortent du
@@ -110,7 +111,7 @@ export class BankUI {
       event.preventDefault();
       if (this.busy || this.pointer !== null || !this.selection) return;
       if (!this.canSign()) {
-        this.status.textContent = 'Cochez la reconnaissance de dette avant de signer.';
+        showText(this.status, 'Cochez la reconnaissance de dette avant de signer.');
         return;
       }
       this.pointer = event.pointerId;
@@ -193,9 +194,12 @@ export class BankUI {
     const offer = this.selected()?.status === 'offer';
     this.root.classList.toggle('locked', offer && !this.canSign());
     if (offer)
-      this.status.textContent = this.canSign()
-        ? 'Signez puis relâchez pour déposer le document.'
-        : 'Cochez la reconnaissance de dette, puis signez.';
+      showText(
+        this.status,
+        this.canSign()
+          ? 'Signez puis relâchez pour déposer le document.'
+          : 'Cochez la reconnaissance de dette, puis signez.',
+      );
   }
   open() {
     if (!this.snapshot()?.bank) return;
@@ -203,7 +207,7 @@ export class BankUI {
     this.selection = null;
     this.signed = null;
     this.clear();
-    this.status.textContent = '';
+    showText(this.status, '');
     this.key = null;
     this.onOpen();
     this.root.classList.remove('hidden', 'locked');
@@ -222,7 +226,7 @@ export class BankUI {
   select(loan: Loan): void {
     if (this.busy) return;
     if (loan.status === 'offer' && this.balance() < 0) {
-      this.status.textContent = 'Aucun nouvel emprunt tant que la caisse commune est négative.';
+      showText(this.status, 'Aucun nouvel emprunt tant que la caisse commune est négative.');
       return;
     }
     if (this.selection?.slot === loan.slot && this.selection.serial === loan.serial) return;
@@ -230,7 +234,7 @@ export class BankUI {
     this.tick = handPath('tick');
     this.signed = null;
     this.clear();
-    this.status.textContent = '';
+    showText(this.status, '');
     this.clauses =
       loan.status === 'offer'
         ? new ClauseSheet(
@@ -253,7 +257,7 @@ export class BankUI {
     className?: string,
   ): HTMLElementTagNameMap[K] {
     const element = this.document.createElement(tag);
-    element.textContent = text;
+    showText(element, text);
     if (className) element.className = className;
     parent?.append(element);
     return element;
@@ -328,8 +332,10 @@ export class BankUI {
       this.clear();
       this.root.classList.remove('locked');
       this.root.querySelector<HTMLElement>('[data-stamp]')?.classList.remove('printed');
-      this.status.textContent =
-        'Le contrat a changé. Relisez le prospectus avant de signer à nouveau.';
+      showText(
+        this.status,
+        'Le contrat a changé. Relisez le prospectus avant de signer à nouveau.',
+      );
     }
     // Signed by someone else while being read: the coupon becomes a contract.
     if (selected?.status === 'active' && this.clauses && !this.busy) {
@@ -357,7 +363,7 @@ export class BankUI {
     this.root.querySelector<HTMLElement>('[data-bank-title]')!.textContent = offer
       ? `Offre de prêt n° ${selected.serial}`
       : `Contrat de prêt n° ${selected.serial}`;
-    this.root.querySelector<HTMLElement>('[data-bank-text]')!.textContent = loanText(selected);
+    showText(this.root.querySelector<HTMLElement>('[data-bank-text]')!, loanText(selected));
     const schedule = this.root.querySelector<HTMLElement>('[data-bank-schedule]')!;
     const scheduleKey = JSON.stringify([snapshot.base?.epoch, selected.serial, selected.paid]);
     if (schedule.dataset.key !== scheduleKey) {
@@ -381,7 +387,7 @@ export class BankUI {
     if (this.busy || !this.selection || !this.canSign()) return;
     const selected = this.selection;
     this.busy = true;
-    this.status.textContent = 'Dépôt du document en cours…';
+    showText(this.status, 'Dépôt du document en cours…');
     this.render();
     try {
       const result = await this.command('bank-sign', {
@@ -395,7 +401,7 @@ export class BankUI {
         this.selection = null;
         this.clauses = null;
         this.clear();
-        this.status.textContent = 'La partie a été remise à zéro ; ce document est clos.';
+        showText(this.status, 'La partie a été remise à zéro ; ce document est clos.');
         return;
       }
       this.onSigned();
@@ -406,9 +412,9 @@ export class BankUI {
       this.points = [];
       this.root.classList.remove('locked');
       stamp(this.root.querySelector<HTMLElement>('[data-stamp]'), 'APPROUVÉ');
-      this.status.textContent = 'SIGNÉ · Capital versé à la caisse commune.';
+      showText(this.status, 'SIGNÉ · Capital versé à la caisse commune.');
     } catch (error) {
-      this.status.textContent = (error as Error).message;
+      showText(this.status, (error as Error).message);
       this.clear();
     } finally {
       this.busy = false;

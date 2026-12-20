@@ -8,6 +8,7 @@
 //  - every collision volume of the room (walls, furniture, fans, built
 //    structures): wireframe edges over faintly tinted boxes.
 // The server stays authoritative (labCommand 'place' / 'clear-dummies').
+import { showText } from '../../engine/dom-text.ts';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
@@ -196,7 +197,7 @@ export class DebugTools {
         heading = document.createElement('h3');
       section.className = 'debugColumn';
       section.dataset.debug = kind;
-      heading.textContent = COLUMN_TITLES[kind];
+      showText(heading, COLUMN_TITLES[kind]);
       section.append(heading);
       for (const type of DEBUG_ENEMY_TYPES) {
         const card = document.createElement('button'),
@@ -207,12 +208,14 @@ export class DebugTools {
         card.dataset.debug = kind;
         card.dataset.enemy = type;
         picture.className = 'shopPicture';
-        picture.textContent = symbols[type] || '?';
-        title.textContent = names[type];
+        showText(picture, symbols[type] || '?');
+        showText(title, names[type]);
         const power = document.createElement('small');
         power.className = 'debugPower';
-        power.textContent =
-          'puissance ' + String(Math.round(ENEMY_POWER[type] * 100) / 100).replace('.', ',');
+        showText(
+          power,
+          'puissance ' + String(Math.round(ENEMY_POWER[type] * 100) / 100).replace('.', ','),
+        );
         card.append(picture, title, power);
         card.onclick = () => this.begin(kind, type);
         section.append(card);
@@ -221,7 +224,7 @@ export class DebugTools {
         const clear = document.createElement('button');
         clear.type = 'button';
         clear.className = 'shopCard debugCard debugClear';
-        clear.textContent = 'Retirer les mannequins';
+        showText(clear, 'Retirer les mannequins');
         clear.onclick = () => void this.clearDummies();
         section.append(clear);
       }
@@ -267,16 +270,18 @@ export class DebugTools {
     this.marker.setEnabled(!!this.target);
     if (this.target) this.marker.position.copyFrom(this.target);
     const name = this.options.names[this.type];
-    this.status.textContent =
+    showText(
+      this.status,
       (this.kind === 'dummy' ? 'Mannequin' : 'Ennemi réel') +
-      ' · ' +
-      name +
-      (this.target
-        ? ' · Clic : poser'
-        : this.options.grounded[this.type]
-          ? ' · Visez le sol ou un meuble'
-          : ' · Visez un point de la pièce') +
-      ' · Échap : quitter';
+        ' · ' +
+        name +
+        (this.target
+          ? ' · Clic : poser'
+          : this.options.grounded[this.type]
+            ? ' · Visez le sol ou un meuble'
+            : ' · Visez un point de la pièce') +
+        ' · Échap : quitter',
+    );
     this.status.classList.remove('hidden');
   }
   async press(): Promise<void> {

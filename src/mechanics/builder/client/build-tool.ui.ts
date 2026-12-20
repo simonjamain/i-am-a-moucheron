@@ -1,3 +1,4 @@
+import { showText } from '../../../engine/dom-text.ts';
 import { createGroundModel, drawnStructures } from '../../../catalog/client/ground-models.ts';
 import { ModelPreview } from '../../../engine/render/model-preview.ts';
 import { groundPlacement, airdropPlacement } from '../ground-placement.rules.ts';
@@ -226,7 +227,7 @@ export class GroundDefenseUI {
     this.tools.forEach(([, label], toolIndex) => {
       const angle = (toolIndex * 2 * Math.PI) / this.tools.length;
       const item = document.createElement('strong');
-      item.textContent = label;
+      showText(item, label);
       item.style.cssText =
         'position:absolute;transform:translate(-50%,-50%);font-size:12px;left:' +
         (50 + 32 * Math.sin(angle)) +
@@ -493,14 +494,16 @@ export class GroundDefenseUI {
       this.status.disabled = false;
       const laid = this.showTrail(castor);
       const traced = groundBuild(this.mode)!.traced!;
-      this.status.textContent =
+      showText(
+        this.status,
         'Castor · ' +
-        traced.trailName +
-        ' en continu · ' +
-        laid.toFixed(2).replace('.', ',') +
-        ' $ en cours · ' +
-        sectionRate(traced) +
-        ' au prorata · Cliquez pour arrêter';
+          traced.trailName +
+          ' en continu · ' +
+          laid.toFixed(2).replace('.', ',') +
+          ' $ en cours · ' +
+          sectionRate(traced) +
+          ' au prorata · Cliquez pour arrêter',
+      );
       this.advanceTrail();
       return;
     }
@@ -518,8 +521,10 @@ export class GroundDefenseUI {
       const end = addScaled(start, heading, first);
       this.candidate = { center: start, startOnly: true };
       this.status.disabled = this.busy;
-      this.status.textContent =
-        'Castor · Clic pour commencer · ' + sectionRate(traced) + ' · Échap : quitter';
+      showText(
+        this.status,
+        'Castor · Clic pour commencer · ' + sectionRate(traced) + ' · Échap : quitter',
+      );
       this.previewModel.show(
         'castor-trail-start:' + this.mode,
         () =>
@@ -585,7 +590,7 @@ export class GroundDefenseUI {
       !candidate.error,
     );
     if (candidate.startOnly) {
-      this.status.textContent = 'Clic : fixer le début · Échap : quitter';
+      showText(this.status, 'Clic : fixer le début · Échap : quitter');
       this.status.disabled = this.busy;
     }
   }

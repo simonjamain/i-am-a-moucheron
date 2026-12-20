@@ -1,5 +1,6 @@
 // Nouveautés affichées aux joueurs : fragments récents (générés depuis `changelog.d/`, un
 // fichier par contribution) suivis de l'historique figé. Voir docs/changelog.md.
+import { showText } from '../../engine/dom-text.ts';
 import { HISTORY_CHANGELOG, type ChangelogEntry } from './changelog-history.ts';
 import { RECENT_CHANGELOG } from './changelog-recent.ts';
 
@@ -27,11 +28,11 @@ export function mountChangelog({
   for (const entry of PLAYER_CHANGELOG) {
     const section = document.createElement('section');
     const title = document.createElement('h3');
-    title.textContent = 'Version ' + entry.version;
+    showText(title, 'Version ' + entry.version);
     const ul = document.createElement('ul');
     for (const change of entry.changes) {
       const li = document.createElement('li');
-      li.textContent = change;
+      showText(li, change);
       ul.append(li);
     }
     section.append(title, ul);
