@@ -40,6 +40,11 @@ en patchs Colyseus, mouvements relayés) et ses dettes connues : voir
   sont libres) ; la séparation de la foule (`crowdSeparation`) range les voisins dans une grille
   à clés numériques. Mêmes positions qu'avant, au bit près ; pas de salle de 4,4 ms à 2,3 ms
   (vague 12, 4 joueurs, `scripts/measure-server.mjs`).
+- **File du purgatoire.** Elle grandit de plusieurs centaines d'âmes par vague. La liste des
+  marcheurs d'un monde (`walkersOf`) est gardée tant qu'aucun n'arrive ni ne part, les lignes
+  de la file ne passent pas par la copie de l'instantané, et la vue n'écrit que les lignes
+  changées : à 1 900 âmes, un patch passe de 76 Ko à 0,2 Ko et de 1,1 à 0,5 ms, un pas de
+  salle de 0,9 à 0,6 ms.
 - **Corps à pied.** `Game.base()` (appelé par les commandes à pied) passe les pilotes tels
   quels à `reconcileBase` (`src/mechanics/base/base.rules.ts`), qui lit leurs états et n'ajoute ou ne retire
   que les marcheurs du pont : plus de sérialisation JSON de chaque état à chaque commande (−26 % de temps par instantané à 50 joueurs et 900 ennemis).

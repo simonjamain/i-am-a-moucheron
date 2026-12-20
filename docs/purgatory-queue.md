@@ -15,7 +15,7 @@ et les tirs dans [ciel du purgatoire](purgatory-sky.md).
   Les âmes d’insectes sont les modèles des insectes tués, à l’échelle de l’âme ; **toutes**
   sont montrées, la file peut dépasser le bord du nuage et se prolonger dans le ciel.
   Seules les premières places (48) sont animées, les suivantes restent immobiles.
-- Les places des insectes sont une **formule** (`queuePlaces`, `placeSouls`) : dans
+- Les places des insectes sont une **formule** (`placeSouls`) : dans
   l'ordre d'arrivée (ticket puis identifiant), une place tous les `QUEUE_SPACING` au centre
   depuis le guichet, en sautant la place d'un joueur qui s'y tient réellement, sans ticket
   abstrait. Une âme d'insecte (`fixed`) ne marche pas, ne contourne rien, ne détecte aucun
@@ -24,6 +24,11 @@ et les tirs dans [ciel du purgatoire](purgatory-sky.md).
   pas un insecte arrivé avant lui. Les insectes ne ripostent jamais.
 - Sur le réseau, les âmes d'insectes voyagent en courtes lignes (`queue` de l'arène,
   `queueView` / `acceptPurgatory`) : chaque client en retrouve le corps et la place par la formule.
+  Une ligne ne repart que si elle change ([vue de la salle](networking.md#la-vue-de-la-salle)) :
+  la file grandit de plusieurs centaines d'âmes par vague sans alourdir les patchs.
+- La salle tient 8 192 entités (`ROOM_CAPACITY`, `src/common/server/room.ts`). Quand la file
+  n'en laisse plus que 1 024 au reste du jeu (`queueHasRoom`), un insecte tué n'entre plus
+  dans la file : il est servi sur-le-champ et rapporte sa récompense aussitôt.
 - Saint Pierre met 1,5 s à servir un insecte (`INSECT_SERVICE_MS`) ; l’âme servie est
   libérée et rapporte une fois sa récompense ([économie](economy.md#revenus)). Une âme
   libérée n’est jamais réintroduite par un ancien rapport.
@@ -68,6 +73,8 @@ quoi faire, avec la ligne des commandes en bas d’écran.
 ## Vérifier
 
 - `src/mechanics/purgatory-queue/server/souls.entities.test.mjs` : les âmes de la file côté serveur.
+- `src/mechanics/purgatory-queue/purgatory-queue.rules.test.mjs` : la file prise ligne à ligne
+  par un client, et l'insecte tué dans une salle pleine.
 
 La file, le cordon VIP et les guichets se jugent en partie : file qui avance, attente
 derrière le signataire, coupe-file payé puis signé.

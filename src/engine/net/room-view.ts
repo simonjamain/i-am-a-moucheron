@@ -11,6 +11,7 @@
 import { MapSchema, schema, t } from '@colyseus/schema';
 import type { RoomSnapshot, RoomState } from '../../common/room-snapshot.ts';
 import type { GroundPose, WaveEnemy } from '../../mechanics/waves/waves.rules.ts';
+import type { QueueRow } from '../../mechanics/purgatory-queue/purgatory-queue.rules.ts';
 import {
   MOTION_SPEC,
   motionView,
@@ -24,8 +25,16 @@ import {
 
 const Motion = motionView(MOTION_SPEC, 'Motion');
 
-/** A pilot or a vehicle: its record (JSON, without its motion) and its motion's columns. */
-export const MemberView = schema({ record: t.string(), motion: Motion }, 'MemberView');
+/**
+ * A pilot or a vehicle: its record (JSON, without its motion), its motion's columns, and its
+ * `tick`, the one number of its record that changes at every step (a pilot's `seen`, the
+ * `revision` of a vehicle's supplies): out of the record, which then travels only when something
+ * else changed.
+ */
+export const MemberView = schema(
+  { record: t.string(), motion: Motion, tick: t.float64() },
+  'MemberView',
+);
 type MemberView = InstanceType<typeof MemberView>;
 
 /** A ground insect's pose. */
@@ -55,6 +64,16 @@ export const RoomView = schema(
     pilots: t.map(MemberView),
     vehicles: t.map(MemberView),
     groundAgents: t.map(GroundAgentView),
+    /**
+     * The `time` and `revision` of the walking arenas (`arena.time`, `base.revision`…): they
+     * change at every step, their sections only when somebody walks.
+     */
+    ticks: t.map('number'),
+    /**
+     * The purgatory's queue (the arena's `queue`), one JSON row per soul, by soul id: a long
+     * queue costs a patch only the rows that changed, not the whole queue.
+     */
+    queue: t.map('string'),
   },
   'RoomView',
 );
@@ -75,9 +94,37 @@ const put = <Value>(map: MapSchema<Value>, key: string, value: Value): void => {
   if (map.get(key) !== value) map.set(key, value);
 };
 
+type Member = { id: string; state: unknown };
+type MemberRecord = Record<string, unknown>;
+/** Where a member's tick is in its record. */
+interface MemberTick {
+  /** The member without its tick, and its tick. */
+  take(member: MemberRecord): [MemberRecord, number];
+  /** The record with its tick again. */
+  give(record: MemberRecord, tick: number): MemberRecord;
+}
+const PILOT_TICK: MemberTick = {
+  take: ({ seen, ...pilot }) => [pilot, seen as number],
+  give: (record, seen) => ({ ...record, seen }),
+};
+const VEHICLE_TICK: MemberTick = {
+  take: (vehicle) => {
+    const { revision, ...supplies } = (vehicle.supplies ?? {}) as MemberRecord;
+    return [{ ...vehicle, supplies }, revision as number];
+  },
+  give: (record, revision) => ({
+    ...record,
+    supplies: { ...(record.supplies as MemberRecord), revision },
+  }),
+};
+/** The fields of a walking arena that change at every step. */
+const ARENA_TICKS = ['time', 'revision'] as const;
+const ARENAS: ReadonlySet<string> = new Set(['arena', 'base']);
+
 function writeMembers(
   map: MapSchema<MemberView>,
-  members: readonly { id: string; state: unknown }[],
+  members: readonly Member[],
+  memberTick: MemberTick,
 ): void {
   const present = new Set<string>();
   for (const member of members) {
@@ -90,8 +137,10 @@ function writeMembers(
       map.set(member.id, view);
     }
     const state = (member.state ?? {}) as MotionObject;
-    const record = JSON.stringify({ ...member, state: withoutMotion(state) });
+    const [steady, tick] = memberTick.take(member as unknown as MemberRecord);
+    const record = JSON.stringify({ ...steady, state: withoutMotion(state) });
     if (view.record !== record) view.record = record;
+    if (Number.isFinite(tick) && view.tick !== tick) view.tick = tick;
     writeMotion(view.motion as unknown as MotionColumns, MOTION_SPEC, state);
   }
   for (const id of [...map.keys()]) if (!present.has(id)) map.delete(id);
@@ -119,6 +168,35 @@ function writeGroundAgents(
   for (const index of [...map.keys()]) if (!present.has(index)) map.delete(index);
 }
 
+/** The rows last written to each view's queue: a row is written again only when it changed. */
+const WRITTEN_ROWS = new WeakMap<MapSchema<string>, Map<number, QueueRow>>();
+
+function sameRow(first: QueueRow, second: QueueRow): boolean {
+  for (let column = 0; column < first.length; column++)
+    if (first[column] !== second[column]) return false;
+  return true;
+}
+
+function writeQueue(map: MapSchema<string>, queue: readonly QueueRow[]): void {
+  let written = WRITTEN_ROWS.get(map);
+  if (!written) WRITTEN_ROWS.set(map, (written = new Map()));
+  for (const row of queue) {
+    const known = written.get(row[0]);
+    if (known && sameRow(known, row)) continue;
+    written.set(row[0], row);
+    map.set(String(row[0]), JSON.stringify(row));
+  }
+  // Every row of the queue is written: more rows written than that are souls that left.
+  if (written.size === queue.length) return;
+  const present = new Set<number>();
+  for (const row of queue) present.add(row[0]);
+  for (const id of [...written.keys()])
+    if (!present.has(id)) {
+      written.delete(id);
+      map.delete(String(id));
+    }
+}
+
 /**
  * Writes the room's state into its view: what changed is what Colyseus sends. `roster` is the
  * wave's, `rosterCore` names that wave: a new name replaces the roster, the same one only adds
@@ -135,11 +213,25 @@ export function writeRoomView(
   for (const [key, value] of Object.entries(state)) {
     if (TYPED.has(key) || value === undefined) continue;
     present.add(key);
-    put(view.sections, key, JSON.stringify(value));
+    if (!ARENAS.has(key)) {
+      put(view.sections, key, JSON.stringify(value));
+      continue;
+    }
+    const { queue, ...arena } = value as RoomState['arena'];
+    if (key === 'arena') writeQueue(view.queue, queue ?? []);
+    const steady: Record<string, unknown> = arena;
+    for (const tick of ARENA_TICKS) {
+      const at = arena[tick];
+      if (typeof at === 'number' && Number.isFinite(at)) {
+        put(view.ticks, key + '.' + tick, at);
+        delete steady[tick];
+      } else if (view.ticks.has(key + '.' + tick)) view.ticks.delete(key + '.' + tick);
+    }
+    put(view.sections, key, JSON.stringify(steady));
   }
   for (const key of [...view.sections.keys()]) if (!present.has(key)) view.sections.delete(key);
-  writeMembers(view.pilots, state.pilots);
-  writeMembers(view.vehicles, state.vehicles);
+  writeMembers(view.pilots, state.pilots, PILOT_TICK);
+  writeMembers(view.vehicles, state.vehicles, VEHICLE_TICK);
   writeGroundAgents(view.groundAgents, state.groundAgents);
   if (view.rosterCore !== rosterCore || view.roster.length > roster.length) {
     view.rosterCore = rosterCore;
@@ -166,14 +258,22 @@ export class RoomViewReader {
     return value;
   }
 
-  private members(map: MapSchema<MemberView>, prefix: string, seen: Set<string>) {
+  private members(
+    map: MapSchema<MemberView>,
+    prefix: string,
+    seen: Set<string>,
+    memberTick: MemberTick,
+  ) {
     const members: Record<string, unknown>[] = [];
     for (const [id, view] of map) {
       const key = prefix + id;
       seen.add(key);
       const record = this.parse(key, view.record) as Record<string, unknown>;
       const motion = readMotion(view.motion as unknown as MotionColumns, MOTION_SPEC) ?? {};
-      members.push({ ...record, state: { ...(record.state as object), ...motion } });
+      members.push({
+        ...memberTick.give(record, view.tick),
+        state: { ...(record.state as object), ...motion },
+      });
     }
     return members;
   }
@@ -185,8 +285,12 @@ export class RoomViewReader {
       seen.add('section:' + key);
       snapshot[key] = this.parse('section:' + key, text);
     }
-    snapshot.pilots = this.members(view.pilots, 'pilot:', seen);
-    snapshot.vehicles = this.members(view.vehicles, 'vehicle:', seen);
+    for (const [key, at] of view.ticks) {
+      const [section, tick] = key.split('.') as [string, string];
+      if (snapshot[section]) snapshot[section] = { ...(snapshot[section] as object), [tick]: at };
+    }
+    snapshot.pilots = this.members(view.pilots, 'pilot:', seen, PILOT_TICK);
+    snapshot.vehicles = this.members(view.vehicles, 'vehicle:', seen, VEHICLE_TICK);
     const groundAgents: Record<number, GroundPose> = {};
     for (const [index, agent] of view.groundAgents)
       groundAgents[Number(index)] = {
@@ -195,6 +299,13 @@ export class RoomViewReader {
         ...(agent.arrived ? { arrived: true } : {}),
       };
     snapshot.groundAgents = groundAgents;
+    // An unchanged row stays the same array from one read to the next (acceptPurgatory).
+    const queue: QueueRow[] = [];
+    for (const [id, text] of view.queue) {
+      seen.add('queue:' + id);
+      queue.push(this.parse('queue:' + id, text) as QueueRow);
+    }
+    if (snapshot.arena) snapshot.arena = { ...(snapshot.arena as object), queue };
     for (const key of [...this.parsed.keys()]) if (!seen.has(key)) this.parsed.delete(key);
     if (view.rosterCore !== this.rosterCore || view.roster.length < this.roster.length) {
       this.rosterCore = view.rosterCore;

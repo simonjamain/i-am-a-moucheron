@@ -17,6 +17,7 @@ import {
   advanceArena,
   bodyView,
   spawnWalker,
+  walkerById,
   walkersOf,
 } from '../walking/walk-arena.components.ts';
 import type {
@@ -177,26 +178,22 @@ function queueOrder(bodies: readonly WalkBody[]): WalkBody[] {
     .filter((body) => body.kind === 'enemy' && !body.gone && body.enemyType !== 'saint')
     .sort((first, second) => first.queueTicket - second.queueTicket || first.id - second.id);
 }
-function queuePlaces(bodies: readonly WalkBody[]): [WalkBody, PlanarPoint][] {
-  const players = bodies.filter((body) => body.kind === 'player' && !body.gone && inLane(body));
-  let z = DESK.z;
-  return queueOrder(bodies).map((body) => {
-    while (players.some((player) => Math.abs(player.z - z) < QUEUE_SPACING * 0.85))
-      z += QUEUE_SPACING;
-    const place = { x: 0, z };
-    z += QUEUE_SPACING;
-    return [body, place];
-  });
-}
 /** Puts every soul of the queue on its place (no walking, no obstacles, no pushing). */
 function placeSouls(bodies: readonly WalkBody[]): void {
-  for (const [body, place] of queuePlaces(bodies)) {
-    if (!body.fixed) continue;
-    body.x = place.x;
-    body.z = place.z;
-    body.vx = 0;
-    body.vz = 0;
-    body.face = Math.PI;
+  const players = bodies.filter((body) => body.kind === 'player' && !body.gone && inLane(body));
+  const taken = (z: number): boolean =>
+    players.some((player) => Math.abs(player.z - z) < QUEUE_SPACING * 0.85);
+  let z = DESK.z;
+  for (const body of queueOrder(bodies)) {
+    if (players.length) while (taken(z)) z += QUEUE_SPACING;
+    if (body.fixed) {
+      body.x = 0;
+      body.z = z;
+      body.vx = 0;
+      body.vz = 0;
+      body.face = Math.PI;
+    }
+    z += QUEUE_SPACING;
   }
 }
 /** The side aisle is an entrance, not a shortcut past waiting insects. */
@@ -415,9 +412,14 @@ function queueBodies(queue: readonly QueueRow[], time: number): WalkBodyView[] {
     };
   });
 }
+/** The rows each client world last took, by soul id, and the epoch they came in. */
+const ACCEPTED_ROWS = new WeakMap<GameWorld, { epoch: string; rows: Map<number, QueueRow> }>();
+
 /**
  * A client takes a snapshot's purgatory (src/mechanics/walking/walk-arena.components.ts acceptArena), the queue's
- * souls standing on their places.
+ * souls standing on their places. A row that is the very array of the last snapshot
+ * (src/engine/net/room-view.ts keeps unchanged rows) leaves its soul as it is: a long queue
+ * costs only the rows that changed.
  */
 export function acceptPurgatory(
   world: GameWorld,
@@ -425,13 +427,27 @@ export function acceptPurgatory(
   wire: ArenaWire,
   localId: WalkEntity,
 ): Arena {
-  const { queue, ...snapshot } = wire;
+  const { queue = [], ...snapshot } = wire;
+  let accepted = ACCEPTED_ROWS.get(world);
+  if (!accepted || !previous || accepted.epoch !== snapshot.epoch)
+    ACCEPTED_ROWS.set(world, (accepted = { epoch: snapshot.epoch, rows: new Map() }));
+  const unchanged = new Set<number>(),
+    changed: QueueRow[] = [],
+    rows = new Map<number, QueueRow>();
+  for (const row of queue) {
+    rows.set(row[0], row);
+    if (accepted.rows.get(row[0]) === row && walkerById(world, InPurgatory, row[0]))
+      unchanged.add(row[0]);
+    else changed.push(row);
+  }
+  accepted.rows = rows;
   const arena = acceptArena(
     world,
     InPurgatory,
     previous,
-    { ...snapshot, bodies: [...snapshot.bodies, ...queueBodies(queue ?? [], snapshot.time)] },
+    { ...snapshot, bodies: [...snapshot.bodies, ...queueBodies(changed, snapshot.time)] },
     localId,
+    unchanged,
   );
   placeSouls(walkersOf(world, InPurgatory));
   return arena;
